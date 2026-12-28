@@ -50,7 +50,15 @@ pub fn terminal_run_status(result: &Value) -> Value {
     fields
 }
 
-use crate::{native::stdio::Stdio, Agent};
+use crate::{
+    approval::{
+        gate::{Choice, Gate},
+        gateway_wait::Pending,
+        tool_policy::Policy,
+    },
+    native::stdio::Stdio,
+    Agent,
+};
 use std::{
     sync::{Arc, Condvar, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -63,37 +71,149 @@ pub(super) fn now() -> f64 {
         .as_secs_f64()
 }
 
-pub(super) struct Run {
-    state: Mutex<Value>,
-    finished: Condvar,
+struct Live {
+    data: Value,
+    pending: Option<Pending>,
 }
+
+pub(super) struct Run {
+    state: Mutex<Live>,
+    changed: Condvar,
+}
+
+const WAIT: Duration = Duration::from_secs(120);
+
 impl Run {
+    fn new(data: Value) -> Self {
+        Self {
+            state: Mutex::new(Live {
+                data,
+                pending: None,
+            }),
+            changed: Condvar::new(),
+        }
+    }
     pub fn snapshot(&self) -> Value {
-        self.state.lock().unwrap().clone()
+        self.state.lock().unwrap().data.clone()
     }
 
-    pub fn terminal_event(&self) -> Option<Value> {
-        let (state, _) = self
-            .finished
-            .wait_timeout_while(self.state.lock().unwrap(), Duration::from_secs(10), |s| {
-                s["status"] == "running"
+    pub fn next_event(&self, cursor: i64) -> Option<Value> {
+        let (live, _) = self
+            .changed
+            .wait_timeout_while(self.state.lock().unwrap(), Duration::from_secs(10), |l| {
+                l.data["status"] == "running" && l.data["seq"].as_i64().unwrap_or(0) > cursor
             })
             .unwrap();
-        if state["status"] == "running" {
+        let state = &live.data;
+        let seq = state["seq"].as_i64().unwrap_or(0);
+        if cursor >= seq {
             return None;
         }
-        let mut event = json!({"seq":0,"event":format!("run.{}",state["status"].as_str().unwrap()),
-            "timestamp":state["updated_at"],"run_id":state["run_id"]});
-        for key in ["output", "completed", "partial", "interrupted", "error"] {
-            if let Some(v) = state.get(key) {
-                event[key] = v.clone();
+        match state["status"].as_str()? {
+            "running" => None,
+            "waiting_for_approval" => Some(state["approval"].clone()),
+            status => {
+                let mut event = json!({"seq":seq,"event":format!("run.{status}"),"timestamp":state["updated_at"],"run_id":state["run_id"]});
+                for key in ["output", "completed", "partial", "interrupted", "error"] {
+                    if let Some(v) = state.get(key) {
+                        event[key] = v.clone();
+                    }
+                }
+                Some(event)
             }
         }
-        Some(event)
     }
 
-    fn execute(&self, body: Value, store: Arc<Store>) {
-        let mut agent = Agent::default();
+    fn ask(&self, request_id: String, tool: &str, args: &Value, permanent: bool) -> Choice {
+        let (pending, rx) = Pending::start(WAIT);
+        {
+            let mut live = self.state.lock().unwrap();
+            let state = &mut live.data;
+            let seq = state["seq"].as_u64().unwrap_or(0);
+            let id = state["run_id"].as_str().unwrap().to_owned();
+            let choices = if permanent {
+                json!(["once", "session", "always", "deny"])
+            } else {
+                json!(["once", "session", "deny"])
+            };
+            let operation = if args["todos"].is_null() {
+                "read"
+            } else if args["merge"] == true {
+                "merge"
+            } else {
+                "replace"
+            };
+            let count = args["todos"].as_array().map_or(0, Vec::len);
+            let timestamp = now();
+            state["approval"] = json!({"event":"approval.request","run_id":id,"request_id":request_id,
+                "seq":seq,"timestamp":timestamp,"choices":choices,"tool":tool,"timeout_s":WAIT.as_secs(),
+                "description":format!("{tool}: {operation} ({count})")});
+            state["status"] = "waiting_for_approval".into();
+            state["updated_at"] = timestamp.into();
+            live.pending = Some(pending);
+            self.changed.notify_all();
+        }
+        let result = rx.recv_timeout(WAIT);
+        let mut live = self.state.lock().unwrap();
+        // Serialize timeout with resolution, including a send just before we reacquired the lock.
+        let answer = result.or_else(|_| rx.try_recv()).unwrap_or(Choice::Deny);
+        live.pending = None;
+        // A successful HTTP response already withdrew the request before releasing the lock.
+        if live.data["status"] == "waiting_for_approval" {
+            Self::resume(&mut live.data);
+        }
+        answer
+    }
+
+    fn resume(state: &mut Value) {
+        state["seq"] = (state["approval"]["seq"].as_u64().unwrap() + 1).into();
+        state.as_object_mut().unwrap().remove("approval");
+        state["status"] = "running".into();
+        state["updated_at"] = now().into();
+    }
+
+    pub fn respond(&self, body: &Value) -> Result<Value, Failure> {
+        let id = body["request_id"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty() && s.len() <= 256)
+            .ok_or((400, "invalid_approval_request"))?;
+        if body.as_object().map(|m| m.len()) != Some(2) {
+            return Err((400, "invalid_approval_request"));
+        }
+        let choice = match body["choice"].as_str() {
+            Some("once") => Choice::Once,
+            Some("session") => Choice::Session,
+            Some("always") => Choice::Always,
+            Some("deny") => Choice::Deny,
+            _ => return Err((400, "invalid_approval_choice")),
+        };
+        let mut live = self.state.lock().unwrap();
+        let request = &live.data["approval"];
+        let stale = (409, "approval_not_pending");
+        if request["request_id"] != id {
+            return Err(stale);
+        }
+        if !request["choices"]
+            .as_array()
+            .unwrap()
+            .contains(&body["choice"])
+        {
+            return Err((400, "invalid_approval_choice"));
+        }
+        if !live.pending.take().ok_or(stale)?.resolve(choice) {
+            return Err(stale);
+        }
+        Self::resume(&mut live.data);
+        Ok(
+            json!({"object":"hermes.run.approval_response","run_id":live.data["run_id"],"request_id":id,"choice":body["choice"],"resolved":1}),
+        )
+    }
+
+    fn execute(&self, body: Value, store: Arc<Store>, gate: Gate) {
+        let mut agent = Agent {
+            approvals: gate,
+            ..Agent::default()
+        };
         let result = agent.turn(body["input"].as_str().unwrap(), &mut Stdio, 12);
         let mut fields = match result {
             Ok(answer) => terminal_run_status(&json!({"final_response":answer})),
@@ -107,18 +227,19 @@ impl Run {
             }
         };
         fields["updated_at"] = json!(now());
-        let mut state = self.state.lock().unwrap();
+        let mut live = self.state.lock().unwrap();
+        let state = &mut live.data;
         state
             .as_object_mut()
             .unwrap()
             .extend(fields.as_object().unwrap().clone());
-        if store.update_status(&state).is_err() {
+        if store.update_status(state).is_err() {
             state["status"] = "interrupted".into();
             state["error"] = "Result storage failed".into();
             state["completed"] = false.into();
             state.as_object_mut().unwrap().remove("output");
         }
-        self.finished.notify_all();
+        self.changed.notify_all();
     }
 }
 
@@ -126,6 +247,8 @@ use super::api_server_run_idempotency::Store;
 use sha2::{Digest, Sha256};
 pub(super) struct Runs {
     current: Option<Arc<Run>>,
+    policy: Policy,
+    remember: bool,
     store: Arc<Store>,
 }
 pub(super) type Failure = (u16, &'static str);
@@ -134,12 +257,19 @@ impl Runs {
     pub fn open(token: &str) -> Result<Self, String> {
         Ok(Self {
             current: None,
+            policy: Policy::gateway_policy()?,
+            remember: match std::env::var("AMATERAS_REMEMBER_APPROVALS") {
+                Err(std::env::VarError::NotPresent) => false,
+                Ok(v) if v == "1" => true,
+                Ok(v) if v == "0" => false,
+                _ => return Err("invalid AMATERAS_REMEMBER_APPROVALS".into()),
+            },
             store: Arc::new(Store::open(token)?),
         })
     }
     pub fn find(&self, id: &str) -> Result<Arc<Run>, Failure> {
         if let Some(run) = &self.current {
-            if run.state.lock().unwrap()["run_id"] == id {
+            if run.state.lock().unwrap().data["run_id"] == id {
                 return Ok(run.clone());
             }
         }
@@ -148,10 +278,7 @@ impl Runs {
             .status_for_run(id)
             .map_err(|_| STORAGE)?
             .ok_or((404, "run_not_found"))?;
-        Ok(Arc::new(Run {
-            state: Mutex::new(state),
-            finished: Condvar::new(),
-        }))
+        Ok(Arc::new(Run::new(state)))
     }
     pub fn admit(&mut self, body: Value, key: Option<String>) -> Result<(Value, bool), Failure> {
         // Refuse unimplemented session/model options instead of silently dropping them.
@@ -179,34 +306,48 @@ impl Runs {
                 ));
             }
         }
-        if self
-            .current
-            .as_ref()
-            .is_some_and(|r| r.state.lock().unwrap()["status"] == "running")
-        {
+        if self.current.as_ref().is_some_and(|r| {
+            matches!(
+                r.state.lock().unwrap().data["status"].as_str(),
+                Some("running" | "waiting_for_approval")
+            )
+        }) {
             return Err((429, "run_busy"));
         }
         let timestamp = now();
         let id = self.store.new_id().map_err(|_| STORAGE)?;
         let state = json!({"run_id":id,"object":"hermes.run","status":"running","created_at":timestamp,"updated_at":timestamp});
+        let run = Arc::new(Run::new(state.clone()));
+        let waiter = run.clone();
+        let ids = self.store.clone();
+        let mut gate = Gate::new(self.policy.clone(), move |name, args, permanent| match ids
+            .new_id()
+        {
+            Ok(id) => waiter.ask(id.replacen("run_", "approval_", 1), name, args, permanent),
+            Err(_) => Choice::Deny,
+        });
+        if self.remember {
+            gate = self
+                .store
+                .attach_approvals(gate)
+                .map_err(|_| (503, "approval_store_unavailable"))?;
+        }
         self.store
             .reserve(key.as_deref(), &fp, &state)
             .map_err(|_| STORAGE)?;
-        let run = Arc::new(Run {
-            state: Mutex::new(state),
-            finished: Condvar::new(),
-        });
+
         let worker = run.clone();
         let store = self.store.clone();
         self.current = Some(run.clone());
         if std::thread::Builder::new()
-            .spawn(move || worker.execute(body, store))
+            .spawn(move || worker.execute(body, store, gate))
             .is_err()
         {
-            let mut state = run.state.lock().unwrap();
+            let mut live = run.state.lock().unwrap();
+            let state = &mut live.data;
             state["status"] = "failed".into();
             state["error"] = "Worker unavailable".into();
-            self.store.update_status(&state).map_err(|_| STORAGE)?;
+            self.store.update_status(state).map_err(|_| STORAGE)?;
             return Err((503, "worker_unavailable"));
         }
         Ok((accepted_response(&id, "started", false).0, false))

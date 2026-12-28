@@ -65,5 +65,6 @@ pub mod security_guidance;
 
 pub mod approval {
     pub mod gate;
+    pub(crate) mod gateway_wait;
     pub mod tool_policy;
 }

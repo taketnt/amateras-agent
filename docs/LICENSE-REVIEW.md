@@ -2,7 +2,7 @@
 
 対象は [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent/tree/572e0ff0d9e29b3c32c543b599c3516c99f78899)。ルートはMIT。個別の表示を優先する。上流の著作権・許諾・認証情報に関する注意は [原文](../notices/Hermes-Agent.txt) を保持する。
 
-初回の参照範囲は agent/conversation_loop.py、tools/todo_tool.py、session_keys.py、persistence/core/keys.py。別ライセンスの表示は当該4ファイルに見当たらず、MITに基づいてRustで実装した。上流のテストコード、プラグイン、フォント、依存パッケージは同梱しない。
+初回の参照範囲は run_agent.py、cli.py、tools/calls.py、 agent/conversation_loop.py、tools/todo_tool.py、session_keys.py、persistence/core/keys.py。別ライセンスの表示は当該7ファイルに見当たらず、MITに基づいてRustで実装した。上流のテストコード、プラグイン、フォント、依存パッケージは同梱しない。
 
 ## 移植判断
 

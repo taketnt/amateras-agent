@@ -7,7 +7,7 @@ publish = false
 
 [[bin]]
 name = "amateras"
-path = "src/main.rs"
+path = "src/cli.rs"
 
 [dependencies]
 serde_json = "1"

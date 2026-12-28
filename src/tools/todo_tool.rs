@@ -131,3 +131,12 @@ impl TodoStore {
         Ok(result)
     }
 }
+
+pub fn schema() -> Value {
+    json!({"type":"function","function":{
+        "name":"todo_list","description":"Read, replace, or merge the session task list by id.",
+        "parameters":{"type":"object","properties":{"merge":{"type":"boolean"},"todos":{"type":"array","items":{"type":"object","properties":{
+            "id":{"type":"string"},"content":{"type":"string"},"parent":{"type":"string"},"status":{"enum":["pending","in_progress","completed","cancelled"]}
+        }}}}}
+    }})
+}

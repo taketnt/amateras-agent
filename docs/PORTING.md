@@ -29,7 +29,7 @@
 | `plugin-catalog/` | 除外 | 上流カタログや自動インストールを利用しない |
 | `plugins/` | 保留 | 権限を限定したローカル拡張のみ個別検討 |
 | `pm/` | 除外 | Python環境管理はCargoに置換 |
-| `providers/` | 一部実装 | Provider境界と標準入出力。指定先以外へのフォールバック禁止 |
+| `providers/` | 優先 | 標準入出力は独自実装。上流のプロバイダ定義は未移植。指定先以外へのフォールバック禁止 |
 | `scripts/` | 再構築 | ビルドと検証に限定し上流の配布処理は移さない |
 | `session_rules/` | 優先 | ターン境界、未完了判定、復元規則の順に検証 |
 | `skills/` | 保留 | ローダーを先行し各スキル本文は個別審査 |
@@ -46,7 +46,7 @@
 
 ## ルートファイルと互換性
 
-- run_agent.py、cli.py、model_tools.py の責務を Agent、CLI、ツール呼出に分割する。現段階では agent/conversation_loop.py の基本順序を実装。ストリーミング、並列実行、圧縮、課金、リトライは未実装。
+- run_agent.py、cli.py、tools/calls.py の責務を[ファイル単位で対応](UPSTREAM.md)させる。model_tools.py は旧名の互換窓口のため対象外。現段階では agent/conversation_loop.py の基本順序を実装。ストリーミング、並列実行、圧縮、課金、リトライは未実装。
 - session_keys.py と persistence/core/keys.py では、空・短いキーの扱いが異なる。gateway は agent::x を default と解釈し、storage は拒否する。main~ は明示的な main を示す。
 - tools/todo_tool.py の文字列フィールドを対象に、重複ID、順序、親の循環解消、変更時の版更新、256件・4000文字の上限を実装。非オブジェクトの項目は拒否する。型の暗黙変換、エラー文面、履歴からの復元、圧縮後の再挿入は互換対象外または未実装。
 - hermes_state.py と session_retention.py の永続化は次段階。まずセッション分離、クラッシュ復旧、削除範囲を検証する。

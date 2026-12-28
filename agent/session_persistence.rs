@@ -31,6 +31,9 @@ impl Session {
         let (store, agent) = Store::open(path, id, create, limit)?;
         Ok(Self { store, agent })
     }
+    pub fn approvals_mut(&mut self) -> &mut crate::approval::gate::Gate {
+        &mut self.agent.approvals
+    }
     pub fn agent(&self) -> &Agent {
         &self.agent
     }

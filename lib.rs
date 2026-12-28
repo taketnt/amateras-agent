@@ -62,3 +62,8 @@ pub mod gateway {
 pub mod directsdk;
 #[path = "plugins/security-guidance/__init__.rs"]
 pub mod security_guidance;
+
+pub mod approval {
+    pub mod gate;
+    pub mod tool_policy;
+}

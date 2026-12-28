@@ -67,7 +67,11 @@ impl Store {
                 saved,
                 phase,
             },
-            Agent { history, todos },
+            Agent {
+                history,
+                todos,
+                ..Agent::default()
+            },
         ))
     }
 

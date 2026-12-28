@@ -73,7 +73,7 @@ pub(crate) fn run_durable(
         agent.history.push(msg.clone());
         save(agent, "calling")?;
         for c in calls {
-            let result = handle_function_call(&mut agent.todos, &c["function"]);
+            let result = handle_function_call(agent, &c["function"]);
             agent
                 .history
                 .push(json!({"role":"tool","tool_call_id":coalesce_tool_call_id(c),"content":result.to_string()}));

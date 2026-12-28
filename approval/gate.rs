@@ -1,0 +1,123 @@
+//! One gate per live session. The host supplies identity, policy and a trusted human UI.
+use super::tool_policy::{Decision, Policy};
+use crate::session_rules::tool_call_entries::canonical_name;
+use rusqlite::Connection;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::collections::HashSet;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice {
+    Once,
+    Session,
+    Always,
+    Deny,
+}
+
+type Prompt = Box<dyn FnMut(&str, &Value, bool) -> Choice + Send>;
+
+#[derive(Default)]
+pub struct Gate {
+    pub policy: Policy,
+    prompt: Option<Prompt>,
+    session: HashSet<[u8; 32]>,
+    durable: Option<(Connection, [String; 3])>,
+}
+
+impl Gate {
+    /// The callback must not be connected to the model's response stream.
+    pub fn new(
+        policy: Policy,
+        prompt: impl FnMut(&str, &Value, bool) -> Choice + Send + 'static,
+    ) -> Self {
+        Self {
+            policy,
+            prompt: Some(Box::new(prompt)),
+            ..Self::default()
+        }
+    }
+
+    /// Use a dedicated, access-controlled local database. Without one, Always is disabled.
+    pub fn with_storage(
+        mut self,
+        db: Connection,
+        tenant: &str,
+        user: &str,
+        connection: &str,
+    ) -> Result<Self, &'static str> {
+        let identity = [tenant, user, connection];
+        if identity.iter().any(|s| s.trim().is_empty()) {
+            return Err("missing approval scope");
+        }
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS tool_grants (digest BLOB PRIMARY KEY NOT NULL)",
+            [],
+        )
+        .map_err(|_| "approval storage unavailable")?;
+        self.durable = Some((db, identity.map(str::to_owned)));
+        self.session.clear();
+        Ok(self)
+    }
+
+    fn key(&self, name: &str, args: &Value) -> Result<[u8; 32], &'static str> {
+        let scope = self.durable.as_ref().map(|(_, scope)| scope);
+        let data = serde_json::to_vec(&("amateras.tool.v1", scope, canonical_name(name), args))
+            .map_err(|_| "invalid invocation")?;
+        Ok(Sha256::digest(data).into())
+    }
+
+    pub fn revoke(&mut self, name: &str, args: &Value) -> Result<(), &'static str> {
+        let key = self.key(name, args)?;
+        self.session.remove(&key);
+        if let Some((db, _)) = &self.durable {
+            db.execute("DELETE FROM tool_grants WHERE digest=?1", [key.as_slice()])
+                .map_err(|_| "approval revocation failed")?;
+        }
+        Ok(())
+    }
+
+    pub fn authorize(&mut self, name: &str, args: &Value) -> Result<(), &'static str> {
+        let name = canonical_name(name);
+        if name.is_empty() || !args.is_object() {
+            return Err("invalid invocation");
+        }
+        match self.policy.evaluate(name, args) {
+            Decision::Allow => return Ok(()),
+            Decision::Deny => return Err("tool denied by policy"),
+            Decision::Ask => {}
+        }
+        let key = self.key(name, args)?;
+        if self.session.contains(&key) {
+            return Ok(());
+        }
+        if let Some((db, _)) = &self.durable {
+            if db
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM tool_grants WHERE digest=?1)",
+                    [key.as_slice()],
+                    |r| r.get::<_, bool>(0),
+                )
+                .map_err(|_| "approval lookup failed")?
+            {
+                return Ok(());
+            }
+        }
+        let ask = self.prompt.as_mut().ok_or("human approval required")?;
+        match ask(name, args, self.durable.is_some()) {
+            Choice::Deny => return Err("approval refused"),
+            Choice::Once => {}
+            Choice::Session => {
+                self.session.insert(key);
+            }
+            Choice::Always => {
+                let (db, _) = self.durable.as_ref().ok_or("permanent approval disabled")?;
+                db.execute(
+                    "INSERT OR REPLACE INTO tool_grants(digest) VALUES (?1)",
+                    [key.as_slice()],
+                )
+                .map_err(|_| "approval write failed")?;
+            }
+        }
+        Ok(())
+    }
+}

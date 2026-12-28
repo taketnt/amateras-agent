@@ -1,0 +1,7 @@
+{
+  "request": {"input":"進捗を確認してください"},
+  "key": "example-request-1",
+  "accepted": {"run_id":"run_demo","status":"started","replayed":false},
+  "replay": {"run_id":"run_demo","status":"completed","replayed":true},
+  "result": {"object":"hermes.run","run_id":"run_demo","status":"completed","completed":true,"partial":false,"interrupted":false,"output":"確認が完了しました。","created_at":1700000000,"updated_at":1700000001}
+}

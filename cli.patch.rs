@@ -3,6 +3,24 @@ use serde_json::json;
 
 pub(super) fn run(args: &[String]) -> Result<(), String> {
     match args {
+        [cmd, flag, _, _] if cmd == "chat" && flag == "--session" => {
+            super::run_original(args)?;
+            if let Some(raw) = std::env::var_os("AMATERAS_AUTO_ARCHIVE_DAYS") {
+                match raw.to_str().and_then(|v| v.parse::<u32>().ok()) {
+                    Some(days) if days > 0 => match super::state_db(false) {
+                        Ok(path) => {
+                            let report =
+                                amateras_agent::session_retention::run_auto_archive(&path, days);
+                            if let Some(e) = report["error"].as_str() {
+                                eprintln!("auto archive: {e}");
+                            }
+                        }
+                        Err(e) => eprintln!("auto archive: {e}"),
+                    },
+                    _ => eprintln!("invalid AMATERAS_AUTO_ARCHIVE_DAYS"),
+                }
+            }
+        }
         [cmd, path] if cmd == "check-write" => {
             use amateras_agent::security_guidance::{inspect, Mode, Report, MAX_BYTES};
             use std::io::Read;

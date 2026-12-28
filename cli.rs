@@ -33,6 +33,13 @@ fn run_original(args: &[String]) -> Result<(), String> {
         [cmd, port] if cmd == "gateway" => amateras_agent::gateway::platforms::api_server::serve(
             port.parse().map_err(|_| "invalid port")?,
         )?,
+        [cmd, flag, id, prompt]
+            if cmd == "chat" && flag == "--provider" && id == amateras_agent::directsdk::ID =>
+        {
+            let answer =
+                Agent::default().turn(prompt, &mut amateras_agent::directsdk::DirectSdk, 1)?;
+            println!("{}", json!({"answer":answer}));
+        }
         [cmd, flag, id, prompt] if cmd == "chat" && flag == "--session" => {
             let answer = open_session(id, true)?.turn(prompt, &mut Stdio, 12)?;
             println!("{}", json!({"answer":answer}));
@@ -79,6 +86,10 @@ fn run_original(args: &[String]) -> Result<(), String> {
         }
         [cmd] if cmd == "--help" => {
             println!("amateras chat [--session ID] PROMPT (JSON Lines over stdio)");
+            println!(
+                "amateras chat --provider {} PROMPT",
+                amateras_agent::directsdk::ID
+            );
             println!("amateras status ID");
             println!("amateras gateway PORT");
             println!("amateras resume ID");

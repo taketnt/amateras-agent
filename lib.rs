@@ -58,3 +58,5 @@ pub mod gateway {
         pub mod api_server_runs;
     }
 }
+#[path = "claude-subscription-directsdk/directsdk.rs"]
+pub mod directsdk;

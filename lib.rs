@@ -6,6 +6,10 @@ pub mod session_keys;
 pub mod session_retention;
 pub mod persistence {
     pub mod sqlite {
+        pub mod housekeeping {
+            pub(crate) mod maintenance;
+            pub(crate) mod state_meta;
+        }
         pub mod conversation {
             pub mod messages;
             pub mod sessions;

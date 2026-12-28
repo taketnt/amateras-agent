@@ -45,6 +45,15 @@ fn run_original(args: &[String]) -> Result<(), String> {
             session.stop()?;
             println!("{}", session.status());
         }
+        [cmd, id] if cmd == "pin" || cmd == "unpin" => {
+            let pinned = cmd == "pin";
+            amateras_agent::persistence::sqlite::conversation::sessions::set_pinned(
+                &state_db(false)?,
+                id,
+                pinned,
+            )?;
+            println!("{}", json!({"id":id,"pinned":pinned}));
+        }
         [cmd, id] if cmd == "unarchive" => {
             amateras_agent::session_retention::unarchive_session(&state_db(false)?, id)?;
             println!("{}", json!({"restored":id}));
@@ -76,6 +85,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras stop ID");
             println!("amateras archive DAYS [--apply]");
             println!("amateras unarchive ID");
+            println!("amateras pin ID\namateras unpin ID");
         }
         [cmd] if cmd == "--version" => {
             println!("amateras {} (original)", env!("CARGO_PKG_VERSION"))

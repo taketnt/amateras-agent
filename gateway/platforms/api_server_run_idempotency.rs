@@ -1,0 +1,141 @@
+//! Durable reservations for a single local Gateway per Amateras home.
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::{fs::OpenOptions, sync::Mutex, time::Duration};
+
+pub(super) struct Store {
+    scope: String,
+    db: Mutex<Connection>,
+}
+fn digest(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+fn decode(raw: &str) -> rusqlite::Result<Value> {
+    serde_json::from_str(raw).map_err(|_| rusqlite::Error::InvalidQuery)
+}
+impl Store {
+    pub fn open(token: &str) -> Result<Self, String> {
+        let path = crate::amateras_constants::state_db(true)?.with_file_name("runs_idempotency.db");
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        if let Err(e) = opts.open(&path) {
+            if e.kind() != std::io::ErrorKind::AlreadyExists {
+                return Err(e.to_string());
+            }
+        }
+        let mut db = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )
+        .map_err(|e| e.to_string())?;
+        db.busy_timeout(Duration::from_millis(250))
+            .map_err(|e| e.to_string())?;
+        // Keep the exclusive lock until shutdown. Never settle another live worker's run.
+        db.execute_batch(
+            "PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL; PRAGMA locking_mode=EXCLUSIVE;",
+        )
+        .map_err(|e| e.to_string())?;
+        Self::recover(&mut db).map_err(|e| format!("cannot open Gateway run store: {e}"))?;
+        Ok(Self {
+            scope: digest(format!("default\0{token}").as_bytes()),
+            db: Mutex::new(db),
+        })
+    }
+    fn recover(db: &mut Connection) -> rusqlite::Result<()> {
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Exclusive)?;
+        let app: i64 = tx.query_row("PRAGMA application_id", [], |r| r.get(0))?;
+        let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if app == 0
+            && version == 0
+            && tx.query_row("SELECT count(*) FROM sqlite_master", [], |r| {
+                r.get::<_, i64>(0)
+            })? == 0
+        {
+            tx.execute_batch(
+                "PRAGMA application_id=0x414D5255; PRAGMA user_version=1;
+                CREATE TABLE run_idempotency(
+                    run_id TEXT PRIMARY KEY,scope TEXT NOT NULL,idempotency_key TEXT,
+                    fingerprint TEXT NOT NULL,status_json TEXT NOT NULL,active INTEGER NOT NULL,
+                    UNIQUE(scope,idempotency_key));",
+            )?;
+        } else if app != 0x414D5255 || version != 1 {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
+        {
+            let mut q =
+                tx.prepare("SELECT run_id,status_json FROM run_idempotency WHERE active=1")?;
+            let rows = q
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            for (id, raw) in rows {
+                let mut status = decode(&raw)?;
+                if status["run_id"] != id {
+                    return Err(rusqlite::Error::InvalidQuery);
+                }
+                status["status"] = "interrupted".into();
+                status["last_event"] = "run.interrupted".into();
+                status["error"] = "The gateway restarted before this run settled.".into();
+                status["updated_at"] = super::api_server_runs::now().into();
+                tx.execute(
+                    "UPDATE run_idempotency SET active=0,status_json=?1 WHERE run_id=?2",
+                    params![status.to_string(), id],
+                )?;
+            }
+        }
+        tx.commit()
+    }
+    pub fn lookup(&self, key: &str) -> rusqlite::Result<Option<(String, Value)>> {
+        let db = self.db.lock().unwrap();
+        let row=db.query_row("SELECT fingerprint,status_json FROM run_idempotency WHERE scope=?1 AND idempotency_key=?2",
+            params![self.scope,key],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?;
+        row.map(|(fp, s)| Ok((fp, decode(&s)?))).transpose()
+    }
+    pub fn status_for_run(&self, id: &str) -> rusqlite::Result<Option<Value>> {
+        let db = self.db.lock().unwrap();
+        let raw = db
+            .query_row(
+                "SELECT status_json FROM run_idempotency WHERE scope=?1 AND run_id=?2",
+                params![self.scope, id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?;
+        raw.as_deref().map(decode).transpose()
+    }
+    pub fn new_id(&self) -> rusqlite::Result<String> {
+        self.db
+            .lock()
+            .unwrap()
+            .query_row("SELECT 'run_' || lower(hex(randomblob(16)))", [], |r| {
+                r.get(0)
+            })
+    }
+    pub fn reserve(&self, key: Option<&str>, fp: &str, state: &Value) -> rusqlite::Result<()> {
+        let db = self.db.lock().unwrap();
+        db.execute(
+            "INSERT INTO run_idempotency VALUES(?1,?2,?3,?4,?5,1)",
+            params![
+                state["run_id"].as_str(),
+                self.scope,
+                key,
+                fp,
+                state.to_string()
+            ],
+        )?;
+        Ok(())
+    }
+    pub fn update_status(&self, state: &Value) -> rusqlite::Result<()> {
+        let db = self.db.lock().unwrap();
+        let changed=db.execute("UPDATE run_idempotency SET status_json=?1,active=0 WHERE scope=?2 AND run_id=?3 AND active=1",
+            params![state.to_string(),self.scope,state["run_id"].as_str()])?;
+        if changed != 1 {
+            return Err(rusqlite::Error::QueryReturnedNoRows);
+        }
+        Ok(())
+    }
+}

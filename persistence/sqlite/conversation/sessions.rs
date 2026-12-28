@@ -31,6 +31,14 @@ impl Store {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(err)?;
         if create {
+            // Only starting a conversation may recover an automatic archive.
+            // Failed history validation rolls this change back.
+            tx.execute(
+                "UPDATE sessions SET archived=0,revision=revision+1,
+                updated_at=CAST(strftime('%s','now') AS INTEGER) WHERE id=?1 AND archived=2",
+                [id],
+            )
+            .map_err(err)?;
             tx.execute(
                 "INSERT OR IGNORE INTO sessions(id,revision,phase,row_count,todos) VALUES(?1,0,'new',0,?2)",
                 params![id, r#"{"revision":0,"todos":[]}"#],
@@ -132,7 +140,7 @@ pub(crate) fn connect(path: &Path, create: bool) -> Result<Connection, String> {
                    row_count INTEGER NOT NULL, todos TEXT NOT NULL);
                 CREATE TABLE messages(session_id TEXT NOT NULL REFERENCES sessions(id), seq INTEGER NOT NULL,
                    body TEXT NOT NULL, PRIMARY KEY(session_id,seq));").map_err(err)?;
-    } else if app != APP_ID || !(1..=2).contains(&version) {
+    } else if app != APP_ID || !(1..=3).contains(&version) {
         return Err("unsupported Amateras session database".into());
     }
 
@@ -144,6 +152,29 @@ pub(crate) fn connect(path: &Path, create: bool) -> Result<Connection, String> {
         )
         .map_err(err)?;
     }
+    if version < 3 {
+        tx.execute_batch(
+            "ALTER TABLE sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+            CREATE TABLE state_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            PRAGMA user_version=3;",
+        )
+        .map_err(err)?;
+    }
     tx.commit().map_err(err)?;
     Ok(db)
+}
+
+pub fn set_pinned(path: &Path, id: &str, pinned: bool) -> Result<(), String> {
+    let db = connect(path, false)?;
+    // Pinning is independent of turn state. A writer never overwrites this field.
+    let changed = db
+        .execute(
+            "UPDATE sessions SET pinned=?2 WHERE id=?1 AND archived=0",
+            params![id, pinned],
+        )
+        .map_err(err)?;
+    if changed != 1 {
+        return Err("session not found or archived".into());
+    }
+    Ok(())
 }

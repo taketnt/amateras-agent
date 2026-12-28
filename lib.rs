@@ -6,6 +6,10 @@ pub mod session_keys;
 pub mod session_retention;
 pub mod persistence {
     pub mod sqlite {
+        pub mod housekeeping {
+            pub(crate) mod maintenance;
+            pub(crate) mod state_meta;
+        }
         pub mod conversation {
             pub mod messages;
             pub mod sessions;
@@ -45,6 +49,14 @@ pub mod session_rules {
     pub mod tool_outcomes;
     pub mod tool_result_order;
     pub mod turns;
+}
+
+pub mod gateway {
+    pub mod platforms {
+        pub mod api_server;
+        mod api_server_run_idempotency;
+        pub mod api_server_runs;
+    }
 }
 #[path = "claude-subscription-directsdk/directsdk.rs"]
 pub mod directsdk;

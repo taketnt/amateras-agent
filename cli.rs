@@ -30,6 +30,9 @@ use run_original as run;
 
 fn run_original(args: &[String]) -> Result<(), String> {
     match args {
+        [cmd, port] if cmd == "gateway" => amateras_agent::gateway::platforms::api_server::serve(
+            port.parse().map_err(|_| "invalid port")?,
+        )?,
         [cmd, flag, id, prompt]
             if cmd == "chat" && flag == "--provider" && id == amateras_agent::directsdk::ID =>
         {
@@ -48,6 +51,15 @@ fn run_original(args: &[String]) -> Result<(), String> {
             let mut session = open_session(id, false)?;
             session.stop()?;
             println!("{}", session.status());
+        }
+        [cmd, id] if cmd == "pin" || cmd == "unpin" => {
+            let pinned = cmd == "pin";
+            amateras_agent::persistence::sqlite::conversation::sessions::set_pinned(
+                &state_db(false)?,
+                id,
+                pinned,
+            )?;
+            println!("{}", json!({"id":id,"pinned":pinned}));
         }
         [cmd, id] if cmd == "unarchive" => {
             amateras_agent::session_retention::unarchive_session(&state_db(false)?, id)?;
@@ -79,10 +91,12 @@ fn run_original(args: &[String]) -> Result<(), String> {
                 amateras_agent::directsdk::ID
             );
             println!("amateras status ID");
+            println!("amateras gateway PORT");
             println!("amateras resume ID");
             println!("amateras stop ID");
             println!("amateras archive DAYS [--apply]");
             println!("amateras unarchive ID");
+            println!("amateras pin ID\namateras unpin ID");
         }
         [cmd] if cmd == "--version" => {
             println!("amateras {} (original)", env!("CARGO_PKG_VERSION"))

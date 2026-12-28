@@ -1,5 +1,6 @@
 //! Wire fields for the text input and status subset of /v1/runs.
 //! The HTTP adapter owns authorization, durable admission and execution.
+use crate::gateway::approval_actor::{Actor, Authority};
 use serde_json::{json, Value};
 
 pub fn run_user_message(input: &Value) -> Result<&str, &'static str> {
@@ -124,8 +125,15 @@ impl Run {
         }
     }
 
-    fn ask(&self, request_id: String, tool: &str, args: &Value, permanent: bool) -> Choice {
-        let (pending, rx) = Pending::start(WAIT);
+    fn ask(
+        &self,
+        authority: Authority,
+        request_id: String,
+        tool: &str,
+        args: &Value,
+        permanent: bool,
+    ) -> Choice {
+        let (pending, rx) = Pending::start(WAIT, authority);
         {
             let mut live = self.state.lock().unwrap();
             let state = &mut live.data;
@@ -172,7 +180,7 @@ impl Run {
         state["updated_at"] = now().into();
     }
 
-    pub fn respond(&self, body: &Value) -> Result<Value, Failure> {
+    pub fn respond(&self, body: &Value, actor: &Actor) -> Result<Value, Failure> {
         let id = body["request_id"]
             .as_str()
             .filter(|s| !s.trim().is_empty() && s.len() <= 256)
@@ -200,9 +208,16 @@ impl Run {
         {
             return Err((400, "invalid_approval_choice"));
         }
-        if !live.pending.take().ok_or(stale)?.resolve(choice) {
+        if !live
+            .pending
+            .as_mut()
+            .ok_or(stale)?
+            .resolve(actor, choice)
+            .map_err(|reason| (403, reason))?
+        {
             return Err(stale);
         }
+        live.pending = None;
         Self::resume(&mut live.data);
         Ok(
             json!({"object":"hermes.run.approval_response","run_id":live.data["run_id"],"request_id":id,"choice":body["choice"],"resolved":1}),
@@ -280,7 +295,12 @@ impl Runs {
             .ok_or((404, "run_not_found"))?;
         Ok(Arc::new(Run::new(state)))
     }
-    pub fn admit(&mut self, body: Value, key: Option<String>) -> Result<(Value, bool), Failure> {
+    pub fn admit(
+        &mut self,
+        body: Value,
+        key: Option<String>,
+        actor: &Actor,
+    ) -> Result<(Value, bool), Failure> {
         // Refuse unimplemented session/model options instead of silently dropping them.
         if body.as_object().map(|o| o.len()) != Some(1)
             || !body["input"].is_string()
@@ -319,11 +339,18 @@ impl Runs {
         let state = json!({"run_id":id,"object":"hermes.run","status":"running","created_at":timestamp,"updated_at":timestamp});
         let run = Arc::new(Run::new(state.clone()));
         let waiter = run.clone();
+        let authority = Authority::requester_only(actor);
         let ids = self.store.clone();
         let mut gate = Gate::new(self.policy.clone(), move |name, args, permanent| match ids
             .new_id()
         {
-            Ok(id) => waiter.ask(id.replacen("run_", "approval_", 1), name, args, permanent),
+            Ok(id) => waiter.ask(
+                authority.clone(),
+                id.replacen("run_", "approval_", 1),
+                name,
+                args,
+                permanent,
+            ),
             Err(_) => Choice::Deny,
         });
         if self.remember {

@@ -270,3 +270,103 @@ fn model_sees_call_order_without_rewriting_sqlite() {
     s.turn("continue", &mut Verify, 1).unwrap();
     assert_eq!(d.session().agent().history()[2]["tool_call_id"], "task2");
 }
+
+#[test]
+fn resume_checks_real_count_before_decoding() {
+    let d = Dir::new();
+    pause(&d);
+    assert!(Session::open_with_limit(&d.db(), "s", false, 3)
+        .unwrap()
+        .verdict()
+        .eligible());
+    assert!(Session::open_with_limit(&d.db(), "s", false, 0).is_err());
+    let db = rusqlite::Connection::open(d.db()).unwrap();
+    db.execute_batch("UPDATE sessions SET row_count=1; UPDATE messages SET body='bad';")
+        .unwrap();
+    assert!(Session::open_with_limit(&d.db(), "s", false, 2)
+        .err()
+        .unwrap()
+        .contains("limit exceeded"));
+}
+
+#[test]
+fn stop_fences_pending_resume_even_on_another_handle() {
+    let d = Dir::new();
+    pause(&d);
+    let mut stale = d.session();
+    for _ in 0..2 {
+        assert!(d.command(&["stop", "s"], d.0.to_str(), "").status.success());
+    }
+    assert!(stale.resume(&mut Mock(Value::Null)).is_err());
+    let mut s = d.session();
+    assert_eq!(s.status()["phase"], "stopped");
+    assert!(!s.verdict().eligible());
+    assert!(s.resume(&mut Mock(Value::Null)).is_err());
+    assert_eq!(s.agent().todos.snapshot()["revision"], 1);
+}
+
+#[test]
+fn archive_is_reversible_and_only_matches_idle_completed_sessions() {
+    let d = Dir::new();
+    pause(&d);
+    let mut stale = Session::open(&d.db(), "done", true).unwrap();
+    stale.turn("hello", &mut answer(), 1).unwrap();
+    let db = rusqlite::Connection::open(d.db()).unwrap();
+    db.execute_batch("UPDATE sessions SET updated_at=1;")
+        .unwrap();
+    Session::open(&d.db(), "recent", true)
+        .unwrap()
+        .turn("new", &mut answer(), 1)
+        .unwrap();
+    let run = |args: &[&str]| d.command(args, d.0.to_str(), "");
+    assert!(!run(&["archive", "0", "--apply"]).status.success());
+    for args in [&["archive", "7"][..], &["archive", "7", "--apply"]] {
+        assert!(Session::open(&d.db(), "done", false).is_ok());
+        let o = run(args);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&o.stdout).unwrap()["sessions"],
+            json!(["done"])
+        );
+    }
+    assert!(Session::open(&d.db(), "done", true).is_err());
+    assert!(d.session().verdict().eligible());
+    assert!(
+        amateras_agent::session_retention::archive_sessions(&d.db(), 7, true)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(run(&["unarchive", "done"]).status.success());
+    assert!(stale.turn("again", &mut Mock(Value::Null), 1).is_err());
+    assert_eq!(
+        Session::open(&d.db(), "done", false).unwrap().status()["rows"],
+        2
+    );
+    assert!(
+        amateras_agent::session_retention::archive_sessions(&d.db(), 7, false)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn v1_has_no_inferred_activity_date() {
+    let d = Dir::new();
+    let db = rusqlite::Connection::open(d.db()).unwrap();
+    db.execute_batch(r#"PRAGMA application_id=0x414d4154;
+        PRAGMA user_version=1;
+        CREATE TABLE sessions(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, phase TEXT NOT NULL,row_count INTEGER NOT NULL,todos TEXT NOT NULL);
+        CREATE TABLE messages(session_id TEXT NOT NULL REFERENCES sessions(id), seq INTEGER NOT NULL,body TEXT NOT NULL, PRIMARY KEY(session_id,seq));
+        INSERT INTO sessions VALUES('s',2,'complete',2,'{"revision":0,"todos":[]}');
+        INSERT INTO messages VALUES('s',0,'{"role":"user","content":"hi"}'),('s',1,'{"role":"assistant","content":"hello"}');"#).unwrap();
+    assert!(
+        amateras_agent::session_retention::archive_sessions(&d.db(), 1, true)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(d.session().status()["rows"], 2);
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
+}

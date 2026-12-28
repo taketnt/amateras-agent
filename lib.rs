@@ -3,6 +3,7 @@
 pub mod amateras_constants;
 pub mod run_agent;
 pub mod session_keys;
+pub mod session_retention;
 pub mod persistence {
     pub mod sqlite {
         pub mod conversation {

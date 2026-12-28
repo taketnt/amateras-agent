@@ -19,7 +19,28 @@ pub(super) fn append_batch(
 }
 
 /// Original rows only. Sequence repair before eligibility checks would hide missing results.
-pub(super) fn read_resume(db: &Connection, id: &str, count: usize) -> Result<Vec<Value>, String> {
+pub(super) fn read_resume(
+    db: &Connection,
+    id: &str,
+    count: usize,
+    limit: usize,
+) -> Result<Vec<Value>, String> {
+    // Check actual rows before decoding any message. Never truncate a tool batch.
+    let actual: usize = db
+        .query_row(
+            "SELECT count(*) FROM messages WHERE session_id=?1",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    if actual > limit {
+        return Err(format!(
+            "resume message limit exceeded ({actual} > {limit})"
+        ));
+    }
+    if actual != count {
+        return Err("incomplete transcript".into());
+    }
     let mut query = db
         .prepare("SELECT seq,body FROM messages WHERE session_id=?1 ORDER BY seq")
         .map_err(|e| e.to_string())?;

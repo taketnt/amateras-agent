@@ -17,7 +17,18 @@ pub struct Session {
 }
 impl Session {
     pub fn open(path: &Path, id: &str, create: bool) -> Result<Self, String> {
-        let (store, agent) = Store::open(path, id, create)?;
+        Self::open_with_limit(path, id, create, 10_000)
+    }
+    pub fn open_with_limit(
+        path: &Path,
+        id: &str,
+        create: bool,
+        limit: usize,
+    ) -> Result<Self, String> {
+        if limit == 0 {
+            return Err("expected a positive resume message limit".into());
+        }
+        let (store, agent) = Store::open(path, id, create, limit)?;
         Ok(Self { store, agent })
     }
     pub fn agent(&self) -> &Agent {
@@ -75,6 +86,14 @@ impl Session {
             budget,
             Some(&mut self.store),
         )
+    }
+    /// Fence a paused turn without replaying it or interrupting an in-flight operation.
+    pub fn stop(&mut self) -> Result<(), String> {
+        match self.store.phase.as_str() {
+            "input" | "results" => self.store.flush(&self.agent, "stopped"),
+            "stopped" => Ok(()),
+            _ => Err("only a paused turn can be stopped".into()),
+        }
     }
     pub fn resume(&mut self, provider: &mut impl Provider) -> Result<String, String> {
         let v = self.verdict();

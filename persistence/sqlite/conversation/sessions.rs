@@ -17,79 +17,36 @@ fn err(e: rusqlite::Error) -> String {
 }
 
 impl Store {
-    pub fn open(path: &Path, id: &str, create: bool) -> Result<(Self, Agent), String> {
+    pub fn open(
+        path: &Path,
+        id: &str,
+        create: bool,
+        limit: usize,
+    ) -> Result<(Self, Agent), String> {
         if id.trim().is_empty() || path.as_os_str().is_empty() || path == Path::new(":memory:") {
             return Err("expected database file and nonempty session ID".into());
         }
-        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
-            | OpenFlags::SQLITE_OPEN_NO_MUTEX
-            | OpenFlags::SQLITE_OPEN_NOFOLLOW;
-        if create {
-            use std::fs::OpenOptions;
-            let mut opts = OpenOptions::new();
-            opts.write(true).create_new(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                opts.mode(0o600);
-            }
-            match opts.open(path) {
-                Ok(_) => (),
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
-                Err(e) => return Err(e.to_string()),
-            }
-        }
-        let mut db = Connection::open_with_flags(path, flags).map_err(err)?;
-        db.execute_batch(
-            "PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;",
-        )
-        .map_err(err)?;
+        let mut db = connect(path, create)?;
         let tx = db
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(err)?;
-        let app: i64 = tx
-            .query_row("PRAGMA application_id", [], |row| row.get(0))
-            .map_err(err)?;
-        let version: i64 = tx
-            .query_row("PRAGMA user_version", [], |row| row.get(0))
-            .map_err(err)?;
-        if app == 0
-            && version == 0
-            && create
-            && tx
-                .query_row("SELECT count(*) FROM sqlite_master", [], |row| {
-                    row.get::<_, i64>(0)
-                })
-                .map_err(err)?
-                == 0
-        {
-            tx.pragma_update(None, "application_id", APP_ID)
-                .map_err(err)?;
-            tx.execute_batch("PRAGMA user_version=1;
-                CREATE TABLE sessions(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, phase TEXT NOT NULL,
-                   row_count INTEGER NOT NULL, todos TEXT NOT NULL);
-                CREATE TABLE messages(session_id TEXT NOT NULL REFERENCES sessions(id), seq INTEGER NOT NULL,
-                   body TEXT NOT NULL, PRIMARY KEY(session_id,seq));").map_err(err)?;
-        } else if app != APP_ID || version != 1 {
-            return Err("not an Amateras v1 session database".into());
-        }
         if create {
             tx.execute(
-                "INSERT OR IGNORE INTO sessions VALUES(?1,0,'new',0,?2)",
+                "INSERT OR IGNORE INTO sessions(id,revision,phase,row_count,todos) VALUES(?1,0,'new',0,?2)",
                 params![id, r#"{"revision":0,"todos":[]}"#],
             )
             .map_err(err)?;
         }
         let (revision, phase, saved, snapshot): (i64, String, usize, String) = tx
             .query_row(
-                "SELECT revision,phase,row_count,todos FROM sessions WHERE id=?1",
+                "SELECT revision,phase,row_count,todos FROM sessions WHERE id=?1 AND archived=0",
                 [id],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .optional()
             .map_err(err)?
-            .ok_or("session not found")?;
-        let history = read_resume(&tx, id, saved)?;
+            .ok_or("session not found or archived")?;
+        let history = read_resume(&tx, id, saved, limit)?;
         let todos = TodoStore::restore(
             &serde_json::from_str(&snapshot).map_err(|_| "invalid task snapshot")?,
         )?;
@@ -113,7 +70,7 @@ impl Store {
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(err)?;
-        let changed=tx.execute("UPDATE sessions SET revision=revision+1,phase=?1,row_count=?2,todos=?3 WHERE id=?4 AND revision=?5",
+        let changed=tx.execute("UPDATE sessions SET revision=revision+1,updated_at=CAST(strftime('%s','now') AS INTEGER),phase=?1,row_count=?2,todos=?3 WHERE id=?4 AND revision=?5",
             params![phase,agent.history.len(),agent.todos.snapshot().to_string(),self.id,self.revision]).map_err(err)?;
         if changed != 1 {
             return Err("session changed concurrently".into());
@@ -125,4 +82,68 @@ impl Store {
         self.phase = phase.into();
         Ok(())
     }
+}
+
+pub(crate) fn connect(path: &Path, create: bool) -> Result<Connection, String> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX
+        | OpenFlags::SQLITE_OPEN_NOFOLLOW;
+    if create {
+        use std::fs::OpenOptions;
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        match opts.open(path) {
+            Ok(_) => (),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    let mut db = Connection::open_with_flags(path, flags).map_err(err)?;
+    db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;")
+        .map_err(err)?;
+    let tx = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(err)?;
+    let app: i64 = tx
+        .query_row("PRAGMA application_id", [], |row| row.get(0))
+        .map_err(err)?;
+    let version: i64 = tx
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .map_err(err)?;
+    if app == 0
+        && version == 0
+        && create
+        && tx
+            .query_row("SELECT count(*) FROM sqlite_master", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .map_err(err)?
+            == 0
+    {
+        tx.pragma_update(None, "application_id", APP_ID)
+            .map_err(err)?;
+        tx.execute_batch("PRAGMA user_version=1;
+                CREATE TABLE sessions(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, phase TEXT NOT NULL,
+                   row_count INTEGER NOT NULL, todos TEXT NOT NULL);
+                CREATE TABLE messages(session_id TEXT NOT NULL REFERENCES sessions(id), seq INTEGER NOT NULL,
+                   body TEXT NOT NULL, PRIMARY KEY(session_id,seq));").map_err(err)?;
+    } else if app != APP_ID || !(1..=2).contains(&version) {
+        return Err("unsupported Amateras session database".into());
+    }
+
+    if version < 2 {
+        tx.execute_batch(
+            "ALTER TABLE sessions ADD COLUMN updated_at INTEGER;
+                ALTER TABLE sessions ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+                PRAGMA user_version=2;",
+        )
+        .map_err(err)?;
+    }
+    tx.commit().map_err(err)?;
+    Ok(db)
 }

@@ -1,0 +1,67 @@
+use rusqlite::{params, Connection, Transaction};
+use serde_json::Value;
+
+pub(super) fn append_batch(
+    tx: &Transaction<'_>,
+    id: &str,
+    offset: usize,
+    rows: &[Value],
+) -> Result<(), String> {
+    let mut insert = tx
+        .prepare("INSERT INTO messages(session_id,seq,body) VALUES (?1,?2,?3)")
+        .map_err(|e| e.to_string())?;
+    for (i, row) in rows.iter().enumerate() {
+        insert
+            .execute(params![id, offset + i, row.to_string()])
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Original rows only. Sequence repair before eligibility checks would hide missing results.
+pub(super) fn read_resume(
+    db: &Connection,
+    id: &str,
+    count: usize,
+    limit: usize,
+) -> Result<Vec<Value>, String> {
+    // Check actual rows before decoding any message. Never truncate a tool batch.
+    let actual: usize = db
+        .query_row(
+            "SELECT count(*) FROM messages WHERE session_id=?1",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    if actual > limit {
+        return Err(format!(
+            "resume message limit exceeded ({actual} > {limit})"
+        ));
+    }
+    if actual != count {
+        return Err("incomplete transcript".into());
+    }
+    let mut query = db
+        .prepare("SELECT seq,body FROM messages WHERE session_id=?1 ORDER BY seq")
+        .map_err(|e| e.to_string())?;
+    let rows = query
+        .query_map([id], |row| {
+            Ok((row.get::<_, usize>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(|e| e.to_string())?;
+    let mut result = vec![];
+    for row in rows {
+        let (seq, text) = row.map_err(|e| e.to_string())?;
+        let value: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        if seq != result.len()
+            || !matches!(value["role"].as_str(), Some("user" | "assistant" | "tool"))
+        {
+            return Err("invalid stored transcript".into());
+        }
+        result.push(value);
+    }
+    if result.len() != count {
+        return Err("incomplete transcript".into());
+    }
+    Ok(result)
+}

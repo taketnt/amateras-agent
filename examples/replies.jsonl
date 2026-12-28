@@ -1,0 +1,2 @@
+{"role":"assistant","tool_calls":[{"type":"function","id":"task1","function":{"name":"todo_list","arguments":"{\"todos\":[{\"id\":\"1\",\"content\":\"Review\",\"status\":\"in_progress\"}]}"}}]}
+{"choices":[{"message":{"role":"assistant","content":"Review started."}}]}

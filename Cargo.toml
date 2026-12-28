@@ -1,0 +1,21 @@
+[package]
+name = "amateras-agent"
+version = "0.1.0-dev"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "amateras"
+path = "cli.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+serde_json = "1"
+rusqlite = "0.32.1"
+
+[features]
+default = ["extended"]
+extended = []

@@ -12,7 +12,11 @@
       "upstream": "cli.py",
       "rust": "src/cli.rs",
       "blob": "d5222787c9a8947062c9c8ea97ab47141cea4fd5",
-      "status": "partial"
+      "status": "partial",
+      "patch": "src/cli.patch.rs",
+      "overrides": [
+        "run"
+      ]
     },
     {
       "upstream": "persistence/core/keys.py",
@@ -42,7 +46,11 @@
       "upstream": "tools/todo_tool.py",
       "rust": "src/tools/todo_tool.rs",
       "blob": "0c34959c5b5803d1e53d39ee22418ca77f4e3afe",
-      "status": "partial"
+      "status": "partial",
+      "patch": "src/tools/todo_tool.patch.rs",
+      "overrides": [
+        "prepare"
+      ]
     }
   ]
 }

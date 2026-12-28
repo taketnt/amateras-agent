@@ -122,3 +122,24 @@ fn bounded_unknown_and_invalid() {
         assert!(m["content"].as_str().unwrap().contains("error"))
     }
 }
+
+#[test]
+fn replacement_policy_is_selected_at_compile_time() {
+    let mut store = TodoStore::default();
+    let before = store
+        .call(&json!({"todos":[{"id":"x","content":"original"}]}))
+        .unwrap();
+    let result = store.call(&json!({"todos":[null,{"id":"x","content":"new"},42]}));
+    if cfg!(feature = "extended") {
+        assert_eq!(result.unwrap_err(), "expected todo object");
+        assert_eq!(store.call(&json!({})).unwrap(), before);
+    } else {
+        let after = result.unwrap();
+        let placeholder = json!({"id":"?","content":"(invalid item)","status":"pending"});
+        assert_eq!(
+            after["todos"],
+            json!([placeholder,{"id":"x","content":"new","status":"pending"},placeholder])
+        );
+    }
+    assert!(store.call(&json!({"merge":true,"todos":[null]})).is_err());
+}

@@ -58,6 +58,39 @@ fn settle(items: &mut Vec<Value>) -> usize {
     }
     omitted
 }
+#[cfg(feature = "extended")]
+#[path = "todo_tool.patch.rs"]
+mod patch;
+
+#[cfg(feature = "extended")]
+use patch::prepare;
+#[cfg(not(feature = "extended"))]
+use prepare_original as prepare;
+
+fn prepare_original(input: &[Value], merge: bool) -> Result<Vec<&Value>, &'static str> {
+    let mut seen = HashSet::new();
+    let mut unique = Vec::new();
+    for item in input.iter().rev() {
+        if !item.is_object() {
+            if merge {
+                return Err("expected todo object");
+            }
+            // Invalid entries each keep their own position on replacement.
+            unique.push(item);
+            continue;
+        }
+        let id = field(item, "id");
+        if id.is_empty() && merge {
+            continue;
+        }
+        if seen.insert(if id.is_empty() { "?" } else { id }) {
+            unique.push(item);
+        }
+    }
+    unique.reverse();
+    Ok(unique)
+}
+
 impl TodoStore {
     pub fn call(&mut self, args: &Value) -> Result<Value, &'static str> {
         if !args.is_object() {
@@ -68,27 +101,19 @@ impl TodoStore {
             let input = args["todos"].as_array().ok_or("expected todos array")?;
             let merge = args["merge"].as_bool().unwrap_or(false);
             let mut next = if merge { self.items.clone() } else { vec![] };
-            let mut seen = HashSet::new();
-            let mut unique = vec![];
-            for t in input.iter().rev() {
-                if !t.is_object() {
-                    return Err("expected todo object");
-                }
-                let id = field(t, "id");
-                if id.is_empty() && merge {
-                    continue;
-                }
-                let id = if id.is_empty() { "?" } else { id };
-                if seen.insert(id) {
-                    unique.push((id, t))
-                }
-            }
+            let unique = prepare(input, merge)?;
             let mut positions: HashMap<String, usize> = next
                 .iter()
                 .enumerate()
                 .map(|(i, t)| (field(t, "id").into(), i))
                 .collect();
-            for (id, t) in unique.into_iter().rev() {
+            for t in unique {
+                if !t.is_object() {
+                    next.push(json!({"id":"?", "content":"(invalid item)", "status":"pending"}));
+                    continue;
+                }
+                let id = field(t, "id");
+                let id = if id.is_empty() { "?" } else { id };
                 let idx = *positions.entry(id.to_string()).or_insert_with(|| {
                     next.push(json!({"id":id,"status":"pending"}));
                     next.len() - 1

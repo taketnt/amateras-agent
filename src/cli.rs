@@ -1,26 +1,33 @@
 #![forbid(unsafe_code)]
-use amateras_agent::{native::stdio::Stdio, persistence::core::keys, session_keys, Agent};
+use amateras_agent::{native::stdio::Stdio, Agent};
 use serde_json::json;
-fn run() -> Result<(), String> {
-    let args: Vec<_> = std::env::args().skip(1).collect();
-    match args.as_slice() {
+
+#[cfg(feature = "extended")]
+#[path = "cli.patch.rs"]
+mod patch;
+
+#[cfg(feature = "extended")]
+use patch::run;
+#[cfg(not(feature = "extended"))]
+use run_original as run;
+
+fn run_original(args: &[String]) -> Result<(), String> {
+    match args {
         [cmd, prompt] if cmd == "chat" => {
             let answer = Agent::default().turn(prompt, &mut Stdio, 12)?;
             println!("{}", json!({"answer":answer}));
         }
-        [cmd, key] if cmd == "profile" => println!(
-            "{}",
-            json!({"gateway":session_keys::profile_from_session_key(key),"storage":keys::session_key_profile(key)})
-        ),
-        [cmd] if cmd == "--help" => {
-            println!("amateras chat PROMPT (JSON Lines over stdio) | profile KEY")
+        [cmd] if cmd == "--help" => println!("amateras chat PROMPT (JSON Lines over stdio)"),
+        [cmd] if cmd == "--version" => {
+            println!("amateras {} (original)", env!("CARGO_PKG_VERSION"))
         }
-        _ => return Err("usage: amateras chat PROMPT | profile KEY".into()),
+        _ => return Err("usage: amateras chat PROMPT".into()),
     }
     Ok(())
 }
 fn main() {
-    if let Err(e) = run() {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if let Err(e) = run(&args) {
         eprintln!("{e}");
         std::process::exit(1)
     }

@@ -18,7 +18,7 @@
 | `evals/` | 後続 | ローカル評価データで成功率と呼出回数を測定 |
 | `gateway/` | 一部実装 | 名前空間解釈のみ。次にルーティングとスレッド分離 |
 | `hermes_agent/` | 除外 | Pythonの互換importは対象外。公開型をRustで定義 |
-| `hermes_cli/` | 一部実装 | chatとprofileは検証用。対話、設定、履歴再開は後続 |
+| `hermes_cli/` | 一部実装 | chatは両版、profileは拡張版の検証用。対話、設定、履歴再開は後続 |
 | `hermes_platform/` | 後続 | 利用可能な実行能力の宣言と解決を型で表現 |
 | `hermes_sdk/` | 後続 | Rustの公開APIを固定しイベント順を検証 |
 | `hermes_secret_port/` | 優先 | 明示的な秘密情報参照とログマスク。既存資格情報は自動読込しない |
@@ -48,7 +48,7 @@
 
 - run_agent.py、cli.py、tools/calls.py の責務を[ファイル単位で対応](UPSTREAM.md)させる。model_tools.py は旧名の互換窓口のため対象外。現段階では agent/conversation_loop.py の基本順序を実装。ストリーミング、並列実行、圧縮、課金、リトライは未実装。
 - session_keys.py と persistence/core/keys.py では、空・短いキーの扱いが異なる。gateway は agent::x を default と解釈し、storage は拒否する。main~ は明示的な main を示す。
-- tools/todo_tool.py の文字列フィールドを対象に、重複ID、順序、親の循環解消、変更時の版更新、256件・4000文字の上限を実装。非オブジェクトの項目は拒否する。型の暗黙変換、エラー文面、履歴からの復元、圧縮後の再挿入は互換対象外または未実装。
+- tools/todo_tool.py の文字列フィールドを対象に、重複ID、順序、親の循環解消、変更時の版更新、256件・4000文字の上限を実装。非オブジェクトの項目は、置換時に原版ではプレースホルダーに変換し、拡張版では拒否する。マージ時は両版で拒否する。型の暗黙変換、エラー文面、履歴からの復元、圧縮後の再挿入は互換対象外または未実装。
 - hermes_state.py と session_retention.py の永続化は次段階。まずセッション分離、クラッシュ復旧、削除範囲を検証する。
 - hermes_cli/auth_nous.py、nous_account.py、nous_auth_keepalive.py、nous_billing.py、nous_subscription.py、proxy/adapters/nous_portal.py と同等の処理を全層で除外。上流の設定・トークン・OAuthクライアントID・自動更新・テレメトリを引き継がない。
 

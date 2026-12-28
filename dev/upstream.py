@@ -23,6 +23,7 @@ def validate(data, root=ROOT):
     oid(data["baseline"])
     index = {}
     targets = set()
+    patches = set()
     for row in data["files"]:
         path, rust = row["upstream"], row["rust"]
         if not path.endswith(".py") or rust != "src/" + path[:-3] + ".rs":
@@ -34,8 +35,19 @@ def validate(data, root=ROOT):
             raise ValueError(f"unsupported status for {path}")
         index[path] = row
         targets.add(rust)
+        if "patch" in row or "overrides" in row:
+            patch = row.get("patch")
+            functions = row.get("overrides")
+            if (patch != rust[:-3] + ".patch.rs" or not isinstance(functions, list)
+                    or not functions or any(not isinstance(f, str) or
+                    not re.fullmatch("[a-z_][a-z0-9_]*", f) for f in functions)
+                    or len(set(functions)) != len(functions)):
+                raise ValueError(f"invalid patch mapping for {rust}")
+            patches.add(patch)
+    if targets & patches:
+        raise ValueError("patch cannot be a baseline source")
     actual = {p.relative_to(root).as_posix() for p in (root / "src").rglob("*.rs")}
-    mismatch = actual ^ (targets | NATIVE)
+    mismatch = actual ^ (targets | patches | NATIVE)
     if mismatch:
         raise ValueError(f"missing or unmapped Rust sources: {sorted(mismatch)}")
     return index
@@ -62,7 +74,8 @@ def review(repo, baseline, revision, index):
         if status.startswith(("R", "C")):
             paths.append(next(fields))
         mapped = [index[p]["rust"] for p in paths if p in index]
-        changes.append({"status": status, "paths": paths, "rust": mapped,
+        patches = [index[p]["patch"] for p in paths if p in index and "patch" in index[p]]
+        changes.append({"patches": patches, "status": status, "paths": paths, "rust": mapped,
                         "review": "port" if mapped else "triage"})
     return {"baseline": baseline, "target": target, "changes": changes}
 

@@ -40,3 +40,36 @@ fn no_provider_fallback_on_eof() {
         .unwrap()
         .contains("missing or oversized response"));
 }
+
+#[test]
+fn edition_and_profile_match_build() {
+    let invoke = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_amateras"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let extended = cfg!(feature = "extended");
+    let edition = if extended { "extended" } else { "original" };
+    let version = invoke(&["--version"]);
+    assert!(version.status.success());
+    assert_eq!(
+        String::from_utf8(version.stdout).unwrap().trim(),
+        format!("amateras {} ({edition})", env!("CARGO_PKG_VERSION"))
+    );
+    let help = invoke(&["--help"]);
+    assert_eq!(
+        String::from_utf8(help.stdout)
+            .unwrap()
+            .contains("profile KEY"),
+        extended
+    );
+    let profile = invoke(&["profile", "agent::dm"]);
+    assert_eq!(profile.status.success(), extended);
+    if extended {
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&profile.stdout).unwrap(),
+            serde_json::json!({"gateway":"default","storage":null})
+        );
+    }
+}

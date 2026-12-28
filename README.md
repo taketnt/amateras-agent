@@ -6,6 +6,26 @@
 
 **開発版 `0.1.0-dev`** · [機能対応表](#hermes-agentとの対応表) · [移植計画](docs/PORTING.md) · [ライセンス](LICENSE)
 
+## ビルドの選択
+
+既定は拡張版です。原版は、現時点でRustへ移植した範囲をパッチなしで実行します。両版とも標準入出力による `chat`、実行量の制限、Nousサービスの除外は共通です。
+
+| ビルド | Cargoオプション | CLI | タスク一覧の置換時にオブジェクト以外の項目がある場合 |
+|---|---|---|---|
+| 原版（original） | `--no-default-features` | `chat` | 上流に合わせて該当項目を `(invalid item)` に置換 |
+| 拡張版（extended） | `--features extended` | `chat`、`profile` | 更新全体を拒否し、変更前の状態を保持 |
+
+次のコマンドで出力先を分けると、両版を同時に保持できます。
+
+```sh
+cargo build --locked --release --no-default-features --target-dir target/original
+cargo build --locked --release --features extended --target-dir target/extended
+target/original/release/amateras --version
+target/extended/release/amateras --version
+```
+
+拡張版だけが [cli.patch.rs](src/cli.patch.rs) の `run` と [todo_tool.patch.rs](src/tools/todo_tool.patch.rs) の `prepare` を読み込みます。[関数単位の拡張手順](docs/UPSTREAM.md#関数単位の拡張)に沿って差分を管理します。
+
 ## 最初の1ターンを試す
 
 RustとCargoを用意し、リポジトリのルートで実行します。Rust 1.85.0で動作を確認しています。初回ビルド時にCargoが依存パッケージを取得する場合があります。
@@ -22,7 +42,7 @@ cargo run --locked -- chat Review < examples/replies.jsonl
 
 この回答文はサンプルに含まれています。現在のCLIは1回の起動で1ターンを実行し、推論は呼び出し側に委ねます。実行時に外部APIへ接続する機能はありません。
 
-### セッションキーを調べる
+### セッションキーを調べる（拡張版）
 
 `profile` は、同じキーをGatewayと保存処理がそれぞれどう解釈するかを表示します。
 
@@ -46,9 +66,9 @@ cargo run --locked -- profile 'agent::dm'
 |---|---|---|---|---|
 | [エージェントの状態](src/run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 会話履歴とタスクをメモリに保持。CLI終了後の再開には未対応 |
 | [会話ループ](src/agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。並列実行・再試行・履歴圧縮は未対応 |
-| [コマンドライン](src/cli.rs) | [`cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cli.py) | 1.0.6 | 一部対応 | 検証用の `chat` と `profile` を提供。対話シェルやセットアップ機能は未対応 |
+| [コマンドライン](src/cli.rs) | [`cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cli.py) | 1.0.6 | 一部対応 | 両版で `chat`、拡張版で `profile` を提供。対話シェルやセットアップ機能は未対応 |
 | [ツール呼び出し](src/tools/calls.rs) | [`tools/calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/calls.py) | 1.0.6 | 一部対応 | `todo_list` のみ実行。未登録ツールにはエラーを返す |
-| [タスク管理](src/tools/todo_tool.rs) | [`tools/todo_tool.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/todo_tool.py) | 1.0.6 | 一部対応 | 読み取り・置換・IDによる更新に対応。オブジェクト以外の項目は拒否し、履歴からの復元は行わない |
+| [タスク管理](src/tools/todo_tool.rs) | [`tools/todo_tool.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/todo_tool.py) | 1.0.6 | 一部対応 | 読み取り・置換・IDによる更新に対応。不正な項目の扱いはビルド別。履歴からの復元は未対応 |
 | [Gateway用キー](src/session_keys.rs) | [`session_keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_keys.py) | 1.0.6 | 一部対応 | 空の名前空間を `default` と解釈。メッセージの配送は未対応 |
 | [保存用キー](src/persistence/core/keys.rs) | [`persistence/core/keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/keys.py) | 1.0.6 | 一部対応 | 名前空間の判定のみ。空の名前空間は無効とし、データベースには書き込まない |
 
@@ -78,6 +98,8 @@ cargo test --locked
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 ```
+
+両版のテストとパッチを含まない一時コピーからの原版ビルドは `python3 dev/check_builds.py` で確認できます。
 
 移植を進める際は[上流変更の取り込み手順](docs/UPSTREAM.md)に沿って対応台帳とこの表を更新します。差分検出には開発用のPythonとGitを使用します。進捗は[Issue #1](https://github.com/taketnt/amateras-agent/issues/1)で追跡しています。
 

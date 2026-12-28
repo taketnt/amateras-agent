@@ -367,6 +367,133 @@ fn v1_has_no_inferred_activity_date() {
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
+        3
+    );
+}
+
+use amateras_agent::session_retention::{archive_sessions, run_auto_archive};
+
+fn old_complete(d: &Dir, id: &str) {
+    Session::open(&d.db(), id, true)
+        .unwrap()
+        .turn("first", &mut answer(), 1)
+        .unwrap();
+    rusqlite::Connection::open(d.db())
+        .unwrap()
+        .execute("UPDATE sessions SET updated_at=1 WHERE id=?1", [id])
+        .unwrap();
+}
+
+#[test]
+fn pin_and_recover_only_automatic_archives() {
+    let d = Dir::new();
+    old_complete(&d, "manual");
+    archive_sessions(&d.db(), 3, true).unwrap();
+    old_complete(&d, "fixed");
+    old_complete(&d, "auto");
+    pause(&d);
+    let db = rusqlite::Connection::open(d.db()).unwrap();
+    db.execute("UPDATE sessions SET updated_at=1 WHERE id='s'", [])
+        .unwrap();
+    assert!(d
+        .command(&["pin", "fixed"], d.0.to_str(), "")
+        .status
+        .success());
+    assert_eq!(archive_sessions(&d.db(), 3, false).unwrap(), ["auto"]);
+    assert_eq!(
+        run_auto_archive(&d.db(), 3),
+        json!({"skipped":false,"archived":1})
+    );
+    assert!(Session::open(&d.db(), "auto", false).is_err());
+    assert!(Session::open_with_limit(&d.db(), "auto", true, 1).is_err());
+    assert!(Session::open(&d.db(), "auto", false).is_err());
+    assert_eq!(
+        Session::open(&d.db(), "auto", true).unwrap().status()["rows"],
         2
     );
+    assert!(Session::open(&d.db(), "manual", true).is_err());
+    assert!(Session::open(&d.db(), "s", false)
+        .unwrap()
+        .verdict()
+        .eligible());
+    assert!(d
+        .command(&["unpin", "fixed"], d.0.to_str(), "")
+        .status
+        .success());
+    assert_eq!(archive_sessions(&d.db(), 3, false).unwrap(), ["fixed"]);
+}
+
+#[test]
+fn zero_run_is_throttled_and_failed_sweep_rolls_back() {
+    let d = Dir::new();
+    drop(d.session());
+    assert!(run_auto_archive(&d.db(), 0)["error"].is_string());
+    assert_eq!(
+        run_auto_archive(&d.db(), 3),
+        json!({"skipped":false,"archived":0})
+    );
+    old_complete(&d, "old");
+    assert_eq!(run_auto_archive(&d.db(), 3)["skipped"], true);
+    let db = rusqlite::Connection::open(d.db()).unwrap();
+    db.execute_batch(
+        "UPDATE state_meta SET value='bad';
+        CREATE TRIGGER fail BEFORE INSERT ON state_meta BEGIN SELECT RAISE(ABORT,'fail'); END;",
+    )
+    .unwrap();
+    assert!(run_auto_archive(&d.db(), 3)["error"].is_string());
+    assert!(Session::open(&d.db(), "old", false).is_ok());
+    db.execute_batch("DROP TRIGGER fail;").unwrap();
+    assert_eq!(run_auto_archive(&d.db(), 3)["archived"], 1);
+    db.execute_batch("UPDATE state_meta SET value=strftime('%s','now')-86400;")
+        .unwrap();
+    assert_eq!(run_auto_archive(&d.db(), 3)["skipped"], false);
+}
+
+#[test]
+fn cli_sweep_is_opt_in_and_extended_only() {
+    let d = Dir::new();
+    old_complete(&d, "old");
+    let input = "{\"role\":\"assistant\",\"content\":\"ok\"}\n";
+    assert!(d
+        .command(&["chat", "--session", "new", "first"], d.0.to_str(), input)
+        .status
+        .success());
+    assert!(Session::open(&d.db(), "old", false).is_ok());
+    let mut child = Command::new(env!("CARGO_BIN_EXE_amateras"))
+        .env_clear()
+        .env("AMATERAS_HOME", &d.0)
+        .env("AMATERAS_AUTO_ARCHIVE_DAYS", "3")
+        .args(["chat", "--session", "new", "second"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    assert!(String::from_utf8(out.stdout)
+        .unwrap()
+        .ends_with("{\"answer\":\"ok\"}\n"));
+    assert_eq!(
+        Session::open(&d.db(), "old", false).is_err(),
+        cfg!(feature = "extended")
+    );
+}
+
+#[test]
+fn v2_manual_archives_stay_hidden_after_upgrade() {
+    let d = Dir::new();
+    let db = rusqlite::Connection::open(d.db()).unwrap();
+    db.execute_batch(r#"PRAGMA application_id=0x414d4154; PRAGMA user_version=2;
+        CREATE TABLE sessions(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, phase TEXT NOT NULL,row_count INTEGER NOT NULL,todos TEXT NOT NULL,updated_at INTEGER,archived INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE messages(session_id TEXT NOT NULL REFERENCES sessions(id), seq INTEGER NOT NULL,body TEXT NOT NULL, PRIMARY KEY(session_id,seq));
+        INSERT INTO sessions VALUES('v2',1,'complete',0,'{"revision":0,"todos":[]}',1,1);"#).unwrap();
+    assert!(Session::open(&d.db(), "v2", true).is_err());
+    amateras_agent::session_retention::unarchive_session(&d.db(), "v2").unwrap();
+    assert!(Session::open(&d.db(), "v2", false).is_ok());
 }

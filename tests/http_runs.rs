@@ -4,19 +4,31 @@ use std::{
     process::{Child, Command, Stdio},
     time::Duration,
 };
-struct Server(Child, String);
+struct Server(Child, String, std::path::PathBuf);
 impl Drop for Server {
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
+        let _ = std::fs::remove_dir_all(&self.2);
     }
 }
 impl Server {
     fn start() -> Self {
+        static ID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "runs-{}-{}",
+            std::process::id(),
+            ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        std::fs::create_dir(&path).unwrap();
+        Self::launch(path, "local-test")
+    }
+    fn launch(path: std::path::PathBuf, key: &str) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_amateras"))
             .args(["gateway", "0"])
             .env_clear()
-            .env("AMATERAS_API_SERVER_KEY", "local-test")
+            .env("AMATERAS_HOME", &path)
+            .env("AMATERAS_API_SERVER_KEY", key)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -32,6 +44,7 @@ impl Server {
                 .strip_prefix("Listening on http://")
                 .unwrap()
                 .to_string(),
+            path,
         )
     }
     fn request(&self, path: &str, headers: &str, data: &str) -> (u16, String, String) {
@@ -118,6 +131,9 @@ fn admission_replay_and_events() {
             && frame.contains("run.completed")
             && frame.contains("確認済み")
     );
+    let server = server.restart("local-test");
+    let replay = server.request("/v1/runs", &headers, data);
+    assert!(replay.2.contains("completed") && replay.2.contains(&id));
     assert!(server.request(&path, AUTH, "").2.contains("確認済み"));
     assert!(server
         .request(&events, &format!("{AUTH}Last-Event-ID: 0\r\n"), "")
@@ -127,4 +143,47 @@ fn admission_replay_and_events() {
         .request(&format!("{events}?last_seq=0"), AUTH, "")
         .2
         .is_empty());
+}
+
+impl Server {
+    fn restart(self, key: &str) -> Self {
+        let mut old = self;
+        old.0.kill().unwrap();
+        old.0.wait().unwrap();
+        Self::launch(std::mem::take(&mut old.2), key)
+    }
+}
+#[test]
+fn restart_respects_ownership_and_never_repeats_an_unsettled_turn() {
+    let server = Server::start();
+    let headers = format!("{AUTH}Idempotency-Key: restart\r\n");
+    let body = r#"{"input":"private-request-987"}"#;
+    let (_, _, accepted) = server.request("/v1/runs", &headers, body);
+    let run = serde_json::from_str::<serde_json::Value>(&accepted).unwrap();
+    let path = format!("/v1/runs/{}", run["run_id"].as_str().unwrap());
+    let other = Command::new(env!("CARGO_BIN_EXE_amateras"))
+        .args(["gateway", "0"])
+        .env_clear()
+        .env("AMATERAS_API_SERVER_KEY", "test")
+        .env("AMATERAS_HOME", &server.2)
+        .output()
+        .unwrap();
+    assert!(!other.status.success());
+    let server = server.restart("second-key");
+    assert_eq!(
+        server
+            .request(&path, "Authorization: Bearer second-key\r\n", "")
+            .0,
+        404
+    );
+    let server = server.restart("local-test");
+    let replay = server.request("/v1/runs", &headers, body);
+    assert_eq!(replay.0, 202);
+    assert!(replay.1.contains("idempotency-replayed: true"));
+    assert!(replay.2.contains("interrupted"));
+    assert!(server.request(&path, AUTH, "").2.contains("interrupted"));
+    let raw = std::fs::read(server.2.join("runs_idempotency.db")).unwrap();
+    for text in ["private-request-987", "local-test"] {
+        assert!(!raw.windows(text.len()).any(|w| w == text.as_bytes()));
+    }
 }

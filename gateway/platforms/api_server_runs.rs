@@ -52,12 +52,11 @@ pub fn terminal_run_status(result: &Value) -> Value {
 
 use crate::{native::stdio::Stdio, Agent};
 use std::{
-    collections::HashMap,
     sync::{Arc, Condvar, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-fn now() -> f64 {
+pub(super) fn now() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -65,7 +64,6 @@ fn now() -> f64 {
 }
 
 pub(super) struct Run {
-    request: Value,
     state: Mutex<Value>,
     finished: Condvar,
 }
@@ -94,9 +92,9 @@ impl Run {
         Some(event)
     }
 
-    fn execute(&self) {
+    fn execute(&self, body: Value, store: Arc<Store>) {
         let mut agent = Agent::default();
-        let result = agent.turn(self.request["input"].as_str().unwrap(), &mut Stdio, 12);
+        let result = agent.turn(body["input"].as_str().unwrap(), &mut Stdio, 12);
         let mut fields = match result {
             Ok(answer) => terminal_run_status(&json!({"final_response":answer})),
             Err(e) if e == "turn interrupted" => terminal_run_status(&json!({"interrupted":true})),
@@ -114,17 +112,47 @@ impl Run {
             .as_object_mut()
             .unwrap()
             .extend(fields.as_object().unwrap().clone());
+        if store.update_status(&state).is_err() {
+            state["status"] = "interrupted".into();
+            state["error"] = "Result storage failed".into();
+            state["completed"] = false.into();
+            state.as_object_mut().unwrap().remove("output");
+        }
         self.finished.notify_all();
     }
 }
 
-#[derive(Default)]
+use super::api_server_run_idempotency::Store;
+use sha2::{Digest, Sha256};
 pub(super) struct Runs {
-    pub by_id: HashMap<String, Arc<Run>>,
-    keys: HashMap<String, String>,
+    current: Option<Arc<Run>>,
+    store: Arc<Store>,
 }
 pub(super) type Failure = (u16, &'static str);
+const STORAGE: Failure = (503, "run_store_unavailable");
 impl Runs {
+    pub fn open(token: &str) -> Result<Self, String> {
+        Ok(Self {
+            current: None,
+            store: Arc::new(Store::open(token)?),
+        })
+    }
+    pub fn find(&self, id: &str) -> Result<Arc<Run>, Failure> {
+        if let Some(run) = &self.current {
+            if run.state.lock().unwrap()["run_id"] == id {
+                return Ok(run.clone());
+            }
+        }
+        let state = self
+            .store
+            .status_for_run(id)
+            .map_err(|_| STORAGE)?
+            .ok_or((404, "run_not_found"))?;
+        Ok(Arc::new(Run {
+            state: Mutex::new(state),
+            finished: Condvar::new(),
+        }))
+    }
     pub fn admit(&mut self, body: Value, key: Option<String>) -> Result<(Value, bool), Failure> {
         // Refuse unimplemented session/model options instead of silently dropping them.
         if body.as_object().map(|o| o.len()) != Some(1)
@@ -133,49 +161,53 @@ impl Runs {
         {
             return Err((400, "invalid_request"));
         }
+        let identity = json!({"body":body,"gateway_session_key":""});
+        let fp = format!("{:x}", Sha256::digest(identity.to_string().as_bytes()));
         if let Some(k) = &key {
             if k.is_empty() || k.len() > 255 || !k.bytes().all(|b| b.is_ascii_graphic()) {
                 return Err((400, "invalid_idempotency_key"));
             }
-            if let Some(id) = self.keys.get(k) {
-                let run = &self.by_id[id];
-                if run.request != body {
+            if let Some((prior, state)) = self.store.lookup(k).map_err(|_| STORAGE)? {
+                if prior != fp {
                     return Err((409, "idempotency_key_conflict"));
                 }
-                let snapshot = run.snapshot();
+                let id = state["run_id"].as_str().ok_or(STORAGE)?;
+                let snapshot = self.find(id)?.snapshot();
                 return Ok((
-                    accepted_response(id, snapshot["status"].as_str().unwrap(), true).0,
+                    accepted_response(id, snapshot["status"].as_str().ok_or(STORAGE)?, true).0,
                     true,
                 ));
             }
         }
-        // One provider stream, one turn at a time. Never evict a key and replay a tool.
-        if self.by_id.len() >= 128 {
-            return Err((503, "run_capacity"));
-        }
         if self
-            .by_id
-            .values()
-            .any(|r| r.state.lock().unwrap()["status"] == "running")
+            .current
+            .as_ref()
+            .is_some_and(|r| r.state.lock().unwrap()["status"] == "running")
         {
             return Err((429, "run_busy"));
         }
         let timestamp = now();
-        let id = format!("run_{:016x}{:016x}", timestamp.to_bits(), self.by_id.len());
+        let id = self.store.new_id().map_err(|_| STORAGE)?;
+        let state = json!({"run_id":id,"object":"hermes.run","status":"running","created_at":timestamp,"updated_at":timestamp});
+        self.store
+            .reserve(key.as_deref(), &fp, &state)
+            .map_err(|_| STORAGE)?;
         let run = Arc::new(Run {
-            request: body,
-            state: Mutex::new(
-                json!({"run_id":id,"object":"hermes.run","status":"running","created_at":timestamp,"updated_at":timestamp}),
-            ),
+            state: Mutex::new(state),
             finished: Condvar::new(),
         });
         let worker = run.clone();
-        std::thread::Builder::new()
-            .spawn(move || worker.execute())
-            .map_err(|_| (503, "worker_unavailable"))?;
-        self.by_id.insert(id.clone(), run);
-        if let Some(k) = key {
-            self.keys.insert(k, id.clone());
+        let store = self.store.clone();
+        self.current = Some(run.clone());
+        if std::thread::Builder::new()
+            .spawn(move || worker.execute(body, store))
+            .is_err()
+        {
+            let mut state = run.state.lock().unwrap();
+            state["status"] = "failed".into();
+            state["error"] = "Worker unavailable".into();
+            self.store.update_status(&state).map_err(|_| STORAGE)?;
+            return Err((503, "worker_unavailable"));
         }
         Ok((accepted_response(&id, "started", false).0, false))
     }

@@ -75,13 +75,7 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
     let (id, events) = rest
         .strip_suffix("/events")
         .map_or((rest, false), |id| (id, true));
-    let run = runs
-        .lock()
-        .unwrap()
-        .by_id
-        .get(id)
-        .cloned()
-        .ok_or((404, "run_not_found"))?;
+    let run = runs.lock().unwrap().find(id)?;
     if !events {
         return Ok(json_reply(200, run.snapshot()));
     }
@@ -109,8 +103,9 @@ pub fn serve(port: u16) -> Result<(), String> {
         .filter(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_graphic()))
         .ok_or("set AMATERAS_API_SERVER_KEY to a nonempty visible ASCII token")?;
     let server = Arc::new(Server::http(("127.0.0.1", port)).map_err(|e| e.to_string())?);
+    let runs = Mutex::new(Runs::open(&key)?);
     eprintln!("Listening on http://{}", server.server_addr());
-    let runs = Arc::new(Mutex::new(Runs::default()));
+
     std::thread::scope(|scope| {
         for _ in 0..4 {
             scope.spawn(|| {

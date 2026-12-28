@@ -1,5 +1,7 @@
 """Test both variants and compile the original from a patch-free temporary copy."""
 import os
+import json
+from upstream import NATIVE
 from pathlib import Path
 import shutil
 import subprocess
@@ -19,8 +21,10 @@ def main():
         copy = Path(tmp)
         for filename in ("Cargo.toml", "Cargo.lock"):
             shutil.copy2(ROOT / filename, copy)
-        shutil.copytree(ROOT / "src", copy / "src",
-                        ignore=shutil.ignore_patterns("*.patch.rs"))
+        data = json.loads((ROOT / "dev/upstream.json").read_text())
+        for path in NATIVE | {row["rust"] for row in data["files"]}:
+            (copy / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / path, copy / path)
         target = copy / "target"
         cargo(copy, "build", "--no-default-features", "--target-dir", target)
         exe = target / "debug" / ("amateras.exe" if os.name == "nt" else "amateras")

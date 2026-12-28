@@ -1,23 +1,23 @@
 # 上流変更の取り込み
 
-[対応台帳](../dev/upstream.json) が基準コミットと移植済みファイルの正本。対象の相対パスとファイル名を維持し、拡張子を .py から .rs に変えて src/ 以下に置く。複数の上流ファイルを1ファイルにまとめない。部分実装は partial とし、対象の互換性を検証後に ported にする。
+[対応台帳](../dev/upstream.json) が基準コミットと移植済みファイルの正本。対象の相対パスとファイル名を維持し、拡張子を .py から .rs に変え、リポジトリ直下から同じ場所に置く。複数の上流ファイルを1ファイルにまとめない。部分実装は partial とし、対象の互換性を検証後に ported にする。
 
 | Hermes Agent | Amateras Agent | 対応する責務 |
 |---|---|---|
-| agent/conversation_loop.py | src/agent/conversation_loop.rs | 会話ループ |
-| cli.py | src/cli.rs | CLI入口 |
-| persistence/core/keys.py | src/persistence/core/keys.rs | 保存用のキーと名前空間 |
-| run_agent.py | src/run_agent.rs | エージェント状態とターン入口 |
-| session_rules/turns.py | src/session_rules/turns.rs | 呼び出しID |
-| session_rules/tool_call_entries.py | src/session_rules/tool_call_entries.rs | ツール引数の解釈 |
-| session_rules/recovery.py | src/session_rules/recovery.rs | 履歴の照合 |
-| session_rules/plain_batches.py | src/session_rules/plain_batches.rs | 結果の整合性 |
-| session_rules/tool_result_order.py | src/session_rules/tool_result_order.rs | 結果の順序修復 |
-| session_keys.py | src/session_keys.rs | Gateway用のキー |
-| tools/calls.py | src/tools/calls.rs | ツール呼び出し |
-| tools/todo_tool.py | src/tools/todo_tool.rs | タスク管理とスキーマ |
+| agent/conversation_loop.py | agent/conversation_loop.rs | 会話ループ |
+| cli.py | cli.rs | CLI入口 |
+| persistence/core/keys.py | persistence/core/keys.rs | 保存用のキーと名前空間 |
+| run_agent.py | run_agent.rs | エージェント状態とターン入口 |
+| session_rules/turns.py | session_rules/turns.rs | 呼び出しID |
+| session_rules/tool_call_entries.py | session_rules/tool_call_entries.rs | ツール引数の解釈 |
+| session_rules/recovery.py | session_rules/recovery.rs | 履歴の照合 |
+| session_rules/plain_batches.py | session_rules/plain_batches.rs | 結果の整合性 |
+| session_rules/tool_result_order.py | session_rules/tool_result_order.rs | 結果の順序修復 |
+| session_keys.py | session_keys.rs | Gateway用のキー |
+| tools/calls.py | tools/calls.rs | ツール呼び出し |
+| tools/todo_tool.py | tools/todo_tool.rs | タスク管理とスキーマ |
 
-src/lib.rs はモジュール宣言と再公開のみ。src/native/stdio.rs は独自の標準入出力アダプター。新規の独自コードは上流由来のファイルと分離して例外リストで明示する。tests/ は独自の互換性試験。上流テストの転載は行わない。
+lib.rs はモジュール宣言と再公開のみ。native/stdio.rs は独自の標準入出力アダプター。新規の独自コードは上流由来のファイルと分離して例外リストで明示する。tests/ は独自の互換性試験。上流テストの転載は行わない。
 
 ## 差分の確認
 
@@ -40,8 +40,8 @@ python3 dev/upstream.py ../hermes-agent --ref origin/main > /tmp/amateras-change
 
 | 原版 | 増分 | 切り替える関数 | 独自の動作 |
 |---|---|---|---|
-| [cli.rs](../src/cli.rs) | [cli.patch.rs](../src/cli.patch.rs) | run | profile、ヘルプ、版の表示 |
-| [todo_tool.rs](../src/tools/todo_tool.rs) | [todo_tool.patch.rs](../src/tools/todo_tool.patch.rs) | prepare | オブジェクト以外のタスクを置換前に拒否 |
+| [cli.rs](../cli.rs) | [cli.patch.rs](../cli.patch.rs) | run | profile、ヘルプ、版の表示 |
+| [todo_tool.rs](../tools/todo_tool.rs) | [todo_tool.patch.rs](../tools/todo_tool.patch.rs) | prepare | オブジェクト以外のタスクを置換前に拒否 |
 
 1. 変更する処理を関数に切り出し、原版を `関数名_original` とする。呼び出し側は共通名を使う。メソッドは必要な部分だけ関数に切り出す。
 2. 原版側で次のように関数を選ぶ。モジュール宣言自体を条件付きにし、原版ではパッチファイルを読み込まない。複数の関数を変更する場合もモジュール宣言は1回とする。

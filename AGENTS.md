@@ -7,12 +7,12 @@
 - Amateras Agent は [Hermes Agent](https://github.com/NousResearch/hermes-agent) の動作仕様を参照する独立したRustプロジェクト。Forkや上流履歴のマージは行わない。README、ブランド、配布物は本プロジェクト用に作成する。
 - 作業開始時に [移植計画](docs/PORTING.md)、[対応台帳](dev/upstream.json)、[取り込み手順](docs/UPSTREAM.md)、[ライセンス確認記録](docs/LICENSE-REVIEW.md) と対象ブランチの最新状態を確認する。
 - 台帳の baseline を参照する。パッケージ版だけで仕様を推定しない。ディレクトリ単位で対象範囲を決め、関数ごとに入出力、状態遷移、失敗時の挙動、制限値を調べる。上流と比較できるテストを用意する。
-- 上流の1ファイルにRustの1ファイルを対応させる。相対階層・ベース名を保ち、例えば tools/calls.py は src/tools/calls.rs に置く。複数ファイルの責務を統合しない。上流に対応先のない共通基盤は src/native/ 等へ分離し、台帳検査の例外と理由を明示する。
+- 上流の1ファイルにRustの1ファイルを対応させる。リポジトリ直下から相対階層・ベース名を保ち（src などの接頭階層を追加しない）、例えば tools/calls.py は tools/calls.rs に置く。複数ファイルの責務を統合しない。上流に対応先のない共通基盤は native/ 等へ分離し、台帳検査の例外と理由を明示する。
 - 対応台帳には上流パス、Rustパス、参照版のGit blob ID、実装状況を記す。一部分だけの移植は partial。対象範囲を検証してから ported にする。READMEの対応表には元バージョン、参照コミット、対応可否、独自変更と未対応範囲を記載し、同じPRで更新する。
 
 ## 独自拡張とビルド
 
-- 上流に対応する処理への独自変更は、同じディレクトリに元のベース名で増分ファイルを作る。例は src/tools/todo_tool.rs と src/tools/todo_tool.patch.rs。ファイル全体の複製を避け、変更する関数だけを同じシグネチャでオーバーライドする。
+- 上流に対応する処理への独自変更は、同じディレクトリに元のベース名で増分ファイルを作る。例は tools/todo_tool.rs と tools/todo_tool.patch.rs。ファイル全体の複製を避け、変更する関数だけを同じシグネチャでオーバーライドする。
 - 原版の関数を foo_original、増分を patch::foo とし、呼び出し側は共通名 foo を使う。拡張から共通処理を再利用する場合は super::foo_original を呼ぶ。モジュール宣言自体を #[cfg(feature = "extended")] で制御する。台帳に patch と overrides を登録する。
 - 原版は cargo build --locked --release --no-default-features --target-dir target/original で作る。パッチが物理的に存在しなくてもビルドできる状態を保つ。原版の範囲は移植済みのRust実装に限る。
 - 既定の拡張版は cargo build --locked --release --features extended --target-dir target/extended で作る。差がある関数は両方の期待値を検証する。通信の制約と安全上の検査は両版で共通にする。

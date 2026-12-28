@@ -4,80 +4,80 @@
   "files": [
     {
       "upstream": "agent/conversation_loop.py",
-      "rust": "src/agent/conversation_loop.rs",
+      "rust": "agent/conversation_loop.rs",
       "blob": "a39db2b0842d9b5413cdb82c70ed355deea4f015",
       "status": "partial"
     },
     {
       "upstream": "cli.py",
-      "rust": "src/cli.rs",
+      "rust": "cli.rs",
       "blob": "d5222787c9a8947062c9c8ea97ab47141cea4fd5",
       "status": "partial",
-      "patch": "src/cli.patch.rs",
+      "patch": "cli.patch.rs",
       "overrides": [
         "run"
       ]
     },
     {
       "upstream": "persistence/core/keys.py",
-      "rust": "src/persistence/core/keys.rs",
+      "rust": "persistence/core/keys.rs",
       "blob": "75fce28929cea3ab5da6f9dfcb7e6cb738f5a257",
       "status": "partial"
     },
     {
       "upstream": "run_agent.py",
-      "rust": "src/run_agent.rs",
+      "rust": "run_agent.rs",
       "blob": "48901a5b6f481476142984a89a2213bd49774b2c",
       "status": "partial"
     },
     {
       "upstream": "session_keys.py",
-      "rust": "src/session_keys.rs",
+      "rust": "session_keys.rs",
       "blob": "3187bffbb613fb45b70f9b2fcb644509e3971817",
       "status": "partial"
     },
     {
       "upstream": "session_rules/plain_batches.py",
-      "rust": "src/session_rules/plain_batches.rs",
+      "rust": "session_rules/plain_batches.rs",
       "blob": "12f11f49dcc032defb25fabc9d325249b0b94f57",
       "status": "partial"
     },
     {
       "upstream": "session_rules/recovery.py",
-      "rust": "src/session_rules/recovery.rs",
+      "rust": "session_rules/recovery.rs",
       "blob": "bd6b6756fe685784891b33ba806ae8b40a8d4249",
       "status": "partial"
     },
     {
       "upstream": "session_rules/tool_call_entries.py",
-      "rust": "src/session_rules/tool_call_entries.rs",
+      "rust": "session_rules/tool_call_entries.rs",
       "blob": "d8c2048d25f5d4d1db01b388b20d0054546923af",
       "status": "partial"
     },
     {
       "upstream": "session_rules/tool_result_order.py",
-      "rust": "src/session_rules/tool_result_order.rs",
+      "rust": "session_rules/tool_result_order.rs",
       "blob": "25b59fc62e5c6ebc3b2aa9f97789022ef0060796",
       "status": "partial"
     },
     {
       "upstream": "session_rules/turns.py",
-      "rust": "src/session_rules/turns.rs",
+      "rust": "session_rules/turns.rs",
       "blob": "09d3960d9efd5ff459b0ac7f2018d3744dd6d18a",
       "status": "partial"
     },
     {
       "upstream": "tools/calls.py",
-      "rust": "src/tools/calls.rs",
+      "rust": "tools/calls.rs",
       "blob": "5640ea082c8686334947f66b8aa0fc31a9752ecb",
       "status": "partial"
     },
     {
       "upstream": "tools/todo_tool.py",
-      "rust": "src/tools/todo_tool.rs",
+      "rust": "tools/todo_tool.rs",
       "blob": "0c34959c5b5803d1e53d39ee22418ca77f4e3afe",
       "status": "partial",
-      "patch": "src/tools/todo_tool.patch.rs",
+      "patch": "tools/todo_tool.patch.rs",
       "overrides": [
         "prepare"
       ]

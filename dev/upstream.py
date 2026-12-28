@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-NATIVE = {"src/lib.rs", "src/native/stdio.rs"}
+NATIVE = {"lib.rs", "native/stdio.rs"}
 
 
 def oid(value):
@@ -26,7 +26,7 @@ def validate(data, root=ROOT):
     patches = set()
     for row in data["files"]:
         path, rust = row["upstream"], row["rust"]
-        if not path.endswith(".py") or rust != "src/" + path[:-3] + ".rs":
+        if not path.endswith(".py") or rust != path[:-3] + ".rs":
             raise ValueError(f"non-mirroring path: {path!r} -> {rust!r}")
         if path in index or rust in targets or rust in NATIVE:
             raise ValueError(f"duplicate or reserved path: {rust!r}")
@@ -46,7 +46,10 @@ def validate(data, root=ROOT):
             patches.add(patch)
     if targets & patches:
         raise ValueError("patch cannot be a baseline source")
-    actual = {p.relative_to(root).as_posix() for p in (root / "src").rglob("*.rs")}
+    actual = {p.relative_to(root).as_posix()
+              for child in root.iterdir() if child.name not in {".git", "tests", "target"}
+              for p in ([child] if child.is_file() else child.rglob("*.rs"))
+              if p.suffix == ".rs"}
     mismatch = actual ^ (targets | patches | NATIVE)
     if mismatch:
         raise ValueError(f"missing or unmapped Rust sources: {sorted(mismatch)}")

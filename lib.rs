@@ -46,3 +46,6 @@ pub mod session_rules {
     pub mod tool_result_order;
     pub mod turns;
 }
+
+#[path = "plugins/security-guidance/__init__.rs"]
+pub mod security_guidance;

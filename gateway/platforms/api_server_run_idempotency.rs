@@ -16,24 +16,7 @@ fn decode(raw: &str) -> rusqlite::Result<Value> {
 }
 impl Store {
     pub fn open(token: &str) -> Result<Self, String> {
-        let path = crate::amateras_constants::state_db(true)?.with_file_name("runs_idempotency.db");
-        let mut opts = OpenOptions::new();
-        opts.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(0o600);
-        }
-        if let Err(e) = opts.open(&path) {
-            if e.kind() != std::io::ErrorKind::AlreadyExists {
-                return Err(e.to_string());
-            }
-        }
-        let mut db = Connection::open_with_flags(
-            path,
-            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-        )
-        .map_err(|e| e.to_string())?;
+        let mut db = Self::local_db("runs_idempotency.db")?;
         db.busy_timeout(Duration::from_millis(250))
             .map_err(|e| e.to_string())?;
         // Keep the exclusive lock until shutdown. Never settle another live worker's run.
@@ -46,6 +29,41 @@ impl Store {
             scope: digest(format!("default\0{token}").as_bytes()),
             db: Mutex::new(db),
         })
+    }
+    fn local_db(filename: &str) -> Result<Connection, String> {
+        let path = crate::amateras_constants::state_db(true)?.with_file_name(filename);
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        if let Err(e) = opts.open(&path) {
+            if e.kind() != std::io::ErrorKind::AlreadyExists {
+                return Err(e.to_string());
+            }
+        }
+        let db = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )
+        .map_err(|e| e.to_string())?;
+        db.execute_batch("PRAGMA trusted_schema=OFF;")
+            .map_err(|e| e.to_string())?;
+        Ok(db)
+    }
+    pub(super) fn attach_approvals(
+        &self,
+        gate: crate::approval::gate::Gate,
+    ) -> Result<crate::approval::gate::Gate, String> {
+        gate.with_storage(
+            Self::local_db("tool_approvals.db")?,
+            "local",
+            &self.scope,
+            "gateway",
+        )
+        .map_err(String::from)
     }
     fn recover(db: &mut Connection) -> rusqlite::Result<()> {
         let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Exclusive)?;

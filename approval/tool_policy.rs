@@ -10,13 +10,14 @@ pub enum Decision {
     Deny,
 }
 
+#[derive(Clone)]
 struct Rule {
     name: String,
     target: Option<(String, String)>,
     decision: Decision,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Policy(Vec<Rule>);
 
 fn matches(pattern: &str, value: &str) -> bool {
@@ -49,6 +50,16 @@ fn pattern(s: &str) -> Result<String, &'static str> {
 }
 
 impl Policy {
+    pub(crate) fn gateway_policy() -> Result<Self, String> {
+        let raw = match std::env::var("AMATERAS_TOOL_POLICY") {
+            Err(std::env::VarError::NotPresent) => return Ok(Self::default()),
+            Ok(raw) => raw,
+            _ => return Err("invalid AMATERAS_TOOL_POLICY".into()),
+        };
+        let map = serde_json::from_str(&raw).map_err(|_| "invalid AMATERAS_TOOL_POLICY")?;
+        Self::parse(&map).map_err(String::from)
+    }
+
     /// Parse the approvals.tools map. Only exact and trailing-star patterns are supported.
     pub fn parse(map: &Value) -> Result<Self, &'static str> {
         let mut rules = Vec::new();

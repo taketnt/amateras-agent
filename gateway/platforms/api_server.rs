@@ -41,21 +41,24 @@ fn authenticated(req: &Request, secret: &str) -> bool {
         .fold(0u8, |acc, (a, b)| acc | std::hint::black_box(a ^ b))
         == 0
 }
+fn read_json(req: &mut Request) -> Result<Value, Failure> {
+    let mut bytes = Vec::new();
+    req.as_reader()
+        .take(65537)
+        .read_to_end(&mut bytes)
+        .map_err(|_| (400, "invalid_body"))?;
+    if bytes.len() > 65536 {
+        return Err((413, "input_too_large"));
+    }
+    serde_json::from_slice(&bytes).map_err(|_| (400, "invalid_json"))
+}
 fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, Failure> {
     if !authenticated(req, secret) {
         return Err((401, "invalid_api_key"));
     }
     if req.method() == &Method::Post && req.url() == "/v1/runs" {
         let key = header(req, "Idempotency-Key")?.map(str::to_owned);
-        let mut bytes = Vec::new();
-        req.as_reader()
-            .take(65537)
-            .read_to_end(&mut bytes)
-            .map_err(|_| (400, "invalid_body"))?;
-        if bytes.len() > 65536 {
-            return Err((413, "input_too_large"));
-        }
-        let body = serde_json::from_slice(&bytes).map_err(|_| (400, "invalid_json"))?;
+        let body = read_json(req)?;
         let (value, replayed) = runs.lock().unwrap().admit(body, key)?;
         let mut reply = json_reply(202, value);
         if replayed {
@@ -66,6 +69,16 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
             );
         }
         return Ok(reply);
+    }
+    if req.method() == &Method::Post {
+        let id = req
+            .url()
+            .strip_prefix("/v1/runs/")
+            .and_then(|s| s.strip_suffix("/approval"))
+            .filter(|id| !id.is_empty() && !id.contains('/'))
+            .ok_or((404, "not_found"))?;
+        let run = runs.lock().unwrap().find(id)?;
+        return Ok(json_reply(200, run.respond(&read_json(req)?)?));
     }
     if req.method() != &Method::Get {
         return Err((404, "not_found"));
@@ -83,10 +96,10 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
         .or_else(|| query.split('&').find_map(|p| p.strip_prefix("last_seq=")))
         .and_then(|s| s.trim().parse::<i64>().ok())
         .unwrap_or(-1);
-    let frame = if cursor >= 0 {
+    let frame = if let Some(event) = run.next_event(cursor) {
+        format!("id: {}\ndata: {event}\n\n", event["seq"])
+    } else if cursor >= 0 {
         String::new()
-    } else if let Some(event) = run.terminal_event() {
-        format!("id: 0\ndata: {event}\n\n")
     } else {
         ": pending\n\n".into()
     };

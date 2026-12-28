@@ -24,13 +24,21 @@ impl Server {
         Self::launch(path, "local-test")
     }
     fn launch(path: std::path::PathBuf, key: &str) -> Self {
+        Self::configured(path, key, "{}", false)
+    }
+    fn configured(path: std::path::PathBuf, key: &str, policy: &str, remember: bool) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_amateras"))
             .args(["gateway", "0"])
             .env_clear()
             .env("AMATERAS_HOME", &path)
             .env("AMATERAS_API_SERVER_KEY", key)
+            .env("AMATERAS_TOOL_POLICY", policy)
+            .env(
+                "AMATERAS_REMEMBER_APPROVALS",
+                if remember { "1" } else { "0" },
+            )
             .stdin(Stdio::piped())
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
@@ -186,4 +194,134 @@ fn restart_respects_ownership_and_never_repeats_an_unsettled_turn() {
     for text in ["private-request-987", "local-test"] {
         assert!(!raw.windows(text.len()).any(|w| w == text.as_bytes()));
     }
+}
+
+use serde_json::{json, Value};
+const ASK: &str = r#"{"todo_list":"ask"}"#;
+impl Server {
+    fn policy(self, key: &str, policy: &str, remember: bool) -> Self {
+        let mut old = self;
+        old.0.kill().unwrap();
+        old.0.wait().unwrap();
+        Self::configured(std::mem::take(&mut old.2), key, policy, remember)
+    }
+    fn submit(&mut self, auth: &str, times: usize) -> String {
+        let (code, _, body) = self.request("/v1/runs", auth, r#"{"input":"tasks"}"#);
+        assert_eq!(code, 202, "{body}");
+        let id = serde_json::from_str::<Value>(&body).unwrap()["run_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let calls:Vec<_>=(0..times).map(|i|json!({"type":"function","id":i.to_string(),"function":{"name":"todo","arguments":json!({"todos":[{"id":"1","content":"private-marker"}]}).to_string()}})).collect();
+        let stdin = self.0.stdin.as_mut().unwrap();
+        writeln!(stdin, "{}", json!({"role":"assistant","tool_calls":calls})).unwrap();
+        writeln!(
+            stdin,
+            "{}",
+            json!({"role":"assistant","content":"finished"})
+        )
+        .unwrap();
+        format!("/v1/runs/{id}")
+    }
+    fn event(&self, path: &str, auth: &str, after: i64) -> Value {
+        let (status, _, s) = self.request(&format!("{path}/events?last_seq={after}"), auth, "");
+        assert_eq!(status, 200);
+        let raw = s
+            .lines()
+            .find_map(|s| s.strip_prefix("data: "))
+            .unwrap_or_else(|| panic!("missing SSE data: {s}"));
+        serde_json::from_str(raw).unwrap()
+    }
+    fn answer(&self, path: &str, auth: &str, event: &Value, choice: &str) -> u16 {
+        self.request(
+            &format!("{path}/approval"),
+            auth,
+            &json!({"choice":choice,"request_id":event["request_id"]}).to_string(),
+        )
+        .0
+    }
+    fn results(&mut self) -> Vec<Value> {
+        let mut lines = BufReader::new(self.0.stdout.as_mut().unwrap()).lines();
+        let _first = lines.next().unwrap().unwrap();
+        let follow: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+        follow["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|m| m["role"] == "tool")
+            .map(|m| serde_json::from_str(m["content"].as_str().unwrap()).unwrap())
+            .collect()
+    }
+}
+
+#[test]
+fn approval_is_bound_to_one_pending_call() {
+    let mut s = Server::start().policy("local-test", ASK, false);
+    let p = s.submit(AUTH, 3);
+    let a = s.event(&p, AUTH, -1);
+    assert_eq!(a["event"], "approval.request");
+    assert_eq!(a["choices"], json!(["once", "session", "deny"]));
+    assert!(!a.to_string().contains("private-marker"));
+    let snapshot: Value = serde_json::from_str(&s.request(&p, AUTH, "").2).unwrap();
+    assert_eq!(snapshot["status"], "waiting_for_approval");
+    assert_eq!(snapshot["approval"], a);
+    assert_eq!(s.request("/v1/runs", AUTH, r#"{"input":"other"}"#).0, 429);
+    assert_eq!(s.answer(&p, "", &a, "once"), 401);
+    assert_eq!(s.answer(&p, AUTH, &a, "always"), 400);
+    assert_eq!(s.answer(&p, AUTH, &json!({}), "once"), 400);
+    assert_eq!(s.answer(&p, AUTH, &a, "once"), 200);
+    let b = s.event(&p, AUTH, 0);
+    assert_ne!(b["request_id"], a["request_id"]);
+    assert_eq!(s.answer(&p, AUTH, &a, "once"), 409);
+    assert_eq!(s.answer(&p, AUTH, &b, "session"), 200);
+    assert_eq!(s.event(&p, AUTH, 1)["event"], "run.completed");
+    assert_eq!(s.answer(&p, AUTH, &b, "session"), 409);
+    let outcomes = s.results();
+    assert_eq!(outcomes.len(), 3);
+    assert!(outcomes.iter().all(|v| v.get("error").is_none()));
+    let p = s.submit(AUTH, 1);
+    let a = s.event(&p, AUTH, -1);
+    assert_eq!(s.answer(&p, AUTH, &a, "deny"), 200);
+    assert_eq!(s.event(&p, AUTH, 0)["event"], "run.completed");
+    assert_eq!(s.results()[0]["error"], "approval refused");
+}
+
+#[test]
+fn remembered_approval_respects_key_and_current_policy() {
+    let mut s = Server::start().policy("local-test", ASK, true);
+    let p = s.submit(AUTH, 1);
+    let a = s.event(&p, AUTH, -1);
+    assert_eq!(s.answer(&p, AUTH, &a, "always"), 200);
+    assert_eq!(s.event(&p, AUTH, 0)["event"], "run.completed");
+    let mut s = s.policy("local-test", ASK, true);
+    let p = s.submit(AUTH, 1);
+    assert_eq!(s.event(&p, AUTH, -1)["event"], "run.completed");
+    assert!(s.results()[0].get("error").is_none());
+    let mut s = s.policy("local-test", r#"{"todo":"deny"}"#, true);
+    let p = s.submit(AUTH, 1);
+    assert_eq!(s.event(&p, AUTH, -1)["event"], "run.completed");
+    assert_eq!(s.results()[0]["error"], "tool denied by policy");
+    let auth = "Authorization: Bearer second\r\n";
+    let mut s = s.policy("second", ASK, true);
+    let p = s.submit(auth, 1);
+    let a = s.event(&p, auth, -1);
+    assert_eq!(a["event"], "approval.request");
+    let s = s.policy("second", ASK, true);
+    assert_eq!(s.answer(&p, auth, &a, "once"), 409);
+    assert!(s.request(&p, auth, "").2.contains("interrupted"));
+}
+
+#[test]
+fn invalid_local_policy_rejects_startup() {
+    let s = Server::start();
+    let result = Command::new(env!("CARGO_BIN_EXE_amateras"))
+        .args(["gateway", "0"])
+        .env_clear()
+        .env("AMATERAS_API_SERVER_KEY", "test")
+        .env("AMATERAS_HOME", &s.2)
+        .env("AMATERAS_TOOL_POLICY", r#"{"todo":"invalid"}"#)
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("invalid tool policy"));
 }

@@ -30,6 +30,9 @@ use run_original as run;
 
 fn run_original(args: &[String]) -> Result<(), String> {
     match args {
+        [cmd, port] if cmd == "gateway" => amateras_agent::gateway::platforms::api_server::serve(
+            port.parse().map_err(|_| "invalid port")?,
+        )?,
         [cmd, flag, id, prompt] if cmd == "chat" && flag == "--session" => {
             let answer = open_session(id, true)?.turn(prompt, &mut Stdio, 12)?;
             println!("{}", json!({"answer":answer}));
@@ -77,6 +80,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
         [cmd] if cmd == "--help" => {
             println!("amateras chat [--session ID] PROMPT (JSON Lines over stdio)");
             println!("amateras status ID");
+            println!("amateras gateway PORT");
             println!("amateras resume ID");
             println!("amateras stop ID");
             println!("amateras archive DAYS [--apply]");

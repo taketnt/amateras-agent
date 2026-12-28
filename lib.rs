@@ -46,3 +46,5 @@ pub mod session_rules {
     pub mod tool_result_order;
     pub mod turns;
 }
+#[path = "claude-subscription-directsdk/directsdk.rs"]
+pub mod directsdk;

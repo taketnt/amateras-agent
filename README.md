@@ -42,7 +42,17 @@ cargo run --locked -- chat Review < examples/replies.jsonl
 {"answer":"Review started."}
 ```
 
-この回答文はサンプルに含まれています。現在のCLIは1回の起動で1ターンを実行し、推論は呼び出し側に委ねます。実行時に外部APIへ接続する機能はありません。
+この回答文はサンプルに含まれています。通常の `chat` は呼び出し側が推論結果を渡します。
+
+### インストール済みの公式CLIを使う（実験機能）
+
+両ビルドに標準搭載しています。本人専用の信頼できる環境で、公式の `claude` がPATH上にあり、本人がログイン済みの場合のみ使用してください。次の指定でプロンプトが外部に送信され、本人の利用枠を消費します。追加利用料金の有無は契約と設定に依存します。
+
+```sh
+amateras chat --provider claude-subscription-directsdk-experimental "こんにちは"
+```
+
+`claude auth status` で `loggedIn=true` と `authMethod=claude.ai` を確認します。契約種別や残量を保証するものではありません。単発テキスト専用です。共有サーバーでの代理利用、認証情報の受け渡し、別プロバイダーへの自動切替は扱いません。公式CLI本体は同梱しません。
 
 ### セッションキーを調べる（拡張版）
 
@@ -102,6 +112,7 @@ tail -n 1 examples/replies.jsonl | cargo run --locked -- resume demo-1
 
 | 機能 | 移植元 | 元バージョン | 対応状況 | 対応範囲・差分 |
 |---|---|---|---|---|
+| [外部CLI経由の推論](claude-subscription-directsdk/directsdk.rs) | [directsdk.py](https://github.com/NousResearch/hermes-official-plugins/blob/1b6b4148f3c6d11617caa9bca7b5ad634cba7df6/claude-subscription-directsdk/directsdk.py) · [MIT](notices/Claude-Subscription-DirectSDK.txt) | 0.5.12 | 一部対応 | 明示選択・単発のstream-json入出力。履歴再送、ツール連携、通信中継と生成回数の厳密な制御は未対応 |
 | [エージェントの状態](run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 通常はメモリ内で保持。セッションIDを指定すると履歴とタスクを保存 |
 | [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。並列実行・再試行・履歴圧縮は未対応 |
 | [コマンドライン](cli.rs) | [`cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cli.py) | 1.0.6 | 一部対応 | 両版で `chat`、`status`、`resume`、拡張版で `profile`、`step` を提供。対話シェルやセットアップ機能は未対応 |

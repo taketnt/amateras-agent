@@ -239,3 +239,34 @@ fn checkpoint_cli_roundtrip() {
         .unwrap()
         .contains("Review started."));
 }
+
+#[test]
+fn model_sees_call_order_without_rewriting_sqlite() {
+    let d = Dir::new();
+    let mut first = tool().0;
+    let mut second = first["tool_calls"][0].clone();
+    second["id"] = json!("task2");
+    first["tool_calls"].as_array_mut().unwrap().push(second);
+    let responses = vec![answer().0, first];
+    struct Replies(Vec<Value>);
+    impl Provider for Replies {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            Ok(self.0.pop().unwrap())
+        }
+    }
+    d.session().turn("go", &mut Replies(responses), 2).unwrap();
+    let db = rusqlite::Connection::open(d.db()).unwrap();
+    db.execute_batch("BEGIN; UPDATE messages SET seq=-seq WHERE seq IN (2,3); UPDATE messages SET seq=5+seq WHERE seq IN (-2,-3); COMMIT;").unwrap();
+    let mut s = d.session();
+    assert_eq!(s.agent().history()[2]["tool_call_id"], "task2");
+    struct Verify;
+    impl Provider for Verify {
+        fn complete(&mut self, history: &[Value]) -> Result<Value, String> {
+            assert_eq!(history[2]["tool_call_id"], "task1");
+            assert_eq!(history[3]["tool_call_id"], "task2");
+            Ok(answer().0)
+        }
+    }
+    s.turn("continue", &mut Verify, 1).unwrap();
+    assert_eq!(d.session().agent().history()[2]["tool_call_id"], "task2");
+}

@@ -46,7 +46,6 @@ fn ambiguous_batches_remain_intact() {
     for (pointer, value) in [
         ("/0/tool_calls/1/id", json!("a")),
         ("/0/tool_calls/0/id", json!("b")),
-        ("/0/tool_calls/0/id", json!("a|item")),
         ("/1/tool_call_id", json!("a")),
         ("/2/tool_name", json!("unrelated")),
         ("/2/_tool_call_uid", json!("uid-b")),
@@ -133,4 +132,89 @@ fn all_permutations_of_four_results() {
             }
         }
     }
+}
+
+#[test]
+fn partial_run_only_moves_present_results() {
+    let mut rows = batch();
+    rows[0]["tool_calls"]
+        .as_array_mut()
+        .unwrap()
+        .insert(1, json!({"id":"missing"}));
+    rows[0]["tool_calls"][0]["id"] = json!("a|item");
+    rows[2]["tool_call_id"] = json!("a|item");
+    let before = rows.clone();
+    assert_eq!(order_tool_results_by_call(&mut rows), 1);
+    assert_eq!(
+        rows,
+        vec![before[0].clone(), before[2].clone(), before[1].clone()]
+    );
+    assert_eq!(plain_run_end(&rows, 0), 0);
+    assert_eq!(order_tool_results_by_call(&mut rows), 0);
+}
+
+#[test]
+fn composites_require_compatible_sides() {
+    for (id, expected) in [
+        ("a|item-a", 1),
+        ("item-a", 1),
+        ("a|b", 0),
+        ("b|item-a", 0),
+        ("a|a", 0),
+        ("a|item-a|b", 0),
+        ("a|", 0),
+        ("a|unknown", 0),
+    ] {
+        let mut rows = batch();
+        rows[2]["tool_call_id"] = json!(id);
+        assert_eq!(order_tool_results_by_call(&mut rows), expected, "{id}");
+    }
+    let mut rows = batch();
+    rows[0]["tool_calls"][0]["id"] = json!("a|item");
+    assert_eq!(order_tool_results_by_call(&mut rows), 1);
+}
+
+#[test]
+fn repeated_provider_id_requires_unique_occurrence() {
+    let mut rows = vec![
+        json!({"role":"assistant","tool_calls":[{"id":"a"},{"id":"a"}],"_tool_call_uids":{"a":["first","second"]}}),
+        json!({"role":"tool","tool_call_id":"a","_tool_call_uid":"second"}),
+        json!({"role":"tool","tool_call_id":"a","_tool_call_uid":"first"}),
+    ];
+    let mut missing = rows.clone();
+    missing[2]["_tool_call_uid"] = Value::Null;
+    assert_eq!(order_tool_results_by_call(&mut missing), 0);
+    assert_eq!(order_tool_results_by_call(&mut rows), 1);
+    assert_eq!(rows[1]["_tool_call_uid"], "first");
+    rows[0]["_tool_call_uids"] = json!({"a":["second","first"]});
+    rows[1]["_tool_call_uid"] = json!("second");
+    assert_eq!(order_tool_results_by_call(&mut rows), 0);
+}
+
+#[test]
+fn fill_uid_holes_without_overwriting_existing_values() {
+    use amateras_agent::session_rules::{
+        tool_call_uids::tool_call_uid_map, turns::ordered_tool_call_uids,
+    };
+    let calls = [
+        json!({"id":"a"}),
+        json!({"id":"a"}),
+        json!({"id":"a"}),
+        json!({"call_id":"b|fc"}),
+        json!({"id":"b"}),
+    ];
+    let raw = json!({"a":[null,"known",null],"b":false,"c":[null],"d":"fixed","":"ignore"});
+    assert_eq!(
+        ordered_tool_call_uids(&calls, &raw),
+        [None, Some("known"), None, None, None]
+    );
+    let mut n = 0;
+    let uids = tool_call_uid_map(&raw, &calls, || {
+        n += 1;
+        format!("u{n}")
+    });
+    assert_eq!(
+        Value::Object(uids),
+        json!({"a":["u1","known","u2"],"b":"u3","d":"fixed"})
+    );
 }

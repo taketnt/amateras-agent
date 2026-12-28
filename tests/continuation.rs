@@ -149,3 +149,17 @@ fn stop_incomplete_or_unmatched() {
     rows[1]["finish_reason"] = json!("interrupted");
     assert_eq!(check(&rows, clear()).reason, "user_stopped");
 }
+
+#[test]
+fn sortable_partial_history_still_cannot_resume() {
+    use amateras_agent::session_rules::tool_result_order::order_tool_results_by_call;
+    let mut rows = vec![
+        json!({"role":"user","content":"start"}),
+        json!({"role":"assistant","tool_calls":[{"id":"a"},{"id":"b"},{"id":"c"}]}),
+        json!({"role":"tool","tool_call_id":"c","content":"done"}),
+        json!({"role":"tool","tool_call_id":"a","content":"done"}),
+    ];
+    assert_eq!(check(&rows, clear()).reason, "parallel_tool_round");
+    assert_eq!(order_tool_results_by_call(&mut rows), 1);
+    assert_eq!(check(&rows, clear()).reason, "parallel_tool_round");
+}

@@ -40,6 +40,7 @@ pub mod session_rules {
     pub mod recovery;
     pub mod safe_continuation;
     pub mod tool_call_entries;
+    pub mod tool_call_uids;
     pub mod tool_outcomes;
     pub mod tool_result_order;
     pub mod turns;

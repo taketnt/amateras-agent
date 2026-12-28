@@ -1,4 +1,5 @@
 //! Persistence boundaries for the local, synchronous agent.
+use crate::session_rules::tool_result_order::replay;
 use crate::{
     persistence::sqlite::conversation::sessions::Store,
     session_rules::{
@@ -81,7 +82,7 @@ impl Session {
             return Err(format!("resume refused: {}", v.reason));
         }
         self.store.flush(&self.agent, "following")?;
-        let msg = provider.answer_only(self.agent.history())?;
+        let msg = provider.answer_only(&replay(self.agent.history()))?;
         if msg["role"] != "assistant"
             || !msg["function_call"].is_null()
             || !(msg["tool_calls"].is_null()

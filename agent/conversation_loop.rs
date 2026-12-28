@@ -1,3 +1,4 @@
+use crate::session_rules::tool_result_order::replay;
 use crate::session_rules::turns::coalesce_tool_call_id;
 use crate::{tools::calls::handle_function_call, Agent, Provider};
 use serde_json::{json, Value};
@@ -35,7 +36,7 @@ pub(crate) fn run_durable(
         if step > 0 {
             save(agent, "following")?;
         }
-        let msg = provider.complete(&agent.history)?;
+        let msg = provider.complete(&replay(&agent.history))?;
         if msg["role"] != "assistant" {
             return Err("expected assistant message".into());
         }

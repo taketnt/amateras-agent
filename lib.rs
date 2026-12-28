@@ -60,3 +60,5 @@ pub mod gateway {
 }
 #[path = "claude-subscription-directsdk/directsdk.rs"]
 pub mod directsdk;
+#[path = "plugins/security-guidance/__init__.rs"]
+pub mod security_guidance;

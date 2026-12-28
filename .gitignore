@@ -1,2 +1,22 @@
 /target/
 __pycache__/
+
+.amateras/
+state.db
+state.db-*
+
+# Local development assistants
+AGENTS.md
+ANGETS.md
+AGENTS.override.md
+CLAUDE.md
+GEMINI.md
+.codex/
+.agents/
+.claude/
+.gemini/
+.cursor/
+.cursorrules
+.github/copilot-instructions.md
+.github/agents/
+.github/prompts/

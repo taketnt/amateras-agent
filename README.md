@@ -108,7 +108,7 @@ cargo clippy --locked --all-targets -- -D warnings
 
 両版のテストとパッチを含まない一時コピーからの原版ビルドは `python3 dev/check_builds.py` で確認できます。
 
-[開発・移植規約](AGENTS.md)を確認し、移植を進める際は[上流変更の取り込み手順](docs/UPSTREAM.md)に沿って対応台帳とこの表を更新します。差分検出には開発用のPythonとGitを使用します。進捗は[Issue #1](https://github.com/taketnt/amateras-agent/issues/1)で追跡しています。
+移植を進める際は[上流変更の取り込み手順](docs/UPSTREAM.md)に沿って対応台帳とこの表を更新します。差分検出には開発用のPythonとGitを使用します。進捗は[Issue #1](https://github.com/taketnt/amateras-agent/issues/1)で追跡しています。
 
 ## ライセンス
 

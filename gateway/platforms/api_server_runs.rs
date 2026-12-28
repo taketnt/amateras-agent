@@ -49,3 +49,134 @@ pub fn terminal_run_status(result: &Value) -> Value {
     }
     fields
 }
+
+use crate::{native::stdio::Stdio, Agent};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Condvar, Mutex},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+fn now() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs_f64()
+}
+
+pub(super) struct Run {
+    request: Value,
+    state: Mutex<Value>,
+    finished: Condvar,
+}
+impl Run {
+    pub fn snapshot(&self) -> Value {
+        self.state.lock().unwrap().clone()
+    }
+
+    pub fn terminal_event(&self) -> Option<Value> {
+        let (state, _) = self
+            .finished
+            .wait_timeout_while(self.state.lock().unwrap(), Duration::from_secs(10), |s| {
+                s["status"] == "running"
+            })
+            .unwrap();
+        if state["status"] == "running" {
+            return None;
+        }
+        let mut event = json!({"seq":0,"event":format!("run.{}",state["status"].as_str().unwrap()),
+            "timestamp":state["updated_at"],"run_id":state["run_id"]});
+        for key in ["output", "completed", "partial", "interrupted", "error"] {
+            if let Some(v) = state.get(key) {
+                event[key] = v.clone();
+            }
+        }
+        Some(event)
+    }
+
+    fn execute(&self) {
+        let mut agent = Agent::default();
+        let result = agent.turn(self.request["input"].as_str().unwrap(), &mut Stdio, 12);
+        let mut fields = match result {
+            Ok(answer) => terminal_run_status(&json!({"final_response":answer})),
+            Err(e) if e == "turn interrupted" => terminal_run_status(&json!({"interrupted":true})),
+            Err(e) => {
+                let mut failure = terminal_run_status(
+                    &json!({"failed":true,"partial":e=="step budget exhausted"}),
+                );
+                failure["error"] = json!("Agent turn failed");
+                failure
+            }
+        };
+        fields["updated_at"] = json!(now());
+        let mut state = self.state.lock().unwrap();
+        state
+            .as_object_mut()
+            .unwrap()
+            .extend(fields.as_object().unwrap().clone());
+        self.finished.notify_all();
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Runs {
+    pub by_id: HashMap<String, Arc<Run>>,
+    keys: HashMap<String, String>,
+}
+pub(super) type Failure = (u16, &'static str);
+impl Runs {
+    pub fn admit(&mut self, body: Value, key: Option<String>) -> Result<(Value, bool), Failure> {
+        // Refuse unimplemented session/model options instead of silently dropping them.
+        if body.as_object().map(|o| o.len()) != Some(1)
+            || !body["input"].is_string()
+            || run_user_message(&body["input"]).is_err()
+        {
+            return Err((400, "invalid_request"));
+        }
+        if let Some(k) = &key {
+            if k.is_empty() || k.len() > 255 || !k.bytes().all(|b| b.is_ascii_graphic()) {
+                return Err((400, "invalid_idempotency_key"));
+            }
+            if let Some(id) = self.keys.get(k) {
+                let run = &self.by_id[id];
+                if run.request != body {
+                    return Err((409, "idempotency_key_conflict"));
+                }
+                let snapshot = run.snapshot();
+                return Ok((
+                    accepted_response(id, snapshot["status"].as_str().unwrap(), true).0,
+                    true,
+                ));
+            }
+        }
+        // One provider stream, one turn at a time. Never evict a key and replay a tool.
+        if self.by_id.len() >= 128 {
+            return Err((503, "run_capacity"));
+        }
+        if self
+            .by_id
+            .values()
+            .any(|r| r.state.lock().unwrap()["status"] == "running")
+        {
+            return Err((429, "run_busy"));
+        }
+        let timestamp = now();
+        let id = format!("run_{:016x}{:016x}", timestamp.to_bits(), self.by_id.len());
+        let run = Arc::new(Run {
+            request: body,
+            state: Mutex::new(
+                json!({"run_id":id,"object":"hermes.run","status":"running","created_at":timestamp,"updated_at":timestamp}),
+            ),
+            finished: Condvar::new(),
+        });
+        let worker = run.clone();
+        std::thread::Builder::new()
+            .spawn(move || worker.execute())
+            .map_err(|_| (503, "worker_unavailable"))?;
+        self.by_id.insert(id.clone(), run);
+        if let Some(k) = key {
+            self.keys.insert(k, id.clone());
+        }
+        Ok((accepted_response(&id, "started", false).0, false))
+    }
+}

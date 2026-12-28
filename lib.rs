@@ -49,6 +49,7 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod platforms {
+        pub mod api_server;
         pub mod api_server_runs;
     }
 }

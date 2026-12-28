@@ -14,7 +14,7 @@ RustとCargo、システムのSQLite 3開発用ライブラリが必要です。
 
 | ビルド | Cargoオプション | CLI | タスク一覧の置換時にオブジェクト以外の項目がある場合 |
 |---|---|---|---|
-| 原版（original） | `--no-default-features` | `chat`、`status`、`resume`、`stop`、`archive`、`unarchive` | 上流に合わせて該当項目を `(invalid item)` に置換 |
+| 原版（original） | `--no-default-features` | `gateway`、`chat`、`status`、`resume`、`stop`、`archive`、`unarchive` | 上流に合わせて該当項目を `(invalid item)` に置換 |
 | 拡張版（extended） | `--features extended` | 原版の全機能、`profile`、`step` | 更新全体を拒否し、変更前の状態を保持 |
 
 次のコマンドで出力先を分けると、両版を同時に保持できます。
@@ -57,6 +57,30 @@ cargo run --locked -- profile 'agent::dm'
 ```
 
 この例では、空の名前空間をGatewayは既定のプロファイルとして扱い、保存処理はプロファイルを特定できません。両者の違いは移植元の仕様に合わせています。
+
+## ローカルGateway
+
+両版の `amateras gateway PORT` は 127.0.0.1 のみで待ち受けます。単一利用者向けの接続検証用です。外部へ公開しないでください。空白を含まない印字可能なASCIIの秘密値を `AMATERAS_API_SERVER_KEY` に設定してください。全リクエストでBearer認証が必要です。
+
+端末1で固定のモデル応答を使って起動します。標準出力にモデルへの要求が表示されるため、機密情報を入力しないでください。
+
+```sh
+cargo run --locked -- gateway 8787 < examples/replies.jsonl
+```
+
+端末2でも同じキーを環境変数に設定します。次の例は入力を送って受け付けた実行IDを表示します。
+
+```sh
+curl -sS http://127.0.0.1:8787/v1/runs \
+  -H "Authorization: Bearer $AMATERAS_API_SERVER_KEY" \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: example-1' \
+  -d '{"input":"Review"}'
+```
+
+- POST は非空文字列の input のみを受け付けます。本文は64 KiBまで。同じキーと同じ入力なら同じrun_idを返し、入力が異なると409になります。
+- GET /v1/runs/{run_id} は実行状態と完了時の output を返します。GET /v1/runs/{run_id}/events は終了イベント1件（ID 0）をSSEで返します。10秒で未完了ならコメントを返して閉じます。必要なら再接続してください。Last-Event-ID または last_seq で既読イベントを除外できます。
+- モデルとの通信は標準入出力です。固定応答の例は1回分です。実行ごとに新しい会話を開始します。同時実行は1件（実行中の別要求は429）、保持上限は128件（上限到達時は503）。履歴と重複排除キーはプロセス終了で失われます。再起動後の自動再送は避けてください。
+- 複数利用者、TLS、セッション継続、停止、承認、途中経過の配信は未対応です。
 
 ## セッションを保存する
 
@@ -102,7 +126,8 @@ tail -n 1 examples/replies.jsonl | cargo run --locked -- resume demo-1
 
 | 機能 | 移植元 | 元バージョン | 対応状況 | 対応範囲・差分 |
 |---|---|---|---|---|
-| [Gateway Runs](gateway/platforms/api_server_runs.rs) | [`gateway/platforms/api_server_runs.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_runs.py) | 1.0.6 | 一部対応 | テキスト入力、HTTP 202の応答形式、終了状態の判定。HTTPサーバー・認証・重複排除・イベント配信は未実装 |
+| [Gateway HTTP](gateway/platforms/api_server.rs) | [`gateway/platforms/api_server.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server.py) | 1.0.6 | 一部対応 | ローカルHTTP、単一のBearerキー、終了イベントのSSE |
+| [Gateway Runs](gateway/platforms/api_server_runs.rs) | [`gateway/platforms/api_server_runs.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_runs.py) | 1.0.6 | 一部対応 | テキスト入力、HTTP 202の応答形式、終了状態の判定。実行ID照会とプロセス内の重複排除に対応 |
 | [エージェントの状態](run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 通常はメモリ内で保持。セッションIDを指定すると履歴とタスクを保存 |
 | [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。並列実行・再試行・履歴圧縮は未対応 |
 | [コマンドライン](cli.rs) | [`cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cli.py) | 1.0.6 | 一部対応 | 両版で `chat`、`status`、`resume`、拡張版で `profile`、`step` を提供。対話シェルやセットアップ機能は未対応 |
@@ -135,7 +160,7 @@ tail -n 1 examples/replies.jsonl | cargo run --locked -- resume demo-1
 |---|---|---|
 | 推論プロバイダーへの直接接続 | 未対応 | 利用者が明示した接続先を扱う予定 |
 | 上流DBからの移行、操作の承認 | 未対応 | 既存の上流DBを自動変換しない |
-| Gateway、Bot、定期実行、音声、ブラウザ、シェル、Web・端末UI | 未対応 | 機能ごとに段階的に移植 |
+| Bot、定期実行、音声、ブラウザ、シェル、端末UI | 未対応 | 機能ごとに段階的に移植 |
 | スキル、プラグイン、デスクトップアプリ | 保留 | 個別のライセンス、依存先、必要な権限を確認 |
 | Nousの認証・課金・契約・Portal連携 | 対象外 | 認証情報やOAuthクライアントIDを引き継がず、Nousのサービスには接続しない |
 | 上流の自動更新、テレメトリ、プラグインカタログ | 対象外 | 自動送信や上流からの自動インストールを行わない |

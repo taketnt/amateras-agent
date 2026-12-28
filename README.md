@@ -1,21 +1,86 @@
 # Amateras Agent
 
-An independent Rust implementation of selected [Hermes Agent](https://github.com/NousResearch/hermes-agent) behavior. Early development. No affiliation with Nous Research.
+**モデルの応答を入力し、ツールの実行と会話履歴の変化をローカルで検証できるRust製エージェントです。** 保存した応答を再生すれば、APIキーやモデルのダウンロードなしで同じ処理を繰り返せます。
 
-The CLI runs a single turn over JSON Lines. It has no network transport, shell execution, telemetry, automatic provider selection or Nous service integrations. A caller supplies model responses. State is in memory.
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) の動作仕様を参照し、独立したGit履歴で開発しています。Nous Researchとの提携関係はありません。
 
-## Try it
+**開発版 `0.1.0-dev`** · [機能対応表](#hermes-agentとの対応表) · [移植計画](docs/PORTING.md) · [ライセンス](LICENSE)
 
-Tested with Rust 1.85.0. Cargo may download build dependencies on the first run.
+## 最初の1ターンを試す
+
+RustとCargoを用意し、リポジトリのルートで実行します。Rust 1.85.0で動作を確認しています。初回ビルド時にCargoが依存パッケージを取得する場合があります。
 
 ```sh
-cargo run --locked -- profile 'agent:main~:dm'
 cargo run --locked -- chat Review < examples/replies.jsonl
+```
+
+[サンプル](examples/replies.jsonl)にはモデルの応答が2件入っています。最初の応答で `todo_list` が「Review」を作業中として登録します。次に、実行結果を含む会話履歴が標準出力に現れます。2件目の応答を読み込むと、最後に次の行を出力して終了します。
+
+```json
+{"answer":"Review started."}
+```
+
+この回答文はサンプルに含まれています。現在のCLIは1回の起動で1ターンを実行し、推論は呼び出し側に委ねます。実行時に外部APIへ接続する機能はありません。
+
+### セッションキーを調べる
+
+`profile` は、同じキーをGatewayと保存処理がそれぞれどう解釈するかを表示します。
+
+```sh
+cargo run --locked -- profile 'agent::dm'
+```
+
+```json
+{"gateway":"default","storage":null}
+```
+
+この例では、空の名前空間をGatewayは既定のプロファイルとして扱い、保存処理はプロファイルを特定できません。両者の違いは移植元の仕様に合わせています。
+
+## Hermes Agentとの対応表
+
+参照元は [Hermes Agent 1.0.6 のパッケージ定義](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/pyproject.toml) を含むコミット [`572e0ff0d9e2`](https://github.com/NousResearch/hermes-agent/tree/572e0ff0d9e29b3c32c543b599c3516c99f78899) です。**元バージョンは移植時に参照した版**を示します。互換性の確認範囲は各行に記載しています。
+
+機能名からRust実装へ、移植元から参照時点のPythonソースへ移動できます。
+
+| 機能 | 移植元 | 元バージョン | 対応状況 | 対応範囲・差分 |
+|---|---|---|---|---|
+| [エージェントの状態](src/run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 会話履歴とタスクをメモリに保持。CLI終了後の再開には未対応 |
+| [会話ループ](src/agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。並列実行・再試行・履歴圧縮は未対応 |
+| [コマンドライン](src/cli.rs) | [`cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cli.py) | 1.0.6 | 一部対応 | 検証用の `chat` と `profile` を提供。対話シェルやセットアップ機能は未対応 |
+| [ツール呼び出し](src/tools/calls.rs) | [`tools/calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/calls.py) | 1.0.6 | 一部対応 | `todo_list` のみ実行。未登録ツールにはエラーを返す |
+| [タスク管理](src/tools/todo_tool.rs) | [`tools/todo_tool.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/todo_tool.py) | 1.0.6 | 一部対応 | 読み取り・置換・IDによる更新に対応。オブジェクト以外の項目は拒否し、履歴からの復元は行わない |
+| [Gateway用キー](src/session_keys.rs) | [`session_keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_keys.py) | 1.0.6 | 一部対応 | 空の名前空間を `default` と解釈。メッセージの配送は未対応 |
+| [保存用キー](src/persistence/core/keys.rs) | [`persistence/core/keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/keys.py) | 1.0.6 | 一部対応 | 名前空間の判定のみ。空の名前空間は無効とし、データベースには書き込まない |
+
+### 未対応・保留・対象外
+
+以下も同じ参照版を基準にしています。全39ディレクトリの方針は[移植計画](docs/PORTING.md)で管理しています。
+
+| 機能 | 対応状況 | 方針 |
+|---|---|---|
+| 推論プロバイダーへの直接接続 | 未対応 | 利用者が明示した接続先を扱う予定 |
+| セッションの永続化・復旧、操作の承認 | 未対応 | 保存範囲と権限の検証を先行 |
+| Gateway、Bot、定期実行、音声、ブラウザ、シェル、Web・端末UI | 未対応 | 機能ごとに段階的に移植 |
+| スキル、プラグイン、デスクトップアプリ | 保留 | 個別のライセンス、依存先、必要な権限を確認 |
+| Nousの認証・課金・契約・Portal連携 | 対象外 | 認証情報やOAuthクライアントIDを引き継がず、Nousのサービスには接続しない |
+| 上流の自動更新、テレメトリ、プラグインカタログ | 対象外 | 自動送信や上流からの自動インストールを行わない |
+
+## Amateras Agent独自の変更点
+
+- **標準入出力でモデルを差し替え** — [標準入出力アダプター](src/native/stdio.rs)は、会話履歴 `messages` とツール定義 `tools` をJSON Linesで出力します。呼び出し側は、各要求に対してアシスタントメッセージまたはChat Completions形式の応答を1行ずつ返します。ツール引数はJSON文字列で渡します。
+- **実行量の制限** — CLIでは1ターンあたり最大12回のモデル要求、1応答あたり最大32件のツール呼び出し、入力1行あたり最大1 MiBに制限します。標準入力が途中で閉じた場合はエラーで終了します。
+- **ファイル単位の変更追跡** — 上流の相対パスとファイル名を保ち、`.py` を `.rs` に変えて `src/` 以下に配置します。[対応台帳](dev/upstream.json)に参照コミットと各ファイルのGit blob IDを記録し、[差分検出ツール](dev/upstream.py)で追加・変更・削除・改名を確認します。変更の適用は個別に判断します。
+
+## 開発と検証
+
+```sh
 cargo test --locked
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-Each request on stdout contains messages and the todo_list tool schema. Send one assistant message or Chat Completions response per line on stdin. Tool arguments are JSON strings. The last line contains the answer. The example replays two fixed responses and ends with `{"answer":"Review started."}`. A live model is not bundled. Limits per turn are 12 model steps, 32 calls per step and 1 MiB per input line.
+移植を進める際は[上流変更の取り込み手順](docs/UPSTREAM.md)に沿って対応台帳とこの表を更新します。差分検出には開発用のPythonとGitを使用します。進捗は[Issue #1](https://github.com/taketnt/amateras-agent/issues/1)で追跡しています。
 
-[Source mapping and upstream review](docs/UPSTREAM.md) · [Porting plan](docs/PORTING.md) · [License review](docs/LICENSE-REVIEW.md) · [MIT](LICENSE) · [Upstream notices](notices/Hermes-Agent.txt)
+## ライセンス
+
+Amateras Agentは[MITライセンス](LICENSE)で提供します。[移植元の著作権・許諾表示](notices/Hermes-Agent.txt)と[依存パッケージの表示](notices/)を同梱しています。MIT以外のコードや素材は、移植・再配布の条件を個別に確認し、採用判断を[ライセンス確認記録](docs/LICENSE-REVIEW.md)に残します。

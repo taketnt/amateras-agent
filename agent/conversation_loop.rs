@@ -7,14 +7,42 @@ pub fn run_conversation(
     provider: &mut impl Provider,
     budget: usize,
 ) -> Result<String, String> {
+    run_durable(agent, prompt, provider, budget, None)
+}
+
+pub(crate) fn run_durable(
+    agent: &mut Agent,
+    prompt: &str,
+    provider: &mut impl Provider,
+    budget: usize,
+    mut store: Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,
+) -> Result<String, String> {
+    let adopted = store.as_ref().is_some_and(|s| s.phase == "input");
+    let mut save = |a: &Agent, phase: &str| -> Result<(), String> {
+        if let Some(db) = store.as_deref_mut() {
+            db.flush(a, phase)?
+        }
+        Ok(())
+    };
     if budget == 0 {
         return Err("empty step budget".into());
     }
-    agent.history.push(json!({"role":"user","content":prompt}));
-    for _ in 0..budget {
+    if !adopted {
+        agent.history.push(json!({"role":"user","content":prompt}));
+    }
+    save(agent, "input")?;
+    for step in 0..budget {
+        if step > 0 {
+            save(agent, "following")?;
+        }
         let msg = provider.complete(&agent.history)?;
         if msg["role"] != "assistant" {
             return Err("expected assistant message".into());
+        }
+        if msg["finish_reason"] == "interrupted" || msg["display_metadata"]["interrupted"] == true {
+            agent.history.push(msg);
+            save(agent, "stopped")?;
+            return Err("turn interrupted".into());
         }
         let calls = match &msg["tool_calls"] {
             Value::Null => &[][..],
@@ -27,6 +55,7 @@ pub fn run_conversation(
                 .ok_or("missing assistant content")?
                 .to_owned();
             agent.history.push(msg);
+            save(agent, "complete")?;
             return Ok(text);
         }
         let mut ids = std::collections::HashSet::new();
@@ -41,12 +70,14 @@ pub fn run_conversation(
             }
         }
         agent.history.push(msg.clone());
+        save(agent, "calling")?;
         for c in calls {
             let result = handle_function_call(&mut agent.todos, &c["function"]);
             agent
                 .history
                 .push(json!({"role":"tool","tool_call_id":coalesce_tool_call_id(c),"content":result.to_string()}));
         }
+        save(agent, "results")?;
     }
     Err("step budget exhausted".into())
 }

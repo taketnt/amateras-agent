@@ -165,3 +165,36 @@ pub fn schema() -> Value {
         }}}}}
     }})
 }
+
+impl TodoStore {
+    pub fn snapshot(&self) -> Value {
+        json!({"todos":self.items,"revision":self.revision})
+    }
+    pub fn restore(snapshot: &Value) -> Result<Self, &'static str> {
+        let revision = snapshot["revision"]
+            .as_u64()
+            .filter(|n| *n < u64::MAX)
+            .ok_or("invalid task revision")?;
+        let items = snapshot["todos"].as_array().ok_or("invalid task list")?;
+        if items.len() > 256
+            || items.iter().any(|t| {
+                field(t, "id").is_empty()
+                    || field(t, "content").is_empty()
+                    || field(t, "content").chars().count() > 4000
+                    || !STATES.contains(&field(t, "status"))
+                    || t.get("parent").is_some_and(|p| !p.is_string())
+            })
+        {
+            return Err("invalid stored task");
+        }
+        let mut checked = items.clone();
+        settle(&mut checked);
+        if &checked != items {
+            return Err("inconsistent task hierarchy");
+        }
+        Ok(Self {
+            items: checked,
+            revision,
+        })
+    }
+}

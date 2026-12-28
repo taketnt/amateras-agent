@@ -1,13 +1,22 @@
 #![forbid(unsafe_code)]
+#[path = "hermes_constants.rs"]
+pub mod amateras_constants;
 pub mod run_agent;
 pub mod session_keys;
 pub mod persistence {
+    pub mod sqlite {
+        pub mod conversation {
+            pub mod messages;
+            pub mod sessions;
+        }
+    }
     pub mod core {
         pub mod keys;
     }
 }
 pub mod agent {
     pub mod conversation_loop;
+    pub mod session_persistence;
 }
 pub mod tools {
     pub mod calls;
@@ -26,9 +35,12 @@ pub mod session {
 }
 
 pub mod session_rules {
+    pub mod display_kinds;
     pub mod plain_batches;
     pub mod recovery;
+    pub mod safe_continuation;
     pub mod tool_call_entries;
+    pub mod tool_outcomes;
     pub mod tool_result_order;
     pub mod turns;
 }

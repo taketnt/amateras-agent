@@ -4,6 +4,8 @@
 
 初回の参照範囲は run_agent.py、cli.py、tools/calls.py、 agent/conversation_loop.py、tools/todo_tool.py、session_keys.py、persistence/core/keys.py。別ライセンスの表示は当該7ファイルに見当たらず、MITに基づいてRustで実装した。上流のテストコード、プラグイン、フォント、依存パッケージは同梱しない。
 
+追加確認した session_rules/ の turns.py、tool_call_entries.py、recovery.py、plain_batches.py、tool_result_order.py は、同じ基準版のディレクトリと5ファイルの本文に個別のライセンス・著作権表示が見当たらないためルートのMITを適用した。各blob IDは対応台帳に記録した。比較に使用した上流Pythonコードは配布物に含めず、Rustテストは独自に作成した。依存追加なし。
+
 ## 移植判断
 
 - MITは権利者表示・許諾文を保持する。別の著作者の表示がある場合はその原文も必要。

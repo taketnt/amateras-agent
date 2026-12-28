@@ -37,6 +37,36 @@
       "status": "partial"
     },
     {
+      "upstream": "session_rules/plain_batches.py",
+      "rust": "src/session_rules/plain_batches.rs",
+      "blob": "12f11f49dcc032defb25fabc9d325249b0b94f57",
+      "status": "partial"
+    },
+    {
+      "upstream": "session_rules/recovery.py",
+      "rust": "src/session_rules/recovery.rs",
+      "blob": "bd6b6756fe685784891b33ba806ae8b40a8d4249",
+      "status": "partial"
+    },
+    {
+      "upstream": "session_rules/tool_call_entries.py",
+      "rust": "src/session_rules/tool_call_entries.rs",
+      "blob": "d8c2048d25f5d4d1db01b388b20d0054546923af",
+      "status": "partial"
+    },
+    {
+      "upstream": "session_rules/tool_result_order.py",
+      "rust": "src/session_rules/tool_result_order.rs",
+      "blob": "25b59fc62e5c6ebc3b2aa9f97789022ef0060796",
+      "status": "partial"
+    },
+    {
+      "upstream": "session_rules/turns.py",
+      "rust": "src/session_rules/turns.rs",
+      "blob": "09d3960d9efd5ff459b0ac7f2018d3744dd6d18a",
+      "status": "partial"
+    },
+    {
       "upstream": "tools/calls.py",
       "rust": "src/tools/calls.rs",
       "blob": "5640ea082c8686334947f66b8aa0fc31a9752ecb",

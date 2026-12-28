@@ -8,6 +8,11 @@
 | cli.py | src/cli.rs | CLI入口 |
 | persistence/core/keys.py | src/persistence/core/keys.rs | 保存用のキーと名前空間 |
 | run_agent.py | src/run_agent.rs | エージェント状態とターン入口 |
+| session_rules/turns.py | src/session_rules/turns.rs | 呼び出しID |
+| session_rules/tool_call_entries.py | src/session_rules/tool_call_entries.rs | ツール引数の解釈 |
+| session_rules/recovery.py | src/session_rules/recovery.rs | 履歴の照合 |
+| session_rules/plain_batches.py | src/session_rules/plain_batches.rs | 結果の整合性 |
+| session_rules/tool_result_order.py | src/session_rules/tool_result_order.rs | 結果の順序修復 |
 | session_keys.py | src/session_keys.rs | Gateway用のキー |
 | tools/calls.py | src/tools/calls.rs | ツール呼び出し |
 | tools/todo_tool.py | src/tools/todo_tool.rs | タスク管理とスキーマ |

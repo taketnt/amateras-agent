@@ -1,3 +1,4 @@
+use crate::session_rules::turns::coalesce_tool_call_id;
 use crate::{tools::calls::handle_function_call, Agent, Provider};
 use serde_json::{json, Value};
 pub fn run_conversation(
@@ -30,7 +31,7 @@ pub fn run_conversation(
         }
         let mut ids = std::collections::HashSet::new();
         for c in calls {
-            let id = c["id"].as_str().ok_or("missing call id")?;
+            let id = coalesce_tool_call_id(c);
             if id.is_empty()
                 || !ids.insert(id)
                 || c["type"] != "function"
@@ -44,7 +45,7 @@ pub fn run_conversation(
             let result = handle_function_call(&mut agent.todos, &c["function"]);
             agent
                 .history
-                .push(json!({"role":"tool","tool_call_id":c["id"],"content":result.to_string()}));
+                .push(json!({"role":"tool","tool_call_id":coalesce_tool_call_id(c),"content":result.to_string()}));
         }
     }
     Err("step budget exhausted".into())

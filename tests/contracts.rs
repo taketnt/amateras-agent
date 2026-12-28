@@ -143,3 +143,18 @@ fn replacement_policy_is_selected_at_compile_time() {
     }
     assert!(store.call(&json!({"merge":true,"todos":[null]})).is_err());
 }
+
+#[test]
+fn prefers_call_id_and_accepts_legacy_todo() {
+    let mut agent = Agent::default();
+    let mut c = call(
+        "item",
+        "todo",
+        r#"{"todos":[{"id":"one","content":"work"}]}"#,
+    );
+    c["call_id"] = json!("primary");
+    let mut p = Mock([reply(vec![c]), json!({"role":"assistant","content":"done"})].into());
+    assert_eq!(agent.turn("start", &mut p, 2).unwrap(), "done");
+    assert_eq!(agent.history()[2]["tool_call_id"], "primary");
+    assert_eq!(agent.todos.call(&json!({})).unwrap()["revision"], 1);
+}

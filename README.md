@@ -67,10 +67,17 @@ cargo run --locked -- profile 'agent::dm'
 | [エージェントの状態](src/run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 会話履歴とタスクをメモリに保持。CLI終了後の再開には未対応 |
 | [会話ループ](src/agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。並列実行・再試行・履歴圧縮は未対応 |
 | [コマンドライン](src/cli.rs) | [`cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cli.py) | 1.0.6 | 一部対応 | 両版で `chat`、拡張版で `profile` を提供。対話シェルやセットアップ機能は未対応 |
-| [ツール呼び出し](src/tools/calls.rs) | [`tools/calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/calls.py) | 1.0.6 | 一部対応 | `todo_list` のみ実行。未登録ツールにはエラーを返す |
+| [ツール呼び出し](src/tools/calls.rs) | [`tools/calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/calls.py) | 1.0.6 | 一部対応 | `todo_list`（旧名 `todo`）のみ実行。未登録ツールにはエラーを返す |
 | [タスク管理](src/tools/todo_tool.rs) | [`tools/todo_tool.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/todo_tool.py) | 1.0.6 | 一部対応 | 読み取り・置換・IDによる更新に対応。不正な項目の扱いはビルド別。履歴からの復元は未対応 |
 | [Gateway用キー](src/session_keys.rs) | [`session_keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_keys.py) | 1.0.6 | 一部対応 | 空の名前空間を `default` と解釈。メッセージの配送は未対応 |
 | [保存用キー](src/persistence/core/keys.rs) | [`persistence/core/keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/keys.py) | 1.0.6 | 一部対応 | 名前空間の判定のみ。空の名前空間は無効とし、データベースには書き込まない |
+| [呼び出しID](src/session_rules/turns.rs) | [`session_rules/turns.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/turns.py) | 1.0.6 | 一部対応 | `call_id` を `id` より優先。複合IDは先頭の識別子を利用。ターン全体の復旧は未対応 |
+| [ツール引数の解釈](src/session_rules/tool_call_entries.rs) | [`session_rules/tool_call_entries.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/tool_call_entries.py) | 1.0.6 | 一部対応 | 旧名 `todo` の実行と履歴上の旧名照合に対応。`tool_call` の解析は厳密なJSONと文字列名に限定し、ブリッジ実行は未対応 |
+| [履歴の照合](src/session_rules/recovery.rs) | [`session_rules/recovery.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/recovery.py) | 1.0.6 | 一部対応 | 連続する結果の終端、ツール名、ブリッジの呼び出し先を照合。複雑な所有関係の推定は未対応 |
+| [結果の整合性](src/session_rules/plain_batches.rs) | [`session_rules/plain_batches.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/plain_batches.py) | 1.0.6 | 一部対応 | 呼び出し・結果が順番通りに一対一で対応する区間を判定。別名の衝突や識別子の矛盾を検出 |
+| [結果の順序修復](src/session_rules/tool_result_order.rs) | [`session_rules/tool_result_order.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/tool_result_order.py) | 1.0.6 | 一部対応 | 主IDが一意で全結果が揃う場合のみ並べ直す。欠落・重複・複合ID・代替結果は保持。永続化は未対応 |
+
+履歴の整合性判定と並べ直しはRustライブラリから利用できます。`order_tool_results_by_call(&mut messages)` は履歴をその場で更新し、修復したグループ数を返します。CLIは保存済みの会話を読み込みません。[テスト例](tests/session_rules.rs)で対象範囲を確認できます。
 
 ### 未対応・保留・対象外
 
@@ -101,7 +108,7 @@ cargo clippy --locked --all-targets -- -D warnings
 
 両版のテストとパッチを含まない一時コピーからの原版ビルドは `python3 dev/check_builds.py` で確認できます。
 
-移植を進める際は[上流変更の取り込み手順](docs/UPSTREAM.md)に沿って対応台帳とこの表を更新します。差分検出には開発用のPythonとGitを使用します。進捗は[Issue #1](https://github.com/taketnt/amateras-agent/issues/1)で追跡しています。
+[開発・移植規約](AGENTS.md)を確認し、移植を進める際は[上流変更の取り込み手順](docs/UPSTREAM.md)に沿って対応台帳とこの表を更新します。差分検出には開発用のPythonとGitを使用します。進捗は[Issue #1](https://github.com/taketnt/amateras-agent/issues/1)で追跡しています。
 
 ## ライセンス
 

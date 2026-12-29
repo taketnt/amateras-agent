@@ -371,6 +371,19 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod control_socket;
+pub mod webhook_targets;
+pub mod listener {
+pub mod accept;
+pub mod control;
+pub mod owner;
+}
+pub mod outbound {
+pub mod send;
+pub mod senders;
+pub mod targets;
+}
+
     pub mod active_lease_io;
     pub mod authz_mixin;
     pub mod bridged_env;
@@ -716,6 +729,12 @@ pub mod gateway {
     pub mod slash_access;
     pub mod platforms {
         pub mod _http_client_limits;
+pub mod msgraph_webhook;
+pub mod webhook;
+pub mod webhook_delivery;
+pub mod webhook_filters;
+pub mod webhook_ingress;
+pub mod webhook_mcp_events;
         pub mod _shared;
         pub mod access_policy_mixin;
         pub mod api_server;

@@ -562,6 +562,28 @@ pub mod agent {
     pub mod reasoning_effort;
     pub mod reply_quote;
     pub mod session_worktrees;
+    pub mod monitoring {
+        pub mod cron_health;
+        pub mod emitter;
+        pub mod events;
+        pub mod gateway_health;
+        pub mod gateway_health_export;
+        pub mod memory_health;
+        pub mod otlp_exporter;
+        pub mod policy;
+        pub mod redaction;
+    }
+    pub mod redaction {
+        pub mod as_read;
+        pub mod cdp_path;
+        pub mod cut;
+        pub mod derived;
+        pub mod exact_stream;
+        pub mod field_dumps;
+        pub mod gates;
+        pub mod prefix_matcher;
+        pub mod url;
+    }
     pub mod checkpoints {
         pub mod candidates;
         pub mod file_versions;

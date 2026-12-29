@@ -68,3 +68,134 @@ pub fn ask_clarify_batch(
         None => json!({"answers":{},"outcome":"timed_out"}),
     }
 }
+
+/// Bind a live viewer request to its authenticated stream generation. A disabled
+/// deadline is represented by None rather than an immediate timeout.
+pub fn ask_viewer_batch(
+    questions: &[Value],
+    requests: &std::sync::Mutex<super::session_server_requests::ServerRequests>,
+    scope: &super::session_server_requests::Scope,
+    request_id: &str,
+    live: Option<&impl super::session_server_requests::RequestStream>,
+    timeout_seconds: i64,
+) -> Value {
+    use super::session_server_requests::ask_viewer_result;
+    let Some(stream) = live else {
+        return json!({"answers":{},"outcome":"cancelled"});
+    };
+    let deadline =
+        (timeout_seconds > 0).then(|| std::time::Duration::from_secs(timeout_seconds as u64));
+    ask_clarify_batch(
+        questions,
+        true,
+        |batch| ask_viewer_result(requests, scope, request_id, batch, stream, deadline),
+        || stream.interrupted(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gateway::session_server_requests::{RequestStream, Scope, ServerRequests, Viewer};
+    use std::sync::Mutex;
+
+    #[test]
+    fn no_delivery_or_invalid_questions_never_prompt() {
+        for (live, questions) in [
+            (false, vec![json!({"qid":"a"})]),
+            (true, vec![]),
+            (true, vec![json!({"qid":"a"}), json!({"qid":"a"})]),
+        ] {
+            assert_eq!(
+                ask_clarify_batch(&questions, live, |_| unreachable!(), || unreachable!()),
+                json!({"answers":{},"outcome":"cancelled"})
+            );
+        }
+    }
+    #[test]
+    fn timeout_and_cancellation_are_distinct() {
+        let q = [json!({"qid":"a"})];
+        for (interrupted, expected) in [(true, "cancelled"), (false, "timed_out")] {
+            assert_eq!(
+                ask_clarify_batch(&q, true, |_| None, || interrupted)["outcome"],
+                expected
+            );
+        }
+        let batch = Batch::new(&q).unwrap();
+        assert_eq!(
+            batch.settle(&json!({"answers":[],"outcome":"submitted"}))["outcome"],
+            "cancelled"
+        );
+        assert_eq!(
+            batch.settle(&json!({"answers":{"a":false,"x":"bad"},"outcome":"other"})),
+            json!({"answers":{"a":null},"outcome":"cancelled"})
+        );
+    }
+    struct Demo<'a> {
+        requests: &'a Mutex<ServerRequests>,
+        scope: &'a Scope,
+    }
+    impl RequestStream for Demo<'_> {
+        fn recipients(&self) -> Vec<u64> {
+            vec![12]
+        }
+        fn interrupted(&self) -> bool {
+            false
+        }
+        fn cancel(&self, event: Value) {
+            assert_eq!(event["reason"], "resolved");
+        }
+        fn write(&self, frame: &Value) -> bool {
+            assert_eq!(frame["method"], "clarify");
+            assert_eq!(
+                frame["params"]["questions"],
+                json!([
+                    {"qid":"b","question":"B","multi_select":false},{"qid":"a","choices":["red","blue"]}
+                ])
+            );
+            let viewer = Viewer {
+                scope: self.scope,
+                transport: 12,
+                attached: true,
+                respond: true,
+            };
+            assert!(self.requests.lock().unwrap().resolve(
+                &viewer,
+                &json!({
+                    "id":frame["id"],"result":{"answers":{"a":"blue","b":"yes","extra":"ignored"}}
+                })
+            ));
+            true
+        }
+    }
+    #[test]
+    fn viewer_receives_only_public_fields_and_missing_outcome_defaults_to_submitted() {
+        let requests = Mutex::new(ServerRequests::default());
+        let scope = Scope {
+            profile: "p".into(),
+            session: "s".into(),
+            stream_generation: 1,
+        };
+        let stream = Demo {
+            requests: &requests,
+            scope: &scope,
+        };
+        let questions = [
+            json!({"qid":"b","question":"B","choices":null,"multi_select":false,"internal":"omit"}),
+            json!({"qid":"a","choices":["red","blue"]}),
+        ];
+        for timeout in [0, -1, 60] {
+            assert_eq!(
+                ask_viewer_batch(
+                    &questions,
+                    &requests,
+                    &scope,
+                    "srq-demo",
+                    Some(&stream),
+                    timeout
+                ),
+                json!({"outcome":"submitted","answers":{"a":"blue","b":"yes"}})
+            );
+        }
+    }
+}

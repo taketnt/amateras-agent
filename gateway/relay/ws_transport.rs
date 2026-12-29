@@ -1,5 +1,6 @@
 //! Connection-generation state and bounded protocol frames. The host handles all I/O.
 use super::{
+    descriptor::CapabilityDescriptor,
     redial_backoff::RedialBackoff,
     transport::{Endpoint, RelayTransport},
 };
@@ -36,7 +37,7 @@ pub struct WebSocketRelayTransport {
     revoked: bool,
     idling: bool,
     sequence: u64,
-    descriptors: BTreeMap<String, Value>,
+    descriptors: BTreeMap<String, CapabilityDescriptor>,
     pending: BTreeMap<String, Request>,
     inbound: BTreeSet<String>,
     pub backoff: RedialBackoff,
@@ -162,19 +163,8 @@ impl WebSocketRelayTransport {
                 if frame.get("botId").is_some_and(|v| v != bot) {
                     return None;
                 }
-                self.descriptors.insert(
-                    platform.into(),
-                    project(
-                        raw,
-                        &[
-                            "platform",
-                            "max_message_length",
-                            "supports_edit",
-                            "supports_delete",
-                            "supports_typing",
-                        ],
-                    ),
-                );
+                let descriptor = CapabilityDescriptor::from_json(&raw.to_string()).ok()?;
+                self.descriptors.insert(platform.into(), descriptor);
                 self.backoff.connection_up(generation, now);
                 Some(Event::Ready(platform.into()))
             }
@@ -272,7 +262,7 @@ impl RelayTransport for WebSocketRelayTransport {
         &self.endpoint
     }
     fn descriptor_for_platform(&self, p: &str) -> Option<&Value> {
-        self.descriptors.get(p)
+        self.descriptors.get(p).map(CapabilityDescriptor::as_value)
     }
     fn send_outbound(&mut self, p: &str, action: &Value, now: f64) -> Result<Value, &'static str> {
         if !self.is_platform_ready(p)
@@ -284,6 +274,10 @@ impl RelayTransport for WebSocketRelayTransport {
             return Err("relay unavailable");
         }
         let bot = self.endpoint.bot(p).ok_or("unsupported platform")?;
+        let op = action["op"].as_str().ok_or("missing operation")?;
+        if !self.descriptors.get(p).is_some_and(|d| d.supports_op(op)) {
+            return Err("unsupported operation");
+        }
         let data = project(
             action,
             &[

@@ -446,6 +446,9 @@ mod local_store {
         rows.retain(Value::is_object);
         repair |= original != rows.len();
         for row in &mut rows {
+            if !row["repeat"].is_null() && !row["repeat"].is_object() {
+                return Err("Cron database corrupted: invalid repeat field".into());
+            }
             if let Some(n) = row.get_mut("repeat").and_then(|v| v.get_mut("completed")) {
                 if n.as_u64().is_none() {
                     let completed = n.as_str().and_then(|s| s.trim().parse::<u64>().ok())
@@ -632,6 +635,7 @@ mod local_store {
             let id: String = guard.0.query_row("SELECT lower(hex(randomblob(6)))", [], |row| row.get(0)).map_err(error)?;
             if jobs.iter().any(|j| j["id"] == id) { return Err("Duplicate cron job id".into()); }
             let mut job = super::build_job_for_home(fields, &id, now_epoch(), &self.home)?;
+            if !valid_schedule(&job["schedule"]) { return Err("Invalid schedule".into()); }
             if let Some(draft) = receipt {
                 job["paused_draft"] = draft.clone();
             }
@@ -826,6 +830,15 @@ mod local_store {
         }
     }
 
+    fn valid_schedule(schedule: &Value) -> bool {
+        match schedule["kind"].as_str() {
+            Some("once") => true,
+            Some("interval") => schedule["minutes"].as_f64().is_some_and(|m| m.is_finite() && m > 0.0),
+            Some("cron") => schedule["expr"].as_str().and_then(super::CronFields::parse).is_some(),
+            _ => false,
+        }
+    }
+
     impl CronStore {
         /// Operator edits cannot overwrite scheduler receipts or live claim state.
         pub fn update_job(&self, reference: &str, updates: &Value) -> Result<Option<Value>, String> {
@@ -852,7 +865,7 @@ mod local_store {
                     if let Some(raw) = job["schedule"].as_str() {
                         job["schedule"] = self.parse_schedule(raw, job)?;
                     }
-                    if !matches!(job["schedule"]["kind"].as_str(), Some("once" | "interval" | "cron")) {
+                    if !valid_schedule(&job["schedule"]) {
                         return Err("Invalid schedule".into());
                     }
                     if !changes("repeat") && old_kind != &job["schedule"]["kind"] {
@@ -1050,7 +1063,7 @@ mod local_store {
         pub fn claim_dispatch(&self, id: &str) -> Result<bool, String> {
             let _guard = self.lease()?;
             let mut jobs = self.load_jobs()?;
-            let Some(i) = jobs.iter().position(|j| j["id"] == id) else { return Ok(true) };
+            let Some(i) = jobs.iter().position(|j| j["id"] == id) else { return Ok(false) };
             let job = &mut jobs[i];
             let times = job["repeat"]["times"].as_u64().unwrap_or_default();
             if job["schedule"]["kind"] != "once" || times == 0 || extra_fire::is_extra(job) {
@@ -1093,6 +1106,7 @@ mod local_store {
             let stamp = utc_iso(now);
             let extra = extra_fire::is_extra(job);
             let held = extra.then(|| extra_fire::held_markers(job));
+            if fields["clear_delivery_queue"] == true { job["last_delivery_queued"] = Value::Null; }
             record_outcome(job, success, message, fields, &stamp);
             if let Some(Value::Object(markers)) = held {
                 job.as_object_mut().unwrap().extend(markers);
@@ -1199,6 +1213,7 @@ mod local_store {
             // are attached to the dispatched copy, never the stored record.
             fn evaluate(&mut self,job:&mut Value,running:bool)->bool{
                 let now=self.now;
+                if !super::valid_schedule(&job["schedule"]) { return false; }
                 let once=job["schedule"]["kind"]=="once";
                 let recurring=is_recurring(job);
                 let cron=job["schedule"]["kind"]=="cron";
@@ -1593,11 +1608,19 @@ mod local_store {
             if claim_is_live(&job["fire_claim"], now, ttl_seconds) {
                 return Ok(None);
             }
-            let manual_fire = force || manual || job["manual_run_at"] == job["next_run_at"];
+            let slot = snapshot["next_run_at"].as_str();
+            let pending = job["pending_slot"]["scheduled_at"].as_str();
+            if !force && !manual {
+                let Some(at) = slot.and_then(parse_aware) else { return Ok(None) };
+                if at - now >= FIRE_CLAIM_SKEW_SECONDS as f64
+                    || (slot != job["next_run_at"].as_str() && slot != pending) {
+                    return Ok(None);
+                }
+            }
+            let manual_fire = force || manual || (slot.is_some() && slot == job["manual_run_at"].as_str());
             let mut instant = None;
             if !manual_fire {
-                instant = job["next_run_at"].as_str().and_then(occurrences::scheduled_instant)
-                    .filter(|s| parse_aware(s).is_some_and(|at| at - now < FIRE_CLAIM_SKEW_SECONDS as f64));
+                instant = slot.and_then(occurrences::scheduled_instant);
                 let path = self.dir.join("executions.db");
                 if path.try_exists().map_err(error)? {
                     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY
@@ -1643,6 +1666,36 @@ mod local_store {
             ));
             fs::create_dir(&dir).unwrap();
             CronStore::open(&dir).unwrap()
+        }
+
+        #[test]
+        fn stale_or_missing_slot_cannot_consume_a_dispatch() {
+            let store = isolated();
+            let mut job = json!({"id":"j","schedule":{"kind":"once"}});
+            assert!(!store.claim_dispatch("j").unwrap());
+            store.save_jobs(std::slice::from_ref(&job)).unwrap();
+            assert!(store.claim_job_for_fire(&job, "a").unwrap().is_none());
+            job["next_run_at"] = json!(utc_iso(100.0));
+            let stale = job.clone();
+            job["next_run_at"] = json!(utc_iso(200.0));
+            store.save_jobs(std::slice::from_ref(&job)).unwrap();
+            assert!(store.claim_job_for_fire(&stale, "b").unwrap().is_none());
+            job["pending_slot"] = json!({"scheduled_at":utc_iso(100.0)});
+            store.save_jobs(std::slice::from_ref(&job)).unwrap();
+            let claimed = store.claim_job_for_fire(&stale, "c").unwrap().unwrap();
+            assert_eq!(claimed["_scheduled_instant"], utc_iso(100.0));
+            fs::remove_dir_all(&store.home).unwrap();
+        }
+
+        #[test]
+        fn malformed_recurrence_cannot_loop_or_panic() {
+            assert!(parse_jobs_file(r#"[{"id":"j","repeat":5}]"#).is_err());
+            assert!(!valid_schedule(&json!({"kind":"cron","expr":"?"})));
+            for minutes in [-1, 0] {
+                let schedule = json!({"kind":"interval","minutes":minutes});
+                assert!(!valid_schedule(&schedule));
+                assert!(super::super::compute_next_run(&schedule, 100.0, None).is_none());
+            }
         }
 
         #[test]
@@ -2011,7 +2064,11 @@ pub fn compute_next_run(schedule:&Value,after:f64,timezone:Option<&str>)->Option
             let due=jobs_time::oneshot_instant(run_at,timezone)?;
             (after-due<=super::missed_runs::ONESHOT_GRACE_SECONDS as f64).then(||run_at.to_owned())
         }
-        "interval"=>jobs_time::schedule_instant_iso(after+schedule["minutes"].as_f64()?*60.0,timezone),
+        "interval"=>{
+            let next=after+schedule["minutes"].as_f64()?*60.0;
+            if !next.is_finite() || next<=after {return None;}
+            jobs_time::schedule_instant_iso(next,timezone)
+        },
         "cron"=>{
             let cron=CronFields::parse(schedule["expr"].as_str()?)?;
             let mut wall=jobs_time::schedule_wall(after,timezone)?;

@@ -367,14 +367,18 @@ impl Ledger {
         Ok(self.update(id,"UPDATE executions SET status='unknown',finished_at=?,error=?,handoff_pending=0,handoff_started_at=NULL WHERE id=? AND status IN ('claimed','running') AND process_id=? AND pid=?",params![utc_iso((self.clock)()),reason,id,self.process_id,self.pid],true)?.is_some())
     }
     pub fn recover_interrupted_executions(&mut self, stale_after: Option<f64>) -> Result<usize> {
-        self.recover(None, stale_after, GONE)
+        self.recover(None, None, stale_after, GONE)
+    }
+    pub(super) fn recover_job(&mut self, job: &str) -> Result<usize> {
+        self.recover(None, Some(job), None, GONE)
     }
     pub fn terminalize_dead_owner(&mut self, id: &str, reason: &str) -> Result<bool> {
-        Ok(self.recover(Some(id), None, reason)? == 1)
+        Ok(self.recover(Some(id), None, None, reason)? == 1)
     }
     fn recover(
         &mut self,
         id: Option<&str>,
+        job: Option<&str>,
         stale_after: Option<f64>,
         reason: &str,
     ) -> Result<usize> {
@@ -382,9 +386,9 @@ impl Ledger {
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let mut q=tx.prepare("SELECT * FROM executions WHERE status IN ('claimed','running') AND (?1 IS NULL OR id=?1)")?;
+        let mut q=tx.prepare("SELECT * FROM executions WHERE status IN ('claimed','running') AND (?1 IS NULL OR id=?1) AND (?2 IS NULL OR job_id=?2)")?;
         let candidates = q
-            .query_map([id], Execution::read)?
+            .query_map([id, job], Execution::read)?
             .collect::<Result<Vec<_>>>()?;
         drop(q);
         let mut changed = 0;
@@ -556,7 +560,8 @@ mod tests {
         l.clock = || 129.;
         assert_eq!(l.recover_interrupted_executions(None).unwrap(), 0);
         l.clock = || 130.;
-        assert_eq!(l.recover_interrupted_executions(None).unwrap(), 1);
+        assert_eq!(l.recover_job("unrelated").unwrap(), 0);
+        assert_eq!(l.recover_job("j").unwrap(), 1);
         assert_eq!(l.recover_interrupted_executions(None).unwrap(), 0);
         assert_eq!(l.get_execution(&id).unwrap().unwrap().status, "unknown");
         assert!(l

@@ -366,11 +366,12 @@ impl<H: RunHost, D: RunDelivery> JobRunner<'_, H, D> {
                 .map(|_| true).map_err(|e| e.to_string())
         };
         if request.is_set() { return lost(self.ledger) }
-        if owner.is_some() {
+        let dispatched = {
             let _fence = host.lock_jobs(Some(id))?;
-            if !owns_fire(host, id, owner.as_deref())? { return lost(self.ledger) }
-        }
-        if !host.claim_dispatch(&job)? {
+            if owner.is_some() && !owns_fire(host, id, owner.as_deref())? { return lost(self.ledger) }
+            host.claim_dispatch(&job)?
+        };
+        if !dispatched {
             self.ledger.finish_execution(execution, false,
                 Some("Dispatch claim rejected; execution was not started."), None, false)
                 .map_err(|e| e.to_string())?;
@@ -705,9 +706,6 @@ mod local_runtime {
             let home = host.home();
             let mut ledger = Ledger::open(home)?;
             let mut queue = DeliveryQueue::open(home)?;
-            let recovered = queue.recover_abandoned().map_err(|e| e.to_string())?;
-            for event in &recovered { host.settle_delivery_event(event)?; }
-            ledger.recover_interrupted_executions(None).map_err(|e| e.to_string())?;
             let mut count = 0;
             let mut seen = HashSet::new();
             for &id in ids {
@@ -716,6 +714,9 @@ mod local_runtime {
                     let _guard = self.store.lock_jobs(Some(id))?;
                     let Some(current) = self.store.get_job(id)? else { continue };
                     self.validate(&current)?;
+                    let events = queue.recover_for_job(Some(id)).map_err(|e| e.to_string())?;
+                    for event in &events { host.settle_delivery_event(event)?; }
+                    ledger.recover_job(id).map_err(|e| e.to_string())?;
                     if self.running.is_job_running(home, id)
                         || ledger.live_inflight_execution(id).map_err(|e| e.to_string())?.is_some() {
                         continue;
@@ -725,12 +726,21 @@ mod local_runtime {
                     if due.len() > 1 { return Err("Duplicate cron job ID".into()); }
                     let Some(snapshot) = due.pop() else { continue };
                     let owner = format!("{}:{:016x}", crate::cron::jobs::machine_id(), RandomState::new().hash_one(id));
+                    // Keep the post-scan slot until the execution ledger accepts the claim.
+                    let before_claim = self.store.load_jobs()?;
                     let Some(mut claimed) = self.store.claim_job_for_fire(&snapshot, &owner)? else { continue };
                     for key in ["_scheduled_instant", "_spread_seconds", "last_dispatch"] {
                         if let Some(value) = snapshot.get(key) { claimed[key] = value.clone(); }
                     }
-                    let record = ledger.create_execution(id, "scheduler", claimed["_scheduled_instant"].as_str())
-                        .map_err(|e| e.to_string())?;
+                    let record = match ledger.create_execution(id, "scheduler", claimed["_scheduled_instant"].as_str()) {
+                        Ok(record) => record,
+                        Err(error) => {
+                            // The outer store lease still excludes edits and other claimants.
+                            self.store.save_jobs(&before_claim).map_err(|restore|
+                                format!("{error}; could not restore dispatch slot: {restore}"))?;
+                            return Err(error.to_string());
+                        }
+                    };
                     (claimed, record.id)
                 };
                 job["execution_id"] = json!(execution);

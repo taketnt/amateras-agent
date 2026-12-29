@@ -159,10 +159,10 @@ pub fn finish_completed_run(
 ) -> Result<bool, String> {
     let id = run.job["id"].as_str().ok_or("missing job id")?.to_owned();
     if !run.should_deliver && truthy(&run.job["last_delivery_queued"]) {
-        store.update_job(&id, &json!({"last_delivery_queued":null}))?;
         run.job["last_delivery_queued"] = Value::Null;
     }
-    let fields = mark_fields(run, execution_id, fire_owner);
+    let mut fields = mark_fields(run, execution_id, fire_owner);
+    if !run.should_deliver { fields["clear_delivery_queue"] = true.into(); }
     let marked = store.self_removal_delivery_allowed(&id) || store.mark_job_run(run, &fields)?;
     if fire_owner.is_some() && !marked {
         store.finish_execution(
@@ -426,12 +426,20 @@ impl<T> LocalHost<'_, T> {
         if !event.status.terminal() {
             return Ok(());
         }
+        use super::job_definition::JobStore;
+        let _guard = self.store.lock_jobs(Some(job_id))?;
+        let ledger = super::executions::Ledger::open(self.home())?;
+        let Some(row) = ledger.get_execution(id).map_err(|e| e.to_string())? else { return Ok(()) };
+        if row.job_id != job_id { return Ok(()); }
+        self.settle_delivery(job_id, id)?;
+        let latest = ledger.latest_executions(&[job_id]).map_err(|e| e.to_string())?;
+        if !latest.get(job_id).is_some_and(|row| row.id == *id) { return Ok(()); }
         if !event.for_failure {
             self.record_output_delivery(&event.job, &event.status.status)?;
         } else if event.status.status == "delivered" {
             self.mark_incident_alerted(event.job["_failure_incident_id"].as_str());
         }
-        self.settle_delivery(job_id, id)
+        Ok(())
     }
 }
 
@@ -582,6 +590,14 @@ mod local_host_tests {
         assert_eq!(host.settled_outcome(&key).as_deref(), Some("delivered"));
         assert_eq!(ledger.get_execution(&key).unwrap().unwrap().delivery_outcome.as_deref(), Some("delivered"));
         assert_eq!(store.get_job(&id).unwrap().unwrap()["last_status"], "ok");
+
+        // Late duplicate success must not close a newer delivery incident.
+        let newer = ledger.create_execution(&id, "direct", None).unwrap().id;
+        ledger.mark_execution_running(&newer).unwrap().unwrap();
+        host.record_output_delivery(&event.job, "failed").unwrap();
+        host.settle_delivery_event(&event).unwrap();
+        let db = Incidents::open(host.home()).unwrap();
+        assert_eq!(db.list_incidents(Some("detected")).unwrap().len(), 1);
     }
 
     #[test]

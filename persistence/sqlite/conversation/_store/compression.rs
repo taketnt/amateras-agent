@@ -199,10 +199,14 @@ use crate::agent::compaction::conversation_compression_recovery::RecoveryStore;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
-fn db_error(e: rusqlite::Error) -> String { e.to_string() }
-fn clock() -> std::result::Result<f64,String> {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
-        .map(|d|d.as_secs_f64()).map_err(|e|e.to_string())
+fn db_error(e: rusqlite::Error) -> String {
+    e.to_string()
+}
+fn clock() -> std::result::Result<f64, String> {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .map_err(|e| e.to_string())
 }
 
 // Only an explicit compression boundary can link two turns. A reset,
@@ -219,17 +223,25 @@ const CHILD: &str = "SELECT c.id FROM sessions p JOIN sessions c ON c.parent_ses
  COALESCE(c.last_activity_at,c.updated_at,c.started_at) DESC,c.started_at DESC,c.id DESC LIMIT 1";
 
 impl CompressionStore<'_> {
-    pub fn get_compression_chain(&self, root:&str)->Result<Vec<String>> {
-        if root.is_empty(){return Ok(vec![]);}
-        let tx=self.db.unchecked_transaction()?;
-        let mut ids=vec![root.to_owned()];
-        let mut seen=HashSet::from([root.to_owned()]);
+    pub fn get_compression_chain(&self, root: &str) -> Result<Vec<String>> {
+        if root.is_empty() {
+            return Ok(vec![]);
+        }
+        let tx = self.db.unchecked_transaction()?;
+        let mut ids = vec![root.to_owned()];
+        let mut seen = HashSet::from([root.to_owned()]);
         {
-            let mut query=tx.prepare(CHILD)?;
+            let mut query = tx.prepare(CHILD)?;
             for _ in 0..1000 {
-                let next:Option<String>=query.query_row([ids.last().unwrap()],|r|r.get(0)).optional()?;
-                let Some(id)=next else{break;};
-                if id.is_empty() || !seen.insert(id.clone()){break;}
+                let next: Option<String> = query
+                    .query_row([ids.last().unwrap()], |r| r.get(0))
+                    .optional()?;
+                let Some(id) = next else {
+                    break;
+                };
+                if id.is_empty() || !seen.insert(id.clone()) {
+                    break;
+                }
                 ids.push(id);
             }
         }
@@ -238,20 +250,38 @@ impl CompressionStore<'_> {
     }
 }
 
-impl rollback::ConversationReader for CompressionStore<'_>{
-    fn active_watermark(&self,sid:&str)->std::result::Result<Option<i64>,String>{
-        self.db.query_row("SELECT MAX(rowid) FROM messages WHERE session_id=?1",[sid],|r|r.get(0)).map_err(db_error)
+impl rollback::ConversationReader for CompressionStore<'_> {
+    fn active_watermark(&self, sid: &str) -> std::result::Result<Option<i64>, String> {
+        self.db
+            .query_row(
+                "SELECT MAX(rowid) FROM messages WHERE session_id=?1",
+                [sid],
+                |r| r.get(0),
+            )
+            .map_err(db_error)
     }
-    fn read_conversation(&self,sid:&str,include_row_ids:bool)->std::result::Result<Vec<Value>,String>{
-        let tx=self.db.unchecked_transaction().map_err(db_error)?;
-        let expected:usize=tx.query_row("SELECT row_count FROM sessions WHERE id=?1",[sid],|r|r.get(0)).map_err(db_error)?;
-        let mut rows=super::super::messages::read_resume(&tx,sid,expected,expected)?;
+    fn read_conversation(
+        &self,
+        sid: &str,
+        include_row_ids: bool,
+    ) -> std::result::Result<Vec<Value>, String> {
+        let tx = self.db.unchecked_transaction().map_err(db_error)?;
+        let expected: usize = tx
+            .query_row("SELECT row_count FROM sessions WHERE id=?1", [sid], |r| {
+                r.get(0)
+            })
+            .map_err(db_error)?;
+        let mut rows = super::super::messages::read_resume(&tx, sid, expected, expected)?;
         if include_row_ids {
-            let mut q=tx.prepare("SELECT rowid FROM messages WHERE session_id=?1 ORDER BY seq").map_err(db_error)?;
-            let ids=q.query_map([sid],|r|r.get::<_,i64>(0)).map_err(db_error)?;
-            for (row,id) in rows.iter_mut().zip(ids){
-                row["_row_id"]=json!(id.map_err(db_error)?);
-                row["_db_persisted"]=Value::Bool(true);
+            let mut q = tx
+                .prepare("SELECT rowid FROM messages WHERE session_id=?1 ORDER BY seq")
+                .map_err(db_error)?;
+            let ids = q
+                .query_map([sid], |r| r.get::<_, i64>(0))
+                .map_err(db_error)?;
+            for (row, id) in rows.iter_mut().zip(ids) {
+                row["_row_id"] = json!(id.map_err(db_error)?);
+                row["_db_persisted"] = Value::Bool(true);
             }
         }
         tx.commit().map_err(db_error)?;
@@ -259,32 +289,55 @@ impl rollback::ConversationReader for CompressionStore<'_>{
     }
 }
 
-impl RecoveryStore for CompressionStore<'_>{
-    fn list_row(&self,sid:&str)->std::result::Result<Option<Value>,String>{
+impl RecoveryStore for CompressionStore<'_> {
+    fn list_row(&self, sid: &str) -> std::result::Result<Option<Value>, String> {
         self.db.query_row("SELECT ended_at,end_reason FROM sessions WHERE id=?1",[sid],|r|{
             Ok(json!({"id":sid,"ended_at":r.get::<_,Option<f64>>(0)?,"end_reason":r.get::<_,Option<String>>(1)?}))
         }).optional().map_err(db_error)
     }
-    fn get_session(&self,sid:&str)->std::result::Result<Option<Value>,String>{
+    fn get_session(&self, sid: &str) -> std::result::Result<Option<Value>, String> {
         self.db.query_row("SELECT ended_at,end_reason,system_prompt,parent_session_id FROM sessions WHERE id=?1",[sid],|r|{
             Ok(json!({"id":sid,"ended_at":r.get::<_,Option<f64>>(0)?,"end_reason":r.get::<_,Option<String>>(1)?,
                 "system_prompt":r.get::<_,Option<String>>(2)?,"parent_session_id":r.get::<_,Option<String>>(3)?}))
         }).optional().map_err(db_error)
     }
-    fn tip(&self,sid:&str)->std::result::Result<Option<String>,String>{
+    fn tip(&self, sid: &str) -> std::result::Result<Option<String>, String> {
         Ok(self.get_compression_chain(sid).map_err(db_error)?.pop())
     }
-    fn compression_lock_holder(&self,sid:&str)->std::result::Result<Option<String>,String>{
-        self.db.query_row("SELECT holder FROM compression_locks WHERE session_id=?1 AND expires_at>=?2",params![sid,clock()?],|r|r.get(0)).optional().map_err(db_error)
+    fn compression_lock_holder(&self, sid: &str) -> std::result::Result<Option<String>, String> {
+        self.db
+            .query_row(
+                "SELECT holder FROM compression_locks WHERE session_id=?1 AND expires_at>=?2",
+                params![sid, clock()?],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db_error)
     }
-    fn reopen_orphaned_compression(&self,sid:&str)->std::result::Result<bool,String>{
-        if sid.is_empty(){return Ok(false);}
-        let tx=rusqlite::Transaction::new_unchecked(self.db,TransactionBehavior::Immediate).map_err(db_error)?;
-        if tx.query_row(CHILD,[sid],|_|Ok(())).optional().map_err(db_error)?.is_some(){return Ok(false);}
-        tx.execute("DELETE FROM compression_locks WHERE session_id=?1 AND expires_at<?2",params![sid,clock()?]).map_err(db_error)?;
+    fn reopen_orphaned_compression(&self, sid: &str) -> std::result::Result<bool, String> {
+        if sid.is_empty() {
+            return Ok(false);
+        }
+        let tx = rusqlite::Transaction::new_unchecked(self.db, TransactionBehavior::Immediate)
+            .map_err(db_error)?;
+        if tx
+            .query_row(CHILD, [sid], |_| Ok(()))
+            .optional()
+            .map_err(db_error)?
+            .is_some()
+        {
+            return Ok(false);
+        }
+        tx.execute(
+            "DELETE FROM compression_locks WHERE session_id=?1 AND expires_at<?2",
+            params![sid, clock()?],
+        )
+        .map_err(db_error)?;
         let changed=tx.execute("UPDATE sessions SET ended_at=NULL,end_reason=NULL WHERE id=?1 AND ended_at IS NOT NULL AND end_reason='compression'
         AND NOT EXISTS(SELECT 1 FROM compression_locks WHERE session_id=?1)",[sid]).map_err(db_error)?;
-        if changed!=1{return Ok(false);}
+        if changed != 1 {
+            return Ok(false);
+        }
         tx.commit().map_err(db_error)?;
         Ok(true)
     }

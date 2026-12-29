@@ -6,7 +6,9 @@ pub mod session_keys;
 pub mod session_retention;
 pub mod persistence {
     pub mod sqlite {
-        pub mod authority { pub mod coordination; }
+        pub mod authority {
+            pub mod coordination;
+        }
         pub mod _schema_ddl;
         pub mod housekeeping {
             pub(crate) mod maintenance;
@@ -45,8 +47,9 @@ pub mod agent {
     pub mod session_activity;
     pub mod usage_anchor;
     pub mod compaction {
-        pub mod turn { pub mod runtime_bridge; }
-        pub mod session_host;
+        pub mod turn {
+            pub mod runtime_bridge;
+        }
         pub mod _engine_bindings;
         pub mod _feasibility;
         pub mod _in_place;
@@ -74,6 +77,7 @@ pub mod agent {
         pub mod policy;
         pub mod row_kinds;
         pub mod session;
+        pub mod session_host;
         pub mod skills;
         pub mod summary;
         pub mod usage_anchor;

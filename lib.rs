@@ -248,7 +248,27 @@ pub mod utils {
     pub mod url_safety;
     pub mod urls;
 }
+pub mod bots {
+pub mod delivery_status;
+pub mod dm_chain;
+pub mod dm_coordination;
+pub mod dm_delivery;
+pub mod dm_outcome;
+pub mod failure_reasons;
+pub mod live_delivery;
+pub mod relay;
+pub mod roster_probe;
+}
 pub mod tools {
+pub mod bot_delivery_status;
+pub mod bot_failure_reasons;
+pub mod bot_live_delivery;
+pub mod bot_mode_dm;
+pub mod bot_mode_dm_chain;
+pub mod bot_mode_dm_coordination;
+pub mod bot_mode_dm_outcome;
+pub mod bot_mode_probe;
+pub mod bot_relay;
     pub mod ansi_strip;
     pub mod approval;
     pub mod approval_context;
@@ -349,6 +369,25 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod session_finite;
+pub mod session_handoff;
+pub mod session_images;
+pub mod session_inbox;
+pub mod session_ingress;
+pub mod session_ingress_burst;
+pub mod session_ingress_context;
+pub mod session_ingress_live_turn;
+pub mod session_ingress_media;
+pub mod session_input_cancel;
+pub mod session_listing;
+pub mod session_live_listing;
+pub mod session_local;
+pub mod session_local_adoption;
+pub mod session_local_close;
+pub mod session_local_editor;
+pub mod session_local_inventory;
+pub mod session_local_mcp;
+pub mod session_local_migration;
     pub mod agent_cache_pressure;
     pub mod approval_actor;
     pub mod bot_loop_guard;

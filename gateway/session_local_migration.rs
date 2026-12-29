@@ -1,0 +1,104 @@
+//! Native transport binding and guarded legacy adoption.
+use super::session_local::{Actor,stage_binding,commit_local_session};
+use crate::{persistence::{
+    authority::{bindings::{SessionBindingRepository,BindingResult,ReservedBinding,Object},vocabulary::OwnerRule},
+    core::{errors::AuthorityRefusal,fences::AuthorityEpoch,identity::SessionId},
+    sqlite::conversation::_store::sessions::{parse_model_config,get_session},
+},session_rules::legacy_local as legacy};
+use rusqlite::Connection;
+use serde_json::{Value,json};
+use std::{collections::HashMap,path::Path};
+
+#[derive(Default)]
+pub struct NativeTransports(HashMap<String,Actor>);
+impl NativeTransports {
+    pub fn bind_native_transport(&mut self, actor: &Actor, identity: &Value, profile: &str, instance: &str, host_owner: &str) -> bool {
+        self.0.remove(&actor.transport);
+        let native = identity["provider"]=="local" && identity["profile_id"]==profile
+            && !instance.is_empty() && identity["instance_id"]==instance;
+        if (native || actor.subject==host_owner) && actor.profile==profile && actor.allows("session:create") {
+            self.0.insert(actor.transport.clone(),actor.clone());
+            return true;
+        }
+        false
+    }
+    pub fn unbind_native_transport(&mut self, actor: &Actor) {
+        if self.0.get(&actor.transport)==Some(actor) { self.0.remove(&actor.transport); }
+    }
+    pub fn native_reader(&self, actor: &Actor) -> bool {
+        self.0.get(&actor.transport)==Some(actor) && actor.allows("session:create") && actor.allows("session:read")
+    }
+}
+pub(crate) fn rule(owner: &OwnerRule) -> legacy::OwnerRule {
+    legacy::OwnerRule { host_subject:owner.host_subject.clone(), messaging_labels:owner.messaging_labels.clone(),
+        login_providers:owner.login_providers.clone() }
+}
+pub fn legacy_row(row: &Value) -> Value {
+    let mut out=json!({});
+    for k in ["source","user_id","session_key","chat_id","profile_name","origin_json"] { out[k]=row[k].clone(); }
+    if out["origin_json"].is_null() && !row["origin"].is_null() {
+        out["origin_json"]=json!(row["origin"].to_string());
+    }
+    out
+}
+pub fn bot_chat_row(row: &Value) -> bool {
+    parse_model_config(&row["model_config"])["follow_profile_config"] == true
+        || row["title"].as_str().is_some_and(|v|v.trim()=="Bot Chat")
+}
+pub fn managed_workers_on(config: &Value) -> bool { config["gateway"]["managed_workers"]==true }
+pub fn legacy_launch_params(row: &Value) -> (Value,Option<String>) {
+    let mut out=json!({});
+    let cfg=parse_model_config(&row["model_config"]);
+    if let Some(model)=row["model"].as_str().filter(|s| !s.is_empty()) {out["model"]=json!(model);}
+    for cwd in [row["cwd"].as_str(), (row["source"]=="acp").then(||cfg["cwd"].as_str()).flatten()].into_iter().flatten() {
+        let path=Path::new(cwd);
+        if path.is_absolute() && path.is_dir() {out["cwd"]=json!(cwd);break;}
+    }
+    let provider=cfg["provider"].as_str().unwrap_or("").trim();
+    if let Some(url)=cfg["base_url"].as_str().map(str::trim).filter(|s|
+        (s.starts_with("https://") || s.starts_with("http://")) && !s.contains(['@','?','#']) && !s.contains(char::is_whitespace)) {
+        out["base_url"]=json!(url);
+    }
+    let mut mode=cfg["api_mode"].as_str().map(str::to_owned);
+    if provider.eq_ignore_ascii_case("custom") && out["base_url"].is_null() {mode=None;}
+    else if !provider.is_empty() {out["provider"]=json!(provider);}
+    let reason=&cfg["reasoning_config"];
+    let effort=if reason["enabled"]==false {Some("none")} else {reason.as_str().or_else(||reason["effort"].as_str())};
+    if let Some(v @ ("none"|"minimal"|"low"|"medium"|"high"|"xhigh"|"max"))=effort {out["reasoning"]=json!(v);}
+    if let Some(v @ ("auto"|"default"|"flex"|"priority"|"fast"|"standard"))=cfg["service_tier"].as_str() {
+        out["service_tier"]=json!(v);
+    }
+    (out,mode)
+}
+pub fn legacy_bot_chat_launch(row:&Value,mut params:Value,mut api_mode:Option<String>,composer_pick_holds:bool)->(Value,Option<String>) {
+    if bot_chat_row(row) {
+        if params["model"].is_null() || !composer_pick_holds {
+            if let Some(obj)=params.as_object_mut() {obj.retain(|k,_|matches!(k.as_str(),"cwd"|"source"));}
+            api_mode=None;
+        }
+        if params.is_object(){params["follow_profile_config"]=json!(true);}
+    }
+    (params,api_mode)
+}
+
+pub fn adopt_legacy_session<G>(
+    db:&Connection, store:&dyn SessionBindingRepository, epoch:AuthorityEpoch, actor:&Actor,
+    transports:&NativeTransports, profile:&str, sid:&str, owner:&OwnerRule, now:&str, route:&str,
+    acquire_writer:impl FnOnce(&str)->BindingResult<G>,
+    resolve_policy:impl FnOnce(&Value,Option<String>)->BindingResult<Object>,
+)->BindingResult<ReservedBinding>{
+    if actor.profile!=profile {return Err(AuthorityRefusal::new("profile_mismatch").into());}
+    if !transports.native_reader(actor) {return Err(AuthorityRefusal::new("not_found").into());}
+    let _guard=acquire_writer(sid)?;
+    let row=get_session(db,sid).map_err(|_|AuthorityRefusal::new("storage_unavailable"))?
+        .ok_or_else(||AuthorityRefusal::new("not_found"))?;
+    let rules=rule(owner);
+    let saved=legacy_row(&row);
+    legacy::validate_legacy_row(profile,&saved,Some(&actor.subject),Some(&rules)).map_err(AuthorityRefusal::new)?;
+    let (mut params,mode)=legacy_launch_params(&row);
+    params["source"]=json!(legacy::legacy_creation_source(&saved,Some(&rules)));
+    let policy=resolve_policy(&params,mode)?;
+    let binding=stage_binding(actor,profile,&format!("legacy:{sid}"),SessionId::from(sid),route,now,policy,true)
+        .map_err(|_|AuthorityRefusal::new("invalid_params"))?;
+    commit_local_session(store,epoch,&binding,Some(owner),None)
+}

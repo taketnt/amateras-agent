@@ -524,3 +524,17 @@ fn unsupported_state_stops_before_session_creation() {
     }
     assert!(Session::open(&dir.db(), "original", false).is_ok());
 }
+
+#[cfg(unix)]
+#[test]
+fn symlinked_directory_opens_but_symlinked_database_is_refused() {
+    use std::os::unix::fs::symlink;
+    let d = Dir::new();
+    fs::create_dir_all(d.0.join("real/home")).unwrap();
+    symlink(d.0.join("real"), d.0.join("link")).unwrap();
+    drop(Session::open(&d.0.join("link/home/state.db"), "s", true).unwrap());
+    assert!(d.0.join("real/home/state.db").is_file());
+
+    symlink(d.0.join("real/home/state.db"), d.db()).unwrap();
+    assert!(Session::open(&d.db(), "s", true).is_err());
+}

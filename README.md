@@ -52,7 +52,7 @@ cargo run --locked -- chat Review < examples/replies.jsonl
 amateras chat --provider claude-subscription-directsdk-experimental "こんにちは"
 ```
 
-`claude auth status` で `loggedIn=true` と `authMethod=claude.ai` を確認します。契約種別や残量を保証するものではありません。単発テキスト専用です。Amaterasは公式CLIと標準入出力で連携し、HTTP通信や認証ヘッダーを中継しません。CLI内部の追加生成や再送により、1回の呼び出しで複数回の通信が発生する場合があります。共有サーバーでの代理利用、認証情報の受け渡し、別プロバイダーへの自動切替は扱いません。公式CLI本体は同梱しません。
+`claude auth status` で `loggedIn=true` と `authMethod=claude.ai` を確認します。契約種別や残量を保証するものではありません。`--provider claude-subscription-directsdk-experimental --session ID` を指定すると、指定したセッション内の過去のテキストも公式CLIに送ります。過去のユーザー発話ごとに、生成ターン数が0であることを示す応答を待ちます。確認できなければ以降の履歴と今回の質問を送りません。ツールを含む履歴、画像、データ利用条件が指定されたメッセージには対応していません。Amaterasは公式CLIと標準入出力で連携し、HTTP通信や認証ヘッダーを中継しません。CLI内部の追加生成や再送により、1回の呼び出しで複数回の通信が発生する場合があります。共有サーバーでの代理利用、認証情報の受け渡し、別プロバイダーへの自動切替は扱いません。公式CLI本体は同梱しません。
 
 ### セッションキーを調べる（拡張版）
 
@@ -184,6 +184,25 @@ agent.approvals.policy = Policy::parse(&json!({
 - `approvers_only: true` の場合、許可できるのは明示した承認者と管理者です。参加を許可されたメンバーは拒否できます。別のワークスペースや会話からの回答は受け付けません。
 - `Authority::may_answer` の最終引数には送信者の参加許可判定を渡します。このAPIは送信元の本人確認を行いません。Slackなどの実チャットとの連携は未対応です。
 
+### Slackアダプター（Rust API）
+
+`plugins::platforms::slack` で認証済みのSlackイベントを処理できます。ネットワーク接続、署名検証、本人と外部アカウントのひも付けは行いません。未検証のHTTP本文を直接渡さないでください。
+
+1. ホストが認証した導入先のIDを `SlackAdapter::new` に渡します。メッセージは `message_sender`、スラッシュコマンドは `slash_sender` で送信者を抽出します。Slack Connectでは導入先と発言者の所属先が異なる場合があります。導入先が1件の場合は、イベント内の候補が一致しなくてもその導入先に振り分けます。この判定は本人確認には使えません。
+2. ホストが送信した承認カードのメッセージ時刻を `Sender::approval_card` に指定します。ホストが保持するカードと受信側を操作ごとに対応付けます。依頼者に限定する場合は `{"approvers":[]}` と管理者なしの設定を使います。
+3. 検証済みのボタン操作を `handle_approval_action` に渡します。ワークスペース、チャンネル、メッセージ時刻、回答者の権限を確認し、最初の有効な回答だけを返します。既存のボタンIDを受け付けます。承認待ちの期限切れや通信失敗時は呼び出し元で拒否してください。
+
+[テスト例](tests/slack_adapter.rs) では外部通信を行わず、承認結果を `Gate` に渡してタスクを更新しています。
+
+Slackアプリのマニフェストは `amateras slack manifest` で標準出力に生成します。`--slashes-only` でスラッシュコマンドだけを確認でき、`--write` で `~/.amateras/slack-manifest.json` に保存できます。Slackへの送信は行いません。
+
+### A2A、Teams、Google Chat、LINE（Rust API）
+
+`plugins::platforms` に各アダプターを収録しています。HTTPサーバーの起動、署名・トークンの検証、外部サービスへの送信にはホスト側の実装が必要です。アダプターの登録だけでは接続を開始しません。
+
+- A2A は `adapter::Adapter::handle` に送信元情報とJSON-RPC本文を渡します。タスクの参照範囲はエージェント、テナント、認証した送信元ごとに分かれます。タスク状態はプロセス内に保持します。`Journal::open()` を設定すると、送信元を照合して `~/.amateras/a2a_conversations` に秘匿処理後の発話を平文で保存します。
+- Teams は受信イベントと承認カード、Google Chat はスレッドと個別OAuth、LINE はWebhookの重複排除と返信・プッシュ送信を扱います。各サービスの検証処理と許可対象を設定してから使ってください。
+
 ## 書き込み前の検査
 
 両版の `security_guidance::guarded_write` は保存予定の全文をローカルで検査します。既定の `Warn` は検査結果を添えて保存処理を呼びます。`Block` は検出時と検査不能時（256 KiB超過、非UTF-8、NULを含む入力）に保存処理を呼びません。呼び出し側がパスの認可と更新競合の確認を担当します。現時点でファイル編集ツールや外部プロセスの書き込みには適用されません。
@@ -204,15 +223,114 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 
 | 機能 | 移植元 | 元バージョン | 対応状況 | 対応範囲・差分 |
 |---|---|---|---|---|
+| [Slack送信者と承認](plugins/platforms/slack/adapter.rs) | [plugins/platforms/slack/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter.py) | 1.0.6 | 一部対応 | 導入先の判定、メッセージ・スラッシュコマンドの送信者、承認カードの回答。通信は含まない |
+| [添付の帰属](plugins/platforms/slack/adapter_authorship.rs) | [plugins/platforms/slack/adapter_authorship.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_authorship.py) | 1.0.6 | 一部対応 | 転送・他人のアップロードの区別、表示ラベル。本文中の参照処理は未対応 |
+| [Slack設定](plugins/platforms/slack/adapter_config_readers.rs) | [plugins/platforms/slack/adapter_config_readers.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_config_readers.py) | 1.0.6 | 一部対応 | ローカル設定のフラグとチャンネル集合、代替値の選択 |
+| [転送ファイル](plugins/platforms/slack/adapter_forwarded.rs) | [plugins/platforms/slack/adapter_forwarded.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_forwarded.py) | 1.0.6 | 一部対応 | 転送とリンクの区別、ファイルIDの重複排除、添付表示。本文描画は未対応 |
+| [画像の一括処理](plugins/platforms/slack/adapter_image_batch.rs) | [plugins/platforms/slack/adapter_image_batch.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_image_batch.py) | 1.0.6 | 一部対応 | 許可済みファイル・画像データの整列と代替テキスト。取得・送信は呼び出し元が担当 |
+| [コマンド実行順](plugins/platforms/slack/adapter_slash_lane.rs) | [plugins/platforms/slack/adapter_slash_lane.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_slash_lane.py) | 1.0.6 | 一部対応 | 同一キー内の受付順、キャンセル時の解放。同期処理用 |
+| [コマンド解析](plugins/platforms/slack/adapter_slash_payload.rs) | [plugins/platforms/slack/adapter_slash_payload.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_slash_payload.py) | 1.0.6 | 一部対応 | コマンド本文とスレッドの抽出。登録済みコマンド一覧は呼び出し元が提供 |
+| [非公開返信](plugins/platforms/slack/adapter_slash_reply.rs) | [plugins/platforms/slack/adapter_slash_reply.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_slash_reply.py) | 1.0.6 | 一部対応 | 返信先とDM初回置換の期限判定。応答URLへの送信は未対応 |
+| [SlackのファイルURL](plugins/platforms/slack/file_urls.rs) | [plugins/platforms/slack/file_urls.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/file_urls.py) | 1.0.6 | 一部対応 | HTTPSのホストとパスを検査。443以外のポート、ユーザー情報、多重符号化は拒否 |
+| [Slack環境設定](plugins/platforms/slack/gateway_env.rs) | [plugins/platforms/slack/gateway_env.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/gateway_env.py) | 1.0.6 | 一部対応 | Bot設定とホームチャンネルの反映。チャンネル変更時に旧利用者情報を破棄 |
+| [Slack送信先](plugins/platforms/slack/send_targets.rs) | [plugins/platforms/slack/send_targets.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/send_targets.py) | 1.0.6 | 一部対応 | チャンネル、スレッド、ユーザーIDとメンションの解析。名前解決は未対応 |
+| [会話の利用者識別](gateway/session_identity.rs) | [gateway/session_identity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_identity.py) | 1.0.6 | 一部対応 | 認証済み利用者の識別子とプロファイルの復元。認証自体はホストが担当 |
+| [会話のモデル経路](gateway/session_route_identity.rs) | [gateway/session_route_identity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_route_identity.py) | 1.0.6 | 一部対応 | 名前付き接続先とモデル経路の比較。外部レジストリは未接続 |
+| [送信先の共通設定](gateway/platforms/send_targets.rs) | [gateway/platforms/send_targets.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/send_targets.py) | 1.0.6 | 一部対応 | 単発送信の設定と空入力検査。汎用パターン解析は未対応 |
+| [接続先URLの比較](hermes_cli/route_identity.rs) | [hermes_cli/route_identity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/route_identity.py) | 1.0.6 | 一部対応 | 既定ポート、IPv6、クエリなどの正規化。接続許可の判定には使わない |
 | [Gateway HTTP](gateway/platforms/api_server.rs) | [`gateway/platforms/api_server.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server.py) | 1.0.6 | 一部対応 | ローカルHTTP、単一のBearerキー、承認回答、承認要求と終了イベントのSSE |
 | [Gateway再送判定](gateway/platforms/api_server_run_idempotency.rs) | [`gateway/platforms/api_server_run_idempotency.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_run_idempotency.py) | 1.0.6 | 一部対応 | SQLiteで実行前に予約。単一プロセス・自動削除なし |
 | [Gateway Runs](gateway/platforms/api_server_runs.rs) | [`gateway/platforms/api_server_runs.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_runs.py) | 1.0.6 | 一部対応 | テキスト入力、HTTP 202の応答形式、終了状態の判定。実行ID照会と再起動後の重複排除に対応 |
-| [外部CLI経由の推論](claude-subscription-directsdk/directsdk.rs) | [directsdk.py](https://github.com/NousResearch/hermes-official-plugins/blob/1b6b4148f3c6d11617caa9bca7b5ad634cba7df6/claude-subscription-directsdk/directsdk.py) · [MIT](notices/Claude-Subscription-DirectSDK.txt) | 0.5.12 | 一部対応 | 明示選択・単発のstream-json入出力。HTTP中継は対象外。履歴再送、ツール連携は未対応 |
+| [外部CLI経由の推論](claude-subscription-directsdk/directsdk.rs) | [directsdk.py](https://github.com/NousResearch/hermes-official-plugins/blob/1b6b4148f3c6d11617caa9bca7b5ad634cba7df6/claude-subscription-directsdk/directsdk.py) · [MIT](notices/Claude-Subscription-DirectSDK.txt) | 0.5.12 | 一部対応 | 明示選択・テキスト履歴の再送と応答確認。HTTP中継は対象外。ツール連携・画像は未対応 |
 | [エージェントの状態](run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 通常はメモリ内で保持。セッションIDを指定すると履歴とタスクを保存 |
 | [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。明示的な圧縮と上限超過時の再試行に対応。並列ツール実行は未対応 |
+| [utils/atomic_rename](utils/atomic_rename.rs) | [utils/atomic_rename.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/atomic_rename.py) | 1.0.6 | 一部対応 | 既存ファイルを上書きしない公開。ハードリンク対応環境の通常ファイルに限定、移動中断時に旧名が残る場合あり |
+| [utils/booleans](utils/booleans.rs) | [utils/booleans.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/booleans.py) | 1.0.6 | 対応 | 真偽値トークンと既定値、数値とNaNの取扱い |
+| [utils/env](utils/env.rs) | [utils/env.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/env.py) | 1.0.6 | 一部対応 | 環境値とプロキシ表記の正規化。数値はASCIIとi64・f64、プロセス環境は変更しない |
+| [utils/files](utils/files.rs) | [utils/files.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/files.py) | 1.0.6 | 一部対応 | 原子的書込、JSON、ファイル署名、権限と整理。YAML未対応、パターンは単一階層 |
+| [utils/git](utils/git.rs) | [utils/git.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/git.py) | 1.0.6 | 一部対応 | 実行ファイル・引数・環境・期限を指定して実行。出力はUTF-8、タイムアウト時の子孫プロセス終了は未保証 |
+| [utils/path_containment](utils/path_containment.rs) | [utils/path_containment.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/path_containment.py) | 1.0.6 | 一部対応 | 字句・実パスの配下判定。壊れたシンボリックリンクは拒否 |
+| [utils/path_safety](utils/path_safety.rs) | [utils/path_safety.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/path_safety.py) | 1.0.6 | 一部対応 | 親ディレクトリと制御文字を検査。ルート外や解決不能なパスを拒否 |
+| [utils/spill_safety](utils/spill_safety.rs) | [utils/spill_safety.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/spill_safety.py) | 1.0.6 | 一部対応 | 一時出力先の権限設定と排他作成。所有者確認はLinuxのprocfsに限定、UTF-8専用 |
+| [utils/text](utils/text.rs) | [utils/text.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/text.py) | 1.0.6 | 一部対応 | ANSI制御シーケンスの除去。Unicodeタグ・表示用の追加処理は未対応 |
+| [utils/unchanged_empty](utils/unchanged_empty.rs) | [utils/unchanged_empty.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/unchanged_empty.py) | 1.0.6 | 対応 | ファイル状態と60秒の期限で空読込を抑制。Windowsではキャッシュしない |
+| [utils/url_safety](utils/url_safety.rs) | [utils/url_safety.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/url_safety.py) | 1.0.6 | 一部対応 | 明示的な許可設定、名前解決結果とリダイレクトの検査。実HTTP接続・設定読込は未対応、国際化ドメインは拒否 |
+| [utils/urls](utils/urls.rs) | [utils/urls.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/urls.py) | 1.0.6 | 一部対応 | ホスト、パス、オリジンとサブドメインの照合。ASCIIのHTTP・HTTPSに限定 |
 | [コマンドライン](cli.rs) | [`cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cli.py) | 1.0.6 | 一部対応 | 両版で会話・復旧・固定・手動整理、拡張版で `profile`、`step`、`check-write`、環境変数による自動整理を提供。対話シェルやセットアップ機能は未対応 |
 | [操作別ポリシー](approval/tool_policy.rs) | [approval/tool_policy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/approval/tool_policy.py) | 1.0.6 | 一部対応 | 最終引数による判定。複雑なglobや宛先文字列の分解は未対応 |
 | [承認者の判定](gateway/approval_actor.rs) | [gateway/approval_actor.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/approval_actor.py) | 1.0.6 | 一部対応 | 依頼者・指定承認者・管理者の照合。会話の範囲を確認。ボタンやリアクションの受信は未対応 |
+| [cron/__init__](cron/__init__.rs) | [cron/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/__init__.py) | 1.0.6 | 一部対応 | 定期実行の公開API。CronStoreでの保存とLocalRuntimeでの期限走査・単回実行 |
+| [cron/blueprint_catalog](cron/blueprint_catalog.rs) | [cron/blueprint_catalog.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/blueprint_catalog.py) | 1.0.6 | 一部対応 | 定期処理のテンプレート16件と入力値を検査。上流スキルの自動割当は行わない |
+| [cron/blueprint_plugins](cron/blueprint_plugins.rs) | [cron/blueprint_plugins.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/blueprint_plugins.py) | 1.0.6 | 一部対応 | 明示登録されたテンプレートを解決。プラグイン探索は未対応 |
+| [cron/bot_chat_legacy](cron/bot_chat_legacy.rs) | [cron/bot_chat_legacy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/bot_chat_legacy.py) | 1.0.6 | 一部対応 | 既存配信記録の結果判定、再試行、受領確認。ライブ転送と保存は未接続 |
+| [cron/cancellation](cron/cancellation.rs) | [cron/cancellation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/cancellation.py) | 1.0.6 | 一部対応 | 実行ID単位の取消、理由の保存、ジョブと履歴への反映。同期プロバイダー呼出中の取消は応答後に検知 |
+| [cron/constants](cron/constants.rs) | [cron/constants.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/constants.py) | 1.0.6 | 対応 | 実行権の有効期間、時刻の許容差、定期ジョブの判定 |
+| [cron/delivery_outcome](cron/delivery_outcome.rs) | [cron/delivery_outcome.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/delivery_outcome.py) | 1.0.6 | 一部対応 | 実行履歴と配信結果を照合し、結果不明時の再送を抑止。障害通知の保存は呼び出し側で指定 |
+| [cron/delivery_queue](cron/delivery_queue.rs) | [cron/delivery_queue.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/delivery_queue.py) | 1.0.6 | 一部対応 | SQLite配信待ち行列、所有権、回収、重複抑止。常駐処理との接続は未対応 |
+| [cron/dispatch_hold](cron/dispatch_hold.rs) | [cron/dispatch_hold.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/dispatch_hold.py) | 1.0.6 | 一部対応 | 配信保留の記録と猶予時間の調整。プロファイル列挙は呼び出し側で指定 |
+| [cron/env_settings](cron/env_settings.rs) | [cron/env_settings.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/env_settings.py) | 1.0.6 | 一部対応 | プロファイル別設定の取得。プロファイル値は呼び出し側から供給 |
+| [cron/execution_identity](cron/execution_identity.rs) | [cron/execution_identity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/execution_identity.py) | 1.0.6 | 一部対応 | 同期ワーカーの実行情報をホームごとに分離。委譲先への継承を抑止。非同期タスクは未対応 |
+| [cron/executions](cron/executions.rs) | [cron/executions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/executions.py) | 1.0.6 | 一部対応 | SQLite実行履歴、未開始の投入失敗、引き継ぎ、進捗、結果の確定・復旧と履歴整理。プロセス開始時刻の照合はLinuxのみ |
+| [cron/extra_fire](cron/extra_fire.rs) | [cron/extra_fire.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/extra_fire.py) | 1.0.6 | 一部対応 | 手動実行の予約・確保、元の予定への復帰と実行回数の維持。手動起動のCLIは未対応 |
+| [cron/fire_claim_loss](cron/fire_claim_loss.rs) | [cron/fire_claim_loss.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/fire_claim_loss.py) | 1.0.6 | 一部対応 | 実行権の引き継ぎと所有者変更後の結果破棄。ジョブ保存と障害通知は外部から指定 |
+| [cron/inbox](cron/inbox.rs) | [cron/inbox.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/inbox.py) | 1.0.6 | 一部対応 | 受信セッションと実行IDを照合。保存先は呼び出し側で指定 |
+| [cron/incidents](cron/incidents.rs) | [cron/incidents.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/incidents.py) | 1.0.6 | 一部対応 | 障害の集約、再通知・復旧と配信失敗をSQLiteに記録。常駐処理は未接続 |
+| [cron/job_args](cron/job_args.rs) | [cron/job_args.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/job_args.py) | 1.0.6 | 一部対応 | ジョブの引数検証と更新値の組み立て。設定の読み出しは呼び出し側で指定 |
+| [cron/job_definition](cron/job_definition.rs) | [cron/job_definition.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/job_definition.py) | 1.0.6 | 一部対応 | 一時停止した下書きの重複判定と定義変更。CronStoreの排他保存に対応。JSON正規化は外部指定 |
+| [cron/jobs](cron/jobs.rs) | [cron/jobs.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs.py) | 1.0.6 | 一部対応 | ジョブの作成・変更・保存、期限走査、実行権の取得と更新、未開始時の予約復元、単発ジョブの再設定と出力保管。特殊cron式の一部は未対応 |
+| [cron/jobs_error_text](cron/jobs_error_text.rs) | [cron/jobs_error_text.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_error_text.py) | 1.0.6 | 一部対応 | 保存前のエラー秘匿と文字数制限。秘匿処理の未登録時は本文を保存しない |
+| [cron/jobs_invariants](cron/jobs_invariants.rs) | [cron/jobs_invariants.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_invariants.py) | 1.0.6 | 一部対応 | ジョブ状態の整合性検査。保存処理との接続は未対応 |
+| [cron/jobs_model_pin](cron/jobs_model_pin.rs) | [cron/jobs_model_pin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_model_pin.py) | 1.0.6 | 一部対応 | モデル固定設定を処理。プロバイダー解決は呼び出し側で指定 |
+| [cron/jobs_normalize](cron/jobs_normalize.rs) | [cron/jobs_normalize.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_normalize.py) | 1.0.6 | 一部対応 | ジョブ入力と参照元の正規化。上位の設定処理は未接続 |
+| [cron/jobs_oneshot_diagnostics](cron/jobs_oneshot_diagnostics.rs) | [cron/jobs_oneshot_diagnostics.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_oneshot_diagnostics.py) | 1.0.6 | 一部対応 | 単発ジョブの診断。履歴の照合に必要な情報は呼び出し側から供給 |
+| [cron/jobs_time](cron/jobs_time.rs) | [cron/jobs_time.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_time.py) | 1.0.6 | 一部対応 | 猶予時間、実行時刻の分散、IANA時刻変換と夏時間終了時の重複時刻。OSのTZif明示遷移に限定 |
+| [cron/jobs_tristate](cron/jobs_tristate.rs) | [cron/jobs_tristate.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_tristate.py) | 1.0.6 | 対応 | 遅延分の実行と応答整形の設定で真・偽・継承を区別 |
+| [cron/lifecycle_guard](cron/lifecycle_guard.rs) | [cron/lifecycle_guard.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/lifecycle_guard.py) | 1.0.6 | 一部対応 | Gateway停止・再起動の事前検査。ローカルの単純なコマンドが対象で、シェル全構文の検査は未対応 |
+| [cron/missed_runs](cron/missed_runs.rs) | [cron/missed_runs.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/missed_runs.py) | 1.0.6 | 一部対応 | 未実行分の繰り越し、期限切れ単発ジョブの診断と履歴更新。外部メトリクスの送信は省略 |
+| [cron/monitor](cron/monitor.rs) | [cron/monitor.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/monitor.py) | 1.0.6 | 一部対応 | 出力の変化検知、差分、実行権と基準値の照合。差分は単一区間。取得・保存先は外部から指定 |
+| [cron/notepad](cron/notepad.rs) | [cron/notepad.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/notepad.py) | 1.0.6 | 一部対応 | SQLiteのジョブ別メモと容量制限。ツール呼び出しは未接続 |
+| [cron/occurrences](cron/occurrences.rs) | [cron/occurrences.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/occurrences.py) | 1.0.6 | 一部対応 | 予定時刻の統一とSQLiteでの実行済み判定。日付形式の一部に制約あり |
+| [cron/plugin_api](cron/plugin_api.rs) | [cron/plugin_api.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/plugin_api.py) | 1.0.6 | 一部対応 | 定期処理プラグインの登録と呼び出し。実行環境は外部から指定 |
+| [cron/prompt_scan](cron/prompt_scan.rs) | [cron/prompt_scan.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/prompt_scan.py) | 1.0.6 | 一部対応 | 定期処理の指示文と不可視文字の検査。上流の一部パターンは未対応 |
+| [cron/quota_hold](cron/quota_hold.rs) | [cron/quota_hold.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/quota_hold.py) | 1.0.6 | 一部対応 | 利用制限の待機時間抽出、通知と復帰判定。認証エラー分類と次回予定の計算は外部から指定 |
+| [cron/routine_offer](cron/routine_offer.rs) | [cron/routine_offer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/routine_offer.py) | 1.0.6 | 一部対応 | 定期処理の提案生成。自動推論は行わない |
+| [cron/scheduler](cron/scheduler.rs) | [cron/scheduler.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler.py) | 1.0.6 | 一部対応 | 指定ジョブの期限判定、実行、履歴更新、障害記録。常駐運転と外部アダプターの自動起動は未対応 |
+| [cron/scheduler_adoption](cron/scheduler_adoption.rs) | [cron/scheduler_adoption.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_adoption.py) | 1.0.6 | 対応 | SQLite競合時の待機と再試行、ワーカー終了時の引き継ぎ確認 |
+| [cron/scheduler_authority](cron/scheduler_authority.rs) | [cron/scheduler_authority.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_authority.py) | 1.0.6 | 一部対応 | 要求IDと受理記録、実行先・再起動判定。Gateway送信は未接続 |
+| [cron/scheduler_bookkeeping](cron/scheduler_bookkeeping.rs) | [cron/scheduler_bookkeeping.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_bookkeeping.py) | 1.0.6 | 一部対応 | ジョブと実行台帳の完了処理、配信待ちの確定、復旧と障害記録。別経路での通知は未接続 |
+| [cron/scheduler_delivery](cron/scheduler_delivery.rs) | [cron/scheduler_delivery.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_delivery.py) | 1.0.6 | 一部対応 | 配信先の決定と配信用のジョブ情報抽出。送信先アダプターは未接続 |
+| [cron/scheduler_delivery_media](cron/scheduler_delivery_media.rs) | [cron/scheduler_delivery_media.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_delivery_media.py) | 1.0.6 | 一部対応 | 配信メディアの分類。添付ファイルの保持処理は呼び出し側で指定 |
+| [cron/scheduler_delivery_origin](cron/scheduler_delivery_origin.rs) | [cron/scheduler_delivery_origin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_delivery_origin.py) | 1.0.6 | 一部対応 | 配信元情報を設定。アダプターとは未接続 |
+| [cron/scheduler_delivery_room](cron/scheduler_delivery_room.rs) | [cron/scheduler_delivery_room.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_delivery_room.py) | 1.0.6 | 一部対応 | ルーム指定の解析と優先順位。ルームの永続化は未接続 |
+| [cron/scheduler_delivery_standalone](cron/scheduler_delivery_standalone.rs) | [cron/scheduler_delivery_standalone.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_delivery_standalone.py) | 1.0.6 | 一部対応 | 単独配信の処理。採用経路に限定し、外部サービスへの送信は未接続 |
+| [cron/scheduler_delivery_unloaded](cron/scheduler_delivery_unloaded.rs) | [cron/scheduler_delivery_unloaded.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_delivery_unloaded.py) | 1.0.6 | 一部対応 | 対象プラットフォームの未ロード判定。登録情報は外部から指定 |
+| [cron/scheduler_detached_worker](cron/scheduler_detached_worker.rs) | [cron/scheduler_detached_worker.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_detached_worker.py) | 1.0.6 | 一部対応 | 遅延ワーカーの終了後にセッションとエージェントを解放。実運転との接続は未対応 |
+| [cron/scheduler_diagnostics](cron/scheduler_diagnostics.rs) | [cron/scheduler_diagnostics.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_diagnostics.py) | 1.0.6 | 一部対応 | エラーの因果関係とワーカー標準エラーの末尾を整形。秘匿関数は外部から指定 |
+| [cron/scheduler_failure_copy](cron/scheduler_failure_copy.rs) | [cron/scheduler_failure_copy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_failure_copy.py) | 1.0.6 | 一部対応 | 失敗時の通知文の組み立て。配信は未接続 |
+| [cron/scheduler_gateway_gate](cron/scheduler_gateway_gate.rs) | [cron/scheduler_gateway_gate.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_gateway_gate.py) | 1.0.6 | 一部対応 | Gateway停止中の実行抑止。疎通確認とジョブ保存を呼び出し側で指定 |
+| [cron/scheduler_liveness](cron/scheduler_liveness.rs) | [cron/scheduler_liveness.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_liveness.py) | 1.0.6 | 一部対応 | 無操作時間と進捗の監視。活動情報は呼び出し側で指定 |
+| [cron/scheduler_ownership](cron/scheduler_ownership.rs) | [cron/scheduler_ownership.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_ownership.py) | 1.0.6 | 一部対応 | スケジューラーの登録と所有判定。常駐プロセスへの接続は未対応 |
+| [cron/scheduler_preflight](cron/scheduler_preflight.rs) | [cron/scheduler_preflight.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_preflight.py) | 1.0.6 | 一部対応 | 設定、スキル、配信先の事前検査。認証と実接続は未対応 |
+| [cron/scheduler_pregate](cron/scheduler_pregate.rs) | [cron/scheduler_pregate.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_pregate.py) | 1.0.6 | 一部対応 | 実行前の条件判定と要求照合。結果不明時の再照合は未対応 |
+| [cron/scheduler_prompt](cron/scheduler_prompt.rs) | [cron/scheduler_prompt.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_prompt.py) | 1.0.6 | 一部対応 | 指示文と履歴の組み立て。スキル実行は未接続 |
+| [cron/scheduler_provider](cron/scheduler_provider.rs) | [cron/scheduler_provider.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_provider.py) | 1.0.6 | 一部対応 | 実行対象とスケジューラーの管理。常駐処理は未接続 |
+| [cron/scheduler_script](cron/scheduler_script.rs) | [cron/scheduler_script.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_script.py) | 1.0.6 | 一部対応 | 実行時間の設定、プロファイル配下のパス検査と事前読取。スクリプト起動・停止は未接続 |
+| [cron/scheduler_session_cleanup](cron/scheduler_session_cleanup.rs) | [cron/scheduler_session_cleanup.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_session_cleanup.py) | 1.0.6 | 一部対応 | セッションの後処理。保存先との接続は未対応 |
+| [cron/scheduler_thread](cron/scheduler_thread.rs) | [cron/scheduler_thread.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_thread.py) | 1.0.6 | 一部対応 | スケジューラーのスレッド監視。常駐起動は未対応 |
+| [cron/scheduler_tick](cron/scheduler_tick.rs) | [cron/scheduler_tick.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_tick.py) | 1.0.6 | 一部対応 | 定期実行の処理順とエラー処理。実行環境は呼び出し側で指定 |
+| [cron/scheduler_turn_verdict](cron/scheduler_turn_verdict.rs) | [cron/scheduler_turn_verdict.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_turn_verdict.py) | 1.0.6 | 対応 | 明示的な失敗と全ツール拒否を区別し、失敗理由を抽出 |
+| [cron/scheduler_worker_env](cron/scheduler_worker_env.rs) | [cron/scheduler_worker_env.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_worker_env.py) | 1.0.6 | 一部対応 | 明示指定されたPythonスクリプト用の検索パスを固定・絶対化。仮想環境の探索は呼び出し側で指定 |
+| [cron/scheduler_worker_failure](cron/scheduler_worker_failure.rs) | [cron/scheduler_worker_failure.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_worker_failure.py) | 1.0.6 | 一部対応 | ワーカー終了理由と結果不明の記録。保存先は外部から指定 |
+| [cron/scheduler_worktree_maintenance](cron/scheduler_worktree_maintenance.rs) | [cron/scheduler_worktree_maintenance.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_worktree_maintenance.py) | 1.0.6 | 一部対応 | 同時清掃の抑止とリポジトリ別の実行間隔管理。対象検出と削除処理は呼び出し側で指定 |
+| [cron/script_reader](cron/script_reader.rs) | [cron/script_reader.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/script_reader.py) | 1.0.6 | 一部対応 | バイナリ識別、特殊ファイル・クラウド領域・サイズ超過の拒否。独立プロセスでの読取は未対応 |
+| [cron/scripts/classify_items](cron/scripts/classify_items.rs) | [cron/scripts/classify_items.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scripts/classify_items.py) | 1.0.6 | 一部対応 | 重要度の採点結果を検証し閾値以上を抽出。モデル呼び出しは明示指定、CLIは未接続 |
+| [cron/session_notes](cron/session_notes.rs) | [cron/session_notes.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/session_notes.py) | 1.0.6 | 一部対応 | セッション別のメモと取り消し履歴を保存。排他制御は外部から指定 |
+| [cron/skill_blueprints](cron/skill_blueprints.rs) | [cron/skill_blueprints.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/skill_blueprints.py) | 1.0.6 | 一部対応 | ローカルのスキル定義からテンプレートを取得。YAML読取は呼び出し側で指定 |
+| [cron/store_health](cron/store_health.rs) | [cron/store_health.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/store_health.py) | 1.0.6 | 一部対応 | 保存先の書き込み確認、障害復帰と再試行抑止。空き容量の取得は外部から指定 |
+| [cron/suggestion_catalog](cron/suggestion_catalog.rs) | [cron/suggestion_catalog.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/suggestion_catalog.py) | 1.0.6 | 一部対応 | 定期処理の提案4件。自動登録は未対応 |
+| [cron/suggestions](cron/suggestions.rs) | [cron/suggestions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/suggestions.py) | 1.0.6 | 一部対応 | 定期処理の提案の保存と参照。利用画面は未接続 |
+| [cron/unreachable_retry](cron/unreachable_retry.rs) | [cron/unreachable_retry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/unreachable_retry.py) | 1.0.6 | 一部対応 | モデル到達不能時の段階的再試行。次回の定期実行時刻は呼び出し側で指定 |
+| [cron/worker_bootstrap](cron/worker_bootstrap.rs) | [cron/worker_bootstrap.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/worker_bootstrap.py) | 1.0.6 | 一部対応 | 専用ワーカーの起動フラグを子プロセス単位で管理。依存初期化は明示指定 |
 | [コマンド権限](gateway/slash_access.rs) | [gateway/slash_access.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/slash_access.py) | 1.0.6 | 一部対応 | DM・グループ別の管理者と許可コマンド、承認・拒否の判定。旧コマンド名の変換は未対応 |
 | [Gateway承認待ち](approval/gateway_wait.rs) | [approval/gateway_wait.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/approval/gateway_wait.py) | 1.0.6 | 一部対応 | 直列実行、要求ID必須、時間切れで拒否。一括承認・共有ルームは未対応 |
 | [承認と記憶](approval/gate.rs) | [approval/gate.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/approval/gate.py) | 1.0.6 | 一部対応 | 人の承認、同一操作のセッション・永続記憶、取消。承認画面は呼び出し元が提供 |
@@ -221,7 +339,54 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [ツール呼び出し](tools/calls.rs) | [`tools/calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/calls.py) | 1.0.6 | 一部対応 | `todo_list`（旧名 `todo`）のみ実行。未登録ツールにはエラーを返す |
 | [タスク管理](tools/todo_tool.rs) | [`tools/todo_tool.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/todo_tool.py) | 1.0.6 | 一部対応 | 読み取り・置換・IDによる更新に対応。不正な項目の扱いはビルド別。保存済みタスクの版番号も復元 |
 | [Gateway用キー](session_keys.rs) | [`session_keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_keys.py) | 1.0.6 | 一部対応 | 空の名前空間を `default` と解釈。メッセージの配送は未対応 |
-| [保存用キー](persistence/core/keys.rs) | [`persistence/core/keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/keys.py) | 1.0.6 | 一部対応 | 名前空間の判定のみ。空の名前空間は無効とし、データベースには書き込まない |
+| [admissions](persistence/authority/admissions.rs) | [persistence/authority/admissions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/authority/admissions.py) | 1.0.6 | 一部対応 | 要求受入の型と判定。キューの保存・実行は未接続 |
+| [bindings](persistence/authority/bindings.rs) | [persistence/authority/bindings.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/authority/bindings.py) | 1.0.6 | 一部対応 | セッションの割当と所有者に関する契約。DB実装は未対応 |
+| [vocabulary](persistence/authority/vocabulary.rs) | [persistence/authority/vocabulary.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/authority/vocabulary.py) | 1.0.6 | 一部対応 | 受入時の要求識別と再試行用の入力整理。実DBとの連携は未対応 |
+| [lineage](persistence/conversation/lineage.rs) | [persistence/conversation/lineage.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/conversation/lineage.py) | 1.0.6 | 一部対応 | 圧縮後の履歴と親子関係の型・保存契約。DBへの接続は未対応 |
+| [messages](persistence/conversation/messages.rs) | [persistence/conversation/messages.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/conversation/messages.py) | 1.0.6 | 一部対応 | 行の識別、追記、巻戻し、圧縮とメッセージ変換。保存契約全体のDB実装は未対応 |
+| [search](persistence/conversation/search.rs) | [persistence/conversation/search.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/conversation/search.py) | 1.0.6 | 一部対応 | 検索条件・結果・索引再構築の契約。検索エンジンは未接続 |
+| [sessions](persistence/conversation/sessions.rs) | [persistence/conversation/sessions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/conversation/sessions.py) | 1.0.6 | 一部対応 | セッション条件・タイトル・状態・履歴の変換と契約。対象外チャネルを除外、DB実装は一部のみ |
+| [usage](persistence/conversation/usage.rs) | [persistence/conversation/usage.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/conversation/usage.py) | 1.0.6 | 一部対応 | トークン集計と利用状況の保存・参照契約。集計DBと課金サービスの接続なし |
+| [authority/coordination](persistence/authority/coordination.rs) | [persistence/authority/coordination.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/authority/coordination.py) | 1.0.6 | 一部対応 | 委任の上限・再試行、占有待ちと競合検査。実DB操作は未接続 |
+| [authority/runtime](persistence/authority/runtime.rs) | [persistence/authority/runtime.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/authority/runtime.py) | 1.0.6 | 一部対応 | 設定変更14種の入力と再試行の識別、プロジェクト所属検査。実DB操作は未接続 |
+| [authority/subagents](persistence/authority/subagents.rs) | [persistence/authority/subagents.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/authority/subagents.py) | 1.0.6 | 一部対応 | サブエージェント再開とキャンセル結果の判定、台帳の操作契約。実DB操作は未接続 |
+| [gateway/hosted_rooms](persistence/gateway/hosted_rooms.rs) | [persistence/gateway/hosted_rooms.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/gateway/hosted_rooms.py) | 1.0.6 | 一部対応 | ルーム・複製・権限・添付の保存契約と識別子検査。壊れた権限情報では失効待ちを長めに設定。署名・通信・実DB接続は未対応 |
+| [gateway/routing](persistence/gateway/routing.rs) | [persistence/gateway/routing.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/gateway/routing.py) | 1.0.6 | 一部対応 | 経路復旧の候補選択と保存契約。Telegram固有操作を除外、実DB操作は未接続 |
+| [sqlite/__init__](persistence/sqlite/__init__.rs) | [persistence/sqlite/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/__init__.py) | 1.0.6 | 一部対応 | Rustの静的モジュールでSQLiteの公開名を登録。全リポジトリの登録は未完了 |
+| [sqlite/_backend](persistence/sqlite/_backend.rs) | [persistence/sqlite/_backend.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/_backend.py) | 1.0.6 | 一部対応 | プロファイル別の遅延接続、読取専用・再オープン・終了。Amaterasの保存形式に限定し、管理・修復機能は未接続 |
+| [_state/keys](persistence/sqlite/_state/keys.rs) | [persistence/sqlite/_state/keys.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/_state/keys.py) | 1.0.6 | 一部対応 | SQLiteのキー範囲、受入要求とプロファイルの識別。旧cron日時はASCII数字のみ |
+| [_store/retirement](persistence/sqlite/conversation/_store/retirement.rs) | [persistence/sqlite/conversation/_store/retirement.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/_store/retirement.py) | 1.0.6 | 一部対応 | 削除済みIDの衝突確認、完了結果の縮小。関連データの一括削除は未対応 |
+| [_store/terminal](persistence/sqlite/conversation/_store/terminal.rs) | [persistence/sqlite/conversation/_store/terminal.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/_store/terminal.py) | 1.0.6 | 対応 | 完了結果の重複回答を参照に変換し読込時に復元。既存の予約キーは退避 |
+| [housekeeping/_settled_results](persistence/sqlite/housekeeping/_settled_results.rs) | [persistence/sqlite/housekeeping/_settled_results.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/housekeeping/_settled_results.py) | 1.0.6 | 一部対応 | 再試行期間と行・文字数の上限を考慮した完了結果の整理。既存の要求受付表を使用、定期実行は未接続 |
+| [housekeeping/profile_identity](persistence/sqlite/housekeeping/profile_identity.rs) | [persistence/sqlite/housekeeping/profile_identity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/housekeeping/profile_identity.py) | 1.0.6 | 一部対応 | プロファイル名・保存パスの変更と経路削除をトランザクションで処理。対応表があるDBが対象、Telegram固有処理は除外 |
+| [workers/_compression](persistence/sqlite/workers/_compression.rs) | [persistence/sqlite/workers/_compression.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/workers/_compression.py) | 1.0.6 | 一部対応 | 圧縮と履歴操作のSQLite処理。未接続の操作は実装を注入する必要あり |
+| [workers/_receipt](persistence/sqlite/workers/_receipt.rs) | [persistence/sqlite/workers/_receipt.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/workers/_receipt.py) | 1.0.6 | 一部対応 | 送達記録の重複・順序・世代照合。実行管理層との接続は一部のみ |
+| [workers/compaction](persistence/workers/compaction.rs) | [persistence/workers/compaction.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/workers/compaction.py) | 1.0.6 | 一部対応 | 会話圧縮時のワーカー操作契約。実DBへの接続は未対応 |
+| [workers/compression](persistence/workers/compression.rs) | [persistence/workers/compression.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/workers/compression.py) | 1.0.6 | 一部対応 | 圧縮ペイロードと保存契約。入力を型で制限、DB処理は別実装 |
+| [workers/compression_reads](persistence/workers/compression_reads.rs) | [persistence/workers/compression_reads.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/workers/compression_reads.py) | 1.0.6 | 一部対応 | 圧縮前履歴と親子関係の参照契約。実DBへの接続は未対応 |
+| [workers/delegations](persistence/workers/delegations.rs) | [persistence/workers/delegations.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/workers/delegations.py) | 1.0.6 | 一部対応 | 委任先の分割、容量検査と操作契約。入力順を保持、DB処理は別実装 |
+| [workers/executions](persistence/workers/executions.rs) | [persistence/workers/executions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/workers/executions.py) | 1.0.6 | 一部対応 | 実行世代、所有者、子ワーカーの予約と検証。課金経路を除外、個別検証は呼出側で実施 |
+| [workers/receipts](persistence/workers/receipts.rs) | [persistence/workers/receipts.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/workers/receipts.py) | 1.0.6 | 一部対応 | ワーカーのツール送出記録と参照契約。実行経路との統合は未対応 |
+| [workers/sessions](persistence/workers/sessions.rs) | [persistence/workers/sessions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/workers/sessions.py) | 1.0.6 | 一部対応 | ワーカーによるセッション更新の契約。実DBへの接続は未対応 |
+| [workers/vocabulary](persistence/workers/vocabulary.rs) | [persistence/workers/vocabulary.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/workers/vocabulary.py) | 1.0.6 | 一部対応 | ワーカーのメッセージ項目・行注釈・受領上限。RustのJSON型に制限 |
+| [admin](persistence/core/admin.rs) | [persistence/core/admin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/admin.py) | 1.0.6 | 一部対応 | 保存管理・復旧の契約。現物の修復処理と対象外チャネルを除く |
+| [aio](persistence/core/aio.rs) | [persistence/core/aio.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/aio.py) | 1.0.6 | 一部対応 | 非同期実行とキャンセル。列挙の実体化は明示指定、動的な型検査なし |
+| [answering](persistence/core/answering.rs) | [persistence/core/answering.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/answering.py) | 1.0.6 | 一部対応 | クライアント待機状態を非同期処理と別スレッドへ引継ぎ。待機以外の文脈は対象外 |
+| [artifacts](persistence/core/artifacts.rs) | [persistence/core/artifacts.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/artifacts.py) | 1.0.6 | 一部対応 | 履歴と要求ダンプの列挙・削除。保存先外への参照を防ぐためIDを単一ファイル名に制限 |
+| [backend](persistence/core/backend.rs) | [persistence/core/backend.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/backend.py) | 1.0.6 | 一部対応 | プロファイルとリポジトリの接続契約。各バックエンドの実装は別途必要 |
+| [canonical](persistence/core/canonical.rs) | [persistence/core/canonical.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/canonical.py) | 1.0.6 | 一部対応 | ソート済みJSONと数値表記の正規化。serde_jsonで表現できる値に対応 |
+| [capabilities](persistence/core/capabilities.rs) | [persistence/core/capabilities.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/capabilities.py) | 1.0.6 | 対応 | バックエンドの対応機能10項目を型で表現。個々の機能の提供状況は実装に依存 |
+| [context](persistence/core/context.rs) | [persistence/core/context.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/context.py) | 1.0.6 | 一部対応 | 保存先を正規化し、表示名が違っても同一パスなら同一視。毎回再解決、UTF-8パス限定 |
+| [conventions](persistence/core/conventions.rs) | [persistence/core/conventions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/conventions.py) | 1.0.6 | 一部対応 | 行の可視性と保存日時の検査。UTCオフセットは明示指定 |
+| [errors](persistence/core/errors.rs) | [persistence/core/errors.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/errors.py) | 1.0.6 | 一部対応 | 保存・復旧の失敗をRustの列挙型で表現。未提供画面への誘導を除外 |
+| [fences](persistence/core/fences.rs) | [persistence/core/fences.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/fences.py) | 1.0.6 | 対応 | 権限・改訂・実行世代を別々の型で表現。非負の64ビット値 |
+| [health](persistence/core/health.rs) | [persistence/core/health.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/health.py) | 1.0.6 | 対応 | 保存先の状態・初期化・読取検査の契約。検査実装はバックエンド側 |
+| [identity](persistence/core/identity.rs) | [persistence/core/identity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/identity.py) | 1.0.6 | 対応 | 識別子、ページ要求、継続位置と結果型。メッセージIDはi64 |
+| [io_guard](persistence/core/io_guard.rs) | [persistence/core/io_guard.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/io_guard.py) | 1.0.6 | 一部対応 | メモリロック中のSQLite接続・保存を検出。呼出箇所はRustのファイルと行で識別、上流の例外一覧なし |
+| [maintenance](persistence/housekeeping/maintenance.rs) | [persistence/housekeeping/maintenance.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/housekeeping/maintenance.py) | 1.0.6 | 一部対応 | 整理対象・インポート・エクスポートと変更検出。保存先への適用は未接続 |
+| [profile_identity](persistence/housekeeping/profile_identity.rs) | [persistence/housekeeping/profile_identity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/housekeeping/profile_identity.py) | 1.0.6 | 一部対応 | プロファイル名の変換と競合の表現。DB上の一括変更は未接続 |
+| [state_meta](persistence/housekeeping/state_meta.rs) | [persistence/housekeeping/state_meta.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/housekeeping/state_meta.py) | 1.0.6 | 対応 | メタデータのキー検査と6種類の読書き契約 |
+| [保存用キー](persistence/core/keys.rs) | [`persistence/core/keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/core/keys.py) | 1.0.6 | 対応 | 保存用キーからプロファイル名を抽出。空の名前空間は無効 |
 | [呼び出しID](session_rules/turns.rs) | [`session_rules/turns.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/turns.py) | 1.0.6 | 一部対応 | `call_id` を `id` より優先。複合IDは先頭の識別子を利用。ターン全体の復旧は未対応 |
 | [ツール引数の解釈](session_rules/tool_call_entries.rs) | [`session_rules/tool_call_entries.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/tool_call_entries.py) | 1.0.6 | 一部対応 | 旧名 `todo` の実行と履歴上の旧名照合に対応。`tool_call` の解析は厳密なJSONと文字列名に限定し、ブリッジ実行は未対応 |
 | [呼び出しごとのUID](session_rules/tool_call_uids.rs) | [`session_rules/tool_call_uids.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/tool_call_uids.py) | 1.0.6 | 一部対応 | UIDの対応表を正規化し、未設定の位置のみ呼び出し側の生成関数で補完。履歴の読み込み時には生成しない |
@@ -256,10 +421,10 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [回答の再開判定](session_rules/safe_continuation.rs) | [`session_rules/safe_continuation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/safe_continuation.py) | 1.0.6 | 一部対応 | 保存済みの直列呼び出しと結果を照合。並列・不明・回答開始済みは拒否 |
 | [内部通知](session_rules/display_kinds.rs) | [`session_rules/display_kinds.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/display_kinds.py) | 1.0.6 | 対応 | 内部通知と利用者入力の表示判定、生成元と表示メタデータの処理 |
 | [セッション復旧](agent/session_persistence.rs) | [`agent/session_persistence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/session_persistence.py) | 1.0.6 | 一部対応 | 保存した履歴とタスクを復元。ツール呼び出し前の入力だけなら同じ入力で再試行可能 |
-| [セッション保存](persistence/sqlite/conversation/sessions.rs) | [`persistence/sqlite/conversation/sessions.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/sessions.py) | 1.0.6 | 一部対応 | 専用SQLite形式でセッションごとに版を管理。上流DBの直接利用は対象外 |
+| [セッション保存](persistence/sqlite/conversation/sessions.rs) | [`persistence/sqlite/conversation/sessions.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/sessions.py) | 1.0.6 | 一部対応 | 専用SQLite形式でセッションごとに版を管理し、接続と保存時にメモリロックの保持を検査。上流DBの直接利用は対象外 |
 | [セッション保持](session_retention.rs) | [`session_retention.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_retention.py) | 1.0.6 | 一部対応 | 単独の完了済みセッションを日数で選択。手動・自動を区別して復元。系譜単位の処理と削除は未対応 |
 | [整理対象の選択](persistence/sqlite/housekeeping/maintenance.rs) | [`persistence/sqlite/housekeeping/maintenance.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/housekeeping/maintenance.py) | 1.0.6 | 一部対応 | 固定済み・未完了・更新日時不明を除外。ID順に取得 |
-| [保守情報](persistence/sqlite/housekeeping/state_meta.rs) | [`persistence/sqlite/housekeeping/state_meta.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/housekeeping/state_meta.py) | 1.0.6 | 一部対応 | 自動整理の最終実行日時をDBごとに記録 |
+| [保守情報](persistence/sqlite/housekeeping/state_meta.rs) | [`persistence/sqlite/housekeeping/state_meta.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/housekeeping/state_meta.py) | 1.0.6 | 対応 | 初回登録順の保持、複数キー取得、条件付き更新、接頭辞検索。受付境界の記録にはsession_admissions表が必要 |
 | [メッセージ保存](persistence/sqlite/conversation/messages.rs) | [`persistence/sqlite/conversation/messages.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/messages.py) | 1.0.6 | 一部対応 | 履歴の順序を保存し、上限超過と欠落を検出。ツール結果とタスクを同一トランザクションで更新 |
 | [設定ホーム](hermes_constants.rs) | [`hermes_constants.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_constants.py) | 1.0.6 | 一部対応 | 両版とも `AMATERAS_HOME`、既定は `~/.amateras`。旧設定は参照しない |
 | [agent/compaction/_in_place](agent/compaction/_in_place.rs) | [agent/compaction/_in_place.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compaction/_in_place.py) | 1.0.6 | 対応 | 旧設定の警告と同一セッション内での圧縮 |
@@ -363,6 +528,17 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [agent/turn_preflight](agent/turn_preflight.rs) | [agent/turn_preflight.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_preflight.py) | 1.0.6 | 一部対応 | 旧モジュール名からの転送。対応範囲は転送先に準拠 |
 | [agent/turn_preflight_gate](agent/turn_preflight_gate.rs) | [agent/turn_preflight_gate.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_preflight_gate.py) | 1.0.6 | 一部対応 | 旧モジュール名からの転送。対応範囲は転送先に準拠 |
 | [agent/turn_proactive_prune](agent/turn_proactive_prune.rs) | [agent/turn_proactive_prune.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_proactive_prune.py) | 1.0.6 | 一部対応 | 旧モジュール名からの転送。対応範囲は転送先に準拠 |
+| [agent/checkpoints/candidates](agent/checkpoints/candidates.rs) | [agent/checkpoints/candidates.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/checkpoints/candidates.py) | 1.0.6 | 一部対応 | 候補ファイル数の集計とキャッシュ。Unix以外のキャッシュ判定は更新日時のみ |
+| [agent/checkpoints/file_versions](agent/checkpoints/file_versions.rs) | [agent/checkpoints/file_versions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/checkpoints/file_versions.py) | 1.0.6 | 一部対応 | ファイルの版の列挙と復元。復元前の保存には呼出側の処理が必要 |
+| [agent/checkpoints/maintenance](agent/checkpoints/maintenance.rs) | [agent/checkpoints/maintenance.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/checkpoints/maintenance.py) | 1.0.6 | 一部対応 | 保存済みプロジェクトの保守。定期実行との接続は未対応 |
+| [agent/checkpoints/manager](agent/checkpoints/manager.rs) | [agent/checkpoints/manager.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/checkpoints/manager.py) | 1.0.6 | 一部対応 | 作業ルート判定、保存先の除外、履歴一覧と差分件数。スナップショット取得は未接続 |
+| [agent/checkpoints/manager_profile_rename](agent/checkpoints/manager_profile_rename.rs) | [agent/checkpoints/manager_profile_rename.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/checkpoints/manager_profile_rename.py) | 1.0.6 | 一部対応 | プロファイル移動時の対象判定と台帳パス変換。Git参照とファイルへの反映は呼出側で実施 |
+| [agent/checkpoints/pruning](agent/checkpoints/pruning.rs) | [agent/checkpoints/pruning.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/checkpoints/pruning.py) | 1.0.6 | 一部対応 | 履歴保持数とサイズ上限による整理、ストアの排他。Python版との同時書込みは対象外 |
+| [agent/checkpoints/refs](agent/checkpoints/refs.rs) | [agent/checkpoints/refs.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/checkpoints/refs.py) | 1.0.6 | 一部対応 | 一覧の番号・ハッシュの解決。番号はASCII数字に限定 |
+| [agent/checkpoints/undo_hint](agent/checkpoints/undo_hint.rs) | [agent/checkpoints/undo_hint.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/checkpoints/undo_hint.py) | 1.0.6 | 一部対応 | 直近の操作を戻す案内。日本語・英語対応。タイムゾーン省略時はUTC |
+| [agent/completion_notices/awaiting](agent/completion_notices/awaiting.rs) | [agent/completion_notices/awaiting.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/completion_notices/awaiting.py) | 1.0.6 | 一部対応 | 通知の待機と解除。実行ループへの接続は未対応 |
+| [agent/completion_notices/offload](agent/completion_notices/offload.rs) | [agent/completion_notices/offload.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/completion_notices/offload.py) | 1.0.6 | 一部対応 | 通知処理の別スレッド実行。実行ループへの接続は未対応 |
+| [agent/completion_notices/rendering](agent/completion_notices/rendering.rs) | [agent/completion_notices/rendering.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/completion_notices/rendering.py) | 1.0.6 | 一部対応 | プロセス完了通知の文面生成。一部の表示処理は呼出側から提供 |
 
 履歴の整合性判定と並べ直しはRustライブラリから利用できます。`order_tool_results_by_call(&mut messages)` は履歴をその場で更新し、修復したグループ数を返します。モデルに渡す履歴は必要な場合だけ並べ直します。SQLiteの記録順は変えず、再開可否は保存時の履歴で判定します。欠落した結果の補完やツールの再実行は行いません。[テスト例](tests/session_rules.rs)で対象範囲を確認できます。
 
@@ -374,6 +550,84 @@ Rust API の `Agent::turn_with_compaction` と `Session::turn_with_compaction` �
 
 SQLiteを使う `Session` では、完了したターンを `compress_context` で手動圧縮できます。圧縮前の履歴は同じDB内に保存されます。圧縮で古い履歴が削除されることはありません。
 
+### 定期ジョブの保存（Rust API）
+
+`cron::CronStore::open(home)` は指定したプロファイルの `cron/jobs.json` を読み書きします。作成時に `paused` を指定すると、実行予定を確定せずに保存できます。ジョブ名が重複した場合はIDで指定します。
+
+```rust
+use amateras_agent::cron::CronStore;
+use serde_json::json;
+
+fn save_report(home: &std::path::Path) -> Result<String, String> {
+    let store = CronStore::open(home)?;
+    let job = store.create_job(&json!({
+        "name": "週次レポート",
+        "schedule": "0 9 * * MON",
+        "timezone": "Asia/Tokyo",
+        "prompt": "今週の作業を要約する",
+        "paused": true,
+        "deliver": "local"
+    }))?;
+    Ok(job["id"].as_str().ok_or("missing job ID")?.to_owned())
+}
+```
+
+保存処理はプロファイル内のSQLiteロックを使用します。同じJSONファイルを外部ツールから同時に編集しないでください。常駐スケジューラーの起動や外部サービスへの接続は行いません。
+
+### 期限を迎えたジョブの単回実行（Rust API）
+
+`LocalRuntime::run_due` は、指定したIDだけを調べ、実行時刻を迎えたジョブを順に処理します。保存時に一時停止したジョブは `CronStore::resume_job` で再開します。対象IDが空の場合、推論は行いません。
+
+```rust
+use amateras_agent::{Provider, cron::{CronStore, LocalRuntime}};
+use serde_json::Value;
+
+fn run_report(
+    store: CronStore,
+    profile: &str,
+    job_id: &str,
+    provider: impl Provider,
+) -> Result<usize, String> {
+    let runtime = LocalRuntime::new(store, profile, Value::Null, provider);
+    runtime.run_due(&[job_id])
+}
+```
+
+この経路は、渡されたプロバイダーの `answer_only` を使います。送信先と認証はプロバイダーの設定に従います。モデル固定、外部配信、スクリプト、監視、スキル、ツール、別セッションの参照を必要とするジョブは拒否します。返り値は処理件数で、成否は `CronStore::get_job` の `last_status` を確認してください。繰り返しの起動は呼び出し側で行います。
+
+### メッセージ連携の対応表
+
+| Rust | 上流 | 元バージョン | 対応 | 仕様と差異 |
+|---|---|---|---|---|
+| [hermes_cli/commands](hermes_cli/commands.rs) | [hermes_cli/commands.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/commands.py) | 1.0.6 | 一部対応 | Gatewayで表示するコマンド定義。各コマンドの処理は別途必要 |
+| [hermes_cli/commands_platforms](hermes_cli/commands_platforms.rs) | [hermes_cli/commands_platforms.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/commands_platforms.py) | 1.0.6 | 一部対応 | Slackのコマンド名変換、件数制限とマニフェスト生成。他のプラットフォームは未対応 |
+| [hermes_cli/slack_cli](hermes_cli/slack_cli.rs) | [hermes_cli/slack_cli.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/slack_cli.py) | 1.0.6 | 一部対応 | Slackアプリの設定情報の生成と書き出し。インストールは含まない |
+| [hermes_cli/subcommands/slack](hermes_cli/subcommands/slack.rs) | [hermes_cli/subcommands/slack.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/slack.py) | 1.0.6 | 一部対応 | Slack用CLI引数の解析と出力。対話式の登録は未対応 |
+| [plugins/platforms/slack/__init__](plugins/platforms/slack/__init__.rs) | [plugins/platforms/slack/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/__init__.py) | 1.0.6 | 一部対応 | アダプターの登録情報。自動接続は行わない |
+| [plugins/platforms/slack/adapter_hint](plugins/platforms/slack/adapter_hint.rs) | [plugins/platforms/slack/adapter_hint.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_hint.py) | 1.0.6 | 一部対応 | Slackの利用案内とスレッド案内 |
+| [plugins/platforms/slack/adapter_reactions_context](plugins/platforms/slack/adapter_reactions_context.rs) | [plugins/platforms/slack/adapter_reactions_context.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_reactions_context.py) | 1.0.6 | 一部対応 | リアクションの会話情報への反映 |
+| [plugins/platforms/slack/adapter_socket_lifecycle](plugins/platforms/slack/adapter_socket_lifecycle.rs) | [plugins/platforms/slack/adapter_socket_lifecycle.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_socket_lifecycle.py) | 1.0.6 | 一部対応 | Socket Modeの接続状態と再接続判定。通信は呼出側が提供 |
+| [plugins/platforms/slack/adapter_vault_code](plugins/platforms/slack/adapter_vault_code.rs) | [plugins/platforms/slack/adapter_vault_code.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_vault_code.py) | 1.0.6 | 一部対応 | 認証コードの受け渡し。保管先は呼出側が提供 |
+| [plugins/platforms/slack/block_kit](plugins/platforms/slack/block_kit.rs) | [plugins/platforms/slack/block_kit.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/block_kit.py) | 1.0.6 | 一部対応 | Block Kitの送信用メッセージ構成 |
+| [plugins/platforms/slack/dashboard_card](plugins/platforms/slack/dashboard_card.rs) | [plugins/platforms/slack/dashboard_card.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/dashboard_card.py) | 1.0.6 | 一部対応 | ステータスカードの表示と操作 |
+| [gateway/session_a2a](gateway/session_a2a.rs) | [gateway/session_a2a.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_a2a.py) | 1.0.6 | 一部対応 | 転送元と権限の照合、会話識別と完了判定。保存先は呼出側から提供 |
+| [plugins/platforms/a2a/__init__](plugins/platforms/a2a/__init__.rs) | [plugins/platforms/a2a/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/__init__.py) | 1.0.6 | 一部対応 | プロフィールごとの有効化と登録情報。対話設定は未対応 |
+| [plugins/platforms/a2a/adapter](plugins/platforms/a2a/adapter.rs) | [plugins/platforms/a2a/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/adapter.py) | 1.0.6 | 一部対応 | JSON-RPCタスク送信、状態取得、取消と一覧。常時接続とプッシュ通知は未対応 |
+| [plugins/platforms/a2a/card_signature](plugins/platforms/a2a/card_signature.rs) | [plugins/platforms/a2a/card_signature.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/card_signature.py) | 1.0.6 | 一部対応 | 署名対象の正規化と信頼鍵選択。署名検証はホストが提供 |
+| [plugins/platforms/a2a/protocol](plugins/platforms/a2a/protocol.rs) | [plugins/platforms/a2a/protocol.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/protocol.py) | 1.0.6 | 一部対応 | カード、メッセージ、タスク保管、SSEと制限値、発話の保存。タスクの永続化は未対応 |
+| [plugins/platforms/a2a/security](plugins/platforms/a2a/security.rs) | [plugins/platforms/a2a/security.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/security.py) | 1.0.6 | 一部対応 | 認証と許可判定、ブラウザー由来の要求と入力の検査。資格情報照合はホスト側 |
+| [plugins/platforms/a2a/tools](plugins/platforms/a2a/tools.rs) | [plugins/platforms/a2a/tools.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/tools.py) | 1.0.6 | 一部対応 | 構成済みの相手の照会、呼出と並列実行。通信はホスト側で提供 |
+| [plugins/platforms/google_chat/__init__](plugins/platforms/google_chat/__init__.rs) | [plugins/platforms/google_chat/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/google_chat/__init__.py) | 1.0.6 | 一部対応 | アダプター登録の公開。自動検出は未対応 |
+| [plugins/platforms/google_chat/adapter](plugins/platforms/google_chat/adapter.rs) | [plugins/platforms/google_chat/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/google_chat/adapter.py) | 1.0.6 | 一部対応 | HTTPとPub/Sub受信、スレッド・添付・送信。接続監視は未対応 |
+| [plugins/platforms/google_chat/cards](plugins/platforms/google_chat/cards.rs) | [plugins/platforms/google_chat/cards.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/google_chat/cards.py) | 1.0.6 | 一部対応 | Cards v2の構成と操作。表示の一部は未対応 |
+| [plugins/platforms/google_chat/oauth](plugins/platforms/google_chat/oauth.rs) | [plugins/platforms/google_chat/oauth.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/google_chat/oauth.py) | 1.0.6 | 一部対応 | 利用者別OAuth。クライアントはホスト側で提供 |
+| [plugins/platforms/google_chat/setup_files](plugins/platforms/google_chat/setup_files.rs) | [plugins/platforms/google_chat/setup_files.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/google_chat/setup_files.py) | 1.0.6 | 一部対応 | ファイル利用設定。対話型セットアップは一部未対応 |
+| [plugins/platforms/line/__init__](plugins/platforms/line/__init__.rs) | [plugins/platforms/line/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/line/__init__.py) | 1.0.6 | 一部対応 | LINEのアダプター登録。自動検出は未対応 |
+| [plugins/platforms/line/adapter](plugins/platforms/line/adapter.rs) | [plugins/platforms/line/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/line/adapter.py) | 1.0.6 | 一部対応 | 署名検査、重複除外、返信・プッシュ・添付・操作ボタン。HTTPと署名検証はホスト側 |
+| [plugins/platforms/teams/__init__](plugins/platforms/teams/__init__.rs) | [plugins/platforms/teams/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/teams/__init__.py) | 1.0.6 | 一部対応 | アダプター登録の公開。自動検出は未対応 |
+| [plugins/platforms/teams/adapter](plugins/platforms/teams/adapter.rs) | [plugins/platforms/teams/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/teams/adapter.py) | 1.0.6 | 一部対応 | 認証済みの発話、添付、メンション、承認カードと返信。認証・通信はホスト側 |
+| [plugins/platforms/teams/summary_writer](plugins/platforms/teams/summary_writer.rs) | [plugins/platforms/teams/summary_writer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/teams/summary_writer.py) | 1.0.6 | 一部対応 | 会議要約のWebhook・Graph配信。通信先の接続はホスト側 |
+
 ### 未対応・保留・対象外
 
 以下も同じ参照版を基準にしています。
@@ -382,7 +636,8 @@ SQLiteを使う `Session` では、完了したターンを `compress_context` �
 |---|---|---|
 | 推論プロバイダーへの直接接続 | 未対応 | 利用者が明示した接続先を扱う予定 |
 | 上流DBからの移行 | 未対応 | 既存の上流DBを自動変換しない |
-| Bot、定期実行、音声、ブラウザ、シェル、端末UI | 未対応 | 機能ごとに段階的に移植 |
+| 定期実行 | 一部対応 | Rust APIで実行履歴、引き継ぎ、取消要求と配信待ちを管理。常駐運転と外部送信は未対応 |
+| 音声、ブラウザ、シェル、端末UI | 未対応 | 機能ごとに段階的に移植 |
 | スキル、その他のプラグイン、デスクトップアプリ | 保留 | 個別のライセンス、依存先、必要な権限を確認 |
 | Nousの認証・課金・契約・Portal連携 | 対象外 | 認証情報やOAuthクライアントIDを引き継がず、Nousのサービスには接続しない |
 | 上流の自動更新、テレメトリ、プラグインカタログ | 対象外 | 自動送信や上流からの自動インストールを行わない |

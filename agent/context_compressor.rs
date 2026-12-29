@@ -125,78 +125,6 @@ impl ContextCompressor {
         }
     }
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[derive(Default)]
-    struct Db {
-        row: Option<Cooldown>,
-        fail: bool,
-    }
-    impl CooldownStore for Db {
-        type Error = ();
-        fn read(&mut self, _: &str, _: f64) -> Result<Option<Cooldown>, ()> {
-            if self.fail {
-                Err(())
-            } else {
-                Ok(self.row.clone())
-            }
-        }
-        fn record(&mut self, _: &str, row: Cooldown) -> Result<(), ()> {
-            if self.fail {
-                return Err(());
-            }
-            self.row = Some(row);
-            Ok(())
-        }
-        fn clear(&mut self, _: &str) -> Result<(), ()> {
-            self.row = None;
-            Ok(())
-        }
-    }
-    const NOW: Clock = Clock {
-        wall: 100.,
-        mono: 20.,
-    };
-    #[test]
-    fn refresh_distinguishes_empty_from_unavailable() {
-        let mut db = Db {
-            fail: true,
-            row: None,
-        };
-        let mut c = ContextCompressor::new("a");
-        c.record_compression_failure_cooldown(NOW, 60., None, Some(&mut db));
-        assert!(c
-            .get_active_compression_failure_cooldown(NOW, true, Some(&mut db))
-            .is_some());
-        assert_eq!(c.authoritative, Some(false));
-        db.fail = false;
-        assert!(c
-            .get_active_compression_failure_cooldown(NOW, true, Some(&mut db))
-            .is_some());
-        assert_eq!(c.authoritative, Some(true));
-        c.record_compression_failure_cooldown(NOW, 15., Some("later".into()), Some(&mut db));
-        assert_eq!(db.row.as_ref().unwrap().until, 160.);
-        db.row = None;
-        assert!(c
-            .get_active_compression_failure_cooldown(NOW, true, Some(&mut db))
-            .is_none());
-    }
-    #[test]
-    fn cancelled_cannot_clear_and_hygiene_is_separate() {
-        let mut db = Db::default();
-        let mut c = ContextCompressor::new("a");
-        c.record_compression_failure_cooldown(NOW, 90., None, Some(&mut db));
-        c.clear_compression_failure_cooldown(true, Some(&mut db));
-        db.row.as_mut().unwrap().error = Some("Session hygiene compression timed out".into());
-        assert!(c
-            .get_active_compression_failure_cooldown(NOW, true, Some(&mut db))
-            .is_none());
-        assert_eq!(c.deadline, 0.);
-        c.clear_compression_failure_cooldown(false, Some(&mut db));
-        assert!(db.row.is_none());
-    }
-}
 
 use super::compaction::{
     assembly::{last_template_visible_role, template_visible_role},
@@ -326,5 +254,77 @@ impl EngineAdapter for SummaryEngine<'_> {
             fallback_used,
             ..Default::default()
         })
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[derive(Default)]
+    struct Db {
+        row: Option<Cooldown>,
+        fail: bool,
+    }
+    impl CooldownStore for Db {
+        type Error = ();
+        fn read(&mut self, _: &str, _: f64) -> Result<Option<Cooldown>, ()> {
+            if self.fail {
+                Err(())
+            } else {
+                Ok(self.row.clone())
+            }
+        }
+        fn record(&mut self, _: &str, row: Cooldown) -> Result<(), ()> {
+            if self.fail {
+                return Err(());
+            }
+            self.row = Some(row);
+            Ok(())
+        }
+        fn clear(&mut self, _: &str) -> Result<(), ()> {
+            self.row = None;
+            Ok(())
+        }
+    }
+    const NOW: Clock = Clock {
+        wall: 100.,
+        mono: 20.,
+    };
+    #[test]
+    fn refresh_distinguishes_empty_from_unavailable() {
+        let mut db = Db {
+            fail: true,
+            row: None,
+        };
+        let mut c = ContextCompressor::new("a");
+        c.record_compression_failure_cooldown(NOW, 60., None, Some(&mut db));
+        assert!(c
+            .get_active_compression_failure_cooldown(NOW, true, Some(&mut db))
+            .is_some());
+        assert_eq!(c.authoritative, Some(false));
+        db.fail = false;
+        assert!(c
+            .get_active_compression_failure_cooldown(NOW, true, Some(&mut db))
+            .is_some());
+        assert_eq!(c.authoritative, Some(true));
+        c.record_compression_failure_cooldown(NOW, 15., Some("later".into()), Some(&mut db));
+        assert_eq!(db.row.as_ref().unwrap().until, 160.);
+        db.row = None;
+        assert!(c
+            .get_active_compression_failure_cooldown(NOW, true, Some(&mut db))
+            .is_none());
+    }
+    #[test]
+    fn cancelled_cannot_clear_and_hygiene_is_separate() {
+        let mut db = Db::default();
+        let mut c = ContextCompressor::new("a");
+        c.record_compression_failure_cooldown(NOW, 90., None, Some(&mut db));
+        c.clear_compression_failure_cooldown(true, Some(&mut db));
+        db.row.as_mut().unwrap().error = Some("Session hygiene compression timed out".into());
+        assert!(c
+            .get_active_compression_failure_cooldown(NOW, true, Some(&mut db))
+            .is_none());
+        assert_eq!(c.deadline, 0.);
+        c.clear_compression_failure_cooldown(false, Some(&mut db));
+        assert!(db.row.is_none());
     }
 }

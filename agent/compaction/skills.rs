@@ -94,9 +94,9 @@ fn content_text(c: &Value) -> String {
 }
 
 fn scaffold_names(text: &str) -> Vec<&str> {
-    if text.starts_with(AUTO) {
+    if let Some(rest) = text.strip_prefix(AUTO) {
         let name = |s: &str| s.find('"').filter(|&i| s[i..].starts_with(AUTO_END));
-        if name(&text[AUTO.len()..]).is_none() {
+        if name(rest).is_none() {
             return Vec::new();
         }
         return text

@@ -626,7 +626,8 @@ pub mod plugins {
     #[path = "disk-cleanup"]
     pub mod disk_cleanup {
         pub mod __init__;
-        #[allow(clippy::module_inception)] // Preserve disk-cleanup/disk_cleanup.py as one source unit.
+        #[allow(clippy::module_inception)]
+        // Preserve disk-cleanup/disk_cleanup.py as one source unit.
         pub mod disk_cleanup;
     }
     pub mod kanban {

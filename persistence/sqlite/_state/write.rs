@@ -123,8 +123,7 @@ pub fn writer_mutex_until(
                 until = now + late.min(patience);
                 continue;
             }
-            if s
-                .last_warning
+            if s.last_warning
                 .is_none_or(|t| t.elapsed() >= Duration::from_secs(30))
             {
                 s.last_warning = Some(now);

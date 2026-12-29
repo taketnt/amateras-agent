@@ -311,14 +311,13 @@ impl AdminFile {
             return Ok(None);
         }
         let db = self.reader()?;
-        db
-            .query_row(
-                "SELECT (SELECT count(*) FROM sessions),(SELECT count(*) FROM messages)",
-                [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()
-            .map_err(sql)
+        db.query_row(
+            "SELECT (SELECT count(*) FROM sessions),(SELECT count(*) FROM messages)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(sql)
     }
 
     pub fn has_runtime_ledger_table(path: &Path) -> AdminResult<bool> {

@@ -315,54 +315,54 @@ pub mod bots {
     pub mod roster_probe;
 }
 pub mod tools {
-pub mod browser_session;
-pub mod browser_session_cloud;
-pub mod browser_supervisor;
-pub mod browser_supervisor_capture;
-pub mod checkpoint_manager;
-pub mod clarify_gateway;
-pub mod credential_files;
-pub mod env_passthrough;
-pub mod file_tools_paths;
-pub mod human_input_hooks;
-pub mod path_security;
-pub mod pty_query_responder;
-pub mod self_repo_guard;
-pub mod slash_confirm;
-pub mod terminal_scope;
-pub mod terminal_tool_backends;
-pub mod terminal_tool_lifecycle;
-pub mod terminal_tool_macos_open;
-pub mod terminal_tool_sudo;
-pub mod url_safety;
-pub mod write_approval;
-pub mod environments {
-pub mod base;
-pub mod local;
-pub mod sudo_password_note;
-}
-pub mod bot_desktop {
-pub mod browser;
-pub mod idle_watch;
-pub mod install;
-pub mod lease;
-pub mod placement;
-pub mod resources;
-pub mod rfb_filter;
-pub mod runtime;
-pub mod sandbox_host;
-pub mod thumbnail;
-}
-pub mod user_device {
-pub mod binding;
-pub mod descriptor;
-pub mod dispatch;
-pub mod machines;
-pub mod paths;
-pub mod routes;
-pub mod schema;
-pub mod transfer;
-}
+    pub mod browser_session;
+    pub mod browser_session_cloud;
+    pub mod browser_supervisor;
+    pub mod browser_supervisor_capture;
+    pub mod checkpoint_manager;
+    pub mod clarify_gateway;
+    pub mod credential_files;
+    pub mod env_passthrough;
+    pub mod file_tools_paths;
+    pub mod human_input_hooks;
+    pub mod path_security;
+    pub mod pty_query_responder;
+    pub mod self_repo_guard;
+    pub mod slash_confirm;
+    pub mod terminal_scope;
+    pub mod terminal_tool_backends;
+    pub mod terminal_tool_lifecycle;
+    pub mod terminal_tool_macos_open;
+    pub mod terminal_tool_sudo;
+    pub mod url_safety;
+    pub mod write_approval;
+    pub mod environments {
+        pub mod base;
+        pub mod local;
+        pub mod sudo_password_note;
+    }
+    pub mod bot_desktop {
+        pub mod browser;
+        pub mod idle_watch;
+        pub mod install;
+        pub mod lease;
+        pub mod placement;
+        pub mod resources;
+        pub mod rfb_filter;
+        pub mod runtime;
+        pub mod sandbox_host;
+        pub mod thumbnail;
+    }
+    pub mod user_device {
+        pub mod binding;
+        pub mod descriptor;
+        pub mod dispatch;
+        pub mod machines;
+        pub mod paths;
+        pub mod routes;
+        pub mod schema;
+        pub mod transfer;
+    }
     pub mod ansi_strip;
     pub mod approval;
     pub mod approval_context;

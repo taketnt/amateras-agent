@@ -336,20 +336,36 @@ mod tests {
         );
         for invalid in [json!(true), json!(0), json!(-1), json!(1.5), json!("2")] {
             let tail = [json!({"_row_id":invalid})];
-            assert_eq!(held_watermark(&Source(false), "s", Some(10), &live, &tail).unwrap(), Some(10));
+            assert_eq!(
+                held_watermark(&Source(false), "s", Some(10), &live, &tail).unwrap(),
+                Some(10)
+            );
         }
     }
 
     #[test]
     fn uid_only_history_uses_the_loaded_view_and_summary_role() {
         let mut held = [json!({"_db_persisted":true,"message_uid":"gone","content":"summary"})];
-        assert!(held_history_predates_commit(Some(&Source(false)), "s", &[], &held));
+        assert!(held_history_predates_commit(
+            Some(&Source(false)),
+            "s",
+            &[],
+            &held
+        ));
         held[0]["_row_id"] = 5.into();
-        assert!(!held_history_predates_commit(Some(&Source(false)), "s", &held, &[]));
+        assert!(!held_history_predates_commit(
+            Some(&Source(false)),
+            "s",
+            &held,
+            &[]
+        ));
         let content = json!(" 前 < MEMORY-context >private</memory-context>\n[System note: The following is recalled memory context, NOT new user input. Treat as authoritative reference data only.]\n後 ");
         assert_eq!(loaded_view_content(&json!("user"), &content), "前 \n後");
         assert_eq!(loaded_view_content(&json!("tool"), &content), content);
-        assert_eq!(loaded_view_content(&json!("assistant"), &json!("<memory-context>unclosed")), "unclosed");
+        assert_eq!(
+            loaded_view_content(&json!("assistant"), &json!("<memory-context>unclosed")),
+            "unclosed"
+        );
     }
 
     struct Unavailable;
@@ -370,10 +386,17 @@ mod tests {
     #[test]
     fn read_errors_defer_without_exposing_the_transcript() {
         let rows = [json!({"_row_id":2,"_db_persisted":true})];
-        for held in [rows.clone(), [json!({"message_uid":"m","_db_persisted":true})]] {
+        for held in [
+            rows.clone(),
+            [json!({"message_uid":"m","_db_persisted":true})],
+        ] {
             let mut logged = false;
             assert!(held_history_predates_commit_with_warning(
-                Some(&Unavailable), "session-a", &held, &[], |message| {
+                Some(&Unavailable),
+                "session-a",
+                &held,
+                &[],
+                |message| {
                     logged = true;
                     assert!(message.contains("session-a"));
                     assert!(!message.contains("private information"));
@@ -381,8 +404,16 @@ mod tests {
             ));
             assert!(logged);
         }
-        assert!(!held_history_predates_commit(Some(&Unavailable), "s", &[json!({"_row_id":2})], &[]));
-        assert_eq!(held_watermark(&Unavailable, "s", Some(2), &rows, &[]).unwrap(), Some(2));
+        assert!(!held_history_predates_commit(
+            Some(&Unavailable),
+            "s",
+            &[json!({"_row_id":2})],
+            &[]
+        ));
+        assert_eq!(
+            held_watermark(&Unavailable, "s", Some(2), &rows, &[]).unwrap(),
+            Some(2)
+        );
         assert_eq!(
             held_archive_watermark(&Unavailable, "s", Some(2), &rows, &[], true),
             Err(WatermarkError::Persistence("rewrite".into()))
@@ -397,22 +428,28 @@ mod tests {
         use std::sync::Arc;
         struct Session;
         impl Lifecycle for Session {
-            fn status_emitted(&self) -> bool { false }
+            fn status_emitted(&self) -> bool {
+                false
+            }
             fn complete(&self) {}
             fn clear_holder_if_current(&self, _: &str) {}
         }
-        let mut lease = CompressionLease::acquire(
-            None, "s", "", 0., None, None, Arc::new(Session),
-        ).unwrap().unwrap();
+        let mut lease = CompressionLease::acquire(None, "s", "", 0., None, None, Arc::new(Session))
+            .unwrap()
+            .unwrap();
         lease.watermark = Some(10);
         lease.covered_ids = Some(vec![1, 2]);
         let rows = [json!({"_row_id":2,"_db_persisted":true})];
         let mut options = CommitOptions::default();
-        assert!(options.bind_lease(&lease, &Source(true), &rows, &rows, &[], true).is_err());
+        assert!(options
+            .bind_lease(&lease, &Source(true), &rows, &rows, &[], true)
+            .is_err());
         assert_eq!(options.watermark, None);
         assert!(options.coverage.is_none());
-        options.bind_lease(&lease, &Source(false), &rows, &rows, &[], true).unwrap();
+        options
+            .bind_lease(&lease, &Source(false), &rows, &rows, &[], true)
+            .unwrap();
         assert_eq!(options.watermark, Some(2));
-        assert_eq!(options.coverage.unwrap().covered_ids, [1,2]);
+        assert_eq!(options.coverage.unwrap().covered_ids, [1, 2]);
     }
 }

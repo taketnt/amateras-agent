@@ -149,115 +149,193 @@ fn word(c: char) -> bool {
 }
 
 fn starts_word(s: &str, prefix: &str) -> bool {
-    s.strip_prefix(prefix).is_some_and(|tail| !tail.starts_with(word))
+    s.strip_prefix(prefix)
+        .is_some_and(|tail| !tail.starts_with(word))
 }
 
 fn ends_word(s: &str, suffix: &str) -> bool {
-    s.strip_suffix(suffix).is_some_and(|head| !head.ends_with(word))
+    s.strip_suffix(suffix)
+        .is_some_and(|head| !head.ends_with(word))
 }
 
 fn has_quota(text: &str) -> bool {
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
     for (i, _) in flat.char_indices() {
-        if flat[..i].ends_with(word) { continue; }
+        if flat[..i].ends_with(word) {
+            continue;
+        }
         let t = &flat[i..];
-        if starts_word(t, "tpm") { return true; }
+        if starts_word(t, "tpm") {
+            return true;
+        }
         if let Some(s) = t.strip_prefix("output ") {
-            if ["limit","limits","token","tokens"].iter().any(|p| starts_word(s,p)) { return true; }
+            if ["limit", "limits", "token", "tokens"]
+                .iter()
+                .any(|p| starts_word(s, p))
+            {
+                return true;
+            }
         }
         if let Some(s) = t.strip_prefix("tokens").or_else(|| t.strip_prefix("token")) {
             let s = s.trim_start();
-            if starts_word(s,"per minute") || s.strip_prefix('/').is_some_and(|tail| {
-                starts_word(tail.trim_start(),"min") || starts_word(tail.trim_start(),"minute")
-            }) { return true; }
+            if starts_word(s, "per minute")
+                || s.strip_prefix('/').is_some_and(|tail| {
+                    starts_word(tail.trim_start(), "min")
+                        || starts_word(tail.trim_start(), "minute")
+                })
+            {
+                return true;
+            }
         }
     }
     false
 }
 
 fn strip_one<'a>(s: &'a str, choices: &[&str]) -> &'a str {
-    choices.iter().find_map(|&suffix| s.strip_suffix(suffix))
-        .unwrap_or(s).trim_end()
+    choices
+        .iter()
+        .find_map(|&suffix| s.strip_suffix(suffix))
+        .unwrap_or(s)
+        .trim_end()
 }
 
 fn quota_context(prefix: &str) -> Option<usize> {
-    let prefix = strip_one(strip_one(prefix,&[":","="]),&["is","of"]);
-    if !["context","limit","length","window","size"].iter().any(|&s| prefix.ends_with(s)) {
+    let prefix = strip_one(strip_one(prefix, &[":", "="]), &["is", "of"]);
+    if !["context", "limit", "length", "window", "size"]
+        .iter()
+        .any(|&s| prefix.ends_with(s))
+    {
         return None;
     }
     let mut last = prefix.split_whitespace().rev().take(4).collect::<Vec<_>>();
     last.reverse();
     let phrase = last.join(" ");
-    let head = strip_one(&phrase, &[" length"," size"," window"," limit"]);
-    if ends_word(head,"max context") || ends_word(head,"maximum context") { return Some(2); }
-    if ends_word(&phrase,"context limit") { return Some(3); }
+    let head = strip_one(&phrase, &[" length", " size", " window", " limit"]);
+    if ends_word(head, "max context") || ends_word(head, "maximum context") {
+        return Some(2);
+    }
+    if ends_word(&phrase, "context limit") {
+        return Some(3);
+    }
     let previous = prefix.strip_suffix("window")?;
-    if !previous.ends_with(char::is_whitespace) {return None;}
+    if !previous.ends_with(char::is_whitespace) {
+        return None;
+    }
     let previous = previous.trim_end().strip_suffix("context")?;
     let previous = if previous.ends_with(char::is_whitespace) {
-        previous.trim_end().strip_suffix("model").unwrap_or(previous)
-    } else {previous};
-    let previous = previous.trim_end_matches(|c:char| c.is_whitespace() && c!='\n');
-    (previous.is_empty() || previous.ends_with(['.',':',';',',','\n'])).then_some(4)
+        previous
+            .trim_end()
+            .strip_suffix("model")
+            .unwrap_or(previous)
+    } else {
+        previous
+    };
+    let previous = previous.trim_end_matches(|c: char| c.is_whitespace() && c != '\n');
+    (previous.is_empty() || previous.ends_with(['.', ':', ';', ',', '\n'])).then_some(4)
 }
 
 // Consume the prompt portion backwards to exclude the prompt's own token
 // count from the cross-check against surrounding TPM or output figures.
 fn prompt_head(prefix: &str) -> Option<&str> {
     let rest = prefix.strip_suffix('>')?.trim_end();
-    let rest = rest.strip_suffix("tokens").or_else(||rest.strip_suffix("token"))?;
-    if !rest.ends_with(char::is_whitespace) { return None; }
+    let rest = rest
+        .strip_suffix("tokens")
+        .or_else(|| rest.strip_suffix("token"))?;
+    if !rest.ends_with(char::is_whitespace) {
+        return None;
+    }
     let rest = rest.trim_end();
-    let before = rest.trim_end_matches(|c:char| c.is_ascii_digit());
-    if before.len() == rest.len() { return None; }
+    let before = rest.trim_end_matches(|c: char| c.is_ascii_digit());
+    if before.len() == rest.len() {
+        return None;
+    }
     let before = before.trim_end().strip_suffix(':')?.trim_end();
     let (before, phrase) = before.rsplit_once("prompt")?;
-    if before.ends_with(word) || !phrase.starts_with(char::is_whitespace) { return None; }
+    if before.ends_with(word) || !phrase.starts_with(char::is_whitespace) {
+        return None;
+    }
     let phrase = phrase.split_whitespace().collect::<Vec<_>>().join(" ");
-    matches!(phrase.as_str(),"too long"|"is too long").then_some(before)
+    matches!(phrase.as_str(), "too long" | "is too long").then_some(before)
 }
 
 fn quota_prompt(prefix: &str, digits: &str, suffix: &str) -> Option<usize> {
-    if !suffix.starts_with(char::is_whitespace) { return None; }
+    if !suffix.starts_with(char::is_whitespace) {
+        return None;
+    }
     let head = prompt_head(prefix)?;
     let tail = suffix.trim_start();
-    let rest = tail.strip_prefix("maximum").or_else(||tail.strip_prefix("max"))?;
+    let rest = tail
+        .strip_prefix("maximum")
+        .or_else(|| tail.strip_prefix("max"))?;
     let end = rest.find(['.', ';', ',', '\n']).unwrap_or(rest.len());
     let phrase = rest[..end].split_whitespace().collect::<Vec<_>>().join(" ");
-    if rest.starts_with(char::is_whitespace) && matches!(phrase.as_str(),
-        "context"|"context length"|"context size"|"context window"|"context limit") {
+    if rest.starts_with(char::is_whitespace)
+        && matches!(
+            phrase.as_str(),
+            "context" | "context length" | "context size" | "context window" | "context limit"
+        )
+    {
         return Some(5);
     }
-    if !phrase.is_empty() { return None; }
+    if !phrase.is_empty() {
+        return None;
+    }
     let repeated = |s: &str| s.split(|c| !word(c)).any(|v| v == digits);
     (!repeated(head) && !repeated(rest)).then_some(6)
 }
 
 fn limit_rank(prefix: &str, digits: &str, suffix: &str, quota: bool) -> Option<usize> {
     let left = prefix.trim_end();
-    let model = strip_one(strip_one(left,&[":","=","("]),&["is"]);
-    if model.ends_with("max_model_len") { return Some(0); }
-    if model.ends_with("maximum model length") { return Some(1); }
-    if quota {
-        if digits.len()>8 || suffix.starts_with(word) { return None; }
-        return quota_context(left).or_else(||quota_prompt(left,digits,suffix));
+    let model = strip_one(strip_one(left, &[":", "=", "("]), &["is"]);
+    if model.ends_with("max_model_len") {
+        return Some(0);
     }
-    let lead = strip_one(left,&["is","of",":"]);
-    let base = strip_one(lead,&["length","size","window"]);
-    let before = strip_one(base,&["context"]);
-    if ["max","maximum","limit"].iter().any(|&p| before.ends_with(p)) { return Some(2); }
-    if lead != base && base.ends_with("context") { return Some(3); }
+    if model.ends_with("maximum model length") {
+        return Some(1);
+    }
+    if quota {
+        if digits.len() > 8 || suffix.starts_with(word) {
+            return None;
+        }
+        return quota_context(left).or_else(|| quota_prompt(left, digits, suffix));
+    }
+    let lead = strip_one(left, &["is", "of", ":"]);
+    let base = strip_one(lead, &["length", "size", "window"]);
+    let before = strip_one(base, &["context"]);
+    if ["max", "maximum", "limit"]
+        .iter()
+        .any(|&p| before.ends_with(p))
+    {
+        return Some(2);
+    }
+    if lead != base && base.ends_with("context") {
+        return Some(3);
+    }
     let right = suffix.trim_start();
     let tail = right.strip_prefix("token").unwrap_or(right).trim_start();
-    if tail.starts_with("context") || tail.starts_with("limit") { return Some(4); }
-    if left.ends_with('>') && ["max","limit","token"].iter().any(|&p| right.starts_with(p)) { return Some(5); }
-    if starts_word(right,"maximum") || starts_word(right,"max") { return Some(6); }
+    if tail.starts_with("context") || tail.starts_with("limit") {
+        return Some(4);
+    }
+    if left.ends_with('>')
+        && ["max", "limit", "token"]
+            .iter()
+            .any(|&p| right.starts_with(p))
+    {
+        return Some(5);
+    }
+    if starts_word(right, "maximum") || starts_word(right, "max") {
+        return Some(6);
+    }
     if prefix.ends_with(char::is_whitespace) {
         let mut words = left.split_whitespace().rev();
         if words.next() == Some("to") && words.next() == Some("up") {
             let mut verb = words.next()?;
-            if verb == "only" { verb = words.next()?; }
-            if verb.ends_with("support") || verb.ends_with("supports") { return Some(7); }
+            if verb == "only" {
+                verb = words.next()?;
+            }
+            if verb.ends_with("support") || verb.ends_with("supports") {
+                return Some(7);
+            }
         }
     }
     None
@@ -267,20 +345,25 @@ fn limit_rank(prefix: &str, digits: &str, suffix: &str, quota: bool) -> Option<u
 pub fn stated_window(message: &str) -> Option<usize> {
     let lower = message.to_lowercase();
     let quota = has_quota(&lower);
-    let mut found = [None;8];
+    let mut found = [None; 8];
     let mut offset = 0;
-    while let Some(start) = lower[offset..].find(|c:char| c.is_ascii_digit()) {
+    while let Some(start) = lower[offset..].find(|c: char| c.is_ascii_digit()) {
         let i = offset + start;
         let tail = &lower[i..];
-        let suffix = tail.trim_start_matches(|c:char| c.is_ascii_digit());
+        let suffix = tail.trim_start_matches(|c: char| c.is_ascii_digit());
         offset = lower.len() - suffix.len();
         let digits = &lower[i..offset];
-        if digits.len()<4 { continue; }
-        if let Some(rank) = limit_rank(&lower[..i],digits,suffix,quota) {
-            found[rank].get_or_insert_with(||digits.parse::<usize>().unwrap_or_default());
+        if digits.len() < 4 {
+            continue;
+        }
+        if let Some(rank) = limit_rank(&lower[..i], digits, suffix, quota) {
+            found[rank].get_or_insert_with(|| digits.parse::<usize>().unwrap_or_default());
         }
     }
-    found.into_iter().flatten().find(|n|(1024..=10_000_000).contains(n))
+    found
+        .into_iter()
+        .flatten()
+        .find(|n| (1024..=10_000_000).contains(n))
 }
 
 #[cfg(test)]
@@ -345,7 +428,7 @@ mod tests {
                 format!("prompt is 999999 > {limit} maximum"),
                 format!("model supports up to {limit} tokens"),
                 format!("contextsize:{limit}"),
-                format!("{}token context",limit),
+                format!("{}token context", limit),
                 format!("maximum model length is ({limit})"),
             ] {
                 assert_eq!(stated_window(&message), Some(limit), "{message}");
@@ -358,31 +441,47 @@ mod tests {
     #[test]
     fn explicit_context_beats_quota_even_across_lines() {
         for (message, expected) in [
-            ("TPM 11000; maximum\ncontext window of 65536",Some(65536)),
-            ("output\ntokens limit 8192",None),
-            ("model context window = 128000; tokens / min 12000",Some(128000)),
-            ("output limit 8192; unrelated context window 65536",None),
-            ("prompt is too long: 8192 tokens > 8192 maximum; 4096 TPM",Some(8192)),
-            ("prompt too long: 9000 tokens > 8000 maximum context; 8000 TPM",Some(8000)),
-            ("prompt too long: 9000 tokens > 8000 maximum output tokens",None),
-            ("output\nlimit 8192; context limit of 131072",Some(131072)),
-            ("limit 32000, maximum model length 80000; max_model_len=96000",Some(96000)),
+            ("TPM 11000; maximum\ncontext window of 65536", Some(65536)),
+            ("output\ntokens limit 8192", None),
+            (
+                "model context window = 128000; tokens / min 12000",
+                Some(128000),
+            ),
+            ("output limit 8192; unrelated context window 65536", None),
+            (
+                "prompt is too long: 8192 tokens > 8192 maximum; 4096 TPM",
+                Some(8192),
+            ),
+            (
+                "prompt too long: 9000 tokens > 8000 maximum context; 8000 TPM",
+                Some(8000),
+            ),
+            (
+                "prompt too long: 9000 tokens > 8000 maximum output tokens",
+                None,
+            ),
+            ("output\nlimit 8192; context limit of 131072", Some(131072)),
+            (
+                "limit 32000, maximum model length 80000; max_model_len=96000",
+                Some(96000),
+            ),
         ] {
-            assert_eq!(stated_window(message),expected,"{message}");
+            assert_eq!(stated_window(message), expected, "{message}");
         }
     }
 
     #[test]
     fn budget_clamps_reservations_and_retries() {
         for window in [2000, 8192, 64000, 256000, 512000, 2_000_000] {
-            for reserve in [0,1,window-1,window,window+1] {
-                for ratio in [0.05,0.5,0.85,0.99,1.0] {
-                    let cfg=json!({"agent":{"max_tokens":reserve},"compression":{"threshold":ratio}});
-                    let p=CompactionPolicy::from_config(&cfg,Some(window),None,1500);
+            for reserve in [0, 1, window - 1, window, window + 1] {
+                for ratio in [0.05, 0.5, 0.85, 0.99, 1.0] {
+                    let cfg =
+                        json!({"agent":{"max_tokens":reserve},"compression":{"threshold":ratio}});
+                    let p = CompactionPolicy::from_config(&cfg, Some(window), None, 1500);
                     assert!((1..=window).contains(&p.input_window));
-                    assert!(p.input_window==1 || (1..p.input_window).contains(&p.threshold));
-                    assert!(p.soft_ceiling()>=p.tail_budget && p.tail_budget>0);
-                    assert!(p.max_summary_tokens()<=10000);
+                    assert!(p.input_window == 1 || (1..p.input_window).contains(&p.threshold));
+                    assert!(p.soft_ceiling() >= p.tail_budget && p.tail_budget > 0);
+                    assert!(p.max_summary_tokens() <= 10000);
                 }
             }
         }

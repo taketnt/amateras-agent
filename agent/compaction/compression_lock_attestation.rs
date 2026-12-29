@@ -159,8 +159,12 @@ mod tests {
         with_deferred_session(Some(session), || {
             assert!(std::panic::catch_unwind(|| {
                 with_deferred_session(None, || panic!("unwind"));
-            }).is_err());
-            assert_eq!(active_deferred_holder("original").as_deref(), Some("attempt"));
+            })
+            .is_err());
+            assert_eq!(
+                active_deferred_holder("original").as_deref(),
+                Some("attempt")
+            );
             assert!(active_deferred_holder("other").is_none());
             active.store(false, SeqCst);
             assert!(active_deferred_holder("original").is_none());

@@ -121,11 +121,17 @@ fn visible(content: &Value) -> bool {
                 | "thinking"
                 | "reasoning"
                 | "reasoning_scratchpad"
-                | "思考" | "反思" | "推理" | "推敲"
+                | "思考"
+                | "反思"
+                | "推理"
+                | "推敲"
                 | "thought"
                 | "tool_call"
                 | "tool_calls"
-                | "function_call" | "function_calls" | "toolcall" | "tool_result"
+                | "function_call"
+                | "function_calls"
+                | "toolcall"
+                | "tool_result"
         ) && !(local == "function" && name.contains("name="))
         {
             return true;
@@ -172,30 +178,50 @@ fn content_text(content: &Value) -> String {
     match content {
         Value::Null => String::new(),
         Value::String(s) => s.clone(),
-        Value::Array(parts) => parts.iter()
+        Value::Array(parts) => parts
+            .iter()
             .filter_map(|part| part.as_str().or_else(|| part["text"].as_str()))
             .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>().join("\n"),
+            .collect::<Vec<_>>()
+            .join("\n"),
         other => other.to_string(),
     }
 }
 
 pub fn is_summary_carrier(row: &Value) -> bool {
-    if !row.is_object() { return false; }
-    if truthy(&row["_compressed_summary"]) { return true; }
-    let content = content_text(&row["content"]);
-    let body = content.split_once("[END OF PRIOR CONTEXT — COMPACTION SUMMARY BELOW]")
-        .map_or(content.as_str(), |(_, s)| s).trim_start();
-    if body.starts_with("[CONTEXT SUMMARY]:")
-        || HANDOFF_PREFIXES.iter().any(|&prefix| body.starts_with(prefix)) {
+    if !row.is_object() {
+        return false;
+    }
+    if truthy(&row["_compressed_summary"]) {
         return true;
     }
-    if row["role"] != "assistant" || truthy(&row["tool_calls"]) { return false; }
-    let Some(after) = body.strip_prefix("[CONTEXT COMPACTION — REFERENCE ONLY]") else { return false; };
+    let content = content_text(&row["content"]);
+    let body = content
+        .split_once("[END OF PRIOR CONTEXT — COMPACTION SUMMARY BELOW]")
+        .map_or(content.as_str(), |(_, s)| s)
+        .trim_start();
+    if body.starts_with("[CONTEXT SUMMARY]:")
+        || HANDOFF_PREFIXES
+            .iter()
+            .any(|&prefix| body.starts_with(prefix))
+    {
+        return true;
+    }
+    if row["role"] != "assistant" || truthy(&row["tool_calls"]) {
+        return false;
+    }
+    let Some(after) = body.strip_prefix("[CONTEXT COMPACTION — REFERENCE ONLY]") else {
+        return false;
+    };
     let opening = after.chars().take(400).collect::<String>().to_lowercase();
     (opening.contains("handoff") || opening.contains("compacted"))
-        && after.split_inclusive('\n').any(|line| line.ends_with('\n')
-            && matches!(line.trim_end(), "## Historical Task Snapshot" | "## Active Task"))
+        && after.split_inclusive('\n').any(|line| {
+            line.ends_with('\n')
+                && matches!(
+                    line.trim_end(),
+                    "## Historical Task Snapshot" | "## Active Task"
+                )
+        })
 }
 
 fn blank(c: &Value) -> bool {
@@ -214,39 +240,57 @@ fn blank(c: &Value) -> bool {
 fn legacy_background(s: &str) -> bool {
     if let Some(rest) = s.strip_prefix("[IMPORTANT: ") {
         let after = rest.trim_start_matches(|c: char| c.is_ascii_digit());
-        if after.len() < rest.len() && [
-            " background process results arrived while this session was busy.",
-            " background processes completed.",
-            " background processes completed for this session.",
-            " background subagent delegations completed for this session.",
-        ].iter().any(|&p| after.starts_with(p)) {
+        if after.len() < rest.len()
+            && [
+                " background process results arrived while this session was busy.",
+                " background processes completed.",
+                " background processes completed for this session.",
+                " background subagent delegations completed for this session.",
+            ]
+            .iter()
+            .any(|&p| after.starts_with(p))
+        {
             return true;
         }
     }
-    if let Some((id, tail)) = s.strip_prefix("[Background process ")
-        .and_then(|t| t.split_once(" heartbeat #")) {
-        return !id.is_empty() && !id.contains(char::is_whitespace)
-            && tail.split_once(" — still running after ")
-                .is_some_and(|(n,_)| !n.is_empty() && !n.contains(char::is_whitespace));
+    if let Some((id, tail)) = s
+        .strip_prefix("[Background process ")
+        .and_then(|t| t.split_once(" heartbeat #"))
+    {
+        return !id.is_empty()
+            && !id.contains(char::is_whitespace)
+            && tail
+                .split_once(" — still running after ")
+                .is_some_and(|(n, _)| !n.is_empty() && !n.contains(char::is_whitespace));
     }
     false
 }
 
 fn runtime_text(input: &str) -> bool {
     let s = strip_leading_timestamp_prefixes(input.trim_start()).trim();
-    RUNTIME_ROWS.contains(&s) || legacy_background(s) || [
-        "[IMPORTANT: Background process ",
-        "[IMPORTANT: Shell hook wake.",
-        "[System: Your previous tool call ",
-        "[Your active task list was preserved across context compression]\n",
-    ].iter().chain(EXTRA_RUNTIME_USER_PREFIXES.iter()).any(|&prefix| s.starts_with(prefix))
+    RUNTIME_ROWS.contains(&s)
+        || legacy_background(s)
+        || [
+            "[IMPORTANT: Background process ",
+            "[IMPORTANT: Shell hook wake.",
+            "[System: Your previous tool call ",
+            "[Your active task list was preserved across context compression]\n",
+        ]
+        .iter()
+        .chain(EXTRA_RUNTIME_USER_PREFIXES.iter())
+        .any(|&prefix| s.starts_with(prefix))
 }
 
 pub(super) fn genuine_turn(row: &Value, scaffolding: bool) -> bool {
-    if row["role"] != "user" || blank(&row["content"]) { return false; }
+    if row["role"] != "user" || blank(&row["content"]) {
+        return false;
+    }
     let verdict = classify_user_row_provenance(row, is_summary_carrier, content_text, runtime_text);
-    !verdict.is_synthetic && (!scaffolding || verdict.has_merged_human || verdict.explicit_user
-        || !super::_scaffolding::is_user_role_scaffolding(row))
+    !verdict.is_synthetic
+        && (!scaffolding
+            || verdict.has_merged_human
+            || verdict.explicit_user
+            || !super::_scaffolding::is_user_role_scaffolding(row))
 }
 
 pub fn is_real_user_message(row: &Value) -> bool {
@@ -324,11 +368,18 @@ mod tests {
 
     #[test]
     fn visible_text_respects_multilingual_reasoning_and_tool_wrappers() {
-        for tag in ["思考", "推敲", "REASONING_SCRATCHPAD", "mm:think", "tool_result", "function_calls"] {
+        for tag in [
+            "思考",
+            "推敲",
+            "REASONING_SCRATCHPAD",
+            "mm:think",
+            "tool_result",
+            "function_calls",
+        ] {
             let hidden = format!("<{tag}>hidden</{tag}>");
             assert!(!visible(&json!(hidden)));
             assert!(visible(&json!(format!("{hidden}done"))));
         }
-        assert!(visible(&json!(["first","second"])));
+        assert!(visible(&json!(["first", "second"])));
     }
 }

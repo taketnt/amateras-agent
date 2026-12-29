@@ -10,32 +10,76 @@ pub enum TriggerClass {
     Unknown,
 }
 
-#[derive(Debug,Clone,Copy,PartialEq,Eq)]
-pub enum Trigger {Manual,TurnStartThreshold,PreApi,PostTool,Idle,EnginePreflight,Overflow,GatewayHygiene,CacheExpiry,BetweenTurns,ProactivePrune,Provider,Unknown}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trigger {
+    Manual,
+    TurnStartThreshold,
+    PreApi,
+    PostTool,
+    Idle,
+    EnginePreflight,
+    Overflow,
+    GatewayHygiene,
+    CacheExpiry,
+    BetweenTurns,
+    ProactivePrune,
+    Provider,
+    Unknown,
+}
 
 impl Trigger {
-    pub fn as_str(self)->&'static str {
-        match self {Self::Manual=> "manual",Self::TurnStartThreshold=> "turn_start_threshold",Self::PreApi=> "pre_api",Self::PostTool=> "post_tool",Self::Idle=> "idle",Self::EnginePreflight=> "engine_preflight",Self::Overflow=> "overflow",Self::GatewayHygiene=> "gateway_hygiene",Self::CacheExpiry=> "cache_expiry",Self::BetweenTurns=> "between_turns",Self::ProactivePrune=> "proactive_prune",Self::Provider=> "provider",Self::Unknown=> "unknown"}
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Manual => "manual",
+            Self::TurnStartThreshold => "turn_start_threshold",
+            Self::PreApi => "pre_api",
+            Self::PostTool => "post_tool",
+            Self::Idle => "idle",
+            Self::EnginePreflight => "engine_preflight",
+            Self::Overflow => "overflow",
+            Self::GatewayHygiene => "gateway_hygiene",
+            Self::CacheExpiry => "cache_expiry",
+            Self::BetweenTurns => "between_turns",
+            Self::ProactivePrune => "proactive_prune",
+            Self::Provider => "provider",
+            Self::Unknown => "unknown",
+        }
     }
 
-    pub fn class(self)->TriggerClass{
-        match self{
-            Self::Manual=>TriggerClass::Manual,
-            Self::Provider=>TriggerClass::Provider,
-            Self::Overflow=>TriggerClass::Overflow,
-            Self::Unknown=>TriggerClass::Unknown,
-            _=>TriggerClass::Auto,
+    pub fn class(self) -> TriggerClass {
+        match self {
+            Self::Manual => TriggerClass::Manual,
+            Self::Provider => TriggerClass::Provider,
+            Self::Overflow => TriggerClass::Overflow,
+            Self::Unknown => TriggerClass::Unknown,
+            _ => TriggerClass::Auto,
         }
     }
 }
 
 impl From<&str> for Trigger {
-    fn from(raw:&str)->Self {
-        match raw {"manual"=>Self::Manual,"turn_start_threshold"=>Self::TurnStartThreshold,"pre_api"=>Self::PreApi,"post_tool"=>Self::PostTool,"idle"=>Self::Idle,"engine_preflight"=>Self::EnginePreflight,"overflow"=>Self::Overflow,"gateway_hygiene"=>Self::GatewayHygiene,"cache_expiry"=>Self::CacheExpiry,"between_turns"=>Self::BetweenTurns,"proactive_prune"=>Self::ProactivePrune,"provider"=>Self::Provider,_=>Self::Unknown}
+    fn from(raw: &str) -> Self {
+        match raw {
+            "manual" => Self::Manual,
+            "turn_start_threshold" => Self::TurnStartThreshold,
+            "pre_api" => Self::PreApi,
+            "post_tool" => Self::PostTool,
+            "idle" => Self::Idle,
+            "engine_preflight" => Self::EnginePreflight,
+            "overflow" => Self::Overflow,
+            "gateway_hygiene" => Self::GatewayHygiene,
+            "cache_expiry" => Self::CacheExpiry,
+            "between_turns" => Self::BetweenTurns,
+            "proactive_prune" => Self::ProactivePrune,
+            "provider" => Self::Provider,
+            _ => Self::Unknown,
+        }
     }
 }
 
-pub fn trigger_class(trigger:&str)->TriggerClass {Trigger::from(trigger).class()}
+pub fn trigger_class(trigger: &str) -> TriggerClass {
+    Trigger::from(trigger).class()
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct GuardSnapshot {
@@ -167,11 +211,25 @@ mod tests {
         );
     }
     #[test]
-    fn trigger_names_are_stable(){
-        for raw in ["manual", "turn_start_threshold", "pre_api", "post_tool", "idle", "engine_preflight", "overflow", "gateway_hygiene", "cache_expiry", "between_turns", "proactive_prune", "provider", "unknown"]{
-            assert_eq!(Trigger::from(raw).as_str(),raw);
+    fn trigger_names_are_stable() {
+        for raw in [
+            "manual",
+            "turn_start_threshold",
+            "pre_api",
+            "post_tool",
+            "idle",
+            "engine_preflight",
+            "overflow",
+            "gateway_hygiene",
+            "cache_expiry",
+            "between_turns",
+            "proactive_prune",
+            "provider",
+            "unknown",
+        ] {
+            assert_eq!(Trigger::from(raw).as_str(), raw);
         }
-        assert_eq!(Trigger::from("other"),Trigger::Unknown);
+        assert_eq!(Trigger::from("other"), Trigger::Unknown);
     }
 
     #[test]

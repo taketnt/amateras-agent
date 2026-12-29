@@ -5,10 +5,10 @@ static DEPRECATION: Once = Once::new();
 pub const IN_PLACE_DEPRECATION_WARNING:&str="compression.in_place: false is deprecated and ignored; compaction now always runs in-place. Remove compression.in_place from config.yaml to silence this warning.";
 
 pub fn in_place_compaction(config: &Value) -> bool {
-    resolve(config, &DEPRECATION, |warning|eprintln!("{warning}"))
+    resolve(config, &DEPRECATION, |warning| eprintln!("{warning}"))
 }
 
-fn resolve(config:&Value, once:&Once, warn:impl FnOnce(&str))->bool{
+fn resolve(config: &Value, once: &Once, warn: impl FnOnce(&str)) -> bool {
     let enabled = match &config["in_place"] {
         Value::Null => true,
         Value::Bool(b) => *b,
@@ -31,18 +31,28 @@ mod tests {
     #[test]
     fn warns_once_only_for_explicit_disabling() {
         use super::*;
-        let once=Once::new();
-        let mut seen=0;
-        for val in [Value::Null,Value::from(" yes "),Value::from(1)] {
-            resolve(&serde_json::json!({"in_place":val}),&once, |_|panic!("unexpected warning"));
+        let once = Once::new();
+        let mut seen = 0;
+        for val in [Value::Null, Value::from(" yes "), Value::from(1)] {
+            resolve(&serde_json::json!({"in_place":val}), &once, |_| {
+                panic!("unexpected warning")
+            });
         }
-        for val in [Value::from(false), Value::from("0"), Value::from("unexpected")] {
-            assert!(resolve(&serde_json::json!({"in_place":val}),&once,|line|{
-                assert_eq!(line,IN_PLACE_DEPRECATION_WARNING);
-                seen+=1;
-            }));
+        for val in [
+            Value::from(false),
+            Value::from("0"),
+            Value::from("unexpected"),
+        ] {
+            assert!(resolve(
+                &serde_json::json!({"in_place":val}),
+                &once,
+                |line| {
+                    assert_eq!(line, IN_PLACE_DEPRECATION_WARNING);
+                    seen += 1;
+                }
+            ));
         }
-        assert_eq!(seen,1);
+        assert_eq!(seen, 1);
     }
 
     #[test]

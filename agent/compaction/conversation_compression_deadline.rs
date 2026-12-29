@@ -254,18 +254,28 @@ pub struct CompressionContext {
 
 impl CompressionContext {
     pub fn capture() -> Self {
-        Self { fence: current_fence(), clock: bound_clock(), session: deferred_session() }
+        Self {
+            fence: current_fence(),
+            clock: bound_clock(),
+            session: deferred_session(),
+        }
     }
 
     pub fn run<R>(&self, run: impl FnOnce() -> R) -> R {
-        struct Restore(Option<Arc<CompressionCommitFence>>, Option<CompressionClock>);
+        struct Restore(
+            Option<Arc<CompressionCommitFence>>,
+            Option<CompressionClock>,
+        );
         impl Drop for Restore {
             fn drop(&mut self) {
                 CLOCK.replace(self.1.take());
                 FENCE.replace(self.0.take());
             }
         }
-        let _restore = Restore(FENCE.replace(self.fence.clone()), CLOCK.replace(self.clock.clone()));
+        let _restore = Restore(
+            FENCE.replace(self.fence.clone()),
+            CLOCK.replace(self.clock.clone()),
+        );
         with_deferred_session(self.session.clone(), run)
     }
 }
@@ -360,9 +370,12 @@ mod tests {
     #[test]
     fn worker_receives_live_deadline_and_detached_session() {
         use super::super::compression_lock_attestation::active_deferred_holder;
-        let fence = Arc::new(CompressionCommitFence::with_monotonic(Some(30.), Arc::new(|| 1.)).unwrap());
+        let fence =
+            Arc::new(CompressionCommitFence::with_monotonic(Some(30.), Arc::new(|| 1.)).unwrap());
         let session = DeferredSession {
-            session_id: "clock".into(), holder: "deadline".into(), active: Arc::new(|| true),
+            session_id: "clock".into(),
+            holder: "deadline".into(),
+            active: Arc::new(|| true),
         };
         let context = compression_deadline_scope(Some(fence.clone()), || {
             with_deferred_session(Some(session), CompressionContext::capture)
@@ -376,7 +389,9 @@ mod tests {
             });
             assert!(current_fence().is_none());
             assert!(deferred_session().is_none());
-        }).join().unwrap();
+        })
+        .join()
+        .unwrap();
         assert_eq!(fence.deadline_monotonic(), Some(35.));
     }
 
@@ -388,11 +403,13 @@ mod tests {
         let waiter = CompressionClock::new(Arc::new(|| 1.));
         clock.local_call(Arc::new(|| 1.), || {
             ticks.store(5, Ordering::Relaxed);
-            waiter.bind(|| clock.share_with_waiter(|| {
-                assert_eq!(waiter.credit(), 0.);
-                ticks.store(8, Ordering::Relaxed);
-                assert_eq!(waiter.credit(), 3.);
-            }));
+            waiter.bind(|| {
+                clock.share_with_waiter(|| {
+                    assert_eq!(waiter.credit(), 0.);
+                    ticks.store(8, Ordering::Relaxed);
+                    assert_eq!(waiter.credit(), 3.);
+                })
+            });
             ticks.store(12, Ordering::Relaxed);
         });
         assert_eq!(clock.credit(), 11.);

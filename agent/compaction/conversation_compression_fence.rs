@@ -91,7 +91,11 @@ impl CompressionCommitFence {
     // Short administrative sections can also race a host unwind. The same
     // guard delivers deferred cleanup on the way out of every such section.
     fn administrative<'a>(&'a self, guard: MutexGuard<'a, ()>) -> Boundary<'a> {
-        Boundary { fence: self, guard: Some(guard), commit: false }
+        Boundary {
+            fence: self,
+            guard: Some(guard),
+            commit: false,
+        }
     }
 
     fn now(&self) -> f64 {
@@ -389,7 +393,9 @@ mod tests {
         let fence = Arc::new(CompressionCommitFence::new(None).unwrap());
         let setup = fence.begin_lock_setup().unwrap();
         let host = fence.clone();
-        std::thread::spawn(move || host.revoke_commit_admission()).join().unwrap();
+        std::thread::spawn(move || host.revoke_commit_admission())
+            .join()
+            .unwrap();
         let released = Arc::new(AtomicBool::new(false));
         let signal = released.clone();
         let callback: Release = Arc::new(move || signal.store(true, SeqCst));

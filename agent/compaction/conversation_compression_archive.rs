@@ -192,13 +192,22 @@ impl CommitOptions {
         use super::conversation_compression_watermark::{held_archive_watermark, WatermarkError};
         let sid = lease.session_id();
         let coverage = match lease.covered_ids.as_ref().filter(|ids| !ids.is_empty()) {
-            Some(ids) => Some(Coverage { covered_ids: ids.clone(), unresolved: Vec::new() }),
+            Some(ids) => Some(Coverage {
+                covered_ids: ids.clone(),
+                unresolved: Vec::new(),
+            }),
             None => coverage_for_commit(original, verbatim_tail, |id| {
                 history.message_role(sid, id).map(|role| role.is_some())
-            }).map_err(WatermarkError::Persistence)?,
+            })
+            .map_err(WatermarkError::Persistence)?,
         };
         let watermark = held_archive_watermark(
-            history, sid, lease.watermark, messages, verbatim_tail, stale_raises,
+            history,
+            sid,
+            lease.watermark,
+            messages,
+            verbatim_tail,
+            stale_raises,
         )?;
         self.lock_holder = lease.holder().map(str::to_owned);
         self.coverage = coverage;
@@ -374,20 +383,31 @@ mod tests {
     fn failed_write_and_post_commit_annotation_failure_have_distinct_outcomes() {
         struct Db(bool);
         impl ArchiveWriter for Db {
-            fn compact(&mut self, request: &mut Compaction) -> Result<Option<Vec<RowStamp>>, String> {
+            fn compact(
+                &mut self,
+                request: &mut Compaction,
+            ) -> Result<Option<Vec<RowStamp>>, String> {
                 assert_eq!(request.options.watermark, Some(0));
                 assert_eq!(request.options.system_prompt.as_deref(), Some(""));
-                if self.0 { Ok(Some(vec![])) } else { Err("rolled back".into()) }
+                if self.0 {
+                    Ok(Some(vec![]))
+                } else {
+                    Err("rolled back".into())
+                }
             }
         }
         let options = || CommitOptions {
-            watermark: Some(0), system_prompt: Some(String::new()), ..Default::default()
+            watermark: Some(0),
+            system_prompt: Some(String::new()),
+            ..Default::default()
         };
         let mut live = [json!({"_canonical_row":true})];
         assert!(commit_compaction(&mut Db(false), "s", &mut live, options()).is_err());
         assert!(live[0]["_canonical_row"] == true);
-        assert_eq!(commit_compaction(&mut Db(true), "s", &mut live, options()).unwrap(),
-            CommitStatus::AnnotationFailed);
+        assert_eq!(
+            commit_compaction(&mut Db(true), "s", &mut live, options()).unwrap(),
+            CommitStatus::AnnotationFailed
+        );
         assert!(live[0].get("_canonical_row").is_none());
     }
 }

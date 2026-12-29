@@ -273,9 +273,9 @@ mod tests {
         for head in 0..=rows.len() {
             for ceiling in 0..=30 {
                 for minimum in 0..=rows.len() {
-                    let walk = |at_break| walk_tail_budget(
-                        &rows, head, ceiling, minimum, at_break, |i| prices[i],
-                    );
+                    let walk = |at_break| {
+                        walk_tail_budget(&rows, head, ceiling, minimum, at_break, |i| prices[i])
+                    };
                     let (keep, sum) = walk(false);
                     let (cut, same) = walk(true);
                     assert_eq!(sum, prices[keep..].iter().sum::<usize>());
@@ -298,11 +298,16 @@ mod tests {
             json!({"role":"assistant","content":[{"content":"answer"}]}),
             json!({"role":"assistant","content":"skip"}),
         ];
-        assert_eq!(real_user_indices_desc(&rows, 0), vec![2,1]);
+        assert_eq!(real_user_indices_desc(&rows, 0), vec![2, 1]);
         assert_eq!(find_last_user_idx(&rows, 3), None);
         let skip = "skip".to_owned();
-        assert_eq!(find_last_assistant_idx_with(&rows, 0, |m| m["content"] == skip), Some(4));
-        assert!(is_real_user_turn(&json!({"role":"user","content":"You've reached the maximum number of iterations?"})));
+        assert_eq!(
+            find_last_assistant_idx_with(&rows, 0, |m| m["content"] == skip),
+            Some(4)
+        );
+        assert!(is_real_user_turn(
+            &json!({"role":"user","content":"You've reached the maximum number of iterations?"})
+        ));
     }
 
     #[test]
@@ -314,11 +319,11 @@ mod tests {
             rows.push(json!({"role":"user","content":"next"}));
         }
         for i in 0..=rows.len() {
-            let a = align_boundary_forward(&rows,i);
-            let b = align_boundary_backward(&rows,i);
+            let a = align_boundary_forward(&rows, i);
+            let b = align_boundary_backward(&rows, i);
             assert!(b <= i && i <= a && a <= rows.len());
-            assert_eq!(align_boundary_forward(&rows,a),a);
-            assert_eq!(align_boundary_backward(&rows,b),b);
+            assert_eq!(align_boundary_forward(&rows, a), a);
+            assert_eq!(align_boundary_backward(&rows, b), b);
         }
     }
 }

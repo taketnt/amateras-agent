@@ -409,22 +409,30 @@ mod tests {
         use std::sync::Arc;
         struct Session;
         impl Lifecycle for Session {
-            fn status_emitted(&self) -> bool { false }
+            fn status_emitted(&self) -> bool {
+                false
+            }
             fn complete(&self) {}
             fn clear_holder_if_current(&self, _: &str) {}
         }
-        let mut lease = CompressionLease::acquire(
-            None, "s", "", 0., None, None, Arc::new(Session),
-        ).unwrap().unwrap();
+        let mut lease = CompressionLease::acquire(None, "s", "", 0., None, None, Arc::new(Session))
+            .unwrap()
+            .unwrap();
         let mut state = CompactionState::default();
         let messages = [json!({"_row_id":1})];
         assert!(state.cover_unseen_rows_under_lease(
-            Some(&Rows), &mut lease, Some(("s",4)), &messages,
+            Some(&Rows),
+            &mut lease,
+            Some(("s", 4)),
+            &messages,
         ));
-        assert_eq!(lease.covered_ids, Some(vec![1,4]));
+        assert_eq!(lease.covered_ids, Some(vec![1, 4]));
         lease.covered_ids = None;
         assert!(state.cover_unseen_rows_under_lease(
-            Some(&Rows), &mut lease, Some(("other",4)), &messages,
+            Some(&Rows),
+            &mut lease,
+            Some(("other", 4)),
+            &messages,
         ));
         assert_eq!(lease.covered_ids, None);
     }

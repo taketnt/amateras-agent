@@ -235,12 +235,18 @@ mod tests {
 
     #[test]
     fn frequency_caps_and_section_budget() {
-        let numbers = (100..=250).map(|n|format!("#{n}")).collect::<Vec<_>>().join(" ");
+        let numbers = (100..=250)
+            .map(|n| format!("#{n}"))
+            .collect::<Vec<_>>()
+            .join(" ");
         let result = build_anchor_index(&numbers);
-        let issues = result.lines().find(|line|line.starts_with("PRs/issues: ")).unwrap();
+        let issues = result
+            .lines()
+            .find(|line| line.starts_with("PRs/issues: "))
+            .unwrap();
         assert_eq!(issues.matches('#').count(), 120);
         assert!(issues.starts_with("PRs/issues: #250, #249"));
-        let path = format!("dir/{}.rs","a".repeat(7_000));
+        let path = format!("dir/{}.rs", "a".repeat(7_000));
         let bounded = build_anchor_index(&format!("#123 {path} @alice"));
         assert!(bounded.contains("PRs/issues: #123"));
         assert!(!bounded.contains("files:") && !bounded.contains("handles:"));

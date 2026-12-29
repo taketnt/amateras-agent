@@ -73,17 +73,25 @@ impl CheckpointGate {
         if required {
             match supports.map(|probe| probe(PRE_COMPRESS_CHECKPOINT_API_VERSION)) {
                 Some(Ok(true)) => (),
-                Some(Err(error)) => log(DiagnosticLevel::Debug, &format!(
-                    "checkpoint-required capability probe failed; init continues: {error}"
-                )),
+                Some(Err(error)) => log(
+                    DiagnosticLevel::Debug,
+                    &format!(
+                        "checkpoint-required capability probe failed; init continues: {error}"
+                    ),
+                ),
                 _ => {
-                    if let Some(warning) = warn_checkpoint_required_without_capable_provider(true, names, None) {
+                    if let Some(warning) =
+                        warn_checkpoint_required_without_capable_provider(true, names, None)
+                    {
                         log(DiagnosticLevel::Warning, &warning);
                     }
                 }
             }
         }
-        Ok(Self { required, suppression_count: 0 })
+        Ok(Self {
+            required,
+            suppression_count: 0,
+        })
     }
 
     pub fn required(&self) -> bool {
@@ -111,16 +119,21 @@ impl CheckpointGate {
         if overrides_prune && !hosted {
             let would_run = match predicate.map(|probe| probe(current_tokens)) {
                 Some(Err(error)) => {
-                    log(DiagnosticLevel::Debug, &format!(
+                    log(
+                        DiagnosticLevel::Debug,
+                        &format!(
                         "would_proactively_prune() failed; counting the withheld prune: {error}"
-                    ));
+                    ),
+                    );
                     true
                 }
                 Some(Ok(result)) => result,
                 None => true,
             };
             if would_run {
-                if let Some(warning) = record_checkpoint_gate_suppression(&mut self.suppression_count, authority) {
+                if let Some(warning) =
+                    record_checkpoint_gate_suppression(&mut self.suppression_count, authority)
+                {
                     log(DiagnosticLevel::Warning, &warning);
                 }
             }
@@ -251,35 +264,86 @@ mod tests {
             || Ok(json!({"compression":{"checkpoint_required":true}})),
             None,
             &["test"],
-            Some(&|v| { assert_eq!(v, 2); Err("offline".into()) }),
+            Some(&|v| {
+                assert_eq!(v, 2);
+                Err("offline".into())
+            }),
             |level, _| events.push(level),
-        ).unwrap();
+        )
+        .unwrap();
         assert!(gate.required());
         assert_eq!(events, [DiagnosticLevel::Debug]);
-        assert!(gate.withhold_prune("gate.probe", true, false, 7, Some(&|n| Ok(n > 8)),
-            |_, _| panic!()));
-        assert!(gate.withhold_prune("gate.probe", true, true, 7, Some(&|_| panic!()),
-            |_, _| panic!()));
+        assert!(gate.withhold_prune(
+            "gate.probe",
+            true,
+            false,
+            7,
+            Some(&|n| Ok(n > 8)),
+            |_, _| panic!()
+        ));
+        assert!(gate.withhold_prune(
+            "gate.probe",
+            true,
+            true,
+            7,
+            Some(&|_| panic!()),
+            |_, _| panic!()
+        ));
         assert_eq!(gate.suppression_count(), 0);
-        assert!(gate.withhold_prune("gate.probe", true, false, 100, Some(&|_| Err("timeout".into())),
-            |level, _| events.push(level)));
+        assert!(gate.withhold_prune(
+            "gate.probe",
+            true,
+            false,
+            100,
+            Some(&|_| Err("timeout".into())),
+            |level, _| events.push(level)
+        ));
         assert!(gate.withhold_prune("gate.probe", true, false, 100, None, |_, _| panic!()));
         assert_eq!(gate.suppression_count(), 2);
-        assert_eq!(events, [DiagnosticLevel::Debug, DiagnosticLevel::Debug, DiagnosticLevel::Warning]);
+        assert_eq!(
+            events,
+            [
+                DiagnosticLevel::Debug,
+                DiagnosticLevel::Debug,
+                DiagnosticLevel::Warning
+            ]
+        );
     }
 
     #[test]
     fn initialization_refuses_incompatible_mode_before_probing() {
         let result = CheckpointGate::initialize(
             || Ok(json!({"compression":{"checkpoint_required":"ON"}})),
-            Some("codex_app_server"), &[], Some(&|_| panic!()), |_, _| panic!(),
+            Some("codex_app_server"),
+            &[],
+            Some(&|_| panic!()),
+            |_, _| panic!(),
         );
-        assert!(result.unwrap_err().to_string().starts_with("BLOCKED_MISSING_PREREQUISITE"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .starts_with("BLOCKED_MISSING_PREREQUISITE"));
         let mut disabled = CheckpointGate::initialize(
-            || Err("unreadable".into()), Some("codex_app_server"), &[], Some(&|_| panic!()), |_, _| panic!(),
-        ).unwrap();
-        assert!(!disabled.withhold_prune("none", true, false, 1, Some(&|_| panic!()), |_, _| panic!()));
-        assert!(!checkpoint_blocked("temporary failure").to_string().contains("Recover by"));
-        assert!(checkpoint_incapable("unsupported").to_string().contains(REMEDIATION));
+            || Err("unreadable".into()),
+            Some("codex_app_server"),
+            &[],
+            Some(&|_| panic!()),
+            |_, _| panic!(),
+        )
+        .unwrap();
+        assert!(!disabled.withhold_prune(
+            "none",
+            true,
+            false,
+            1,
+            Some(&|_| panic!()),
+            |_, _| panic!()
+        ));
+        assert!(!checkpoint_blocked("temporary failure")
+            .to_string()
+            .contains("Recover by"));
+        assert!(checkpoint_incapable("unsupported")
+            .to_string()
+            .contains(REMEDIATION));
     }
 }

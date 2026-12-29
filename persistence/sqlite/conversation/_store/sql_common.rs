@@ -15,6 +15,7 @@ pub const RECOVERABLE_END_REASONS: &[&str] = &[
 pub fn ensure_store_schema(db: &Connection) -> Result<()> {
     let existing = columns(db, "sessions")?;
     for (name, kind) in [
+        ("hidden","INTEGER NOT NULL DEFAULT 0"),("last_read_at","REAL"),("workspace_key","TEXT"),("git_branch","TEXT"),("git_commit","TEXT"),("rewind_count","INTEGER NOT NULL DEFAULT 0"),
         ("model_config", "TEXT"),
         ("system_prompt", "TEXT"),
         ("system_prompt_hash", "TEXT"),

@@ -134,6 +134,7 @@ impl WorkerStore for SQLiteWorkerStore {
             _lifecycle::handle(db, sid, op, p)
         }
     }
+    fn usage(&self, db:&Connection,sid:&str,p:&Value,aux:bool)->WorkerResult<()> { Ok(crate::persistence::sqlite::conversation::_store::usage::worker_usage(db,sid,p,aux)?) }
     fn append(&self, db: &Connection, sid: &str, p: &mut Value) -> WorkerResult<i64> {
         let key = self.turn_key(db, sid)?;
         let busy:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM session_turn_leases WHERE conversation_id=? AND expires_at>? AND holder IS NOT ?)",params![key,_receipt::now(),p["turn_lease_holder"].as_str()],|r|r.get(0))?;

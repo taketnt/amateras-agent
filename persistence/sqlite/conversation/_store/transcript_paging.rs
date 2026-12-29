@@ -109,6 +109,18 @@ pub fn get_messages_page(
                 next_cursor: None,
             });
         }
+        if read.tool_preview_chars.is_none() && (read.view==TranscriptView::Display||ids.len()>1&&read.view==TranscriptView::Active){
+            let set=super::lineage_tail::lineage_rows(db,&ids,read.view==TranscriptView::Display)?;
+            let before=read.before_cursor.as_ref().map(|c|(c.position,c.durable_id.0));
+            let (slice,has_more)=super::lineage_tail::slice_lineage_rows(&set,limit,read.offset as usize,read.latest,before);
+            let next_cursor=if read.latest&&has_more{
+                let first=slice.first().and_then(id).ok_or(InvalidQuery)?;
+                let pos=set.sort_positions.get(&first).copied().unwrap_or(first);
+                let durable=set.first_ids.get(&first).copied().unwrap_or(first);
+                Some(TranscriptCursor::for_lineage(pos,MessageId(durable),read.view,&ids[0]).map_err(|_|InvalidQuery)?)
+            }else{None};
+            return Ok(TranscriptPage{rows:slice.to_vec(),has_more,next_cursor});
+        }
         let probe = limit.map(|n| n.saturating_add(1));
         let mut rows = if ids.len() == 1 && read.view != TranscriptView::Display {
             read_plain(db, session_id, read, probe)?

@@ -44,8 +44,31 @@ pub mod persistence {
         }
         pub mod conversation {
             pub mod _errors;
+pub mod lineage;
+pub mod search;
+pub mod usage;
+pub mod usage_analytics;
             pub mod _store {
                 pub mod api_content;
+pub mod compaction_display;
+pub mod coverage;
+pub mod display_reconcile;
+pub mod legacy_display;
+pub mod legacy_refusal;
+pub mod lineage_tail;
+pub mod local;
+pub mod mutation_transcript;
+pub mod portability;
+pub mod prune_rewrite;
+pub mod rare_rows;
+pub mod rewind;
+pub mod search;
+pub mod sessions;
+pub mod stored_reads;
+pub mod timeline;
+pub mod titles;
+pub mod transcript_repair;
+pub mod usage;
                 pub mod core;
                 pub mod detached_results;
                 pub mod display_writes;

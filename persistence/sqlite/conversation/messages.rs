@@ -33,7 +33,8 @@ pub(super) fn read_resume(
             |r| r.get(0),
         )
         .map_err(|e| e.to_string())?;
-    super::_store::core::check_resume_limit(actual, limit)?;
+    let live:usize=db.query_row("SELECT count(*) FROM messages WHERE session_id=?1 AND coalesce(json_extract(body,'$.active'),1)=1",[id],|r|r.get(0)).map_err(|e|e.to_string())?;
+    super::_store::core::check_resume_limit(live, limit)?;
     if actual != count {
         return Err("incomplete transcript".into());
     }
@@ -46,17 +47,17 @@ pub(super) fn read_resume(
         })
         .map_err(|e| e.to_string())?;
     let mut result = vec![];
-    for row in rows {
+    for (expected,row) in rows.enumerate() {
         let (seq, text) = row.map_err(|e| e.to_string())?;
         let value: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-        if seq != result.len()
+        if seq != expected
             || !matches!(value["role"].as_str(), Some("user" | "assistant" | "tool"))
         {
             return Err("invalid stored transcript".into());
         }
-        result.push(value);
+        if super::_store::uid_projection::active(&value){result.push(value);}
     }
-    if result.len() != count {
+    if result.len() != live {
         return Err("incomplete transcript".into());
     }
     Ok(result)

@@ -9,6 +9,7 @@ pub(crate) struct Store {
     id: String,
     revision: i64,
     saved: usize,
+    physical: usize,
     pub phase: String,
 }
 
@@ -64,7 +65,8 @@ impl Store {
                 db,
                 id: id.into(),
                 revision,
-                saved,
+                saved:history.len(),
+                physical:saved,
                 phase,
             },
             Agent {
@@ -84,12 +86,13 @@ impl Store {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(err)?;
         let changed=tx.execute("UPDATE sessions SET revision=revision+1,updated_at=CAST(strftime('%s','now') AS INTEGER),phase=?1,row_count=?2,todos=?3 WHERE id=?4 AND revision=?5",
-            params![phase,agent.history.len(),agent.todos.snapshot().to_string(),self.id,self.revision]).map_err(err)?;
+            params![phase,self.physical+rows.len(),agent.todos.snapshot().to_string(),self.id,self.revision]).map_err(err)?;
         if changed != 1 {
             return Err("session changed concurrently".into());
         }
-        append_batch(&tx, &self.id, self.saved, rows)?;
+        append_batch(&tx, &self.id, self.physical, rows)?;
         tx.commit().map_err(err)?;
+        self.physical+=rows.len();
         self.saved = agent.history.len();
         self.revision += 1;
         self.phase = phase.into();
@@ -184,6 +187,9 @@ pub(crate) fn connect(path: &Path, create: bool) -> Result<Connection, String> {
     ))
     .map_err(|_| compat::REFUSAL_REASON.to_owned())?;
     super::_store::turn_clock::ensure_turn_clock_schema(&tx).map_err(err)?;
+    super::lineage::ensure_lineage_schema(&tx).map_err(err)?;
+    super::_store::usage::ensure_usage_schema(&tx).map_err(err)?;
+    super::_store::search::ensure_search_schema(&tx).map_err(err)?;
     super::_store::reply_hold_rows::backfill_reply_holds(&tx, 256).map_err(err)?;
     tx.commit().map_err(err)?;
     Ok(db)

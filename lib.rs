@@ -1405,6 +1405,24 @@ pub mod hermes_cli {
     pub mod secret_prompt;
     pub mod sqlite_runtime;
     pub mod sqlite_safe_read;
+    pub mod models_cache_lock;
+    pub mod models_detect;
+    pub mod models_fast_regions;
+    pub mod models_process_fingerprint;
+    pub mod models_profile_cache;
+    pub mod program_resume;
+    pub mod sessions_adopt;
+    pub mod sessions_cmd_repair_profiles;
+    pub mod shared_session_attach;
+    pub mod single_query_steer;
+    pub mod stdio;
+    pub mod stream_json;
+    pub mod termination_guard;
+    pub mod timefmt;
+    pub mod timeouts;
+    pub mod tool_availability_notices;
+    pub mod toolset_validation;
+    pub mod turn_exit;
     pub mod plugins_settings {
         pub mod cli;
         pub mod fields;

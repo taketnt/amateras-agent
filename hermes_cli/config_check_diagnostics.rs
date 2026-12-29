@@ -7,6 +7,17 @@ pub struct BundledPlatform {
     pub required: Vec<String>,
 }
 
+pub fn check_saved_config(
+    config: &serde_json::Value,
+    resolver: &super::toolset_validation::Resolver<'_>,
+    disabled: &BTreeSet<String>,
+    platforms: &[BundledPlatform],
+    configured: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let warnings = resolver.validate_platform_toolsets(&config["platform_toolsets"]);
+    check_config(config, warnings, disabled, platforms, configured)
+}
+
 pub fn check_config(
     config: &serde_json::Value,
     toolset_issues: Vec<String>,

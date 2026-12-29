@@ -254,11 +254,10 @@ impl Toolsets {
             "msteams" => "teams",
             v => v,
         };
-        let mut enabled = if raw.is_null() {
-            Names::from([format!("amateras-{default}")])
-        } else {
-            strings(raw)
-        };
+        let mut enabled: Names =
+            crate::hermes_cli::toolset_validation::parse_platform_toolsets_value(raw)
+                .map(|names| names.into_iter().filter(|s| !s.is_empty()).collect())
+                .unwrap_or_else(|| Names::from([format!("amateras-{default}")]));
         let suppress = enabled.remove("no_mcp");
         let active = enabled_mcp_server_names(cfg);
         let mut disabled = strings(&cfg["agent"]["disabled_toolsets"]);

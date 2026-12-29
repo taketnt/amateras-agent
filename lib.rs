@@ -20,6 +20,39 @@ pub mod persistence {
     }
 }
 pub mod agent {
+pub mod interrupt_compat;
+pub mod interrupt_control;
+pub mod interrupt_scope;
+pub mod iteration_budget;
+pub mod tool_attempts;
+pub mod tool_batch_publication;
+pub mod tool_dispatch_evidence;
+pub mod tool_dispatch_helpers;
+pub mod tool_executor_deadline;
+pub mod tool_guardrails;
+pub mod tool_history_as_text;
+pub mod turn_author;
+pub mod turn_empty_response;
+pub mod turn_finalizer;
+pub mod turn_finite_completions;
+pub mod turn_identity_projection;
+pub mod turn_interrupt_exit;
+pub mod turn_lineage;
+pub mod turn_liveness;
+pub mod turn_loop_errors;
+pub mod turn_observer_lifecycle;
+pub mod turn_overflow;
+pub mod turn_recovery;
+pub mod turn_recovery_autorecover;
+pub mod turn_recovery_codex;
+pub mod turn_stop_gates;
+pub mod turn_summary;
+pub mod turn_surface_tools;
+pub mod turn_tool_round;
+pub mod turn_tool_tally;
+pub mod turn_tool_validation;
+pub mod turn_truncation;
+pub mod turn_wait_evidence;
     pub mod anthropic_adapter;
     pub mod anthropic_credentials;
     pub mod anthropic_endpoints;

@@ -75,6 +75,24 @@ impl Store {
         ))
     }
 
+    /// Commit the dispatch claim after approval but before entering the handler.
+    /// This is evidence of intent, never evidence that a side effect completed.
+    pub(crate) fn record_dispatch(&mut self,seq:usize,slot:usize,call:&serde_json::Value)->Result<(),String>{
+        let tx=self.db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(err)?;
+        let body:String=tx.query_row("SELECT m.body FROM messages m JOIN sessions s ON s.id=m.session_id
+        WHERE s.id=?1 AND s.archived=0 AND s.phase='calling' AND s.revision=?2 AND m.seq=?3 AND s.row_count=?4",
+        params![self.id,self.revision,seq,seq+1+slot],|r|r.get(0)).map_err(err)?;
+        let msg:serde_json::Value=serde_json::from_str(&body).map_err(|e|e.to_string())?;
+        if msg["role"]!="assistant"||msg["tool_calls"].get(slot)!=Some(call){return Err("tool request no longer matches transcript".into())}
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS tool_dispatch_attempts(
+          session_id TEXT NOT NULL,seq INTEGER NOT NULL,slot INTEGER NOT NULL,call_id TEXT NOT NULL,
+          PRIMARY KEY(session_id,seq,slot),UNIQUE(session_id,seq,call_id),
+          FOREIGN KEY(session_id,seq) REFERENCES messages(session_id,seq) ON DELETE CASCADE);").map_err(err)?;
+        tx.execute("INSERT INTO tool_dispatch_attempts(session_id,seq,slot,call_id) VALUES(?1,?2,?3,?4)",
+          params![self.id,seq,slot,crate::session_rules::turns::coalesce_tool_call_id(call)]).map_err(err)?;
+        tx.commit().map_err(err)
+    }
+
     /// Compare-and-swap protects against concurrent resume and stale writers.
     pub fn flush(&mut self, agent: &Agent, phase: &str) -> Result<(), String> {
         let rows = agent.history.get(self.saved..).ok_or("history shortened")?;

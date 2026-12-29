@@ -1,6 +1,5 @@
 use crate::session_rules::tool_result_order::replay;
-use crate::session_rules::turns::coalesce_tool_call_id;
-use crate::{tools::calls::handle_function_call, Agent, Provider};
+use crate::{Agent, Provider};
 use serde_json::{json, Value};
 pub fn run_conversation(
     agent: &mut Agent,
@@ -19,31 +18,38 @@ pub(crate) fn run_durable(
     mut store: Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,
 ) -> Result<String, String> {
     let adopted = store.as_ref().is_some_and(|s| s.phase == "input");
-    let mut save = |a: &Agent, phase: &str| -> Result<(), String> {
-        if let Some(db) = store.as_deref_mut() {
-            db.flush(a, phase)?
-        }
+    fn save(store:&mut Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,a:&Agent,phase:&str)->Result<(),String>{
+        if let Some(db)=store.as_deref_mut(){db.flush(a,phase)?}
         Ok(())
-    };
+    }
     if budget == 0 {
         return Err("empty step budget".into());
     }
+    agent.tool_tally.reset();
+    agent.guardrails.reset_for_turn();
+    if agent.interrupts.is_interrupt_requested(){return Err("turn interrupted".into())}
     if !adopted {
         agent.history.push(json!({"role":"user","content":prompt}));
     }
-    save(agent, "input")?;
-    for step in 0..budget {
-        if step > 0 {
-            save(agent, "following")?;
+    save(&mut store,agent, "input")?;
+    let iterations=super::iteration_budget::IterationBudget::new(budget);
+    while iterations.consume() {
+        if agent.interrupts.is_interrupt_requested(){save(&mut store,agent,"stopped")?;return Err("turn interrupted".into())}
+        if iterations.used()>1 {
+            save(&mut store,agent, "following")?;
         }
-        let msg = provider.complete(&replay(&agent.history))?;
+        agent.interrupts.set_active(true,false);
+        let reply = provider.complete(&replay(&agent.history));
+        agent.interrupts.set_active(false,false);
+        if agent.interrupts.is_interrupt_requested(){save(&mut store,agent,"stopped")?;return Err("turn interrupted".into())}
+        let msg=reply?;
         let mut msg = super::turn_response_intake::normalize_model_response(msg);
         if msg["role"] != "assistant" {
             return Err("expected assistant message".into());
         }
         if msg["finish_reason"] == "interrupted" || msg["display_metadata"]["interrupted"] == true {
             agent.history.push(msg);
-            save(agent, "stopped")?;
+            save(&mut store,agent, "stopped")?;
             return Err("turn interrupted".into());
         }
         match msg["finish_reason"].as_str() {
@@ -72,34 +78,14 @@ pub(crate) fn run_durable(
             }
             msg["content"] = text.clone().into();
             agent.history.push(msg);
-            save(agent, "complete")?;
+            save(&mut store,agent, "complete")?;
             return Ok(text);
         }
-        let mut ids = std::collections::HashSet::new();
-        for c in calls {
-            let id = coalesce_tool_call_id(c);
-            if id.is_empty()
-                || !ids.insert(id)
-                || c["type"] != "function"
-                || !c["function"]["name"]
-                    .as_str()
-                    .is_some_and(|s| !s.trim().is_empty())
-                || !c["function"]["arguments"].as_str().is_some_and(|raw| {
-                    serde_json::from_str::<Value>(raw).is_ok_and(|args| args.is_object())
-                })
-            {
-                return Err("invalid tool call batch".into());
-            }
-        }
-        agent.history.push(msg.clone());
-        save(agent, "calling")?;
-        for c in calls {
-            let result = handle_function_call(agent, &c["function"]);
-            agent
-                .history
-                .push(json!({"role":"tool","tool_call_id":coalesce_tool_call_id(c),"content":result.to_string()}));
-        }
-        save(agent, "results")?;
+        super::turn_tool_validation::repair_turn_tool_ids(&mut msg,&agent.history,&[])?;
+        agent.interrupts.set_active(false,true);
+        let round=super::turn_tool_round::run_tool_round(agent,msg,store.as_deref_mut());
+        agent.interrupts.set_active(false,false);
+        round?;
     }
     Err("step budget exhausted".into())
 }

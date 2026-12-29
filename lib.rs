@@ -345,13 +345,16 @@ pub mod session_rules {
 pub mod gateway {
     pub mod action_handoff;
 pub mod session_automation;
+pub mod session_busy_controls;
 pub mod session_command_sink;
 pub mod session_connections;
 pub mod session_context;
 pub mod session_context_refs;
 pub mod session_contract;
+pub mod session_control_actions;
 pub mod session_controls;
 pub mod session_display;
+pub mod session_envelope;
 pub mod session_events;
 pub mod session_file_versions;
 pub mod session_group_controls;

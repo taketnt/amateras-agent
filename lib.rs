@@ -332,6 +332,10 @@ pub mod tools {
     pub mod tool_search;
     pub mod tool_search_catalog;
     pub mod tool_search_validation;
+pub mod code_output_advice;
+pub mod kanban_toolset_context;
+pub mod toolset_availability;
+pub mod tour_presets;
     pub mod builtin {
         pub mod files {
             pub mod binary;

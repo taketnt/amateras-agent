@@ -1,97 +1,158 @@
 //! Session token and context counters. No account lookups.
-use serde_json::{json,Value};
 use crate::persistence::sqlite::conversation::_store::sessions::get_session;
 use rusqlite::Connection;
+use serde_json::{json, Value};
 
-pub const TURN_BASE_ATTR:&str="_viewer_turn_output_base";
-fn n(v:&Value,key:&str)->i64 {v[key].as_i64().unwrap_or_default()}
-fn finite(v:f64)->Option<f64>{
-    (v>0. && v<1e6).then(||(v*100.).round_ties_even()/100.)
+pub const TURN_BASE_ATTR: &str = "_viewer_turn_output_base";
+fn n(v: &Value, key: &str) -> i64 {
+    v[key].as_i64().unwrap_or_default()
 }
-pub fn stored_stats(row:&Value)->Value{
-    let mut out=json!({"model":row["model"].as_str().unwrap_or(""),"api_calls":n(row,"api_call_count")});
-    for k in ["input_tokens","output_tokens","cache_read_tokens","cache_write_tokens","reasoning_tokens"]{
-        out[k]=json!(n(row,k));
+fn finite(v: f64) -> Option<f64> {
+    (v > 0. && v < 1e6).then(|| (v * 100.).round_ties_even() / 100.)
+}
+pub fn stored_stats(row: &Value) -> Value {
+    let mut out =
+        json!({"model":row["model"].as_str().unwrap_or(""),"api_calls":n(row,"api_call_count")});
+    for k in [
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "reasoning_tokens",
+    ] {
+        out[k] = json!(n(row, k));
     }
-    let input=n(row,"input_tokens");
-    out["prompt_tokens"]=json!(input.saturating_add(n(row,"cache_read_tokens")).saturating_add(n(row,"cache_write_tokens")));
-    out["completion_tokens"]=json!(n(row,"output_tokens"));
-    out["total_tokens"]=json!(input.saturating_add(n(row,"output_tokens")));
+    let input = n(row, "input_tokens");
+    out["prompt_tokens"] = json!(input
+        .saturating_add(n(row, "cache_read_tokens"))
+        .saturating_add(n(row, "cache_write_tokens")));
+    out["completion_tokens"] = json!(n(row, "output_tokens"));
+    out["total_tokens"] = json!(input.saturating_add(n(row, "output_tokens")));
     out
 }
 
-pub fn usage_stats(agent:&Value,active_subagents:usize,anchored:Option<i64>)->Value{
-    let mut out=json!({});
-    for key in ["input_tokens","output_tokens","cache_read_tokens","cache_write_tokens","prompt_tokens",
-        "completion_tokens","total_tokens","reasoning_tokens","api_calls"]{
-        out[key]=json!(n(agent,&format!("session_{key}")));
+pub fn usage_stats(agent: &Value, active_subagents: usize, anchored: Option<i64>) -> Value {
+    let mut out = json!({});
+    for key in [
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "prompt_tokens",
+        "completion_tokens",
+        "total_tokens",
+        "reasoning_tokens",
+        "api_calls",
+    ] {
+        out[key] = json!(n(agent, &format!("session_{key}")));
     }
-    let compressor=&agent["context_compressor"];
-    let last=compressor["display_prompt_tokens"].as_i64().unwrap_or_else(||n(compressor,"last_prompt_tokens"));
-    let max=n(compressor,"context_length").max(0);
-    let tokens=anchored.filter(|v|*v>0).unwrap_or(last);
-    out["last_prompt_tokens"]=json!(last);
-    out["context_tokens"]=json!(if max>0 {tokens.min(max)}else{tokens});
-    out["context_length"]=json!((max>0).then_some(max));
-    out["config_context_length"]=compressor["_config_context_length"].clone();
-    out["context_source"]=compressor["context_source"].clone();
-    out["compression_count"]=json!(n(compressor,"compression_count"));
-    let mut latency=None;
-    let mut tps=None;
-    if let (Some(l),Some(o))=(agent["_api_latency_history"].as_array(),agent["_api_output_history"].as_array()){
-        let count=l.len().min(o.len());
-        let sum=|a:&Vec<Value>|a.iter().rev().take(count).map(Value::as_f64).sum::<Option<f64>>();
-        if let (Some(total),Some(output))=(sum(l),sum(o)){
-            if count>0 {latency=finite(total/count as f64);}
-            if total>0. {tps=finite(output/total);}
+    let compressor = &agent["context_compressor"];
+    let last = compressor["display_prompt_tokens"]
+        .as_i64()
+        .unwrap_or_else(|| n(compressor, "last_prompt_tokens"));
+    let max = n(compressor, "context_length").max(0);
+    let tokens = anchored.filter(|v| *v > 0).unwrap_or(last);
+    out["last_prompt_tokens"] = json!(last);
+    out["context_tokens"] = json!(if max > 0 { tokens.min(max) } else { tokens });
+    out["context_length"] = json!((max > 0).then_some(max));
+    out["config_context_length"] = compressor["_config_context_length"].clone();
+    out["context_source"] = compressor["context_source"].clone();
+    out["compression_count"] = json!(n(compressor, "compression_count"));
+    let mut latency = None;
+    let mut tps = None;
+    if let (Some(l), Some(o)) = (
+        agent["_api_latency_history"].as_array(),
+        agent["_api_output_history"].as_array(),
+    ) {
+        let count = l.len().min(o.len());
+        let sum = |a: &Vec<Value>| {
+            a.iter()
+                .rev()
+                .take(count)
+                .map(Value::as_f64)
+                .sum::<Option<f64>>()
+        };
+        if let (Some(total), Some(output)) = (sum(l), sum(o)) {
+            if count > 0 {
+                latency = finite(total / count as f64);
+            }
+            if total > 0. {
+                tps = finite(output / total);
+            }
         }
     }
-    out["avg_latency_s"]=json!(latency);
-    out["tokens_per_s"]=json!(tps);
-    out["last_turn_tokens"]=json!(agent[TURN_BASE_ATTR].as_i64().map(|base|n(&out,"output_tokens").saturating_sub(base).max(0)).unwrap_or(0));
-    out["rate_limit"]=agent["rate_limit"].clone();
-    out["active_subagents"]=json!(active_subagents);
-    let model=agent["model"].as_str().unwrap_or("");
-    out["model"]=json!(model);
-    out["provider"]=json!(agent["provider"].as_str().unwrap_or(""));
-    out["fallback_model"]=json!((agent["_fallback_activated"]==true && !model.is_empty()).then_some(model));
+    out["avg_latency_s"] = json!(latency);
+    out["tokens_per_s"] = json!(tps);
+    out["last_turn_tokens"] = json!(agent[TURN_BASE_ATTR]
+        .as_i64()
+        .map(|base| n(&out, "output_tokens").saturating_sub(base).max(0))
+        .unwrap_or(0));
+    out["rate_limit"] = agent["rate_limit"].clone();
+    out["active_subagents"] = json!(active_subagents);
+    let model = agent["model"].as_str().unwrap_or("");
+    out["model"] = json!(model);
+    out["provider"] = json!(agent["provider"].as_str().unwrap_or(""));
+    out["fallback_model"] =
+        json!((agent["_fallback_activated"] == true && !model.is_empty()).then_some(model));
     out
 }
 
-pub fn tui_usage(stats:&Value)->Value{
-    let count=|key:&str|n(stats,key);
-    let fallback=|a:&str,b:&str|if count(a)!=0{count(a)}else{count(b)};
-    let mut usage=json!({"model":stats["model"].as_str().unwrap_or(""),"input":fallback("input_tokens","prompt_tokens"),
+pub fn tui_usage(stats: &Value) -> Value {
+    let count = |key: &str| n(stats, key);
+    let fallback = |a: &str, b: &str| if count(a) != 0 { count(a) } else { count(b) };
+    let mut usage = json!({"model":stats["model"].as_str().unwrap_or(""),"input":fallback("input_tokens","prompt_tokens"),
         "output":fallback("output_tokens","completion_tokens"),"reasoning":count("reasoning_tokens"),
         "prompt":count("prompt_tokens"),"completion":count("completion_tokens"),"total":count("total_tokens"),"calls":count("api_calls")});
-    let percent=|v:i64,max:i64|((v as f64/max as f64*100.).round_ties_even() as i64).clamp(0,100);
-    let (used,max)=(count("last_prompt_tokens"),count("context_length"));
-    if used>0 && max>0{
-        let source=stats["context_source"].as_str().unwrap_or("provider_usage");
-        usage["context_used"]=json!(used.min(max));
-        usage["context_max"]=json!(max);
-        usage["context_percent"]=json!(percent(used,max));
-        usage["context_source"]=json!(source);
-        usage["context_estimated"]=json!(source!="provider_usage");
+    let percent =
+        |v: i64, max: i64| ((v as f64 / max as f64 * 100.).round_ties_even() as i64).clamp(0, 100);
+    let (used, max) = (count("last_prompt_tokens"), count("context_length"));
+    if used > 0 && max > 0 {
+        let source = stats["context_source"].as_str().unwrap_or("provider_usage");
+        usage["context_used"] = json!(used.min(max));
+        usage["context_max"] = json!(max);
+        usage["context_percent"] = json!(percent(used, max));
+        usage["context_source"] = json!(source);
+        usage["context_estimated"] = json!(source != "provider_usage");
     }
-    if !stats["context_source"].is_null(){usage["compressions"]=json!(count("compression_count"));}
-    if count("prompt_tokens")>0 && count("cache_read_tokens")>0{
-        usage["cache_hit_pct"]=json!(percent(count("cache_read_tokens"),count("prompt_tokens")));
+    if !stats["context_source"].is_null() {
+        usage["compressions"] = json!(count("compression_count"));
     }
-    for (k,src) in [("avg_latency_s","avg_latency_s"),("avg_tps","tokens_per_s")]{
-        if let Some(value)=stats[src].as_f64(){usage[k]=json!((value*10.).round_ties_even()/10.);}
+    if count("prompt_tokens") > 0 && count("cache_read_tokens") > 0 {
+        usage["cache_hit_pct"] = json!(percent(count("cache_read_tokens"), count("prompt_tokens")));
     }
-    for (k,src) in [("active_subagents","active_subagents"),("cache_warm_until","prompt_cache_warm_until"),("cache_miss","prompt_cache_miss")] {
-        if !stats[src].is_null(){usage[k]=stats[src].clone();}
+    for (k, src) in [
+        ("avg_latency_s", "avg_latency_s"),
+        ("avg_tps", "tokens_per_s"),
+    ] {
+        if let Some(value) = stats[src].as_f64() {
+            usage[k] = json!((value * 10.).round_ties_even() / 10.);
+        }
+    }
+    for (k, src) in [
+        ("active_subagents", "active_subagents"),
+        ("cache_warm_until", "prompt_cache_warm_until"),
+        ("cache_miss", "prompt_cache_miss"),
+    ] {
+        if !stats[src].is_null() {
+            usage[k] = stats[src].clone();
+        }
     }
     usage
 }
-pub fn usage_frame(stats:&Value)->Value{
-    let mut out=stats.clone();
-    if out.is_object(){out["usage"]=tui_usage(stats);}
+pub fn usage_frame(stats: &Value) -> Value {
+    let mut out = stats.clone();
+    if out.is_object() {
+        out["usage"] = tui_usage(stats);
+    }
     out
 }
-pub fn snapshot_usage(db:&Connection,sid:&str,live:Option<&Value>)->rusqlite::Result<Option<Value>>{
-    if let Some(stats)=live{return Ok(Some(usage_frame(stats)));}
-    Ok(get_session(db,sid)?.map(|r|usage_frame(&stored_stats(&r))))
+pub fn snapshot_usage(
+    db: &Connection,
+    sid: &str,
+    live: Option<&Value>,
+) -> rusqlite::Result<Option<Value>> {
+    if let Some(stats) = live {
+        return Ok(Some(usage_frame(stats)));
+    }
+    Ok(get_session(db, sid)?.map(|r| usage_frame(&stored_stats(&r))))
 }

@@ -371,6 +371,26 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod config;
+pub mod config_env;
+pub mod config_loader;
+pub mod hooks;
+pub mod plugin_cards;
+pub mod plugin_command_choice;
+pub mod plugin_messages;
+pub mod profile_routing;
+pub mod profile_scope_prefetch;
+pub mod readiness;
+pub mod slash_commands;
+pub mod slash_commands_branch_thread;
+pub mod slash_commands_goals;
+pub mod slash_commands_model;
+pub mod slash_commands_session;
+pub mod slash_commands_status;
+pub mod status;
+pub mod status_phrases;
+pub mod status_pid_records;
+pub mod status_served;
     pub mod active_lease_io;
     pub mod authz_mixin;
     pub mod bridged_env;

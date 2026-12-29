@@ -119,6 +119,12 @@ fn run_original(args: &[String]) -> Result<(), String> {
             )?;
             println!("{}", json!({"id":id,"pinned":pinned}));
         }
+        [cmd, ..] if cmd == "config" => {
+            let home = amateras_agent::amateras_constants::get_amateras_home()?;
+            let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+            let result = amateras_agent::hermes_cli::config::config_command(&home, &words)?;
+            println!("{result}");
+        }
         [cmd, id] if cmd == "unarchive" => {
             amateras_agent::session_retention::unarchive_session(&state_db(false)?, id)?;
             println!("{}", json!({"restored":id}));
@@ -156,6 +162,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras approvals <test|suggest> [options]");
             println!("amateras project <action> [options]");
             println!("amateras kanban [--board SLUG] <action>");
+            println!("amateras config [show|get|set|unset|check|path|env-path]");
             println!("amateras archive DAYS [--apply]");
             println!("amateras unarchive ID");
             println!("amateras pin ID\namateras unpin ID");

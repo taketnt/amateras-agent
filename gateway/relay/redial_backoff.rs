@@ -25,7 +25,7 @@ impl RedialBackoff {
         Self {
             first,
             maximum: maximum.max(first),
-            stable: stable.max(0.0),
+            stable,
             up: None,
             attempt: 0,
         }
@@ -60,5 +60,38 @@ impl RedialBackoff {
         if code == Some(CLOSE_TRY_AGAIN_LATER) {
             self.attempt = self.attempt.saturating_add(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn full_jitter_and_cap(){
+        let mut b=RedialBackoff::default();
+        assert_eq!(b.next_delay(0.0),Some(0.0));
+        assert_eq!(b.next_delay(0.5),Some(5.0));
+        assert_eq!(b.next_delay(1.0),Some(20.0));
+        for _ in 0..40 {b.next_delay(0.5).unwrap();}
+        assert_eq!(b.window(),60.0);
+        assert_eq!(RedialBackoff::new(-5.0,-1.0,0.0).window(),0.0);
+    }
+    #[test]
+    fn stable_reset_before_retry_penalty_and_stale_close(){
+        let mut b=RedialBackoff::default();
+        b.next_delay(1.0).unwrap();
+        b.connection_up(1,1.0);
+        b.connection_up(2,9.0);
+        b.connection_down(1,Some(1013),61.0);
+        assert_eq!(b.attempt,1);
+        b.connection_down(2,Some(1013),68.9);
+        assert_eq!(b.attempt,2);
+        b.connection_up(3,100.0);
+        b.connection_up(3,155.0);
+        b.connection_down(3,Some(1013),160.0);
+        assert_eq!(b.attempt,1);
+        b.connection_up(4,161.0);
+        b.connection_down(4,None,221.0);
+        assert_eq!(b.window(),5.0);
     }
 }

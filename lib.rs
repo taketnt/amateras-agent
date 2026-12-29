@@ -1273,15 +1273,15 @@ pub mod hermes_cli {
     }
     pub mod commands;
     pub mod commands_platforms;
-pub mod session_filters;
-pub mod session_listing;
-pub mod session_recovery;
-pub mod session_reset_retirement;
-pub mod session_worktree;
-pub mod sessions_cmd_journal_mode;
-pub mod sessions_discard;
-pub mod sessions_owner;
     pub mod route_identity;
+    pub mod session_filters;
+    pub mod session_listing;
+    pub mod session_recovery;
+    pub mod session_reset_retirement;
+    pub mod session_worktree;
+    pub mod sessions_cmd_journal_mode;
+    pub mod sessions_discard;
+    pub mod sessions_owner;
     pub mod slack_cli;
 }
 

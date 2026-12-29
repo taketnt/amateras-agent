@@ -1,12 +1,21 @@
 //! Consume /setup-files locally. Never forward a callback code to the model.
-use super::oauth::{OAuthClient,OAuthStore};
+use super::oauth::{OAuthClient, OAuthStore};
 
-pub fn handle_setup_files_command(store:&mut OAuthStore,client:&mut dyn OAuthClient,email:&str,
-    direct:bool,raw_text:&str)->Option<String>{
-    let mut words=raw_text.trim().splitn(2,char::is_whitespace);
-    if words.next()!=Some("/setup-files"){return None;}
-    if !direct||email.trim().is_empty(){return Some("Use /setup-files in a verified direct message.".into());}
-    let arg=words.next().unwrap_or_default().trim();
+pub fn handle_setup_files_command(
+    store: &mut OAuthStore,
+    client: &mut dyn OAuthClient,
+    email: &str,
+    direct: bool,
+    raw_text: &str,
+) -> Option<String> {
+    let mut words = raw_text.trim().splitn(2, char::is_whitespace);
+    if words.next() != Some("/setup-files") {
+        return None;
+    }
+    if !direct || email.trim().is_empty() {
+        return Some("Use /setup-files in a verified direct message.".into());
+    }
+    let arg = words.next().unwrap_or_default().trim();
     Some(match arg{
         "revoke"=>match store.revoke(email,client){
             Ok(())=>"File authorization revoked.".into(),

@@ -222,7 +222,7 @@ fn dispatch(boards: &Boards<'_>, args: &Value, now: i64) -> Output {
     let path = boards.kanban_db_path(&board).map_err(err)?;
     if scoped {
         if let Some(pin) = env::var_os("AMATERAS_KANBAN_DB").filter(|s| !s.is_empty()) {
-            if PathBuf::from(pin) != path {
+            if std::path::Path::new(&pin) != path.as_path() {
                 return Err(err("board does not match the worker database"));
             }
         }
@@ -359,7 +359,9 @@ fn create_duration(value: Option<&str>) -> Result<Option<i64>, (i32, String)> {
     Ok(Some(seconds as i64))
 }
 
-fn create_workspace(raw: Option<&str>) -> Result<(Option<&str>, Option<String>), (i32, String)> {
+type WorkspaceSelection<'a> = (Option<&'a str>, Option<String>);
+
+fn create_workspace(raw: Option<&str>) -> Result<WorkspaceSelection<'_>, (i32, String)> {
     let Some(value) = raw.filter(|s| !s.is_empty()) else { return Ok((None, None)) };
     let workspace = value.trim();
     if matches!(workspace, "scratch" | "worktree") {

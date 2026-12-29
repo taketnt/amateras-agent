@@ -129,7 +129,6 @@ pub mod tui_gateway {
     pub mod hosted_room_lease_keeper;
     pub mod resume;
     pub mod side_attachments;
-    pub mod slash_fuzzy;
     pub mod stream_segments;
     pub mod user_messages;
 }

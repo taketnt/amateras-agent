@@ -1,28 +1,8 @@
 use amateras_agent::tui_gateway::{
     git_probe::{probe_env, GitProbe},
     hosted_room_lease_keeper::LeaseKeeper,
-    slash_fuzzy::{fuzzy_rank_slash_items, normalize_slash_search_query},
 };
-use serde_json::json;
 use std::{process::Command, time::Duration};
-
-#[test]
-fn slash_items_rank_by_name_then_description() {
-    let items = [json!({"text":"/summary-export ","meta":""})];
-    let catalog = [
-        json!({"text":"/compress","meta":"Write a summary of the chat"}),
-        json!({"text":"/summary","meta":""}),
-        json!({"text":"/model","meta":"Pick a model"}),
-        json!({"text":"/summary-export ","meta":""}),
-    ];
-    let query = normalize_slash_search_query(" /Summary ");
-    let ranked: Vec<_> = fuzzy_rank_slash_items(&items, &catalog, &query)
-        .into_iter()
-        .map(|(score, item)| (score, item["text"].as_str().unwrap().to_owned()))
-        .collect();
-    let expected = [(0, "/summary-export "), (0, "/summary"), (3, "/compress")];
-    assert_eq!(ranked, expected.map(|(s, t)| (s, t.to_owned())));
-}
 
 #[test]
 fn a_lost_lease_fences_the_turn() {

@@ -23,7 +23,14 @@ pub mod hermes_cli {
     pub mod partial_compress;
 }
 pub mod agent {
+    pub mod session_activity;
+    pub mod context_compressor;
     pub mod compaction {
+        pub mod summary;
+        pub mod skills;
+        pub mod session;
+        pub mod conversation_compression_recovery;
+        pub mod conversation_compression_codex;
         pub mod _engine_bindings;
         pub mod _in_place;
         pub mod _scaffolding;

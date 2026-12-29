@@ -1018,6 +1018,18 @@ pub mod tools {
     pub mod mcp_tool_agent;
     pub mod todo_tool;
 }
+pub mod tui_gateway {
+    pub mod _env;
+    pub mod checkpoints;
+    pub mod display_bounds;
+    pub mod event_replay_deltas;
+    pub mod git_probe;
+    pub mod hosted_room_lease_keeper;
+    pub mod resume;
+    pub mod side_attachments;
+    pub mod stream_segments;
+    pub mod user_messages;
+}
 pub mod native {
     pub mod stdio;
 }

@@ -100,21 +100,21 @@ pub mod plugins {
             pub mod summary_writer;
         }
         pub mod slack {
-            pub mod dashboard_card;
-            pub mod block_kit;
-            pub mod adapter_vault_code;
-            pub mod adapter_socket_lifecycle;
-            pub mod adapter_reactions_context;
-            pub mod adapter_hint;
             pub mod __init__;
             pub mod adapter;
             pub mod adapter_authorship;
             pub mod adapter_config_readers;
             pub mod adapter_forwarded;
+            pub mod adapter_hint;
             pub mod adapter_image_batch;
+            pub mod adapter_reactions_context;
             pub mod adapter_slash_lane;
             pub mod adapter_slash_payload;
             pub mod adapter_slash_reply;
+            pub mod adapter_socket_lifecycle;
+            pub mod adapter_vault_code;
+            pub mod block_kit;
+            pub mod dashboard_card;
             pub mod file_urls;
             pub mod gateway_env;
             pub mod send_targets;
@@ -122,9 +122,11 @@ pub mod plugins {
     }
 }
 pub mod hermes_cli {
-    pub mod subcommands {pub mod slack;}
-    pub mod slack_cli;
-    pub mod commands_platforms;
+    pub mod subcommands {
+        pub mod slack;
+    }
     pub mod commands;
+    pub mod commands_platforms;
     pub mod route_identity;
+    pub mod slack_cli;
 }

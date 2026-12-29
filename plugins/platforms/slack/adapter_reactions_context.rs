@@ -7,19 +7,34 @@ pub fn slack_reactions_marker(message: &Value) -> String {
     let mut parts = Vec::new();
     let mut extra = 0;
     for reaction in message["reactions"].as_array().into_iter().flatten() {
-        let Some(name) = reaction["name"].as_str() else { continue };
-        let safe: String = name.chars().filter(|c| c.is_alphanumeric() || "_+'-:".contains(*c)).collect();
+        let Some(name) = reaction["name"].as_str() else {
+            continue;
+        };
+        let safe: String = name
+            .chars()
+            .filter(|c| c.is_alphanumeric() || "_+'-:".contains(*c))
+            .collect();
         let safe = safe.trim_matches(':');
-        if safe.is_empty() { continue; }
+        if safe.is_empty() {
+            continue;
+        }
         if parts.len() >= REACTION_MARKER_MAX {
             extra += 1;
             continue;
         }
         let count = reaction["count"].as_u64().unwrap_or_default();
-        parts.push(if count > 1 { format!(":{safe}:×{count}") } else { format!(":{safe}:") });
+        parts.push(if count > 1 {
+            format!(":{safe}:×{count}")
+        } else {
+            format!(":{safe}:")
+        });
     }
-    if parts.is_empty() { return String::new(); }
-    if extra > 0 { parts.push(format!("+{extra} more")); }
+    if parts.is_empty() {
+        return String::new();
+    }
+    if extra > 0 {
+        parts.push(format!("+{extra} more"));
+    }
     format!("[reactions: {}]", parts.join(" "))
 }
 

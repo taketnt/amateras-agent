@@ -4,19 +4,51 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
 const RESERVED: &[&str] = &[
-    "me", "status", "away", "dnd", "shrug", "remind", "msg", "feed", "who", "collapse",
-    "expand", "leave", "join", "open", "search", "topic", "mute", "pro", "shortcuts",
+    "me",
+    "status",
+    "away",
+    "dnd",
+    "shrug",
+    "remind",
+    "msg",
+    "feed",
+    "who",
+    "collapse",
+    "expand",
+    "leave",
+    "join",
+    "open",
+    "search",
+    "topic",
+    "mute",
+    "pro",
+    "shortcuts",
 ];
 
 const SUBCOMMAND_ONLY: &[&str] = &[
-    "billing", "moa", "debug", "init", "version", "diff", "update", "refine", "review",
-    "pause", "whoami", "platforms", "insights", "login", "discard", "autoprune",
+    "billing",
+    "moa",
+    "debug",
+    "init",
+    "version",
+    "diff",
+    "update",
+    "refine",
+    "review",
+    "pause",
+    "whoami",
+    "platforms",
+    "insights",
+    "login",
+    "discard",
+    "autoprune",
 ];
 
 pub const SLACK_REQUEST_URL: &str = "https://amateras-agent.local/slack/commands";
 
 pub fn sanitize_slack_name(raw: &str) -> String {
-    raw.to_lowercase().chars()
+    raw.to_lowercase()
+        .chars()
         .filter(|c| c.is_ascii_alphanumeric() || matches!(*c, '-' | '_'))
         .collect::<String>()
         .trim_matches(['-', '_'])
@@ -38,20 +70,34 @@ pub fn slack_native_slashes(
     )];
     let mut add = |name: &str, description: &str, hint: &str| {
         let name = sanitize_slack_name(name);
-        if out.len() >= 50 || name.is_empty() || RESERVED.contains(&name.as_str())
-            || SUBCOMMAND_ONLY.contains(&name.as_str()) || !seen.insert(name.clone())
+        if out.len() >= 50
+            || name.is_empty()
+            || RESERVED.contains(&name.as_str())
+            || SUBCOMMAND_ONLY.contains(&name.as_str())
+            || !seen.insert(name.clone())
         {
             return;
         }
-        out.push((name, description.chars().take(140).collect(), hint.chars().take(100).collect()));
+        out.push((
+            name,
+            description.chars().take(140).collect(),
+            hint.chars().take(100).collect(),
+        ));
     };
-    let available = registry.iter().filter(|cmd| cmd.gateway_config_gate.is_none_or(|key| enabled_gates.contains(&key)));
+    let available = registry.iter().filter(|cmd| {
+        cmd.gateway_config_gate
+            .is_none_or(|key| enabled_gates.contains(&key))
+    });
     for cmd in available.clone() {
         add(cmd.name, cmd.description, cmd.args_hint);
     }
     for cmd in available {
         for alias in cmd.aliases {
-            add(alias, &format!("Alias for /{}: {}", cmd.name, cmd.description), cmd.args_hint);
+            add(
+                alias,
+                &format!("Alias for /{}: {}", cmd.name, cmd.description),
+                cmd.args_hint,
+            );
         }
     }
     for plugin in plugins {
@@ -82,7 +128,8 @@ pub fn slack_app_manifest(
                 entry["usage_hint"] = json!(usage);
             }
             entry
-        }).collect();
+        })
+        .collect();
     json!({"features":{"slash_commands":slashes}})
 }
 
@@ -94,15 +141,24 @@ pub fn slack_subcommand_map(
 ) -> HashMap<String, String> {
     let mut mapping = HashMap::new();
     for cmd in registry {
-        if cmd.gateway_config_gate.is_some_and(|key| !enabled_gates.contains(&key)) {
+        if cmd
+            .gateway_config_gate
+            .is_some_and(|key| !enabled_gates.contains(&key))
+        {
             continue;
         }
         for name in std::iter::once(cmd.name).chain(cmd.aliases.iter().copied()) {
             mapping.insert(name.to_owned(), format!("/{name}"));
         }
     }
-    for name in plugins.iter().map(|p| p.name).chain(retired.iter().copied()) {
-        mapping.entry(name.to_owned()).or_insert_with(|| format!("/{name}"));
+    for name in plugins
+        .iter()
+        .map(|p| p.name)
+        .chain(retired.iter().copied())
+    {
+        mapping
+            .entry(name.to_owned())
+            .or_insert_with(|| format!("/{name}"));
     }
     mapping
 }

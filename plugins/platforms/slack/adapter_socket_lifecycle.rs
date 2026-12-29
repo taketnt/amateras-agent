@@ -1,5 +1,8 @@
 //! Inbound drain only. Outbound Web API clients remain owned by the gateway.
-use std::sync::{atomic::{AtomicBool, Ordering}, Mutex};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex,
+};
 
 pub trait Watchdog: Send {
     fn is_finished(&self) -> bool;
@@ -15,20 +18,32 @@ pub struct SlackSocketLifecycle<T> {
 
 impl<T> SlackSocketLifecycle<T> {
     pub fn new(socket: T, watchdog: Option<Box<dyn Watchdog>>) -> Self {
-        Self { running: AtomicBool::new(true), watchdog: Mutex::new(watchdog), socket: Mutex::new(socket) }
+        Self {
+            running: AtomicBool::new(true),
+            watchdog: Mutex::new(watchdog),
+            socket: Mutex::new(socket),
+        }
     }
 
-    pub fn is_running(&self) -> bool { self.running.load(Ordering::Acquire) }
+    pub fn is_running(&self) -> bool {
+        self.running.load(Ordering::Acquire)
+    }
 
     /// All reconnect paths, including completion callbacks, must use this gate.
     pub fn reconnect<R>(&self, restart: impl FnOnce(&mut T) -> R) -> Option<R> {
-        if !self.is_running() { return None; }
+        if !self.is_running() {
+            return None;
+        }
         let mut socket = self.socket.lock().ok()?;
         self.is_running().then(|| restart(&mut socket))
     }
 
     pub fn cancel_socket_watchdog(&self) {
-        let task = self.watchdog.lock().unwrap_or_else(|p| p.into_inner()).take();
+        let task = self
+            .watchdog
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .take();
         if let Some(task) = task.filter(|t| !t.is_finished()) {
             task.cancel_and_wait();
         }

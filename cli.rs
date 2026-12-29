@@ -30,7 +30,9 @@ use run_original as run;
 
 fn run_original(args: &[String]) -> Result<(), String> {
     match args {
-        [cmd, rest @ ..] if cmd=="slack"=>amateras_agent::hermes_cli::subcommands::slack::run(rest)?,
+        [cmd, rest @ ..] if cmd == "slack" => {
+            amateras_agent::hermes_cli::subcommands::slack::run(rest)?
+        }
         [cmd, port] if cmd == "gateway" => amateras_agent::gateway::platforms::api_server::serve(
             port.parse().map_err(|_| "invalid port")?,
         )?,

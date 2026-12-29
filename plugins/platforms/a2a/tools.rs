@@ -253,18 +253,32 @@ impl<T: Transport + Sync> Client<T> {
     }
 }
 
-pub fn a2a_history(journal:&super::protocol::Journal,scope:&super::protocol::Scope,context:&str,limit:usize)->Result<String,String>{
- let messages=journal.load_conversation(scope,context,limit.clamp(1,200))?;
- if messages.is_empty(){return Ok(format!("No persisted conversation for context '{context}'."));}
- let mut out=format!("Conversation {context} (last {} messages):",messages.len());
- for row in messages{
- let body=text(&row["text"]).trim();
- let mut clipped=body.chars().take(1000).collect::<String>();
- if body.chars().count()>1000{clipped.push('…');}
- out+=&format!("\n[{}] {clipped}",text(&row["role"]));
- }
- Ok(out)
+pub fn a2a_history(
+    journal: &super::protocol::Journal,
+    scope: &super::protocol::Scope,
+    context: &str,
+    limit: usize,
+) -> Result<String, String> {
+    let messages = journal.load_conversation(scope, context, limit.clamp(1, 200))?;
+    if messages.is_empty() {
+        return Ok(format!(
+            "No persisted conversation for context '{context}'."
+        ));
+    }
+    let mut out = format!("Conversation {context} (last {} messages):", messages.len());
+    for row in messages {
+        let body = text(&row["text"]).trim();
+        let mut clipped = body.chars().take(1000).collect::<String>();
+        if body.chars().count() > 1000 {
+            clipped.push('…');
+        }
+        out += &format!("\n[{}] {clipped}", text(&row["role"]));
+    }
+    Ok(out)
 }
-pub fn a2a_list(journal:&super::protocol::Journal,scope:&super::protocol::Scope)->Result<Vec<String>,String>{
- journal.list_conversations(scope)
+pub fn a2a_list(
+    journal: &super::protocol::Journal,
+    scope: &super::protocol::Scope,
+) -> Result<Vec<String>, String> {
+    journal.list_conversations(scope)
 }

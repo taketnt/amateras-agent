@@ -45,7 +45,7 @@ impl<H: Host> Adapter<H> {
             tenant,
             max_turns: 5,
             rate_limit: 60,
-            journal:None,
+            journal: None,
             tasks: Mutex::default(),
         }
     }
@@ -168,24 +168,37 @@ impl<H: Host> Adapter<H> {
                 let (state, reply) = if let Some(reason) = reason {
                     (REJECTED, reason.to_owned())
                 } else {
-                    let logged=self.journal.as_ref().is_none_or(|log|log.persist_message(&scope,&task.context,"user",&self.host.redact(&input),&task.id,text(&msg["messageId"])).is_ok());
-                    if !logged{(REJECTED,"Conversation unavailable".to_string())}else{
-                    match self.host.dispatch(&task, &wrap_inbound(&peer, &input)) {
-                        Err(_) => (FAILED, "Agent task failed".into()),
-                        Ok(raw) => {
-                            let clean = self.host.redact(&raw);
-                            let trimmed = clean.trim();
-                            if trimmed.to_ascii_uppercase().starts_with("[INPUT_REQUIRED]") {
-                                (
-                                    INPUT_REQUIRED,
-                                    trimmed["[INPUT_REQUIRED]".len()..].trim().to_owned(),
-                                )
-                            } else {
-                                (COMPLETED, clean)
+                    let logged = self.journal.as_ref().is_none_or(|log| {
+                        log.persist_message(
+                            &scope,
+                            &task.context,
+                            "user",
+                            &self.host.redact(&input),
+                            &task.id,
+                            text(&msg["messageId"]),
+                        )
+                        .is_ok()
+                    });
+                    if !logged {
+                        (REJECTED, "Conversation unavailable".to_string())
+                    } else {
+                        match self.host.dispatch(&task, &wrap_inbound(&peer, &input)) {
+                            Err(_) => (FAILED, "Agent task failed".into()),
+                            Ok(raw) => {
+                                let clean = self.host.redact(&raw);
+                                let trimmed = clean.trim();
+                                if trimmed.to_ascii_uppercase().starts_with("[INPUT_REQUIRED]") {
+                                    (
+                                        INPUT_REQUIRED,
+                                        trimmed["[INPUT_REQUIRED]".len()..].trim().to_owned(),
+                                    )
+                                } else {
+                                    (COMPLETED, clean)
+                                }
                             }
                         }
                     }
-                }};
+                };
                 let Ok(mut tasks) = self.tasks.lock() else {
                     return unavailable();
                 };
@@ -196,9 +209,16 @@ impl<H: Host> Adapter<H> {
                     return unavailable();
                 };
                 drop(tasks);
-                if let Some(journal)=&self.journal{
-                    if matches!(done.state,COMPLETED|INPUT_REQUIRED){
-                        let _=journal.persist_message(&scope,&done.context,"agent",&done.reply,&done.id,"");
+                if let Some(journal) = &self.journal {
+                    if matches!(done.state, COMPLETED | INPUT_REQUIRED) {
+                        let _ = journal.persist_message(
+                            &scope,
+                            &done.context,
+                            "agent",
+                            &done.reply,
+                            &done.id,
+                            "",
+                        );
                     }
                 }
                 match method {

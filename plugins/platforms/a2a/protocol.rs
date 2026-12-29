@@ -324,81 +324,149 @@ impl TaskStore {
     }
 }
 
-use std::{fs::{self,OpenOptions},io::{BufRead,BufReader,Write},path::PathBuf,sync::Mutex,time::{SystemTime,UNIX_EPOCH}};
+use std::{
+    fs::{self, OpenOptions},
+    io::{BufRead, BufReader, Write},
+    path::PathBuf,
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 /// A single gateway process owns one profile. Every context starts with a
 /// durable owner record. Unstamped or damaged logs cannot be adopted.
-pub struct Journal{dir:PathBuf,gate:Mutex<()>}
-impl Journal{
- pub fn open()->Result<Self,String>{
- let dir=crate::amateras_constants::get_amateras_home()?.join("a2a_conversations");
- let mut create=fs::DirBuilder::new();
- create.recursive(true);
- #[cfg(unix)]{use std::os::unix::fs::DirBuilderExt;create.mode(0o700);}
- create.create(&dir).map_err(|e|e.to_string())?;
- if !dir.symlink_metadata().is_ok_and(|m|m.is_dir()){return Err("invalid conversation directory".into());}
- Ok(Self{dir,gate:Mutex::new(())})
- }
- fn path(&self,ctx:&str)->Result<PathBuf,String>{
- if !safe_context_id(ctx)||ctx.len()>240{return Err("invalid context ID".into());}
- Ok(self.dir.join(format!("{ctx}.jsonl")))
- }
- fn read_owned(&self,scope:&Scope,ctx:&str)->Result<BufReader<fs::File>,String>{
- let path=self.path(ctx)?;
- if !path.symlink_metadata().is_ok_and(|m|m.is_file()){return Err("expected a regular conversation file".into());}
- let mut reader=BufReader::new(fs::File::open(&path).map_err(|e|e.to_string())?);
- let mut first=String::new();
- reader.read_line(&mut first).map_err(|e|e.to_string())?;
- let claim:Value=serde_json::from_str(first.trim_start_matches('\u{feff}')).map_err(|_|"invalid owner stamp")?;
- if claim["owner"]!=scope.owner||claim["context_id"]!=ctx||claim["agent"]!=scope.agent||claim["tenant"]!=scope.tenant{
- return Err("context belongs to another owner".into());
- }
- Ok(reader)
- }
- pub fn persist_message(&self,scope:&Scope,ctx:&str,role:&str,body:&str,task:&str,input_id:&str)->Result<(),String>{
- let _guard=self.gate.lock().map_err(|_|"journal unavailable")?;
- let path=self.path(ctx)?;
- let ts=SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e|e.to_string())?.as_secs_f64();
- let mut opts=OpenOptions::new();opts.create_new(true).append(true);
- #[cfg(unix)]{use std::os::unix::fs::OpenOptionsExt;opts.mode(0o600);}
- let mut file=match opts.open(&path){
- Ok(mut f)=>{
- let record=json!({"owner":scope.owner,"agent":scope.agent,"tenant":scope.tenant,"context_id":ctx,"ts":ts});
- writeln!(f,"{record}").and_then(|_|f.sync_data()).map_err(|e|e.to_string())?;f
- }
- Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>{
- self.read_owned(scope,ctx)?;
- OpenOptions::new().append(true).open(path).map_err(|e|e.to_string())?
- }
- Err(e)=>return Err(e.to_string()),
- };
- let mut record=json!({"role":role,"text":body,"task_id":task,"ts":ts});
- if !input_id.is_empty(){record["input_id"]=input_id.into();}
- let line=format!("{record}\n");file.write_all(line.as_bytes()).and_then(|_|file.flush()).map_err(|e|e.to_string())
- }
- pub fn load_conversation(&self,scope:&Scope,ctx:&str,limit:usize)->Result<Vec<Value>,String>{
- let _guard=self.gate.lock().map_err(|_|"journal unavailable")?;
- let mut rows=VecDeque::new();
- for line in self.read_owned(scope,ctx)?.lines(){
- let line=line.map_err(|e|e.to_string())?;
- if let Ok(v)=serde_json::from_str::<Value>(&line){
- if v["role"].is_string(){
- if limit!=0&&rows.len()==limit{rows.pop_front();}
- rows.push_back(v);
- }
- }
- }
- Ok(rows.into())
- }
- pub fn list_conversations(&self,scope:&Scope)->Result<Vec<String>,String>{
- let _guard=self.gate.lock().map_err(|_|"journal unavailable")?;
- let mut list=Vec::new();
- for file in fs::read_dir(&self.dir).map_err(|e|e.to_string())?{
- let file=file.map_err(|e|e.to_string())?;
- if let Some(ctx)=file.file_name().to_str().and_then(|n|n.strip_suffix(".jsonl")){
- if self.read_owned(scope,ctx).is_ok(){list.push(ctx.to_owned());}
- }
- }
- list.sort();Ok(list)
- }
+pub struct Journal {
+    dir: PathBuf,
+    gate: Mutex<()>,
+}
+impl Journal {
+    pub fn open() -> Result<Self, String> {
+        let dir = crate::amateras_constants::get_amateras_home()?.join("a2a_conversations");
+        let mut create = fs::DirBuilder::new();
+        create.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            create.mode(0o700);
+        }
+        create.create(&dir).map_err(|e| e.to_string())?;
+        if !dir.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+            return Err("invalid conversation directory".into());
+        }
+        Ok(Self {
+            dir,
+            gate: Mutex::new(()),
+        })
+    }
+    fn path(&self, ctx: &str) -> Result<PathBuf, String> {
+        if !safe_context_id(ctx) || ctx.len() > 240 {
+            return Err("invalid context ID".into());
+        }
+        Ok(self.dir.join(format!("{ctx}.jsonl")))
+    }
+    fn read_owned(&self, scope: &Scope, ctx: &str) -> Result<BufReader<fs::File>, String> {
+        let path = self.path(ctx)?;
+        if !path.symlink_metadata().is_ok_and(|m| m.is_file()) {
+            return Err("expected a regular conversation file".into());
+        }
+        let mut reader = BufReader::new(fs::File::open(&path).map_err(|e| e.to_string())?);
+        let mut first = String::new();
+        reader.read_line(&mut first).map_err(|e| e.to_string())?;
+        let claim: Value = serde_json::from_str(first.trim_start_matches('\u{feff}'))
+            .map_err(|_| "invalid owner stamp")?;
+        if claim["owner"] != scope.owner
+            || claim["context_id"] != ctx
+            || claim["agent"] != scope.agent
+            || claim["tenant"] != scope.tenant
+        {
+            return Err("context belongs to another owner".into());
+        }
+        Ok(reader)
+    }
+    pub fn persist_message(
+        &self,
+        scope: &Scope,
+        ctx: &str,
+        role: &str,
+        body: &str,
+        task: &str,
+        input_id: &str,
+    ) -> Result<(), String> {
+        let _guard = self.gate.lock().map_err(|_| "journal unavailable")?;
+        let path = self.path(ctx)?;
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_secs_f64();
+        let mut opts = OpenOptions::new();
+        opts.create_new(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut file = match opts.open(&path) {
+            Ok(mut f) => {
+                let record = json!({"owner":scope.owner,"agent":scope.agent,"tenant":scope.tenant,"context_id":ctx,"ts":ts});
+                writeln!(f, "{record}")
+                    .and_then(|_| f.sync_data())
+                    .map_err(|e| e.to_string())?;
+                f
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                self.read_owned(scope, ctx)?;
+                OpenOptions::new()
+                    .append(true)
+                    .open(path)
+                    .map_err(|e| e.to_string())?
+            }
+            Err(e) => return Err(e.to_string()),
+        };
+        let mut record = json!({"role":role,"text":body,"task_id":task,"ts":ts});
+        if !input_id.is_empty() {
+            record["input_id"] = input_id.into();
+        }
+        let line = format!("{record}\n");
+        file.write_all(line.as_bytes())
+            .and_then(|_| file.flush())
+            .map_err(|e| e.to_string())
+    }
+    pub fn load_conversation(
+        &self,
+        scope: &Scope,
+        ctx: &str,
+        limit: usize,
+    ) -> Result<Vec<Value>, String> {
+        let _guard = self.gate.lock().map_err(|_| "journal unavailable")?;
+        let mut rows = VecDeque::new();
+        for line in self.read_owned(scope, ctx)?.lines() {
+            let line = line.map_err(|e| e.to_string())?;
+            if let Ok(v) = serde_json::from_str::<Value>(&line) {
+                if v["role"].is_string() {
+                    if limit != 0 && rows.len() == limit {
+                        rows.pop_front();
+                    }
+                    rows.push_back(v);
+                }
+            }
+        }
+        Ok(rows.into())
+    }
+    pub fn list_conversations(&self, scope: &Scope) -> Result<Vec<String>, String> {
+        let _guard = self.gate.lock().map_err(|_| "journal unavailable")?;
+        let mut list = Vec::new();
+        for file in fs::read_dir(&self.dir).map_err(|e| e.to_string())? {
+            let file = file.map_err(|e| e.to_string())?;
+            if let Some(ctx) = file
+                .file_name()
+                .to_str()
+                .and_then(|n| n.strip_suffix(".jsonl"))
+            {
+                if self.read_owned(scope, ctx).is_ok() {
+                    list.push(ctx.to_owned());
+                }
+            }
+        }
+        list.sort();
+        Ok(list)
+    }
 }

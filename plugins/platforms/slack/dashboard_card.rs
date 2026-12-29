@@ -1,10 +1,15 @@
 use serde_json::{json, Value};
 
-pub const DASHBOARD_ENV_VARS: [&str; 3] = ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "SLACK_ALLOWED_USERS"];
+pub const DASHBOARD_ENV_VARS: [&str; 3] =
+    ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "SLACK_ALLOWED_USERS"];
 
 fn member_id(id: &str) -> bool {
-    id == "*" || (id.len() >= 3 && id.starts_with(['U', 'W'])
-        && id.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()))
+    id == "*"
+        || (id.len() >= 3
+            && id.starts_with(['U', 'W'])
+            && id
+                .bytes()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()))
 }
 
 /// Return a fixed message only. Never echo the value supplied by the dashboard.

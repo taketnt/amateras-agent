@@ -28,7 +28,9 @@ fn value_arg(arg: &str) -> bool {
 
 /// None selects the help text. Each flag accepts both --key=value and --key value.
 pub fn build_slack_parser(args: &[String]) -> Result<Option<ManifestOptions>, String> {
-    let Some((sub, rest)) = args.split_first() else { return Ok(None) };
+    let Some((sub, rest)) = args.split_first() else {
+        return Ok(None);
+    };
     match sub.as_str() {
         "-h" | "--help" => return Ok(None),
         "manifest" => {}
@@ -37,15 +39,20 @@ pub fn build_slack_parser(args: &[String]) -> Result<Option<ManifestOptions>, St
     let mut parsed = ManifestOptions::default();
     let mut args = rest.iter().map(String::as_str).peekable();
     while let Some(arg) = args.next() {
-        let (flag, inline) = arg.split_once('=').map_or((arg, None), |(k,v)| (k,Some(v)));
+        let (flag, inline) = arg
+            .split_once('=')
+            .map_or((arg, None), |(k, v)| (k, Some(v)));
         match flag {
             "--write" => {
                 let value = inline.or_else(|| args.next_if(|s| value_arg(s)));
-                parsed.write = value.map_or(WriteTarget::DefaultFile, |s| WriteTarget::Path(s.into()));
+                parsed.write =
+                    value.map_or(WriteTarget::DefaultFile, |s| WriteTarget::Path(s.into()));
             }
             "--name" | "--description" | "--long-description" | "--long-description-file" => {
-                let value = inline.or_else(|| args.next_if(|s| value_arg(s)))
-                    .ok_or_else(|| format!("{flag} requires a value"))?.to_owned();
+                let value = inline
+                    .or_else(|| args.next_if(|s| value_arg(s)))
+                    .ok_or_else(|| format!("{flag} requires a value"))?
+                    .to_owned();
                 match flag {
                     "--name" => parsed.name = Some(value),
                     "--description" => parsed.description = Some(value),
@@ -53,15 +60,24 @@ pub fn build_slack_parser(args: &[String]) -> Result<Option<ManifestOptions>, St
                     _ => parsed.long_description_file = Some(value),
                 }
                 if parsed.long_description.is_some() && parsed.long_description_file.is_some() {
-                    return Err("--long-description and --long-description-file are mutually exclusive".into());
+                    return Err(
+                        "--long-description and --long-description-file are mutually exclusive"
+                            .into(),
+                    );
                 }
             }
             _ if inline.is_some() => return Err(format!("unexpected argument {arg}")),
             "--help" | "-h" => return Ok(None),
             "--slashes-only" => parsed.slashes_only = true,
             "--agent-view" | "--no-assistant" => {
-                let mode = if flag == "--agent-view" { MessagingExperience::Agent } else { MessagingExperience::None };
-                if parsed.messaging_experience != MessagingExperience::Assistant && parsed.messaging_experience != mode {
+                let mode = if flag == "--agent-view" {
+                    MessagingExperience::Agent
+                } else {
+                    MessagingExperience::None
+                };
+                if parsed.messaging_experience != MessagingExperience::Assistant
+                    && parsed.messaging_experience != mode
+                {
                     return Err("--agent-view and --no-assistant are mutually exclusive".into());
                 }
                 parsed.messaging_experience = mode;
@@ -79,6 +95,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return stdout.write_all(HELP.as_bytes()).map_err(|e| e.to_string());
     };
     let manifest = slack_app_manifest(COMMAND_REGISTRY, &[], &[], SLACK_REQUEST_URL);
-    let slashes = manifest["features"]["slash_commands"].as_array().ok_or("invalid Slack manifest")?;
+    let slashes = manifest["features"]["slash_commands"]
+        .as_array()
+        .ok_or("invalid Slack manifest")?;
     slack_manifest_command(&parsed, slashes, &mut stdout, &mut io::stderr().lock()).map_err(prefix)
 }

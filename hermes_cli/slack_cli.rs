@@ -51,22 +51,45 @@ pub fn build_full_manifest(
         "slash_commands":slashes
     });
     let mut scopes = vec![
-        "app_mentions:read", "channels:history", "channels:read", "chat:write", "commands",
-        "files:read", "files:write", "groups:history", "groups:read", "im:history", "im:read",
-        "im:write", "mpim:history", "mpim:read", "reactions:read", "users:read",
+        "app_mentions:read",
+        "channels:history",
+        "channels:read",
+        "chat:write",
+        "commands",
+        "files:read",
+        "files:write",
+        "groups:history",
+        "groups:read",
+        "im:history",
+        "im:read",
+        "im:write",
+        "mpim:history",
+        "mpim:read",
+        "reactions:read",
+        "users:read",
     ];
     let mut events = vec![
-        "app_mention", "message.channels", "message.groups", "message.im", "message.mpim",
-        "reaction_added", "reaction_removed",
+        "app_mention",
+        "message.channels",
+        "message.groups",
+        "message.im",
+        "message.mpim",
+        "reaction_added",
+        "reaction_removed",
     ];
     match messaging {
         MessagingExperience::Assistant => {
-            features["assistant_view"] = json!({"assistant_description":"Chat with Amateras in threads and DMs."});
+            features["assistant_view"] =
+                json!({"assistant_description":"Chat with Amateras in threads and DMs."});
             scopes.push("assistant:write");
-            events.extend(["assistant_thread_context_changed", "assistant_thread_started"]);
+            events.extend([
+                "assistant_thread_context_changed",
+                "assistant_thread_started",
+            ]);
         }
         MessagingExperience::Agent => {
-            features["agent_view"] = json!({"agent_description":"Chat with Amateras in Slack Messages."});
+            features["agent_view"] =
+                json!({"agent_description":"Chat with Amateras in Slack Messages."});
             scopes.push("assistant:write");
             events.extend(["app_context_changed", "app_home_opened"]);
         }
@@ -74,7 +97,11 @@ pub fn build_full_manifest(
     }
     scopes.sort_unstable();
     events.sort_unstable();
-    let description = if description.is_empty() { DESCRIPTION } else { description };
+    let description = if description.is_empty() {
+        DESCRIPTION
+    } else {
+        description
+    };
     let mut display = json!({
         "name": name.chars().take(35).collect::<String>(),
         "description":description.chars().take(140).collect::<String>(),
@@ -98,17 +125,20 @@ pub fn build_full_manifest(
     })
 }
 
-fn expand_user(raw: &str) -> Result<PathBuf,String> {
+fn expand_user(raw: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(raw);
     if let Ok(rest) = path.strip_prefix("~") {
         let key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-        return env::var_os(key).map(PathBuf::from).filter(|p| p.is_absolute())
-            .map(|p| p.join(rest)).ok_or_else(|| format!("set {key} to expand {raw}"));
+        return env::var_os(key)
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .map(|p| p.join(rest))
+            .ok_or_else(|| format!("set {key} to expand {raw}"));
     }
     Ok(path)
 }
 
-pub fn manifest(args: &ManifestOptions, slashes: &[Value]) -> Result<Value,String> {
+pub fn manifest(args: &ManifestOptions, slashes: &[Value]) -> Result<Value, String> {
     if args.slashes_only {
         if args.long_description.is_some() || args.long_description_file.is_some() {
             return Err("long description options cannot be used with --slashes-only".into());
@@ -135,7 +165,10 @@ pub fn manifest(args: &ManifestOptions, slashes: &[Value]) -> Result<Value,Strin
         }
     }
     Ok(build_full_manifest(
-        args.name.as_deref().filter(|s| !s.is_empty()).unwrap_or("Amateras"),
+        args.name
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Amateras"),
         args.description.as_deref().unwrap_or(DESCRIPTION),
         args.messaging_experience,
         long,
@@ -148,11 +181,16 @@ pub fn slack_manifest_command(
     slashes: &[Value],
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
-) -> Result<(),String> {
-    let mut payload = serde_json::to_string_pretty(&manifest(args, slashes)?).map_err(|e| e.to_string())?;
+) -> Result<(), String> {
+    let mut payload =
+        serde_json::to_string_pretty(&manifest(args, slashes)?).map_err(|e| e.to_string())?;
     payload.push('\n');
     let target = match &args.write {
-        WriteTarget::Stdout => return stdout.write_all(payload.as_bytes()).map_err(|e| e.to_string()),
+        WriteTarget::Stdout => {
+            return stdout
+                .write_all(payload.as_bytes())
+                .map_err(|e| e.to_string())
+        }
         WriteTarget::DefaultFile => get_amateras_home()?.join("slack-manifest.json"),
         WriteTarget::Path(path) => expand_user(path)?,
     };
@@ -160,9 +198,13 @@ pub fn slack_manifest_command(
         fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     }
     fs::write(&target, payload).map_err(|e| format!("cannot write {}: {e}", target.display()))?;
-    writeln!(stderr, "Slack manifest written to: {}\n\n\
+    writeln!(
+        stderr,
+        "Slack manifest written to: {}\n\n\
         Open https://api.slack.com/apps and select your Amateras app.\n\
         Paste the file into Features → App Manifest, save, and reinstall if prompted.\n\
         Enable Socket Mode and configure the bot (xoxb-) and app (xapp-) tokens.",
-        target.display()).map_err(|e| e.to_string())
+        target.display()
+    )
+    .map_err(|e| e.to_string())
 }

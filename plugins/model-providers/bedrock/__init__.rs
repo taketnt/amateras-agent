@@ -1,8 +1,8 @@
 //! Static bedrock provider description. Registration is explicit and never reads credentials.
-use crate::providers::{base::ProviderProfile,__init__::Registry};
+use crate::providers::{__init__::Registry, base::ProviderProfile};
 use serde_json::json;
 
-pub fn profile()->Result<ProviderProfile,String>{
+pub fn profile() -> Result<ProviderProfile, String> {
     ProviderProfile::from_mapping(&json!({
         "name": "bedrock",
         "api_mode": "bedrock_converse",
@@ -19,6 +19,6 @@ pub fn profile()->Result<ProviderProfile,String>{
         "models_dev_id": "amazon-bedrock"
     }))
 }
-pub fn register(registry:&mut Registry)->Result<(),String>{
+pub fn register(registry: &mut Registry) -> Result<(), String> {
     registry.register_provider(profile()?)
 }

@@ -249,11 +249,6 @@ pub mod utils {
     pub mod urls;
 }
 pub mod tools {
-pub mod web_result_cache;
-pub mod web_tools;
-pub mod web_tools_extract;
-pub mod web_tools_truncate;
-pub mod website_policy;
     pub mod ansi_strip;
     pub mod approval;
     pub mod approval_context;
@@ -275,6 +270,11 @@ pub mod website_policy;
     pub mod schema_sanitizer;
     pub mod schemas;
     pub mod toolsets;
+    pub mod web_result_cache;
+    pub mod web_tools;
+    pub mod web_tools_extract;
+    pub mod web_tools_truncate;
+    pub mod website_policy;
     pub mod mcp {
         pub mod auth {
             pub mod coordinator;

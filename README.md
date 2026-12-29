@@ -934,3 +934,13 @@ Amateras Agentは[MITライセンス](LICENSE)で提供します。[移植元の
 同じBearerキーで `POST /v1/chat/completions`（`messages` に1件の user メッセージ）と `POST /v1/responses`（`input` に文字列または1件の user メッセージ）を利用できます。本文は文字列のみです。モデル指定は `amateras`、`stream` と `store` は false のみ受け付けます。いずれも省略可能です。履歴やツール指定は受け付けません。
 
 実行には Runs と同じ承認設定、実行記録、Idempotency-Key を使います。承認待ちまたは30秒を超える場合は HTTP 202 で実行IDを返します。再送せず `GET /v1/runs/{run_id}` で状態を確認してください。
+
+### 外部検索とモデル設定
+
+Rustライブラリの `tools::web_tools` はExaのみを扱います。利用側で `WebHost` を実装し、認可、秘密情報の検出、アクセス先の制限、HTTPS通信を提供します。CLIを起動しただけでは外部検索は実行されません。
+
+- `web_search_tool` は最大20件、各2 KiBまでの抜粋を返します。抜粋も本文もない結果は除外します。
+- `web_extract_tool` は1回に最大5 URLを受け付けます。取得前と結果のURLを照合し、本文は各16 KiB、合計64 KiBを上限とします。省略処理にモデルを使いません。
+- キャッシュを利用する場合はプロファイル・利用者・適用ポリシーごとに範囲を分離してください。
+
+モデルの設定はAnthropic、Azure Foundry、Bedrock、Custom、OpenAI Codex、OpenRouter、Vertexの7種を明示登録できます。登録時に認証情報の取得、モデルの呼び出し、SDKの起動は行いません。実際の推論に必要な通信処理は別途必要です。

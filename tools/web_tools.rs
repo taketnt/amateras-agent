@@ -7,7 +7,7 @@ pub trait WebHost:ExaHttp{
     /// Authorize this particular search or extraction, including disclosure of the body to Exa.
     fn authorize(&mut self,endpoint:Endpoint,body:&Value)->bool;
     /// Local secret scan, including percent-decoded and normalized forms. False on uncertainty.
-    fn secret_free(&self,url:&str)->bool;
+    fn secret_free(&self,value:&str)->bool;
     /// Enforce website policy and public-address checks, including DNS when required.
     fn website_allowed(&self,url:&str)->bool;
     fn interrupted(&self)->bool{false}
@@ -28,9 +28,21 @@ impl<H:WebHost> ExaHttp for Approved<'_,H>{
     }
 }
 pub fn web_search_tool(host:&mut impl WebHost,query:&str,limit:Option<i64>)->String{
+ search(host,query,limit,None)
+}
+use super::web_result_cache::SearchMemo;
+/// The host must bind the scope to the profile, principal, and current policy.
+pub struct SearchCache<'a>{pub memo:&'a SearchMemo,pub scope:&'a str,pub config:&'a Value}
+pub fn search(host:&mut impl WebHost,query:&str,limit:Option<i64>,cache:Option<SearchCache<'_>>)->String{
+    if host.interrupted(){return search_fail("Interrupted").to_string()}
+    if query.len()>8192||!host.secret_free(query){return search_fail("Search query not permitted").to_string()}
     if query.trim().is_empty(){return search_fail("web_search needs a non-empty query string.").to_string()}
     let n=limit.unwrap_or(5).clamp(1,SEARCH_LIMIT_CAP as i64) as usize;
-    let mut result=ExaWebSearchProvider.search(&mut Approved(&mut *host),query,n);
+    let mut result=match cache{
+        Some(c)=>c.memo.search(Some(c.scope),"exa",query,n,c.config,|count|ExaWebSearchProvider.search(&mut Approved(&mut *host),query,count)),
+        None=>ExaWebSearchProvider.search(&mut Approved(&mut *host),query,n)
+    };
+    if host.interrupted(){return search_fail("Interrupted").to_string()}
     if let Some(rows)=result.pointer_mut("/data/web").and_then(Value::as_array_mut){
         rows.retain(|r|r["url"].as_str().is_some_and(|url|allowed_url(host,url)));
         for (i,row) in rows.iter_mut().enumerate(){

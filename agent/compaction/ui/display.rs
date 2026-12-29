@@ -871,8 +871,7 @@ pub fn project_compaction_message_for_display(m: &Value) -> Option<Value> {
         } else {
             visible.split_once(END).map_or("", |(_, s)| s.trim_start())
         };
-        if visible.is_empty() && (m["role"] != "assistant" || array(&m["tool_calls"]).is_empty())
-        {
+        if visible.is_empty() && (m["role"] != "assistant" || array(&m["tool_calls"]).is_empty()) {
             return None;
         }
         for k in [

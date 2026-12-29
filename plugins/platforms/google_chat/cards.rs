@@ -85,8 +85,8 @@ pub fn format_message(content: &str) -> String {
     );
     let mut out = String::new();
     for c in s.chars() {
-        if !matches!(c,'\u{200b}'..='\u{200f}'|'\u{2060}'|'\u{feff}'|'\u{fe00}'..='\u{fe0f}'|'\u{e0100}'..='\u{e01ef}')
-            && !(c == ' ' && out.ends_with(' '))
+        if !(matches!(c,'\u{200b}'..='\u{200f}'|'\u{2060}'|'\u{feff}'|'\u{fe00}'..='\u{fe0f}'|'\u{e0100}'..='\u{e01ef}')
+            || c == ' ' && out.ends_with(' '))
         {
             out.push(c);
         }

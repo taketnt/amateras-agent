@@ -556,7 +556,7 @@ pub fn sanitize_blocks(blocks: &[Block]) -> Option<Vec<Block>> {
                 }
             }
             "table" => {
-                if !input["rows"].as_array().is_some_and(|v| !v.is_empty()) {
+                if input["rows"].as_array().is_none_or(|v| v.is_empty()) {
                     continue;
                 }
                 if let Some(settings) = input["column_settings"]

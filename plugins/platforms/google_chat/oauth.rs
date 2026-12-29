@@ -303,10 +303,10 @@ impl OAuthStore {
         let (code, state) = extract_code_and_state(input)?;
         if pending["email"] != email
             || pending["redirect_uri"] != REDIRECT_URI
-            || !pending["code_verifier"]
+            || pending["code_verifier"]
                 .as_str()
-                .is_some_and(|v| !v.is_empty())
-            || !pending["state"].as_str().is_some_and(|v| !v.is_empty())
+                .is_none_or(|v| v.is_empty())
+            || pending["state"].as_str().is_none_or(|v| v.is_empty())
             || state.as_deref().is_some_and(|v| pending["state"] != v)
         {
             return Err("OAuth state mismatch".into());
@@ -327,10 +327,7 @@ impl OAuthStore {
         if client.valid(&creds, &email, SCOPES) {
             return Ok(creds);
         }
-        if !creds["refresh_token"]
-            .as_str()
-            .is_some_and(|v| !v.is_empty())
-        {
+        if creds["refresh_token"].as_str().is_none_or(|v| v.is_empty()) {
             return Err("OAuth grant unavailable".into());
         }
         let refreshed = client.refresh(&creds).map_err(|_| "OAuth refresh failed")?;

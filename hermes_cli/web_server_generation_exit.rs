@@ -55,8 +55,18 @@ pub struct GenerationObserver {
 }
 
 impl GenerationObserver {
-    pub fn new(root: PathBuf, host: Arc<dyn GenerationHost>, sockets: Arc<IdleClientTracker>) -> Self {
-        Self { root, host, sockets, next_collect: None, held_by: None }
+    pub fn new(
+        root: PathBuf,
+        host: Arc<dyn GenerationHost>,
+        sockets: Arc<IdleClientTracker>,
+    ) -> Self {
+        Self {
+            root,
+            host,
+            sockets,
+            next_collect: None,
+            held_by: None,
+        }
     }
 
     pub fn observe(&mut self, now: Instant) -> Option<String> {
@@ -70,7 +80,8 @@ impl GenerationObserver {
         let held = user_session_open(&self.sockets, self.host.as_ref());
         if held != Some("") {
             if held != self.held_by {
-                self.host.waiting_for(held.unwrap_or("an unreadable session table"));
+                self.host
+                    .waiting_for(held.unwrap_or("an unreadable session table"));
             }
             self.held_by = held;
             return None;
@@ -94,11 +105,13 @@ pub fn start_generation_watchdog(
         return Ok(None);
     }
     let confirmation = observer.clone();
-    watchdog.start(
-        "dependency-generation-watchdog",
-        move || observer.observe(Instant::now()),
-        move || confirmation.confirm(),
-    ).map(Some)
+    watchdog
+        .start(
+            "dependency-generation-watchdog",
+            move || observer.observe(Instant::now()),
+            move || confirmation.confirm(),
+        )
+        .map(Some)
 }
 
 #[cfg(test)]
@@ -114,14 +127,29 @@ mod tests {
 
     impl GenerationHost for Host {
         fn superseded_reason(&self, _: &Path) -> io::Result<Option<String>> {
-            Ok(self.stale.load(Ordering::Relaxed).then(|| "replaced".into()))
+            Ok(self
+                .stale
+                .load(Ordering::Relaxed)
+                .then(|| "replaced".into()))
         }
-        fn collect_unused(&self, _: &Path) { self.collections.fetch_add(1, Ordering::Relaxed); }
-        fn chat_terminals(&self) -> Option<usize> { Some(0) }
-        fn host_terminals(&self) -> Option<usize> { Some(0) }
-        fn attached_sessions(&self) -> Option<usize> { Some(0) }
-        fn background_processes(&self) -> Option<usize> { Some(0) }
-        fn pending_sign_ins(&self) -> Option<usize> { Some(0) }
+        fn collect_unused(&self, _: &Path) {
+            self.collections.fetch_add(1, Ordering::Relaxed);
+        }
+        fn chat_terminals(&self) -> Option<usize> {
+            Some(0)
+        }
+        fn host_terminals(&self) -> Option<usize> {
+            Some(0)
+        }
+        fn attached_sessions(&self) -> Option<usize> {
+            Some(0)
+        }
+        fn background_processes(&self) -> Option<usize> {
+            Some(0)
+        }
+        fn pending_sign_ins(&self) -> Option<usize> {
+            Some(0)
+        }
         fn waiting_for(&self, _: &str) {}
     }
 

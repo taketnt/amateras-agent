@@ -15,8 +15,14 @@ pub struct LiveDefault {
 }
 
 fn served(record: &Value) -> Option<Vec<String>> {
-    Some(record["served_profiles"].as_array()?.iter().filter_map(Value::as_str)
-        .map(str::to_owned).collect())
+    Some(
+        record["served_profiles"]
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect(),
+    )
 }
 
 impl LiveDefault {
@@ -39,8 +45,11 @@ impl LiveDefault {
     }
 
     pub fn multiplexer_served_secondaries(&self) -> Vec<String> {
-        self.recorded_served_profiles().unwrap_or_default().into_iter()
-            .filter(|p| !p.is_empty() && p != "default").collect()
+        self.recorded_served_profiles()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|p| !p.is_empty() && p != "default")
+            .collect()
     }
 
     pub fn served_profile_unserved_platforms(&self, profile: &str) -> Platforms {
@@ -49,11 +58,16 @@ impl LiveDefault {
             return out;
         }
         for (key, entry) in self.runtime["platforms"].as_object().into_iter().flatten() {
-            let Some((owner, platform)) = key.split_once(':') else { continue };
-            if owner == profile && SUPPORTED.contains(&platform)
+            let Some((owner, platform)) = key.split_once(':') else {
+                continue;
+            };
+            if owner == profile
+                && SUPPORTED.contains(&platform)
                 && entry["error_code"] == "multiplex_shared_ingress"
             {
-                let reason = entry["error_message"].as_str().filter(|s| !s.is_empty())
+                let reason = entry["error_message"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
                     .unwrap_or("not served under multiplex");
                 out.insert(platform.into(), reason.into());
             }
@@ -61,17 +75,25 @@ impl LiveDefault {
         out
     }
 
-    pub fn served_profile_ingress_urls(&self, profile: Option<&str>) -> BTreeMap<String, Platforms> {
+    pub fn served_profile_ingress_urls(
+        &self,
+        profile: Option<&str>,
+    ) -> BTreeMap<String, Platforms> {
         let mut out = BTreeMap::<String, Platforms>::new();
         let mut add = |owner: &str, platform: &str, entry: &Value| {
             if profile.is_some_and(|p| !p.is_empty() && p != owner)
                 || !SUPPORTED.contains(&platform)
-                || matches!(entry["state"].as_str(), Some("fatal" | "disconnected" | "stopped"))
+                || matches!(
+                    entry["state"].as_str(),
+                    Some("fatal" | "disconnected" | "stopped")
+                )
             {
                 return;
             }
             if let Some(url) = entry["ingress_url"].as_str().filter(|s| !s.is_empty()) {
-                out.entry(owner.into()).or_default().insert(platform.into(), url.into());
+                out.entry(owner.into())
+                    .or_default()
+                    .insert(platform.into(), url.into());
             }
         };
         for (key, entry) in self.runtime["platforms"].as_object().into_iter().flatten() {
@@ -102,7 +124,9 @@ impl LiveDefault {
 }
 
 pub fn format_ingress_url_lines(urls: &Platforms, indent: &str) -> Vec<String> {
-    urls.iter().map(|(k, v)| format!("{indent}{k}: {v}")).collect()
+    urls.iter()
+        .map(|(k, v)| format!("{indent}{k}: {v}"))
+        .collect()
 }
 
 #[cfg(test)]
@@ -130,8 +154,10 @@ mod tests {
         assert_eq!(urls["p"]["api_server"], "http://localhost/p/p/v1");
         assert_eq!(urls["p"].len(), 1);
         assert_eq!(live.served_profile_unserved_platforms("p").len(), 1);
-        assert!(live.notify_multiplexer_profiles_changed(None, |_, _| {
-            Some(json!({"multiplex":false,"served_profiles":[]}))
-        }).is_none());
+        assert!(live
+            .notify_multiplexer_profiles_changed(None, |_, _| {
+                Some(json!({"multiplex":false,"served_profiles":[]}))
+            })
+            .is_none());
     }
 }

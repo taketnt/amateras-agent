@@ -10,7 +10,8 @@ pub struct UpdateRefusal {
 }
 
 pub fn is_commit_build(root: &Path) -> bool {
-    fs::read_to_string(root.join("install-stamp.json")).ok()
+    fs::read_to_string(root.join("install-stamp.json"))
+        .ok()
         .and_then(|s| serde_json::from_str::<Value>(s.trim_start_matches('\u{feff}')).ok())
         .is_some_and(|stamp| stamp["source"] == "commit-build")
 }
@@ -29,21 +30,49 @@ pub fn evaluate_update_admission(
     install: &Install<'_>,
     command: impl Fn(&str) -> String,
 ) -> Option<UpdateRefusal> {
-    let refuse = |code: &str, message: &str, update_command: String| Some(UpdateRefusal {
-        code: code.into(), message: message.into(), update_command,
-    });
+    let refuse = |code: &str, message: &str, update_command: String| {
+        Some(UpdateRefusal {
+            code: code.into(),
+            message: message.into(),
+            update_command,
+        })
+    };
     if is_commit_build(root) {
-        return refuse("commit-build", "Request a new build from the distributor.", String::new());
+        return refuse(
+            "commit-build",
+            "Request a new build from the distributor.",
+            String::new(),
+        );
     }
     if let Some(image) = install.image_manager {
         return match image {
-            Ok(manager) => refuse("image-marker", "Replace the managed image.", command(manager)),
-            Err(_) => refuse("image-marker-invalid", "Image provenance is invalid. Replace the image.", command("docker")),
+            Ok(manager) => refuse(
+                "image-marker",
+                "Replace the managed image.",
+                command(manager),
+            ),
+            Err(_) => refuse(
+                "image-marker-invalid",
+                "Image provenance is invalid. Replace the image.",
+                command("docker"),
+            ),
         };
     }
     match install.steward {
-        None if install.termux => return refuse("apt-termux", "Use the Termux package manager.", command("apt")),
-        Some("desktop-app") => return refuse("desktop-app", "Use the desktop application to update.", String::new()),
+        None if install.termux => {
+            return refuse(
+                "apt-termux",
+                "Use the Termux package manager.",
+                command("apt"),
+            )
+        }
+        Some("desktop-app") => {
+            return refuse(
+                "desktop-app",
+                "Use the desktop application to update.",
+                String::new(),
+            )
+        }
         Some(owner) if owner != "unknown" => {
             let method = if owner == "apt-termux" { "apt" } else { owner };
             return refuse(owner, "Use the installation manager.", command(method));
@@ -52,8 +81,16 @@ pub fn evaluate_update_admission(
     }
     if let Some(method) = install.method {
         if matches!(method, "docker" | "apt" | "nix") || method.starts_with("nix-") {
-            let code = if method.starts_with("nix-") { "nix" } else { method };
-            return refuse(code, "Update through the package or image manager.", command(method));
+            let code = if method.starts_with("nix-") {
+                "nix"
+            } else {
+                method
+            };
+            return refuse(
+                code,
+                "Update through the package or image manager.",
+                command(method),
+            );
         }
     }
     install.launcher_environment.then(|| UpdateRefusal {
@@ -67,7 +104,11 @@ pub fn record_refusal_receipt(
     refusal: &UpdateRefusal,
     record: impl FnOnce(Value) -> std::io::Result<()>,
 ) {
-    let detail = if refusal.update_command.is_empty() { &refusal.message } else { &refusal.update_command };
+    let detail = if refusal.update_command.is_empty() {
+        &refusal.message
+    } else {
+        &refusal.update_command
+    };
     let _ = record(json!({
         "status":"refused","stop_reason":refusal.code,
         "steps":[{"step":"admission","ok":false,"detail":detail}]
@@ -91,9 +132,19 @@ mod tests {
         assert_eq!(refusal.code, "image-marker-invalid");
         assert_eq!(refusal.update_command, "docker");
         state.image_manager = None;
-        assert_eq!(evaluate_update_admission(root, &state, str::to_owned).unwrap().code, "desktop-app");
+        assert_eq!(
+            evaluate_update_admission(root, &state, str::to_owned)
+                .unwrap()
+                .code,
+            "desktop-app"
+        );
         state.steward = None;
-        assert_eq!(evaluate_update_admission(root, &state, str::to_owned).unwrap().code, "launcher-environment");
+        assert_eq!(
+            evaluate_update_admission(root, &state, str::to_owned)
+                .unwrap()
+                .code,
+            "launcher-environment"
+        );
         state.launcher_environment = false;
         assert!(evaluate_update_admission(root, &state, str::to_owned).is_none());
     }

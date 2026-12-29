@@ -47,7 +47,12 @@ pub fn stamp_settled_session(record: &mut AbandonedTurn, turn_id: u64, cli: &Con
     }
 }
 
-pub fn adopt_turn_state(cli: &mut Conversation, result: &Value, live: Option<&str>, config: &Value) {
+pub fn adopt_turn_state(
+    cli: &mut Conversation,
+    result: &Value,
+    live: Option<&str>,
+    config: &Value,
+) {
     if let Some(rows) = result["messages"].as_array() {
         cli.history.clone_from(rows);
     }
@@ -67,7 +72,8 @@ pub fn deliver_leftover_steer(cli: &mut Conversation, result: &mut Value) -> Opt
     if text.chars().nth(60).is_some() {
         preview.push_str("...");
     }
-    cli.pending_input.push_back(PendingInput::LiteralSteer(text));
+    cli.pending_input
+        .push_back(PendingInput::LiteralSteer(text));
     Some(preview)
 }
 
@@ -102,11 +108,19 @@ pub fn wait_for_abandoned_turn<W: TurnWorker>(
     config: &Value,
     timeout: Duration,
 ) -> bool {
-    let Some((record, worker)) = pending.as_mut() else { return true };
+    let Some((record, worker)) = pending.as_mut() else {
+        return true;
+    };
     let same_owner = current_owner == record.owner_id;
     if worker.is_alive() {
-        let hint = if same_owner { " (Ctrl+C stops it now)" } else { "" };
-        worker.notice(&format!("⏳ Waiting for the interrupted turn to stop before sending your message{hint}..."));
+        let hint = if same_owner {
+            " (Ctrl+C stops it now)"
+        } else {
+            ""
+        };
+        worker.notice(&format!(
+            "⏳ Waiting for the interrupted turn to stop before sending your message{hint}..."
+        ));
         let start = Instant::now();
         let bound = timeout.min(LEASE_WAIT);
         while worker.is_alive() && !worker.should_exit() {
@@ -144,40 +158,82 @@ mod tests {
 
     struct Worker(bool, Value);
     impl TurnWorker for Worker {
-        fn is_alive(&self) -> bool { self.0 }
-        fn wait(&mut self, _: Duration) { self.0 = false; }
-        fn should_exit(&self) -> bool { false }
-        fn clear_owner_interrupt(&mut self) { assert!(!self.0); }
-        fn live_session_id(&self) -> Option<String> { Some("child".into()) }
-        fn result(&mut self) -> &mut Value { &mut self.1 }
+        fn is_alive(&self) -> bool {
+            self.0
+        }
+        fn wait(&mut self, _: Duration) {
+            self.0 = false;
+        }
+        fn should_exit(&self) -> bool {
+            false
+        }
+        fn clear_owner_interrupt(&mut self) {
+            assert!(!self.0);
+        }
+        fn live_session_id(&self) -> Option<String> {
+            Some("child".into())
+        }
+        fn result(&mut self) -> &mut Value {
+            &mut self.1
+        }
         fn notice(&mut self, _: &str) {}
     }
 
     #[test]
     fn timeout_then_explicit_resume_owns_history() {
-        let mut cli = Conversation { session_id: "old".into(), ..Default::default() };
-        let mut record = AbandonedTurn { turn_id: 5, owner_id: 9, settled_session: None };
+        let mut cli = Conversation {
+            session_id: "old".into(),
+            ..Default::default()
+        };
+        let mut record = AbandonedTurn {
+            turn_id: 5,
+            owner_id: 9,
+            settled_session: None,
+        };
         stamp_settled_session(&mut record, 5, &cli);
         let worker = Worker(true, json!({"messages":["stale"],"pending_steer":"/new"}));
         let mut pending = Some((record, worker));
-        assert!(!wait_for_abandoned_turn(&mut cli, &mut pending, 9, &Value::Null, Duration::ZERO));
+        assert!(!wait_for_abandoned_turn(
+            &mut cli,
+            &mut pending,
+            9,
+            &Value::Null,
+            Duration::ZERO
+        ));
         cli.session_id = "resumed".into();
-        pending.as_mut().unwrap().1.0 = false;
-        assert!(wait_for_abandoned_turn(&mut cli, &mut pending, 9, &Value::Null, Duration::ZERO));
+        pending.as_mut().unwrap().1 .0 = false;
+        assert!(wait_for_abandoned_turn(
+            &mut cli,
+            &mut pending,
+            9,
+            &Value::Null,
+            Duration::ZERO
+        ));
         assert!(pending.is_none());
         assert_eq!(cli.session_id, "resumed");
         assert!(cli.history.is_empty());
         defer_message(&mut cli, "hello".into(), &[], true);
         assert_eq!(take_leftover_steers(&mut cli), vec!["/new"]);
         assert!(take_leftover_steers(&mut cli).is_empty());
-        assert_eq!(cli.pending_input.front(), Some(&PendingInput::Voice("hello".into())));
+        assert_eq!(
+            cli.pending_input.front(),
+            Some(&PendingInput::Voice("hello".into()))
+        );
     }
 
     #[test]
     fn compression_rotation_adopts_child() {
-        let mut cli = Conversation { pending_title: Some("title".into()), ..Default::default() };
+        let mut cli = Conversation {
+            pending_title: Some("title".into()),
+            ..Default::default()
+        };
         let cfg = json!({"session":{"terminal_continue":false}});
-        adopt_turn_state(&mut cli, &json!({"messages":["hello"]}), Some("child"), &cfg);
+        adopt_turn_state(
+            &mut cli,
+            &json!({"messages":["hello"]}),
+            Some("child"),
+            &cfg,
+        );
         assert_eq!(cli.history, vec![json!("hello")]);
         assert_eq!(cli.session_id, "child");
         assert!(cli.pending_title.is_none());

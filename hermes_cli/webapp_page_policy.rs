@@ -11,7 +11,11 @@ fn script_hash(script: &str) -> String {
             | (u32::from(chunk.get(1).copied().unwrap_or_default()) << 8)
             | u32::from(chunk.get(2).copied().unwrap_or_default());
         for (i, shift) in [18, 12, 6, 0].into_iter().enumerate() {
-            encoded.push(if i > chunk.len() { '=' } else { ABC[((word >> shift) & 63) as usize] as char });
+            encoded.push(if i > chunk.len() {
+                '='
+            } else {
+                ABC[((word >> shift) & 63) as usize] as char
+            });
         }
     }
     format!("'sha256-{encoded}'")
@@ -37,7 +41,8 @@ fn has_src(mut attrs: &str) -> bool {
         if attrs.is_empty() {
             return false;
         }
-        let end = attrs.find(|c: char| c.is_ascii_whitespace() || matches!(c, '=' | '/'))
+        let end = attrs
+            .find(|c: char| c.is_ascii_whitespace() || matches!(c, '=' | '/'))
             .unwrap_or(attrs.len());
         if end == 0 || &attrs[..end] == "src" {
             return true;
@@ -46,10 +51,14 @@ fn has_src(mut attrs: &str) -> bool {
         if let Some(rest) = attrs.strip_prefix('=') {
             attrs = rest.trim_start();
             if let Some(quote @ ('"' | '\'')) = attrs.chars().next() {
-                let Some((_, tail)) = attrs[1..].split_once(quote) else { return true };
+                let Some((_, tail)) = attrs[1..].split_once(quote) else {
+                    return true;
+                };
                 attrs = tail;
             } else {
-                let end = attrs.find(|c: char| c.is_ascii_whitespace()).unwrap_or(attrs.len());
+                let end = attrs
+                    .find(|c: char| c.is_ascii_whitespace())
+                    .unwrap_or(attrs.len());
                 attrs = &attrs[end..];
             }
         }
@@ -65,7 +74,9 @@ pub fn script_hashes(html: &str) -> Vec<String> {
     while let Some(index) = lower[cursor..].find('<') {
         let start = cursor + index;
         if lower[start..].starts_with("<!--") {
-            let Some(end) = lower[start + 4..].find("-->") else { break };
+            let Some(end) = lower[start + 4..].find("-->") else {
+                break;
+            };
             cursor = start + 4 + end + 3;
             continue;
         }
@@ -73,18 +84,31 @@ pub fn script_hashes(html: &str) -> Vec<String> {
         let Some(end) = tag_end(rest) else { break };
         cursor = start + end + 2;
         let tag = &rest[..end];
-        let name_end = tag.find(|c: char| c.is_ascii_whitespace() || c == '/').unwrap_or(tag.len());
+        let name_end = tag
+            .find(|c: char| c.is_ascii_whitespace() || c == '/')
+            .unwrap_or(tag.len());
         let name = &tag[..name_end];
-        if !matches!(name, "script" | "style" | "textarea" | "title" | "iframe" | "xmp") {
+        if !matches!(
+            name,
+            "script" | "style" | "textarea" | "title" | "iframe" | "xmp"
+        ) {
             continue;
         }
         let closing = format!("</{name}");
-        let Some(offset) = lower[cursor..].match_indices(&closing).find_map(|(offset, _)| {
-            lower[cursor + offset + closing.len()..].starts_with(|c: char| c == '>' || c.is_ascii_whitespace())
-                .then_some(offset)
-        }) else { break };
+        let Some(offset) = lower[cursor..]
+            .match_indices(&closing)
+            .find_map(|(offset, _)| {
+                lower[cursor + offset + closing.len()..]
+                    .starts_with(|c: char| c == '>' || c.is_ascii_whitespace())
+                    .then_some(offset)
+            })
+        else {
+            break;
+        };
         let close = cursor + offset;
-        let Some(tail) = lower[close..].find('>') else { break };
+        let Some(tail) = lower[close..].find('>') else {
+            break;
+        };
         if name == "script" && !has_src(&tag[name_end..]) {
             hashes.push(script_hash(&html[cursor..close]));
         }
@@ -119,9 +143,11 @@ pub fn page_headers(
         "base-uri 'none'",
         "form-action 'none'",
         "frame-ancestors 'none'",
-    ].join("; ");
+    ]
+    .join("; ");
     headers.retain(|key, _| {
-        !key.eq_ignore_ascii_case("content-security-policy") && !key.eq_ignore_ascii_case("x-content-type-options")
+        !key.eq_ignore_ascii_case("content-security-policy")
+            && !key.eq_ignore_ascii_case("x-content-type-options")
     });
     headers.insert("Content-Security-Policy".into(), policy);
     headers.insert("X-Content-Type-Options".into(), "nosniff".into());
@@ -135,8 +161,14 @@ mod tests {
     #[test]
     fn hashes_only_inline_scripts_in_trusted_html() {
         let html = r#"<!-- <script>one</script> --><script SRC='x'>two</script><SCRIPT data-note="src > a">abc</SCRIPT>"#;
-        assert_eq!(script_hashes(html), ["'sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0='"]);
-        assert_ne!(script_hashes("<script>a&amp;b</script>"), script_hashes("<script>a&b</script>"));
+        assert_eq!(
+            script_hashes(html),
+            ["'sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0='"]
+        );
+        assert_ne!(
+            script_hashes("<script>a&amp;b</script>"),
+            script_hashes("<script>a&b</script>")
+        );
     }
 
     #[test]

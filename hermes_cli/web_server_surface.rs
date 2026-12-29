@@ -23,26 +23,46 @@ pub struct SurfacePolicy {
 }
 
 pub fn surface<'a>(state: &AppState<'a>) -> &'a str {
-    state.ui_surface.filter(|s| !s.is_empty())
-        .unwrap_or(if state.gateway_runner { "gateway" } else { "dashboard" })
+    state
+        .ui_surface
+        .filter(|s| !s.is_empty())
+        .unwrap_or(if state.gateway_runner {
+            "gateway"
+        } else {
+            "dashboard"
+        })
 }
 
 /// Do not expose provider credentials or embed session secrets into browser HTML.
 pub fn policy(state: &AppState<'_>) -> SurfacePolicy {
     match surface(state) {
-        "serve" => SurfacePolicy { host_terminal: true, ..Default::default() },
+        "serve" => SurfacePolicy {
+            host_terminal: true,
+            ..Default::default()
+        },
         "dashboard" => SurfacePolicy {
-            serves_spa: true, launch_link: true, own_origin_cookie_writes: true,
+            serves_spa: true,
+            launch_link: true,
+            own_origin_cookie_writes: true,
             ..Default::default()
         },
         "gateway" => SurfacePolicy {
-            serves_spa: true, host_terminal: true, web_access: true,
+            serves_spa: true,
+            host_terminal: true,
+            web_access: true,
             ..Default::default()
         },
         "webapp" => SurfacePolicy {
-            serves_spa: true, host_terminal: true, launch_link: true, gateway_ticket: true,
-            own_origin_cookie_writes: true, web_access: true, browser_files: true,
-            desktop_plugins: true, ui_preferences: true, gateway_connections: true,
+            serves_spa: true,
+            host_terminal: true,
+            launch_link: true,
+            gateway_ticket: true,
+            own_origin_cookie_writes: true,
+            web_access: true,
+            browser_files: true,
+            desktop_plugins: true,
+            ui_preferences: true,
+            gateway_connections: true,
             ..Default::default()
         },
         _ => SurfacePolicy::default(),

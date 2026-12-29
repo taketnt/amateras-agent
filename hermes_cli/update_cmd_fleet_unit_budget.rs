@@ -22,7 +22,9 @@ pub fn unit_stop_start_budgets(properties: &str) -> (f64, f64) {
         } else {
             parse_systemd_duration_to_us(raw)
         };
-        let Some(us) = us.filter(|n| *n > 0) else { continue };
+        let Some(us) = us.filter(|n| *n > 0) else {
+            continue;
+        };
         let seconds = us as f64 / 1_000_000.0;
         match field {
             "TimeoutStopUSec" => stop = seconds,
@@ -47,9 +49,9 @@ pub fn service_restart_sec(raw: &str, default: f64) -> f64 {
     let units = [("ms", 0.001), ("us", 0.000001), ("min", 60.0), ("s", 1.0)];
     raw.split_whitespace()
         .filter_map(|part| {
-            let (number, scale) = units.iter().find_map(|(suffix, scale)| {
-                part.strip_suffix(*suffix).map(|s| (s, *scale))
-            })?;
+            let (number, scale) = units
+                .iter()
+                .find_map(|(suffix, scale)| part.strip_suffix(*suffix).map(|s| (s, *scale)))?;
             let value = number.parse::<f64>().ok()? * scale;
             value.is_finite().then_some(value)
         })
@@ -58,14 +60,18 @@ pub fn service_restart_sec(raw: &str, default: f64) -> f64 {
 }
 
 pub fn unit_job_state(raw: &str) -> BTreeMap<&str, &str> {
-    raw.lines().filter_map(|line| line.split_once('=')).collect()
+    raw.lines()
+        .filter_map(|line| line.split_once('='))
+        .collect()
 }
 
 fn settled_result(raw: &str, verb: Verb) -> Option<i32> {
     let state = unit_job_state(raw);
     let active = *state.get("ActiveState")?;
-    if matches!(active, "" | "activating" | "deactivating" | "reloading" | "refreshing")
-        || state.get("Job").is_some_and(|id| !id.is_empty())
+    if matches!(
+        active,
+        "" | "activating" | "deactivating" | "reloading" | "refreshing"
+    ) || state.get("Job").is_some_and(|id| !id.is_empty())
     {
         return None;
     }
@@ -90,11 +96,13 @@ pub fn run_unit_job(host: &mut impl Unit, verb: Verb, timeout: Duration) -> io::
         Err(e) if e.kind() == io::ErrorKind::TimedOut => (),
         other => return other,
     }
-    let props = host.show("TimeoutStopUSec,TimeoutStartUSec", Duration::from_secs(5))
+    let props = host
+        .show("TimeoutStopUSec,TimeoutStartUSec", Duration::from_secs(5))
         .unwrap_or_default();
     let budget = timeout.max(Duration::from_secs_f64(unit_job_budget(&props, verb)));
     loop {
-        let state = host.show("ActiveState,SubState,MainPID,Job", Duration::from_secs(10))
+        let state = host
+            .show("ActiveState,SubState,MainPID,Job", Duration::from_secs(10))
             .unwrap_or_default();
         if let Some(status) = settled_result(&state, verb) {
             return Ok(status);
@@ -130,13 +138,25 @@ mod tests {
                 Err(io::ErrorKind::TimedOut.into())
             }
             fn show(&mut self, _: &str, _: Duration) -> io::Result<String> {
-                Ok(if self.0.is_zero() { "ActiveState=active\nJob=3" } else { "ActiveState=active\nJob=" }.into())
+                Ok(if self.0.is_zero() {
+                    "ActiveState=active\nJob=3"
+                } else {
+                    "ActiveState=active\nJob="
+                }
+                .into())
             }
-            fn elapsed(&self) -> Duration { self.0 }
-            fn sleep(&mut self, delta: Duration) { self.0 += delta; }
+            fn elapsed(&self) -> Duration {
+                self.0
+            }
+            fn sleep(&mut self, delta: Duration) {
+                self.0 += delta;
+            }
         }
         let mut host = Fake(Duration::ZERO, 0);
-        assert_eq!(run_unit_job(&mut host, Verb::Restart, Duration::from_secs(1)).unwrap(), 0);
+        assert_eq!(
+            run_unit_job(&mut host, Verb::Restart, Duration::from_secs(1)).unwrap(),
+            0
+        );
         assert_eq!((host.0.as_secs(), host.1), (1, 1));
     }
 }

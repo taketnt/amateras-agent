@@ -14,7 +14,11 @@ fn aliases(v: &Value, key: &str) -> Aliases {
     if !v.is_object() {
         return set;
     }
-    let key = if key.is_empty() { v["provider_key"].as_str().unwrap_or("") } else { key };
+    let key = if key.is_empty() {
+        v["provider_key"].as_str().unwrap_or("")
+    } else {
+        key
+    };
     for item in [key, v["name"].as_str().unwrap_or("")] {
         let id = norm(item);
         if !id.is_empty() {
@@ -35,15 +39,33 @@ fn safe_copy(v: &Value) -> Value {
             let mut out = json!({});
             for (key, value) in map {
                 let field = key.to_ascii_lowercase().replace('-', "_");
-                if ["api_key", "apikey", "key_env", "secret", "password", "cookie", "token",
-                    "credential", "authorization", "header", "private_key", "access_key"]
-                    .iter().any(|s| field.contains(*s))
+                if [
+                    "api_key",
+                    "apikey",
+                    "key_env",
+                    "secret",
+                    "password",
+                    "cookie",
+                    "token",
+                    "credential",
+                    "authorization",
+                    "header",
+                    "private_key",
+                    "access_key",
+                ]
+                .iter()
+                .any(|s| field.contains(*s))
                 {
                     continue;
                 }
-                if matches!(field.as_str(), "url" | "api" | "base_url" | "baseurl" | "api_base") {
+                if matches!(
+                    field.as_str(),
+                    "url" | "api" | "base_url" | "baseurl" | "api_base"
+                ) {
                     let Some(url) = value.as_str() else { continue };
-                    if url.contains(['?', '@', '#']) || (hostname(url).is_none() && !url.starts_with('$')) {
+                    if url.contains(['?', '@', '#'])
+                        || (hostname(url).is_none() && !url.starts_with('$'))
+                    {
                         continue;
                     }
                 }
@@ -58,7 +80,15 @@ fn safe_copy(v: &Value) -> Value {
 
 fn expanded(v: &Value, expand: &impl Fn(&str) -> String, freeze: bool) -> Value {
     let mut out = v.clone();
-    for key in ["name", "provider_key", "enabled", "api", "base_url", "baseUrl", "url"] {
+    for key in [
+        "name",
+        "provider_key",
+        "enabled",
+        "api",
+        "base_url",
+        "baseUrl",
+        "url",
+    ] {
         if freeze && !matches!(key, "name" | "provider_key" | "enabled") {
             continue;
         }
@@ -71,9 +101,14 @@ fn expanded(v: &Value, expand: &impl Fn(&str) -> String, freeze: bool) -> Value 
 
 fn usable(v: &Value) -> bool {
     v["enabled"] != false
-        && !matches!(v["enabled"].as_str().map(norm).as_deref(), Some("false" | "0" | "no" | "off"))
-        && ["api", "url", "base_url", "baseUrl"].iter()
-            .filter_map(|k| v[*k].as_str()).find(|s| !s.is_empty())
+        && !matches!(
+            v["enabled"].as_str().map(norm).as_deref(),
+            Some("false" | "0" | "no" | "off")
+        )
+        && ["api", "url", "base_url", "baseUrl"]
+            .iter()
+            .filter_map(|k| v[*k].as_str())
+            .find(|s| !s.is_empty())
             .is_some_and(|url| !url.contains(['?', '#', '@']) && hostname(url).is_some())
 }
 
@@ -81,21 +116,32 @@ fn usable(v: &Value) -> bool {
 fn select(source: &Value, expand: &impl Fn(&str) -> String, freeze: bool) -> (Value, Aliases) {
     let model = &source["model"];
     let empty = Aliases::new();
-    if (!model.is_object() && !model.is_string()) || model.as_object().is_some_and(|m| m.is_empty()) || model == "" {
+    if (!model.is_object() && !model.is_string())
+        || model.as_object().is_some_and(|m| m.is_empty())
+        || model == ""
+    {
         return (json!({}), empty);
     }
     let mut seed = json!({"model":safe_copy(model)});
-    let Some(raw) = model["provider"].as_str() else { return (seed, empty) };
+    let Some(raw) = model["provider"].as_str() else {
+        return (seed, empty);
+    };
     let requested = expand(raw);
     let id = norm(&requested);
     if id.is_empty() || id == "auto" {
         return (seed, empty);
     }
     let builtin = ADOPTED_PROVIDERS.contains(&id.as_str());
-    let keyed = source["providers"].as_object().into_iter().flatten()
-        .map(|(k,v)| (Some(k.as_str()),v));
-    let legacy = source["custom_providers"].as_array().into_iter().flatten()
-        .map(|v| (None,v));
+    let keyed = source["providers"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(k, v)| (Some(k.as_str()), v));
+    let legacy = source["custom_providers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|v| (None, v));
     for (key, row) in keyed.chain(legacy) {
         if !row.is_object() || (builtin && key.is_none_or(|k| norm(k) != id)) {
             continue;
@@ -105,7 +151,11 @@ fn select(source: &Value, expand: &impl Fn(&str) -> String, freeze: bool) -> (Va
         if !names.contains(&id) || !usable(&view) {
             continue;
         }
-        let entry = if freeze { expanded(row, expand, true) } else { row.clone() };
+        let entry = if freeze {
+            expanded(row, expand, true)
+        } else {
+            row.clone()
+        };
         if let Some(k) = key {
             seed["providers"] = json!({(k):safe_copy(&entry)});
         } else {
@@ -128,13 +178,17 @@ pub fn launch_model_seed(source: &Value, expand: impl Fn(&str) -> String) -> Val
 }
 
 pub fn prepare_inherited_endpoint_seed(
-    source: &Value, expand: impl Fn(&str) -> String,
+    source: &Value,
+    expand: impl Fn(&str) -> String,
 ) -> (Value, Aliases) {
     select(source, &expand, true)
 }
 
 pub fn merge_endpoint_seed(
-    dst: &Value, seed: &Value, claimed: Option<&Aliases>, expand: impl Fn(&str) -> String,
+    dst: &Value,
+    seed: &Value,
+    claimed: Option<&Aliases>,
+    expand: impl Fn(&str) -> String,
 ) -> Value {
     if !dst.is_object() {
         return dst.clone();
@@ -152,7 +206,10 @@ pub fn merge_endpoint_seed(
     };
     let mut merged = dst.clone();
     if dst["providers"].is_object() || seed["providers"].is_object() {
-        let mut keyed = safe_copy(&seed["providers"]).as_object().cloned().unwrap_or_default();
+        let mut keyed = safe_copy(&seed["providers"])
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
         for (k, row) in dst["providers"].as_object().into_iter().flatten() {
             if !keyed.contains_key(k) && keep(row, k) {
                 keyed.insert(k.clone(), row.clone());
@@ -161,9 +218,18 @@ pub fn merge_endpoint_seed(
         merged["providers"] = Value::Object(keyed);
     }
     if dst["custom_providers"].is_array() || seed["custom_providers"].is_array() {
-        let mut list = safe_copy(&seed["custom_providers"]).as_array().cloned().unwrap_or_default();
-        list.extend(dst["custom_providers"].as_array().into_iter().flatten()
-            .filter(|row| keep(row, "")).cloned());
+        let mut list = safe_copy(&seed["custom_providers"])
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        list.extend(
+            dst["custom_providers"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|row| keep(row, ""))
+                .cloned(),
+        );
         merged["custom_providers"] = Value::Array(list);
     }
     merged

@@ -18,11 +18,20 @@ pub fn declares_more_than(header: &str, limit: usize) -> bool {
     digits.len() > max.len() || (digits.len() == max.len() && digits > max.as_str())
 }
 
-pub fn body_limit(browser_files: bool, scope: &str, method: &str, path: &str, root: &str) -> Option<usize> {
+pub fn body_limit(
+    browser_files: bool,
+    scope: &str,
+    method: &str,
+    path: &str,
+    root: &str,
+) -> Option<usize> {
     if !browser_files || scope != "http" || method != "POST" {
         return None;
     }
-    let route = path.strip_prefix(root).filter(|s| s.starts_with('/')).unwrap_or(path);
+    let route = path
+        .strip_prefix(root)
+        .filter(|s| s.starts_with('/'))
+        .unwrap_or(path);
     match route {
         "/api/chat/file-upload" => Some(CHAT_FILE_BODY_MAX_BYTES),
         "/api/chat/image-upload" => Some(CHAT_IMAGE_BODY_MAX_BYTES),
@@ -36,7 +45,13 @@ pub fn multipart_upload_route<T>(
     multipart: impl FnOnce() -> T,
     json: impl FnOnce() -> T,
 ) -> T {
-    if content_type.split(';').next().unwrap_or_default().trim().eq_ignore_ascii_case("multipart/form-data") {
+    if content_type
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .eq_ignore_ascii_case("multipart/form-data")
+    {
         multipart()
     } else {
         json()
@@ -76,9 +91,17 @@ pub fn limited_upload<T>(
     if declares_more_than(content_length, limit) {
         return Err(413);
     }
-    let mut reader = Limited { input, left: limit, exceeded: false };
+    let mut reader = Limited {
+        input,
+        left: limit,
+        exceeded: false,
+    };
     let result = parse(&mut reader);
-    if reader.exceeded { Err(413) } else { result }
+    if reader.exceeded {
+        Err(413)
+    } else {
+        result
+    }
 }
 
 pub struct UploadPart<F> {
@@ -103,11 +126,20 @@ pub fn streamed_upload<F, T>(
     parse: impl FnOnce(&mut dyn Read, ParserLimits) -> io::Result<Vec<UploadPart<F>>>,
     handle: impl FnOnce(&mut F) -> Result<T, u16>,
 ) -> Result<T, u16> {
-    let limits = ParserLimits { spool_after: 1024 * 1024, max_files: 1, max_fields: 0 };
-    let mut parts = limited_upload(input, content_length, max_bytes.saturating_add(FRAMING), |reader| {
-        parse(reader, limits).map_err(|_| 400u16)
-    })?;
-    let [part] = parts.as_mut_slice() else { return Err(400) };
+    let limits = ParserLimits {
+        spool_after: 1024 * 1024,
+        max_files: 1,
+        max_fields: 0,
+    };
+    let mut parts = limited_upload(
+        input,
+        content_length,
+        max_bytes.saturating_add(FRAMING),
+        |reader| parse(reader, limits).map_err(|_| 400u16),
+    )?;
+    let [part] = parts.as_mut_slice() else {
+        return Err(400);
+    };
     if part.name != "file" || part.file.is_none() {
         return Err(400);
     }
@@ -125,23 +157,41 @@ mod tests {
     fn declared_and_streamed_excess_both_return_413() {
         assert!(declares_more_than(&"9".repeat(5000), 10));
         assert!(!declares_more_than("00010", 10));
-        assert_eq!(limited_upload::<()>(io::empty(), "11", 10, |_| panic!()), Err(413));
+        assert_eq!(
+            limited_upload::<()>(io::empty(), "11", 10, |_| panic!()),
+            Err(413)
+        );
         let result = limited_upload(&b"abc"[..], "", 2, |input| {
             input.read_to_end(&mut Vec::new()).map_err(|_| 400u16)
         });
         assert_eq!(result, Err(413));
-        assert_eq!(body_limit(true, "http", "POST", "/ui/api/chat/image-upload", "/ui"),
-            Some(CHAT_IMAGE_BODY_MAX_BYTES));
-        assert_eq!(body_limit(false, "http", "POST", "/api/chat/file-upload", ""), None);
+        assert_eq!(
+            body_limit(true, "http", "POST", "/ui/api/chat/image-upload", "/ui"),
+            Some(CHAT_IMAGE_BODY_MAX_BYTES)
+        );
+        assert_eq!(
+            body_limit(false, "http", "POST", "/api/chat/file-upload", ""),
+            None
+        );
     }
 
     #[test]
     fn multipart_requires_exactly_one_bounded_file() {
         for (size, expected) in [(3, Ok(())), (4, Err(413))] {
-            let result = streamed_upload(io::empty(), "", 3, |_, limits| {
-                assert_eq!(limits.max_fields, 0);
-                Ok(vec![UploadPart { name: "file".into(), file: Some(()), bytes: size }])
-            }, |_| Ok(()));
+            let result = streamed_upload(
+                io::empty(),
+                "",
+                3,
+                |_, limits| {
+                    assert_eq!(limits.max_fields, 0);
+                    Ok(vec![UploadPart {
+                        name: "file".into(),
+                        file: Some(()),
+                        bytes: size,
+                    }])
+                },
+                |_| Ok(()),
+            );
             assert_eq!(result, expected);
         }
     }

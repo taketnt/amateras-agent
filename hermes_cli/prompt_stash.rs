@@ -11,8 +11,12 @@ pub const ACTION_OPEN_PANEL: &str = "open_panel";
 pub const ACTION_CLOSE_PANEL: &str = "close_panel";
 
 pub fn build_preview(text: &str, width: usize) -> String {
-    let flat = text.replace("\r\n", "\n").replace(['\r', '\n'], " ⏎ ")
-        .split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat = text
+        .replace("\r\n", "\n")
+        .replace(['\r', '\n'], " ⏎ ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     if width > 1 && flat.chars().count() > width {
         format!("{}…", flat.chars().take(width - 1).collect::<String>())
     } else {
@@ -106,7 +110,11 @@ impl PromptStash {
             text: text.into(),
             images: images.to_vec(),
             stashed_at,
-            preview: if preview.is_empty() { "(images only)".into() } else { preview },
+            preview: if preview.is_empty() {
+                "(images only)".into()
+            } else {
+                preview
+            },
         };
         self.items.insert(0, entry);
         self.items.truncate(self.max_items);
@@ -150,7 +158,10 @@ impl PromptStash {
     }
 
     pub fn move_cursor(&mut self, delta: isize) -> usize {
-        self.panel_cursor = self.panel_cursor.saturating_add_signed(delta).min(self.len().saturating_sub(1));
+        self.panel_cursor = self
+            .panel_cursor
+            .saturating_add_signed(delta)
+            .min(self.len().saturating_sub(1));
         self.panel_cursor
     }
 
@@ -167,7 +178,11 @@ impl PromptStash {
     }
 }
 
-pub fn resolve_ctrl_s(stash: &mut PromptStash, text: &str, images: &[Value]) -> (&'static str, Option<Draft>) {
+pub fn resolve_ctrl_s(
+    stash: &mut PromptStash,
+    text: &str,
+    images: &[Value],
+) -> (&'static str, Option<Draft>) {
     if stash.panel_open {
         stash.close_panel();
         return (ACTION_CLOSE_PANEL, None);

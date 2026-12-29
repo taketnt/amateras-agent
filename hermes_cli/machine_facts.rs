@@ -37,15 +37,18 @@ pub fn normalize_facts(raw: &Value) -> Map<String, Value> {
         }
     }
     if let Some(gpus) = raw["gpus"].as_array() {
-        let names: Vec<_> = gpus.iter().take(16).map(|v| clean_text(v, 128))
-            .filter(|s| !s.is_empty()).collect();
+        let names: Vec<_> = gpus
+            .iter()
+            .take(16)
+            .map(|v| clean_text(v, 128))
+            .filter(|s| !s.is_empty())
+            .collect();
         if !names.is_empty() {
             out.insert("gpus".into(), json!(names));
         }
     }
     out
 }
-
 
 pub fn split_probe_output(stdout: &str) -> (Vec<String>, Vec<String>) {
     let mut other = Vec::new();
@@ -64,7 +67,12 @@ pub fn os_name(raw: &str) -> &str {
         "linux" => "Linux",
         "darwin" | "macos" => "macOS",
         "windows" | "win32" => "Windows",
-        s if ["mingw", "msys", "cygwin"].iter().any(|p| s.starts_with(*p)) => "Windows",
+        s if ["mingw", "msys", "cygwin"]
+            .iter()
+            .any(|p| s.starts_with(*p)) =>
+        {
+            "Windows"
+        }
         _ => raw,
     }
 }
@@ -105,7 +113,13 @@ pub fn parse_facts(os: &str, arch: &str, hostname: &str, lines: &[String]) -> Va
         match key {
             "gpu" => gpus.push(gpu_text(value)),
             "memory_kb" => raw["memory_gb"] = json!(rounded(value, 1 << 20)),
-            "cores" => raw["cores"] = json!(value.bytes().all(|b| b.is_ascii_digit()).then(|| value.parse::<u64>().ok()).flatten()),
+            "cores" => {
+                raw["cores"] = json!(value
+                    .bytes()
+                    .all(|b| b.is_ascii_digit())
+                    .then(|| value.parse::<u64>().ok())
+                    .flatten())
+            }
             "os" | "arch" | "hostname" | "username" | "home" | "cpu" => raw[key] = json!(value),
             _ => {}
         }
@@ -118,7 +132,9 @@ pub fn parse_facts(os: &str, arch: &str, hostname: &str, lines: &[String]) -> Va
 /// native snapshot or parsed probe result without invoking a remote shell.
 pub fn this_host_facts(cache: &OnceLock<Value>, probe: impl FnOnce() -> Option<Value>) -> &Value {
     cache.get_or_init(|| {
-        let mut raw = probe().filter(Value::is_object).unwrap_or_else(|| json!({}));
+        let mut raw = probe()
+            .filter(Value::is_object)
+            .unwrap_or_else(|| json!({}));
         let os = os_name(raw["os"].as_str().unwrap_or(std::env::consts::OS)).to_owned();
         let arch = arch_name(raw["arch"].as_str().unwrap_or(std::env::consts::ARCH)).to_owned();
         raw["os"] = json!(os);
@@ -130,7 +146,11 @@ pub fn this_host_facts(cache: &OnceLock<Value>, probe: impl FnOnce() -> Option<V
 pub fn hardware_summary(facts: &Value) -> String {
     let known = Value::Object(normalize_facts(facts));
     let mut parts = Vec::new();
-    let system = ["os", "arch"].iter().filter_map(|k| known[*k].as_str()).collect::<Vec<_>>().join(" ");
+    let system = ["os", "arch"]
+        .iter()
+        .filter_map(|k| known[*k].as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
     if !system.is_empty() {
         parts.push(system);
     }
@@ -150,7 +170,11 @@ pub fn hardware_summary(facts: &Value) -> String {
             }
             let name = gpu.as_str().unwrap_or_default();
             let count = gpus.iter().filter(|g| *g == gpu).count();
-            counted.push(if count > 1 { format!("{count}x {name}") } else { name.to_owned() });
+            counted.push(if count > 1 {
+                format!("{count}x {name}")
+            } else {
+                name.to_owned()
+            });
         }
         parts.push(format!("GPU: {}", counted.join(" + ")));
     }
@@ -166,14 +190,19 @@ mod tests {
         let (other, lines) = split_probe_output("ok\nAMATERAS_FACT cores=8\nAMATERAS_FACT memory_kb=2621440\nAMATERAS_FACT gpu=A, 1536\nAMATERAS_FACT gpu=A, 1536");
         assert_eq!(other, ["ok"]);
         let facts = parse_facts("Darwin", "aarch64", "host", &lines);
-        assert_eq!(hardware_summary(&facts), "macOS arm64, 8 cores, 2 GB memory, GPU: 2x A (2 GB)");
+        assert_eq!(
+            hardware_summary(&facts),
+            "macOS arm64, 8 cores, 2 GB memory, GPU: 2x A (2 GB)"
+        );
         assert_eq!(gpu_text("B, N/A"), "B (shared memory)");
     }
 
     #[test]
     fn cache_is_scoped_and_untrusted_fields_are_removed() {
         let cache = OnceLock::new();
-        let first = this_host_facts(&cache, || Some(json!({"cores":false,"user_key":"omit","os":"msys"})));
+        let first = this_host_facts(&cache, || {
+            Some(json!({"cores":false,"user_key":"omit","os":"msys"}))
+        });
         assert_eq!(first["os"], "Windows");
         assert!(first["cores"].is_null() && first["user_key"].is_null());
         assert_eq!(first, this_host_facts(&cache, || panic!()));

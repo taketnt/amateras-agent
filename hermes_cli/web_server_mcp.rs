@@ -5,7 +5,10 @@ use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::{atomic::{AtomicUsize, Ordering}, Arc, LazyLock, Mutex, Weak},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, LazyLock, Mutex, Weak,
+    },
 };
 
 /// Header authentication requires an existing local secret reference. A browser
@@ -73,7 +76,11 @@ pub fn normalize_mcp_server_create(
 pub fn redact_mcp_env(env: &Value) -> Value {
     let mut masked = json!({});
     for (key, value) in env.as_object().into_iter().flatten() {
-        masked[key] = json!(if value.is_null() || value == "" { "" } else { "***" });
+        masked[key] = json!(if value.is_null() || value == "" {
+            ""
+        } else {
+            "***"
+        });
     }
     masked
 }
@@ -86,13 +93,27 @@ pub fn mcp_server_summary(
 ) -> Value {
     let url = cfg["url"].as_str().filter(|s| !s.is_empty());
     let command = cfg["command"].as_str().filter(|s| !s.is_empty());
-    let transport = if url.is_some() { "http" } else if command.is_some() { "stdio" } else { "unknown" };
-    let header = cfg["headers"].as_object()
+    let transport = if url.is_some() {
+        "http"
+    } else if command.is_some() {
+        "stdio"
+    } else {
+        "unknown"
+    };
+    let header = cfg["headers"]
+        .as_object()
         .is_some_and(|h| h.keys().any(|k| k.eq_ignore_ascii_case("authorization")));
-    let auth = cfg["auth"].as_str().filter(|s| !s.is_empty()).or(header.then_some("header"));
+    let auth = cfg["auth"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .or(header.then_some("header"));
     let safe_url = url.map(|u| {
         let base = u.split(['?', '#']).next().unwrap_or_default();
-        if base.contains('@') { "***" } else { base }
+        if base.contains('@') {
+            "***"
+        } else {
+            base
+        }
     });
     let args = cfg["args"].as_array().cloned().unwrap_or_default();
     let mut out = json!({
@@ -137,7 +158,9 @@ pub fn with_oauth_transaction<T>(
     PENDING.fetch_add(1, Ordering::SeqCst);
     let _pending = Pending;
     let lock = {
-        let mut table = TRANSACTIONS.lock().map_err(|_| "Sign-in registry unavailable")?;
+        let mut table = TRANSACTIONS
+            .lock()
+            .map_err(|_| "Sign-in registry unavailable")?;
         table.retain(|_, lock| lock.strong_count() > 0);
         let slot = table.entry((home, server.to_owned())).or_default();
         let lock = slot.upgrade().unwrap_or_default();
@@ -170,6 +193,7 @@ mod tests {
         with_oauth_transaction(&root, "demo", true, || {
             assert!(pending_oauth_flow_count() > 0);
             Ok(())
-        }).unwrap();
+        })
+        .unwrap();
     }
 }

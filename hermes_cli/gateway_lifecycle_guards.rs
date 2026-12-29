@@ -14,14 +14,23 @@ pub trait LifecycleHost {
     /// Validate service ownership and the pinned home before any adoption or operation.
     fn owns_service(&self, home: &Path) -> bool;
     fn authorize(&self, home: &Path, verb: &str, profile: Option<&str>) -> bool;
-    fn exchange(&self, home: &Path, request: &[u8], timeout: Duration) -> io::Result<Option<Vec<u8>>>;
+    fn exchange(
+        &self,
+        home: &Path,
+        request: &[u8],
+        timeout: Duration,
+    ) -> io::Result<Option<Vec<u8>>>;
     fn fresh_live_writer(&self, pid: u32, status: &Value) -> bool;
     fn describe(&self, home: &Path, work: &Value) -> String;
     fn request_restart_once_idle(&self, home: &Path) -> bool;
     fn confirm(&self, lines: &[String], question: &str) -> bool;
 }
 
-pub fn candidate_homes(current: &Path, system_unit: Option<&Path>, owner: Option<&Path>) -> Vec<PathBuf> {
+pub fn candidate_homes(
+    current: &Path,
+    system_unit: Option<&Path>,
+    owner: Option<&Path>,
+) -> Vec<PathBuf> {
     let mut homes = Vec::new();
     for path in [system_unit, Some(current), owner].into_iter().flatten() {
         if !homes.iter().any(|p: &PathBuf| p.as_path() == path) {
@@ -36,8 +45,13 @@ pub fn live_work(host: &impl LifecycleHost, home: &Path, profile: Option<&str>) 
         return None;
     }
     let params = profile.map_or_else(|| json!({}), |name| json!({"profile":name}));
-    let reply = query_gateway_control_response("active-work", &params, DEFAULT_CLIENT_TIMEOUT,
-        |bytes, budget| host.exchange(home, bytes, budget)).0;
+    let reply = query_gateway_control_response(
+        "active-work",
+        &params,
+        DEFAULT_CLIENT_TIMEOUT,
+        |bytes, budget| host.exchange(home, bytes, budget),
+    )
+    .0;
     if let Some(work) = reply.filter(|v| v["active_work"].is_array()) {
         return Some(work);
     }
@@ -52,28 +66,47 @@ pub fn live_work(host: &impl LifecycleHost, home: &Path, profile: Option<&str>) 
     if !host.fresh_live_writer(pid_from_record(&record)?, &record) {
         return None;
     }
-    let work = record["active_work"].as_array().cloned().unwrap_or_default();
+    let work = record["active_work"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     Some(json!({"active_agents":count(&record),"active_work":work}))
 }
 
 fn count(record: &Value) -> u64 {
     let value = &record["active_agents"];
-    value.as_u64().or_else(|| value.as_str()?.trim().parse().ok()).unwrap_or(0)
+    value
+        .as_u64()
+        .or_else(|| value.as_str()?.trim().parse().ok())
+        .unwrap_or(0)
 }
 
-fn work_lines(verb: &str, work: &Value, hint: &str, describe: impl Fn(&Value) -> String) -> Vec<String> {
-    let units: Vec<_> = work["active_work"].as_array().into_iter().flatten()
-        .filter(|v| v.is_object()).collect();
+fn work_lines(
+    verb: &str,
+    work: &Value,
+    hint: &str,
+    describe: impl Fn(&Value) -> String,
+) -> Vec<String> {
+    let units: Vec<_> = work["active_work"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|v| v.is_object())
+        .collect();
     let n = count(work).max(units.len() as u64);
     if n == 0 {
         return Vec::new();
     }
-    let mut lines = vec![format!("Refusing to {verb} the gateway: {n} live session(s) would be interrupted.")];
+    let mut lines = vec![format!(
+        "Refusing to {verb} the gateway: {n} live session(s) would be interrupted."
+    )];
     for unit in units {
         lines.push(format!("  • {}", describe(unit)));
     }
     if lines.len() == 1 {
-        lines.push(format!("  • {n} active agent run(s) (this gateway does not name them)"));
+        lines.push(format!(
+            "  • {n} active agent run(s) (this gateway does not name them)"
+        ));
     }
     lines.push("  Let them finish, or interrupt them deliberately:".into());
     lines.push(format!("    {hint}   # interrupts {n} live session(s)"));
@@ -104,7 +137,10 @@ use patch::refusal_lines;
 
 #[cfg(not(feature = "extended"))]
 fn refusal_lines(replies: &[(&Path, Vec<String>)]) -> Vec<String> {
-    replies.first().map(|(_, lines)| lines.clone()).unwrap_or_default()
+    replies
+        .first()
+        .map(|(_, lines)| lines.clone())
+        .unwrap_or_default()
 }
 
 pub fn refuse_while_sessions_live(
@@ -113,11 +149,15 @@ pub fn refuse_while_sessions_live(
     verb: &str,
     opts: &Options<'_>,
 ) -> Decision {
-    if !matches!(verb, "stop" | "restart") || homes.is_empty()
+    if !matches!(verb, "stop" | "restart")
+        || homes.is_empty()
         || (opts.profile.is_some() && homes.len() != 1)
-        || homes.iter().any(|home| !host.owns_service(home)
-            || !host.authorize(home, verb, opts.profile)
-            || !host.authorize(home, "active-work", opts.profile)) {
+        || homes.iter().any(|home| {
+            !host.owns_service(home)
+                || !host.authorize(home, verb, opts.profile)
+                || !host.authorize(home, "active-work", opts.profile)
+        })
+    {
         return Decision::Refused(vec!["permission_denied".into()]);
     }
     let prefix = opts.profile.map(|p| format!(" -p {p}")).unwrap_or_default();
@@ -137,16 +177,25 @@ pub fn refuse_while_sessions_live(
     if opts.interrupt {
         lines.retain(|s| !s.starts_with("  Let them") && !s.starts_with("    amateras"));
         for line in &mut lines {
-            *line = line.replace(&format!("Refusing to {verb} the gateway"), &format!("--yes: {verb} proceeds"));
+            *line = line.replace(
+                &format!("Refusing to {verb} the gateway"),
+                &format!("--yes: {verb} proceeds"),
+            );
         }
         return Decision::Proceed(lines);
     }
-    if verb == "restart" && opts.profile.is_none() && opts.when_idle && !opts.all
-        && busy.len() == 1 && host.authorize(busy[0].0, "restart-when-idle", None)
-        && host.request_restart_once_idle(busy[0].0) {
+    if verb == "restart"
+        && opts.profile.is_none()
+        && opts.when_idle
+        && !opts.all
+        && busy.len() == 1
+        && host.authorize(busy[0].0, "restart-when-idle", None)
+        && host.request_restart_once_idle(busy[0].0)
+    {
         return Decision::Deferred;
     }
-    if opts.interactive && host.confirm(&lines, &format!("Interrupt them and {verb} the gateway?")) {
+    if opts.interactive && host.confirm(&lines, &format!("Interrupt them and {verb} the gateway?"))
+    {
         return Decision::Proceed(Vec::new());
     }
     Decision::Refused(lines)
@@ -158,7 +207,10 @@ mod tests {
 
     #[test]
     fn multiple_replies_use_the_selected_policy() {
-        let replies = [(Path::new("first"), vec![]), (Path::new("second"), vec!["busy".into()])];
+        let replies = [
+            (Path::new("first"), vec![]),
+            (Path::new("second"), vec!["busy".into()]),
+        ];
         #[cfg(feature = "extended")]
         assert_eq!(refusal_lines(&replies), ["busy"]);
         #[cfg(not(feature = "extended"))]
@@ -169,7 +221,10 @@ mod tests {
     fn candidate_order_and_deduplication() {
         let a = Path::new("/a");
         let b = Path::new("/b");
-        assert_eq!(candidate_homes(a, Some(b), Some(a)), vec![b.to_owned(), a.to_owned()]);
+        assert_eq!(
+            candidate_homes(a, Some(b), Some(a)),
+            vec![b.to_owned(), a.to_owned()]
+        );
     }
 
     #[test]

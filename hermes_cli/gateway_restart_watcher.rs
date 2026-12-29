@@ -4,7 +4,10 @@ use crate::gateway::{
     restart_watcher_env::Wait,
     status_pid_records::ProcessState,
 };
-use std::{path::{Path, PathBuf}, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Platform {
@@ -36,7 +39,11 @@ pub fn watcher_source(
         executable: context.executable,
         environment: context.environment,
         parent_record: context.parent_record,
-        restart_after_s: if platform == Platform::Windows { context.restart_after_s } else { 1.0 },
+        restart_after_s: if platform == Platform::Windows {
+            context.restart_after_s
+        } else {
+            1.0
+        },
     };
     let mut plan = plan_detached_restart(&ctx, platform == Platform::Windows, resolve_verified)?;
     plan.context.log_path = context.home.join("logs/gateway-stdio.log");
@@ -52,10 +59,17 @@ impl Watcher {
         approve_takeover: impl FnOnce(u32) -> bool,
         mut launch: impl FnMut(&DetachedRestart, Method) -> Result<(), String>,
     ) -> Result<Option<Wait>, String> {
-        let elapsed = if self.platform == Platform::Windows { elapsed } else { Duration::ZERO };
-        let Some(wait) = self.plan.poll(elapsed, probe) else { return Ok(None) };
+        let elapsed = if self.platform == Platform::Windows {
+            elapsed
+        } else {
+            Duration::ZERO
+        };
+        let Some(wait) = self.plan.poll(elapsed, probe) else {
+            return Ok(None);
+        };
         let ready = matches!(wait, Wait::Ready | Wait::Replaced)
-            || (wait == Wait::Deadline && self.platform == Platform::Windows
+            || (wait == Wait::Deadline
+                && self.platform == Platform::Windows
                 && approve_takeover(self.plan.parent_pid));
         if ready {
             let (preferred, fallback) = match self.platform {
@@ -90,12 +104,26 @@ mod tests {
         };
         let mut watcher = watcher_source(&ctx, Platform::Windows, |p| Some(p.into())).unwrap();
         let mut methods = Vec::new();
-        let wait = watcher.poll(Duration::ZERO, |_| ProcessState::Running(11.0), |_| false, |_, m| {
-            methods.push(m);
-            if m == Method::WindowsBreakaway { Err("denied".into()) } else { Ok(()) }
-        }).unwrap();
+        let wait = watcher
+            .poll(
+                Duration::ZERO,
+                |_| ProcessState::Running(11.0),
+                |_| false,
+                |_, m| {
+                    methods.push(m);
+                    if m == Method::WindowsBreakaway {
+                        Err("denied".into())
+                    } else {
+                        Ok(())
+                    }
+                },
+            )
+            .unwrap();
         assert_eq!(wait, Some(Wait::Replaced));
         assert_eq!(methods, [Method::WindowsBreakaway, Method::WindowsDetached]);
-        assert!(watcher.poll(Duration::ZERO, |_| panic!(), |_| panic!(), |_, _| panic!()).unwrap().is_none());
+        assert!(watcher
+            .poll(Duration::ZERO, |_| panic!(), |_| panic!(), |_, _| panic!())
+            .unwrap()
+            .is_none());
     }
 }

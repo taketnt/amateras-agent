@@ -2,7 +2,11 @@
 use super::gateway_migrate_backends_lock as lock;
 use crate::utils::files::{atomic_json_write_with, WriteOptions};
 use serde_json::{json, Value};
-use std::{fs, io, path::{Path, PathBuf}, time::Duration};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 pub const REFUSED_NAME: &str = "detached-refused.json";
 pub const EXIT_UNCONFIRMED: i32 = 7;
@@ -17,7 +21,11 @@ pub struct Args {
 
 impl Args {
     fn mode(&self) -> &'static str {
-        if self.restore { "restore" } else { "apply" }
+        if self.restore {
+            "restore"
+        } else {
+            "apply"
+        }
     }
 }
 
@@ -31,8 +39,10 @@ pub fn detached_flags(args: &Args, home: &Path, root: &Path) -> Vec<String> {
         Some("default")
     } else if home.parent().is_some_and(|p| p.ends_with("profiles")) {
         home.file_name().and_then(|n| n.to_str()).filter(|s| {
-            s.len() <= 64 && s.starts_with(|c: char| c.is_ascii_alphanumeric())
-                && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
+            s.len() <= 64
+                && s.starts_with(|c: char| c.is_ascii_alphanumeric())
+                && s.bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
         })
     } else {
         None
@@ -76,7 +86,8 @@ pub fn detach(
         Ok(location) => location,
         Err(reason) => {
             let msg = if args.json {
-                json!({"detached":false,"mode":mode,"outcome":"refused","message":reason}).to_string()
+                json!({"detached":false,"mode":mode,"outcome":"refused","message":reason})
+                    .to_string()
             } else {
                 format!("✗ Not started in the background: {reason}. Nothing changed.")
             };
@@ -90,7 +101,8 @@ pub fn detach(
     let confirmed = ack.is_some();
     let outcome = if confirmed { "started" } else { "unconfirmed" };
     let msg = if args.json {
-        let mut row = json!({"detached":true,"mode":mode,"confirmed":confirmed,"outcome":outcome,"log":log});
+        let mut row =
+            json!({"detached":true,"mode":mode,"confirmed":confirmed,"outcome":outcome,"log":log});
         for key in ["pid", "unit", "scope"] {
             if let Some(value) = location.get(key) {
                 row[key] = value.clone();
@@ -100,8 +112,15 @@ pub fn detach(
     } else {
         let status = lock::status_command(home, root, cfg!(windows));
         let what = if args.restore { "restore" } else { "migration" };
-        let state = if confirmed { "started" } else { "start unconfirmed, outcome unknown" };
-        format!("→ Backend {what} {state}.\n  Follow it with: {status}   (log: {})", log.display())
+        let state = if confirmed {
+            "started"
+        } else {
+            "start unconfirmed, outcome unknown"
+        };
+        format!(
+            "→ Backend {what} {state}.\n  Follow it with: {status}   (log: {})",
+            log.display()
+        )
     };
     Ok((if confirmed { 0 } else { EXIT_UNCONFIRMED }, msg))
 }
@@ -121,7 +140,10 @@ pub struct Refusal<'a> {
 
 pub fn record_refusal(home: &Path, r: &Refusal<'_>, now: f64) -> io::Result<()> {
     if !now.is_finite() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid timestamp"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid timestamp",
+        ));
     }
     let mut dir = fs::DirBuilder::new();
     #[cfg(unix)]
@@ -137,11 +159,17 @@ pub fn record_refusal(home: &Path, r: &Refusal<'_>, now: f64) -> io::Result<()> 
     let row = json!({"mode":mode,"reason":r.reason,"exit_code":r.exit_code,"at":now,
         "pid":std::process::id(),"old_address":r.old_address,"new_address":r.new_address,
         "manual_steps":r.manual_steps});
-    atomic_json_write_with(&refused_path(home), &row, &WriteOptions {
-        mode: Some(0o600),
-        create_mode: Some(0o600),
-        ..Default::default()
-    }, false, true)
+    atomic_json_write_with(
+        &refused_path(home),
+        &row,
+        &WriteOptions {
+            mode: Some(0o600),
+            create_mode: Some(0o600),
+            ..Default::default()
+        },
+        false,
+        true,
+    )
 }
 
 pub fn clear_refusal(home: &Path) -> io::Result<()> {
@@ -162,20 +190,32 @@ pub fn read_refusal(home: &Path) -> Option<Value> {
 pub fn refusal_status(r: &Value, manifest: Option<&Value>) -> Option<Value> {
     let at = r["at"].as_f64()?;
     if let Some(m) = manifest {
-        let last = m["finished_at"].as_f64().filter(|v| *v != 0.0)
-            .or_else(|| m["started_at"].as_f64()).unwrap_or_default();
+        let last = m["finished_at"]
+            .as_f64()
+            .filter(|v| *v != 0.0)
+            .or_else(|| m["started_at"].as_f64())
+            .unwrap_or_default();
         if m["state"] == "running" || last > at {
             return None;
         }
     }
-    let what = if r["mode"] == "restore" { "restore" } else { "migration" };
-    let message = format!("the background {what} did not start (exit {}): {}. Nothing changed",
-        r["exit_code"], r["reason"].as_str().unwrap_or_default());
-    Some(json!({"state":"failed","step":"preflight","steps":[{"name":"preflight","state":"failed"}],
+    let what = if r["mode"] == "restore" {
+        "restore"
+    } else {
+        "migration"
+    };
+    let message = format!(
+        "the background {what} did not start (exit {}): {}. Nothing changed",
+        r["exit_code"],
+        r["reason"].as_str().unwrap_or_default()
+    );
+    Some(
+        json!({"state":"failed","step":"preflight","steps":[{"name":"preflight","state":"failed"}],
         "message":message, "old_address":r["old_address"].as_str().unwrap_or_default(),
         "new_address":r["new_address"].as_str().unwrap_or_default(),
         "started_at":at,"finished_at":at,"refused":true,
-        "manual_steps":r["manual_steps"].as_array().cloned().unwrap_or_default()}))
+        "manual_steps":r["manual_steps"].as_array().cloned().unwrap_or_default()}),
+    )
 }
 
 #[cfg(test)]
@@ -184,9 +224,26 @@ mod tests {
 
     #[test]
     fn restore_ignores_apply_options() {
-        let args = Args { restore:true, force_interrupt:true, expect:Some("revision".into()), json:true };
+        let args = Args {
+            restore: true,
+            force_interrupt: true,
+            expect: Some("revision".into()),
+            json: true,
+        };
         let flags = detached_flags(&args, Path::new("root/profiles/team"), Path::new("root"));
-        assert_eq!(flags, ["-p","team","gateway","migrate","--backends","--restore","--yes","--detached-run"]);
+        assert_eq!(
+            flags,
+            [
+                "-p",
+                "team",
+                "gateway",
+                "migrate",
+                "--backends",
+                "--restore",
+                "--yes",
+                "--detached-run"
+            ]
+        );
     }
 
     #[test]
@@ -194,6 +251,9 @@ mod tests {
         let r = json!({"at":5,"exit_code":3,"reason":"busy"});
         assert!(refusal_status(&r, Some(&json!({"state":"running"}))).is_none());
         assert!(refusal_status(&r, Some(&json!({"finished_at":6}))).is_none());
-        assert_eq!(refusal_status(&r, Some(&json!({"finished_at":5}))).unwrap()["state"], "failed");
+        assert_eq!(
+            refusal_status(&r, Some(&json!({"finished_at":5}))).unwrap()["state"],
+            "failed"
+        );
     }
 }

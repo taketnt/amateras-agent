@@ -13,17 +13,25 @@ pub fn fold_named_slot_intent<'a>(
     default: Option<&str>,
     named: impl IntoIterator<Item = (&'a str, Option<&'a str>)>,
 ) -> FoldDecision {
-    let mut folded: Vec<String> = named.into_iter()
+    let mut folded: Vec<String> = named
+        .into_iter()
         .filter(|(_, state)| *state == Some("running"))
-        .map(|(name, _)| name.to_owned()).collect();
+        .map(|(name, _)| name.to_owned())
+        .collect();
     folded.sort();
-    FoldDecision { root_should_start: default == Some("running") || !folded.is_empty(), folded }
+    FoldDecision {
+        root_should_start: default == Some("running") || !folded.is_empty(),
+        folded,
+    }
 }
 
 pub fn named_slot_name(profile: &str) -> Result<String, String> {
-    if profile.is_empty() || profile.starts_with('.') || !profile.bytes().all(|c| {
-        c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.')
-    }) {
+    if profile.is_empty()
+        || profile.starts_with('.')
+        || !profile
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
+    {
         return Err("invalid profile".into());
     }
     Ok(format!("gateway-{profile}"))
@@ -43,13 +51,18 @@ pub trait Manager {
 }
 
 pub fn slot_is_up(profile: &str, manager: &impl Manager) -> bool {
-    profile != "default" && named_slot_name(profile).is_ok_and(|slot| {
-        manager.authorize(&slot, "status") && manager.is_running(&slot).unwrap_or(false)
-    })
+    profile != "default"
+        && named_slot_name(profile).is_ok_and(|slot| {
+            manager.authorize(&slot, "status") && manager.is_running(&slot).unwrap_or(false)
+        })
 }
 
 pub fn running_named_slots(profiles: &[String], manager: &impl Manager) -> Vec<String> {
-    profiles.iter().filter(|profile| slot_is_up(profile, manager)).cloned().collect()
+    profiles
+        .iter()
+        .filter(|profile| slot_is_up(profile, manager))
+        .cloned()
+        .collect()
 }
 
 pub fn park_named_slot(profile: &str, manager: &mut impl Manager) -> Result<(), String> {
@@ -93,9 +106,14 @@ mod tests {
 
     #[test]
     fn folds_only_running_in_name_order() {
-        let fold = fold_named_slot_intent(None, [
-            ("z", Some("running")), ("a", Some("running")), ("b", Some("starting"))
-        ]);
+        let fold = fold_named_slot_intent(
+            None,
+            [
+                ("z", Some("running")),
+                ("a", Some("running")),
+                ("b", Some("starting")),
+            ],
+        );
         assert_eq!(fold.folded, ["a", "z"]);
         assert!(fold.root_should_start);
         assert!(!fold_named_slot_intent(Some("startup_failed"), [("x", None)]).root_should_start);

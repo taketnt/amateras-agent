@@ -45,7 +45,11 @@ impl StreamOutput {
             if state.holder.is_none() {
                 break;
             }
-            state = self.0.available.wait(state).unwrap_or_else(|e| e.into_inner());
+            state = self
+                .0
+                .available
+                .wait(state)
+                .unwrap_or_else(|e| e.into_inner());
         }
         state.holder = Some(id);
         drop(state);
@@ -160,7 +164,9 @@ mod tests {
     #[test]
     fn panic_releases_gate() {
         let output = StreamOutput::default();
-        let result = catch_unwind(AssertUnwindSafe(|| output.worker_output(|| panic!("paint"))));
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            output.worker_output(|| panic!("paint"))
+        }));
         assert!(result.is_err());
         assert_eq!(output.worker_output(|| 1), Some(1));
     }

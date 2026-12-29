@@ -1,5 +1,7 @@
 //! Session mutations retain CAS fences and request identity across ambiguous replies.
-use crate::agent::compaction::conversation_compression_manual::{parse_compress_args, AGGRESSIVE_UNSUPPORTED};
+use crate::agent::compaction::conversation_compression_manual::{
+    parse_compress_args, AGGRESSIVE_UNSUPPORTED,
+};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -9,7 +11,12 @@ type Confirm<'a> = &'a mut dyn FnMut(&Value) -> Result<bool, String>;
 pub trait Client {
     fn authorize(&self, session: &str, operation: &str) -> bool;
     fn request_id(&mut self) -> String;
-    fn rpc(&mut self, method: &str, params: &Value, timeout_secs: Option<u64>) -> Result<Value, String>;
+    fn rpc(
+        &mut self,
+        method: &str,
+        params: &Value,
+        timeout_secs: Option<u64>,
+    ) -> Result<Value, String>;
 }
 
 pub enum Payload<'a> {
@@ -66,13 +73,16 @@ impl PreparedMutations {
             Some((_, Some(result))) => return Ok(result),
             Some((params, None)) => params,
             None => {
-                let snapshot = client.rpc("session.resume", &json!({"session_id":session}), None)?;
+                let snapshot =
+                    client.rpc("session.resume", &json!({"session_id":session}), None)?;
                 let body = match payload {
                     Payload::Fixed(v) => Some(v.clone()),
                     Payload::Derived(f) => f(&snapshot),
                 };
                 let Some(body) = body.filter(|v| !v.is_null()) else {
-                    return Ok(json!({"status":"nothing","session_id":session,"operation":operation}));
+                    return Ok(
+                        json!({"status":"nothing","session_id":session,"operation":operation}),
+                    );
                 };
                 if !body.is_object() || snapshot["revision"].is_null() {
                     return Err("invalid_params".into());
@@ -94,10 +104,20 @@ impl PreparedMutations {
             let reply = match client.rpc("session.mutate", &params, budget) {
                 Ok(value) => value,
                 Err(e) => {
-                    if !matches!(e.as_str(), "invalid_params" | "revision_conflict" | "stale_generation"
-                        | "session_busy" | "unknown_execution" | "permission_denied"
-                        | "model_resolution_failed" | "provider_reauth_required" | "nothing_to_compress"
-                        | "unsupported_compress_options" | "compression_failed") {
+                    if !matches!(
+                        e.as_str(),
+                        "invalid_params"
+                            | "revision_conflict"
+                            | "stale_generation"
+                            | "session_busy"
+                            | "unknown_execution"
+                            | "permission_denied"
+                            | "model_resolution_failed"
+                            | "provider_reauth_required"
+                            | "nothing_to_compress"
+                            | "unsupported_compress_options"
+                            | "compression_failed"
+                    ) {
                         self.pending.insert(k, (params, None));
                     }
                     return Err(e);
@@ -111,7 +131,9 @@ impl PreparedMutations {
                 return Err(model_refusal_text(&reply, confirm.is_some()));
             }
             if !confirm.as_mut().ok_or("confirmation_required")?(&reply)? {
-                return Ok(json!({"status":"cancelled","session_id":session,"operation":operation}));
+                return Ok(
+                    json!({"status":"cancelled","session_id":session,"operation":operation}),
+                );
             }
             if reply["confirm"].is_null() {
                 return Err("missing_confirmation_token".into());
@@ -128,12 +150,18 @@ pub fn model_refusal_text(reply: &Value, confirmed: bool) -> String {
     } else {
         "this target needs a confirmation; run /model in an interactive session to confirm it."
     };
-    format!("{}\n\nModel not switched: {reason}", reply["confirm_message"].as_str().unwrap_or_default())
+    format!(
+        "{}\n\nModel not switched: {reason}",
+        reply["confirm_message"].as_str().unwrap_or_default()
+    )
 }
 
 pub fn confirmation_title(reply: &Value) -> &str {
-    reply["warnings"].as_array().filter(|v| v.len() == 1)
-        .and_then(|v| v[0]["title"].as_str()).unwrap_or("Model Selection Warning")
+    reply["warnings"]
+        .as_array()
+        .filter(|v| v.len() == 1)
+        .and_then(|v| v[0]["title"].as_str())
+        .unwrap_or("Model Selection Warning")
 }
 
 pub fn compress_payload(arg: &str) -> Result<Value, String> {
@@ -166,9 +194,13 @@ pub fn slash_mutation(command: &str, arg: &str) -> Result<(String, Value), Strin
             let mut model = Vec::new();
             let mut provider = None;
             while let Some(raw) = words.next() {
-                let flag = raw.strip_prefix("--").or_else(|| raw.strip_prefix(['‒', '–', '—', '―']));
+                let flag = raw
+                    .strip_prefix("--")
+                    .or_else(|| raw.strip_prefix(['‒', '–', '—', '―']));
                 match flag {
-                    Some("global" | "refresh" | "once") => return Err("unsupported_model_options".into()),
+                    Some("global" | "refresh" | "once") => {
+                        return Err("unsupported_model_options".into())
+                    }
                     Some("session") => {}
                     Some("provider" | "reasoning") => match words.next() {
                         Some(v) if flag == Some("provider") => provider = Some(v),
@@ -199,8 +231,12 @@ mod tests {
     #[derive(Default)]
     struct Mock(Vec<Value>);
     impl Client for Mock {
-        fn authorize(&self, _: &str, _: &str) -> bool { true }
-        fn request_id(&mut self) -> String { self.0.len().to_string() }
+        fn authorize(&self, _: &str, _: &str) -> bool {
+            true
+        }
+        fn request_id(&mut self) -> String {
+            self.0.len().to_string()
+        }
         fn rpc(&mut self, method: &str, params: &Value, _: Option<u64>) -> Result<Value, String> {
             self.0.push(params.clone());
             if method == "session.resume" {
@@ -219,8 +255,18 @@ mod tests {
         let mut store = PreparedMutations::default();
         let mut client = Mock::default();
         let body = json!({"model":"a"});
-        assert!(store.apply(&mut client, "s", "model", Payload::Fixed(&body), Some(&mut |_| Ok(true))).is_err());
-        let result = store.apply(&mut client, "s", "model", Payload::Fixed(&body), None).unwrap();
+        assert!(store
+            .apply(
+                &mut client,
+                "s",
+                "model",
+                Payload::Fixed(&body),
+                Some(&mut |_| Ok(true))
+            )
+            .is_err());
+        let result = store
+            .apply(&mut client, "s", "model", Payload::Fixed(&body), None)
+            .unwrap();
         assert_eq!(result["status"], "ok");
         assert_eq!(client.0[2], client.0[3]);
         assert_ne!(client.0[1]["request_id"], client.0[2]["request_id"]);
@@ -231,6 +277,9 @@ mod tests {
     fn slash_controls() {
         assert!(slash_mutation("/model", "m —once").is_err());
         assert!(compress_payload("--aggressive").is_err());
-        assert_eq!(slash_mutation("/model", "m --provider custom").unwrap().1["provider"], "custom");
+        assert_eq!(
+            slash_mutation("/model", "m --provider custom").unwrap().1["provider"],
+            "custom"
+        );
     }
 }

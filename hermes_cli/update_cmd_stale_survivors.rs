@@ -16,9 +16,14 @@ pub fn stale_system_unit_home<'a>(
     committed: bool,
     unit: &SystemUnit<'a>,
 ) -> Option<&'a str> {
-    (scope == "system" && name == unit.service && !committed && !unit.current
-        && !unit.installed.is_empty() && !unit.expected.is_empty()
-        && unit.installed != unit.expected).then_some(unit.home)
+    (scope == "system"
+        && name == unit.service
+        && !committed
+        && !unit.current
+        && !unit.installed.is_empty()
+        && !unit.expected.is_empty()
+        && unit.installed != unit.expected)
+        .then_some(unit.home)
 }
 
 pub fn warn_stale_system_unit_left_running(service: &str, home: &str) -> String {
@@ -35,9 +40,11 @@ fn protected(group: Option<&str>, units: &BTreeSet<String>) -> bool {
         return false;
     }
     let Some(group) = group else { return true };
-    !group.contains("/user@") && group.split('/').any(|part| {
-        part.strip_suffix(".service").is_some_and(|name| units.contains(name))
-    })
+    !group.contains("/user@")
+        && group.split('/').any(|part| {
+            part.strip_suffix(".service")
+                .is_some_and(|name| units.contains(name))
+        })
 }
 
 fn pid_of(row: &Value) -> Option<u32> {
@@ -46,8 +53,12 @@ fn pid_of(row: &Value) -> Option<u32> {
 
 pub fn stale_fleet_survivor_pids(fleet: &[Value], signalled: &BTreeSet<u32>) -> Vec<u32> {
     let mut seen = signalled.clone();
-    fleet.iter().filter(|row| row["state"] == "stale")
-        .filter_map(pid_of).filter(|pid| seen.insert(*pid)).collect()
+    fleet
+        .iter()
+        .filter(|row| row["state"] == "stale")
+        .filter_map(pid_of)
+        .filter(|pid| seen.insert(*pid))
+        .collect()
 }
 
 #[derive(Default)]
@@ -65,7 +76,13 @@ pub trait Fleet {
     fn supervised(&self, pid: u32) -> bool;
     fn birth(&self, pid: u32) -> Option<u64>;
     /// Verify the authorized process identity immediately before dispatch.
-    fn drain(&mut self, pid: u32, birth: u64, budget: Duration, label: &str) -> std::io::Result<bool>;
+    fn drain(
+        &mut self,
+        pid: u32,
+        birth: u64,
+        budget: Duration,
+        label: &str,
+    ) -> std::io::Result<bool>;
 }
 
 pub fn signal_stale_fleet_survivors(
@@ -86,8 +103,12 @@ pub fn signal_stale_fleet_survivors(
             continue;
         };
         let supervised = host.supervised(pid);
-        let profile = rows.iter().find(|row| pid_of(row) == Some(pid))
-            .and_then(|row| row["profile"].as_str()).filter(|s| !s.is_empty()).unwrap_or("gateway");
+        let profile = rows
+            .iter()
+            .find(|row| pid_of(row) == Some(pid))
+            .and_then(|row| row["profile"].as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("gateway");
         let label = format!("{profile} (PID {pid})");
         match host.drain(pid, birth, budget, &label) {
             Ok(true) => {
@@ -112,8 +133,10 @@ mod tests {
     #[test]
     fn only_unhandled_stale_processes_are_considered() {
         let rows = [
-            json!({"state":"stale","pid":5}), json!({"state":"stale","pid":5}),
-            json!({"state":"active","pid":7}), json!({"state":"stale","pid":9}),
+            json!({"state":"stale","pid":5}),
+            json!({"state":"stale","pid":5}),
+            json!({"state":"active","pid":7}),
+            json!({"state":"stale","pid":9}),
             json!({"state":"stale","pid":-1}),
         ];
         assert_eq!(stale_fleet_survivor_pids(&rows, &BTreeSet::from([9])), [5]);

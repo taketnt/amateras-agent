@@ -74,10 +74,16 @@ impl InlineNext<'_> {
             let mut data = Vec::new();
             loop {
                 let Message::Request { body, more } = self.channel.receive()? else {
-                    return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "request interrupted"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "request interrupted",
+                    ));
                 };
                 if body.len() > limit.saturating_sub(data.len()) {
-                    return Err(io::Error::new(io::ErrorKind::InvalidData, "request body too large"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "request body too large",
+                    ));
                 }
                 data.extend(body);
                 if !more {
@@ -88,7 +94,10 @@ impl InlineNext<'_> {
         }
         let data = self.body.as_deref().unwrap_or_default();
         if data.len() > limit {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "request body too large"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "request body too large",
+            ));
         }
         Ok(data)
     }
@@ -131,14 +140,26 @@ pub fn inline_http_middleware(
     if scope != "http" {
         return app(channel);
     }
-    let mut next = InlineNext { app: &mut app, channel, called: false, served: false, body: None };
+    let mut next = InlineNext {
+        app: &mut app,
+        channel,
+        called: false,
+        served: false,
+        body: None,
+    };
     match dispatch(&mut next)? {
         Outcome::Served if next.served => Ok(()),
         Outcome::Served => Err(io::Error::other("request has not been served")),
         Outcome::Respond(_) if next.called => Err(io::Error::other("response already sent")),
         Outcome::Respond(response) => {
-            next.channel.send(Message::Start { status: response.status, headers: response.headers })?;
-            next.channel.send(Message::Body { body: response.body, more: false })
+            next.channel.send(Message::Start {
+                status: response.status,
+                headers: response.headers,
+            })?;
+            next.channel.send(Message::Body {
+                body: response.body,
+                more: false,
+            })
         }
     }
 }
@@ -163,34 +184,70 @@ mod tests {
     #[test]
     fn body_is_replayed_once_and_header_edit_uses_gate_context() -> io::Result<()> {
         let mut pipe = Pipe::default();
-        pipe.0.push_back(Message::Request { body: vec![1], more: true });
-        pipe.0.push_back(Message::Request { body: vec![2], more: false });
-        inline_http_middleware("http", &mut pipe, |io| {
-            assert_eq!(io.receive()?, Message::Request { body: vec![1, 2], more: false });
-            assert!(io.receive().is_err());
-            io.send(Message::Start { status: 200, headers: vec![] })
-        }, |next| {
-            assert_eq!(next.body(2)?, &[1, 2]);
-            serve_with_headers(next, "gate", |profile, _, headers| {
-                headers.push((b"x-profile".to_vec(), profile.as_bytes().to_vec()));
-                Ok(())
-            })
-        })?;
-        assert_eq!(pipe.1, vec![Message::Start {
-            status: 200, headers: vec![(b"x-profile".to_vec(), b"gate".to_vec())]
-        }]);
+        pipe.0.push_back(Message::Request {
+            body: vec![1],
+            more: true,
+        });
+        pipe.0.push_back(Message::Request {
+            body: vec![2],
+            more: false,
+        });
+        inline_http_middleware(
+            "http",
+            &mut pipe,
+            |io| {
+                assert_eq!(
+                    io.receive()?,
+                    Message::Request {
+                        body: vec![1, 2],
+                        more: false
+                    }
+                );
+                assert!(io.receive().is_err());
+                io.send(Message::Start {
+                    status: 200,
+                    headers: vec![],
+                })
+            },
+            |next| {
+                assert_eq!(next.body(2)?, &[1, 2]);
+                serve_with_headers(next, "gate", |profile, _, headers| {
+                    headers.push((b"x-profile".to_vec(), profile.as_bytes().to_vec()));
+                    Ok(())
+                })
+            },
+        )?;
+        assert_eq!(
+            pipe.1,
+            vec![Message::Start {
+                status: 200,
+                headers: vec![(b"x-profile".to_vec(), b"gate".to_vec())]
+            }]
+        );
         Ok(())
     }
 
     #[test]
     fn refusing_a_second_response_does_not_duplicate_the_body() {
         let mut pipe = Pipe::default();
-        let result = inline_http_middleware("http", &mut pipe, |io| {
-            io.send(Message::Body { body: vec![], more: false })
-        }, |next| {
-            next.call_next()?;
-            Ok(Outcome::Respond(Response { status: 401, headers: vec![], body: vec![] }))
-        });
+        let result = inline_http_middleware(
+            "http",
+            &mut pipe,
+            |io| {
+                io.send(Message::Body {
+                    body: vec![],
+                    more: false,
+                })
+            },
+            |next| {
+                next.call_next()?;
+                Ok(Outcome::Respond(Response {
+                    status: 401,
+                    headers: vec![],
+                    body: vec![],
+                }))
+            },
+        );
         assert!(result.is_err());
         assert_eq!(pipe.1.len(), 1);
     }

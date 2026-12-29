@@ -15,7 +15,9 @@ fn named(name: &str) -> bool {
     !name.eq_ignore_ascii_case("default")
         && name.len() <= 64
         && name.starts_with(|c: char| c.is_ascii_alphanumeric())
-        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
 }
 
 fn marker(profile: &Path) -> Option<PathBuf> {
@@ -29,25 +31,38 @@ fn marker(profile: &Path) -> Option<PathBuf> {
 }
 
 fn incomplete(profile: &Path) -> bool {
-    let Some(path) = marker(profile) else { return false };
+    let Some(path) = marker(profile) else {
+        return false;
+    };
     if !profile.is_dir() || profile.is_symlink() || !path.try_exists().unwrap_or(true) {
         return false;
     }
     path.is_symlink()
-        || ["config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db"]
-            .iter().any(|name| {
-                let file = profile.join(name);
-                file.is_file() || file.is_symlink()
-            })
+        || [
+            "config.yaml",
+            ".env",
+            "SOUL.md",
+            "profile.yaml",
+            "auth.json",
+            "state.db",
+        ]
+        .iter()
+        .any(|name| {
+            let file = profile.join(name);
+            file.is_file() || file.is_symlink()
+        })
         || !fs::read_to_string(path).is_ok_and(|s| s.trim() == "deleted")
 }
 
 pub fn delete_incomplete_message(canon: &str, dir: &Path) -> Option<String> {
-    incomplete(dir).then(|| format!(
-        "Deletion of profile '{canon}' did not finish. {} still holds its files. Keep it with \
+    incomplete(dir).then(|| {
+        format!(
+            "Deletion of profile '{canon}' did not finish. {} still holds its files. Keep it with \
          'amateras profile rename {canon} <new-name>' or finish deleting it with \
-         'amateras profile delete {canon}'.", dir.display()
-    ))
+         'amateras profile delete {canon}'.",
+            dir.display()
+        )
+    })
 }
 
 pub fn unfinished_deletes(home: &Path) -> io::Result<Vec<(String, PathBuf)>> {
@@ -72,7 +87,10 @@ pub fn unfinished_deletes(home: &Path) -> io::Result<Vec<(String, PathBuf)>> {
 
 pub fn delete_failed_error(canon: &str, dir: &Path, error: &io::Error) -> String {
     let hint = delete_incomplete_message(canon, dir).unwrap_or_default();
-    format!("Could not remove profile directory {}: {error}. {hint}", dir.display())
+    format!(
+        "Could not remove profile directory {}: {error}. {hint}",
+        dir.display()
+    )
 }
 
 fn record_delete_finished(path: &Path) -> io::Result<()> {
@@ -99,14 +117,19 @@ fn record_delete_finished(path: &Path) -> io::Result<()> {
 }
 
 fn with_unowned<T>(
-    locks: &impl LockProvider, profile: &Path, timeout: Duration,
+    locks: &impl LockProvider,
+    profile: &Path,
+    timeout: Duration,
     work: impl FnOnce() -> io::Result<T>,
 ) -> io::Result<T> {
     let start = Instant::now();
     let mut action = Some(work);
     loop {
         let result = exclusive_maintenance(
-            locks, &[profile.to_owned()], &json!({"pid":std::process::id()}), "profile deletion",
+            locks,
+            &[profile.to_owned()],
+            &json!({"pid":std::process::id()}),
+            "profile deletion",
             |_| (action.take().ok_or(io::ErrorKind::Interrupted)?)(),
         );
         match result {
@@ -141,33 +164,44 @@ pub fn finish_delete(host: &impl RemovalHost, home: &Path, canon: &str) -> io::R
     }
     let profile = home.canonicalize()?.join("profiles").join(canon);
     let tombstone = marker(&profile).ok_or(io::ErrorKind::PermissionDenied)?;
-    if !incomplete(&profile) || tombstone.is_symlink() || !tombstone.is_file()
+    if !incomplete(&profile)
+        || tombstone.is_symlink()
+        || !tombstone.is_file()
         || !host.approve_delete(&profile)
     {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
     host.release_held_by_this_process(&profile);
-    with_unowned(host, &profile, Duration::from_secs(OWNER_RELEASE_WAIT_SECONDS), || {
-        let mut repair = false;
-        for attempt in 0..3 {
-            if profile.is_symlink() || marker(&profile).as_ref() != Some(&tombstone)
-                || !tombstone.is_file() || tombstone.is_symlink()
-            {
-                return Err(io::ErrorKind::PermissionDenied.into());
+    with_unowned(
+        host,
+        &profile,
+        Duration::from_secs(OWNER_RELEASE_WAIT_SECONDS),
+        || {
+            let mut repair = false;
+            for attempt in 0..3 {
+                if profile.is_symlink()
+                    || marker(&profile).as_ref() != Some(&tombstone)
+                    || !tombstone.is_file()
+                    || tombstone.is_symlink()
+                {
+                    return Err(io::ErrorKind::PermissionDenied.into());
+                }
+                let result = host.remove_tree(&profile, repair);
+                if !profile.try_exists()? && !profile.is_symlink() {
+                    return record_delete_finished(&tombstone);
+                }
+                let error = result
+                    .err()
+                    .unwrap_or_else(|| io::Error::other("profile still present"));
+                if attempt == 2 {
+                    return Err(error);
+                }
+                repair = error.kind() == io::ErrorKind::PermissionDenied;
+                thread::sleep(Duration::from_millis(300 * (attempt + 1)));
             }
-            let result = host.remove_tree(&profile, repair);
-            if !profile.try_exists()? && !profile.is_symlink() {
-                return record_delete_finished(&tombstone);
-            }
-            let error = result.err().unwrap_or_else(|| io::Error::other("profile still present"));
-            if attempt == 2 {
-                return Err(error);
-            }
-            repair = error.kind() == io::ErrorKind::PermissionDenied;
-            thread::sleep(Duration::from_millis(300 * (attempt + 1)));
-        }
-        Err(io::ErrorKind::TimedOut.into())
-    })
+            Err(io::ErrorKind::TimedOut.into())
+        },
+    )
 }
 
 #[cfg(test)]

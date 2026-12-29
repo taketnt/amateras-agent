@@ -14,20 +14,38 @@ fn entries_for<'a>(
         if !ADOPTED_PROVIDERS.contains(&p.name()) || row["auth_type"] != "api_key" {
             continue;
         }
-        let label = row["display_name"].as_str().filter(|s| !s.is_empty()).unwrap_or(p.name());
+        let label = row["display_name"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(p.name());
         for name in p.strings("env_vars") {
-            if name.is_empty() || name.starts_with("HERMES_") || skip.contains(name) || entries.contains_key(name) {
+            if name.is_empty()
+                || name.starts_with("HERMES_")
+                || skip.contains(name)
+                || entries.contains_key(name)
+            {
                 continue;
             }
             let secret = !name.ends_with("_URL");
-            let desc = if secret { "API key" } else { "base URL override" };
-            let prompt = if secret { "API key" } else { "base URL (leave empty for default)" };
-            entries.insert(name.into(), json!({
-                "description":format!("{label} {desc}"),
-                "prompt":format!("{label} {prompt}"),
-                "url":row["signup_url"].as_str().filter(|s| !s.is_empty()),
-                "password":secret,"category":"provider","advanced":true
-            }));
+            let desc = if secret {
+                "API key"
+            } else {
+                "base URL override"
+            };
+            let prompt = if secret {
+                "API key"
+            } else {
+                "base URL (leave empty for default)"
+            };
+            entries.insert(
+                name.into(),
+                json!({
+                    "description":format!("{label} {desc}"),
+                    "prompt":format!("{label} {prompt}"),
+                    "url":row["signup_url"].as_str().filter(|s| !s.is_empty()),
+                    "password":secret,"category":"provider","advanced":true
+                }),
+            );
         }
     }
     entries
@@ -54,7 +72,10 @@ impl ProviderEnv<'_> {
     pub fn sync_registered_providers(&mut self, registry: &Registry) -> Result<(), String> {
         self.table.get("")?;
         let shared = registry.list_providers().into_iter().filter(|p| {
-            !matches!(registry.provider_source(p.name()), None | Some("bundled" | "user"))
+            !matches!(
+                registry.provider_source(p.name()),
+                None | Some("bundled" | "user")
+            )
         });
         for (key, entry) in entries_for(shared, &self.names) {
             self.names.insert(key.clone());
@@ -77,10 +98,12 @@ mod tests {
     fn first_provider_wins_and_static_entries_are_preserved() {
         let p = ProviderProfile::from_mapping(&json!({
             "name":"anthropic","env_vars":["A_KEY","A_URL","STATIC"]
-        })).unwrap();
+        }))
+        .unwrap();
         let q = ProviderProfile::from_mapping(&json!({
             "name":"custom","env_vars":["A_KEY"]
-        })).unwrap();
+        }))
+        .unwrap();
         let table = entries_for([&p, &q], &BTreeSet::from(["STATIC".into()]));
         assert_eq!(table.len(), 2);
         assert_eq!(table["A_KEY"]["description"], "anthropic API key");

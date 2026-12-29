@@ -19,8 +19,14 @@ pub fn write_handoff(root: &Path, payload: &Value) -> io::Result<PathBuf> {
     if !payload.is_object() {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    let path = root.join("logs/update_receipts").join(format!("post_swap_{}.json", std::process::id()));
-    let opts = WriteOptions { mode: Some(0o600), fsync_dir: true, ..Default::default() };
+    let path = root
+        .join("logs/update_receipts")
+        .join(format!("post_swap_{}.json", std::process::id()));
+    let opts = WriteOptions {
+        mode: Some(0o600),
+        fsync_dir: true,
+        ..Default::default()
+    };
     atomic_json_write_with(&path, payload, &opts, false, true)?;
     Ok(path)
 }
@@ -46,15 +52,26 @@ pub fn post_swap_command(binary: &Path, handoff: &Path, tail: &[OsString]) -> Ve
 pub fn post_swap_child_env(mut allowed: BTreeMap<String, String>) -> BTreeMap<String, String> {
     allowed.insert(POST_SWAP_ENV.into(), "1".into());
     allowed.insert("AMATERAS_UPDATE_REEXEC".into(), "1".into());
-    allowed.entry(HANDOFF_PID_ENV.into()).or_insert_with(|| std::process::id().to_string());
+    allowed
+        .entry(HANDOFF_PID_ENV.into())
+        .or_insert_with(|| std::process::id().to_string());
     allowed
 }
 
 pub fn takeover_request(payload: &Value, args: &[OsString]) -> io::Result<Value> {
-    let mut map = payload.as_object().cloned().ok_or(io::ErrorKind::InvalidData)?;
-    map.entry("desktop").or_insert_with(|| json!(payload["had_desktop_app_before_update"].as_bool().unwrap_or(false)));
-    map.entry("windows_resume").or_insert_with(|| payload["windows_gateway_resume"].clone());
-    map.entry("assume_yes").or_insert_with(|| json!(args.iter().any(|s| s == "--yes")));
+    let mut map = payload
+        .as_object()
+        .cloned()
+        .ok_or(io::ErrorKind::InvalidData)?;
+    map.entry("desktop").or_insert_with(|| {
+        json!(payload["had_desktop_app_before_update"]
+            .as_bool()
+            .unwrap_or(false))
+    });
+    map.entry("windows_resume")
+        .or_insert_with(|| payload["windows_gateway_resume"].clone());
+    map.entry("assume_yes")
+        .or_insert_with(|| json!(args.iter().any(|s| s == "--yes")));
     map.entry("restart_update").or_insert(Value::Bool(false));
     Ok(Value::Object(map))
 }
@@ -108,14 +125,21 @@ mod tests {
         let root = std::env::temp_dir().join(format!("amateras-handoff-{}", std::process::id()));
         fs::create_dir(&root)?;
         let retry = continue_update_in_fresh_interpreter(
-            &root, Path::new("amateras"), &json!({"windows_gateway_resume":"ready"}),
-            &[], |_| Err(io::ErrorKind::NotFound.into()),
-        )?.unwrap_err();
+            &root,
+            Path::new("amateras"),
+            &json!({"windows_gateway_resume":"ready"}),
+            &[],
+            |_| Err(io::ErrorKind::NotFound.into()),
+        )?
+        .unwrap_err();
         let file = Path::new(retry.command.last().unwrap());
-        assert_eq!(continue_legacy_post_swap(file, &[], |request| {
-            assert_eq!(request["windows_resume"], "ready");
-            Ok(0)
-        })?, 0);
+        assert_eq!(
+            continue_legacy_post_swap(file, &[], |request| {
+                assert_eq!(request["windows_resume"], "ready");
+                Ok(0)
+            })?,
+            0
+        );
         assert!(!file.exists());
         fs::remove_dir_all(root)
     }

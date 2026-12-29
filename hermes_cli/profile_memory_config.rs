@@ -7,27 +7,44 @@ use std::{fs, io, path::Path};
 fn valid(name: &str) -> bool {
     !is_core_memory_provider(name)
         && !matches!(name, "" | "." | "..")
-        && name.bytes().all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
 }
 
 pub fn active_memory_provider(config: &Value) -> Option<&str> {
-    config["memory"]["provider"].as_str().map(str::trim).filter(|n| valid(n))
+    config["memory"]["provider"]
+        .as_str()
+        .map(str::trim)
+        .filter(|n| valid(n))
 }
 
 fn check_path(name: &str) -> bool {
     valid(name)
         && !name.starts_with('.')
-        && !["auth", "profiles", "platforms", "runtime", "gateway_state", "config", "proxy_token"]
-            .iter().any(|p| name.eq_ignore_ascii_case(p))
-        && !SKILL_UNMOUNTABLE_SUBPATHS.iter().any(|p| name.eq_ignore_ascii_case(p))
+        && ![
+            "auth",
+            "profiles",
+            "platforms",
+            "runtime",
+            "gateway_state",
+            "config",
+            "proxy_token",
+        ]
+        .iter()
+        .any(|p| name.eq_ignore_ascii_case(p))
+        && !SKILL_UNMOUNTABLE_SUBPATHS
+            .iter()
+            .any(|p| name.eq_ignore_ascii_case(p))
 }
 
 pub fn cloned_memory_provider<'a>(home: &Path, config: &'a Value) -> Option<&'a str> {
     let name = active_memory_provider(config)?;
     let dir = home.join(name);
     let file = home.join(format!("{name}.json"));
-    (check_path(name) && ((!dir.is_symlink() && dir.is_dir()) || (!file.is_symlink() && file.is_file())))
-        .then_some(name)
+    (check_path(name)
+        && ((!dir.is_symlink() && dir.is_dir()) || (!file.is_symlink() && file.is_file())))
+    .then_some(name)
 }
 
 fn copy_private(src: &Path, dst: &Path) -> io::Result<()> {
@@ -70,11 +87,17 @@ pub fn clone_memory_provider_config(
     config: &Value,
     approve: impl FnOnce(&Path, &Path, &str) -> bool,
 ) -> io::Result<bool> {
-    let Some(name) = active_memory_provider(config) else { return Ok(false) };
+    let Some(name) = active_memory_provider(config) else {
+        return Ok(false);
+    };
     let src = source.canonicalize()?;
     let dst = profile.canonicalize()?;
-    if !check_path(name) || src == dst || source.is_symlink() || profile.is_symlink()
-        || src.starts_with(&dst) || dst.starts_with(src.join(name))
+    if !check_path(name)
+        || src == dst
+        || source.is_symlink()
+        || profile.is_symlink()
+        || src.starts_with(&dst)
+        || dst.starts_with(src.join(name))
         || !approve(&src, &dst, name)
     {
         return Err(io::ErrorKind::PermissionDenied.into());
@@ -97,15 +120,20 @@ pub fn clone_memory_provider_config(
 
 /// Invoke an already isolated local hook without loading plugins or credentials.
 pub fn notify_memory_provider(
-    home: &Path, local: &Value, managed: &Value,
+    home: &Path,
+    local: &Value,
+    managed: &Value,
     effective: impl FnOnce(&Path) -> Option<Value>,
     approved_call: impl FnOnce(&Path, &str) -> Result<(), String>,
 ) -> bool {
     if active_memory_provider(local).is_none() && active_memory_provider(managed).is_none() {
         return false;
     }
-    let Some(cfg) = effective(home) else { return false };
-    active_memory_provider(&cfg).is_some_and(|name| check_path(name) && approved_call(home, name).is_ok())
+    let Some(cfg) = effective(home) else {
+        return false;
+    };
+    active_memory_provider(&cfg)
+        .is_some_and(|name| check_path(name) && approved_call(home, name).is_ok())
 }
 
 #[cfg(test)]
@@ -119,7 +147,13 @@ mod tests {
             assert!(active_memory_provider(&json!({"memory":{"provider":name}})).is_none());
         }
         assert!(!check_path("auth"));
-        assert!(!notify_memory_provider(Path::new("."), &Value::Null, &Value::Null, |_| panic!(), |_, _| panic!()));
+        assert!(!notify_memory_provider(
+            Path::new("."),
+            &Value::Null,
+            &Value::Null,
+            |_| panic!(),
+            |_, _| panic!()
+        ));
     }
 
     #[test]

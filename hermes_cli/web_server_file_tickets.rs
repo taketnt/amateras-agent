@@ -48,11 +48,15 @@ impl FileAuthority {
         if self.workspace.is_some() {
             return Err(io::Error::other("workspace reader required"));
         }
-        response.dispatch(|| {
-            let _guard = lease(&self.homes)?;
-            self.check_live(check)?;
-            checked_open(&self.target)
-        }, random, sink)
+        response.dispatch(
+            || {
+                let _guard = lease(&self.homes)?;
+                self.check_live(check)?;
+                checked_open(&self.target)
+            },
+            random,
+            sink,
+        )
     }
 }
 
@@ -81,10 +85,14 @@ impl FileTickets {
     /// Install one registry per server. Bind the generation captured at admission,
     /// never a generation looked up later after a possible sign-out.
     pub fn new(credentials: Arc<BrowserCredential>) -> Result<Arc<Self>, &'static str> {
-        let registry = Arc::new(Self { credentials, tickets: Mutex::default() });
+        let registry = Arc::new(Self {
+            credentials,
+            tickets: Mutex::default(),
+        });
         let weak = Arc::downgrade(&registry);
         registry.credentials.on_rotate("file tickets", move |_| {
-            weak.upgrade().map_or(0, |registry| registry.revoke_replaced())
+            weak.upgrade()
+                .map_or(0, |registry| registry.revoke_replaced())
         })?;
         Ok(registry)
     }
@@ -113,15 +121,24 @@ impl FileTickets {
         random: impl FnOnce() -> io::Result<[u8; 32]>,
     ) -> io::Result<String> {
         let (route, ttl, remaining) = match route {
-            "download" => ("/api/fs/download", DOWNLOAD_TTL_SECONDS, Some(DOWNLOAD_MAX_REDEMPTIONS)),
+            "download" => (
+                "/api/fs/download",
+                DOWNLOAD_TTL_SECONDS,
+                Some(DOWNLOAD_MAX_REDEMPTIONS),
+            ),
             "stream" => ("/api/files/stream", STREAM_TTL_SECONDS, None),
             _ => return Err(io::Error::other("unknown file route")),
         };
         if query.contains_key("ticket") {
             return Err(io::Error::other("reserved ticket parameter"));
         }
-        let key = resolve_session_token_from(None, random)?.as_str().to_owned();
-        let mut store = self.tickets.lock().map_err(|_| io::Error::other("ticket registry unavailable"))?;
+        let key = resolve_session_token_from(None, random)?
+            .as_str()
+            .to_owned();
+        let mut store = self
+            .tickets
+            .lock()
+            .map_err(|_| io::Error::other("ticket registry unavailable"))?;
         let now = Instant::now();
         store.retain(|t| t.expires > now);
         if !self.current(admission) || store.iter().any(|t| t.key == key) {
@@ -131,13 +148,23 @@ impl FileTickets {
             store.pop_front();
         }
         store.push_back(Ticket {
-            key: key.clone(), route, query: query.into_iter().collect(), remaining,
-            expires: now + Duration::from_secs(ttl), authority, admission,
+            key: key.clone(),
+            route,
+            query: query.into_iter().collect(),
+            remaining,
+            expires: now + Duration::from_secs(ttl),
+            authority,
+            admission,
         });
         Ok(key)
     }
 
-    pub fn redeem(&self, method: &str, path: &str, query: &[(String, String)]) -> Option<FileAuthority> {
+    pub fn redeem(
+        &self,
+        method: &str,
+        path: &str,
+        query: &[(String, String)],
+    ) -> Option<FileAuthority> {
         if !matches!(method, "GET" | "HEAD") {
             return None;
         }
@@ -168,8 +195,8 @@ impl FileTickets {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::browser_credential::generation_of;
+    use super::*;
 
     #[test]
     fn exact_scope_budget_and_credential_rotation() -> io::Result<()> {
@@ -177,11 +204,23 @@ mod tests {
         let generation = generation_of(b"one").unwrap();
         credentials.rotate(generation).unwrap();
         let store = FileTickets::new(credentials.clone()).unwrap();
-        let authority = FileAuthority { target: "a".into(), homes: vec![], workspace: None };
+        let authority = FileAuthority {
+            target: "a".into(),
+            homes: vec![],
+            workspace: None,
+        };
         let params = BTreeMap::from([("path".to_owned(), "a".to_owned())]);
-        let key = store.mint("download", params.clone(), authority.clone(),
-            Admission::OtherAuthenticated, || Ok([1; 32]))?;
-        let mut query = vec![("ticket".to_owned(), key), ("path".to_owned(), "a".to_owned())];
+        let key = store.mint(
+            "download",
+            params.clone(),
+            authority.clone(),
+            Admission::OtherAuthenticated,
+            || Ok([1; 32]),
+        )?;
+        let mut query = vec![
+            ("ticket".to_owned(), key),
+            ("path".to_owned(), "a".to_owned()),
+        ];
         let path = "/api/fs/download";
         assert!(store.redeem("POST", path, &query).is_none());
         assert!(store.redeem("GET", path, &query[..1]).is_none());
@@ -189,8 +228,13 @@ mod tests {
             assert!(store.redeem(method, path, &query).is_some());
         }
         assert!(store.redeem("GET", path, &query).is_none());
-        query[0].1 = store.mint("stream", params, authority, Admission::Browser(generation),
-            || Ok([2; 32]))?;
+        query[0].1 = store.mint(
+            "stream",
+            params,
+            authority,
+            Admission::Browser(generation),
+            || Ok([2; 32]),
+        )?;
         for _ in 0..5 {
             assert!(store.redeem("GET", "/api/files/stream", &query).is_some());
         }

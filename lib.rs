@@ -19,7 +19,31 @@ pub mod persistence {
         pub mod keys;
     }
 }
+pub mod hermes_cli {
+    pub mod partial_compress;
+}
 pub mod agent {
+    pub mod compaction {
+        pub mod _in_place;
+        pub mod _scaffolding;
+        pub mod anchors;
+        pub mod assembly;
+        pub mod compression_lock_attestation;
+        pub mod conversation_compression_archive;
+        pub mod conversation_compression_checkpoint;
+        pub mod conversation_compression_deadline;
+        pub mod conversation_compression_fence;
+        pub mod conversation_compression_lease;
+        pub mod conversation_compression_manual;
+        pub mod conversation_compression_scaffolding;
+        pub mod conversation_compression_store;
+        pub mod conversation_compression_watermark;
+        pub mod cut_plan;
+        pub mod guard;
+        pub mod policy;
+        pub mod row_kinds;
+    }
+    pub mod message_metadata;
     pub mod conversation_loop;
     pub mod session_persistence;
 }

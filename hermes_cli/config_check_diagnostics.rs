@@ -7,6 +7,18 @@ pub struct BundledPlatform {
     pub required: Vec<String>,
 }
 
+pub fn check_config(
+    config: &serde_json::Value,
+    toolset_issues: Vec<String>,
+    disabled: &BTreeSet<String>,
+    platforms: &[BundledPlatform],
+    configured: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let mut issues = Vec::new();
+    super::config_value_checks::validate_voice(config, &mut issues);
+    config_check_diagnostics(toolset_issues, &issues, disabled, platforms, configured)
+}
+
 /// Accept validation results from the runtime without reading or printing credentials.
 pub fn config_check_diagnostics(
     mut toolset_issues: Vec<String>,

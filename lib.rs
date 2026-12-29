@@ -1303,6 +1303,25 @@ pub mod hermes_cli {
     pub mod config_language;
     pub mod config_secret_display;
     pub mod config_turn_limit;
+    pub mod config_defaults_env;
+    pub mod config_env_refs;
+    pub mod config_home;
+    pub mod config_layers;
+    pub mod config_model_section;
+    pub mod config_section_guard;
+    pub mod config_set_scalars;
+    pub mod config_value_checks;
+    pub mod gateway_bundled_env;
+    pub mod gateway_chat_listing;
+    pub mod gateway_chat_startup;
+    pub mod gateway_cli_commands;
+    pub mod gateway_command_errors;
+    pub mod gateway_host_record;
+    pub mod gateway_ld_library_path;
+    pub mod gateway_lock_repair;
+    pub mod gateway_migrate_backends_timeouts;
+    pub mod gateway_replay_gap;
+    pub mod gateway_start_refusal;
     pub mod plugins_settings {
         pub mod cli;
         pub mod fields;

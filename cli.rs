@@ -30,6 +30,40 @@ use run_original as run;
 
 fn run_original(args: &[String]) -> Result<(), String> {
     match args {
+        [cmd, rest @ ..] if rest.last().is_some_and(|s|matches!(s.as_str(),"-h"|"--help"))
+            && amateras_agent::hermes_cli::subcommands::_registry::parser(cmd).is_some() =>
+        {
+            use amateras_agent::hermes_cli::subcommands::{_registry, _shared::Parsed};
+            let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+            match _registry::parse(&words)? {
+                Parsed::Help(text) => println!("{text}"),
+                Parsed::Args(_) => return Err("help flag was part of the command arguments".into()),
+            }
+        }
+        [cmd, rest @ ..] if matches!(cmd.as_str(), "kanban" | "project" | "projects" | "approvals") => {
+            let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
+            let result = if cmd == "approvals" {
+                amateras_agent::hermes_cli::subcommands::approvals::run(&words)
+            } else if cmd == "kanban" {
+                amateras_agent::hermes_cli::kanban::run(&words)
+            } else {
+                amateras_agent::hermes_cli::projects_cmd::run(&words)
+            };
+            match result {
+                Ok(out) => {
+                    if !out.is_empty() {
+                        print!("{out}");
+                        if !out.ends_with('\n') {
+                            println!();
+                        }
+                    }
+                }
+                Err((code, error)) => {
+                    eprintln!("{error}");
+                    std::process::exit(code)
+                }
+            }
+        }
         [cmd, rest @ ..] if cmd == "slack" => {
             amateras_agent::hermes_cli::subcommands::slack::run(rest)?
         }
@@ -111,12 +145,23 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras slack manifest [--write [PATH]]");
             println!("amateras resume ID");
             println!("amateras stop ID");
+            println!("amateras approvals <test|suggest> [options]");
+            println!("amateras project <action> [options]");
+            println!("amateras kanban [--board SLUG] <action>");
             println!("amateras archive DAYS [--apply]");
             println!("amateras unarchive ID");
             println!("amateras pin ID\namateras unpin ID");
         }
         [cmd] if cmd == "--version" => {
             println!("amateras {} (original)", env!("CARGO_PKG_VERSION"))
+        }
+        [cmd, ..] if amateras_agent::hermes_cli::subcommands::_registry::parser(cmd).is_some() => {
+            use amateras_agent::hermes_cli::subcommands::{_registry, _shared::Parsed};
+            let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+            match _registry::parse(&words)? {
+                Parsed::Help(text) => println!("{text}"),
+                Parsed::Args(_) => return Err(format!("{cmd} requires a registered execution handler")),
+            }
         }
         _ => return Err("usage: amateras chat PROMPT".into()),
     }

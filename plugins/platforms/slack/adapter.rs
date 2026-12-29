@@ -1,0 +1,253 @@
+//! Offline decoding for authenticated Slack payloads. The transport must authenticate
+//! the Slack app, verify the installation and enforce its admission policy first.
+use crate::approval::{gate::Choice, gateway_wait::Pending};
+use crate::gateway::{
+    approval_actor::{Actor, Authority, Scope},
+    slash_access::ChatKind,
+};
+use serde_json::Value;
+use std::{collections::HashSet, sync::mpsc::Receiver, time::Duration};
+
+fn id(v: &Value) -> Option<&str> {
+    v.as_str()
+        .or_else(|| v["id"].as_str())
+        .filter(|s| !s.is_empty())
+}
+
+/// Resolve the installation, which can differ from a Slack Connect message's author team.
+pub fn event_team_id<'a>(body: &'a Value, installs: &'a HashSet<String>) -> Option<&'a str> {
+    let event = &body["event"];
+    let authorized = body["authorizations"]
+        .as_array()
+        .and_then(|list| list.iter().find_map(|v| id(&v["team_id"])));
+    let candidates = [
+        authorized,
+        id(&body["team_id"]),
+        id(&event["team_id"]).or_else(|| id(&event["team"])),
+        id(&body["team"]),
+    ];
+    if installs.is_empty() {
+        return candidates.into_iter().flatten().next();
+    }
+    candidates
+        .into_iter()
+        .flatten()
+        .find(|s| installs.contains(*s))
+        .or_else(|| {
+            if installs.len() == 1 {
+                installs.iter().next().map(String::as_str)
+            } else {
+                None
+            }
+        })
+}
+
+pub struct SlackAdapter {
+    installs: HashSet<String>,
+}
+pub struct Sender {
+    team: String,
+    channel: String,
+    user: String,
+    scope: Scope,
+}
+impl Sender {
+    pub fn workspace(&self) -> &str {
+        &self.team
+    }
+    pub fn channel(&self) -> &str {
+        &self.channel
+    }
+    pub fn user(&self) -> &str {
+        &self.user
+    }
+    pub fn actor(&self) -> Actor {
+        self.scope.sender(&self.user).expect("validated sender")
+    }
+    pub fn event_key(&self, event_id: &str) -> String {
+        format!("{}:{event_id}", self.team)
+    }
+    /// Bind the returned Slack message timestamp to the original sender and policy.
+    /// The action's value field is not used for routing.
+    pub fn approval_card(
+        &self,
+        message_ts: &str,
+        approvals: &Value,
+        extra: &Value,
+        timeout: Duration,
+        permanent: bool,
+    ) -> Result<(ApprovalCard, Receiver<Choice>), &'static str> {
+        if message_ts.trim().is_empty() || timeout.is_zero() || timeout > Duration::from_secs(86400)
+        {
+            return Err("invalid approval lifetime or message");
+        }
+        let authority = Authority::new(self.scope.clone(), Some(&self.user), approvals, extra)?;
+        let (pending, rx) = Pending::start(timeout, authority);
+        Ok((
+            ApprovalCard {
+                pending,
+                ts: message_ts.into(),
+                team: self.team.clone(),
+                channel: self.channel.clone(),
+                permanent,
+            },
+            rx,
+        ))
+    }
+}
+
+pub struct ApprovalCard {
+    pending: Pending,
+    ts: String,
+    team: String,
+    channel: String,
+    permanent: bool,
+}
+
+impl SlackAdapter {
+    /// Provide the installation IDs verified by the calling transport.
+    pub fn new(teams: &[&str]) -> Result<Self, &'static str> {
+        if teams.is_empty()
+            || teams.iter().any(|s| {
+                !s.starts_with('T') || s.len() < 2 || !s.bytes().all(|b| b.is_ascii_alphanumeric())
+            })
+        {
+            return Err("invalid Slack installation");
+        }
+        Ok(Self {
+            installs: teams.iter().map(|s| s.to_string()).collect(),
+        })
+    }
+
+    fn sender(
+        &self,
+        team: &str,
+        channel: &str,
+        user: &str,
+        kind: ChatKind,
+    ) -> Result<Sender, &'static str> {
+        if !self.installs.contains(team)
+            || !user.starts_with(['U', 'W'])
+            || !channel.starts_with(['D', 'C', 'G'])
+            || [channel, user]
+                .iter()
+                .any(|s| s.len() < 2 || !s.bytes().all(|b| b.is_ascii_alphanumeric()))
+        {
+            return Err("invalid Slack sender");
+        }
+        let scope = Scope::new("slack", team, channel, kind)?;
+        scope.sender(user)?;
+        Ok(Sender {
+            team: team.into(),
+            channel: channel.into(),
+            user: user.into(),
+            scope,
+        })
+    }
+
+    /// Only human messages and mentions. Do not infer an actor from text, files or forwarded content.
+    pub fn message_sender(&self, body: &Value) -> Result<Sender, &'static str> {
+        let e = &body["event"];
+        if body["type"] != "event_callback"
+            || !matches!(e["type"].as_str(), Some("message" | "app_mention"))
+            || !e["bot_id"].is_null()
+            || !e["bot_profile"].is_null()
+            || !(e["subtype"].is_null()
+                || e["subtype"] == "file_share"
+                || e["subtype"] == "thread_broadcast")
+        {
+            return Err("unsupported Slack event");
+        }
+        let team = event_team_id(body, &self.installs).ok_or("unknown Slack workspace")?;
+        let channel = e["channel"].as_str().ok_or("missing Slack channel")?;
+        let direct = channel.starts_with('D') || e["channel_type"] == "im";
+        let author = id(&e["user_team"]).or_else(|| id(&e["team"]));
+        if direct && author.is_some_and(|t| !self.installs.contains(t)) {
+            return Err("foreign direct message");
+        }
+        self.sender(
+            team,
+            channel,
+            e["user"].as_str().ok_or("missing Slack user")?,
+            if direct {
+                ChatKind::Direct
+            } else {
+                ChatKind::Group
+            },
+        )
+    }
+
+    pub fn slash_sender(&self, command: &Value) -> Result<Sender, &'static str> {
+        let team = command["team_id"].as_str().ok_or("missing Slack team")?;
+        let channel = command["channel_id"]
+            .as_str()
+            .ok_or("missing Slack channel")?;
+        self.sender(
+            team,
+            channel,
+            command["user_id"].as_str().ok_or("missing Slack user")?,
+            if channel.starts_with('D') {
+                ChatKind::Direct
+            } else {
+                ChatKind::Group
+            },
+        )
+    }
+
+    /// Resolve a single verified Block Kit action. An unauthorized response leaves the card pending.
+    pub fn handle_approval_action(
+        &self,
+        card: &mut ApprovalCard,
+        body: &Value,
+        admitted: bool,
+    ) -> Result<bool, &'static str> {
+        if !admitted || body["type"] != "block_actions" {
+            return Err("Slack interaction not admitted");
+        }
+        let team = id(&body["team"])
+            .or_else(|| id(&body["team_id"]))
+            .ok_or("missing Slack team")?;
+        let channel = body["channel"]["id"]
+            .as_str()
+            .ok_or("missing Slack channel")?;
+        if team != card.team
+            || channel != card.channel
+            || body["message"]["ts"] != card.ts
+            || body.get("team_id").is_some_and(|v| id(v) != Some(team))
+            || body["container"]
+                .get("message_ts")
+                .is_some_and(|v| v != &card.ts)
+            || body["container"]
+                .get("channel_id")
+                .is_some_and(|v| v != channel)
+        {
+            return Err("Slack approval card mismatch");
+        }
+        let user = body["user"]["id"].as_str().ok_or("missing Slack user")?;
+        let sender = self.sender(
+            team,
+            channel,
+            user,
+            if channel.starts_with('D') {
+                ChatKind::Direct
+            } else {
+                ChatKind::Group
+            },
+        )?;
+        let [action] = body["actions"]
+            .as_array()
+            .ok_or("missing action")?
+            .as_slice()
+        else {
+            return Err("expected one Slack action");
+        };
+        let choice = match action["action_id"].as_str() {
+            Some("hermes_approve_once") => Choice::Once,
+            Some("hermes_approve_session") => Choice::Session,
+            Some("hermes_approve_always") if card.permanent => Choice::Always,
+            Some("hermes_deny") => Choice::Deny,
+            _ => return Err("unsupported Slack approval action"),
+        };
+        card.pending.resolve(&sender.actor(), choice)
+    }
+}

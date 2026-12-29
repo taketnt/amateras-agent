@@ -53,11 +53,14 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod approval_actor;
+    pub mod session_identity;
+    pub mod session_route_identity;
     pub mod slash_access;
     pub mod platforms {
         pub mod api_server;
         mod api_server_run_idempotency;
         pub mod api_server_runs;
+        pub mod send_targets;
     }
 }
 #[path = "claude-subscription-directsdk/directsdk.rs"]
@@ -69,4 +72,25 @@ pub mod approval {
     pub mod gate;
     pub(crate) mod gateway_wait;
     pub mod tool_policy;
+}
+
+pub mod plugins {
+    pub mod platforms {
+        pub mod slack {
+            pub mod adapter;
+            pub mod adapter_authorship;
+            pub mod adapter_config_readers;
+            pub mod adapter_forwarded;
+            pub mod adapter_image_batch;
+            pub mod adapter_slash_lane;
+            pub mod adapter_slash_payload;
+            pub mod adapter_slash_reply;
+            pub mod file_urls;
+            pub mod gateway_env;
+            pub mod send_targets;
+        }
+    }
+}
+pub mod hermes_cli {
+    pub mod route_identity;
 }

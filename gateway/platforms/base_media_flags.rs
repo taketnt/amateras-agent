@@ -29,7 +29,10 @@ mod tests {
     fn legacy_flags_are_unknown_and_never_shorten_an_existing_list() {
         let urls = vec![String::from("a"), String::from("b"), String::from("c")];
         let original = [Some(false), Some(true)];
-        assert_eq!(pad_inline_flags(&urls, &original), [Some(false), Some(true), None]);
+        assert_eq!(
+            pad_inline_flags(&urls, &original),
+            [Some(false), Some(true), None]
+        );
         assert_eq!(pad_inline_flags(&urls[..1], &original), original);
         assert_eq!(pad_inline_flags(&[], &original), original);
         assert!(pad_inline_flags(&[], &[]).is_empty());

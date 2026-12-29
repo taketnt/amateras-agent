@@ -34,7 +34,7 @@ pub fn bounded_args(args: &Value) -> Value {
     let mut result = json!({});
     let mut remaining = MAX_TOOL_EVENT_CHARS / 2;
     for (key, v) in args.as_object().into_iter().flatten() {
-        if remaining == 0 || result.as_object().is_some_and(|m|m.len() >= 64) {
+        if remaining == 0 || result.as_object().is_some_and(|m| m.len() >= 64) {
             break;
         }
         let name: String = key.chars().take(256).collect();
@@ -72,22 +72,28 @@ mod tests {
     #[test]
     fn escaping_preserves_quoted_punctuation_and_surrogate_pairs() {
         let data = json!(["a,b:c\"d", "\u{7f}", "😃"]);
-        assert_eq!(bounded_result(&data, false), r#"["a,b:c\"d", "\u007f", "\ud83d\ude03"]"#);
+        assert_eq!(
+            bounded_result(&data, false),
+            r#"["a,b:c\"d", "\u007f", "\ud83d\ude03"]"#
+        );
         let below = json!({"key":"a".repeat(MAX_TOOL_EVENT_CHARS - 11)});
         assert_eq!(ascii_json(&below).len(), MAX_TOOL_EVENT_CHARS);
         assert_eq!(bounded_args(&below), below);
     }
     #[test]
     fn truncated_result_is_valid_json_with_exact_character_prefix() {
-        for error in [true,false] {
+        for error in [true, false] {
             let mut source = "日".repeat(MAX_TOOL_EVENT_CHARS);
             assert_eq!(bounded_result(&json!(source), error), source);
             source.push('!');
             let wire = bounded_result(&json!(source), error);
             let decoded: Value = serde_json::from_str(&wire).unwrap();
-            assert_eq!(decoded["truncated"],true);
+            assert_eq!(decoded["truncated"], true);
             let key = if error { "error" } else { "output" };
-            assert_eq!(decoded[key].as_str().unwrap().chars().count(), MAX_TOOL_EVENT_CHARS / 2);
+            assert_eq!(
+                decoded[key].as_str().unwrap().chars().count(),
+                MAX_TOOL_EVENT_CHARS / 2
+            );
             assert!(wire.is_ascii());
         }
     }
@@ -95,13 +101,15 @@ mod tests {
     fn args_keep_locations_and_cap_the_result_field_count() {
         let mut args = json!({"path":"x","body":"😀".repeat(10000),"count":5});
         let shortened = bounded_args(&args);
-        assert_eq!(shortened["body"].as_str().unwrap().chars().count(),4096);
-        assert_eq!(args["body"].as_str().unwrap().chars().count(),10000);
-        args["body"]=json!("a".repeat(MAX_TOOL_EVENT_CHARS));
-        let shortened=bounded_args(&args);
-        assert_eq!(shortened["path"],"x");
-        assert_eq!(shortened["count"],"5");
-        for n in 0..70 { args[format!("item_{n}")]=json!(n); }
-        assert_eq!(bounded_args(&args).as_object().unwrap().len(),64);
+        assert_eq!(shortened["body"].as_str().unwrap().chars().count(), 4096);
+        assert_eq!(args["body"].as_str().unwrap().chars().count(), 10000);
+        args["body"] = json!("a".repeat(MAX_TOOL_EVENT_CHARS));
+        let shortened = bounded_args(&args);
+        assert_eq!(shortened["path"], "x");
+        assert_eq!(shortened["count"], "5");
+        for n in 0..70 {
+            args[format!("item_{n}")] = json!(n);
+        }
+        assert_eq!(bounded_args(&args).as_object().unwrap().len(), 64);
     }
 }

@@ -7,7 +7,9 @@ pub fn status_chat_type(source: &Value) -> &str {
         "group"
     } else {
         let kind = &source["chat_type"];
-        kind.as_str().or_else(|| kind["value"].as_str()).unwrap_or_default()
+        kind.as_str()
+            .or_else(|| kind["value"].as_str())
+            .unwrap_or_default()
     }
 }
 pub fn is_terminal_failure_status(notice: &Notice<'_>) -> bool {
@@ -67,10 +69,12 @@ pub fn empty_ladder_status(message: &str) -> bool {
         let dash = w[4].chars().all(|c| c == '-' || c == '—');
         dash && ((w[0].ends_with("model")
             && w[1..4] == ["returning", "empty", "responses"]
-            && w[5..7] == ["switching", "to"] && w[7].starts_with("fallback"))
+            && w[5..7] == ["switching", "to"]
+            && w[7].starts_with("fallback"))
             || (w[0].ends_with("repeatedly")
-            && w[1..4] == ["returning", "empty", "content"]
-            && w[5..7] == ["skipping", "further"] && w[7].starts_with("retries")))
+                && w[1..4] == ["returning", "empty", "content"]
+                && w[5..7] == ["skipping", "further"]
+                && w[7].starts_with("retries")))
     })
 }
 
@@ -87,7 +91,9 @@ pub fn status_template_to_regex(mut template: &str) -> String {
                 }
             }
         }
-        let Some(c) = template.chars().next() else { break };
+        let Some(c) = template.chars().next() else {
+            break;
+        };
         if "()[]{}?*+-|^$\\.&~# \t\n\r\u{b}\u{c}".contains(c) {
             out.push('\\');
         }
@@ -103,7 +109,10 @@ mod tests {
     use serde_json::json;
 
     fn overflow(tokens: &str, reason: &str) -> String {
-        DM_ONLY[1].replace("{tokens:,}", tokens).replace("{threshold:,}", "1,000").replace("{reason}", reason)
+        DM_ONLY[1]
+            .replace("{tokens:,}", tokens)
+            .replace("{threshold:,}", "1,000")
+            .replace("{reason}", reason)
     }
 
     #[test]
@@ -114,8 +123,15 @@ mod tests {
         }
         let source = json!({"chat_type":"dm","shared_session":true});
         assert!(hidden_outside_dm(status_chat_type(&source), &warning));
-        assert_eq!(status_chat_type(&json!({"chat_type":{"value":"thread"}})), "thread");
-        for text in [format!("> {warning}"), format!("{warning}\n"), overflow("100", "")] {
+        assert_eq!(
+            status_chat_type(&json!({"chat_type":{"value":"thread"}})),
+            "thread"
+        );
+        for text in [
+            format!("> {warning}"),
+            format!("{warning}\n"),
+            overflow("100", ""),
+        ] {
             assert!(!hidden_outside_dm("thread", &text));
         }
     }
@@ -125,23 +141,36 @@ mod tests {
         for n in ["0", "9", "999", "1,000", "123,000,999"] {
             assert!(hidden_outside_dm("channel", &overflow(n, "busy")));
         }
-        for n in ["", "00", "01", "1000", "0,001", "1,00", "1,000,", "-1", "1.1"] {
+        for n in [
+            "", "00", "01", "1000", "0,001", "1,00", "1,000,", "-1", "1.1",
+        ] {
             assert!(!hidden_outside_dm("group", &overflow(n, "busy")));
         }
-        let refill = DM_ONLY[0].replace("{strikes}", "2").replace("{floor:,}", "1,000")
-            .replace("{threshold:,}", "2,000").replace("{calls}", "3");
+        let refill = DM_ONLY[0]
+            .replace("{strikes}", "2")
+            .replace("{floor:,}", "1,000")
+            .replace("{threshold:,}", "2,000")
+            .replace("{calls}", "3");
         assert!(hidden_outside_dm("group", &refill));
         assert!(!hidden_outside_dm("dm", &refill));
     }
 
     #[test]
     fn terminal_categories_and_empty_ladder_are_distinct() {
-        assert!(is_terminal_failure_status(&Notice::TerminalFailureText("x")));
+        assert!(is_terminal_failure_status(&Notice::TerminalFailureText(
+            "x"
+        )));
         assert!(!is_terminal_failure_status(&Notice::DiagnosticText("x")));
         assert!(!is_terminal_failure_status(&Notice::Text("x")));
-        assert!(empty_ladder_status("model returning empty responses — switching to fallback..."));
-        assert!(empty_ladder_status("⚠ repeatedly\treturning empty content -- skipping further retries"));
-        assert!(!empty_ladder_status("model returning empty responses switching to fallback"));
+        assert!(empty_ladder_status(
+            "model returning empty responses — switching to fallback..."
+        ));
+        assert!(empty_ladder_status(
+            "⚠ repeatedly\treturning empty content -- skipping further retries"
+        ));
+        assert!(!empty_ladder_status(
+            "model returning empty responses switching to fallback"
+        ));
         assert_eq!(status_template_to_regex("({n:,})[]"), r"\([\d,]+\)\[\]");
     }
 }

@@ -49,16 +49,26 @@ mod tests {
     #[test]
     fn outage_does_not_change_success_or_unrelated_failure() {
         let guard = |r: Result<u8, Failure>| config_unavailable_middleware(r, classify);
-        assert_eq!(guard(Err(Failure::Backend("設定 unavailable".into()))), Err(Ok((503, json!({
-            "error":{"message":"設定 unavailable","type":"server_error","code":"config_backend_unavailable"}
-        })))));
+        assert_eq!(
+            guard(Err(Failure::Backend("設定 unavailable".into()))),
+            Err(Ok((
+                503,
+                json!({
+                    "error":{"message":"設定 unavailable","type":"server_error","code":"config_backend_unavailable"}
+                })
+            )))
+        );
         assert_eq!(guard(Ok(7)), Ok(7));
-        assert_eq!(guard(Err(Failure::Other(503))), Err(Err(Failure::Other(503))));
+        assert_eq!(
+            guard(Err(Failure::Other(503))),
+            Err(Err(Failure::Other(503)))
+        );
     }
 
     #[test]
     fn successful_handlers_skip_error_inspection() {
-        let value = config_unavailable_middleware(Ok::<_, Failure>(42), |_| panic!("unexpected lookup"));
+        let value =
+            config_unavailable_middleware(Ok::<_, Failure>(42), |_| panic!("unexpected lookup"));
         assert_eq!(value, Ok(42));
     }
 }

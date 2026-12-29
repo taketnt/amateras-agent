@@ -59,7 +59,8 @@ mod tests {
     fn still_image_brands_require_a_complete_ftyp_box() {
         let mut data = *b"\0\0\0\x10ftypheic\0\0\0\0";
         for brand in [
-            b"avif", b"avis", b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1", b"heim", b"heis",
+            b"avif", b"avis", b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1", b"heim",
+            b"heis",
         ] {
             data[8..12].copy_from_slice(brand);
             assert!(looks_like_image(&data));

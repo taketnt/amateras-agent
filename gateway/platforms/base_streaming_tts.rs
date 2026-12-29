@@ -55,9 +55,7 @@ pub fn streaming_tts_turn_key(
         let message = &event["message_id"];
         // Python's event fallback uses truthiness. An explicit turn generation,
         // on the other hand, only falls back when it is absent or null.
-        if message.is_null() || message == false || message == ""
-            || message.as_f64() == Some(0.0)
-        {
+        if message.is_null() || message == false || message == "" || message.as_f64() == Some(0.0) {
             marker(&event["platform_update_id"])
         } else {
             marker(message).or_else(|| marker(&event["platform_update_id"]))
@@ -88,7 +86,10 @@ mod tests {
             (json!(false), "chat:False"),
             (Value::Null, "chat:msg"),
         ] {
-            assert_eq!(streaming_tts_turn_key(Some("chat"), Some(&mark), Some(&event)).as_deref(), Some(expected));
+            assert_eq!(
+                streaming_tts_turn_key(Some("chat"), Some(&mark), Some(&event)).as_deref(),
+                Some(expected)
+            );
         }
         assert_eq!(streaming_tts_turn_key(None, Some(&json!(0)), None), None);
         assert_eq!(streaming_tts_turn_key(Some(""), None, Some(&event)), None);
@@ -99,17 +100,33 @@ mod tests {
     fn missing_or_false_event_id_falls_back_to_update_id() {
         for mark in [json!(0), json!(false), json!(""), Value::Null] {
             let event = json!({"message_id":mark,"platform_update_id":0});
-            assert_eq!(streaming_tts_turn_key(Some("a"), None, Some(&event)).as_deref(), Some("a:0"));
+            assert_eq!(
+                streaming_tts_turn_key(Some("a"), None, Some(&event)).as_deref(),
+                Some("a:0")
+            );
         }
         let event = json!({"message_id":"0","platform_update_id":"update"});
-        assert_eq!(streaming_tts_turn_key(Some("a"), None, Some(&event)).as_deref(), Some("a:0"));
-        assert_eq!(streaming_tts_turn_key(Some("a"), None, Some(&json!({}))), None);
+        assert_eq!(
+            streaming_tts_turn_key(Some("a"), None, Some(&event)).as_deref(),
+            Some("a:0")
+        );
+        assert_eq!(
+            streaming_tts_turn_key(Some("a"), None, Some(&json!({}))),
+            None
+        );
     }
 
     #[test]
     fn cancellation_drops_late_pcm_but_never_replays_audible_output() {
         let mut handle = StreamingTtsHandle::default();
-        assert_eq!(handle.audio_format, AudioFormat { sample_rate: 24000, channels: 1, sample_width: 2 });
+        assert_eq!(
+            handle.audio_format,
+            AudioFormat {
+                sample_rate: 24000,
+                channels: 1,
+                sample_width: 2
+            }
+        );
         assert!(handle.accepts(&[1, 2]));
         assert!(!handle.accepts(&[1]));
         let mut completed = HashSet::new();
@@ -118,8 +135,23 @@ mod tests {
         handle.abort();
         assert!(!handle.accepts(&[1, 2]));
         assert!(handle.remember(&mut completed, Some("a:4".into())));
-        assert!(streaming_tts_should_skip_whole_file(&completed, Some("a"), Some(&json!(4)), None));
-        assert!(!streaming_tts_should_skip_whole_file(&completed, Some("a"), Some(&json!(5)), None));
-        assert!(!streaming_tts_should_skip_whole_file(&completed, Some("b"), Some(&json!(4)), None));
+        assert!(streaming_tts_should_skip_whole_file(
+            &completed,
+            Some("a"),
+            Some(&json!(4)),
+            None
+        ));
+        assert!(!streaming_tts_should_skip_whole_file(
+            &completed,
+            Some("a"),
+            Some(&json!(5)),
+            None
+        ));
+        assert!(!streaming_tts_should_skip_whole_file(
+            &completed,
+            Some("b"),
+            Some(&json!(4)),
+            None
+        ));
     }
 }

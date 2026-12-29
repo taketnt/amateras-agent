@@ -163,8 +163,8 @@ impl WebSocketRelayTransport {
                 if frame.get("botId").is_some_and(|v| v != bot) {
                     return None;
                 }
-                let descriptor=CapabilityDescriptor::from_json(&raw.to_string()).ok()?;
-                self.descriptors.insert(platform.into(),descriptor);
+                let descriptor = CapabilityDescriptor::from_json(&raw.to_string()).ok()?;
+                self.descriptors.insert(platform.into(), descriptor);
                 self.backoff.connection_up(generation, now);
                 Some(Event::Ready(platform.into()))
             }
@@ -274,8 +274,10 @@ impl RelayTransport for WebSocketRelayTransport {
             return Err("relay unavailable");
         }
         let bot = self.endpoint.bot(p).ok_or("unsupported platform")?;
-        let op=action["op"].as_str().ok_or("missing operation")?;
-        if !self.descriptors.get(p).is_some_and(|d| d.supports_op(op)){return Err("unsupported operation")}
+        let op = action["op"].as_str().ok_or("missing operation")?;
+        if !self.descriptors.get(p).is_some_and(|d| d.supports_op(op)) {
+            return Err("unsupported operation");
+        }
         let data = project(
             action,
             &[

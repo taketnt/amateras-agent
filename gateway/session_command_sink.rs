@@ -1,5 +1,5 @@
 //! Local command handlers write their intent here. Only the client submits the next turn.
-#[derive(Default,Debug,PartialEq,Eq)]
+#[derive(Default, Debug, PartialEq, Eq)]
 pub struct CommandSink {
     pub notices: Vec<String>,
     pub prompt: Option<String>,
@@ -50,14 +50,14 @@ mod tests {
                 sink.display = Some("review".into());
                 42
             });
-            assert_eq!(answer,42);
+            assert_eq!(answer, 42);
             assert!(inner.attachments_used);
             assert!(inner.notices.is_empty());
             ctx.active_sink().unwrap().goal_resume = Some("task".into());
         });
         assert!(ctx.active_sink().is_none());
         assert_eq!(outer.notices, ["ack"]);
-        assert_eq!(outer.goal_resume.as_deref(),Some("task"));
+        assert_eq!(outer.goal_resume.as_deref(), Some("task"));
         assert!(!outer.attachments_used);
         assert!(outer.display.is_none());
     }
@@ -70,11 +70,14 @@ mod tests {
                 ctx.capture::<()>(|_| panic!("local failure"));
             }));
             assert!(failed.is_err());
-            assert_eq!(ctx.active_sink().unwrap().prompt.as_deref(), Some("continue"));
+            assert_eq!(
+                ctx.active_sink().unwrap().prompt.as_deref(),
+                Some("continue")
+            );
         });
         assert_eq!(outer.prompt.as_deref(), Some("continue"));
-        let (err, sink) = capture(|_| Err::<(),_>("error"));
+        let (err, sink) = capture(|_| Err::<(), _>("error"));
         assert_eq!(err, Err("error"));
-        assert_eq!(sink,CommandSink::default());
+        assert_eq!(sink, CommandSink::default());
     }
 }

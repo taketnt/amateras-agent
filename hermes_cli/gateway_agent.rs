@@ -1,0 +1,253 @@
+//! Session-scoped gateway turns. Construction and event processing never submit a prompt.
+use super::gateway_cli_commands::Connection;
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+
+/// Authorization covers the exact operation, arguments, session and connection epoch.
+/// Implementations must reject credential forwarding and unauthorized inference.
+pub trait Authorized: Connection {
+    fn permits(&self, method: &str, args: &Value) -> bool;
+    fn epoch(&self) -> u64;
+}
+
+pub(super) fn rpc(c: &mut impl Authorized, method: &str, args: Value) -> Result<Value, String> {
+    if !c.permits(method, &args) {
+        return Err("gateway operation denied".into());
+    }
+    let epoch = c.epoch();
+    let reply = c.call(method, args).map_err(|e| e.message)?;
+    if epoch != c.epoch() {
+        return Err("gateway connection replaced".into());
+    }
+    Ok(reply)
+}
+
+pub fn stats_from_snapshot_usage(usage: &Value) -> Option<Value> {
+    let used = usage["context_used"].as_u64()?;
+    let mut v = json!({"last_prompt_tokens":used,"context_tokens":used,
+        "context_length":usage["context_max"].as_u64().unwrap_or_default(),
+        "context_source":usage["context_source"].as_str().filter(|s| !s.is_empty()).unwrap_or("provider_usage")});
+    if let Some(n) = usage["compressions"].as_u64() {
+        v["compression_count"] = json!(n);
+    }
+    Some(v)
+}
+
+pub fn review_summary_line(payload: &Value) -> Option<String> {
+    let text = payload["text"].as_str()?.trim();
+    (!text.is_empty()).then(|| format!("  {text}"))
+}
+
+#[derive(Default)]
+pub struct GatewayAgent {
+    session: String,
+    admission: Option<String>,
+    submission: Option<String>,
+    generation: Option<u64>,
+    segment: String,
+    seen: BTreeSet<String>,
+    gapped: bool,
+    pub stats: Option<Value>,
+    pub result: Option<Value>,
+}
+
+impl GatewayAgent {
+    pub fn new(session: &str) -> Self {
+        Self {
+            session: session.into(),
+            ..Self::default()
+        }
+    }
+
+    pub fn submit(
+        &mut self,
+        c: &mut impl Authorized,
+        id: &str,
+        message: &str,
+        persisted: Option<&str>,
+    ) -> Result<Value, String> {
+        if self.session.trim().is_empty()
+            || id.trim().is_empty()
+            || self.submission.is_some()
+            || self.admission.is_some()
+        {
+            return Err("missing session or unresolved turn".into());
+        }
+        let text = persisted.unwrap_or(message);
+        let mut args = json!({"session_id":self.session,"submission_id":id,"text":text});
+        if text != message {
+            args["api_text"] = json!(message);
+        }
+        if !c.permits("prompt.submit", &args) {
+            return Err("prompt denied".into());
+        }
+        self.submission = Some(id.into());
+        let receipt = rpc(c, "prompt.submit", args)?;
+        self.adopt(&receipt)?;
+        Ok(receipt)
+    }
+
+    /// An uncertain submission must be reconciled with its original id, never resubmitted.
+    pub fn adopt(&mut self, receipt: &Value) -> Result<(), String> {
+        let id = receipt["admission_id"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or("missing admission")?;
+        if self.session.is_empty()
+            || self.admission.is_some()
+            || receipt["session_id"]
+                .as_str()
+                .is_some_and(|s| s != self.session)
+            || receipt["submission_id"]
+                .as_str()
+                .is_some_and(|s| self.submission.as_deref() != Some(s))
+        {
+            return Err("turn identity mismatch".into());
+        }
+        self.admission = Some(id.into());
+        self.generation = receipt["execution_generation"].as_u64();
+        self.gapped = false;
+        self.seen.clear();
+        self.segment.clear();
+        self.result = None;
+        if receipt["status"] == "terminal" {
+            self.finish(receipt);
+        }
+        Ok(())
+    }
+
+    pub fn replay_gap(&mut self) {
+        self.gapped = true;
+    }
+
+    fn finish(&mut self, receipt: &Value) {
+        if let Some(s) = stats_from_snapshot_usage(&receipt["usage"]) {
+            self.stats = Some(s);
+        }
+        self.result = Some(receipt.clone());
+        self.admission = None;
+        self.generation = None;
+        self.submission = None;
+    }
+
+    pub fn recover(&mut self, c: &mut impl Authorized) -> Result<Value, String> {
+        let id = self.admission.as_deref().ok_or("no admitted turn")?;
+        let r = rpc(
+            c,
+            "prompt.receipt",
+            json!({"session_id":self.session,"admission_id":id,"include_result":true}),
+        )?;
+        if r["admission_id"].as_str().is_some_and(|a| a != id)
+            || r["session_id"].as_str().is_some_and(|s| s != self.session)
+            || self
+                .generation
+                .zip(r["execution_generation"].as_u64())
+                .is_some_and(|(a, b)| a != b)
+        {
+            return Err("receipt mismatch".into());
+        }
+        if r["status"] == "terminal" {
+            self.finish(&r);
+        } else if self.generation.is_none() {
+            self.generation = r["execution_generation"].as_u64();
+        }
+        Ok(r)
+    }
+
+    pub fn control(
+        &self,
+        c: &mut impl Authorized,
+        verb: &str,
+        text: &str,
+    ) -> Result<Value, String> {
+        let generation = self.generation.ok_or("execution not ready")?;
+        let method = match verb {
+            "interrupt" => "session.interrupt",
+            "redirect" => "session.redirect",
+            "steer" => "session.steer",
+            _ => return Err("unsupported control".into()),
+        };
+        let mut args = json!({"session_id":self.session,"execution_generation":generation});
+        if verb != "interrupt" {
+            args["text"] = json!(text);
+        }
+        rpc(c, method, args)
+    }
+
+    pub fn event(&mut self, frame: &Value) -> Option<Value> {
+        let kind = frame["type"].as_str()?;
+        let p = &frame["payload"];
+        let id = frame["admission_id"]
+            .as_str()
+            .or_else(|| p["admission_id"].as_str())?;
+        if frame["session_id"] != self.session || self.admission.as_deref() != Some(id) {
+            return None;
+        }
+        if let Some(g) = frame["execution_generation"].as_u64() {
+            if self.generation.is_some_and(|old| old != g) {
+                return None;
+            }
+            self.generation = Some(g);
+        }
+        match kind {
+            "message.delta" if self.gapped => return None,
+            "message.delta" => match p["text"].as_str() {
+                Some(text) => self.segment.push_str(text),
+                None => self.segment.clear(),
+            },
+            "message.interim" | "message.complete" => {
+                let text = p["text"].as_str().unwrap_or_default().trim();
+                let shown = text.is_empty()
+                    || text == self.segment.trim()
+                    || !self.seen.insert(text.into());
+                if !text.is_empty() {
+                    self.seen.insert(text.into());
+                }
+                self.segment.clear();
+                if kind == "message.complete" {
+                    self.finish(p);
+                }
+                if shown {
+                    return None;
+                }
+            }
+            "review.summary" | "plugin.card" => return review_summary_line(p).map(Value::String),
+            "message.start"
+            | "tool.generating"
+            | "tool.progress"
+            | "tool.start"
+            | "tool.complete"
+            | "todo.updated"
+            | "session.control.update"
+            | "notification.show"
+            | "notification.clear"
+            | "reaction"
+            | "agent.print"
+            | "approval.request"
+            | "clarify.request" => {}
+            _ => return None,
+        }
+        Some(frame.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stale_generation_and_repeated_text() {
+        let mut agent = GatewayAgent::new("s");
+        agent
+            .adopt(&json!({"admission_id":"a","execution_generation":3}))
+            .unwrap();
+        let mut f = json!({"session_id":"s","admission_id":"a","execution_generation":2,
+            "type":"message.delta","payload":{"text":"hi"}});
+        assert!(agent.event(&f).is_none());
+        f["execution_generation"] = json!(3);
+        assert!(agent.event(&f).is_some());
+        f["type"] = json!("message.complete");
+        assert!(agent.event(&f).is_none());
+        assert!(agent.result.is_some());
+    }
+}

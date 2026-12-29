@@ -73,3 +73,63 @@ fn edition_and_profile_match_build() {
         );
     }
 }
+
+#[test]
+fn continue_uses_saved_history_and_never_creates_a_missing_name() {
+    let home = std::env::temp_dir().join(format!("amateras-cli-continue-{}", std::process::id()));
+    std::fs::create_dir(&home).unwrap();
+    let invoke = |args: &[&str], input: &[u8]| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_amateras"))
+            .env_clear()
+            .env("AMATERAS_HOME", &home)
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(input).unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let answer = b"{\"role\":\"assistant\",\"content\":\"done\"}\n";
+    let created = invoke(&["chat", "--session", "review", "first"], answer);
+    assert!(
+        created.status.success(),
+        "{}",
+        String::from_utf8_lossy(&created.stderr)
+    );
+    for args in [
+        &["--resume", "review"][..],
+        &["-c"][..],
+        &["-r", "latest"][..],
+    ] {
+        let selected = invoke(args, b"");
+        assert!(
+            selected.status.success(),
+            "{}",
+            String::from_utf8_lossy(&selected.stderr)
+        );
+        let state: serde_json::Value = serde_json::from_slice(&selected.stdout).unwrap();
+        assert_eq!(state["session_id"], "review");
+        assert_eq!(state["status"]["rows"], 2);
+    }
+    let continued = invoke(&["chat", "-c", "-q", "second"], answer);
+    assert!(
+        continued.status.success(),
+        "{}",
+        String::from_utf8_lossy(&continued.stderr)
+    );
+    let lines = std::str::from_utf8(&continued.stdout)
+        .unwrap()
+        .lines()
+        .collect::<Vec<_>>();
+    assert_eq!(lines.len(), 2);
+    let sent: serde_json::Value = serde_json::from_str(lines[0]).unwrap();
+    assert_eq!(sent["messages"][0]["content"], "first");
+    assert_eq!(sent["messages"][2]["content"], "second");
+    let missing = invoke(&["--continue", "unknown", "-q", "never sent"], b"");
+    assert!(!missing.status.success());
+    assert!(missing.stdout.is_empty());
+    assert!(!invoke(&["status", "unknown"], b"").status.success());
+    std::fs::remove_dir_all(home).unwrap();
+}

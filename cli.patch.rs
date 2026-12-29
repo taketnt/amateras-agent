@@ -71,7 +71,10 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
             println!("amateras check-write PATH < CONTENT\namateras profile KEY\namateras step ID PROMPT");
         }
         [cmd] if cmd == "--version" => {
-            println!("amateras {} (extended)", env!("CARGO_PKG_VERSION"))
+            println!(
+                "amateras {} (extended)",
+                amateras_agent::hermes_cli::version_info::get_version_info(false).display_version()
+            )
         }
         _ => return super::run_original(args),
     }

@@ -1,0 +1,178 @@
+//! Resolve named local declarations without reading their secrets or request headers.
+use super::{
+    providers::{canonical_provider, custom_provider_aliases, custom_provider_slug},
+    route_identity::normalize_route_base_url,
+};
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+
+pub struct CustomRoute {
+    pub identity: String,
+    pub base_url: String,
+    pub model: String,
+    pub mode: Option<String>,
+    pub capabilities: Value,
+}
+
+fn text<'a>(entry: &'a Value, fields: &[&str]) -> Option<&'a str> {
+    fields
+        .iter()
+        .filter_map(|&k| entry[k].as_str())
+        .map(str::trim)
+        .find(|s| !s.is_empty())
+}
+
+pub fn entry_url(entry: &Value) -> Option<&str> {
+    text(entry, &["api", "url", "base_url"])
+}
+
+pub fn enabled(entry: &Value) -> bool {
+    match entry.get("enabled") {
+        None => true,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::String(s)) => matches!(
+            s.trim().to_ascii_lowercase().as_str(),
+            "true" | "on" | "yes" | "1"
+        ),
+        Some(v) => v.as_u64() == Some(1),
+    }
+}
+
+pub fn model_capabilities(entry: &Value, model: &str) -> Value {
+    let mut caps = json!({});
+    for block in [&entry["capabilities"], &entry["models"][model]] {
+        if let Some(values) = block.as_object() {
+            for (name, flag) in values {
+                if flag.is_boolean() {
+                    caps[name] = flag.clone();
+                }
+            }
+        }
+    }
+    caps
+}
+
+pub fn entry_serves_model(entry: &Value, target: &str) -> bool {
+    let eq = |s: &str| !target.is_empty() && s.trim().eq_ignore_ascii_case(target);
+    if ["model", "default_model"]
+        .iter()
+        .any(|&k| entry[k].as_str().is_some_and(eq))
+    {
+        return true;
+    }
+    match &entry["models"] {
+        Value::Object(models) => models.keys().any(|k| eq(k)),
+        Value::Array(models) => models.iter().any(|m| {
+            m.as_str()
+                .or_else(|| text(m, &["id", "name"]))
+                .is_some_and(eq)
+        }),
+        _ => false,
+    }
+}
+
+fn entries(cfg: &Value) -> impl Iterator<Item = (&str, &Value)> {
+    let current = cfg["providers"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(k, v)| (k.as_str(), v));
+    let legacy = cfg["custom_providers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|v| ("", v));
+    current
+        .chain(legacy)
+        .filter(|(_, v)| v.is_object() && entry_url(v).is_some())
+}
+
+pub fn find_custom_provider_identity(
+    cfg: &Value,
+    url: &str,
+    model: Option<&str>,
+) -> Option<String> {
+    let wanted = normalize_route_base_url(url.trim());
+    let matches: BTreeSet<_> = entries(cfg)
+        .filter(|(_, v)| {
+            enabled(v)
+                && entry_url(v).is_some_and(|u| normalize_route_base_url(u) == wanted)
+                && model.is_none_or(|m| entry_serves_model(v, m))
+        })
+        .map(|(key, v)| custom_provider_slug(text(v, &["name"]).unwrap_or(key), key))
+        .filter(|id| id != "custom:")
+        .collect();
+    if matches.len() == 1 {
+        matches.into_iter().next()
+    } else {
+        None
+    }
+}
+
+pub fn resolve_named_custom(
+    cfg: &Value,
+    requested: &str,
+    target: Option<&str>,
+) -> Result<Option<CustomRoute>, &'static str> {
+    let query = requested.trim().to_lowercase().replace(' ', "-");
+    if canonical_provider(&query).is_some() || query.is_empty() || query == "auto" {
+        return Ok(None);
+    }
+    let mut found = None;
+    for (key, entry) in entries(cfg) {
+        let name = text(entry, &["name"]).unwrap_or(key);
+        if !custom_provider_aliases(name, key).contains(&query) {
+            continue;
+        }
+        if !enabled(entry) {
+            return Err("custom provider disabled");
+        }
+        if found.is_some() {
+            return Err("ambiguous custom provider");
+        }
+        let url = entry_url(entry).ok_or("missing custom endpoint")?;
+        super::runtime_provider_backends::validate_endpoint("custom", url)?;
+        let model = target
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| text(entry, &["model", "default_model"]))
+            .unwrap_or("")
+            .trim()
+            .to_owned();
+        let identity = custom_provider_slug(name, key);
+        if identity.chars().any(char::is_control) || identity == "custom:" {
+            return Err("invalid custom identity");
+        }
+        found = Some(CustomRoute {
+            identity,
+            base_url: url.trim_end_matches('/').to_string(),
+            mode: text(entry, &["api_mode"]).map(str::to_owned),
+            capabilities: model_capabilities(entry, &model),
+            model,
+        });
+    }
+    Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn capabilities_and_case_sensitive_path() {
+        let cfg = json!({"providers":{"lab":{"url":"http://localhost:8000/Test",
+            "capabilities":{"vision":false,"ignored":"true"},"models":{"m":{"vision":true}}}}});
+        assert_eq!(
+            find_custom_provider_identity(&cfg, "http://localhost:8000/test", None),
+            None
+        );
+        let picked = resolve_named_custom(&cfg, "custom:lab", Some("m"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(picked.capabilities, json!({"vision":true}));
+    }
+    #[test]
+    fn ambiguous_alias_does_not_pick_first() {
+        let cfg = json!({"custom_providers":[{"name":"local one","api":"http://localhost:8181"},
+            {"name":"local-one","api":"http://localhost:8182"}]});
+        assert!(resolve_named_custom(&cfg, "custom:local-one", None).is_err());
+    }
+}

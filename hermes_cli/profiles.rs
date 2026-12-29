@@ -1,0 +1,77 @@
+use super::home_layout::{HomeLayout, ProfileState};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
+
+pub fn normalize_profile_name(name: &str) -> Result<String, String> {
+    let name = name.trim().to_lowercase();
+    if name.is_empty() {
+        return Err("profile name cannot be empty".into());
+    }
+    Ok(name)
+}
+
+pub fn valid_id(name: &str) -> bool {
+    name.len() <= 64
+        && name
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric)
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-'))
+}
+
+pub fn validate_profile_name(name: &str) -> Result<(), String> {
+    if !valid_id(name) || matches!(name, "amateras" | "test" | "tmp" | "root" | "sudo") {
+        return Err("invalid or reserved profile name".into());
+    }
+    Ok(())
+}
+
+pub fn get_profile_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
+    let id = normalize_profile_name(name)?;
+    match id.as_str() {
+        "default" => Ok(root.to_owned()),
+        _ if valid_id(&id) => Ok(root.join("profiles").join(id)),
+        _ => Err("invalid profile name".into()),
+    }
+}
+
+pub fn profile_exists(root: &Path, name: &str) -> bool {
+    HomeLayout::for_profile(root, name)
+        .is_ok_and(|layout| layout.home() == root || layout.profile_state() == ProfileState::Live)
+}
+
+pub fn list_profile_names(root: &Path) -> io::Result<Vec<String>> {
+    let mut names = vec![String::from("default")];
+    let entries = match fs::read_dir(root.join("profiles")) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(names),
+        Err(e) => return Err(e),
+    };
+    for entry in entries {
+        let entry = entry?;
+        if let Ok(name) = entry.file_name().into_string() {
+            if name != "default" && valid_id(&name) && profile_exists(root, &name) {
+                names.push(name);
+            }
+        }
+    }
+    names[1..].sort();
+    Ok(names)
+}
+
+#[test]
+fn resolves_only_single_components() {
+    let root = Path::new("root");
+    assert_eq!(get_profile_dir(root, " Default ").unwrap(), root);
+    assert_eq!(
+        get_profile_dir(root, " Ex-1 ").unwrap(),
+        root.join("profiles/ex-1")
+    );
+    assert!(get_profile_dir(root, "../escape").is_err());
+    assert!(!valid_id(&"x".repeat(65)));
+    assert!(validate_profile_name("sudo").is_err());
+}

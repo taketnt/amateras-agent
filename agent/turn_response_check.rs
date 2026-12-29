@@ -60,3 +60,11 @@ pub fn assistant_choice(response: Value) -> Result<Value, String> {
     }
     Ok(msg)
 }
+
+pub fn invalid_batch_arguments(calls: &[Value]) -> bool {
+    calls.iter().any(|call| {
+        !call["function"]["arguments"].as_str().is_some_and(|raw| {
+            serde_json::from_str::<Value>(raw).is_ok_and(|args| args.is_object())
+        })
+    })
+}

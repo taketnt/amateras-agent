@@ -30,6 +30,12 @@ pub fn repair_turn_tool_ids(
         .iter()
         .map(|c| coalesce_tool_call_id(c).to_owned())
         .collect();
+    let mut seen = std::collections::HashSet::new();
+    for id in &original {
+        if !id.is_empty() && !seen.insert(id) {
+            return Err("duplicate tool call ID in batch".into());
+        }
+    }
     let mut taken = held.to_vec();
     taken.extend(
         history
@@ -80,9 +86,6 @@ pub fn validate_tool_calls(calls: &[Value]) -> Result<(), String> {
             || c["function"]["name"]
                 .as_str()
                 .is_none_or(|s| s.trim().is_empty())
-            || !c["function"]["arguments"]
-                .as_str()
-                .is_some_and(|s| serde_json::from_str::<Value>(s).is_ok_and(|v| v.is_object()))
         {
             return Err("invalid tool call batch".into());
         }

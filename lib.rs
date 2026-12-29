@@ -24,6 +24,7 @@ pub mod hermes_cli {
 }
 pub mod agent {
     pub mod compaction {
+        pub mod _engine_bindings;
         pub mod _in_place;
         pub mod _scaffolding;
         pub mod anchors;
@@ -42,6 +43,10 @@ pub mod agent {
         pub mod guard;
         pub mod policy;
         pub mod row_kinds;
+    }
+    pub mod context_engine {
+        pub mod contract;
+        pub mod host;
     }
     pub mod conversation_loop;
     pub mod message_metadata;

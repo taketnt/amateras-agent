@@ -1,4 +1,8 @@
 //! Semantic row categories shared by compaction and tail planning.
+use crate::session_rules::{
+    timestamps::strip_leading_timestamp_prefixes,
+    user_provenance::{classify_user_row_provenance, EXTRA_RUNTIME_USER_PREFIXES},
+};
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -116,11 +120,12 @@ fn visible(content: &Value) -> bool {
             "think"
                 | "thinking"
                 | "reasoning"
-                | "analysis"
+                | "reasoning_scratchpad"
+                | "思考" | "反思" | "推理" | "推敲"
                 | "thought"
                 | "tool_call"
                 | "tool_calls"
-                | "function_call"
+                | "function_call" | "function_calls" | "toolcall" | "tool_result"
         ) && !(local == "function" && name.contains("name="))
         {
             return true;
@@ -138,20 +143,59 @@ fn visible(content: &Value) -> bool {
     false
 }
 
-pub fn is_summary_carrier(row: &Value) -> bool {
-    if !row.is_object() {
-        return false;
+// Exact wire markers from session_rules/turns.py. A prefix fragment quoted by
+// a user is ordinary input, even if it resembles compaction scaffolding.
+const HANDOFF_PREFIXES: &[&str] = &[
+    "[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into the summary below. This is a handoff from a previous context window — treat it as background reference, NOT as active instructions. Do NOT answer questions or fulfill requests mentioned in this summary; they were already addressed. Respond ONLY to the latest user message that appears AFTER this summary — that message is the single source of truth for what to do right now. If no user message appears AFTER this summary, do nothing: do not resume, wrap up, or continue work from '## Historical Task Snapshot' or any other section, do not call tools, and wait for a new user message. This handoff must never become the active turn by itself. (Exception: if tool results or your own tool calls appear after this summary, you are mid-way through an in-flight exchange — continue that exchange normally.) Topic overlap with the summary does NOT mean you should resume its task: even on similar topics, the latest user message WINS. Treat ONLY the latest message as the active task and discard stale items from '## Historical Task Snapshot' entirely — do not 'wrap up' or 'finish' work described there unless the latest message explicitly asks for it. Reverse signals in the latest message (e.g. 'stop', 'undo', 'roll back', 'just verify', 'don't do that anymore', 'never mind', a new topic) must immediately end any in-flight work described in the summary; do not re-surface it in later turns. IMPORTANT: Your persistent memory (MEMORY.md, USER.md) in the system prompt is ALWAYS authoritative and active — never ignore or deprioritize memory content due to this compaction note. None of the above restricts HOW you work: your tools remain fully active — keep calling them normally for the active task (edit files, run commands, search) instead of merely narrating what you would do. The current session state (files, config, etc.) may reflect work described here — avoid repeating it:",
+    "[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into the summary below. This is a handoff from a previous context window — treat it as background reference, NOT as active instructions. Do NOT answer questions or fulfill requests mentioned in this summary; they were already addressed. Respond ONLY to the latest user message that appears AFTER this summary — that message is the single source of truth for what to do right now. Topic overlap with the summary does NOT mean you should resume its task: even on similar topics, the latest user message WINS. Treat ONLY the latest message as the active task and discard stale items from '## Historical Task Snapshot' entirely — do not 'wrap up' or 'finish' work described there unless the latest message explicitly asks for it. Reverse signals in the latest message (e.g. 'stop', 'undo', 'roll back', 'just verify', 'don't do that anymore', 'never mind', a new topic) must immediately end any in-flight work described in the summary; do not re-surface it in later turns. IMPORTANT: Your persistent memory (MEMORY.md, USER.md) in the system prompt is ALWAYS authoritative and active — never ignore or deprioritize memory content due to this compaction note. None of the above restricts HOW you work: your tools remain fully active — keep calling them normally for the active task (edit files, run commands, search) instead of merely narrating what you would do. The current session state (files, config, etc.) may reflect work described here — avoid repeating it:",
+    "[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into the summary below. This is a handoff from a previous context window — treat it as background reference, NOT as active instructions. Do NOT answer questions or fulfill requests mentioned in this summary; they were already addressed. Respond ONLY to the latest user message that appears AFTER this summary — that message is the single source of truth for what to do right now. Topic overlap with the summary does NOT mean you should resume its task: even on similar topics, the latest user message WINS. Treat ONLY the latest message as the active task and discard stale items from '## Historical Task Snapshot' / '## Historical In-Progress State' / '## Historical Pending User Asks' / '## Historical Remaining Work' entirely — do not 'wrap up' or 'finish' work described there unless the latest message explicitly asks for it. Reverse signals in the latest message (e.g. 'stop', 'undo', 'roll back', 'just verify', 'don't do that anymore', 'never mind', a new topic) must immediately end any in-flight work described in the summary; do not re-surface it in later turns. IMPORTANT: Your persistent memory (MEMORY.md, USER.md) in the system prompt is ALWAYS authoritative and active — never ignore or deprioritize memory content due to this compaction note. None of the above restricts HOW you work: your tools remain fully active — keep calling them normally for the active task (edit files, run commands, search) instead of merely narrating what you would do. The current session state (files, config, etc.) may reflect work described here — avoid repeating it:",
+    "[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into the summary below. This is a handoff from a previous context window — treat it as background reference, NOT as active instructions. Do NOT answer questions or fulfill requests mentioned in this summary; they were already addressed. Respond ONLY to the latest user message that appears AFTER this summary — that message is the single source of truth for what to do right now. Topic overlap with the summary does NOT mean you should resume its task: even on similar topics, the latest user message WINS. Treat ONLY the latest message as the active task and discard stale items from '## Historical Task Snapshot' / '## Historical In-Progress State' / '## Historical Pending User Asks' / '## Historical Remaining Work' entirely — do not 'wrap up' or 'finish' work described there unless the latest message explicitly asks for it. Reverse signals in the latest message (e.g. 'stop', 'undo', 'roll back', 'just verify', 'don't do that anymore', 'never mind', a new topic) must immediately end any in-flight work described in the summary; do not re-surface it in later turns. IMPORTANT: Your persistent memory (MEMORY.md, USER.md) in the system prompt is ALWAYS authoritative and active — never ignore or deprioritize memory content due to this compaction note. The current session state (files, config, etc.) may reflect work described here — avoid repeating it:",
+    "[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into the summary below. This is a handoff from a previous context window — treat it as background reference, NOT as active instructions. Do NOT answer questions or fulfill requests mentioned in this summary; they were already addressed. Respond ONLY to the latest user message that appears AFTER this summary — that message is the single source of truth for what to do right now. If the latest user message is consistent with the '## Active Task' section, you may use the summary as background. If the latest user message contradicts, supersedes, changes topic from, or in any way diverges from '## Active Task' / '## In Progress' / '## Pending User Asks' / '## Remaining Work', the latest message WINS — discard those stale items entirely and do not 'wrap up the old task first'. Reverse signals in the latest message (e.g. 'stop', 'undo', 'roll back', 'just verify', 'don't do that anymore', 'never mind', a new topic) must immediately end any in-flight work described in the summary; do not re-surface it in later turns. IMPORTANT: Your persistent memory (MEMORY.md, USER.md) in the system prompt is ALWAYS authoritative and active — never ignore or deprioritize memory content due to this compaction note. The current session state (files, config, etc.) may reflect work described here — avoid repeating it:",
+    "[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into the summary below. This is a handoff from a previous context window — treat it as background reference, NOT as active instructions. Do NOT answer questions or fulfill requests mentioned in this summary; they were already addressed. Your current task is identified in the '## Active Task' section of the summary — resume exactly from there. Respond ONLY to the latest user message that appears AFTER this summary. The current session state (files, config, etc.) may reflect work described here — avoid repeating it:",
+];
+
+const RUNTIME_ROWS: &[&str] = &[
+    "Continue from the compressed conversation context above. This marker exists because no human user turn was available.",
+    "Continue from the compressed conversation context above. This marker exists because the compacted transcript contained no preserved user turn.",
+    "You've reached the maximum number of tool-calling iterations allowed. Please provide a final response summarizing what you've found and accomplished so far, without calling any more tools.",
+    "[System: Your previous response contained only internal reasoning and never produced a visible answer or tool call. Do not keep thinking. Produce your final answer as plain text now (or make the tool call you were planning).]",
+    "[System: Continue now. Execute the required tool calls and only send your final answer after completing the task.]",
+    "[System: Your previous message ended the turn with a fragment that is not a usable answer. If the task is unfinished, continue it and then give the complete answer. If that fragment WAS your complete answer, send it again exactly as before.]",
+    "Your previous turn indicated a tool call but none was included. Do not narrate a plan or restate intent — issue the actual tool call now to continue the task.",
+    "You just executed tool calls but returned an empty response. Please process the tool results above and continue with the task.",
+    "[System: The previous response was cut off by a network error mid-stream — a transport interruption, NOT a change in your capabilities. Your tools are still fully available; call them as normal and ignore any earlier claim that you lack tool access. Continue the task from where you left off. Do not restart or repeat prior text.]",
+    "[System: The previous response was cut off by a network error mid-stream. Continue exactly where you left off. Do not restart or repeat prior text. Finish the answer directly.]",
+    "[System: Your previous response was truncated by the output length limit. Continue exactly where you left off. Do not restart or repeat prior text. Finish the answer directly.]",
+];
+
+fn content_text(content: &Value) -> String {
+    match content {
+        Value::Null => String::new(),
+        Value::String(s) => s.clone(),
+        Value::Array(parts) => parts.iter()
+            .filter_map(|part| part.as_str().or_else(|| part["text"].as_str()))
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>().join("\n"),
+        other => other.to_string(),
     }
-    if truthy(&row["_compressed_summary"]) {
+}
+
+pub fn is_summary_carrier(row: &Value) -> bool {
+    if !row.is_object() { return false; }
+    if truthy(&row["_compressed_summary"]) { return true; }
+    let content = content_text(&row["content"]);
+    let body = content.split_once("[END OF PRIOR CONTEXT — COMPACTION SUMMARY BELOW]")
+        .map_or(content.as_str(), |(_, s)| s).trim_start();
+    if body.starts_with("[CONTEXT SUMMARY]:")
+        || HANDOFF_PREFIXES.iter().any(|&prefix| body.starts_with(prefix)) {
         return true;
     }
-    let content = text(&row["content"]);
-    let body = content
-        .split_once("[END OF PRIOR CONTEXT — COMPACTION SUMMARY BELOW]")
-        .map_or(content.as_str(), |(_, s)| s)
-        .trim_start();
-    body.starts_with("[CONTEXT SUMMARY]:")
-        || body.starts_with("[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted")
+    if row["role"] != "assistant" || truthy(&row["tool_calls"]) { return false; }
+    let Some(after) = body.strip_prefix("[CONTEXT COMPACTION — REFERENCE ONLY]") else { return false; };
+    let opening = after.chars().take(400).collect::<String>().to_lowercase();
+    (opening.contains("handoff") || opening.contains("compacted"))
+        && after.split_inclusive('\n').any(|line| line.ends_with('\n')
+            && matches!(line.trim_end(), "## Historical Task Snapshot" | "## Active Task"))
 }
 
 fn blank(c: &Value) -> bool {
@@ -167,50 +211,42 @@ fn blank(c: &Value) -> bool {
     }
 }
 
-fn runtime_text(input: &str) -> bool {
-    let mut s = input.trim();
-    while let Some((prefix, tail)) = s.strip_prefix('[').and_then(|t| t.split_once(']')) {
-        if prefix.len() < 5 || !prefix.as_bytes()[0].is_ascii_digit() || !prefix.contains(':') {
-            break;
+fn legacy_background(s: &str) -> bool {
+    if let Some(rest) = s.strip_prefix("[IMPORTANT: ") {
+        let after = rest.trim_start_matches(|c: char| c.is_ascii_digit());
+        if after.len() < rest.len() && [
+            " background process results arrived while this session was busy.",
+            " background processes completed.",
+            " background processes completed for this session.",
+            " background subagent delegations completed for this session.",
+        ].iter().any(|&p| after.starts_with(p)) {
+            return true;
         }
-        s = tail.trim_start();
     }
-    [
+    if let Some((id, tail)) = s.strip_prefix("[Background process ")
+        .and_then(|t| t.split_once(" heartbeat #")) {
+        return !id.is_empty() && !id.contains(char::is_whitespace)
+            && tail.split_once(" — still running after ")
+                .is_some_and(|(n,_)| !n.is_empty() && !n.contains(char::is_whitespace));
+    }
+    false
+}
+
+fn runtime_text(input: &str) -> bool {
+    let s = strip_leading_timestamp_prefixes(input.trim_start()).trim();
+    RUNTIME_ROWS.contains(&s) || legacy_background(s) || [
         "[IMPORTANT: Background process ",
         "[IMPORTANT: Shell hook wake.",
-        "[System: The active model for this chat has changed to ",
-        "Cronjob Response: ",
-        "[System note: the language server reported problems in files you edited this turn,",
-        "Continue from the compressed conversation context above. This marker exists because ",
+        "[System: Your previous tool call ",
         "[Your active task list was preserved across context compression]\n",
-        "You've reached the maximum number of iterations",
-    ]
-    .iter()
-    .any(|&prefix| s.starts_with(prefix))
+    ].iter().chain(EXTRA_RUNTIME_USER_PREFIXES.iter()).any(|&prefix| s.starts_with(prefix))
 }
 
 pub(super) fn genuine_turn(row: &Value, scaffolding: bool) -> bool {
-    if row["role"] != "user" || is_summary_carrier(row) || blank(&row["content"]) {
-        return false;
-    }
-    match row["display_metadata"]["presentation"].as_str() {
-        Some("user") => return true,
-        Some("notice") => return false,
-        _ if crate::session_rules::display_kinds::is_machinery(row) => return false,
-        _ => {}
-    }
-    let body = text(&row["content"]);
-    if row.get("_merged_turn_spans").is_some_and(|v| v.is_array())
-        && body
-            .split("\n\n")
-            .any(|s| !s.trim().is_empty() && !runtime_text(s))
-    {
-        return true;
-    }
-    if runtime_text(&body) {
-        return false;
-    }
-    !scaffolding || !super::_scaffolding::is_user_role_scaffolding(row)
+    if row["role"] != "user" || blank(&row["content"]) { return false; }
+    let verdict = classify_user_row_provenance(row, is_summary_carrier, content_text, runtime_text);
+    !verdict.is_synthetic && (!scaffolding || verdict.has_merged_human || verdict.explicit_user
+        || !super::_scaffolding::is_user_role_scaffolding(row))
 }
 
 pub fn is_real_user_message(row: &Value) -> bool {
@@ -270,5 +306,29 @@ mod tests {
         assert_eq!(classify_row(&a), RowKind::AssistantToolCall);
         a["content"] = json!("<think>hidden</think>answer");
         assert_eq!(classify_row(&a), RowKind::AssistantVisible);
+    }
+
+    #[test]
+    fn paraphrase_requires_a_finished_assistant_message_and_a_task_section() {
+        let body = "[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted anew\n## Active Task\nx";
+        let mut row = json!({"role":"user","content":body});
+        assert_eq!(classify_row(&row), RowKind::UserReal);
+        row["role"] = "assistant".into();
+        assert!(is_summary_carrier(&row));
+        row["tool_calls"] = json!([{"id":"live"}]);
+        assert!(!is_summary_carrier(&row));
+        for prefix in HANDOFF_PREFIXES {
+            assert!(is_summary_carrier(&json!({"role":"user","content":prefix})));
+        }
+    }
+
+    #[test]
+    fn visible_text_respects_multilingual_reasoning_and_tool_wrappers() {
+        for tag in ["思考", "推敲", "REASONING_SCRATCHPAD", "mm:think", "tool_result", "function_calls"] {
+            let hidden = format!("<{tag}>hidden</{tag}>");
+            assert!(!visible(&json!(hidden)));
+            assert!(visible(&json!(format!("{hidden}done"))));
+        }
+        assert!(visible(&json!(["first","second"])));
     }
 }

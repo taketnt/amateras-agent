@@ -1,5 +1,8 @@
 //! Live deadlines and suspend credit for local compression providers.
-use super::conversation_compression_fence::CompressionCommitFence;
+use super::{
+    compression_lock_attestation::{deferred_session, with_deferred_session, DeferredSession},
+    conversation_compression_fence::CompressionCommitFence,
+};
 use serde_json::Value;
 use std::{
     cell::RefCell,
@@ -240,7 +243,34 @@ pub fn prompt_reading_hook(seconds: f64) -> bool {
     current_fence().is_some_and(|f| f.extend_deadline(seconds))
 }
 
-/// For cross-thread calls, copy current_fence() and bind it on the worker.
+/// Capture the provider worker's deadline, suspend-credit tracker and routing
+/// snapshot together. Binding is local to this call even on reused threads.
+#[derive(Clone)]
+pub struct CompressionContext {
+    fence: Option<Arc<CompressionCommitFence>>,
+    clock: Option<CompressionClock>,
+    session: Option<DeferredSession>,
+}
+
+impl CompressionContext {
+    pub fn capture() -> Self {
+        Self { fence: current_fence(), clock: bound_clock(), session: deferred_session() }
+    }
+
+    pub fn run<R>(&self, run: impl FnOnce() -> R) -> R {
+        struct Restore(Option<Arc<CompressionCommitFence>>, Option<CompressionClock>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                CLOCK.replace(self.1.take());
+                FENCE.replace(self.0.take());
+            }
+        }
+        let _restore = Restore(FENCE.replace(self.fence.clone()), CLOCK.replace(self.clock.clone()));
+        with_deferred_session(self.session.clone(), run)
+    }
+}
+
+/// Use CompressionContext::capture() to propagate the binding to a worker.
 pub fn compression_deadline_scope<R>(
     fence: Option<Arc<CompressionCommitFence>>,
     run: impl FnOnce() -> R,
@@ -325,5 +355,47 @@ mod tests {
             assert_eq!(fence.seconds_since_progress(), 0.);
         });
         assert!(current_fence().is_none());
+    }
+
+    #[test]
+    fn worker_receives_live_deadline_and_detached_session() {
+        use super::super::compression_lock_attestation::active_deferred_holder;
+        let fence = Arc::new(CompressionCommitFence::with_monotonic(Some(30.), Arc::new(|| 1.)).unwrap());
+        let session = DeferredSession {
+            session_id: "clock".into(), holder: "deadline".into(), active: Arc::new(|| true),
+        };
+        let context = compression_deadline_scope(Some(fence.clone()), || {
+            with_deferred_session(Some(session), CompressionContext::capture)
+        });
+        std::thread::spawn(move || {
+            assert!(current_fence().is_none());
+            context.run(|| {
+                assert_eq!(aux_stream_deadline(), Some(31.));
+                assert!(prompt_reading_hook(4.));
+                assert_eq!(active_deferred_holder("clock").as_deref(), Some("deadline"));
+            });
+            assert!(current_fence().is_none());
+            assert!(deferred_session().is_none());
+        }).join().unwrap();
+        assert_eq!(fence.deadline_monotonic(), Some(35.));
+    }
+
+    #[test]
+    fn waiter_only_receives_credit_after_joining() {
+        let ticks = Arc::new(AtomicU64::new(1));
+        let shared = ticks.clone();
+        let clock = CompressionClock::new(Arc::new(move || shared.load(Ordering::Relaxed) as f64));
+        let waiter = CompressionClock::new(Arc::new(|| 1.));
+        clock.local_call(Arc::new(|| 1.), || {
+            ticks.store(5, Ordering::Relaxed);
+            waiter.bind(|| clock.share_with_waiter(|| {
+                assert_eq!(waiter.credit(), 0.);
+                ticks.store(8, Ordering::Relaxed);
+                assert_eq!(waiter.credit(), 3.);
+            }));
+            ticks.store(12, Ordering::Relaxed);
+        });
+        assert_eq!(clock.credit(), 11.);
+        assert_eq!(waiter.credit(), 3.);
     }
 }

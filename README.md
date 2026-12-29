@@ -282,6 +282,9 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [agent/compaction/row_kinds](agent/compaction/row_kinds.rs) | [agent/compaction/row_kinds.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compaction/row_kinds.py) | 1.0.6 | 一部対応 | 履歴行の分類。要約・合成行の一部判定に制限あり |
 | [agent/message_metadata](agent/message_metadata.rs) | [agent/message_metadata.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/message_metadata.py) | 1.0.6 | 一部対応 | データ利用要件の統合、送信前除去と復元 |
 | [hermes_cli/partial_compress](hermes_cli/partial_compress.rs) | [hermes_cli/partial_compress.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/partial_compress.py) | 1.0.6 | 一部対応 | 手動圧縮の引数、履歴分割、再結合とプレビュー |
+| [agent/compaction/_engine_bindings](agent/compaction/_engine_bindings.rs) | [agent/compaction/_engine_bindings.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compaction/_engine_bindings.py) | 1.0.6 | 一部対応 | プロファイル別DBの遅延取得と通知の確定。実DB接続は呼出側から提供 |
+| [agent/context_engine/contract](agent/context_engine/contract.rs) | [agent/context_engine/contract.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/context_engine/contract.py) | 1.0.6 | 一部対応 | 圧縮の開始・終了イベントとターン履歴の受渡し。標準エンジンの実装は未対応 |
+| [agent/context_engine/host](agent/context_engine/host.rs) | [agent/context_engine/host.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/context_engine/host.py) | 1.0.6 | 一部対応 | 実行主体の識別、圧縮の完了管理と通知保留。標準エンジンの初期化は未対応 |
 
 履歴の整合性判定と並べ直しはRustライブラリから利用できます。`order_tool_results_by_call(&mut messages)` は履歴をその場で更新し、修復したグループ数を返します。モデルに渡す履歴は必要な場合だけ並べ直します。SQLiteの記録順は変えず、再開可否は保存時の履歴で判定します。欠落した結果の補完やツールの再実行は行いません。[テスト例](tests/session_rules.rs)で対象範囲を確認できます。
 

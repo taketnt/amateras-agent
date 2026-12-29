@@ -49,6 +49,9 @@ pub struct Boundary<'a> {
 
 impl Drop for Boundary<'_> {
     fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.fence.revoked.store(true, SeqCst);
+        }
         if self.commit {
             self.fence.active.store(false, SeqCst);
         }
@@ -85,6 +88,12 @@ impl CompressionCommitFence {
         Ok(fence)
     }
 
+    // Short administrative sections can also race a host unwind. The same
+    // guard delivers deferred cleanup on the way out of every such section.
+    fn administrative<'a>(&'a self, guard: MutexGuard<'a, ()>) -> Boundary<'a> {
+        Boundary { fence: self, guard: Some(guard), commit: false }
+    }
+
     fn now(&self) -> f64 {
         (self.clock.monotonic)()
     }
@@ -106,7 +115,8 @@ impl CompressionCommitFence {
     }
 
     pub fn cap_deadline_monotonic(&self, hard: Option<f64>) {
-        let _guard = self.boundary.lock().unwrap_or_else(|e| e.into_inner());
+        let lock = self.boundary.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = self.administrative(lock);
         let mut deadlines = self.deadlines.lock().unwrap();
         deadlines.hard = hard;
         if let Some(end) = deadlines.armed {
@@ -118,9 +128,10 @@ impl CompressionCommitFence {
         if seconds <= 0. || !seconds.is_finite() {
             return false;
         }
-        let Ok(_guard) = self.boundary.try_lock() else {
+        let Ok(lock) = self.boundary.try_lock() else {
             return false;
         };
+        let _guard = self.administrative(lock);
         if self.is_cancelled() {
             return false;
         }
@@ -166,7 +177,8 @@ impl CompressionCommitFence {
         won
     }
     pub fn cancel_before_commit(&self, event: Option<&AtomicBool>) -> bool {
-        let _guard = self.boundary.lock().unwrap_or_else(|e| e.into_inner());
+        let lock = self.boundary.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = self.administrative(lock);
         let won = self.cancel_locked();
         if let Some(event) = event {
             event.store(true, SeqCst)
@@ -174,11 +186,12 @@ impl CompressionCommitFence {
         won
     }
     pub fn try_cancel_before_commit(&self) -> Option<bool> {
-        let _guard = match self.boundary.try_lock() {
+        let lock = match self.boundary.try_lock() {
             Ok(guard) => guard,
             Err(TryLockError::WouldBlock) => return None,
             Err(TryLockError::Poisoned(e)) => e.into_inner(),
         };
+        let _guard = self.administrative(lock);
         Some(self.cancel_locked())
     }
 
@@ -232,10 +245,12 @@ impl CompressionCommitFence {
     }
     pub fn revoke_commit_admission(&self) {
         self.revoked.store(true, SeqCst);
-        if let Ok(guard) = self.boundary.try_lock() {
-            drop(guard);
-            self.release_cancelled_compression_lock();
+        match self.boundary.try_lock() {
+            Ok(guard) => drop(guard),
+            Err(TryLockError::Poisoned(error)) => drop(error.into_inner()),
+            Err(TryLockError::WouldBlock) => return,
         }
+        self.release_cancelled_compression_lock();
     }
 
     pub fn register_cancelled_lock_release(&self, release: Release) -> bool {
@@ -340,5 +355,78 @@ mod tests {
         fence.allow_cancelled_lock_release();
         fence.release_cancelled_compression_lock();
         assert_eq!(calls.load(SeqCst), 2);
+    }
+
+    #[test]
+    fn cancellation_waits_for_an_admitted_worker_to_publish() {
+        use std::sync::mpsc;
+        let fence = Arc::new(CompressionCommitFence::new(None).unwrap());
+        let worker = fence.clone();
+        let (entered, observe) = mpsc::channel();
+        let (leave, wait) = mpsc::channel();
+        let persisted = Arc::new(AtomicBool::new(false));
+        let wrote = persisted.clone();
+        let handle = std::thread::spawn(move || {
+            let _commit = worker.begin_commit(None).unwrap();
+            entered.send(()).unwrap();
+            wait.recv().unwrap();
+            wrote.store(true, SeqCst);
+        });
+        observe.recv().unwrap();
+        assert!(fence.commit_in_flight());
+        assert_eq!(fence.try_cancel_before_commit(), None);
+        assert!(!fence.extend_deadline(5.));
+        let event = AtomicBool::new(false);
+        leave.send(()).unwrap();
+        assert!(!fence.cancel_before_commit(Some(&event)));
+        assert!(persisted.load(SeqCst));
+        assert!(event.load(SeqCst));
+        handle.join().unwrap();
+    }
+
+    #[test]
+    fn setup_protects_late_publication_from_concurrent_revocation() {
+        let fence = Arc::new(CompressionCommitFence::new(None).unwrap());
+        let setup = fence.begin_lock_setup().unwrap();
+        let host = fence.clone();
+        std::thread::spawn(move || host.revoke_commit_admission()).join().unwrap();
+        let released = Arc::new(AtomicBool::new(false));
+        let signal = released.clone();
+        let callback: Release = Arc::new(move || signal.store(true, SeqCst));
+        assert!(!fence.register_cancelled_lock_release(callback.clone()));
+        assert!(!released.load(SeqCst));
+        drop(setup);
+        assert!(released.load(SeqCst));
+        fence.clear_cancelled_lock_release(&callback);
+        assert!(fence.begin_commit(None).is_none());
+        assert!(fence.begin_lock_setup().is_none());
+    }
+
+    #[test]
+    fn hard_interrupt_is_latched_even_after_the_event_clears() {
+        let fence = CompressionCommitFence::new(None).unwrap();
+        let event = AtomicBool::new(true);
+        assert!(fence.begin_commit(Some(&event)).is_none());
+        event.store(false, SeqCst);
+        assert!(fence.is_cancelled());
+        assert!(fence.begin_commit(None).is_none());
+        assert_eq!(fence.try_cancel_before_commit(), Some(true));
+    }
+
+    #[test]
+    fn deadline_cap_applies_to_retry_rearming_and_to_progress() {
+        let fence = CompressionCommitFence::with_monotonic(None, Arc::new(|| 10.)).unwrap();
+        assert!(!fence.extend_deadline(2.));
+        fence.cap_deadline_monotonic(Some(25.));
+        fence.set_total_ceiling_seconds(30.).unwrap();
+        assert_eq!(fence.deadline_monotonic(), Some(25.));
+        fence.set_precommit_deadline_monotonic(22.).unwrap();
+        assert!(fence.extend_deadline(9.));
+        assert_eq!(fence.deadline_monotonic(), Some(25.));
+        assert!(fence.set_precommit_deadline_monotonic(0.).is_err());
+        assert!(fence.set_total_ceiling_seconds(-2.).is_err());
+        assert!(!fence.commit_watermark_fenced());
+        fence.mark_commit_watermark_fenced();
+        assert!(fence.commit_watermark_fenced());
     }
 }

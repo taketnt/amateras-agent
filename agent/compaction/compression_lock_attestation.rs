@@ -23,6 +23,13 @@ pub fn deferred_session() -> Option<DeferredSession> {
     DEFERRED.with(|slot| slot.borrow().clone())
 }
 
+/// A captured routing snapshot can survive the worker that created it.
+/// Only the live holder for this exact session can block an append.
+pub fn active_deferred_holder(session_id: &str) -> Option<String> {
+    let snapshot = deferred_session()?;
+    (snapshot.session_id == session_id && (snapshot.active)()).then_some(snapshot.holder)
+}
+
 /// Carry a cloned session explicitly when moving work to another thread.
 pub fn with_deferred_session<R>(session: Option<DeferredSession>, run: impl FnOnce() -> R) -> R {
     struct Restore(Option<DeferredSession>);
@@ -67,9 +74,12 @@ fn holders() -> &'static Mutex<HashMap<String, LeaseBound>> {
 }
 
 pub fn attest_in_place_fenced(holder: &str, bound: LeaseBound) {
-    if !holder.is_empty() && bound.wall.is_finite() && bound.monotonic.is_finite() {
-        holders().lock().unwrap().insert(holder.to_owned(), bound);
+    let mut entries = holders().lock().unwrap();
+    if holder.is_empty() || !bound.wall.is_finite() || !bound.monotonic.is_finite() {
+        entries.remove(holder);
+        return;
     }
+    entries.insert(holder.to_owned(), bound);
 }
 
 pub fn withdraw(holder: &str) {
@@ -114,6 +124,47 @@ mod tests {
         with_deferred_session(Some(session), || {
             with_deferred_session(None, || assert!(deferred_session().is_none()));
             assert!((deferred_session().unwrap().active)());
+        });
+        assert!(deferred_session().is_none());
+    }
+
+    #[test]
+    fn either_elapsed_bound_invalidates_an_existing_attestation() {
+        let holder = "attestation-expiry";
+        for wall_expired in [true, false] {
+            let mut bound = lease_bound(60.);
+            attest_in_place_fenced(holder, bound);
+            assert!(is_in_place_fenced(holder));
+            if wall_expired {
+                bound.wall = wall_seconds() - 1.;
+            } else {
+                bound.monotonic = monotonic_seconds() - 1.;
+            }
+            attest_in_place_fenced(holder, bound);
+            assert!(!is_in_place_fenced(holder));
+        }
+        withdraw(holder);
+    }
+
+    #[test]
+    fn nested_unwind_restores_detached_context_and_rechecks_liveness() {
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+        let active = Arc::new(AtomicBool::new(true));
+        let flag = active.clone();
+        let session = DeferredSession {
+            session_id: "original".into(),
+            holder: "attempt".into(),
+            active: Arc::new(move || flag.load(SeqCst)),
+        };
+        with_deferred_session(Some(session), || {
+            assert!(std::panic::catch_unwind(|| {
+                with_deferred_session(None, || panic!("unwind"));
+            }).is_err());
+            assert_eq!(active_deferred_holder("original").as_deref(), Some("attempt"));
+            assert!(active_deferred_holder("other").is_none());
+            active.store(false, SeqCst);
+            assert!(active_deferred_holder("original").is_none());
+            assert_eq!(deferred_session().unwrap().session_id, "original");
         });
         assert!(deferred_session().is_none());
     }

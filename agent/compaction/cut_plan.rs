@@ -11,6 +11,15 @@ pub struct CutWindow {
     pub n_messages: usize,
 }
 impl CutWindow {
+    /// Clip signed boundaries supplied by history cursors before slicing.
+    pub fn new(head_end: isize, tail_start: isize, n_messages: usize) -> Self {
+        Self {
+            head_end: head_end.max(0) as usize,
+            tail_start: tail_start.max(0) as usize,
+            n_messages,
+        }
+    }
+
     pub fn middle_range(self) -> Range<usize> {
         let start = self.head_end.min(self.n_messages);
         start..self.tail_start.clamp(start, self.n_messages)
@@ -81,7 +90,14 @@ pub fn find_last_assistant_idx(
     head_end: usize,
     is_summary: Option<fn(&Value) -> bool>,
 ) -> Option<usize> {
-    let check = is_summary.unwrap_or(is_summary_carrier);
+    find_last_assistant_idx_with(messages, head_end, is_summary.unwrap_or(is_summary_carrier))
+}
+
+pub fn find_last_assistant_idx_with(
+    messages: &[Value],
+    head_end: usize,
+    mut check: impl FnMut(&Value) -> bool,
+) -> Option<usize> {
     let mut last = None;
     for i in (head_end..messages.len()).rev() {
         let msg = &messages[i];
@@ -237,5 +253,72 @@ mod tests {
         assert_eq!(find_last_user_idx(&rows, 0), Some(0));
         assert_eq!(find_last_assistant_idx(&rows, 0, None), Some(1));
         assert_eq!(find_last_assistant_idx(&rows, 2, None), Some(3));
+    }
+
+    #[test]
+    fn signed_cut_bounds_and_budget_invariants() {
+        for count in 0..=25 {
+            for head in -5..=30 {
+                for tail in -5..=30 {
+                    let w = CutWindow::new(head, tail, count);
+                    let r = w.middle_range();
+                    assert!(r.start <= r.end && r.end <= count);
+                    assert_eq!(w.middle_count(), r.len());
+                    assert_eq!(w.is_empty(), r.is_empty());
+                }
+            }
+        }
+        let prices = [0, 7, 1, 3, 4, 0, 9, 2];
+        let rows = vec![Value::Null; prices.len()];
+        for head in 0..=rows.len() {
+            for ceiling in 0..=30 {
+                for minimum in 0..=rows.len() {
+                    let walk = |at_break| walk_tail_budget(
+                        &rows, head, ceiling, minimum, at_break, |i| prices[i],
+                    );
+                    let (keep, sum) = walk(false);
+                    let (cut, same) = walk(true);
+                    assert_eq!(sum, prices[keep..].iter().sum::<usize>());
+                    assert_eq!(sum, same);
+                    assert!(cut >= head && (cut == keep || cut + 1 == keep));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn anchor_search_honors_metadata_and_merged_human_turns() {
+        let runtime = "[IMPORTANT: 2 background processes completed.]";
+        let merged = format!("{runtime}\n\nresume");
+        let rows = [
+            json!({"role":"user","content":runtime}),
+            json!({"role":"user","content":merged,"_merged_turn_prefix":runtime}),
+            json!({"role":"user","display_kind":"steer","content":"go"}),
+            json!({"role":"user","content":"[Mon 2026-02-02 12:00:00 UTC] Cronjob Response: done"}),
+            json!({"role":"assistant","content":[{"content":"answer"}]}),
+            json!({"role":"assistant","content":"skip"}),
+        ];
+        assert_eq!(real_user_indices_desc(&rows, 0), vec![2,1]);
+        assert_eq!(find_last_user_idx(&rows, 3), None);
+        let skip = "skip".to_owned();
+        assert_eq!(find_last_assistant_idx_with(&rows, 0, |m| m["content"] == skip), Some(4));
+        assert!(is_real_user_turn(&json!({"role":"user","content":"You've reached the maximum number of iterations?"})));
+    }
+
+    #[test]
+    fn every_tool_group_boundary_is_idempotent() {
+        let mut rows = Vec::new();
+        for len in 1..=3 {
+            rows.push(json!({"role":"assistant","tool_calls":[{"id":"x"}]}));
+            rows.extend((0..len).map(|_| json!({"role":"tool","tool_call_id":"x"})));
+            rows.push(json!({"role":"user","content":"next"}));
+        }
+        for i in 0..=rows.len() {
+            let a = align_boundary_forward(&rows,i);
+            let b = align_boundary_backward(&rows,i);
+            assert!(b <= i && i <= a && a <= rows.len());
+            assert_eq!(align_boundary_forward(&rows,a),a);
+            assert_eq!(align_boundary_backward(&rows,b),b);
+        }
     }
 }

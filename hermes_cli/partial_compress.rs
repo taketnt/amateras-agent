@@ -3,18 +3,36 @@ use serde_json::{json, Value};
 pub const DEFAULT_KEEP_LAST: usize = 2;
 pub const MAX_KEEP_LAST: usize = 100;
 
+// Python int accepts decimal digits from other scripts, including full-width
+// input. Each decimal block contains the ten consecutive values 0 through 9.
+fn decimal(c: char) -> Option<usize> {
+    if c.is_ascii() {
+        return c.to_digit(10).map(|v|v as usize);
+    }
+    const ZEROES: &[u32] = &[0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xde6, 0xe50, 0xed0, 0xf20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10, 0x104a0, 0x10d30, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650, 0x116c0, 0x11730, 0x118e0, 0x11950, 0x11c50, 0x11d50, 0x11da0, 0x11f50, 0x16a60, 0x16ac0, 0x16b50, 0x1d7ce, 0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e950, 0x1fbf0];
+    let n = u32::from(c);
+    let i = ZEROES.partition_point(|&z| z <= n);
+    let digit = n - ZEROES[i.checked_sub(1)?];
+    (digit < 10).then_some(digit as usize)
+}
+
 fn coerce_keep(token: &str) -> usize {
     let digits = token.strip_prefix(['+', '-']).unwrap_or(token);
-    if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
-        return DEFAULT_KEEP_LAST;
+    let mut count = 0;
+    let mut after_digit = false;
+    let mut length=0;
+    for c in digits.chars() {
+        if c=='_' && after_digit {
+            after_digit=false;
+            continue;
+        }
+        let Some(digit)=decimal(c) else{return DEFAULT_KEEP_LAST};
+        length+=1;
+        if length>4300{return DEFAULT_KEEP_LAST;}
+        count = (count*10+digit).min(MAX_KEEP_LAST);
+        after_digit=true;
     }
-    if token.starts_with('-') {
-        return 1;
-    }
-    digits
-        .parse::<usize>()
-        .unwrap_or(MAX_KEEP_LAST)
-        .clamp(1, MAX_KEEP_LAST)
+    if !after_digit { DEFAULT_KEEP_LAST } else if token.starts_with('-') { 1 } else { count.max(1) }
 }
 
 pub fn parse_partial_compress_args(raw: &str) -> (bool, usize, Option<String>) {
@@ -143,6 +161,14 @@ pub fn summarize_compress_preview(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn decimal_counts_are_not_limited_to_ascii() {
+        for (arg, n) in [("here ３",3),("--keep=１_０",10),("-k +٧",7),("here -९",1),("here 1__2",2),("here 1_",2),("here Ⅳ",2)] {
+            assert_eq!(parse_partial_compress_args(arg),(true,n,None));
+        }
+        assert_eq!(coerce_keep(&"9".repeat(4301)), DEFAULT_KEEP_LAST);
+    }
+
     #[test]
     fn flags_and_bounded_history() {
         assert_eq!(

@@ -3,6 +3,7 @@
 use super::{
     compression_lock_attestation::{self as proof, LeaseBound},
     conversation_compression_fence::{CompressionCommitFence, Release},
+    conversation_compression_store::{active_watermark, ConversationReader},
 };
 use std::{
     io,
@@ -26,6 +27,11 @@ pub trait Activity: Send + Sync {
 }
 
 pub trait LockApi: Send + Sync {
+    /// Supply the same session store that owns the compression lock. A
+    /// legacy backend without row IDs cannot attest concurrent append safety.
+    fn conversation_reader(&self) -> Option<&dyn ConversationReader> {
+        None
+    }
     fn try_acquire_compression_lock(
         &self,
         sid: &str,
@@ -314,13 +320,28 @@ impl CompressionLease {
                 return Err("invalid compression lease".into());
             }
             let bound = proof::lease_bound(ttl);
-            if !api.try_acquire_compression_lock(sid, holder, ttl)? {
-                return Ok(None);
+            match api.try_acquire_compression_lock(sid, holder, ttl) {
+                Ok(true) => {}
+                Ok(false) => return Ok(None),
+                Err(error) => {
+                    // A failed response may follow a durable write. Never
+                    // release a replacement holder or swallow the claim error.
+                    let _ = catch_unwind(AssertUnwindSafe(|| {
+                        api.release_compression_lock(sid, holder)
+                    }));
+                    return Err(error);
+                }
             }
             Some(bound)
         } else {
             None
         };
+        let watermark = db.as_ref()
+            .and_then(|api| api.conversation_reader())
+            .and_then(|reader| active_watermark(reader, sid).ok());
+        if let (Some(_), Some(commit)) = (watermark, &fence) {
+            commit.mark_commit_watermark_fenced();
+        }
         let inner = Arc::new(Holder {
             holder: db.as_ref().map(|_| holder.to_owned()),
             db,
@@ -346,7 +367,7 @@ impl CompressionLease {
             release_callback,
             bound,
             completed: false,
-            watermark: None,
+            watermark,
             covered_ids: None,
         };
         if early || lease.fence.as_ref().is_some_and(|f| f.is_cancelled()) {
@@ -363,6 +384,18 @@ impl CompressionLease {
     }
     pub fn status_emitted(&self) -> bool {
         self.inner.lifecycle.status_emitted()
+    }
+
+    /// The detached routing snapshot must not keep the lease alive.
+    pub fn deferred_session(&self) -> Option<proof::DeferredSession> {
+        let weak = Arc::downgrade(&self.inner);
+        Some(proof::DeferredSession {
+            session_id: self.session_id().to_owned(),
+            holder: self.holder()?.to_owned(),
+            active: Arc::new(move || {
+                weak.upgrade().is_some_and(|inner| !inner.state.lock().unwrap().released)
+            }),
+        })
     }
 
     pub fn start_refresher(&self) -> io::Result<()> {
@@ -386,6 +419,9 @@ impl CompressionLease {
     pub fn attest_in_place_fenced(&self) {
         let state = self.inner.state.lock().unwrap();
         if !state.released && self.watermark.is_some() {
+            if let Some(fence) = &self.fence {
+                fence.mark_commit_watermark_fenced();
+            }
             if let (Some(holder), Some(bound)) = (self.holder(), self.bound) {
                 proof::attest_in_place_fenced(holder, bound);
             }
@@ -428,6 +464,8 @@ mod tests {
     #[derive(Default)]
     struct Host {
         current: Mutex<String>,
+        read_rows: AtomicBool,
+        fail_claim: AtomicBool,
         releases: AtomicUsize,
         completions: AtomicUsize,
         touched: AtomicUsize,
@@ -462,13 +500,25 @@ mod tests {
             }
         }
     }
+    impl ConversationReader for Host {
+        fn active_watermark(&self, _: &str) -> Result<Option<i64>, String> {
+            Ok(Some(42))
+        }
+        fn read_conversation(&self, _: &str, _: bool) -> Result<Vec<serde_json::Value>, String> {
+            Ok(Vec::new())
+        }
+    }
     impl LockApi for Host {
+        fn conversation_reader(&self) -> Option<&dyn ConversationReader> {
+            if self.read_rows.load(SeqCst) { Some(self) } else { None }
+        }
         fn try_acquire_compression_lock(
             &self,
             _: &str,
             holder: &str,
             _: f64,
         ) -> Result<bool, String> {
+            if self.fail_claim.load(SeqCst) { return Err("claim failed".into()); }
             *self.current.lock().unwrap() = holder.into();
             Ok(true)
         }
@@ -581,5 +631,43 @@ mod tests {
         .unwrap();
         assert!(lease.is_none());
         assert_eq!(db.releases.load(SeqCst), 1);
+    }
+
+    #[test]
+    fn watermark_capture_marks_fence_before_attestation_and_scope_expires() {
+        let db = Arc::new(Host::default());
+        db.read_rows.store(true, SeqCst);
+        let fence = Arc::new(CompressionCommitFence::new(None).unwrap());
+        let mut lease = CompressionLease::acquire(
+            Some(db.clone()), "test-session", "capture-lease", 60., None,
+            Some(fence.clone()), db.clone(),
+        ).unwrap().unwrap();
+        assert_eq!(lease.watermark, Some(42));
+        assert!(fence.commit_watermark_fenced());
+        assert!(!proof::is_in_place_fenced("capture-lease"));
+        lease.attest_in_place_fenced();
+        let snapshot = lease.deferred_session();
+        proof::with_deferred_session(snapshot, || {
+            assert_eq!(proof::active_deferred_holder("test-session").as_deref(), Some("capture-lease"));
+            assert!(proof::is_in_place_fenced("capture-lease"));
+            lease.release();
+            assert!(!proof::is_in_place_fenced("capture-lease"));
+            assert!(proof::active_deferred_holder("test-session").is_none());
+        });
+    }
+
+    #[test]
+    fn failed_acquire_releases_only_its_own_holder() {
+        let db = Arc::new(Host::default());
+        db.fail_claim.store(true, SeqCst);
+        let fence = Arc::new(CompressionCommitFence::new(None).unwrap());
+        let result = CompressionLease::acquire(
+            Some(db.clone()), "s", "failed-claim", 60., None,
+            Some(fence.clone()), db.clone(),
+        );
+        assert!(result.is_err());
+        assert_eq!(db.releases.load(SeqCst), 1);
+        assert!(fence.begin_lock_setup().is_some());
+        assert!(!proof::is_in_place_fenced("failed-claim"));
     }
 }

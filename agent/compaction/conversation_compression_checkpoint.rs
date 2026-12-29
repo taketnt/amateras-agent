@@ -43,6 +43,92 @@ pub fn active_memory_provider_label(names: &[&str]) -> String {
     }
 }
 
+/// Emit diagnostic messages through the caller's logger, keeping probe failures
+/// separate from an unsupported provider. No provider is contacted implicitly.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiagnosticLevel {
+    Debug,
+    Warning,
+}
+
+#[derive(Debug, Default)]
+pub struct CheckpointGate {
+    required: bool,
+    suppression_count: u64,
+}
+
+impl CheckpointGate {
+    /// Load the same read-only configuration as a forked agent. An unreadable
+    /// configuration has the same effect as a missing checkpoint flag.
+    pub fn initialize(
+        load_readonly: impl FnOnce() -> Result<Value, String>,
+        api_mode: Option<&str>,
+        names: &[&str],
+        supports: Option<&dyn Fn(u32) -> Result<bool, String>>,
+        mut log: impl FnMut(DiagnosticLevel, &str),
+    ) -> Result<Self, CompressionCheckpointUnavailable> {
+        let config = load_readonly().ok();
+        let required = checkpoint_required_from_config(config.as_ref());
+        refuse_checkpoint_required_on_codex_app_server(required, api_mode)?;
+        if required {
+            match supports.map(|probe| probe(PRE_COMPRESS_CHECKPOINT_API_VERSION)) {
+                Some(Ok(true)) => (),
+                Some(Err(error)) => log(DiagnosticLevel::Debug, &format!(
+                    "checkpoint-required capability probe failed; init continues: {error}"
+                )),
+                _ => {
+                    if let Some(warning) = warn_checkpoint_required_without_capable_provider(true, names, None) {
+                        log(DiagnosticLevel::Warning, &warning);
+                    }
+                }
+            }
+        }
+        Ok(Self { required, suppression_count: 0 })
+    }
+
+    pub fn required(&self) -> bool {
+        self.required
+    }
+
+    pub fn suppression_count(&self) -> u64 {
+        self.suppression_count
+    }
+
+    /// Always withhold this authority when armed. The trigger predicate is
+    /// consulted only to determine whether this attempt counts as suppressed.
+    pub fn withhold_prune(
+        &mut self,
+        authority: &str,
+        overrides_prune: bool,
+        hosted: bool,
+        current_tokens: u64,
+        predicate: Option<&dyn Fn(u64) -> Result<bool, String>>,
+        mut log: impl FnMut(DiagnosticLevel, &str),
+    ) -> bool {
+        if !self.required {
+            return false;
+        }
+        if overrides_prune && !hosted {
+            let would_run = match predicate.map(|probe| probe(current_tokens)) {
+                Some(Err(error)) => {
+                    log(DiagnosticLevel::Debug, &format!(
+                        "would_proactively_prune() failed; counting the withheld prune: {error}"
+                    ));
+                    true
+                }
+                Some(Ok(result)) => result,
+                None => true,
+            };
+            if would_run {
+                if let Some(warning) = record_checkpoint_gate_suppression(&mut self.suppression_count, authority) {
+                    log(DiagnosticLevel::Warning, &warning);
+                }
+            }
+        }
+        true
+    }
+}
+
 /// A probe error does not block initialization. The actual checkpoint must
 /// still succeed before any lossy compression is allowed.
 pub fn warn_checkpoint_required_without_capable_provider(
@@ -157,5 +243,43 @@ mod tests {
             10,
             Some(&|_| Err("probe".into()))
         ));
+    }
+    #[test]
+    fn capability_failures_are_debug_only_and_leave_the_gate_armed() {
+        let mut events = Vec::new();
+        let mut gate = CheckpointGate::initialize(
+            || Ok(json!({"compression":{"checkpoint_required":true}})),
+            None,
+            &["test"],
+            Some(&|v| { assert_eq!(v, 2); Err("offline".into()) }),
+            |level, _| events.push(level),
+        ).unwrap();
+        assert!(gate.required());
+        assert_eq!(events, [DiagnosticLevel::Debug]);
+        assert!(gate.withhold_prune("gate.probe", true, false, 7, Some(&|n| Ok(n > 8)),
+            |_, _| panic!()));
+        assert!(gate.withhold_prune("gate.probe", true, true, 7, Some(&|_| panic!()),
+            |_, _| panic!()));
+        assert_eq!(gate.suppression_count(), 0);
+        assert!(gate.withhold_prune("gate.probe", true, false, 100, Some(&|_| Err("timeout".into())),
+            |level, _| events.push(level)));
+        assert!(gate.withhold_prune("gate.probe", true, false, 100, None, |_, _| panic!()));
+        assert_eq!(gate.suppression_count(), 2);
+        assert_eq!(events, [DiagnosticLevel::Debug, DiagnosticLevel::Debug, DiagnosticLevel::Warning]);
+    }
+
+    #[test]
+    fn initialization_refuses_incompatible_mode_before_probing() {
+        let result = CheckpointGate::initialize(
+            || Ok(json!({"compression":{"checkpoint_required":"ON"}})),
+            Some("codex_app_server"), &[], Some(&|_| panic!()), |_, _| panic!(),
+        );
+        assert!(result.unwrap_err().to_string().starts_with("BLOCKED_MISSING_PREREQUISITE"));
+        let mut disabled = CheckpointGate::initialize(
+            || Err("unreadable".into()), Some("codex_app_server"), &[], Some(&|_| panic!()), |_, _| panic!(),
+        ).unwrap();
+        assert!(!disabled.withhold_prune("none", true, false, 1, Some(&|_| panic!()), |_, _| panic!()));
+        assert!(!checkpoint_blocked("temporary failure").to_string().contains("Recover by"));
+        assert!(checkpoint_incapable("unsupported").to_string().contains(REMEDIATION));
     }
 }

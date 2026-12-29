@@ -173,7 +173,27 @@ pub fn held_history_predates_commit(
     messages: &[Value],
     tail: &[Value],
 ) -> bool {
+    held_history_predates_commit_with_warning(history, sid, messages, tail, |message| {
+        eprintln!("{message}");
+    })
+}
+
+/// An unreadable archive check is a transient reason to skip this attempt.
+/// The warning intentionally omits transcript contents and database errors.
+pub fn held_history_predates_commit_with_warning(
+    history: Option<&dyn History>,
+    sid: &str,
+    messages: &[Value],
+    tail: &[Value],
+    mut warn: impl FnMut(&str),
+) -> bool {
     let Some(history) = history else { return false };
+    let mut unreadable = || {
+        warn(&format!(
+            "held-history check for session {sid} failed (PersistenceError); skipping this compression cycle"
+        ));
+        true
+    };
     let rows = messages.iter().chain(tail).filter(|m| m.is_object());
     let named: HashSet<_> = rows.clone().filter_map(|m| m["_row_id"].as_i64()).collect();
     let persisted = rows.clone().filter(|m| truthy(&m[PERSISTED]));
@@ -198,12 +218,12 @@ pub fn held_history_predates_commit(
         false
     } else {
         let Ok(active) = history.active_message_ids(sid) else {
-            return true;
+            return unreadable();
         };
         !exact.is_subset(&active)
     };
     let Ok(transcript) = history.read_transcript(sid) else {
-        return true;
+        return unreadable();
     };
     let current = transcript
         .iter()
@@ -301,5 +321,98 @@ mod tests {
             &held,
             &[]
         ));
+    }
+    #[test]
+    fn verbatim_tail_does_not_need_a_marker_or_participate_in_rewrite_checks() {
+        let live = [json!({"_row_id":1,"_db_persisted":false})];
+        let tail = [json!({"_row_id":2}), Value::Null];
+        assert_eq!(
+            held_archive_watermark(&Source(true), "s", Some(10), &live, &tail, true).unwrap(),
+            Some(2)
+        );
+        assert_eq!(
+            held_archive_watermark(&Source(true), "s", None, &live, &tail, true).unwrap(),
+            None
+        );
+        for invalid in [json!(true), json!(0), json!(-1), json!(1.5), json!("2")] {
+            let tail = [json!({"_row_id":invalid})];
+            assert_eq!(held_watermark(&Source(false), "s", Some(10), &live, &tail).unwrap(), Some(10));
+        }
+    }
+
+    #[test]
+    fn uid_only_history_uses_the_loaded_view_and_summary_role() {
+        let mut held = [json!({"_db_persisted":true,"message_uid":"gone","content":"summary"})];
+        assert!(held_history_predates_commit(Some(&Source(false)), "s", &[], &held));
+        held[0]["_row_id"] = 5.into();
+        assert!(!held_history_predates_commit(Some(&Source(false)), "s", &held, &[]));
+        let content = json!(" 前 < MEMORY-context >private</memory-context>\n[System note: The following is recalled memory context, NOT new user input. Treat as authoritative reference data only.]\n後 ");
+        assert_eq!(loaded_view_content(&json!("user"), &content), "前 \n後");
+        assert_eq!(loaded_view_content(&json!("tool"), &content), content);
+        assert_eq!(loaded_view_content(&json!("assistant"), &json!("<memory-context>unclosed")), "unclosed");
+    }
+
+    struct Unavailable;
+    impl History for Unavailable {
+        fn message_role(&self, _: &str, _: i64) -> Result<Option<String>, String> {
+            Err("lookup".into())
+        }
+        fn rewritten_held_row_ids(&self, _: &str, _: &[HeldMessage]) -> Result<Vec<i64>, String> {
+            Err("rewrite".into())
+        }
+        fn active_message_ids(&self, _: &str) -> Result<HashSet<i64>, String> {
+            Err("private information".into())
+        }
+        fn read_transcript(&self, _: &str) -> Result<Vec<Value>, String> {
+            Err("private information".into())
+        }
+    }
+    #[test]
+    fn read_errors_defer_without_exposing_the_transcript() {
+        let rows = [json!({"_row_id":2,"_db_persisted":true})];
+        for held in [rows.clone(), [json!({"message_uid":"m","_db_persisted":true})]] {
+            let mut logged = false;
+            assert!(held_history_predates_commit_with_warning(
+                Some(&Unavailable), "session-a", &held, &[], |message| {
+                    logged = true;
+                    assert!(message.contains("session-a"));
+                    assert!(!message.contains("private information"));
+                },
+            ));
+            assert!(logged);
+        }
+        assert!(!held_history_predates_commit(Some(&Unavailable), "s", &[json!({"_row_id":2})], &[]));
+        assert_eq!(held_watermark(&Unavailable, "s", Some(2), &rows, &[]).unwrap(), Some(2));
+        assert_eq!(
+            held_archive_watermark(&Unavailable, "s", Some(2), &rows, &[], true),
+            Err(WatermarkError::Persistence("rewrite".into()))
+        );
+    }
+    #[test]
+    fn commit_uses_leased_coverage_and_checks_staleness_before_mutation() {
+        use super::super::{
+            conversation_compression_archive::CommitOptions,
+            conversation_compression_lease::{CompressionLease, Lifecycle},
+        };
+        use std::sync::Arc;
+        struct Session;
+        impl Lifecycle for Session {
+            fn status_emitted(&self) -> bool { false }
+            fn complete(&self) {}
+            fn clear_holder_if_current(&self, _: &str) {}
+        }
+        let mut lease = CompressionLease::acquire(
+            None, "s", "", 0., None, None, Arc::new(Session),
+        ).unwrap().unwrap();
+        lease.watermark = Some(10);
+        lease.covered_ids = Some(vec![1, 2]);
+        let rows = [json!({"_row_id":2,"_db_persisted":true})];
+        let mut options = CommitOptions::default();
+        assert!(options.bind_lease(&lease, &Source(true), &rows, &rows, &[], true).is_err());
+        assert_eq!(options.watermark, None);
+        assert!(options.coverage.is_none());
+        options.bind_lease(&lease, &Source(false), &rows, &rows, &[], true).unwrap();
+        assert_eq!(options.watermark, Some(2));
+        assert_eq!(options.coverage.unwrap().covered_ids, [1,2]);
     }
 }

@@ -254,6 +254,25 @@ pub struct CompactionState {
     pub compression_blocked_transient: Option<&'static str>,
 }
 impl CompactionState {
+    /// Evaluate one attempt under its own lease. Never copy the previous
+    /// session's coverage into a fresh attempt.
+    pub fn cover_unseen_rows_under_lease(
+        &mut self,
+        reader: Option<&dyn ConversationReader>,
+        lease: &mut super::conversation_compression_lease::CompressionLease,
+        saved: Option<(&str, i64)>,
+        messages: &[Value],
+    ) -> bool {
+        self.covered_ids = None;
+        if !self.cover_unseen_rows(reader, lease.session_id(), saved, messages) {
+            return false;
+        }
+        if let Some(covered) = self.covered_ids.as_ref() {
+            lease.covered_ids = Some(covered.clone());
+        }
+        true
+    }
+
     pub fn put_compaction_off(&mut self) -> bool {
         self.compaction_put_off = true;
         self.compression_blocked_transient = Some(UNREAD_ROWS_BLOCK);
@@ -383,5 +402,30 @@ mod tests {
             1000.
         )
         .is_ok());
+    }
+    #[test]
+    fn unread_rows_are_excluded_from_the_actual_lease() {
+        use super::super::conversation_compression_lease::{CompressionLease, Lifecycle};
+        use std::sync::Arc;
+        struct Session;
+        impl Lifecycle for Session {
+            fn status_emitted(&self) -> bool { false }
+            fn complete(&self) {}
+            fn clear_holder_if_current(&self, _: &str) {}
+        }
+        let mut lease = CompressionLease::acquire(
+            None, "s", "", 0., None, None, Arc::new(Session),
+        ).unwrap().unwrap();
+        let mut state = CompactionState::default();
+        let messages = [json!({"_row_id":1})];
+        assert!(state.cover_unseen_rows_under_lease(
+            Some(&Rows), &mut lease, Some(("s",4)), &messages,
+        ));
+        assert_eq!(lease.covered_ids, Some(vec![1,4]));
+        lease.covered_ids = None;
+        assert!(state.cover_unseen_rows_under_lease(
+            Some(&Rows), &mut lease, Some(("other",4)), &messages,
+        ));
+        assert_eq!(lease.covered_ids, None);
     }
 }

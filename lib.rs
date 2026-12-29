@@ -20,6 +20,28 @@ pub mod persistence {
         pub mod routing;
     }
     pub mod sqlite {
+pub mod authority {
+pub mod _admission_media;
+pub mod _admission_owner;
+pub mod _admission_store;
+pub mod _binding_api;
+pub mod _binding_history;
+pub mod _local;
+pub mod _local_migration;
+pub mod _mutation;
+pub mod _mutation_publish;
+pub mod _queue_hold;
+pub mod _runtime;
+pub mod _runtime_ends;
+pub mod _runtime_guards;
+pub mod _runtime_picks;
+pub mod _runtime_retirement;
+pub mod admissions;
+pub mod bindings;
+pub mod runtime;
+pub mod state_compat;
+pub mod subagents;
+}
         pub mod workers {
             pub mod _compression;
             pub mod _context;

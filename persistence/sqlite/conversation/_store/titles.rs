@@ -39,8 +39,13 @@ fn released(db: &Connection, sid: &str, archived: i64) -> Result<bool> {
     ))
 }
 fn set(db: &mut Connection, sid: &str, input: Option<&str>, source: &str) -> Result<bool> {
-    let title = sanitize_title(input)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+let changed=set_in_transaction(&tx,sid,input,source)?;
+tx.commit()?;
+Ok(changed)
+}
+pub(crate) fn set_in_transaction(tx:&rusqlite::Transaction<'_>,sid:&str,input:Option<&str>,source:&str)->Result<bool>{
+let title=sanitize_title(input)?;
     let current: Option<(Option<String>, Option<String>, bool)> = tx
         .query_row(
             "SELECT title,title_source,hidden FROM sessions WHERE id=?",
@@ -71,9 +76,9 @@ fn set(db: &mut Connection, sid: &str, input: Option<&str>, source: &str) -> Res
             NOT EXISTS(SELECT 1 FROM messages WHERE session_id=sessions.id))
             FROM sessions WHERE title=? AND id!=? LIMIT 1",params![t,sid],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?;
         if let Some((other, archived, ghost)) = conflict {
-            if !(resume_lineage_ids(&tx, sid)?.contains(&other)
+            if !(resume_lineage_ids(tx, sid)?.contains(&other)
                 || ghost
-                || t == CANONICAL_BOT_CHAT_TITLE && released(&tx, &other, archived)?)
+                || t == CANONICAL_BOT_CHAT_TITLE && released(tx, &other, archived)?)
             {
                 return Err(rusqlite::Error::InvalidParameterName(
                     "session title already in use".into(),
@@ -90,7 +95,6 @@ fn set(db: &mut Connection, sid: &str, input: Option<&str>, source: &str) -> Res
     if changed != 1 {
         return Ok(false);
     }
-    tx.commit()?;
     Ok(true)
 }
 pub fn set_session_title(db: &mut Connection, sid: &str, title: Option<&str>) -> Result<bool> {

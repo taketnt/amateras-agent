@@ -55,11 +55,16 @@ pub fn built_with_siblings<T: Send + 'static>(
     let id = {
         let mut state = group.0.lock().unwrap();
         let id = state.next;
-        state.next = id.checked_add(1).ok_or_else(|| io::Error::other("build id exhausted"))?;
+        state.next = id
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("build id exhausted"))?;
         state.tasks.insert(id, chat.to_owned());
         id
     };
-    let result = Build(Arc::new(Mutex::new(ResultSlot { ready: None, waker: None })));
+    let result = Build(Arc::new(Mutex::new(ResultSlot {
+        ready: None,
+        waker: None,
+    })));
     let output = result.0.clone();
     let started = std::thread::Builder::new().spawn(move || {
         let value = catch_unwind(AssertUnwindSafe(build));
@@ -69,7 +74,11 @@ pub fn built_with_siblings<T: Send + 'static>(
             group.1.notify_all();
             if value.is_ok() {
                 let cutoff = state.next;
-                while state.tasks.iter().any(|(&key, owner)| key < cutoff && owner == &chat) {
+                while state
+                    .tasks
+                    .iter()
+                    .any(|(&key, owner)| key < cutoff && owner == &chat)
+                {
                     state = group.1.wait(state).unwrap();
                 }
             }
@@ -79,11 +88,13 @@ pub fn built_with_siblings<T: Send + 'static>(
             slot.ready = Some(value);
             slot.waker.take()
         };
-        if let Some(waker) = wake { waker.wake() }
+        if let Some(waker) = wake {
+            waker.wake()
+        }
     });
     if let Err(error) = started {
-        builds.0.0.lock().unwrap().tasks.remove(&id);
-        builds.0.1.notify_all();
+        builds.0 .0.lock().unwrap().tasks.remove(&id);
+        builds.0 .1.notify_all();
         return Err(error);
     }
     Ok(result)
@@ -96,7 +107,9 @@ mod tests {
 
     struct Notify(thread::Thread);
     impl Wake for Notify {
-        fn wake(self: Arc<Self>) { self.0.unpark() }
+        fn wake(self: Arc<Self>) {
+            self.0.unpark()
+        }
     }
 
     fn wait<T>(mut future: Build<T>) -> T {
@@ -117,8 +130,10 @@ mod tests {
         let fast = built_with_siblings(&builds, "a", || 2).unwrap();
         let separate = built_with_siblings(&builds, "b", || 3).unwrap();
         assert_eq!(wait(separate), 3);
-        let mut state = builds.0.0.lock().unwrap();
-        while state.tasks.len() > 1 { state = builds.0.1.wait(state).unwrap(); }
+        let mut state = builds.0 .0.lock().unwrap();
+        while state.tasks.len() > 1 {
+            state = builds.0 .1.wait(state).unwrap();
+        }
         drop(state);
         assert!(fast.0.lock().unwrap().ready.is_none());
         send.send(1).unwrap();

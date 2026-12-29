@@ -5,12 +5,19 @@ pub fn resolve_checkpoint_ref(checkpoints: &[Value], reference: &str) -> Result<
     let token = reference.trim();
     if !token.is_empty() && token.bytes().all(|b| b.is_ascii_digit()) {
         if !token.starts_with('0') {
-            if let Some(row) = token.parse::<usize>().ok().and_then(|n| checkpoints.get(n - 1)) {
+            if let Some(row) = token
+                .parse::<usize>()
+                .ok()
+                .and_then(|n| checkpoints.get(n - 1))
+            {
                 return Ok(row["hash"].as_str().unwrap_or(token).to_owned());
             }
         }
         if token.len() < 4 {
-            return Err(format!("Invalid checkpoint number. Use 1-{}.", checkpoints.len()));
+            return Err(format!(
+                "Invalid checkpoint number. Use 1-{}.",
+                checkpoints.len()
+            ));
         }
     }
     Ok(token.to_owned())
@@ -30,8 +37,10 @@ mod tests {
             assert_eq!(resolve_checkpoint_ref(&rows, reference).unwrap(), reference);
         }
         for reference in ["0", "01", "3", "999"] {
-            assert_eq!(resolve_checkpoint_ref(&rows, reference).unwrap_err(),
-                "Invalid checkpoint number. Use 1-2.");
+            assert_eq!(
+                resolve_checkpoint_ref(&rows, reference).unwrap_err(),
+                "Invalid checkpoint number. Use 1-2."
+            );
         }
     }
 }

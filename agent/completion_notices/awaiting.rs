@@ -38,12 +38,16 @@ fn copy_id(event: &Value) -> &str {
 }
 
 fn adjust(counts: &mut HashMap<String, usize>, key: &str, hold: bool) {
-    if key.is_empty() { return }
+    if key.is_empty() {
+        return;
+    }
     if hold {
         *counts.entry(key.to_owned()).or_default() += 1;
     } else if let Some(n) = counts.get_mut(key) {
         *n -= 1;
-        if *n == 0 { counts.remove(key); }
+        if *n == 0 {
+            counts.remove(key);
+        }
     }
 }
 
@@ -69,7 +73,11 @@ pub struct CompletionQueue {
 
 impl CompletionQueue {
     pub fn put(&self, event: Value) {
-        self.state.lock().unwrap().pending.push_back(Arc::new(event));
+        self.state
+            .lock()
+            .unwrap()
+            .pending
+            .push_back(Arc::new(event));
         self.ready.notify_all();
     }
 
@@ -85,7 +93,9 @@ pub struct Held<'a> {
 
 impl std::ops::Deref for Held<'_> {
     type Target = [Event];
-    fn deref(&self) -> &[Event] { &self.events }
+    fn deref(&self) -> &[Event] {
+        &self.events
+    }
 }
 
 impl Drop for Held<'_> {
@@ -97,7 +107,9 @@ impl Drop for Held<'_> {
     }
 }
 
-pub fn release(events: Held<'_>) { drop(events) }
+pub fn release(events: Held<'_>) {
+    drop(events)
+}
 
 pub type Selection<'a> = dyn FnOnce(&[Event]) -> Vec<Event> + 'a;
 
@@ -109,12 +121,16 @@ pub fn take_ready<'a>(
     skip: Option<&dyn Fn(&Value) -> bool>,
     select: Option<Box<Selection<'_>>>,
 ) -> Held<'a> {
-    let mut held = Held { queue, events: Vec::new() };
-    let waiting = |state: &mut State| {
-        state.pending.iter().all(|e| skip.is_some_and(|f| f(e)))
+    let mut held = Held {
+        queue,
+        events: Vec::new(),
     };
+    let waiting = |state: &mut State| state.pending.iter().all(|e| skip.is_some_and(|f| f(e)));
     let guard = queue.state.lock().unwrap();
-    let (guard, timed) = queue.ready.wait_timeout_while(guard, timeout, waiting).unwrap();
+    let (guard, timed) = queue
+        .ready
+        .wait_timeout_while(guard, timeout, waiting)
+        .unwrap();
     if timed.timed_out() {
         return held;
     }
@@ -136,7 +152,9 @@ pub fn take_ready<'a>(
         }
     }
     state.pending = rest;
-    if !state.pending.is_empty() { queue.ready.notify_all(); }
+    if !state.pending.is_empty() {
+        queue.ready.notify_all();
+    }
     held
 }
 
@@ -146,9 +164,14 @@ pub fn drained_for(
     owns: impl Fn(&Value) -> bool,
 ) -> Held<'_> {
     restore();
-    take_ready(queue, Duration::ZERO, None, Some(Box::new(|seen| {
-        seen.iter().filter(|event| owns(event)).cloned().collect()
-    })))
+    take_ready(
+        queue,
+        Duration::ZERO,
+        None,
+        Some(Box::new(|seen| {
+            seen.iter().filter(|event| owns(event)).cloned().collect()
+        })),
+    )
 }
 
 /// Supply running and retained sessions in one registry snapshot.
@@ -157,8 +180,14 @@ pub fn awaits_notification<'a>(
     sessions: impl IntoIterator<Item = &'a ProcessState>,
     owner_task_ids: &[&str],
 ) -> bool {
-    let owners: HashSet<_> = owner_task_ids.iter().copied().filter(|s| !s.is_empty()).collect();
-    if owners.is_empty() { return false }
+    let owners: HashSet<_> = owner_task_ids
+        .iter()
+        .copied()
+        .filter(|s| !s.is_empty())
+        .collect();
+    if owners.is_empty() {
+        return false;
+    }
     if sessions.into_iter().any(|s| {
         owners.contains(s.owner_task_id.as_str())
             && ((s.running && (s.notify_on_complete || (s.watch_patterns && !s.watch_disabled)))
@@ -198,10 +227,15 @@ mod tests {
         let q = CompletionQueue::default();
         q.put(json!({"owner_task_id":"x"}));
         assert!(take_ready(&q, Duration::ZERO, Some(&|_| true), None).is_empty());
-        let first = take_ready(&q, Duration::ZERO, None, Some(Box::new(|seen| {
-            q.put((*seen[0]).clone());
-            seen.to_vec()
-        })));
+        let first = take_ready(
+            &q,
+            Duration::ZERO,
+            None,
+            Some(Box::new(|seen| {
+                q.put((*seen[0]).clone());
+                seen.to_vec()
+            })),
+        );
         assert_eq!(first.len(), 1);
         assert_eq!(take_ready(&q, Duration::ZERO, None, None).len(), 1);
     }
@@ -209,7 +243,12 @@ mod tests {
     #[test]
     fn running_watch_and_exited_notifier_remain_observable() {
         let q = CompletionQueue::default();
-        let mut s = ProcessState { owner_task_id:"a".into(), running:true, watch_patterns:true, ..Default::default() };
+        let mut s = ProcessState {
+            owner_task_id: "a".into(),
+            running: true,
+            watch_patterns: true,
+            ..Default::default()
+        };
         assert!(awaits_notification(&q, [&s], &["a"]));
         s.watch_disabled = true;
         assert!(!awaits_notification(&q, [&s], &["a"]));

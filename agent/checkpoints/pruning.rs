@@ -66,7 +66,7 @@ pub fn store_lock(base: &Path) -> io::Result<StoreLock> {
         Err(e) => return Err(e),
     }
     let db = Connection::open_with_flags(
-        path,
+        crate::amateras_constants::resolve_parent(&path).map_err(io::Error::other)?,
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
     )
     .map_err(io::Error::other)?;

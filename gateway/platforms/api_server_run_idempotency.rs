@@ -45,7 +45,7 @@ impl Store {
             }
         }
         let db = Connection::open_with_flags(
-            path,
+            crate::amateras_constants::resolve_parent(&path)?,
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
         )
         .map_err(|e| e.to_string())?;

@@ -43,6 +43,19 @@ fn run_original(args: &[String]) -> Result<(), String> {
                 Agent::default().turn(prompt, &mut amateras_agent::directsdk::DirectSdk, 1)?;
             println!("{}", json!({"answer":answer}));
         }
+        [cmd, flag, id, session_flag, session_id, prompt]
+            if cmd == "chat"
+                && flag == "--provider"
+                && id == amateras_agent::directsdk::ID
+                && session_flag == "--session" =>
+        {
+            let answer = open_session(session_id, true)?.turn(
+                prompt,
+                &mut amateras_agent::directsdk::DirectSdk,
+                1,
+            )?;
+            println!("{}", json!({"answer":answer}));
+        }
         [cmd, flag, id, prompt] if cmd == "chat" && flag == "--session" => {
             let answer = open_session(id, true)?.turn(prompt, &mut Stdio, 12)?;
             println!("{}", json!({"answer":answer}));
@@ -90,7 +103,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
         [cmd] if cmd == "--help" => {
             println!("amateras chat [--session ID] PROMPT (JSON Lines over stdio)");
             println!(
-                "amateras chat --provider {} PROMPT",
+                "amateras chat --provider {} [--session ID] PROMPT",
                 amateras_agent::directsdk::ID
             );
             println!("amateras status ID");

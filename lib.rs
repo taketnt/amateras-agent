@@ -5,23 +5,116 @@ pub mod run_agent;
 pub mod session_keys;
 pub mod session_retention;
 pub mod persistence {
+    pub mod workers {
+        pub mod compaction;
+        pub mod compression;
+        pub mod compression_reads;
+        pub mod delegations;
+        pub mod executions;
+        pub mod receipts;
+        pub mod sessions;
+        pub mod vocabulary;
+    }
+    pub mod gateway {
+        pub mod hosted_rooms;
+        pub mod routing;
+    }
     pub mod sqlite {
+        pub mod workers {
+            pub mod _compression;
+            pub mod _receipt;
+        }
+        pub mod __init__;
+        pub mod _backend;
+        pub use __init__::*;
+        pub mod _state {
+            pub mod keys;
+        }
         pub mod housekeeping {
+            pub mod _settled_results;
             pub(crate) mod maintenance;
-            pub(crate) mod state_meta;
+            pub mod profile_identity;
+            pub mod state_meta;
         }
         pub mod conversation {
+            pub mod _store {
+                pub mod retirement;
+                pub mod terminal;
+            }
             pub mod messages;
             pub mod sessions;
         }
     }
     pub mod core {
+        pub mod admin;
+        pub mod aio;
+        pub mod answering;
+        pub mod artifacts;
+        pub mod backend;
+        pub mod canonical;
+        pub mod capabilities;
+        pub mod context;
+        pub mod conventions;
+        pub mod errors;
+        pub mod fences;
+        pub mod health;
+        pub mod identity;
+        pub mod io_guard;
         pub mod keys;
+    }
+    pub mod conversation {
+        pub mod lineage;
+        pub mod messages;
+        pub mod search;
+        pub mod sessions;
+        pub mod usage;
+    }
+    pub mod housekeeping {
+        pub mod maintenance;
+        pub mod profile_identity;
+        pub mod state_meta;
+    }
+    pub mod authority {
+        pub mod admissions;
+        pub mod bindings;
+        pub mod coordination;
+        pub mod runtime;
+        pub mod subagents;
+        pub mod vocabulary;
     }
 }
 pub mod agent {
+    pub mod checkpoints {
+        pub mod candidates;
+        pub mod file_versions;
+        pub mod maintenance;
+        pub mod manager;
+        pub mod manager_profile_rename;
+        pub mod pruning;
+        pub mod refs;
+        pub mod undo_hint;
+    }
+    pub mod completion_notices {
+        pub mod awaiting;
+        pub mod offload;
+        pub mod rendering;
+    }
     pub mod conversation_loop;
     pub mod session_persistence;
+}
+pub mod utils {
+    pub mod atomic_rename;
+    pub mod booleans;
+    pub mod env;
+    pub mod files;
+    pub mod git;
+    pub mod path_containment;
+    pub mod path_safety;
+    pub mod spill_safety;
+    pub mod text;
+    pub mod unchanged_empty;
+    pub mod url_safety;
+    pub mod urls;
 }
 pub mod tools {
     pub mod calls;

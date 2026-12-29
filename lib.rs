@@ -23,6 +23,20 @@ pub mod agent {
     pub mod conversation_loop;
     pub mod session_persistence;
 }
+pub mod utils {
+    pub mod atomic_rename;
+    pub mod booleans;
+    pub mod env;
+    pub mod files;
+    pub mod git;
+    pub mod path_containment;
+    pub mod path_safety;
+    pub mod spill_safety;
+    pub mod text;
+    pub mod unchanged_empty;
+    pub mod url_safety;
+    pub mod urls;
+}
 pub mod tools {
     pub mod calls;
     pub mod todo_tool;

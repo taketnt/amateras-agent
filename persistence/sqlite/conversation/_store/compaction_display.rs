@@ -266,7 +266,7 @@ pub fn prepare_repaired_replies(
 
 pub fn later_copy_ids(rows: &[Value], display: bool) -> HashSet<i64> {
     let mut tools = HashMap::new();
-    let mut text = HashMap::new();
+    let mut text: HashMap<(String, &str), &Value> = HashMap::new();
     let mut skip = HashSet::new();
     for r in rows.iter().filter(|r| {
         visible(r) && r["role"] == "tool" && !flag(&r["display_metadata"]["model_only"])
@@ -302,8 +302,7 @@ pub fn later_copy_ids(rows: &[Value], display: bool) -> HashSet<i64> {
                 continue;
             };
             let key = json!([u, r["role"], r["timestamp"], r["display_kind"]]).to_string();
-            if let Some(old) = text.get(&(key.clone(), s)) {
-                let old: &Value = old;
+            if let Some(&old) = text.get(&(key.clone(), s)) {
                 if !active(old) || old["session_id"] != r["session_id"] {
                     skip.insert(k);
                 }

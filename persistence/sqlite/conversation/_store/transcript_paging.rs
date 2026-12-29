@@ -109,7 +109,8 @@ pub fn get_messages_page(
                 next_cursor: None,
             });
         }
-        if read.view == TranscriptView::Display || ids.len() > 1 && read.view == TranscriptView::Active
+        if read.view == TranscriptView::Display
+            || ids.len() > 1 && read.view == TranscriptView::Active
         {
             let set =
                 super::lineage_tail::lineage_rows(db, &ids, read.view == TranscriptView::Display)?;
@@ -135,10 +136,14 @@ pub fn get_messages_page(
             } else {
                 None
             };
-            let mut rows=slice.to_vec();
-            if let Some(chars)=read.tool_preview_chars {
-                let extra=read.extra_whole_tool_names.iter().cloned().collect::<Vec<_>>();
-                super::legacy_display::apply_preview(db,&mut rows,Some(chars as usize),&extra)?;
+            let mut rows = slice.to_vec();
+            if let Some(chars) = read.tool_preview_chars {
+                let extra = read
+                    .extra_whole_tool_names
+                    .iter()
+                    .cloned()
+                    .collect::<Vec<_>>();
+                super::legacy_display::apply_preview(db, &mut rows, Some(chars as usize), &extra)?;
             }
             return Ok(TranscriptPage {
                 rows,
@@ -152,7 +157,7 @@ pub fn get_messages_page(
         } else {
             let mut all = vec![];
             for sid in &ids {
-                let mut segment=stored_rows(db,sid)?;
+                let mut segment = stored_rows(db, sid)?;
                 if let Some(chars) = read.tool_preview_chars {
                     let selected = segment.iter().filter_map(id).collect::<Vec<_>>();
                     let extra = read

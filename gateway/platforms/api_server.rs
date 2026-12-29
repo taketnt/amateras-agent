@@ -56,10 +56,11 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
     if !authenticated(req, secret) {
         return Err((401, "invalid_api_key"));
     }
+    let actor = crate::gateway::approval_actor::Actor::local_operator();
     if req.method() == &Method::Post && req.url() == "/v1/runs" {
         let key = header(req, "Idempotency-Key")?.map(str::to_owned);
         let body = read_json(req)?;
-        let (value, replayed) = runs.lock().unwrap().admit(body, key)?;
+        let (value, replayed) = runs.lock().unwrap().admit(body, key, &actor)?;
         let mut reply = json_reply(202, value);
         if replayed {
             reply.add_header(
@@ -78,7 +79,7 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
             .filter(|id| !id.is_empty() && !id.contains('/'))
             .ok_or((404, "not_found"))?;
         let run = runs.lock().unwrap().find(id)?;
-        return Ok(json_reply(200, run.respond(&read_json(req)?)?));
+        return Ok(json_reply(200, run.respond(&read_json(req)?, &actor)?));
     }
     if req.method() != &Method::Get {
         return Err((404, "not_found"));

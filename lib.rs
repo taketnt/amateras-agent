@@ -52,6 +52,8 @@ pub mod session_rules {
 }
 
 pub mod gateway {
+    pub mod approval_actor;
+    pub mod slash_access;
     pub mod platforms {
         pub mod api_server;
         mod api_server_run_idempotency;

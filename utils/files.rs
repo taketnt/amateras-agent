@@ -91,7 +91,7 @@ pub fn content_digest(data: &[u8]) -> String {
         let mut block = [0; 128];
         block[..end - start].copy_from_slice(&data[start..end]);
         let mut words = [0u64; 16];
-        for (slot, bytes) in words.iter_mut().zip(block.chunks_exact(8)) {
+        for (slot, bytes) in words.iter_mut().zip(block.chunks(8)) {
             *slot = u64::from_le_bytes(bytes.try_into().unwrap());
         }
         let mut v = [0u64; 16];

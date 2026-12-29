@@ -52,6 +52,7 @@ pub mod session_rules {
 }
 
 pub mod gateway {
+    pub mod session_a2a;
     pub mod approval_actor;
     pub mod session_identity;
     pub mod session_route_identity;
@@ -76,6 +77,28 @@ pub mod approval {
 
 pub mod plugins {
     pub mod platforms {
+        pub mod a2a {
+            pub mod tools;
+            pub mod security;
+            pub mod protocol;
+            pub mod card_signature;
+            pub mod adapter;
+            pub mod __init__;
+        }
+        pub mod google_chat {
+            pub mod setup_files;
+            pub mod oauth;
+            pub mod cards;
+            pub mod adapter;
+            pub mod __init__;
+        }
+        #[path = "line/__init__.rs"]
+        pub mod line;
+        pub mod teams {
+            pub mod summary_writer;
+            pub mod adapter;
+            pub mod __init__;
+        }
         pub mod slack {
             pub mod adapter;
             pub mod adapter_authorship;

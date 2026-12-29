@@ -192,6 +192,13 @@ agent.approvals.policy = Policy::parse(&json!({
 
 [テスト例](tests/slack_adapter.rs) では外部通信を行わず、承認結果を `Gate` に渡してタスクを更新しています。
 
+### A2A、Teams、Google Chat、LINE（Rust API）
+
+`plugins::platforms` に各アダプターを収録しています。HTTPサーバーの起動、署名・トークンの検証、外部サービスへの送信にはホスト側の実装が必要です。アダプターの登録だけでは接続を開始しません。
+
+- A2A は `adapter::Adapter::handle` に送信元情報とJSON-RPC本文を渡します。タスクの参照範囲はエージェント、テナント、認証した送信元ごとに分かれます。状態の保存はプロセス内に限ります。
+- Teams は受信イベントと承認カード、Google Chat はスレッドと個別OAuth、LINE はWebhookの重複排除と返信・プッシュ送信を扱います。各サービスの検証処理と許可対象を設定してから使ってください。
+
 ## 書き込み前の検査
 
 両版の `security_guidance::guarded_write` は保存予定の全文をローカルで検査します。既定の `Warn` は検査結果を添えて保存処理を呼びます。`Block` は検出時と検査不能時（256 KiB超過、非UTF-8、NULを含む入力）に保存処理を呼びません。呼び出し側がパスの認可と更新競合の確認を担当します。現時点でファイル編集ツールや外部プロセスの書き込みには適用されません。
@@ -264,6 +271,28 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 
 履歴の整合性判定と並べ直しはRustライブラリから利用できます。`order_tool_results_by_call(&mut messages)` は履歴をその場で更新し、修復したグループ数を返します。モデルに渡す履歴は必要な場合だけ並べ直します。SQLiteの記録順は変えず、再開可否は保存時の履歴で判定します。欠落した結果の補完やツールの再実行は行いません。[テスト例](tests/session_rules.rs)で対象範囲を確認できます。
 
+### メッセージ連携の対応表
+
+| Rust | 上流 | 元バージョン | 対応 | 仕様と差異 |
+|---|---|---|---|---|
+| [gateway/session_a2a](gateway/session_a2a.rs) | [gateway/session_a2a.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_a2a.py) | 1.0.6 | 一部対応 | 転送元と権限の照合、会話識別と完了判定。保存先は呼出側から提供 |
+| [plugins/platforms/a2a/__init__](plugins/platforms/a2a/__init__.rs) | [plugins/platforms/a2a/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/__init__.py) | 1.0.6 | 一部対応 | プロフィールごとの有効化と登録情報。対話設定は未対応 |
+| [plugins/platforms/a2a/adapter](plugins/platforms/a2a/adapter.rs) | [plugins/platforms/a2a/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/adapter.py) | 1.0.6 | 一部対応 | JSON-RPCタスク送信、状態取得、取消と一覧。常時接続とプッシュ通知は未対応 |
+| [plugins/platforms/a2a/card_signature](plugins/platforms/a2a/card_signature.rs) | [plugins/platforms/a2a/card_signature.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/card_signature.py) | 1.0.6 | 一部対応 | 署名対象の正規化と信頼鍵選択。署名検証はホストが提供 |
+| [plugins/platforms/a2a/protocol](plugins/platforms/a2a/protocol.rs) | [plugins/platforms/a2a/protocol.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/protocol.py) | 1.0.6 | 一部対応 | カード、メッセージ、タスク保管、SSEと制限値。永続化は未対応 |
+| [plugins/platforms/a2a/security](plugins/platforms/a2a/security.rs) | [plugins/platforms/a2a/security.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/security.py) | 1.0.6 | 一部対応 | 認証と許可判定、ブラウザー由来の要求と入力の検査。資格情報照合はホスト側 |
+| [plugins/platforms/a2a/tools](plugins/platforms/a2a/tools.rs) | [plugins/platforms/a2a/tools.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/a2a/tools.py) | 1.0.6 | 一部対応 | 構成済みの相手の照会、呼出と並列実行。通信はホスト側で提供 |
+| [plugins/platforms/google_chat/__init__](plugins/platforms/google_chat/__init__.rs) | [plugins/platforms/google_chat/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/google_chat/__init__.py) | 1.0.6 | 一部対応 | アダプター登録の公開。自動検出は未対応 |
+| [plugins/platforms/google_chat/adapter](plugins/platforms/google_chat/adapter.rs) | [plugins/platforms/google_chat/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/google_chat/adapter.py) | 1.0.6 | 一部対応 | HTTPとPub/Sub受信、スレッド・添付・送信。接続監視は未対応 |
+| [plugins/platforms/google_chat/cards](plugins/platforms/google_chat/cards.rs) | [plugins/platforms/google_chat/cards.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/google_chat/cards.py) | 1.0.6 | 一部対応 | Cards v2の構成と操作。表示の一部は未対応 |
+| [plugins/platforms/google_chat/oauth](plugins/platforms/google_chat/oauth.rs) | [plugins/platforms/google_chat/oauth.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/google_chat/oauth.py) | 1.0.6 | 一部対応 | 利用者別OAuth。クライアントはホスト側で提供 |
+| [plugins/platforms/google_chat/setup_files](plugins/platforms/google_chat/setup_files.rs) | [plugins/platforms/google_chat/setup_files.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/google_chat/setup_files.py) | 1.0.6 | 一部対応 | ファイル利用設定。対話型セットアップは一部未対応 |
+| [plugins/platforms/line/__init__](plugins/platforms/line/__init__.rs) | [plugins/platforms/line/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/line/__init__.py) | 1.0.6 | 一部対応 | LINEのアダプター登録。自動検出は未対応 |
+| [plugins/platforms/line/adapter](plugins/platforms/line/adapter.rs) | [plugins/platforms/line/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/line/adapter.py) | 1.0.6 | 一部対応 | 署名検査、重複除外、返信・プッシュ・添付・操作ボタン。HTTPと署名検証はホスト側 |
+| [plugins/platforms/teams/__init__](plugins/platforms/teams/__init__.rs) | [plugins/platforms/teams/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/teams/__init__.py) | 1.0.6 | 一部対応 | アダプター登録の公開。自動検出は未対応 |
+| [plugins/platforms/teams/adapter](plugins/platforms/teams/adapter.rs) | [plugins/platforms/teams/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/teams/adapter.py) | 1.0.6 | 一部対応 | 認証済みの発話、添付、メンション、承認カードと返信。認証・通信はホスト側 |
+| [plugins/platforms/teams/summary_writer](plugins/platforms/teams/summary_writer.rs) | [plugins/platforms/teams/summary_writer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/teams/summary_writer.py) | 1.0.6 | 一部対応 | 会議要約のWebhook・Graph配信。通信先の接続はホスト側 |
+
 ### 未対応・保留・対象外
 
 以下も同じ参照版を基準にしています。
@@ -272,7 +301,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 |---|---|---|
 | 推論プロバイダーへの直接接続 | 未対応 | 利用者が明示した接続先を扱う予定 |
 | 上流DBからの移行 | 未対応 | 既存の上流DBを自動変換しない |
-| Bot、定期実行、音声、ブラウザ、シェル、端末UI | 未対応 | 機能ごとに段階的に移植 |
+| 定期実行、音声、ブラウザ、シェル、端末UI | 未対応 | 機能ごとに段階的に移植 |
 | スキル、その他のプラグイン、デスクトップアプリ | 保留 | 個別のライセンス、依存先、必要な権限を確認 |
 | Nousの認証・課金・契約・Portal連携 | 対象外 | 認証情報やOAuthクライアントIDを引き継がず、Nousのサービスには接続しない |
 | 上流の自動更新、テレメトリ、プラグインカタログ | 対象外 | 自動送信や上流からの自動インストールを行わない |

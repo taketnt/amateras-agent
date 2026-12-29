@@ -1,232 +1,471 @@
 //! OpenAI-compatible parsing and deterministic response projection.
 //! The HTTP host owns authentication, execution, durable commits and transport.
-use super::api_server_media_parts::{normalize_audio_part,normalize_image_part};
-use serde_json::{json,Value};
-use sha2::{Digest,Sha256};
+use super::api_server_media_parts::{normalize_audio_part, normalize_image_part};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 
-fn invalid(param:&str,reason:&str)->Value{
-    let (code,message)=reason.split_once(':').unwrap_or(("invalid_request",reason));
+fn invalid(param: &str, reason: &str) -> Value {
+    let (code, message) = reason
+        .split_once(':')
+        .unwrap_or(("invalid_request", reason));
     json!({"error":{"message":message,"type":"invalid_request_error","param":param,"code":code}})
 }
-fn text_content(v:&Value,depth:usize)->String{
-    if depth>10{return String::new();}
-    match v{
-        Value::String(s)=>s.clone(),Value::Null=>String::new(),
-        Value::Array(a)=>a.iter().map(|p|text_content(p,depth+1)).filter(|s|!s.is_empty()).collect::<Vec<_>>().join("\n"),
-        Value::Object(_) if matches!(v["type"].as_str(),Some("input_text"|"text"|"output_text"))=>text_content(&v["text"],depth+1),
-        Value::Object(_)=>String::new(),_=>v.to_string(),
+fn text_content(v: &Value, depth: usize) -> String {
+    if depth > 10 {
+        return String::new();
+    }
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => String::new(),
+        Value::Array(a) => a
+            .iter()
+            .map(|p| text_content(p, depth + 1))
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        Value::Object(_)
+            if matches!(
+                v["type"].as_str(),
+                Some("input_text" | "text" | "output_text")
+            ) =>
+        {
+            text_content(&v["text"], depth + 1)
+        }
+        Value::Object(_) => String::new(),
+        _ => v.to_string(),
     }
 }
-pub fn normalize_multimodal_content(raw:&Value,allow_audio:bool)->Result<Value,&'static str>{
-    let Some(parts)=raw.as_array() else{return Ok(json!(text_content(raw,0)))};
-    let mut out=vec![];let mut media=false;
-    for part in parts{
-        if let Some(s)=part.as_str(){if !s.is_empty(){out.push(json!({"type":"text","text":s}));}continue;}
-        if !part.is_object(){continue;}
-        match part["type"].as_str().unwrap_or("").trim().to_ascii_lowercase().as_str(){
-            "input_text"|"output_text"|"text"=>{
-                let text=text_content(&part["text"],0);
-                if !text.is_empty(){out.push(json!({"type":"text","text":text}));}
+pub fn normalize_multimodal_content(raw: &Value, allow_audio: bool) -> Result<Value, &'static str> {
+    let Some(parts) = raw.as_array() else {
+        return Ok(json!(text_content(raw, 0)));
+    };
+    let mut out = vec![];
+    let mut media = false;
+    for part in parts {
+        if let Some(s) = part.as_str() {
+            if !s.is_empty() {
+                out.push(json!({"type":"text","text":s}));
             }
-            "image_url"|"input_image"=>{out.push(normalize_image_part(part)?);media=true;}
-            "input_audio" if allow_audio=>{out.push(normalize_audio_part(part)?);media=true;}
-            _=>return Err("unsupported_content_type:Unsupported content part for this endpoint."),
+            continue;
+        }
+        if !part.is_object() {
+            continue;
+        }
+        match part["type"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "input_text" | "output_text" | "text" => {
+                let text = text_content(&part["text"], 0);
+                if !text.is_empty() {
+                    out.push(json!({"type":"text","text":text}));
+                }
+            }
+            "image_url" | "input_image" => {
+                out.push(normalize_image_part(part)?);
+                media = true;
+            }
+            "input_audio" if allow_audio => {
+                out.push(normalize_audio_part(part)?);
+                media = true;
+            }
+            _ => {
+                return Err("unsupported_content_type:Unsupported content part for this endpoint.")
+            }
         }
     }
-    if media{Ok(Value::Array(out))}else{Ok(json!(out.iter().filter_map(|p|p["text"].as_str()).collect::<Vec<_>>().join("\n")))}
+    if media {
+        Ok(Value::Array(out))
+    } else {
+        Ok(json!(out
+            .iter()
+            .filter_map(|p| p["text"].as_str())
+            .collect::<Vec<_>>()
+            .join("\n")))
+    }
 }
-pub fn parse_chat_messages(messages:&[Value],allow_audio:bool)->Result<(Option<String>,Vec<Value>),Value>{
-    let mut sys=vec![];let mut out=vec![];
-    for (i,m) in messages.iter().enumerate(){
-        match m["role"].as_str(){
-            Some("system")=>sys.push(text_content(&m["content"],0)),
-            Some(role @ ("user"|"assistant"))=>{
-                let content=normalize_multimodal_content(&m["content"],allow_audio && role=="user").map_err(|e|invalid(&format!("messages[{i}].content"),e))?;
+pub fn parse_chat_messages(
+    messages: &[Value],
+    allow_audio: bool,
+) -> Result<(Option<String>, Vec<Value>), Value> {
+    let mut sys = vec![];
+    let mut out = vec![];
+    for (i, m) in messages.iter().enumerate() {
+        match m["role"].as_str() {
+            Some("system") => sys.push(text_content(&m["content"], 0)),
+            Some(role @ ("user" | "assistant")) => {
+                let content =
+                    normalize_multimodal_content(&m["content"], allow_audio && role == "user")
+                        .map_err(|e| invalid(&format!("messages[{i}].content"), e))?;
                 out.push(json!({"role":role,"content":content}));
             }
-            Some(_)=>continue,
-            None=>return Err(invalid(&format!("messages[{i}]"),"Expected a message with a role.")),
+            Some(_) => continue,
+            None => {
+                return Err(invalid(
+                    &format!("messages[{i}]"),
+                    "Expected a message with a role.",
+                ))
+            }
         }
     }
-    Ok(((!sys.is_empty()).then(||sys.join("\n")),out))
+    Ok(((!sys.is_empty()).then(|| sys.join("\n")), out))
 }
-pub fn parse_responses_input(raw:&Value,allow_audio:bool)->Result<Vec<Value>,Value>{
-    if raw.is_string(){return Ok(vec![json!({"role":"user","content":raw})]);}
-    let entries=raw.as_array().ok_or_else(||invalid("input","Expected a string or array."))?;
-    let mut out=vec![];
-    for (i,m) in entries.iter().enumerate(){
-        if m.is_string(){out.push(json!({"role":"user","content":m}));continue;}
-        if !m.is_object() || m["type"]=="reasoning"{continue;}
-        let role=m["role"].as_str().unwrap_or("user");
-        let content=normalize_multimodal_content(&m["content"],allow_audio && role=="user").map_err(|e|invalid(&format!("input[{i}].content"),e))?;
+pub fn parse_responses_input(raw: &Value, allow_audio: bool) -> Result<Vec<Value>, Value> {
+    if raw.is_string() {
+        return Ok(vec![json!({"role":"user","content":raw})]);
+    }
+    let entries = raw
+        .as_array()
+        .ok_or_else(|| invalid("input", "Expected a string or array."))?;
+    let mut out = vec![];
+    for (i, m) in entries.iter().enumerate() {
+        if m.is_string() {
+            out.push(json!({"role":"user","content":m}));
+            continue;
+        }
+        if !m.is_object() || m["type"] == "reasoning" {
+            continue;
+        }
+        let role = m["role"].as_str().unwrap_or("user");
+        let content = normalize_multimodal_content(&m["content"], allow_audio && role == "user")
+            .map_err(|e| invalid(&format!("input[{i}].content"), e))?;
         out.push(json!({"role":role,"content":content}));
     }
     Ok(out)
 }
-pub fn parse_conversation_history(raw:&Value)->Result<Vec<Value>,Value>{
-    let entries=raw.as_array().ok_or_else(||invalid("conversation_history","Expected an array of messages."))?;
-    let mut out=vec![];
-    for (i,m) in entries.iter().enumerate(){
-        if m["type"]=="reasoning"{continue;}
-        if !m["role"].is_string() || m.get("content").is_none(){return Err(invalid(&format!("conversation_history[{i}]"),"Expected role and content."));}
-        let content=normalize_multimodal_content(&m["content"],false).map_err(|e|invalid(&format!("conversation_history[{i}].content"),e))?;
+pub fn parse_conversation_history(raw: &Value) -> Result<Vec<Value>, Value> {
+    let entries = raw
+        .as_array()
+        .ok_or_else(|| invalid("conversation_history", "Expected an array of messages."))?;
+    let mut out = vec![];
+    for (i, m) in entries.iter().enumerate() {
+        if m["type"] == "reasoning" {
+            continue;
+        }
+        if !m["role"].is_string() || m.get("content").is_none() {
+            return Err(invalid(
+                &format!("conversation_history[{i}]"),
+                "Expected role and content.",
+            ));
+        }
+        let content = normalize_multimodal_content(&m["content"], false)
+            .map_err(|e| invalid(&format!("conversation_history[{i}].content"), e))?;
         out.push(json!({"role":m["role"],"content":content}));
     }
     Ok(out)
 }
-pub fn responses_fingerprint(body:&Value)->String{
-    let mut selected=json!({});
-    for k in ["input","instructions","previous_response_id","conversation","conversation_history","model","provider","model_options","tools","truncation"]{
-        if k!="truncation" || !body[k].is_null(){selected[k]=body[k].clone();}
+pub fn responses_fingerprint(body: &Value) -> String {
+    let mut selected = json!({});
+    for k in [
+        "input",
+        "instructions",
+        "previous_response_id",
+        "conversation",
+        "conversation_history",
+        "model",
+        "provider",
+        "model_options",
+        "tools",
+        "truncation",
+    ] {
+        if k != "truncation" || !body[k].is_null() {
+            selected[k] = body[k].clone();
+        }
     }
-    format!("{:x}",Sha256::digest(selected.to_string().as_bytes()))
+    format!("{:x}", Sha256::digest(selected.to_string().as_bytes()))
 }
-pub fn budget_exhausted(r:&Value)->bool{
-    r["turn_exit_reason"].as_str().is_some_and(|s|s.starts_with("budget_exhausted") || s.starts_with("max_iterations_reached("))
+pub fn budget_exhausted(r: &Value) -> bool {
+    r["turn_exit_reason"].as_str().is_some_and(|s| {
+        s.starts_with("budget_exhausted") || s.starts_with("max_iterations_reached(")
+    })
 }
-pub fn finish_reason(r:&Value,agent_error:bool)->&'static str{
-    let error=r["error"].as_str().unwrap_or("");
-    let completed=r["completed"]!=false && r["interrupted"]!=true;
-    if r["partial"]==true && error.to_ascii_lowercase().contains("truncat"){"length"}
-    else if agent_error || r["failed"]==true || (!completed && !error.is_empty()){"error"}
-    else if budget_exhausted(r){"length"}else if completed{"stop"}else{"cancelled"}
+pub fn finish_reason(r: &Value, agent_error: bool) -> &'static str {
+    let error = r["error"].as_str().unwrap_or("");
+    let completed = r["completed"] != false && r["interrupted"] != true;
+    if r["partial"] == true && error.to_ascii_lowercase().contains("truncat") {
+        "length"
+    } else if agent_error || r["failed"] == true || (!completed && !error.is_empty()) {
+        "error"
+    } else if budget_exhausted(r) {
+        "length"
+    } else if completed {
+        "stop"
+    } else {
+        "cancelled"
+    }
 }
-pub fn response_status(result:&Value)->&'static str{
-    if result["interrupted"]==true{"cancelled"}
-    else if result["failed"]==true || result["error"].as_str().is_some_and(|s|!s.is_empty()) || result["error"].is_object(){"failed"}
-    else if result["completed"]==false{"incomplete"}else{"completed"}
+pub fn response_status(result: &Value) -> &'static str {
+    if result["interrupted"] == true {
+        "cancelled"
+    } else if result["failed"] == true
+        || result["error"].as_str().is_some_and(|s| !s.is_empty())
+        || result["error"].is_object()
+    {
+        "failed"
+    } else if result["completed"] == false {
+        "incomplete"
+    } else {
+        "completed"
+    }
 }
-pub fn post_stream_transform(r:&Value)->(&str,bool){
-    if r["response_transformed"]!=true{return ("",false);}
-    let text=r["final_response"].as_str().unwrap_or("");
-    if let Some(tail)=r["pre_transform_response"].as_str().filter(|s|!s.is_empty()).and_then(|s|text.strip_prefix(s)){(tail,true)}else{(text,false)}
+pub fn post_stream_transform(r: &Value) -> (&str, bool) {
+    if r["response_transformed"] != true {
+        return ("", false);
+    }
+    let text = r["final_response"].as_str().unwrap_or("");
+    if let Some(tail) = r["pre_transform_response"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .and_then(|s| text.strip_prefix(s))
+    {
+        (tail, true)
+    } else {
+        (text, false)
+    }
 }
-fn cap_text(s:&str,keep:usize)->String{
-    let n=s.chars().count();if n<=keep{return s.into();}
-    format!("{}...[{} more chars]",s.chars().take(keep).collect::<String>(),n-keep)
+fn cap_text(s: &str, keep: usize) -> String {
+    let n = s.chars().count();
+    if n <= keep {
+        return s.into();
+    }
+    format!(
+        "{}...[{} more chars]",
+        s.chars().take(keep).collect::<String>(),
+        n - keep
+    )
 }
-pub fn cap_history_tool_outputs(history:&mut [Value],max:usize){
-    if max==0{return;}
-    for m in history{
-        if m["role"]=="tool"{
-            if let Some(s)=m["content"].as_str(){m["content"]=json!(cap_text(s,max));}
-        }else if m["role"]=="assistant"{
-            if let Some(calls)=m.get_mut("tool_calls").and_then(Value::as_array_mut){
-                for tc in calls{
-                    let Some(s)=tc["function"]["arguments"].as_str().filter(|s|s.chars().count()>max) else{continue};
-                    if let Ok(Value::Object(mut obj))=serde_json::from_str(s){
-                        for v in obj.values_mut(){if let Some(s)=v.as_str(){*v=json!(cap_text(s,max));}}
-                        tc["function"]["arguments"]=json!(Value::Object(obj).to_string());
+pub fn cap_history_tool_outputs(history: &mut [Value], max: usize) {
+    if max == 0 {
+        return;
+    }
+    for m in history {
+        if m["role"] == "tool" {
+            if let Some(s) = m["content"].as_str() {
+                m["content"] = json!(cap_text(s, max));
+            }
+        } else if m["role"] == "assistant" {
+            if let Some(calls) = m.get_mut("tool_calls").and_then(Value::as_array_mut) {
+                for tc in calls {
+                    let Some(s) = tc["function"]["arguments"]
+                        .as_str()
+                        .filter(|s| s.chars().count() > max)
+                    else {
+                        continue;
+                    };
+                    if let Ok(Value::Object(mut obj)) = serde_json::from_str(s) {
+                        for v in obj.values_mut() {
+                            if let Some(s) = v.as_str() {
+                                *v = json!(cap_text(s, max));
+                            }
+                        }
+                        tc["function"]["arguments"] = json!(Value::Object(obj).to_string());
                     }
                 }
             }
         }
     }
 }
-pub fn build_response_conversation_history(prior:&[Value],user:&Value,result:&Value,start_index:usize,limit:usize)->Vec<Value>{
-    let mut history=prior.to_vec();
-    history.push(result.get("_turn_user_row").filter(|m|m.is_object()).cloned().unwrap_or_else(||json!({"role":"user","content":user})));
-    if let Some(rows)=result["messages"].as_array().filter(|rows|!rows.is_empty()){
-        if start_index>0 || result["_compressed"]==true{history.clear();}
+pub fn build_response_conversation_history(
+    prior: &[Value],
+    user: &Value,
+    result: &Value,
+    start_index: usize,
+    limit: usize,
+) -> Vec<Value> {
+    let mut history = prior.to_vec();
+    history.push(
+        result
+            .get("_turn_user_row")
+            .filter(|m| m.is_object())
+            .cloned()
+            .unwrap_or_else(|| json!({"role":"user","content":user})),
+    );
+    if let Some(rows) = result["messages"]
+        .as_array()
+        .filter(|rows| !rows.is_empty())
+    {
+        if start_index > 0 || result["_compressed"] == true {
+            history.clear();
+        }
         history.extend(rows.iter().cloned());
-    }else{history.push(json!({"role":"assistant","content":result["final_response"]}));}
-    let mut history=crate::session_rules::api_payloads::history_without_audio(&Value::Array(history)).as_array().cloned().unwrap_or_default();
-    cap_history_tool_outputs(&mut history,limit);history
+    } else {
+        history.push(json!({"role":"assistant","content":result["final_response"]}));
+    }
+    let mut history =
+        crate::session_rules::api_payloads::history_without_audio(&Value::Array(history))
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+    cap_history_tool_outputs(&mut history, limit);
+    history
 }
-fn usage(u:&Value,chat:bool)->Value{
-    let input=u["input_tokens"].as_u64().or_else(||u["prompt_tokens"].as_u64()).unwrap_or(0);
-    let output=u["output_tokens"].as_u64().or_else(||u["completion_tokens"].as_u64()).unwrap_or(0);
-    let total=u["total_tokens"].as_u64().unwrap_or(input.saturating_add(output));
-    if chat{json!({"prompt_tokens":input,"completion_tokens":output,"total_tokens":total})}
-    else{json!({"input_tokens":input,"output_tokens":output,"total_tokens":total})}
+fn usage(u: &Value, chat: bool) -> Value {
+    let input = u["input_tokens"]
+        .as_u64()
+        .or_else(|| u["prompt_tokens"].as_u64())
+        .unwrap_or(0);
+    let output = u["output_tokens"]
+        .as_u64()
+        .or_else(|| u["completion_tokens"].as_u64())
+        .unwrap_or(0);
+    let total = u["total_tokens"]
+        .as_u64()
+        .unwrap_or(input.saturating_add(output));
+    if chat {
+        json!({"prompt_tokens":input,"completion_tokens":output,"total_tokens":total})
+    } else {
+        json!({"input_tokens":input,"output_tokens":output,"total_tokens":total})
+    }
 }
-pub fn chat_completion(id:&str,model:&str,created:u64,result:&Value)->Value{
-    let reason=finish_reason(result,false);
-    let mut out=json!({"id":id,"object":"chat.completion","created":created,"model":model,
+pub fn chat_completion(id: &str, model: &str, created: u64, result: &Value) -> Value {
+    let reason = finish_reason(result, false);
+    let mut out = json!({"id":id,"object":"chat.completion","created":created,"model":model,
         "choices":[{"index":0,"message":{"role":"assistant","content":result["final_response"].as_str().unwrap_or("")},"finish_reason":reason}],
         "usage":usage(&result["usage"],true)});
-    if reason!="stop"{
-        let code=match reason{"length" if budget_exhausted(result)=>"iteration_budget_exhausted","length"=>"output_truncated",_=>"agent_error"};
-        out["amateras"]=json!({"completed":result["completed"]!=false && result["interrupted"]!=true,"partial":result["partial"]==true,"failed":result["failed"]==true,"error_code":code});
+    if reason != "stop" {
+        let code = match reason {
+            "length" if budget_exhausted(result) => "iteration_budget_exhausted",
+            "length" => "output_truncated",
+            _ => "agent_error",
+        };
+        out["amateras"] = json!({"completed":result["completed"]!=false && result["interrupted"]!=true,"partial":result["partial"]==true,"failed":result["failed"]==true,"error_code":code});
     }
     out
 }
-pub fn chat_chunk(id:&str,model:&str,created:u64,delta:&Value,finish:Option<&str>)->String{
-    let data=json!({"id":id,"object":"chat.completion.chunk","created":created,"model":model,"choices":[{"index":0,"delta":delta,"finish_reason":finish}]});
+pub fn chat_chunk(
+    id: &str,
+    model: &str,
+    created: u64,
+    delta: &Value,
+    finish: Option<&str>,
+) -> String {
+    let data = json!({"id":id,"object":"chat.completion.chunk","created":created,"model":model,"choices":[{"index":0,"delta":delta,"finish_reason":finish}]});
     format!("data: {data}\n\n")
 }
-pub const SSE_DONE:&str="data: [DONE]\n\n";
-pub const SSE_KEEPALIVE:&str=": keepalive\n\n";
+pub const SSE_DONE: &str = "data: [DONE]\n\n";
+pub const SSE_KEEPALIVE: &str = ": keepalive\n\n";
 
 use super::api_server_response_identity::identify_output;
 pub use super::api_server_turn_boundary::response_turn_start_index;
-fn message_item(text:&str)->Value{
+fn message_item(text: &str) -> Value {
     json!({"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":text}]})
 }
 /// Project only authorized tool details. Hidden reasoning stays outside the public response.
-pub fn extract_output_items(result:&Value,start:usize,response_id:&str,tool_projection:impl Fn(&Value)->Option<Value>)->Result<Vec<Value>,&'static str>{
-    let mut items=vec![];
-    for m in result["messages"].as_array().into_iter().flatten().skip(start){
-        if m["display_kind"]=="hidden"{continue;}
-        if m["role"]=="assistant"{
-            for call in m["tool_calls"].as_array().into_iter().flatten(){
-                if let Some(clean)=tool_projection(call){
+pub fn extract_output_items(
+    result: &Value,
+    start: usize,
+    response_id: &str,
+    tool_projection: impl Fn(&Value) -> Option<Value>,
+) -> Result<Vec<Value>, &'static str> {
+    let mut items = vec![];
+    for m in result["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .skip(start)
+    {
+        if m["display_kind"] == "hidden" {
+            continue;
+        }
+        if m["role"] == "assistant" {
+            for call in m["tool_calls"].as_array().into_iter().flatten() {
+                if let Some(clean) = tool_projection(call) {
                     items.push(json!({"type":"function_call","status":"completed","name":clean["function"]["name"],
                         "arguments":clean["function"]["arguments"],"call_id":clean["id"]}));
                 }
             }
-        }else if m["role"]=="tool"{
-            if let Some(clean)=tool_projection(m){
+        } else if m["role"] == "tool" {
+            if let Some(clean) = tool_projection(m) {
                 items.push(json!({"type":"function_call_output","status":"completed","output":clean["content"],"call_id":clean["tool_call_id"]}));
             }
         }
     }
-    items.push(message_item(result["final_response"].as_str().unwrap_or("")));
-    identify_output(&items,response_id)
+    items.push(message_item(
+        result["final_response"].as_str().unwrap_or(""),
+    ));
+    identify_output(&items, response_id)
 }
-pub fn trim_tool_items(items:&mut [Value]){
-    for item in items{
-        if item["type"]=="function_call"{
-            let mut args=match item["arguments"].as_str(){
-                Some(s)=>serde_json::from_str(s).unwrap_or(Value::Null),None=>item["arguments"].clone(),
+pub fn trim_tool_items(items: &mut [Value]) {
+    for item in items {
+        if item["type"] == "function_call" {
+            let mut args = match item["arguments"].as_str() {
+                Some(s) => serde_json::from_str(s).unwrap_or(Value::Null),
+                None => item["arguments"].clone(),
             };
-            if args.is_object(){
-                for key in ["content","query","pattern","old_string","new_string"]{
-                    if let Some(n)=args[key].as_str().map(|s|s.chars().count()).filter(|n|*n>500){
-                        args[key]=json!(format!("[{n} chars truncated for response.completed]"));
+            if args.is_object() {
+                for key in ["content", "query", "pattern", "old_string", "new_string"] {
+                    if let Some(n) = args[key]
+                        .as_str()
+                        .map(|s| s.chars().count())
+                        .filter(|n| *n > 500)
+                    {
+                        args[key] = json!(format!("[{n} chars truncated for response.completed]"));
                     }
                 }
-                item["arguments"]=json!(args.to_string());
+                item["arguments"] = json!(args.to_string());
             }
-        }else if item["type"]=="function_call_output" && item["output"][0]["type"]=="input_text"{
-            if let Some(s)=item["output"][0]["text"].as_str().filter(|s|s.chars().count()>1000){
-                item["output"]=json!([{"type":"input_text","text":cap_text(s,500)}]);
+        } else if item["type"] == "function_call_output"
+            && item["output"][0]["type"] == "input_text"
+        {
+            if let Some(s) = item["output"][0]["text"]
+                .as_str()
+                .filter(|s| s.chars().count() > 1000)
+            {
+                item["output"] = json!([{"type":"input_text","text":cap_text(s,500)}]);
             }
         }
     }
 }
-pub fn response_envelope(id:&str,model:&str,created:u64,status:&str,output:&[Value],tokens:&Value)->Value{
-    let mut e=json!({"id":id,"object":"response","created_at":created,"model":model,"status":status,"output":output});
-    if status!="in_progress"{e["usage"]=usage(tokens,false);}
-    if status=="failed"{e["error"]=json!({"type":"server_error","code":"agent_error","message":"Agent request failed."});}
+pub fn response_envelope(
+    id: &str,
+    model: &str,
+    created: u64,
+    status: &str,
+    output: &[Value],
+    tokens: &Value,
+) -> Value {
+    let mut e = json!({"id":id,"object":"response","created_at":created,"model":model,"status":status,"output":output});
+    if status != "in_progress" {
+        e["usage"] = usage(tokens, false);
+    }
+    if status == "failed" {
+        e["error"] =
+            json!({"type":"server_error","code":"agent_error","message":"Agent request failed."});
+    }
     e
 }
 /// Materialize replay frames from a terminal snapshot after the host has verified the request binding.
-pub fn response_frames(env:&Value)->Result<Vec<Value>,&'static str>{
-    let status=env["status"].as_str().ok_or("missing response status")?;
-    if !matches!(status,"completed"|"failed"|"incomplete"|"cancelled"){return Err("response not terminal");}
-    let created=response_envelope(env["id"].as_str().ok_or("missing response ID")?,env["model"].as_str().unwrap_or(""),
-        env["created_at"].as_u64().unwrap_or(0),"in_progress",&[],&Value::Null);
-    let mut frames=vec![json!({"type":"response.created","response":created,"sequence_number":0})];
-    for (i,item) in env["output"].as_array().into_iter().flatten().enumerate(){
-        let mut added=item.clone();
-        if !added.is_object(){return Err("invalid response item");}
-        added["status"]=json!("in_progress");
-        if item["type"]=="message"{added["content"]=json!([]);}
+pub fn response_frames(env: &Value) -> Result<Vec<Value>, &'static str> {
+    let status = env["status"].as_str().ok_or("missing response status")?;
+    if !matches!(status, "completed" | "failed" | "incomplete" | "cancelled") {
+        return Err("response not terminal");
+    }
+    let created = response_envelope(
+        env["id"].as_str().ok_or("missing response ID")?,
+        env["model"].as_str().unwrap_or(""),
+        env["created_at"].as_u64().unwrap_or(0),
+        "in_progress",
+        &[],
+        &Value::Null,
+    );
+    let mut frames =
+        vec![json!({"type":"response.created","response":created,"sequence_number":0})];
+    for (i, item) in env["output"].as_array().into_iter().flatten().enumerate() {
+        let mut added = item.clone();
+        if !added.is_object() {
+            return Err("invalid response item");
+        }
+        added["status"] = json!("in_progress");
+        if item["type"] == "message" {
+            added["content"] = json!([]);
+        }
         frames.push(json!({"type":"response.output_item.added","output_index":i,"item":added,"sequence_number":frames.len()}));
-        if item["type"]=="message"{
-            for (j,part) in item["content"].as_array().into_iter().flatten().enumerate(){
-                if let Some(s)=part["text"].as_str(){
+        if item["type"] == "message" {
+            for (j, part) in item["content"].as_array().into_iter().flatten().enumerate() {
+                if let Some(s) = part["text"].as_str() {
                     frames.push(json!({"type":"response.output_text.delta","delta":s,"output_index":i,"content_index":j,"item_id":item["id"],"sequence_number":frames.len(),"logprobs":[]}));
                     frames.push(json!({"type":"response.output_text.done","text":s,"output_index":i,"content_index":j,"item_id":item["id"],"sequence_number":frames.len(),"logprobs":[]}));
                 }
@@ -234,82 +473,176 @@ pub fn response_frames(env:&Value)->Result<Vec<Value>,&'static str>{
         }
         frames.push(json!({"type":"response.output_item.done","output_index":i,"item":item,"sequence_number":frames.len()}));
     }
-    frames.push(json!({"type":format!("response.{status}"),"response":env,"sequence_number":frames.len()}));
+    frames.push(
+        json!({"type":format!("response.{status}"),"response":env,"sequence_number":frames.len()}),
+    );
     Ok(frames)
 }
 /// A per-response event sequence. The host must commit terminal frames before publication.
-pub struct ResponsesStream{
-    response_id:String,model:String,created:u64,items:Vec<Value>,events:Vec<Value>,
-    pending:std::collections::HashMap<String,usize>,message:Option<usize>,text:String,terminal:Option<Value>,
+pub struct ResponsesStream {
+    response_id: String,
+    model: String,
+    created: u64,
+    items: Vec<Value>,
+    events: Vec<Value>,
+    pending: std::collections::HashMap<String, usize>,
+    message: Option<usize>,
+    text: String,
+    terminal: Option<Value>,
 }
-impl ResponsesStream{
-    pub fn new(response_id:&str,model:&str,created:u64)->Self{
-        let env=response_envelope(response_id,model,created,"in_progress",&[],&Value::Null);
-        Self{response_id:response_id.into(),model:model.into(),created,items:vec![],
-            events:vec![json!({"type":"response.created","sequence_number":0,"response":env})],
-            pending:Default::default(),message:None,text:String::new(),terminal:None}
+impl ResponsesStream {
+    pub fn new(response_id: &str, model: &str, created: u64) -> Self {
+        let env = response_envelope(
+            response_id,
+            model,
+            created,
+            "in_progress",
+            &[],
+            &Value::Null,
+        );
+        Self {
+            response_id: response_id.into(),
+            model: model.into(),
+            created,
+            items: vec![],
+            events: vec![json!({"type":"response.created","sequence_number":0,"response":env})],
+            pending: Default::default(),
+            message: None,
+            text: String::new(),
+            terminal: None,
+        }
     }
-    pub fn events(&self)->&[Value]{&self.events}
-    fn emit(&mut self,kind:&str,mut data:Value){
-        data["sequence_number"]=json!(self.events.len());data["type"]=json!(kind);self.events.push(data);
+    pub fn events(&self) -> &[Value] {
+        &self.events
     }
-    fn add(&mut self,item:Value)->Result<usize,&'static str>{
-        if self.terminal.is_some(){return Err("response already settled");}
-        let i=self.items.len();
-        let mut proposed=self.items.clone();proposed.push(item);
-        let item=identify_output(&proposed,&self.response_id)?.pop().ok_or("missing output ID")?;
-        self.emit("response.output_item.added",json!({"output_index":i,"item":item}));
-        self.items.push(item);Ok(i)
+    fn emit(&mut self, kind: &str, mut data: Value) {
+        data["sequence_number"] = json!(self.events.len());
+        data["type"] = json!(kind);
+        self.events.push(data);
     }
-    fn done(&mut self,i:usize){
-        self.items[i]["status"]=json!("completed");
-        self.emit("response.output_item.done",json!({"output_index":i,"item":self.items[i]}));
+    fn add(&mut self, item: Value) -> Result<usize, &'static str> {
+        if self.terminal.is_some() {
+            return Err("response already settled");
+        }
+        let i = self.items.len();
+        let mut proposed = self.items.clone();
+        proposed.push(item);
+        let item = identify_output(&proposed, &self.response_id)?
+            .pop()
+            .ok_or("missing output ID")?;
+        self.emit(
+            "response.output_item.added",
+            json!({"output_index":i,"item":item}),
+        );
+        self.items.push(item);
+        Ok(i)
     }
-    pub fn emit_text_delta(&mut self,text:&str)->Result<(),&'static str>{
-        if self.terminal.is_some(){return Err("response already settled");}
-        let i=if let Some(i)=self.message{i}else{
-            let i=self.add(json!({"type":"message","role":"assistant","status":"in_progress","content":[]}))?;
-            self.message=Some(i);i
+    fn done(&mut self, i: usize) {
+        self.items[i]["status"] = json!("completed");
+        self.emit(
+            "response.output_item.done",
+            json!({"output_index":i,"item":self.items[i]}),
+        );
+    }
+    pub fn emit_text_delta(&mut self, text: &str) -> Result<(), &'static str> {
+        if self.terminal.is_some() {
+            return Err("response already settled");
+        }
+        let i = if let Some(i) = self.message {
+            i
+        } else {
+            let i = self.add(
+                json!({"type":"message","role":"assistant","status":"in_progress","content":[]}),
+            )?;
+            self.message = Some(i);
+            i
         };
         self.text.push_str(text);
-        self.emit("response.output_text.delta",json!({"item_id":self.items[i]["id"],"output_index":i,"content_index":0,"delta":text,"logprobs":[]}));Ok(())
+        self.emit("response.output_text.delta",json!({"item_id":self.items[i]["id"],"output_index":i,"content_index":0,"delta":text,"logprobs":[]}));
+        Ok(())
     }
-    pub fn emit_commentary(&mut self,text:&str)->Result<(),&'static str>{
-        let mut item=message_item(text);item["phase"]=json!("commentary");
-        let i=self.add(item)?;self.done(i);Ok(())
+    pub fn emit_commentary(&mut self, text: &str) -> Result<(), &'static str> {
+        let mut item = message_item(text);
+        item["phase"] = json!("commentary");
+        let i = self.add(item)?;
+        self.done(i);
+        Ok(())
     }
-    pub fn emit_tool_started(&mut self,call_id:&str,name:&str,approved_arguments:&str)->Result<(),&'static str>{
-        if call_id.is_empty() || self.pending.contains_key(call_id){return Err("missing or duplicate tool call ID");}
+    pub fn emit_tool_started(
+        &mut self,
+        call_id: &str,
+        name: &str,
+        approved_arguments: &str,
+    ) -> Result<(), &'static str> {
+        if call_id.is_empty() || self.pending.contains_key(call_id) {
+            return Err("missing or duplicate tool call ID");
+        }
         let i=self.add(json!({"type":"function_call","status":"in_progress","call_id":call_id,"name":name,"arguments":approved_arguments}))?;
-        self.pending.insert(call_id.into(),i);Ok(())
+        self.pending.insert(call_id.into(), i);
+        Ok(())
     }
-    pub fn emit_tool_completed(&mut self,call_id:&str,approved_text:&str)->Result<(),&'static str>{
-        if self.terminal.is_some(){return Err("response already settled");}
-        let i=self.pending.remove(call_id).ok_or("unmatched tool result")?;
+    pub fn emit_tool_completed(
+        &mut self,
+        call_id: &str,
+        approved_text: &str,
+    ) -> Result<(), &'static str> {
+        if self.terminal.is_some() {
+            return Err("response already settled");
+        }
+        let i = self
+            .pending
+            .remove(call_id)
+            .ok_or("unmatched tool result")?;
         self.done(i);
         let j=self.add(json!({"type":"function_call_output","status":"completed","call_id":call_id,"output":[{"type":"input_text","text":approved_text}]}))?;
-        self.done(j);Ok(())
+        self.done(j);
+        Ok(())
     }
-    pub fn finish(&mut self,result:&Value)->Result<Value,&'static str>{
-        if let Some(env)=&self.terminal{return Ok(env.clone());}
-        let mut status=response_status(result);
-        if !self.pending.is_empty() && status=="completed"{status="incomplete";}
-        let final_text=result["final_response"].as_str().unwrap_or("");
-        if self.message.is_none() && !final_text.is_empty(){self.emit_text_delta(final_text)?;}
-        if let Some(i)=self.message{
-            if result["response_transformed"]==true{self.text=final_text.into();}
-            self.items[i]["content"]=json!([{"type":"output_text","text":self.text}]);
+    pub fn finish(&mut self, result: &Value) -> Result<Value, &'static str> {
+        if let Some(env) = &self.terminal {
+            return Ok(env.clone());
+        }
+        let mut status = response_status(result);
+        if !self.pending.is_empty() && status == "completed" {
+            status = "incomplete";
+        }
+        let final_text = result["final_response"].as_str().unwrap_or("");
+        if self.message.is_none() && !final_text.is_empty() {
+            self.emit_text_delta(final_text)?;
+        }
+        if let Some(i) = self.message {
+            if result["response_transformed"] == true {
+                self.text = final_text.into();
+            }
+            self.items[i]["content"] = json!([{"type":"output_text","text":self.text}]);
             self.emit("response.output_text.done",json!({"item_id":self.items[i]["id"],"output_index":i,"content_index":0,"text":self.text,"logprobs":[]}));
             self.done(i);
         }
-        for i in self.pending.values(){self.items[*i]["status"]=json!("incomplete");}
+        for i in self.pending.values() {
+            self.items[*i]["status"] = json!("incomplete");
+        }
         trim_tool_items(&mut self.items);
-        let env=response_envelope(&self.response_id,&self.model,self.created,status,&self.items,&result["usage"]);
-        self.emit(&format!("response.{status}"),json!({"response":env}));
-        self.terminal=Some(env.clone());Ok(env)
+        let env = response_envelope(
+            &self.response_id,
+            &self.model,
+            self.created,
+            status,
+            &self.items,
+            &result["usage"],
+        );
+        self.emit(&format!("response.{status}"), json!({"response":env}));
+        self.terminal = Some(env.clone());
+        Ok(env)
     }
 }
-pub fn sse_frame(data:&Value)->Result<String,&'static str>{
-    let event=data["type"].as_str().filter(|s|!s.is_empty() && s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'_'|b'-'))).ok_or("invalid SSE event")?;
+pub fn sse_frame(data: &Value) -> Result<String, &'static str> {
+    let event = data["type"]
+        .as_str()
+        .filter(|s| {
+            !s.is_empty()
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        })
+        .ok_or("invalid SSE event")?;
     Ok(format!("event: {event}\ndata: {data}\n\n"))
 }

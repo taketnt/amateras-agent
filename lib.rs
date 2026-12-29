@@ -323,7 +323,9 @@ pub mod tools {
     pub mod approval_yolo;
     pub mod arg_coercion;
     pub mod arg_validation;
+    pub mod code_output_advice;
     pub mod deferral;
+    pub mod kanban_toolset_context;
     pub mod results;
     pub mod tool_backend_helpers;
     pub mod tool_labels;
@@ -332,10 +334,8 @@ pub mod tools {
     pub mod tool_search;
     pub mod tool_search_catalog;
     pub mod tool_search_validation;
-pub mod code_output_advice;
-pub mod kanban_toolset_context;
-pub mod toolset_availability;
-pub mod tour_presets;
+    pub mod toolset_availability;
+    pub mod tour_presets;
     pub mod builtin {
         pub mod files {
             pub mod binary;

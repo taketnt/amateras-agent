@@ -156,6 +156,23 @@ tail -n 1 examples/replies.jsonl | cargo run --locked -- resume demo-1
 
 呼び出し結果の欠落、中断、タイムアウト、結果不明、並列呼び出し、回答開始済みの場合は再開しません。すでに回答を要求した後で入力が途切れた場合も同様です。最初のユーザー入力だけが保存された場合は、同じIDと同じプロンプトで `chat --session` を再試行できます。結果が不明な作業は実行先で状態を確認してください。
 
+## 保存した会話を管理する
+
+```sh
+amateras sessions list --limit 10
+amateras sessions stats
+amateras sessions rename demo 作業メモ
+amateras sessions pin demo
+amateras sessions pinned --json
+amateras sessions unpin demo
+```
+
+一覧と統計は現在のプロファイルのデータベースを読み取り専用で開きます。`sessions browse` は端末から番号を選ぶとセッションIDをJSONで返します。選択だけでモデルに問い合わせることはありません。
+
+`amateras -q "質問" --quiet` は標準入力から応答を1件だけ受け付け、ツール呼び出しを拒否します。`--session ID` を追加すると指定したセッションに記録します。
+
+`amateras memory reset --target memory` は削除対象のファイルを表示します。`--yes` を付けると対象を完全に削除します。`--target` を省略した場合は `MEMORY.md` と `USER.md` の両方が対象です。
+
 ## ツールの実行権限（Rust API）
 
 `Agent.approvals` または `Session::approvals_mut()` に、呼び出し元が用意した `Gate` を設定します。下記は更新に確認を求め、マージ更新を拒否する例です。承認画面がない場合は確認が必要な処理を止めます。
@@ -2178,7 +2195,20 @@ fn run_report(
 | [hermes_cli/plugins_state](hermes_cli/plugins_state.rs) | [hermes_cli/plugins_state.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/plugins_state.py) | 1.0.6 | 一部対応 | ローカル設定の保存と名前空間。OSロックはホスト側 |
 | [hermes_cli/plugins_transaction](hermes_cli/plugins_transaction.rs) | [hermes_cli/plugins_transaction.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/plugins_transaction.py) | 1.0.6 | 一部対応 | 導入済みプラグインの更新判定。配置と復旧はホスト側 |
 | [hermes_cli/session_export_html](hermes_cli/session_export_html.rs) | [hermes_cli/session_export_html.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/session_export_html.py) | 1.0.6 | 一部対応 | 複数履歴をスクリプトなしのHTMLへ出力。ページ内検索は未対応 |
-| [hermes_cli/sessions_cmd](hermes_cli/sessions_cmd.rs) | [hermes_cli/sessions_cmd.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/sessions_cmd.py) | 1.0.6 | 一部対応 | SQLiteの一覧、状態、名前変更、削除、整理、出力。最適化や一部コマンドは未接続 |
+| [hermes_cli/cli_chat_turn_mixin](hermes_cli/cli_chat_turn_mixin.rs) | [hermes_cli/cli_chat_turn_mixin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_chat_turn_mixin.py) | 1.0.6 | 一部対応 | 入力のステージング、中止と結果反映、セッション照合。推論の実行は別途 |
+| [hermes_cli/cli_commands_handoff](hermes_cli/cli_commands_handoff.rs) | [hermes_cli/cli_commands_handoff.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_commands_handoff.py) | 1.0.6 | 一部対応 | 引継ぎ権限と期限、Gateway競合回復。端末操作はホスト側 |
+| [hermes_cli/cli_commands_session_tools](hermes_cli/cli_commands_session_tools.rs) | [hermes_cli/cli_commands_session_tools.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_commands_session_tools.py) | 1.0.6 | 一部対応 | コピー対象、ツール変更、停止・巻戻しと差分。対話処理は未接続 |
+| [hermes_cli/cli_session_mixin](hermes_cli/cli_session_mixin.rs) | [hermes_cli/cli_session_mixin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_session_mixin.py) | 1.0.6 | 一部対応 | SQLite履歴照合と巻戻し、再試行・保存・切替。手動圧縮未対応 |
+| [hermes_cli/cli_shutdown](hermes_cli/cli_shutdown.rs) | [hermes_cli/cli_shutdown.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_shutdown.py) | 1.0.6 | 一部対応 | 終了通知とセッション所有制御。強制終了なし |
+| [hermes_cli/cli_single_query](hermes_cli/cli_single_query.rs) | [hermes_cli/cli_single_query.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_single_query.py) | 1.0.6 | 一部対応 | 標準入出力で単一応答とセッション保存をCLIに接続。画像や追加推論なし |
+| [hermes_cli/cli_stream_mixin](hermes_cli/cli_stream_mixin.rs) | [hermes_cli/cli_stream_mixin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_stream_mixin.py) | 1.0.6 | 一部対応 | 推論タグ除外、並列ツール照合と出力制御。音声・端末描画は未対応 |
+| [hermes_cli/cli_subagent_monitor](hermes_cli/cli_subagent_monitor.rs) | [hermes_cli/cli_subagent_monitor.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_subagent_monitor.py) | 1.0.6 | 一部対応 | プロセスと子エージェントの選択・制御、表示状態と入力保護。端末イベントは未接続 |
+| [hermes_cli/foreign_sessions](hermes_cli/foreign_sessions.rs) | [hermes_cli/foreign_sessions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/foreign_sessions.py) | 1.0.6 | 一部対応 | 指定先のClaude・Codexのローカル履歴読取。容量上限あり |
+| [hermes_cli/foreign_sessions_browser](hermes_cli/foreign_sessions_browser.rs) | [hermes_cli/foreign_sessions_browser.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/foreign_sessions_browser.py) | 1.0.6 | 一部対応 | ローカル履歴のページング、プレビューと既存照合。取込先はホスト側 |
+| [hermes_cli/main_agent_cmds](hermes_cli/main_agent_cmds.rs) | [hermes_cli/main_agent_cmds.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/main_agent_cmds.py) | 1.0.6 | 一部対応 | メモリ初期化のプレビューと明示削除をCLIに接続。設定永続化やACP起動は未対応 |
+| [hermes_cli/oneshot](hermes_cli/oneshot.rs) | [hermes_cli/oneshot.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/oneshot.py) | 1.0.6 | 一部対応 | 終了値・ツールセットと使用量集計。課金なし |
+| [hermes_cli/quiet_single_query](hermes_cli/quiet_single_query.rs) | [hermes_cli/quiet_single_query.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/quiet_single_query.py) | 1.0.6 | 一部対応 | 終了猶予、通知数制限と状態報告。プロセス制御はホスト側 |
+| [hermes_cli/sessions_cmd](hermes_cli/sessions_cmd.rs) | [hermes_cli/sessions_cmd.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/sessions_cmd.py) | 1.0.6 | 一部対応 | 一覧・選択・統計・名前変更・固定と解除をCLIに接続。削除・整理・出力・最適化は未接続 |
 | [hermes_cli/sessions_cmd_browse](hermes_cli/sessions_cmd_browse.rs) | [hermes_cli/sessions_cmd_browse.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/sessions_cmd_browse.py) | 1.0.6 | 一部対応 | セッション検索、選択、削除確認と状態表示。端末描画はホスト側 |
 | [hermes_cli/sessions_repair_profiles](hermes_cli/sessions_repair_profiles.rs) | [hermes_cli/sessions_repair_profiles.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/sessions_repair_profiles.py) | 1.0.6 | 一部対応 | スナップショット確認と修復計画。別プロファイルへの移動と経路削除は報告のみ |
 | [hermes_cli/model_data_policy_guard](hermes_cli/model_data_policy_guard.rs) | [hermes_cli/model_data_policy_guard.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/model_data_policy_guard.py) | 1.0.6 | 一部対応 | 学習利用のあるモデルを明示選択した際の警告。同意画面は呼出側 |
@@ -2296,7 +2326,7 @@ fn run_report(
 | [hermes_cli/subcommands/logout](hermes_cli/subcommands/logout.rs) | [hermes_cli/subcommands/logout.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/logout.py) | 1.0.6 | 一部対応 | logout の1引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/logs](hermes_cli/subcommands/logs.rs) | [hermes_cli/subcommands/logs.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/logs.py) | 1.0.6 | 一部対応 | logs の7引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/mcp](hermes_cli/subcommands/mcp.rs) | [hermes_cli/subcommands/mcp.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/mcp.py) | 1.0.6 | 一部対応 | mcp の10操作、22引数の構文とヘルプ。MCP設定ホストに接続。 |
-| [hermes_cli/subcommands/memory](hermes_cli/subcommands/memory.rs) | [hermes_cli/subcommands/memory.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/memory.py) | 1.0.6 | 一部対応 | memory の4操作、3引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
+| [hermes_cli/subcommands/memory](hermes_cli/subcommands/memory.rs) | [hermes_cli/subcommands/memory.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/memory.py) | 1.0.6 | 一部対応 | memory の4操作、3引数の構文とヘルプ。resetのみ接続。 |
 | [hermes_cli/subcommands/migrate](hermes_cli/subcommands/migrate.rs) | [hermes_cli/subcommands/migrate.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/migrate.py) | 1.0.6 | 一部対応 | migrate の2操作、4引数の構文とヘルプ。動的な移行元一覧は未接続。 |
 | [hermes_cli/subcommands/moa](hermes_cli/subcommands/moa.rs) | [hermes_cli/subcommands/moa.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/moa.py) | 1.0.6 | 一部対応 | moa の3操作、2引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/model](hermes_cli/subcommands/model.rs) | [hermes_cli/subcommands/model.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/model.py) | 1.0.6 | 一部対応 | model の7引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
@@ -2308,7 +2338,7 @@ fn run_report(
 | [hermes_cli/subcommands/profile](hermes_cli/subcommands/profile.rs) | [hermes_cli/subcommands/profile.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/profile.py) | 1.0.6 | 一部対応 | profile の15操作、41引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/prompt_size](hermes_cli/subcommands/prompt_size.rs) | [hermes_cli/subcommands/prompt_size.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/prompt_size.py) | 1.0.6 | 一部対応 | prompt-size の2引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/security](hermes_cli/subcommands/security.rs) | [hermes_cli/subcommands/security.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/security.py) | 1.0.6 | 一部対応 | security の1操作、5引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
-| [hermes_cli/subcommands/sessions](hermes_cli/subcommands/sessions.rs) | [hermes_cli/subcommands/sessions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/sessions.py) | 1.0.6 | 一部対応 | sessions の23操作、135引数の構文とヘルプ。他モジュールのadopt・discardは未接続。 |
+| [hermes_cli/subcommands/sessions](hermes_cli/subcommands/sessions.rs) | [hermes_cli/subcommands/sessions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/sessions.py) | 1.0.6 | 一部対応 | sessions の23操作、135引数の構文とヘルプ。ローカル7操作に接続。adopt・discardは未接続。 |
 | [hermes_cli/subcommands/setup](hermes_cli/subcommands/setup.rs) | [hermes_cli/subcommands/setup.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/setup.py) | 1.0.6 | 一部対応 | setup の6引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/skills](hermes_cli/subcommands/skills.rs) | [hermes_cli/subcommands/skills.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/skills.py) | 1.0.6 | 一部対応 | skills の21操作、43引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/skin](hermes_cli/subcommands/skin.rs) | [hermes_cli/subcommands/skin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/skin.py) | 1.0.6 | 一部対応 | skin の3操作、4引数の構文とヘルプ。ハンドラーの接続は別途必要。 |

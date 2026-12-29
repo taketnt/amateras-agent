@@ -167,6 +167,186 @@ pub fn export(
     }
 }
 
+
+struct LocalOperator;
+impl Owner for LocalOperator {
+    fn authorize(&self, _: &str, _: bool, action: &Change<'_>) -> bool {
+        matches!(action,Change::Rename(_) | Change::Pin(_))
+    }
+    fn delete_guarded(&self, _: &mut Connection, _: &str) -> Result<bool,String> {
+        Err("deletion requires the session owner".into())
+    }
+}
+
+fn clean(value:&str) -> String {
+    value.chars().filter(|c| !c.is_control() && !matches!(*c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')).collect()
+}
+
+fn mutate(db:&mut Connection,action:&str,args:&Value) -> Result<String,String> {
+    if action=="rename" {
+        let id = args["session_id"].as_str().ok_or("missing session ID")?;
+        let title = args["title"].as_array().ok_or("missing title")?.iter()
+            .map(|v|v.as_str().ok_or("invalid title")).collect::<Result<Vec<_>,_>>()?.join(" ");
+        if clean(&title)!=title || title.trim().is_empty() { return Err("invalid session title".into()); }
+        if !change(db,&LocalOperator,id,Change::Rename(&title))? { return Err("title not changed".into()); }
+        return Ok(format!("Session '{}' renamed to: {title}",clean(id)));
+    }
+    if !matches!(action,"pin"|"unpin") { return Err("unknown session mutation".into()); }
+    let pin = action=="pin";
+    let ids = args["session_ids"].as_array().filter(|v| !v.is_empty()).ok_or("missing session IDs")?;
+    let mut lines = Vec::new();
+    let mut failed = false;
+    for id in ids {
+        let id = id.as_str().ok_or("invalid session ID")?;
+        match change(db,&LocalOperator,id,Change::Pin(pin)) {
+            Ok(changed) => {
+                let status = match (pin,changed) {
+                    (true,true) => "Pinned", (false,true) => "Unpinned",
+                    (true,false) => "Already pinned", (false,false) => "Already unpinned",
+                };
+                lines.push(format!("{status} session '{}'",clean(id)));
+            }
+            Err(e) => { failed = true; lines.push(format!("{}: {}",clean(id),clean(&e))); }
+        }
+    }
+    let out = lines.join("\n");
+    if failed { Err(out) } else { Ok(out) }
+}
+
+fn observations(db:Option<&Connection>,action:&str,args:&Value,interactive:bool) -> Result<String,String> {
+    use super::sessions_cmd_browse::{format_row,Outcome};
+    use std::io::{self,Write};
+    if action=="stats" {
+        let counts = stats(db).map_err(|e| e.to_string())?;
+        return Ok(format!("Sessions: {}\nMessages: {}",counts["sessions"],counts["messages"]));
+    }
+    let pinned = action=="pinned";
+    let limit = if pinned { usize::MAX } else {
+        usize::try_from(match args.get("limit") {
+            Some(n) if !n.is_null() => n.as_u64().ok_or("expected a nonnegative limit")?,
+            _ if action=="browse" => 500,
+            _ => 20,
+        })
+            .map_err(|_|"invalid limit")?
+    };
+    let options = Listing {
+        source:args["source"].as_str(), all:args["all"]==true, pinned, limit,
+    };
+    let (mut rows,more) = match db {
+        Some(db) => list_sessions(db,&options).map_err(|e| e.to_string())?,
+        None => (vec![],false),
+    };
+    if let Some(filter) = args["workspace"].as_str().map(str::trim).filter(|s|!s.is_empty()) {
+        let needle = filter.to_lowercase();
+        rows.retain(|r| ["workspace_key","git_repo_root","cwd"].iter()
+            .filter_map(|k| r[*k].as_str()).find(|s|!s.is_empty())
+            .is_some_and(|s| s.to_lowercase().contains(&needle)));
+    }
+    if pinned && args["json"]==true {
+        for row in &mut rows {
+            if let Some(map) = row.as_object_mut() {
+                map.retain(|key,_|matches!(key.as_str(),"id"|"title"|"source"|"last_active"|"message_count"));
+            }
+        }
+        return serde_json::to_string_pretty(&rows).map_err(|e|e.to_string());
+    }
+    if rows.is_empty() {
+        return Ok((if pinned { "No pinned sessions." } else { "No matching sessions." }).into());
+    }
+    let mut lines = Vec::new();
+    for (i,row) in rows.iter().enumerate() {
+        let at = row["last_active"].as_f64().map(crate::cron::jobs_time::utc_iso).unwrap_or_default();
+        let rendered = format_row(row,100,at.get(..10).unwrap_or("-"));
+        let full = row["id"].as_str().unwrap_or_default();
+        let suffix = if full.chars().count()>18 { format!("  [{}]",clean(full)) } else { String::new() };
+        lines.push(format!("{:>3}. {}{suffix}",i+1,clean(&rendered)));
+    }
+    if more { lines.push("More sessions available. Increase --limit to show them.".into()); }
+    let output = lines.join("\n");
+    if action!="browse" || !interactive { return Ok(output); }
+    eprintln!("{output}");
+    let browser = Browser::new(rows);
+    loop {
+        eprint!("Session number (q to cancel): ");
+        io::stderr().flush().map_err(|e|e.to_string())?;
+        let mut input = String::new();
+        io::stdin().read_line(&mut input).map_err(|e|e.to_string())?;
+        match browser.fallback_picker(&input) {
+            Outcome::Cancelled => return Ok(String::new()),
+            Outcome::Selected(id) => return Ok(json!({"session_id":id}).to_string()),
+            _ => eprintln!("Invalid selection"),
+        }
+    }
+}
+
+fn execute_at(home:&std::path::Path,args:&Value,interactive:bool) -> Result<String,String> {
+    use crate::persistence::sqlite::conversation::sessions::{connect,APP_ID};
+    use rusqlite::OpenFlags;
+    let action = args["sessions_action"].as_str().unwrap_or(if interactive { "browse" } else { "list" });
+    let write = matches!(action,"pin"|"unpin"|"rename");
+    if !write && !matches!(action,"list"|"browse"|"pinned"|"stats") {
+        return Err("session operation is not connected to the local CLI".into());
+    }
+    if !home.is_absolute() || home.is_symlink() { return Err("invalid profile home".into()); }
+    let path = home.join("state.db");
+    if path.is_symlink() { return Err("refusing linked state database".into()); }
+    if !path.try_exists().map_err(|e|e.to_string())? {
+        if write { return Err("session not found".into()); }
+        return observations(None,action,args,interactive);
+    }
+    if !path.is_file() { return Err("invalid state database".into()); }
+    if write { return mutate(&mut connect(&path,false)?,action,args); }
+    crate::persistence::core::io_guard::check_storage_io("open database")?;
+    let path = crate::amateras_constants::resolve_parent(&path)?;
+    let db = Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_ONLY|OpenFlags::SQLITE_OPEN_NOFOLLOW)
+        .map_err(|e|e.to_string())?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;").map_err(|e|e.to_string())?;
+    let app:i64 = db.query_row("PRAGMA application_id",[],|r|r.get(0)).map_err(|e|e.to_string())?;
+    let version:i64 = db.query_row("PRAGMA user_version",[],|r|r.get(0)).map_err(|e|e.to_string())?;
+    if app!=APP_ID || !(1..=3).contains(&version) { return Err("unsupported Amateras session database".into()); }
+    observations(Some(&db),action,args,interactive)
+}
+
+pub fn run(words:&[&str]) -> Result<String,(i32,String)> {
+    use super::subcommands::{sessions,_shared::Parsed};
+    use std::io::IsTerminal;
+    let argv = std::iter::once("sessions").chain(words.iter().copied()).collect::<Vec<_>>();
+    match sessions::parse(&argv).map_err(|e|(2,e))? {
+        Parsed::Help(text) => Ok(text),
+        Parsed::Args(args) => {
+            let home = crate::amateras_constants::get_amateras_home().map_err(|e|(1,e))?;
+            let interactive = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+            execute_at(&home,&args,interactive).map_err(|e|(1,e))
+        }
+    }
+}
+
+#[cfg(test)]
+mod cli_tests {
+    use super::*;
+    #[test]
+    fn absent_store_is_not_created_by_listing() {
+        let home = std::env::temp_dir().join(format!("amateras-missing-{}",std::process::id()));
+        assert_eq!(execute_at(&home,&json!({"sessions_action":"pinned","json":true}),false).unwrap(),"[]");
+        assert!(!home.join("state.db").exists());
+    }
+
+    #[test]
+    fn local_store_roundtrip() {
+        let dir = std::env::temp_dir().join(format!("amateras-sessions-{}-{}",std::process::id(),crate::cron::jobs_time::now_epoch()));
+        std::fs::create_dir(&dir).unwrap();
+        let home = dir.canonicalize().unwrap();
+        drop(crate::agent::session_persistence::Session::open(&home.join("state.db"),"demo",true).unwrap());
+        execute_at(&home,&json!({"sessions_action":"rename","session_id":"demo","title":["test","title"]}),false).unwrap();
+        execute_at(&home,&json!({"sessions_action":"pin","session_ids":["demo"]}),false).unwrap();
+        let data = execute_at(&home,&json!({"sessions_action":"pinned","json":true}),false).unwrap();
+        let rows:Value = serde_json::from_str(&data).unwrap();
+        assert_eq!(rows[0]["title"],"test title");
+        assert!(rows[0].get("preview").is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

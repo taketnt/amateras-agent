@@ -20,6 +20,21 @@ pub mod persistence {
     }
 }
 pub mod agent {
+    pub mod checkpoints {
+        pub mod candidates;
+        pub mod file_versions;
+        pub mod maintenance;
+        pub mod manager;
+        pub mod manager_profile_rename;
+        pub mod pruning;
+        pub mod refs;
+        pub mod undo_hint;
+    }
+    pub mod completion_notices {
+        pub mod awaiting;
+        pub mod offload;
+        pub mod rendering;
+    }
     pub mod conversation_loop;
     pub mod session_persistence;
 }

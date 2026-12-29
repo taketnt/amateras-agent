@@ -223,6 +223,25 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 
 | 機能 | 移植元 | 元バージョン | 対応状況 | 対応範囲・差分 |
 |---|---|---|---|---|
+| [deadline](agent/deadline.rs) | [`agent/deadline.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/deadline.py) | 1.0.6 | 一部対応 | 期限管理と処理の中止 |
+| [empty_response_guard](agent/empty_response_guard.rs) | [`agent/empty_response_guard.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/empty_response_guard.py) | 1.0.6 | 一部対応 | 空応答の続行判定 |
+| [lsp/__init__](agent/lsp/__init__.rs) | [`agent/lsp/__init__.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/__init__.py) | 1.0.6 | 一部対応 | プロファイル別サービス管理 |
+| [lsp/check](agent/lsp/check.rs) | [`agent/lsp/check.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/check.py) | 1.0.6 | 一部対応 | 書き込み後の即時診断と遅延通知 |
+| [lsp/cli](agent/lsp/cli.rs) | [`agent/lsp/cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/cli.py) | 1.0.6 | 一部対応 | 言語サーバー操作計画 |
+| [lsp/client](agent/lsp/client.rs) | [`agent/lsp/client.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/client.py) | 1.0.6 | 一部対応 | 初期化・文書同期と診断管理。通信はホスト側 |
+| [lsp/compat](agent/lsp/compat.rs) | [`agent/lsp/compat.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/compat.py) | 1.0.6 | 一部対応 | JSONCとサーバー設定の互換処理 |
+| [lsp/deferred](agent/lsp/deferred.rs) | [`agent/lsp/deferred.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/deferred.py) | 1.0.6 | 一部対応 | セッション別の診断キューと外部変更判定 |
+| [lsp/edit_check](agent/lsp/edit_check.rs) | [`agent/lsp/edit_check.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/edit_check.py) | 1.0.6 | 一部対応 | 編集前後の診断差分と同一ファイルの直列処理 |
+| [lsp/eventlog](agent/lsp/eventlog.rs) | [`agent/lsp/eventlog.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/eventlog.py) | 1.0.6 | 一部対応 | 初回通知判定とパス短縮 |
+| [lsp/install](agent/lsp/install.rs) | [`agent/lsp/install.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/install.py) | 1.0.6 | 一部対応 | 導入計画の組み立て。自動インストールなし |
+| [lsp/manager](agent/lsp/manager.rs) | [`agent/lsp/manager.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/manager.py) | 1.0.6 | 一部対応 | 信頼範囲・再試行とアイドル管理 |
+| [lsp/noise](agent/lsp/noise.rs) | [`agent/lsp/noise.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/noise.py) | 1.0.6 | 一部対応 | 診断ノイズ抑制。Python構文は簡易判定 |
+| [lsp/protocol](agent/lsp/protocol.rs) | [`agent/lsp/protocol.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/protocol.py) | 1.0.6 | 一部対応 | 同期JSON-RPCフレーム |
+| [lsp/range_shift](agent/lsp/range_shift.rs) | [`agent/lsp/range_shift.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/range_shift.py) | 1.0.6 | 一部対応 | 挿入・削除後の診断位置補正 |
+| [lsp/reporter](agent/lsp/reporter.rs) | [`agent/lsp/reporter.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/reporter.py) | 1.0.6 | 一部対応 | 診断の整形と切り詰め |
+| [lsp/servers](agent/lsp/servers.rs) | [`agent/lsp/servers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/servers.py) | 1.0.6 | 一部対応 | サーバー定義と言語判定 |
+| [lsp/sync_diagnostics](agent/lsp/sync_diagnostics.rs) | [`agent/lsp/sync_diagnostics.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/sync_diagnostics.py) | 1.0.6 | 一部対応 | 同期診断リクエスト変換 |
+| [lsp/workspace](agent/lsp/workspace.rs) | [`agent/lsp/workspace.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/workspace.py) | 1.0.6 | 一部対応 | 作業ルート探索と信頼判定 |
 | [Slack送信者と承認](plugins/platforms/slack/adapter.rs) | [plugins/platforms/slack/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter.py) | 1.0.6 | 一部対応 | 導入先の判定、メッセージ・スラッシュコマンドの送信者、承認カードの回答。通信は含まない |
 | [添付の帰属](plugins/platforms/slack/adapter_authorship.rs) | [plugins/platforms/slack/adapter_authorship.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_authorship.py) | 1.0.6 | 一部対応 | 転送・他人のアップロードの区別、表示ラベル。本文中の参照処理は未対応 |
 | [Slack設定](plugins/platforms/slack/adapter_config_readers.rs) | [plugins/platforms/slack/adapter_config_readers.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_config_readers.py) | 1.0.6 | 一部対応 | ローカル設定のフラグとチャンネル集合、代替値の選択 |

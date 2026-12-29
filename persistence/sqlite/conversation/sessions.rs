@@ -164,6 +164,22 @@ pub(crate) fn connect(path: &Path, create: bool) -> Result<Connection, String> {
         )
         .map_err(err)?;
     }
+    // Read only those markers this database actually declares. Known upstream
+    // feature names are not evidence that this reader implements them.
+    use crate::{
+        persistence::sqlite::housekeeping::state_meta, session_rules::state_compat as compat,
+    };
+    let writer = state_meta::get(&tx, compat::WRITER_KEY).map_err(err)?;
+    let source = compat::parse_writer_record(writer.as_deref().map(str::as_bytes), Some(version));
+    let markers = state_meta::list_prefix(&tx, compat::FEATURE_MARKER_PREFIX).map_err(err)?;
+    let declared = compat::declared_features(markers.iter().map(|(k, _)| k.as_str()));
+    let reader = compat::release_for(3, Default::default());
+    compat::require_compatible(compat::assess_state_compatibility(
+        &declared,
+        source.as_ref(),
+        &reader,
+    ))
+    .map_err(|_| compat::REFUSAL_REASON.to_owned())?;
     tx.commit().map_err(err)?;
     Ok(db)
 }

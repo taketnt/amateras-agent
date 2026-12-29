@@ -114,6 +114,8 @@ amateras gateway 8080
 
 ## セッションを保存する
 
+SQLite接続時に保存済みの機能マーカーと書き込み元情報を確認します。未対応の機能が使用中の場合や、書き込み元の記録を解析できない場合は `incompatible_saved_state` を返して処理を止めます。書き込み元の記録自体がない従来のデータベースも、対応するスキーマと機能の範囲で開けます。マーカーを手動で削除せず、対応するバージョンで開いてください。
+
 通常の `chat` はメモリ内で動作します。両版とも `--session ID` を付けると、会話履歴、タスク、タスクの版番号をSQLiteに保存します。同じIDで次のターンを開始すると、前の履歴を読み込みます。
 
 ```sh
@@ -202,6 +204,23 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 
 | 機能 | 移植元 | 元バージョン | 対応状況 | 対応範囲・差分 |
 |---|---|---|---|---|
+| [activity](session_rules/activity.rs) | [session_rules/activity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/activity.py) | 1.0.6 | 一部対応 | 活動時刻、直近のメッセージと由来の要約 |
+| [api_payloads](session_rules/api_payloads.rs) | [session_rules/api_payloads.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/api_payloads.py) | 1.0.6 | 一部対応 | 音声を含む履歴の投影、画像データの照合と縮小 |
+| [automation](session_rules/automation.rs) | [session_rules/automation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/automation.py) | 1.0.6 | 一部対応 | 目標・ループ・ハートビートの状態と完了情報。ジョブ実行は未対応 |
+| [checkpoints](session_rules/checkpoints.rs) | [session_rules/checkpoints.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/checkpoints.py) | 1.0.6 | 対応 | 有効な圧縮チェックポイントの判別、除去、最新の保持行 |
+| [local_create](session_rules/local_create.rs) | [session_rules/local_create.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/local_create.py) | 1.0.6 | 一部対応 | 作成要求の再送比較と環境変数の絞り込み。ローカル作成APIは未接続 |
+| [media](session_rules/media.rs) | [session_rules/media.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/media.py) | 1.0.6 | 一部対応 | 添付と退避済みファイルの参照抽出。ファイルの削除は行わない |
+| [prompt_commands](session_rules/prompt_commands.rs) | [session_rules/prompt_commands.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/prompt_commands.py) | 1.0.6 | 一部対応 | コマンド表示の復元。対応コマンドは限定 |
+| [replay_blocks](session_rules/replay_blocks.rs) | [session_rules/replay_blocks.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/replay_blocks.py) | 1.0.6 | 一部対応 | 再生ブロックの順序と編集 |
+| [results](session_rules/results.rs) | [session_rules/results.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/results.py) | 1.0.6 | 一部対応 | 現ターンの結果抽出。複雑な圧縮要約からの再構成は未対応 |
+| [route_entries](session_rules/route_entries.rs) | [session_rules/route_entries.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/route_entries.py) | 1.0.6 | 一部対応 | 経路キーと固定プロンプトの検証。日時の完全な相互変換は未対応 |
+| [session_ids](session_rules/session_ids.rs) | [session_rules/session_ids.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/session_ids.py) | 1.0.6 | 一部対応 | 日時とランダム値を使ったID発行、既存形式の識別。数字判定はASCII |
+| [state_compat](session_rules/state_compat.rs) | [session_rules/state_compat.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/state_compat.py) | 1.0.6 | 一部対応 | 書き込み元と使用中機能の照合。SQLite接続時に未対応の状態を拒否 |
+| [surfaces](session_rules/surfaces.rs) | [session_rules/surfaces.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/surfaces.py) | 1.0.6 | 対応 | 作成元ラベルの変換と保存用ラベルの区別 |
+| [timestamps](session_rules/timestamps.rs) | [session_rules/timestamps.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/timestamps.py) | 1.0.6 | 一部対応 | 先頭に連続する時刻表記の除去。数字判定はASCII |
+| [turn_spans](session_rules/turn_spans.rs) | [session_rules/turn_spans.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/turn_spans.py) | 1.0.6 | 一部対応 | 結合メッセージの範囲検証、本文の差し替え |
+| [user_provenance](session_rules/user_provenance.rs) | [session_rules/user_provenance.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/user_provenance.py) | 1.0.6 | 一部対応 | 利用者発言と内部通知の区別。実行時の文面判定はホストが提供 |
+| [voice_transcripts](session_rules/voice_transcripts.rs) | [session_rules/voice_transcripts.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/voice_transcripts.py) | 1.0.6 | 一部対応 | 音声履歴の重複除去、表示用と引継ぎ用の分離、引用量制限 |
 | [Gateway HTTP](gateway/platforms/api_server.rs) | [`gateway/platforms/api_server.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server.py) | 1.0.6 | 一部対応 | ローカルHTTP、単一のBearerキー、承認回答、承認要求と終了イベントのSSE |
 | [Gateway再送判定](gateway/platforms/api_server_run_idempotency.rs) | [`gateway/platforms/api_server_run_idempotency.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_run_idempotency.py) | 1.0.6 | 一部対応 | SQLiteで実行前に予約。単一プロセス・自動削除なし |
 | [Gateway Runs](gateway/platforms/api_server_runs.rs) | [`gateway/platforms/api_server_runs.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_runs.py) | 1.0.6 | 一部対応 | テキスト入力、HTTP 202の応答形式、終了状態の判定。実行ID照会と再起動後の重複排除に対応 |
@@ -228,7 +247,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [結果の順序修復](session_rules/tool_result_order.rs) | [`session_rules/tool_result_order.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/tool_result_order.py) | 1.0.6 | 一部対応 | 一部欠落でも対応先が一意なら、存在する結果だけを呼び出し順に並べる。対応が曖昧な区間は変更しない |
 | [未完了判定](session_rules/tool_outcomes.rs) | [`session_rules/tool_outcomes.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/tool_outcomes.py) | 1.0.6 | 一部対応 | 中断、タイムアウト、処理結果不明、出力の保存失敗を判定 |
 | [回答の再開判定](session_rules/safe_continuation.rs) | [`session_rules/safe_continuation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/safe_continuation.py) | 1.0.6 | 一部対応 | 保存済みの直列呼び出しと結果を照合。並列・不明・回答開始済みは拒否 |
-| [内部通知](session_rules/display_kinds.rs) | [`session_rules/display_kinds.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/display_kinds.py) | 1.0.6 | 一部対応 | 内部通知3種を手入力と区別 |
+| [内部通知](session_rules/display_kinds.rs) | [`session_rules/display_kinds.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/display_kinds.py) | 1.0.6 | 対応 | 内部通知と利用者入力の表示判定、生成元と表示メタデータの処理 |
 | [セッション復旧](agent/session_persistence.rs) | [`agent/session_persistence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/session_persistence.py) | 1.0.6 | 一部対応 | 保存した履歴とタスクを復元。ツール呼び出し前の入力だけなら同じ入力で再試行可能 |
 | [セッション保存](persistence/sqlite/conversation/sessions.rs) | [`persistence/sqlite/conversation/sessions.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/sessions.py) | 1.0.6 | 一部対応 | 専用SQLite形式でセッションごとに版を管理。上流DBの直接利用は対象外 |
 | [セッション保持](session_retention.rs) | [`session_retention.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_retention.py) | 1.0.6 | 一部対応 | 単独の完了済みセッションを日数で選択。手動・自動を区別して復元。系譜単位の処理と削除は未対応 |

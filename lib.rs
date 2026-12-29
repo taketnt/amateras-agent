@@ -40,15 +40,32 @@ pub mod session {
 }
 
 pub mod session_rules {
+    pub mod activity;
+    pub mod api_payloads;
+    pub mod automation;
+    pub mod checkpoints;
     pub mod display_kinds;
+    pub mod local_create;
+    pub mod media;
     pub mod plain_batches;
+    pub mod prompt_commands;
     pub mod recovery;
+    pub mod replay_blocks;
+    pub mod results;
+    pub mod route_entries;
     pub mod safe_continuation;
+    pub mod session_ids;
+    pub mod state_compat;
+    pub mod surfaces;
+    pub mod timestamps;
     pub mod tool_call_entries;
     pub mod tool_call_uids;
     pub mod tool_outcomes;
     pub mod tool_result_order;
+    pub mod turn_spans;
     pub mod turns;
+    pub mod user_provenance;
+    pub mod voice_transcripts;
 }
 
 pub mod gateway {

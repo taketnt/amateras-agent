@@ -14,3 +14,15 @@ pub(crate) fn set(tx: &Transaction<'_>, key: &str, value: &str) -> rusqlite::Res
     )?;
     Ok(())
 }
+
+pub(crate) fn list_prefix(
+    tx: &Transaction<'_>,
+    prefix: &str,
+) -> rusqlite::Result<Vec<(String, String)>> {
+    if prefix.is_empty() {
+        return Err(rusqlite::Error::InvalidParameterName("empty prefix".into()));
+    }
+    let mut stmt=tx.prepare("SELECT key,value FROM state_meta WHERE substr(key,1,length(?1))=?1 COLLATE NOCASE ORDER BY rowid")?;
+    let rows = stmt.query_map([prefix], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    rows.collect()
+}

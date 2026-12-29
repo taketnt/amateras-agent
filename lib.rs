@@ -323,34 +323,34 @@ pub mod tools {
     pub mod approval_yolo;
     pub mod arg_coercion;
     pub mod arg_validation;
-pub mod deferral;
-pub mod results;
-pub mod tool_backend_helpers;
-pub mod tool_labels;
-pub mod tool_output_limits;
-pub mod tool_result_storage;
-pub mod tool_search;
-pub mod tool_search_catalog;
-pub mod tool_search_validation;
-pub mod builtin {
- pub mod files {
-pub mod binary;
-pub mod escapes;
-pub mod extract;
-pub mod fuzzy;
-pub mod guards;
-pub mod lint;
-pub mod models;
-pub mod native;
-pub mod operations;
-pub mod result_paths;
-pub mod search;
-pub mod state;
-pub mod tool;
-pub mod tracking;
-pub mod v4a;
-}
-}
+    pub mod deferral;
+    pub mod results;
+    pub mod tool_backend_helpers;
+    pub mod tool_labels;
+    pub mod tool_output_limits;
+    pub mod tool_result_storage;
+    pub mod tool_search;
+    pub mod tool_search_catalog;
+    pub mod tool_search_validation;
+    pub mod builtin {
+        pub mod files {
+            pub mod binary;
+            pub mod escapes;
+            pub mod extract;
+            pub mod fuzzy;
+            pub mod guards;
+            pub mod lint;
+            pub mod models;
+            pub mod native;
+            pub mod operations;
+            pub mod result_paths;
+            pub mod search;
+            pub mod state;
+            pub mod tool;
+            pub mod tracking;
+            pub mod v4a;
+        }
+    }
     pub mod bot_delivery_status;
     pub mod bot_failure_reasons;
     pub mod bot_live_delivery;

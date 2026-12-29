@@ -1785,6 +1785,9 @@ pub mod hermes_cli {
     pub mod browser_credential;
     pub mod browser_runtime;
     pub mod build_info;
+    pub mod callbacks;
+    pub mod chat_catalog;
+    pub mod chat_launch;
     pub mod cli_auto_maintenance;
     pub mod cli_backtrack_browse;
     pub mod cli_backup_command;
@@ -1806,6 +1809,7 @@ pub mod hermes_cli {
     pub mod cli_typeahead;
     pub mod cli_undo_hint;
     pub mod cli_unknown_command;
+    pub mod clipboard_cmd;
     pub mod colors;
     pub mod config_backend_selection;
     pub mod config_backups;
@@ -1830,6 +1834,7 @@ pub mod hermes_cli {
     pub mod disk_full;
     pub mod doctor_report;
     pub mod doctor_web_surface;
+    pub mod focus_view;
     pub mod fs_utils;
     pub mod gateway_bundled_env;
     pub mod gateway_chat_listing;
@@ -1870,13 +1875,17 @@ pub mod hermes_cli {
     pub mod main_query_file;
     pub mod main_resume_args;
     pub mod managed_uv;
+    pub mod model_data_policy_guard;
+    pub mod model_retirement;
     pub mod model_search;
+    pub mod model_setup;
     pub mod models_cache_lock;
     pub mod models_detect;
     pub mod models_fast_regions;
     pub mod models_process_fingerprint;
     pub mod models_profile_cache;
     pub mod npm_engine;
+    pub mod old_updater_deps;
     pub mod plugin_catalog_presence;
     pub mod plugin_catalog_store;
     pub mod plugin_choices;
@@ -1898,6 +1907,7 @@ pub mod hermes_cli {
     pub mod profiles_export_scrub;
     pub mod profiles_service_cleanup;
     pub mod program_resume;
+    pub mod provider_catalog;
     pub mod runtime_paths;
     pub mod secret_prompt;
     pub mod session_export;
@@ -1912,8 +1922,11 @@ pub mod hermes_cli {
     pub mod sqlite_runtime;
     pub mod sqlite_safe_read;
     pub mod sqlite_util;
+    pub mod stale_modules;
+    pub mod status_bar_git;
     pub mod stdio;
     pub mod stream_json;
+    pub mod terminal_breadcrumbs;
     pub mod termination_guard;
     pub mod timefmt;
     pub mod timeouts;
@@ -1926,10 +1939,12 @@ pub mod hermes_cli {
     pub mod update_cmd_fleet_gatewayless;
     pub mod update_cmd_pause_gate;
     pub mod update_cmd_validation;
+    pub mod update_launch_files;
     pub mod update_owning_install;
     pub mod update_proxy_env;
     pub mod update_serve_obligations;
     pub mod update_serve_resume;
+    pub mod update_stage;
     pub mod url_utils;
     pub mod web_read_coalescing;
     pub mod web_server_file_response;
@@ -1939,6 +1954,7 @@ pub mod hermes_cli {
     pub mod web_server_remote_media;
     pub mod web_server_session_token;
     pub mod web_server_skew_exit;
+    pub mod working_diff;
     pub mod worktree_exit;
     pub mod worktree_registry;
     pub mod worktree_retention;

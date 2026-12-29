@@ -7,12 +7,28 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+// JSON strings in the upstream catalog key use ASCII escapes, including
+// surrogate pairs for code points outside the BMP. Escape before sorting.
+fn ascii_string(text: &str) -> String {
+    use std::fmt::Write;
+    let quoted = Value::String(text.to_owned()).to_string();
+    let mut out = String::with_capacity(quoted.len());
+    for unit in quoted.encode_utf16() {
+        if unit < 127 {
+            out.push(unit as u8 as char);
+        } else {
+            write!(out, "\\u{unit:04x}").expect("writing to a string");
+        }
+    }
+    out
+}
+
 fn canonical(value: &Value) -> String {
     match value {
         Value::Object(map) => {
             let mut fields: Vec<_> = map
                 .iter()
-                .map(|(key, v)| format!("{}:{}", Value::String(key.clone()), canonical(v)))
+                .map(|(key, v)| format!("{}:{}", ascii_string(key), canonical(v)))
                 .collect();
             fields.sort();
             format!("{{{}}}", fields.join(","))
@@ -21,6 +37,7 @@ fn canonical(value: &Value) -> String {
             let children: Vec<_> = a.iter().map(canonical).collect();
             format!("[{}]", children.join(","))
         }
+        Value::String(s) => ascii_string(s),
         other => other.to_string(),
     }
 }
@@ -107,8 +124,7 @@ fn saved_settings(config: &Value, key: &str, defaults: &BTreeSet<String>) -> Opt
     (!found.is_empty()).then_some(Value::Object(found))
 }
 
-/// Resolve keys from the active home layer only. Hashes are internal to the
-/// Rust cache and do not reuse another application's fingerprints.
+/// Use the pinned catalog format for settings from the active home layer.
 pub fn plugin_settings_identity(
     keys: &[String],
     default_plugin_keys: &BTreeSet<String>,
@@ -127,7 +143,8 @@ pub fn plugin_settings_identity(
     if settings.is_empty() {
         return Vec::new();
     }
-    let hash = digest(&canonical(&Value::Array(settings)));
+    let encoded = canonical(&Value::Array(settings));
+    let hash = crate::utils::files::content_digest(encoded.as_bytes());
     vec![format!("plugin_settings={hash}")]
 }
 
@@ -156,6 +173,12 @@ mod tests {
         let a = identity(json!({"a":1,"b":"private value"}));
         let b = identity(json!({"b":"private value","a":1}));
         assert_eq!(a, b);
+        assert_eq!(a[0], "plugin_settings=f7149262a01b9b8127ac2c96dff6ae7c");
+        let unicode = identity(json!({"日本語":"☀😀\u{7f}"}));
+        assert_eq!(
+            unicode[0],
+            "plugin_settings=7c80830eb19ea8e4b31247a65e6d804a"
+        );
         assert_ne!(a, identity(json!({"a":2})));
         assert!(!a[0].contains("private value"));
         let row = json!({"fp":a[0]});

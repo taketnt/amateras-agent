@@ -51,6 +51,57 @@ pub use hermes_sdk as amateras_sdk;
 pub mod run_agent;
 pub mod session_keys;
 pub mod session_retention;
+pub mod speech {
+    pub mod audio_container;
+    pub mod command_provider;
+    pub mod elevenlabs_error;
+    pub mod voice_mode_transcript;
+    pub mod synthesis {
+        pub mod delivery;
+        pub mod lifecycle;
+        pub mod local;
+        pub mod neutts_synth;
+        pub mod openai_compatible;
+        pub mod openai_realtime;
+        pub mod plugins;
+        pub mod providers;
+        pub mod speaker;
+        pub mod streaming;
+        pub mod text_normalize;
+    }
+    pub mod transcription {
+        pub mod audio;
+        pub mod chunking;
+        pub mod cloud;
+        pub mod command;
+        pub mod lease;
+        pub mod local;
+        pub mod preview;
+        pub mod settings;
+        pub mod streaming;
+        pub mod transcriber;
+        pub mod whisper_cpp;
+    }
+    pub mod voice {
+        pub mod client_config;
+        pub mod elevenlabs_live;
+        pub mod gemini_live;
+        pub mod grok_live;
+        pub mod grok_live_client;
+        pub mod live;
+        pub mod live_auth;
+        pub mod live_delegation;
+        pub mod live_engines;
+        pub mod live_policy;
+        pub mod mode;
+        pub mod wake_gate;
+    }
+    pub mod wake_word {
+        pub mod engines;
+        pub mod listener;
+        pub mod phrases;
+    }
+}
 pub mod persistence {
     pub mod workers {
         pub mod compaction;
@@ -560,7 +611,24 @@ pub mod agent {
     pub mod gemini_urls;
     pub mod persisted_turn_receipt;
     pub mod reasoning_effort;
+    pub mod async_utils;
+    pub mod battery;
+    pub mod context_references;
+    pub mod daemon_pool;
+    pub mod interpreter_shutdown;
+    pub mod managed_worker;
+    pub mod periodic_scheduler;
+    pub mod persisted_turn_receipt;
+    pub mod process_transport;
+    pub mod provider_base;
+    pub mod provider_projection;
+    pub mod provider_registry;
+    pub mod reactions;
+    pub mod reasoning_timeouts;
+    pub mod relay_cwd;
+    pub mod reply_delivery;
     pub mod reply_quote;
+    pub mod safe_worker_policy;
     pub mod session_worktrees;
     pub mod monitoring {
         pub mod cron_health;
@@ -584,6 +652,13 @@ pub mod agent {
         pub mod prefix_matcher;
         pub mod url;
     }
+    pub mod sleep_clock;
+    pub mod thinking_timeout_guidance;
+    pub mod timeout_error_summary;
+    pub mod transcription_provider;
+    pub mod transcription_registry;
+    pub mod tts_provider;
+    pub mod tts_registry;
     pub mod checkpoints {
         pub mod candidates;
         pub mod file_versions;
@@ -599,6 +674,10 @@ pub mod agent {
         pub mod offload;
         pub mod rendering;
     }
+    pub mod browser_page_backend;
+    pub mod browser_page_registry;
+    pub mod browser_provider;
+    pub mod browser_registry;
     pub mod conversation_loop;
     pub mod deadline;
     pub mod empty_response_guard;
@@ -661,6 +740,23 @@ pub mod agent {
     pub mod turn_tool_validation;
     pub mod turn_truncation;
     pub mod turn_wait_evidence;
+    pub mod notice_clear;
+    pub mod notification_presentation;
+    pub mod onboarding;
+    pub mod onboarding_facts;
+    pub mod onboarding_record;
+    pub mod onboarding_session;
+    pub mod onboarding_text;
+    pub mod session_persistence;
+    pub mod shell_hooks {
+        pub mod consent;
+        pub mod registry;
+        pub mod rewake;
+        pub mod runner;
+        pub mod spawn;
+        pub mod spec;
+        pub mod wire;
+    }
 }
 pub mod utils {
     pub mod atomic_rename;

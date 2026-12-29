@@ -1,0 +1,77 @@
+//! Worker bookkeeping for an authorized dispatcher. No process is spawned or signalled.
+use super::{kanban_db::append_event,kanban_db_connect::write_txn,kanban_worker_client::KANBAN_WORKER_EXIT_TRAILER};
+use rusqlite::{Connection,Result,params,OptionalExtension};
+use serde_json::json;
+pub const UNVERIFIED_WORKER_FINGERPRINT:&str="unverified";
+pub const KANBAN_TERMINAL_TIMEOUT_GRACE_SECONDS:i64=30;
+pub fn worker_terminal_timeout_env(runtime:Option<i64>,current:Option<&str>)->Option<String>{
+ let desired=(runtime.filter(|v|*v>0)?-KANBAN_TERMINAL_TIMEOUT_GRACE_SECONDS).max(1);
+ let old=current.and_then(|s|s.trim().parse::<i64>().ok()).unwrap_or(0);
+ (old<desired).then(||desired.to_string())
+}
+pub fn exit_code_kind(code:i32)->(&'static str,i32){
+ (match code{0=>"clean_exit",75=>"rate_limited",78=>"terminal_provider",_=>"nonzero_exit"},code)
+}
+pub fn worker_log_exit_code(log:&str)->Option<i32>{
+ log.lines().rev().find_map(|s|{
+ let n=s.strip_prefix(KANBAN_WORKER_EXIT_TRAILER)?.trim_end();
+ if !n.bytes().all(|b|b.is_ascii_digit()){return None}
+ n.parse().ok()
+ })
+}
+pub trait Processes{
+ fn is_alive(&self,pid:u32)->bool;
+ fn fingerprint(&self,pid:u32)->Option<String>;
+ fn same_start_time(&self,pid:u32,recorded:&str)->bool;
+}
+pub fn pid_recycled(table:&impl Processes,pid:u32,started:Option<&str>)->bool{
+ let Some(s)=started.filter(|_|pid>0)else{return false};
+ if s==UNVERIFIED_WORKER_FINGERPRINT{return true}
+ if s.contains('|'){return table.fingerprint(pid).as_deref()!=Some(s)}
+ !table.same_start_time(pid,s)
+}
+pub fn worker_alive(table:&impl Processes,pid:u32,started:Option<&str>)->bool{
+ pid>0&&table.is_alive(pid)&&(started==Some(UNVERIFIED_WORKER_FINGERPRINT)||!pid_recycled(table,pid,started))
+}
+pub fn heartbeat_worker(db:&mut Connection,id:&str,expected:Option<i64>,note:Option<&str>,now:i64)->Result<bool>{
+ write_txn(db,false,|tx|{
+ let run:Option<Option<i64>>=tx.query_row("SELECT current_run_id FROM tasks WHERE id=? AND status='running'",[id],|r|r.get(0)).optional()?;
+ let Some(run)=run else{return Ok(false)};
+ if expected.is_some()&&expected!=run{return Ok(false)}
+ tx.execute("UPDATE tasks SET last_heartbeat_at=? WHERE id=?",params![now,id])?;
+ if let Some(r)=run{tx.execute("UPDATE task_runs SET last_heartbeat_at=? WHERE id=? AND task_id=?",params![now,r,id])?;}
+ append_event(tx,id,"heartbeat",note.filter(|v|!v.is_empty()).map(|s|json!({"note":s})),run,now)?;
+ Ok(true)
+ })
+}
+pub struct Spawn<'a>{pub task:&'a str,pub run:Option<i64>,pub lock:Option<&'a str>,pub pid:u32,pub log_offset:Option<u64>}
+pub fn set_worker_pid(db:&mut Connection,spawn:Spawn<'_>,table:&impl Processes,now:i64)->Result<bool>{
+ if spawn.pid==0{return Ok(false)}
+ let started=table.fingerprint(spawn.pid).filter(|s|!s.is_empty()).unwrap_or_else(||UNVERIFIED_WORKER_FINGERPRINT.into());
+ write_txn(db,false,|tx|{
+ let run=match spawn.run{Some(r)=>Some(r),None=>tx.query_row("SELECT current_run_id FROM tasks WHERE id=?",[spawn.task],|r|r.get::<_,Option<i64>>(0)).optional()?.flatten()};
+ let changed=tx.execute("UPDATE tasks SET worker_pid=?1,worker_started_at=?2 WHERE id=?3 AND status='running' AND current_run_id IS ?4 AND worker_pid IS NULL AND (?5 IS NULL OR claim_lock=?5)",params![spawn.pid,started,spawn.task,run,spawn.lock])?==1;
+ if changed{tx.execute("UPDATE task_runs SET worker_pid=?,worker_started_at=? WHERE id=? AND task_id=?",params![spawn.pid,started,run,spawn.task])?;}
+ let mut p=json!({"pid":spawn.pid,"started_at":started});
+ if let Some(offset)=spawn.log_offset{p["log_offset"]=json!(offset)}
+ append_event(tx,spawn.task,"spawned",Some(p),run,now)?;
+ Ok(changed)
+ })
+}
+pub fn clear_failure_counter(db:&mut Connection,id:&str)->Result<()>{
+ write_txn(db,false,|tx|{tx.execute("UPDATE tasks SET consecutive_failures=0,last_failure_error=NULL WHERE id=?",[id])?;Ok(())})
+}
+#[cfg(test)]mod tests{
+ use super::*;
+ #[test]fn stale_worker_cannot_renew()->Result<()>{
+ let mut db=Connection::open_in_memory()?;super::super::kanban_db_connect::init_db(&mut db)?;
+ db.execute_batch("INSERT INTO tasks(id,title,status,current_run_id,created_at) VALUES('x','task','running',2,1);
+ INSERT INTO task_runs(id,task_id,status,started_at) VALUES(2,'x','running',1)")?;
+ assert!(!heartbeat_worker(&mut db,"x",Some(1),None,3)?);
+ assert!(heartbeat_worker(&mut db,"x",Some(2),Some("progress"),4)?);
+ assert_eq!(db.query_row("SELECT last_heartbeat_at FROM task_runs WHERE id=2",[],|r|r.get::<_,i64>(0))?,4);
+ assert_eq!(worker_log_exit_code("[kanban-worker-exit] rc=1\n[kanban-worker-exit] rc=75"),Some(75));
+ assert_eq!(worker_terminal_timeout_env(Some(120),Some("90")),None);
+ Ok(())
+ }
+}

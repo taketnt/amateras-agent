@@ -6,11 +6,13 @@ pub mod session_keys;
 pub mod session_retention;
 pub mod persistence {
     pub mod sqlite {
+        pub mod _schema_ddl;
         pub mod housekeeping {
             pub(crate) mod maintenance;
             pub(crate) mod state_meta;
         }
         pub mod conversation {
+            pub mod _store { pub mod compression; }
             pub mod messages;
             pub mod sessions;
         }
@@ -23,14 +25,28 @@ pub mod hermes_cli {
     pub mod partial_compress;
 }
 pub mod agent {
-    pub mod session_activity;
+    pub mod usage_anchor;
+    pub mod image_token_cost;
+    pub mod conversation_compression_watermark;
+    pub mod conversation_compression_store;
+    pub mod conversation_compression_scaffolding;
+    pub mod conversation_compression_manual;
+    pub mod conversation_compression_feasibility;
+    pub mod conversation_compression_checkpoint;
+    pub mod conversation_compression_archive;
+    pub mod context_pin;
+    pub mod context_compressor_summary;
+    pub mod context_compressor_handoff_drive;
+    pub mod compression_lock_attestation;
     pub mod context_compressor;
+    pub mod session_activity;
     pub mod compaction {
-        pub mod summary;
-        pub mod skills;
-        pub mod session;
-        pub mod conversation_compression_recovery;
-        pub mod conversation_compression_codex;
+        pub mod usage_anchor;
+        pub mod image_token_cost;
+        pub mod conversation_compression_feasibility;
+        pub mod context_pin;
+        pub mod context_accounting;
+        pub mod _feasibility;
         pub mod _engine_bindings;
         pub mod _in_place;
         pub mod _scaffolding;
@@ -39,10 +55,12 @@ pub mod agent {
         pub mod compression_lock_attestation;
         pub mod conversation_compression_archive;
         pub mod conversation_compression_checkpoint;
+        pub mod conversation_compression_codex;
         pub mod conversation_compression_deadline;
         pub mod conversation_compression_fence;
         pub mod conversation_compression_lease;
         pub mod conversation_compression_manual;
+        pub mod conversation_compression_recovery;
         pub mod conversation_compression_scaffolding;
         pub mod conversation_compression_store;
         pub mod conversation_compression_watermark;
@@ -50,6 +68,9 @@ pub mod agent {
         pub mod guard;
         pub mod policy;
         pub mod row_kinds;
+        pub mod session;
+        pub mod skills;
+        pub mod summary;
     }
     pub mod context_engine {
         pub mod contract;

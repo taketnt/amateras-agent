@@ -546,30 +546,30 @@ pub mod hermes_cli {
 }
 
 pub mod terminal_backends {
-pub mod config;
-pub mod environment;
-pub mod environment_foreground;
-pub mod environment_output;
-pub mod environment_processes;
-pub mod environment_session_env;
-pub mod environment_wait;
-pub mod fd_wait;
-pub mod hosted_scope;
-pub mod local_env_policy;
-pub mod local_pythonpath;
-pub mod path_utils;
-pub mod process_registry_checkpoint;
-pub mod process_registry_env_log;
-pub mod process_registry_env_scope;
-pub mod process_registry_output_log;
-pub mod process_registry_ownership;
-pub mod process_registry_results;
-pub mod process_registry_termination;
-pub mod process_registry_wait;
-pub mod process_registry_wsl;
-pub mod streams;
-pub mod teardown_scope;
-pub mod terminal_scope;
-pub mod workspace_paths;
+    pub mod config;
+    pub mod environment;
+    pub mod environment_foreground;
+    pub mod environment_output;
+    pub mod environment_processes;
+    pub mod environment_session_env;
+    pub mod environment_wait;
+    pub mod fd_wait;
+    pub mod hosted_scope;
+    pub mod local_env_policy;
+    pub mod local_pythonpath;
+    pub mod path_utils;
     pub mod process_registry;
+    pub mod process_registry_checkpoint;
+    pub mod process_registry_env_log;
+    pub mod process_registry_env_scope;
+    pub mod process_registry_output_log;
+    pub mod process_registry_ownership;
+    pub mod process_registry_results;
+    pub mod process_registry_termination;
+    pub mod process_registry_wait;
+    pub mod process_registry_wsl;
+    pub mod streams;
+    pub mod teardown_scope;
+    pub mod terminal_scope;
+    pub mod workspace_paths;
 }

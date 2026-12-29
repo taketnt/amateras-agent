@@ -371,6 +371,25 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod run_active_work_verb;
+pub mod run_adapters;
+pub mod run_adapters_recovery;
+pub mod run_exit_backstop;
+pub mod run_heartbeat_acceptance;
+pub mod run_heartbeat_restore;
+pub mod run_inbound_media;
+pub mod run_inbound_native_media;
+pub mod run_inbound_reaped;
+pub mod run_inbound_transcription;
+pub mod run_inbound_unauthorized;
+pub mod run_loop_acceptance;
+pub mod run_media_append;
+pub mod run_notifications;
+pub mod run_notifications_ledger;
+pub mod run_notifications_ownership;
+pub mod run_notifications_restart;
+pub mod run_notifications_update;
+pub mod run_platform_reconcile;
     pub mod active_lease_io;
     pub mod authz_mixin;
     pub mod bridged_env;

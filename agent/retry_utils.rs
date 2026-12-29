@@ -23,7 +23,7 @@ pub fn http_date_timestamp(text: &str) -> Option<f64> {
     let &[hour, min, sec] = clock.as_slice() else {
         return None;
     };
-    if hour < 0 || hour > 23 || min < 0 || min > 59 || sec < 0 || sec > 59 {
+    if !(0..=23).contains(&hour) || !(0..=59).contains(&min) || !(0..=59).contains(&sec) {
         return None;
     }
     if !matches!(fields.next(), None | Some("GMT" | "UTC" | "+0000")) || fields.next().is_some() {

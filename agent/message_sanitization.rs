@@ -330,8 +330,7 @@ pub fn strip_request_images(rows: &mut Vec<Value>, mut reset_dedup: impl FnMut()
         changed = true;
         tool |= row["role"] == "tool";
         if empty {
-            if row["role"] != "tool" && !row["tool_calls"].as_array().is_some_and(|v| !v.is_empty())
-            {
+            if row["role"] != "tool" && row["tool_calls"].as_array().is_none_or(Vec::is_empty) {
                 return false;
             }
             row["content"] = "[image content removed — server does not support images]".into();
@@ -377,9 +376,7 @@ pub fn apply_reasoning_content_policy(
     let rc = if carriers.is_none() && pad {
         let prior = source[RC].as_str().or_else(|| {
             source[R].as_str().filter(|_| {
-                !source["tool_calls"]
-                    .as_array()
-                    .is_some_and(|a| !a.is_empty())
+                source["tool_calls"].as_array().is_none_or(Vec::is_empty)
             })
         });
         Some(prior.filter(|s| !s.is_empty()).unwrap_or(" "))

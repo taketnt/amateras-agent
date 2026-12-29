@@ -369,6 +369,32 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod session_local_recovery;
+pub mod session_local_route;
+pub mod session_local_startup;
+pub mod session_local_title;
+pub mod session_managed_worker_log;
+pub mod session_mutation_compress;
+pub mod session_mutation_model;
+pub mod session_mutation_policy;
+pub mod session_mutations;
+pub mod session_native_recovery_routes;
+pub mod session_open;
+pub mod session_policy;
+pub mod session_policy_refresh;
+pub mod session_retirement;
+pub mod session_route_recovery;
+pub mod session_runtime_workers;
+pub mod session_state;
+pub mod session_terminal_cwd;
+pub mod session_viewer_automation;
+pub mod session_viewer_close;
+pub mod session_worker;
+pub mod session_worker_child;
+pub mod session_worker_construct;
+pub mod session_worker_delegation;
+pub mod session_worker_reservation;
+pub mod session_worker_spawn;
     pub mod agent_cache_pressure;
     pub mod approval_actor;
     pub mod bot_loop_guard;

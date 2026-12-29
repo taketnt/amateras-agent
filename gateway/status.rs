@@ -51,9 +51,27 @@ pub fn profile_platforms_from_multiplexer(runtime: &Value, profile: &str) -> Val
 }
 
 /// Persist an intentional stop against a specific process incarnation.
-pub fn write_planned_stop_marker(home:&Path,pid:u32,started:Option<u64>,now:f64)->std::io::Result<()>{
-if pid==0||!now.is_finite(){return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput,"invalid stop identity"))}
-let stamp=crate::cron::jobs_time::utc_iso(now);
-if stamp.is_empty(){return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput,"invalid clock"))}
-crate::utils::files::atomic_json_write(&home.join(".gateway-planned-stop.json"),&json!({"target_pid":pid,"target_start_time":started,"stopper_pid":std::process::id(),"written_at":stamp}))
+pub fn write_planned_stop_marker(
+    home: &Path,
+    pid: u32,
+    started: Option<u64>,
+    now: f64,
+) -> std::io::Result<()> {
+    if pid == 0 || !now.is_finite() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "invalid stop identity",
+        ));
+    }
+    let stamp = crate::cron::jobs_time::utc_iso(now);
+    if stamp.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "invalid clock",
+        ));
+    }
+    crate::utils::files::atomic_json_write(
+        &home.join(".gateway-planned-stop.json"),
+        &json!({"target_pid":pid,"target_start_time":started,"stopper_pid":std::process::id(),"written_at":stamp}),
+    )
 }

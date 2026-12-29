@@ -154,6 +154,8 @@ impl SQLiteStore<'_> {
         if !self.read_only {
             return connect(path, true).map_err(Error::PermanentStoreError);
         }
+        let path =
+            crate::amateras_constants::resolve_parent(path).map_err(Error::PermanentStoreError)?;
         let db = Connection::open_with_flags(
             path,
             OpenFlags::SQLITE_OPEN_READ_ONLY

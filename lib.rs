@@ -1362,6 +1362,18 @@ pub mod hermes_cli {
     pub mod update_cmd_pause_gate;
     pub mod update_cmd_validation;
     pub mod update_serve_resume;
+    pub mod gateway_runtime_attach;
+    pub mod gateway_runtime_replace;
+    pub mod gateway_runtime_tickets;
+    pub mod session_export;
+    pub mod session_export_md;
+    pub mod update_owning_install;
+    pub mod update_proxy_env;
+    pub mod update_serve_obligations;
+    pub mod worktree_exit;
+    pub mod worktree_registry;
+    pub mod worktree_retention;
+    pub mod worktree_space;
     pub mod plugins_settings {
         pub mod cli;
         pub mod fields;

@@ -152,6 +152,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras gateway PORT");
             println!("amateras slack manifest [--write [PATH]]");
             println!("amateras resume ID");
+            println!("amateras update --plan | --check | --check-state-compat (local only)");
             println!("amateras stop ID");
             println!("amateras approvals <test|suggest> [options]");
             println!("amateras project <action> [options]");
@@ -159,6 +160,14 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras archive DAYS [--apply]");
             println!("amateras unarchive ID");
             println!("amateras pin ID\namateras unpin ID");
+        }
+        [cmd, ..] if cmd == "update" => {
+            let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+            let (message, code) = amateras_agent::hermes_cli::update_cmd::update_command(&words)?;
+            println!("{message}");
+            if code != 0 {
+                std::process::exit(code);
+            }
         }
         [cmd] if cmd == "--version" => {
             println!("amateras {} (original)", env!("CARGO_PKG_VERSION"))

@@ -43,8 +43,8 @@ pub mod agent {
         pub mod policy;
         pub mod row_kinds;
     }
-    pub mod message_metadata;
     pub mod conversation_loop;
+    pub mod message_metadata;
     pub mod session_persistence;
 }
 pub mod tools {

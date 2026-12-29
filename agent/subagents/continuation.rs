@@ -1,0 +1,19 @@
+use super::{registry::{Key,Registry,Check,Approval,State},sessions::stored_child_session};
+use serde_json::Value;
+pub struct Continuation<'a>{
+    pub rows:&'a Value,pub candidates:&'a [String],pub message:&'a str,
+    pub expected_endpoint:&'a str,pub resolved_endpoint:&'a str,
+    pub effects_reconciled:bool,pub worktree_ready:bool,
+}
+/// An authenticated host provides the transcript snapshot and effect verdict. This
+/// claims only a queued successor. The caller must separately authorize its start.
+pub fn continue_subagent(registry:&mut Registry,key:&Key,request:&Continuation<'_>,gate:&mut impl Approval)->Check<Key>{
+    let row=registry.lookup(key)?;
+    if row.state!=State::Resumable || !request.effects_reconciled || !request.worktree_ready ||
+        request.expected_endpoint.is_empty() || request.expected_endpoint!=request.resolved_endpoint{
+        return Err("continuation not verified")
+    }
+    let tip=stored_child_session(request.rows,request.candidates,&key.id,&[row.session.as_str()])
+        .ok_or("unverified child lineage")?;
+    registry.resume(key,tip,request.message,gate)
+}

@@ -716,6 +716,25 @@ pub mod gateway {
     pub mod slash_access;
     pub mod platforms {
         pub mod _http_client_limits;
+pub mod _shared;
+pub mod access_policy_mixin;
+pub mod base;
+pub mod base_auto_tts;
+pub mod base_kanban_media;
+pub mod base_session_command;
+pub mod base_streaming_tts;
+pub mod docker_media_paths;
+pub mod event;
+pub mod helpers;
+pub mod media_cache;
+pub mod plugin;
+pub mod plugin_send;
+pub mod session_model;
+pub mod shared_ingress;
+pub mod tcp_site;
+pub mod webhook_batch;
+pub mod webhook_coalesce;
+pub mod webhook_replay;
         pub mod api_server;
         pub mod api_server_authority_runs;
         pub mod api_server_bot_chat;

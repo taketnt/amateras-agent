@@ -302,6 +302,7 @@ impl StoreHolder {
         timeout: Duration,
         f: impl FnOnce(&Transaction<'_>) -> rusqlite::Result<T>,
     ) -> HolderResult<T> {
+        crate::amateras_state_loop_guard::check_current("read").map_err(Error::PermanentStoreError)?;
         check_storage_io("read SQLite holder").map_err(Error::PermanentStoreError)?;
         self.check_generation()?;
         let pool = self.handles.try_lock().ok().and_then(|h| h.pool.clone());
@@ -353,6 +354,7 @@ impl StoreHolder {
         patience: Duration,
         f: impl FnOnce(&Transaction<'_>) -> rusqlite::Result<T>,
     ) -> HolderResult<T> {
+        crate::amateras_state_loop_guard::check_current("write").map_err(Error::PermanentStoreError)?;
         check_storage_io("write SQLite holder").map_err(Error::PermanentStoreError)?;
         if self.read_only {
             return Err(Error::PermanentStoreError("Read-only SQLite holder".into()));

@@ -14,6 +14,7 @@ GEMINI.md
 .codex/
 .agents/
 .claude/
+.pmo/
 .gemini/
 .cursor/
 .cursorrules

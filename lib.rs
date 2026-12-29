@@ -247,6 +247,23 @@ pub mod utils {
     pub mod urls;
 }
 pub mod tools {
+pub mod mcp {
+pub mod auth {pub mod coordinator;pub mod flows;pub mod storage;}
+pub mod call_failures;
+pub mod connection;
+pub mod elicitation;
+pub mod errors;
+pub mod events;
+pub mod handlers;
+pub mod lost_reply;
+pub mod manager;
+pub mod models;
+pub mod policy;
+pub mod runtime;
+pub mod schema;
+pub mod structured_output;
+pub mod transport;
+}
     pub mod calls;
     pub mod todo_tool;
 }

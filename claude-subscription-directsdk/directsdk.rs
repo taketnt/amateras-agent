@@ -1,4 +1,4 @@
-// Text history transport, based on hermes-official-plugins v0.5.12.
+// Text and inline image transport, based on hermes-official-plugins v0.5.12.
 // Authentication and the network connection stay inside the installed CLI.
 use crate::Provider;
 use serde_json::{json, Value};
@@ -14,29 +14,69 @@ pub const ID: &str = "claude-subscription-directsdk-experimental";
 pub struct DirectSdk;
 const LIMIT: u64 = 8 * 1024 * 1024;
 
-fn text_blocks(content: &Value) -> Result<Vec<Value>, String> {
-    let mut blocks = Vec::new();
-    let mut add = |text: &str| -> Result<(), String> {
-        if text.trim().is_empty() {
-            return Err("empty message content".into());
+fn sniff_image(data:&str)->Option<&'static str>{
+    if data.is_empty() || data.len()>LIMIT as usize || data.len()%4!=0{return None;}
+    let body=data.trim_end_matches('=');
+    if data.len()-body.len()>2{return None;}
+    let mut raw=Vec::with_capacity(12);
+    let mut bits=0;
+    let mut acc=0u16;
+    for c in body.bytes(){
+        let v=match c{
+            b'A'..=b'Z'=>c-b'A',
+            b'a'..=b'z'=>c-b'a'+26,
+            b'0'..=b'9'=>c-b'0'+52,
+            b'+'=>62,b'/'=>63,_=>return None,
+        };
+        acc=(acc<<6)|u16::from(v);
+        bits+=6;
+        if bits>=8{
+            bits-=8;
+            if raw.len()<12{raw.push((acc>>bits) as u8);}
+            acc&=(1<<bits)-1;
         }
-        blocks.push(json!({"type":"text","text":text}));
-        Ok(())
-    };
-    if let Some(text) = content.as_str() {
-        add(text)?;
-    } else if let Some(parts) = content.as_array() {
-        for part in parts {
-            if part["type"] != "text" {
-                return Err("expected text-only content".into());
+    }
+    if acc!=0{return None;}
+    if raw.starts_with(b"\x89PNG\r\n\x1a\n"){Some("image/png")}
+    else if raw.starts_with(b"\xff\xd8\xff"){Some("image/jpeg")}
+    else if raw.starts_with(b"GIF87a")||raw.starts_with(b"GIF89a"){Some("image/gif")}
+    else if raw.starts_with(b"RIFF") && raw.get(8..12)==Some(&b"WEBP"[..]){Some("image/webp")}
+    else{None}
+}
+
+fn inline_image(part:&Value)->Result<Value,String>{
+    let data=match part["type"].as_str(){
+        Some("image_url")=>{
+            let url=part["image_url"]["url"].as_str().ok_or("missing image URL")?;
+            if url.get(..7).is_some_and(|v|v.eq_ignore_ascii_case("http://")) || url.get(..8).is_some_and(|v|v.eq_ignore_ascii_case("https://")){
+                return Ok(json!({"type":"text","text":"[Image not attached: remote URL.]"}));
             }
-            add(part["text"].as_str().ok_or("invalid text block")?)?;
+            let (header,body)=url.split_once(',').ok_or("invalid data URL")?;
+            let header=header.to_ascii_lowercase();
+            if !header.starts_with("data:image/") || !header.ends_with(";base64"){return Err("expected base64 data image".into());}
+            body
         }
-    }
-    if blocks.is_empty() {
-        return Err("expected a text message".into());
-    }
-    Ok(blocks)
+        Some("image") if part["source"]["type"]=="base64"=>part["source"]["data"].as_str().ok_or("missing image bytes")?,
+        _=>return Err("unsupported image source".into())
+    };
+    Ok(match sniff_image(data){
+        Some(media)=>json!({"type":"image","source":{"type":"base64","media_type":media,"data":data}}),
+        None=>json!({"type":"text","text":"[Image not attached: invalid or unsupported image data.]"}),
+    })
+}
+
+fn content_blocks(content:&Value)->Result<Vec<Value>,String>{
+    let text=|value:&str|->Result<Value,String>{
+        if value.trim().is_empty(){return Err("empty message content".into());}
+        Ok(json!({"type":"text","text":value}))
+    };
+    if let Some(s)=content.as_str(){return Ok(vec![text(s)?]);}
+    let parts=content.as_array().filter(|parts|!parts.is_empty()).ok_or("empty message")?;
+    parts.iter().map(|part|match part["type"].as_str(){
+        Some("text")=>text(part["text"].as_str().ok_or("invalid text block")?),
+        Some("image"|"image_url")=>inline_image(part),
+        _=>Err("unsupported message content".into())
+    }).collect()
 }
 
 fn prepare_history(history: &[Value]) -> Result<Vec<Value>, String> {
@@ -61,7 +101,8 @@ fn prepare_history(history: &[Value]) -> Result<Vec<Value>, String> {
             Some("assistant") if !frames.is_empty() => "assistant",
             _ => return Err("expected a user-led text history".into()),
         };
-        let blocks = text_blocks(&row["content"])?;
+        let blocks = content_blocks(&row["content"])?;
+if role=="assistant" && blocks.iter().any(|b|b["type"]=="image"){return Err("invalid assistant image".into());}
         if role == "user"
             && blocks.iter().any(|b| {
                 b["text"]

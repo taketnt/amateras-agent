@@ -1,51 +1,119 @@
 //! Prefix diagnostics retain piece kinds and digests, never raw prompts.
 use serde_json::Value;
-pub const PIECE_KEYS:[&str;8]=["model","modelId","tools","toolConfig","system","instructions","messages","input"];
-pub type Pieces=Vec<(&'static str,[u8;16])>;
-fn marker(k:&str,v:&Value)->bool{
-    v.is_object() && ((k=="cache_control"&&v["type"]=="ephemeral")||(k=="cachePoint"&&v.get("type").is_some()))
+pub const PIECE_KEYS: [&str; 8] = [
+    "model",
+    "modelId",
+    "tools",
+    "toolConfig",
+    "system",
+    "instructions",
+    "messages",
+    "input",
+];
+pub type Pieces = Vec<(&'static str, [u8; 16])>;
+fn marker(k: &str, v: &Value) -> bool {
+    v.is_object()
+        && ((k == "cache_control" && v["type"] == "ephemeral")
+            || (k == "cachePoint" && v.get("type").is_some()))
 }
-fn rendered(v:&Value)->Value{
-    match v{
-        Value::Object(o)=>{
-            let mut obj:serde_json::Map<String,Value>=o.iter().filter(|(k,x)|!marker(k,x)).map(|(k,x)|(k.clone(),rendered(x))).collect();
-            if let Some([part])=obj.get("content").and_then(Value::as_array).map(Vec::as_slice){
-                if part.as_object().is_some_and(|p|p.len()==2 && p.contains_key("text")) && part["type"]=="text"{
-                    obj.insert("content".into(),part["text"].clone());
+fn rendered(v: &Value) -> Value {
+    match v {
+        Value::Object(o) => {
+            let mut obj: serde_json::Map<String, Value> = o
+                .iter()
+                .filter(|(k, x)| !marker(k, x))
+                .map(|(k, x)| (k.clone(), rendered(x)))
+                .collect();
+            if let Some([part]) = obj
+                .get("content")
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+            {
+                if part
+                    .as_object()
+                    .is_some_and(|p| p.len() == 2 && p.contains_key("text"))
+                    && part["type"] == "text"
+                {
+                    obj.insert("content".into(), part["text"].clone());
                 }
             }
             Value::Object(obj)
         }
-        Value::Array(a)=>Value::Array(a.iter().filter(|x|!x.as_object().is_some_and(|m|!m.is_empty()&&m.iter().all(|(k,v)|marker(k,v)))).map(rendered).collect()),
-        _=>v.clone(),
+        Value::Array(a) => Value::Array(
+            a.iter()
+                .filter(|x| {
+                    !x.as_object()
+                        .is_some_and(|m| !m.is_empty() && m.iter().all(|(k, v)| marker(k, v)))
+                })
+                .map(rendered)
+                .collect(),
+        ),
+        _ => v.clone(),
     }
 }
-fn digest(v:&Value)->[u8;16]{blake2b_128(rendered(v).to_string().as_bytes())}
-fn kind(item:&Value)->&'static str{
-    match item["role"].as_str().filter(|s|!s.is_empty()).or_else(||item["type"].as_str()){
-        Some("developer"|"system")=>"system",Some("user")=>"user",
-        Some("assistant"|"reasoning"|"function_call")=>"assistant",Some("tool"|"function_call_output")=>"tool",_=>"other",
+fn digest(v: &Value) -> [u8; 16] {
+    blake2b_128(rendered(v).to_string().as_bytes())
+}
+fn kind(item: &Value) -> &'static str {
+    match item["role"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .or_else(|| item["type"].as_str())
+    {
+        Some("developer" | "system") => "system",
+        Some("user") => "user",
+        Some("assistant" | "reasoning" | "function_call") => "assistant",
+        Some("tool" | "function_call_output") => "tool",
+        _ => "other",
     }
 }
-fn present(v:&Value)->bool{
-    match v{Value::Null=>false,Value::Bool(b)=>*b,Value::Number(n)=>n.as_f64()!=Some(0.0),
-        Value::Array(a)=>!a.is_empty(),Value::Object(m)=>!m.is_empty(),Value::String(s)=>!s.is_empty()}
-}
-pub fn request_pieces(api:&Value)->Pieces{
-    let mut pieces=vec![("model",digest(if present(&api["model"]){&api["model"]}else{&api["modelId"]}))];
-    for (field,label) in [("tools","tools"),("toolConfig","tools"),("system","system"),("instructions","system")]{
-        if present(&api[field]){pieces.push((label,digest(&api[field])));}
+fn present(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64() != Some(0.0),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(m) => !m.is_empty(),
+        Value::String(s) => !s.is_empty(),
     }
-    for field in ["messages","input"]{
-        if let Some(items)=api[field].as_array(){pieces.extend(items.iter().map(|item|(kind(item),digest(item))));}
+}
+pub fn request_pieces(api: &Value) -> Pieces {
+    let mut pieces = vec![(
+        "model",
+        digest(if present(&api["model"]) {
+            &api["model"]
+        } else {
+            &api["modelId"]
+        }),
+    )];
+    for (field, label) in [
+        ("tools", "tools"),
+        ("toolConfig", "tools"),
+        ("system", "system"),
+        ("instructions", "system"),
+    ] {
+        if present(&api[field]) {
+            pieces.push((label, digest(&api[field])));
+        }
+    }
+    for field in ["messages", "input"] {
+        if let Some(items) = api[field].as_array() {
+            pieces.extend(items.iter().map(|item| (kind(item), digest(item))));
+        }
     }
     pieces
 }
-pub fn diverged_at(previous:Option<&Pieces>,current:&Pieces)->&'static str{
-    let Some(prior)=previous.filter(|v|!v.is_empty()) else{return "unknown"};
-    for (i,piece) in prior.iter().enumerate(){
-        let Some(next)=current.get(i) else{return "truncated"};
-        if piece!=next{return piece.0;}
+pub fn diverged_at(previous: Option<&Pieces>, current: &Pieces) -> &'static str {
+    let Some(prior) = previous.filter(|v| !v.is_empty()) else {
+        return "unknown";
+    };
+    for (i, piece) in prior.iter().enumerate() {
+        let Some(next) = current.get(i) else {
+            return "truncated";
+        };
+        if piece != next {
+            return piece.0;
+        }
     }
     "none"
 }

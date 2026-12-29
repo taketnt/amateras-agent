@@ -20,6 +20,45 @@ pub mod persistence {
     }
 }
 pub mod agent {
+pub mod anthropic_adapter;
+pub mod anthropic_credentials;
+pub mod anthropic_endpoints;
+pub mod anthropic_message_convert;
+pub mod anthropic_thinking_policy;
+pub mod anthropic_thinking_replay;
+pub mod api_error_summary;
+pub mod bounded_response;
+pub mod chat_completion_headers;
+pub mod chat_completion_helpers;
+pub mod chat_completion_helpers_tool_calls;
+pub mod chat_completion_local;
+pub mod chat_completion_nonstream;
+pub mod chat_completion_stream_monitor;
+pub mod chat_completion_wait_notice;
+pub mod error_classifier;
+pub mod error_classifier_missing_model;
+pub mod error_surface;
+pub mod errors;
+pub mod fallback_cooldown;
+pub mod fallback_notice;
+pub mod header_merge;
+pub mod history_commentary;
+pub mod message_sanitization;
+pub mod reasoning_carriers;
+pub mod reasoning_promotion;
+pub mod repetition_guard;
+pub mod retry_utils;
+pub mod stream_delivery;
+pub mod stream_diag;
+pub mod stream_max_lifetime;
+pub mod stream_single_writer;
+pub mod think_scrubber;
+pub mod tool_call_batches;
+pub mod turn_final_response;
+pub mod turn_response_check;
+pub mod turn_response_intake;
+pub mod turn_retry_receipt;
+pub mod turn_retry_state;
     pub mod conversation_loop;
     pub mod session_persistence;
 }

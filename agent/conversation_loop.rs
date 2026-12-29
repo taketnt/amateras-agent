@@ -37,6 +37,7 @@ pub(crate) fn run_durable(
             save(agent, "following")?;
         }
         let msg = provider.complete(&replay(&agent.history))?;
+        let mut msg = super::turn_response_intake::normalize_model_response(msg);
         if msg["role"] != "assistant" {
             return Err("expected assistant message".into());
         }
@@ -45,16 +46,27 @@ pub(crate) fn run_durable(
             save(agent, "stopped")?;
             return Err("turn interrupted".into());
         }
+        match msg["finish_reason"].as_str() {
+            Some("error" | "error_finish") => return Err("provider returned an error".into()),
+            Some("content_filter") => return Err("provider filtered this response".into()),
+            Some("length" | "incomplete") if !msg["tool_calls"].as_array().is_none_or(Vec::is_empty) => {
+                return Err("incomplete tool call batch".into())
+            }
+            _ => {}
+        }
         let calls = match &msg["tool_calls"] {
             Value::Null => &[][..],
             Value::Array(a) if a.len() <= 32 => a.as_slice(),
             _ => return Err("invalid or excessive tool calls".into()),
         };
         if calls.is_empty() {
-            let text = msg["content"]
-                .as_str()
-                .ok_or("missing assistant content")?
-                .to_owned();
+            use super::repetition_guard::{is_runaway_repetition, STOP_PATH_MIN_CHARS};
+            let raw = msg["content"].as_str().ok_or("missing assistant content")?;
+            let text = super::think_scrubber::strip_think_blocks(raw).trim().to_owned();
+            if text.chars().count() >= STOP_PATH_MIN_CHARS && is_runaway_repetition(&text) {
+                return Err("runaway repetition in model response".into());
+            }
+            msg["content"] = text.clone().into();
             agent.history.push(msg);
             save(agent, "complete")?;
             return Ok(text);

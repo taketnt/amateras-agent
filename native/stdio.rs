@@ -34,9 +34,5 @@ fn exchange(history: &[Value], tools: &[Value]) -> Result<Value, String> {
         return Err("missing or oversized response".into());
     }
     let msg: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
-    Ok(if msg.get("choices").is_some() {
-        msg["choices"][0]["message"].clone()
-    } else {
-        msg
-    })
+    crate::agent::turn_response_check::assistant_choice(msg)
 }

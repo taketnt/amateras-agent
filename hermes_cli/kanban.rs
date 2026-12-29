@@ -206,7 +206,8 @@ fn dispatch(boards: &Boards<'_>, args: &Value, now: i64) -> Output {
     match cmd {
         "show" | "runs" | "diagnostics" | "diag" | "list" | "ls" | "stats" | "context" | "notify-list" | "tail" | "watch" => {}
         _ if child => return Err(err("delegated child cannot mutate Kanban")),
-        "create" | "assign" | "set-model" | "link" | "unlink" | "init" | "comment" | "heartbeat" | "repair" => boards.check_mutation().map_err(err)?,
+        "block" | "schedule" | "unblock" | "request-review" | "request-changes" | "reopen-review"
+        | "claim" | "promote" | "archive" | "complete" | "create" | "assign" | "set-model" | "link" | "unlink" | "init" | "comment" | "heartbeat" | "repair" => boards.check_mutation().map_err(err)?,
         _ => return Err((2, format!("kanban {cmd} is not available in this build"))),
     }
     let board = match args["board"].as_str() {
@@ -244,6 +245,10 @@ fn dispatch(boards: &Boards<'_>, args: &Value, now: i64) -> Output {
     };
     let id = args["task_id"].as_str().unwrap_or_default();
     match cmd {
+        "block" | "schedule" | "unblock" => parking(&mut db,cmd,args,now),
+        "request-review" | "request-changes" | "reopen-review" => review(&mut db,cmd,args,now),
+        "claim" | "promote" | "archive" => lifecycle(&mut db,cmd,args,now),
+        "complete" => complete(&mut db,args,now),
         "create" => {
             let mut options = args.clone();
             options["board_meta"] = boards.read_board_metadata(&board).map_err(err)?;
@@ -874,5 +879,367 @@ mod assignment_cli_tests{
         assert_eq!(act(&["assign","unknown","Dev"]).unwrap_err(),(1,"no such task: unknown".to_owned()));
         assert_eq!(act(&["set-model","unknown","NONE"]).unwrap_err(),(1,"no such task: unknown".to_owned()));
         assert!(db.query_row("SELECT assignee IS NULL AND model_override IS NULL AND provider_override IS NULL FROM tasks WHERE id='t'",[],|r|r.get::<_,bool>(0)).unwrap());
+    }
+}
+
+
+fn complete(db:&mut Connection,args:&Value,now:i64)->Output {
+    use super::kanban_db::{complete_task,Completion};
+    let ids: Vec<_> = args["task_ids"].as_array().into_iter().flatten()
+        .filter_map(Value::as_str).collect();
+    if ids.is_empty() {
+        return Err(err("at least one task_id is required"));
+    }
+    let summary = args["summary"].as_str();
+    let raw = args["metadata"].as_str().filter(|s|!s.is_empty());
+    if ids.len()>1 && (summary.is_some_and(|s| !s.is_empty()) || raw.is_some()) {
+        return Err((2,"--summary and --metadata require a single task".into()));
+    }
+    let metadata = raw.map(serde_json::from_str::<Value>).transpose()
+        .map_err(|e|(2,format!("kanban: --metadata: {e}")))?;
+    if metadata.as_ref().is_some_and(|v| !v.is_object()) {
+        return Err((2,"kanban: --metadata: must be a JSON object".into()));
+    }
+    let cwd = env::current_dir().ok();
+    let mut lines = Vec::new();
+    let mut failed = false;
+    for id in ids {
+        let outcome = expected_run(id).map_err(|(_,e)| e).and_then(|run|complete_task(db,id,Completion {
+            result: args["result"].as_str(),summary,metadata:metadata.as_ref(),
+            expected_run_id:run,force:args["force"]==true,caller_cwd:cwd.as_deref(),
+            ..Default::default()
+        },now));
+        match outcome {
+            Ok(true) => lines.push(format!("Completed {id}")),
+            other => {
+                failed = true;
+                let reason = other.err().unwrap_or_else(||"unknown id, stale run or terminal state".to_owned());
+                lines.push(format!("cannot complete {id}: {reason}"));
+            }
+        }
+    }
+    let out = lines.join("\n");
+    if failed { Err(err(out)) } else { Ok(out) }
+}
+
+#[cfg(test)]
+mod completion_cli_tests {
+    use super::*;
+    #[test]
+    fn per_task_options_checked_before_write() {
+        let mut db = Connection::open_in_memory().unwrap();
+        for raw in [json!({"task_ids":["x","y"],"summary":"a"}),json!({"task_ids":["x"],"metadata":"[]"})] {
+            assert_eq!(complete(&mut db,&raw,1).unwrap_err().0,2);
+        }
+    }
+}
+
+
+fn park_message(db:&Connection,id:&str,kind:Option<&str>,suffix:&str)->Output{
+    let (status,landed)=db.query_row("SELECT status,block_kind FROM tasks WHERE id=?",[id],
+        |r|Ok((r.get::<_,String>(0)?,r.get::<_,Option<String>>(1)?))).map_err(err)?;
+    Ok(match status.as_str(){
+        "todo"=>format!("{id} → todo (dependency wait){suffix}"),
+        "blocked" if kind==Some("dependency")=>format!("Blocked {id} as needs_input (no open parent to wait on){suffix}"),
+        "triage"=>{
+            let verdict=if landed.as_deref()==Some("needs_input"){"needs a human decision"}else{"orchestration attention needed"};
+            format!("{id} → triage (unblock loop detected — {verdict}){suffix}")
+        }
+        _=>format!("Blocked {id}{suffix}"),
+    })
+}
+
+fn parking(db:&mut Connection,cmd:&str,args:&Value,now:i64)->Output{
+    use super::{kanban_db as tasks,kanban_db_schedule as schedule};
+    let prefix=match cmd{
+        "block"=>"BLOCKED",
+        "schedule"=>"SCHEDULED",
+        "unblock"=>{
+            if env::var_os("AMATERAS_KANBAN_TASK").is_some_and(|s|!s.is_empty()){
+                return Err(err("kanban unblock is orchestrator-only; workers must hand off their assigned task"))
+            }
+            "UNBLOCK"
+        }
+        _=>return Err((2,format!("unknown parking action: {cmd}"))),
+    };
+    let text=if cmd=="unblock"{args["reason"].as_str().unwrap_or_default().to_owned()}else{
+        args["reason"].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(" ")
+    };
+    let reason=(!text.trim().is_empty()).then_some(text.trim());
+    let suffix=reason.map(|s|format!(": {s}")).unwrap_or_default();
+    let until=args["until"].as_str();
+    let kind=args["kind"].as_str();
+    if cmd=="schedule"{
+        schedule::resolve_deadline(reason,until).map_err(|e|err(format!("kanban schedule: {e}")))?;
+    }
+    if cmd=="block"&&kind.is_some_and(|k|!super::kanban_constants::VALID_BLOCK_KINDS.contains(&k)){
+        return Err((2,"invalid block kind".into()))
+    }
+    let mut ids=Vec::new();
+    let key=if cmd=="unblock"{"task_ids"}else{
+        ids.push(args["task_id"].as_str().ok_or_else(||err("at least one task_id is required"))?);
+        "ids"
+    };
+    for v in args[key].as_array().into_iter().flatten(){
+        ids.push(v.as_str().ok_or_else(||err("invalid task_id"))?);
+    }
+    if ids.is_empty()||ids.iter().any(|s|s.is_empty()){return Err(err("at least one task_id is required"))}
+    // Check the complete worker scope before recording even the first audit comment.
+    let runs=ids.iter().map(|id|expected_run(id)).collect::<Result<Vec<_>,_>>()?;
+    let author=profile();
+    let mut messages=Vec::new();
+    let mut failed=false;
+    for (id,expected) in ids.into_iter().zip(runs){
+        let changed=match cmd{
+            "block"=>tasks::block_task(db,id,reason,kind,expected,now).map_err(err)?,
+            "schedule"=>schedule::schedule_task(db,id,reason,expected,until).map_err(err)?,
+            _=>tasks::unblock_task(db,id,now).map_err(err)?,
+        };
+        if !changed{
+            failed=true;
+            let hint=if cmd=="unblock"{" (not blocked/scheduled?)"}else{""};
+            messages.push(format!("cannot {cmd} {id}{hint}"));
+            continue
+        }
+        // A stale run or a refused transition must not leave a comment.
+        if let Some(reason)=reason{
+            tasks::add_comment(db,id,&author,&format!("{prefix}: {reason}"),now)
+                .map_err(|e|err(format!("{cmd} {id} succeeded but its comment failed: {e}")))?;
+        }
+        messages.push(match cmd{
+            "block"=>park_message(db,id,kind,&suffix)?,
+            "schedule"=>format!("Scheduled {id}{suffix}"),
+            _=>format!("Unblocked {id}{suffix}"),
+        });
+    }
+    let out=messages.join("\n");
+    if failed{Err(err(out))}else{Ok(out)}
+}
+
+#[cfg(test)]
+mod park_cli_tests{
+    use super::*;
+    fn park_args(words:&[&str])->Value{
+        let Parse::Args(v)=parse(words).unwrap() else{panic!()};
+        v
+    }
+    #[test]
+    fn bulk_deadline_preflight_and_manual_resume(){
+        let mut db=Connection::open_in_memory().unwrap();
+        init_db(&mut db).unwrap();
+        db.execute_batch("INSERT INTO tasks(id,title,status,created_at) VALUES('a','A','ready',1),('b','B','todo',1)").unwrap();
+        let bad=park_args(&["schedule","a","wait","--until","bad","--ids","b"]);
+        assert!(parking(&mut db,"schedule",&bad,2).is_err());
+        assert!(super::super::kanban_db::list_events(&db,"a").unwrap().is_empty());
+        let good=park_args(&["schedule","a","wait","--until","2031-04-01T12:00Z","--ids","b"]);
+        assert_eq!(parking(&mut db,"schedule",&good,3).unwrap(),"Scheduled a: wait\nScheduled b: wait");
+        let resume=park_args(&["unblock","a","b","--reason","ok"]);
+        assert_eq!(parking(&mut db,"unblock",&resume,4).unwrap(),"Unblocked a: ok\nUnblocked b: ok");
+        let comments=super::super::kanban_db::list_comments(&db,"b").unwrap();
+        assert_eq!(comments[0].body,"SCHEDULED: wait");
+        assert_eq!(comments[1].body,"UNBLOCK: ok");
+    }
+    #[test]
+    fn block_reports_actual_landing_and_rejects_duplicate_comment(){
+        let mut db=Connection::open_in_memory().unwrap();
+        init_db(&mut db).unwrap();
+        db.execute_batch("INSERT INTO tasks(id,title,status,created_at) VALUES('a','A','ready',1)").unwrap();
+        let request=park_args(&["block","a","need","help","--kind","dependency"]);
+        assert_eq!(parking(&mut db,"block",&request,2).unwrap(),"Blocked a as needs_input (no open parent to wait on): need help");
+        assert!(parking(&mut db,"block",&request,3).is_err());
+        assert_eq!(super::super::kanban_db::list_comments(&db,"a").unwrap().len(),1);
+    }
+}
+
+
+fn review(db:&mut Connection,cmd:&str,args:&Value,now:i64)->Output{
+    use super::kanban_db::{review_request,review_request_changes,review_reopen_task,review_redact,ReviewRequest,ReviewLocal};
+    if cmd=="reopen-review"{
+        let ids=args["task_ids"].as_array().filter(|v|!v.is_empty()).ok_or_else(||err("at least one task_id is required"))?;
+        let reason=args["reason"].as_str().map(str::trim).filter(|s|!s.is_empty()).map(review_redact);
+        let mut lines=vec![];
+        let mut failed=false;
+        for raw in ids{
+            let id=raw.as_str().filter(|s|!s.is_empty()).ok_or_else(||err("invalid task id"))?;
+            if !review_reopen_task(db,id,now).map_err(err)?{
+                failed=true;lines.push(format!("cannot reopen {id} (not in review?)"));continue;
+            }
+            if let Some(reason)=&reason{
+                super::kanban_db::add_comment(db,id,&profile(),&format!("CHANGES REQUESTED: {reason}"),now).map_err(err)?;
+                lines.push(format!("Reopened {id}: {reason}"));
+            }else{lines.push(format!("Reopened {id}"));}
+        }
+        let output=lines.join("\n");
+        return if failed{Err(err(output))}else{Ok(output)};
+    }
+    let id=args["task_id"].as_str().filter(|s|!s.is_empty()).ok_or_else(||err("task id is required"))?;
+    match cmd{
+        "request-review"=>{
+            let summary=args["summary"].as_str().map(str::trim).filter(|s|!s.is_empty());
+            let metadata=match &args["metadata"]{
+                Value::Null=>None,
+                Value::String(s) if s.is_empty()=>None,
+                Value::String(s)=>{
+                    let value:Value=serde_json::from_str(s).map_err(|e|(2,format!("kanban: --metadata: {e}")))?;
+                    if !value.is_object(){return Err((2,"kanban: --metadata: must be a JSON object".into()));}
+                    Some(value)
+                }
+                _=>return Err((2,"kanban: --metadata: expected JSON text".into())),
+            };
+            let request=ReviewRequest{summary,metadata,reviewer:args["reviewer"].as_str(),
+                expected_run_id:expected_run(id)?,force:args["force"]==true};
+            let persisted=review_request(db,id,request,now,&ReviewLocal)
+                .map_err(|why|err(format!("cannot request review for {id}: {why}")))?;
+            Ok(match persisted{Some(text)=>format!("Requested review for {id}: {text}"),None=>format!("Requested review for {id}")})
+        }
+        "request-changes"=>{
+            let reason=args["reason"].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(" ");
+            let actor=review_request_changes(db,id,&reason,expected_run(id)?,now)
+                .map_err(|why|err(format!("cannot request changes for {id}: {why}")))?;
+            Ok(format!("Requested changes for {id}; routed to {actor}"))
+        }
+        _=>Err((2,format!("unknown review action: {cmd}"))),
+    }
+}
+#[cfg(test)]
+mod review_cli_tests{
+    use super::*;
+    #[test]fn review_rejects_invalid_metadata_and_reopens_in_bulk(){
+        let mut db=Connection::open_in_memory().unwrap();
+        init_db(&mut db).unwrap();
+        db.execute_batch("INSERT INTO tasks(id,title,status,created_at) VALUES('a','A','review',0),('b','B','ready',0)").unwrap();
+        let Parse::Args(args)=parse(&["request-review","b","--metadata","[]"]).unwrap() else{panic!()};
+        assert_eq!(review(&mut db,"request-review",&args,1).unwrap_err().0,2);
+        let Parse::Args(args)=parse(&["reopen-review","a","b","--reason","fix tests"]).unwrap() else{panic!()};
+        let (rc,out)=review(&mut db,"reopen-review",&args,2).unwrap_err();
+        assert_eq!(rc,1);
+        assert_eq!(out,"Reopened a: fix tests\ncannot reopen b (not in review?)");
+        assert_eq!(super::super::kanban_db::list_comments(&db,"a").unwrap()[0].body,"CHANGES REQUESTED: fix tests");
+    }
+}
+
+
+fn life_words<'a>(args:&'a Value,key:&str)->Vec<&'a str>{
+    args[key].as_array().into_iter().flatten().filter_map(Value::as_str).collect()
+}
+fn life_workspace(task:&Value,db_file:Option<&str>)->rusqlite::Result<Option<String>>{
+    use std::path::{Path,Component};
+    let invalid=|s:&str|rusqlite::Error::InvalidParameterName(s.into());
+    let id=task["id"].as_str().ok_or_else(||invalid("missing identifier"))?;
+    if id.is_empty()||matches!(id,"."|"..")||id.contains(['/','\\',':'])||id.chars().any(char::is_control){
+        return Err(invalid("invalid task identifier"));
+    }
+    let kind=task["workspace_kind"].as_str().unwrap_or("scratch");
+    let raw=task["workspace_path"].as_str().unwrap_or_default();
+    let path=if raw.is_empty(){
+        if !matches!(kind,"scratch"|""){return Err(invalid("workspace must be prepared by the authorized host before claiming"));}
+        let root=if let Some(override_root)=env::var_os("AMATERAS_KANBAN_WORKSPACES_ROOT").filter(|s|!s.is_empty()){
+            PathBuf::from(override_root)
+        }else{
+            let dir=db_file.filter(|s|!s.is_empty()).and_then(|s|Path::new(s).parent()).ok_or_else(||invalid("missing board directory"))?;
+            if dir.parent().is_some_and(|p|p.ends_with("kanban/boards")){dir.join("workspaces")}else{dir.join("kanban/workspaces")}
+        };
+        let path=root.join(id);
+        if !root.is_absolute()||root.parent().is_none()||path.ancestors().any(Path::is_symlink)||path.components().any(|c|c==Component::ParentDir){
+            return Err(invalid("unsafe scratch workspace"));
+        }
+        std::fs::create_dir_all(&path).map_err(|e|invalid(&e.to_string()))?;
+        path
+    }else{
+        let p=PathBuf::from(raw);
+        if !matches!(kind,"scratch"|""|"dir"|"worktree")||!p.is_absolute()||p.components().any(|c|c==Component::ParentDir)||!p.is_dir()||p.is_symlink(){
+            return Err(invalid("expected an existing absolute workspace directory"));
+        }
+        if kind=="worktree"&&(!p.join(".git").is_file()||p.join(".git").is_symlink()){
+            return Err(invalid("worktree must be prepared by the authorized host"));
+        }
+        p
+    };
+    Ok(Some(path.to_str().ok_or_else(||invalid("invalid workspace path"))?.into()))
+}
+fn lifecycle(db:&mut Connection,cmd:&str,args:&Value,now:i64)->Output{
+    use super::kanban_db as kb;
+    super::kanban_db_connect::check_write(db).map_err(err)?;
+    let id=args["task_id"].as_str().unwrap_or_default();
+    if matches!(cmd,"claim"|"promote")&&id.is_empty(){return Err((2,"task_id is required".into()));}
+    let scoped=env::var_os("AMATERAS_KANBAN_TASK").is_some_and(|v|!v.is_empty());
+    if scoped{return Err(err("worker cannot perform operator lifecycle actions"));}
+    match cmd{
+        "claim"=>{
+            let file=db.path().map(str::to_owned);
+            let claimed=kb::life_claim(db,id,args["ttl"].as_i64(),None,None,now,false,|task|life_workspace(task,file.as_deref())).map_err(err)?;
+            if let Some(task)=claimed{
+                return Ok(format!("Claimed {id}\nWorkspace: {}",task["workspace_path"].as_str().unwrap_or_default()));
+            }
+            let row=rows(db,"SELECT status,claim_lock IS NOT NULL AS locked FROM tasks WHERE id=?",[id]).map_err(err)?
+                .pop().ok_or_else(||err(format!("no such task: {id}")))?;
+            let lock=if row["locked"]==1{"(held)"}else{"(none)"};
+            Err(err(format!("cannot claim {id}: status={} lock={lock}",row["status"].as_str().unwrap_or_default())))
+        }
+        "promote"=>{
+            let dry=args["dry_run"]==true;
+            let words=life_words(args,"reason");
+            let reason=(!words.is_empty()).then(||words.join(" ").trim().to_owned());
+            let mut seen=std::collections::BTreeSet::new();
+            let mut report=Vec::new();
+            let mut lines=Vec::new();
+            let mut failed=false;
+            let author=profile();
+            for tid in std::iter::once(id).chain(life_words(args,"ids")){
+                if !seen.insert(tid){continue;}
+                let (ok,message)=kb::promote_task(db,tid,&author,reason.as_deref(),dry,now).map_err(err)?;
+                report.push(json!({"task_id":tid,"promoted":ok,"dry_run":dry,"reason":reason,"error":message}));
+                if ok{
+                    let (label,tag)=if dry{("Would promote"," (dry)")}else{("Promoted","")};
+                    let suffix=reason.as_ref().filter(|s|!s.is_empty()).map(|s|format!(": {s}")).unwrap_or_default();
+                    lines.push(format!("{label} {tid} -> ready{tag}{suffix}"));
+                }else{
+                    failed=true;
+                    lines.push(format!("cannot promote {tid}: {}",message.as_deref().unwrap_or_default()));
+                }
+            }
+            let out=if args["json"]==true{
+                if report.len()==1{report[0].to_string()}else{Value::Array(report).to_string()}
+            }else{lines.join("\n")};
+            if failed{Err(err(out))}else{Ok(out)}
+        }
+        "archive"=>{
+            let ids=life_words(args,"task_ids");
+            let purge=life_words(args,"purge_ids");
+            if !ids.is_empty()&&!purge.is_empty(){return Err(err("choose either task_ids to archive or --rm archived task_ids"));}
+            if ids.is_empty()&&purge.is_empty(){return Err(err("at least one task_id is required"));}
+            let delete=!purge.is_empty();
+            let mut lines=Vec::new();let mut failed=false;
+            for tid in if delete{purge}else{ids}{
+                let result=if delete{kb::delete_archived_task(db,tid)}else{kb::archive_task(db,tid,now)};
+                match result{
+                    Ok(true)=>lines.push(format!("{} {tid}",if delete{"Deleted"}else{"Archived"})),
+                    Ok(false)=>{failed=true;lines.push(if delete{format!("cannot delete {tid} (must already be archived)")}else{format!("cannot archive {tid}")});}
+                    Err(e)=>{failed=true;lines.push(format!("cannot {} {tid}: {e}",if delete{"delete"}else{"archive"}));}
+                }
+            }
+            let out=lines.join("\n");
+            if failed{Err(err(out))}else{Ok(out)}
+        }
+        _=>Err((2,"unknown lifecycle command".into())),
+    }
+}
+#[cfg(test)]mod life_cli_tests{
+    use super::*;
+    #[test]fn bulk_reports_and_explicit_deletion(){
+        let mut db=Connection::open_in_memory().unwrap();
+        db.execute_batch(super::super::kanban_db::SCHEMA_SQL).unwrap();
+        db.execute_batch("INSERT INTO tasks(id,title,status,created_at) VALUES('a','A','todo',0),('b','B','blocked',0)").unwrap();
+        let Parse::Args(args)=parse(&["promote","a","ok","--ids","b","a","--dry-run","--json"]).unwrap()else{panic!()};
+        let v:Value=serde_json::from_str(&lifecycle(&mut db,"promote",&args,10).unwrap()).unwrap();
+        assert_eq!(v.as_array().unwrap().len(),2);
+        assert_eq!(v[1]["dry_run"],true);
+        assert!(super::super::kanban_db::list_events(&db,"a").unwrap().is_empty());
+        let args=json!({"task_id":"a","json":true,"reason":["go","ahead"]});
+        let v:Value=serde_json::from_str(&lifecycle(&mut db,"promote",&args,11).unwrap()).unwrap();
+        assert_eq!(v["reason"],"go ahead");
+        assert!(lifecycle(&mut db,"archive",&json!({"purge_ids":["a"]}),12).is_err());
+        assert_eq!(lifecycle(&mut db,"archive",&json!({"task_ids":["a"]}),13).unwrap(),"Archived a");
+        assert_eq!(lifecycle(&mut db,"archive",&json!({"purge_ids":["a"]}),14).unwrap(),"Deleted a");
     }
 }

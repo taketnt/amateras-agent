@@ -655,7 +655,7 @@ mod local_store {
             Err(e) => return Err(error(e)),
         }
         let db = Connection::open_with_flags(
-            path,
+            crate::amateras_constants::resolve_parent(path)?,
             OpenFlags::SQLITE_OPEN_READ_WRITE
                 | OpenFlags::SQLITE_OPEN_NOFOLLOW
                 | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -1816,7 +1816,7 @@ mod local_store {
                     }
                     db = Some(
                         Connection::open_with_flags(
-                            path,
+                            crate::amateras_constants::resolve_parent(&path)?,
                             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
                         )
                         .map_err(error)?,
@@ -2289,7 +2289,7 @@ mod local_store {
                 let path = self.dir.join("executions.db");
                 if path.try_exists().map_err(error)? {
                     let db = Connection::open_with_flags(
-                        path,
+                        crate::amateras_constants::resolve_parent(&path)?,
                         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
                     )
                     .map_err(error)?;

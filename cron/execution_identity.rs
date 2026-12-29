@@ -55,11 +55,16 @@ pub fn with_cron_execution<R>(
     let _guard = Restore(CURRENT.replace(Some(Bound {
         execution,
         delivery_job: super::scheduler_delivery::snapshot_delivery_job(job),
-        home: home.to_owned(),
+        home: resolved(home),
     })));
     run()
 }
+/// One profile home can be spelled through symlinks, such as macOS `/var`.
+fn resolved(home: &Path) -> PathBuf {
+    home.canonicalize().unwrap_or_else(|_| home.to_owned())
+}
 fn current<R>(home: &Path, delegated: bool, get: impl FnOnce(&Bound) -> R) -> Option<R> {
+    let home = resolved(home);
     CURRENT.with_borrow(|v| v.as_ref().filter(|b| !delegated && b.home == home).map(get))
 }
 pub fn current_cron_execution(home: &Path, delegated: bool) -> Option<CronExecution> {

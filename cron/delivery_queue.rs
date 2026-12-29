@@ -142,7 +142,7 @@ impl DeliveryQueue {
             }
         }
         let db = Connection::open_with_flags(
-            &path,
+            crate::amateras_constants::resolve_parent(&path)?,
             OpenFlags::SQLITE_OPEN_READ_WRITE
                 | OpenFlags::SQLITE_OPEN_NOFOLLOW
                 | OpenFlags::SQLITE_OPEN_NO_MUTEX,

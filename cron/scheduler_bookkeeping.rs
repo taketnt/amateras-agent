@@ -453,7 +453,7 @@ impl<T> LocalHost<'_, T> {
         let latest = ledger
             .latest_executions(&[job_id])
             .map_err(|e| e.to_string())?;
-        if !latest.get(job_id).is_some_and(|row| row.id == *id) {
+        if latest.get(job_id).is_none_or(|row| row.id != *id) {
             return Ok(());
         }
         if !event.for_failure {

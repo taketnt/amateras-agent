@@ -4,7 +4,7 @@ use crate::cron::jobs_time::{schedule_wall, utc_iso};
 use rusqlite::{types::ValueRef, Connection, Params, Result};
 use serde_json::{json, Value};
 const DEFAULT_RESULT_SIZE_CHARS: usize = 100_000;
-fn rows(db: &Connection, sql: &str, args: impl Params) -> Result<Vec<Value>> {
+pub(super) fn rows(db: &Connection, sql: &str, args: impl Params) -> Result<Vec<Value>> {
     let mut stmt = db.prepare(sql)?;
     let all = stmt.query_map(args, |r| {
         let mut obj = json!({});

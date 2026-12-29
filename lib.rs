@@ -1274,6 +1274,7 @@ pub mod hermes_cli {
     pub mod commands;
     pub mod commands_platforms;
     pub mod goal_command;
+pub mod kanban;
 pub mod kanban_db_respawn_guard;
 pub mod kanban_db_workspace;
 pub mod kanban_diagnostics;

@@ -30,6 +30,23 @@ use run_original as run;
 
 fn run_original(args: &[String]) -> Result<(), String> {
     match args {
+        [cmd, rest @ ..] if cmd == "kanban" => {
+            let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
+            match amateras_agent::hermes_cli::kanban::run(&words) {
+                Ok(out) => {
+                    if !out.is_empty() {
+                        print!("{out}");
+                        if !out.ends_with('\n') {
+                            println!();
+                        }
+                    }
+                }
+                Err((code, error)) => {
+                    eprintln!("{error}");
+                    std::process::exit(code)
+                }
+            }
+        }
         [cmd, rest @ ..] if cmd == "slack" => {
             amateras_agent::hermes_cli::subcommands::slack::run(rest)?
         }
@@ -111,6 +128,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras slack manifest [--write [PATH]]");
             println!("amateras resume ID");
             println!("amateras stop ID");
+            println!("amateras kanban [--board SLUG] <action>");
             println!("amateras archive DAYS [--apply]");
             println!("amateras unarchive ID");
             println!("amateras pin ID\namateras unpin ID");

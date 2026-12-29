@@ -1,0 +1,175 @@
+//! Dashboard MCP configuration and process-local tracking of authorized sign-ins.
+use super::mcp_config::{build_server_config, env_key_for_server};
+use crate::tools::mcp::models::mcp_server_enabled;
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{atomic::{AtomicUsize, Ordering}, Arc, LazyLock, Mutex, Weak},
+};
+
+/// Header authentication requires an existing local secret reference. A browser
+/// must never relay raw credentials through this configuration endpoint.
+pub fn normalize_mcp_server_create(
+    body: &Value,
+    has_local_key: impl FnOnce(&str) -> bool,
+) -> Result<(String, Value), String> {
+    fn text<'a>(body: &'a Value, key: &str) -> Result<&'a str, String> {
+        match &body[key] {
+            Value::Null => Ok(""),
+            Value::String(s) => Ok(s.trim()),
+            _ => Err("expected text configuration".into()),
+        }
+    }
+    let name = text(body, "name")?;
+    if name.is_empty() {
+        return Err("Server name is required".into());
+    }
+    let url = text(body, "url")?;
+    let command = text(body, "command")?;
+    if url.is_empty() == command.is_empty() {
+        return Err("Provide exactly one URL or command".into());
+    }
+    if !body["bearer_token"].is_null() || !body["headers"].is_null() {
+        return Err("Use a local credential reference".into());
+    }
+    let auth = text(body, "auth")?.to_ascii_lowercase();
+    let args = match &body["args"] {
+        Value::Null => vec![],
+        Value::Array(items) if items.iter().all(Value::is_string) => items.clone(),
+        _ => return Err("Invalid arguments".into()),
+    };
+    let mut env = Vec::new();
+    if !body["env"].is_null() {
+        for (key, value) in body["env"].as_object().ok_or("Invalid environment")? {
+            let value = value.as_str().ok_or("Invalid environment value")?;
+            env.push(format!("{key}={value}"));
+        }
+    }
+    let raw = if !url.is_empty() {
+        if !args.is_empty() || !env.is_empty() {
+            return Err("Arguments and environment require stdio".into());
+        }
+        let mode = match auth.as_str() {
+            "" | "none" => "none",
+            "oauth" => "oauth",
+            "header" => "bearer",
+            _ => return Err("Unsupported authentication mode".into()),
+        };
+        json!({"url":url,"auth":mode})
+    } else {
+        if !matches!(auth.as_str(), "" | "none") {
+            return Err("HTTP authentication is unavailable for stdio".into());
+        }
+        json!({"mcp_command":command,"args":args,"env":env})
+    };
+    let config = build_server_config(name, &raw)?;
+    if auth == "header" && !has_local_key(&env_key_for_server(name)) {
+        return Err("Missing local credential reference".into());
+    }
+    Ok((name.to_owned(), config))
+}
+
+pub fn redact_mcp_env(env: &Value) -> Value {
+    let mut masked = json!({});
+    for (key, value) in env.as_object().into_iter().flatten() {
+        masked[key] = json!(if value.is_null() || value == "" { "" } else { "***" });
+    }
+    masked
+}
+
+pub fn mcp_server_summary(
+    name: &str,
+    cfg: &Value,
+    plugin: Option<&str>,
+    description: Option<&str>,
+) -> Value {
+    let url = cfg["url"].as_str().filter(|s| !s.is_empty());
+    let command = cfg["command"].as_str().filter(|s| !s.is_empty());
+    let transport = if url.is_some() { "http" } else if command.is_some() { "stdio" } else { "unknown" };
+    let header = cfg["headers"].as_object()
+        .is_some_and(|h| h.keys().any(|k| k.eq_ignore_ascii_case("authorization")));
+    let auth = cfg["auth"].as_str().filter(|s| !s.is_empty()).or(header.then_some("header"));
+    let safe_url = url.map(|u| {
+        let base = u.split(['?', '#']).next().unwrap_or_default();
+        if base.contains('@') { "***" } else { base }
+    });
+    let args = cfg["args"].as_array().cloned().unwrap_or_default();
+    let mut out = json!({
+        "name":name, "transport":transport, "url":safe_url, "command":command,
+        "args":args, "env":redact_mcp_env(&cfg["env"]), "auth":auth,
+        "enabled":mcp_server_enabled(cfg), "tools":cfg["tools"],
+        "source":if plugin.is_some() { "plugin" } else { "config" }, "plugin":plugin
+    });
+    if let Some(text) = description.filter(|s| !s.is_empty()) {
+        out["description"] = text.into();
+    }
+    out
+}
+
+type Transactions = HashMap<(PathBuf, String), Weak<Mutex<()>>>;
+static TRANSACTIONS: LazyLock<Mutex<Transactions>> = LazyLock::new(Mutex::default);
+static PENDING: AtomicUsize = AtomicUsize::new(0);
+
+pub fn pending_oauth_flow_count() -> usize {
+    PENDING.load(Ordering::SeqCst)
+}
+
+struct Pending;
+impl Drop for Pending {
+    fn drop(&mut self) {
+        PENDING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Serialize an explicitly authorized host operation per profile and server.
+/// No OAuth transport, token exchange or automatic reconnect is performed here.
+pub fn with_oauth_transaction<T>(
+    home: &Path,
+    server: &str,
+    authorized: bool,
+    local_operation: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    if !authorized || server.trim().is_empty() {
+        return Err("Sign-in not authorized".into());
+    }
+    let home = home.canonicalize().map_err(|_| "Unknown local profile")?;
+    PENDING.fetch_add(1, Ordering::SeqCst);
+    let _pending = Pending;
+    let lock = {
+        let mut table = TRANSACTIONS.lock().map_err(|_| "Sign-in registry unavailable")?;
+        table.retain(|_, lock| lock.strong_count() > 0);
+        let slot = table.entry((home, server.to_owned())).or_default();
+        let lock = slot.upgrade().unwrap_or_default();
+        *slot = Arc::downgrade(&lock);
+        lock
+    };
+    let _guard = lock.lock().map_err(|_| "Sign-in lock unavailable")?;
+    local_operation()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_bearer_input_and_masks_configured_secrets() {
+        let body = json!({"name":"demo","url":"https://example.org","bearer_token":"private"});
+        assert!(normalize_mcp_server_create(&body, |_| panic!()).is_err());
+        let cfg = json!({"headers":{"Authorization":"private"},"env":{"KEY":"private"}});
+        let out = mcp_server_summary("demo", &cfg, None, None);
+        assert_eq!(out["auth"], "header");
+        assert_eq!(out["env"]["KEY"], "***");
+        assert!(!out.to_string().contains("private"));
+    }
+
+    #[test]
+    fn pending_worker_is_counted_during_authorized_work_only() {
+        let root = std::env::temp_dir();
+        assert!(with_oauth_transaction::<()>(&root, "demo", false, || panic!()).is_err());
+        with_oauth_transaction(&root, "demo", true, || {
+            assert!(pending_oauth_flow_count() > 0);
+            Ok(())
+        }).unwrap();
+    }
+}

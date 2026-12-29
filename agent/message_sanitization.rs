@@ -375,9 +375,9 @@ pub fn apply_reasoning_content_policy(
     let enabled = |key: &str| carriers.is_some_and(|keys| keys.contains(&key));
     let rc = if carriers.is_none() && pad {
         let prior = source[RC].as_str().or_else(|| {
-            source[R].as_str().filter(|_| {
-                source["tool_calls"].as_array().is_none_or(Vec::is_empty)
-            })
+            source[R]
+                .as_str()
+                .filter(|_| source["tool_calls"].as_array().is_none_or(Vec::is_empty))
         });
         Some(prior.filter(|s| !s.is_empty()).unwrap_or(" "))
     } else if enabled(RC) {

@@ -498,6 +498,33 @@ fn v2_manual_archives_stay_hidden_after_upgrade() {
     assert!(Session::open(&d.db(), "v2", false).is_ok());
 }
 
+#[test]
+fn unsupported_state_stops_before_session_creation() {
+    let dir = Dir::new();
+    drop(Session::open(&dir.db(), "original", true).unwrap());
+    let db = rusqlite::Connection::open(dir.db()).unwrap();
+    for key in ["state_compat.feature.v1.future", "state_compat.writer.v1"] {
+        db.execute("INSERT INTO state_meta VALUES(?1,'broken')", [key])
+            .unwrap();
+        assert_eq!(
+            Session::open(&dir.db(), "blocked", true).err().unwrap(),
+            "incompatible_saved_state"
+        );
+        assert_eq!(
+            db.query_row(
+                "SELECT count(*) FROM sessions WHERE id='blocked'",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0
+        );
+        db.execute("DELETE FROM state_meta WHERE key=?1", [key])
+            .unwrap();
+    }
+    assert!(Session::open(&dir.db(), "original", false).is_ok());
+}
+
 #[cfg(unix)]
 #[test]
 fn symlinked_directory_opens_but_symlinked_database_is_refused() {

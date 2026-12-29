@@ -214,6 +214,8 @@ pub mod persistence {
     }
 }
 pub mod agent {
+pub mod context_references;
+pub mod reply_quote;
     pub mod checkpoints {
         pub mod candidates;
         pub mod file_versions;
@@ -342,6 +344,23 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod session_automation;
+pub mod session_command_sink;
+pub mod session_connections;
+pub mod session_context;
+pub mod session_context_refs;
+pub mod session_contract;
+pub mod session_controls;
+pub mod session_display;
+pub mod session_events;
+pub mod session_file_versions;
+pub mod session_group_controls;
+pub mod session_hello;
+pub mod session_history_mount;
+pub mod session_info_reads;
+pub mod session_info_route;
+pub mod session_pending_controls;
+pub mod session_queued_controls;
     pub mod agent_cache_pressure;
     pub mod approval_actor;
     pub mod bot_loop_guard;

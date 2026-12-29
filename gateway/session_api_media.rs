@@ -19,7 +19,7 @@ const IMAGE_LIMIT: usize = 10;
 fn invalid() -> AuthorityRefusal {
     AuthorityRefusal::new("invalid_params")
 }
-fn sniff(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
+pub(super) fn sniff(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         Some(("image/png", ".png"))
     } else if bytes.starts_with(b"\xff\xd8\xff") {
@@ -175,7 +175,7 @@ pub fn restore_api_images(
     parts[i]["text"] = Value::String(message);
     Ok(Value::Array(parts))
 }
-fn encode(bytes: &[u8]) -> String {
+pub(super) fn encode(bytes: &[u8]) -> String {
     const ABC: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in bytes.chunks(3) {

@@ -1,44 +1,83 @@
 //! Ordered shutdown. The host performs platform-specific work on its event loop.
-use super::{restart::GATEWAY_SERVICE_RESTART_EXIT_CODE,run_common::{WatcherNaps,ShutdownState}};
+use super::{
+    restart::GATEWAY_SERVICE_RESTART_EXIT_CODE,
+    run_common::{ShutdownState, WatcherNaps},
+};
 use std::time::Duration;
-pub fn resolve_gateway_exit_verdict(state:ShutdownState,failure:bool,code:Option<i32>,signal:bool)->Result<bool,i32>{
-if failure{return Ok(false)}
-if let Some(n)=code{return Err(n)}
-if signal&&!state.restart{return Ok(false)}
-if state.service{return Err(GATEWAY_SERVICE_RESTART_EXIT_CODE)}
-Ok(true)
+pub fn resolve_gateway_exit_verdict(
+    state: ShutdownState,
+    failure: bool,
+    code: Option<i32>,
+    signal: bool,
+) -> Result<bool, i32> {
+    if failure {
+        return Ok(false);
+    }
+    if let Some(n) = code {
+        return Err(n);
+    }
+    if signal && !state.restart {
+        return Ok(false);
+    }
+    if state.service {
+        return Err(GATEWAY_SERVICE_RESTART_EXIT_CODE);
+    }
+    Ok(true)
 }
 #[derive(Default)]
-pub struct ActiveWork{pub agents:usize,pub managed:usize,pub api:usize,pub deferred:usize,pub wedged:usize,pub delegations:usize,pub awaitable_cron:usize}
-impl ActiveWork{
-pub fn awaitable_work_count(&self)->usize{
-self.agents.saturating_add(self.managed).saturating_add(self.api).saturating_add(self.deferred).saturating_sub(self.wedged).saturating_add(self.delegations).saturating_add(self.awaitable_cron)
+pub struct ActiveWork {
+    pub agents: usize,
+    pub managed: usize,
+    pub api: usize,
+    pub deferred: usize,
+    pub wedged: usize,
+    pub delegations: usize,
+    pub awaitable_cron: usize,
 }
+impl ActiveWork {
+    pub fn awaitable_work_count(&self) -> usize {
+        self.agents
+            .saturating_add(self.managed)
+            .saturating_add(self.api)
+            .saturating_add(self.deferred)
+            .saturating_sub(self.wedged)
+            .saturating_add(self.delegations)
+            .saturating_add(self.awaitable_cron)
+    }
 }
-pub trait Teardown{
-type Error;
-fn begin(&mut self)->Result<(),Self::Error>;
-fn drain(&mut self,timeout:Duration)->Result<bool,Self::Error>;
-fn interrupt_remaining(&mut self)->Result<(),Self::Error>;
-fn settle_runtime(&mut self)->Result<(),Self::Error>;
-fn finalize_agents_and_adapters(&mut self)->Result<(),Self::Error>;
-fn release_runtime(&mut self)->Result<(),Self::Error>;
-fn close_session_databases(&mut self,timeout:Duration)->Result<(),Self::Error>;
-fn persist_exit_state(&mut self)->Result<(),Self::Error>;
+pub trait Teardown {
+    type Error;
+    fn begin(&mut self) -> Result<(), Self::Error>;
+    fn drain(&mut self, timeout: Duration) -> Result<bool, Self::Error>;
+    fn interrupt_remaining(&mut self) -> Result<(), Self::Error>;
+    fn settle_runtime(&mut self) -> Result<(), Self::Error>;
+    fn finalize_agents_and_adapters(&mut self) -> Result<(), Self::Error>;
+    fn release_runtime(&mut self) -> Result<(), Self::Error>;
+    fn close_session_databases(&mut self, timeout: Duration) -> Result<(), Self::Error>;
+    fn persist_exit_state(&mut self) -> Result<(), Self::Error>;
 }
-pub fn stop_impl<T:Teardown>(host:&mut T,state:&mut ShutdownState,naps:&WatcherNaps,timeout:Duration)->Result<(),T::Error>{
-if state.shutdown{return Ok(())}
-state.stop_task=true;
-state.draining=true;
-naps.wake_sleeping_watchers();
-host.begin()?;
-if !host.drain(timeout)?{host.interrupt_remaining()?;}
-host.settle_runtime()?;
-host.finalize_agents_and_adapters()?;
-host.release_runtime()?;
-host.close_session_databases(timeout)?;
-host.persist_exit_state()?;
-state.shutdown=true;
-state.stop_task=false;
-Ok(())
+pub fn stop_impl<T: Teardown>(
+    host: &mut T,
+    state: &mut ShutdownState,
+    naps: &WatcherNaps,
+    timeout: Duration,
+) -> Result<(), T::Error> {
+    if state.shutdown {
+        return Ok(());
+    }
+    state.stop_task = true;
+    state.draining = true;
+    naps.wake_sleeping_watchers();
+    host.begin()?;
+    if !host.drain(timeout)? {
+        host.interrupt_remaining()?;
+    }
+    host.settle_runtime()?;
+    host.finalize_agents_and_adapters()?;
+    host.release_runtime()?;
+    host.close_session_databases(timeout)?;
+    host.persist_exit_state()?;
+    state.shutdown = true;
+    state.stop_task = false;
+    Ok(())
 }

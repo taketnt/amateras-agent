@@ -371,6 +371,30 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod restart_launch;
+pub mod restart_watcher_env;
+pub mod room_link_listener;
+pub mod runtime_bootstrap;
+pub mod runtime_bootstrap_windows;
+pub mod runtime_ownership;
+pub mod scale_to_zero;
+pub mod session;
+pub mod session_llm_oneshot;
+pub mod session_managed_worker;
+pub mod session_onboarding;
+pub mod session_shell;
+pub mod shutdown_forensics;
+pub mod status_inline_source;
+pub mod status_launcher;
+pub mod status_scoped_locks;
+pub mod status_taskkill;
+pub mod stop_processes;
+pub mod stuck_loop_counts;
+pub mod systemd_notify;
+pub mod systemd_scope;
+pub mod systemd_stop_mark;
+pub mod wake;
+pub mod windows_proactor_accept;
     pub mod control_socket;
     pub mod webhook_targets;
     pub mod listener {

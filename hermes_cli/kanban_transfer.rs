@@ -294,12 +294,19 @@ impl Transfer for BoardTransfer<'_,'_>{
         let parent=archive.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));
         let stage=Stage::new(parent)?;
         let root=&stage.0;
+        let board_root=if slug==DEFAULT_BOARD{b.home.join("kanban")}else{b.board_dir(&slug)?};
+        let stage_path=root.canonicalize().map_err(err)?;
+        for (leaf,include) in [("attachments",attachments),("logs",logs)]{
+            let source=board_root.join(leaf);
+            if include && source.try_exists().map_err(err)? && stage_path.starts_with(source.canonicalize().map_err(err)?){
+                return Err("output directory overlaps board export source".into());
+            }
+        }
         let mut counts=snapshot(&db,&root.join("kanban.db")).map_err(err)?;
         let mut meta=b.read_board_metadata(&slug)?;
         if let Some(o)=meta.as_object_mut(){o.remove("db_path");}
         for k in ["default_workdir","project_id","project_profile"]{meta[k]=Value::Null;}
         write_json(&root.join("board.json"),&meta)?;
-        let board_root=if slug==DEFAULT_BOARD{b.home.join("kanban")}else{b.board_dir(&slug)?};
         let mut tar=File::create(root.join("board.tar")).map_err(err)?;
         for (leaf,include,key) in [("attachments",attachments,"attachment_files"),("logs",logs,"log_files")]{
             let n=if include{add_tree(&mut tar,&format!("{slug}/{leaf}"),&board_root.join(leaf))?}else{0};

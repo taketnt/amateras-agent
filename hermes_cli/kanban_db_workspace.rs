@@ -65,6 +65,10 @@ impl Layout<'_>{
         for (root,board) in roots{
             if root.is_symlink()||root.parent().is_none(){continue;}
             let base=resolve(&root)?;
+            if board.is_some(){
+                let suffix=root.strip_prefix(self.boards.home).map_err(error)?;
+                if base!=resolve(self.boards.home)?.join(suffix){continue;}
+            }
             if real!=base&&real.starts_with(&base)&&((path!=root&&path.starts_with(&root))||(path!=base&&path.starts_with(&base)))&&!path.is_symlink(){
                 return Ok((true,board));
             }
@@ -350,7 +354,8 @@ pub fn cleanup_workspace(db:&mut Connection,h:&mut impl WorkspaceHost,layout:&La
 #[cfg(test)]mod tests{
     use super::*;
     #[test]fn no_escape_or_ambiguous_paths(){
-        let home=std::env::temp_dir().canonicalize().unwrap();
+        let home=std::env::temp_dir().canonicalize().unwrap().join(format!("workspace-test-{}",std::process::id()));
+        fs::create_dir(&home).unwrap();
         let layout=Layout{boards:Boards{home:&home,delegated_child:false,current_override:None},user_home:&home,override_root:None};
         let root=layout.workspaces_root("default").unwrap();
         assert!(!layout.managed_scratch_path_info(&root).unwrap().0);
@@ -362,5 +367,12 @@ pub fn cleanup_workspace(db:&mut Connection,h:&mut impl WorkspaceHost,layout:&La
         let out=anchor_relative_artifacts(&db,"t",&json!({"artifacts":["file","file","../outside"]}),None,&home).unwrap();
         assert_eq!(out["artifacts"].as_array().unwrap().len(),2);
         assert_eq!(out["artifacts"][1],"../outside");
+        #[cfg(unix)]{
+            let other=home.join("other");
+            fs::create_dir(&other).unwrap();
+            std::os::unix::fs::symlink(&other,home.join("kanban")).unwrap();
+            assert!(!layout.managed_scratch_path_info(&other.join("workspaces/task")).unwrap().0);
+        }
+        fs::remove_dir_all(home).unwrap();
     }
 }

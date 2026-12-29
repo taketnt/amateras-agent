@@ -2,50 +2,50 @@
 #[path = "hermes_constants.rs"]
 pub mod amateras_constants;
 pub mod acp_adapter {
-pub mod __main__;
-pub mod auth;
-pub mod catalog;
-pub mod content;
-pub mod edit_approval;
-pub mod elicitation;
-pub mod entry;
-pub mod events;
-pub mod gateway_commands;
-pub mod gateway_media;
-pub mod gateway_reply;
-pub mod gateway_server;
-pub mod gateway_session_meta;
-pub mod history;
-pub mod model_catalog;
-pub mod modes;
-pub mod permissions;
-pub mod provenance;
-pub mod session;
-pub mod tools;
+    pub mod __main__;
+    pub mod auth;
+    pub mod catalog;
+    pub mod content;
+    pub mod edit_approval;
+    pub mod elicitation;
+    pub mod entry;
+    pub mod events;
+    pub mod gateway_commands;
+    pub mod gateway_media;
+    pub mod gateway_reply;
+    pub mod gateway_server;
+    pub mod gateway_session_meta;
+    pub mod history;
+    pub mod model_catalog;
+    pub mod modes;
+    pub mod permissions;
+    pub mod provenance;
+    pub mod session;
+    pub mod tools;
 }
 pub mod hermes_sdk {
-pub mod actions;
-pub mod commands;
-pub mod context;
-pub mod gemini;
-pub mod hooks;
-pub mod ids;
-pub mod invocation;
-pub mod jobs;
-pub mod memory;
-pub mod messaging;
-pub mod middleware;
-pub mod models;
-pub mod platform;
-pub mod plugin;
-pub mod projection;
-pub mod providers;
-pub mod services;
-pub mod snapshots;
-pub mod surface;
-pub mod terminal;
-pub mod testing;
-pub mod tools;
+    pub mod actions;
+    pub mod commands;
+    pub mod context;
+    pub mod gemini;
+    pub mod hooks;
+    pub mod ids;
+    pub mod invocation;
+    pub mod jobs;
+    pub mod memory;
+    pub mod messaging;
+    pub mod middleware;
+    pub mod models;
+    pub mod platform;
+    pub mod plugin;
+    pub mod projection;
+    pub mod providers;
+    pub mod services;
+    pub mod snapshots;
+    pub mod surface;
+    pub mod terminal;
+    pub mod testing;
+    pub mod tools;
 }
 pub use hermes_sdk as amateras_sdk;
 pub mod run_agent;
@@ -261,11 +261,11 @@ pub mod persistence {
     }
 }
 pub mod agent {
-pub mod gemini_model_family;
-pub mod gemini_urls;
-pub mod reasoning_effort;
     pub mod context_references;
+    pub mod gemini_model_family;
+    pub mod gemini_urls;
     pub mod persisted_turn_receipt;
+    pub mod reasoning_effort;
     pub mod reply_quote;
     pub mod session_worktrees;
     pub mod checkpoints {

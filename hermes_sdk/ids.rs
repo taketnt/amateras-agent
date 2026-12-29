@@ -11,10 +11,29 @@ macro_rules! identifier {
         }
     )*};
 }
-identifier!(ApiRequestId,ConversationId,MemberId,PluginId,RequestId,RoomId,SenderId,SessionId,SessionKey,SubagentId,TaskId,ThreadId,ToolCallId,TurnId);
-impl From<crate::persistence::core::identity::SessionId> for SessionId{
-    fn from(s:crate::persistence::core::identity::SessionId)->Self{Self(s.0)}
+identifier!(
+    ApiRequestId,
+    ConversationId,
+    MemberId,
+    PluginId,
+    RequestId,
+    RoomId,
+    SenderId,
+    SessionId,
+    SessionKey,
+    SubagentId,
+    TaskId,
+    ThreadId,
+    ToolCallId,
+    TurnId
+);
+impl From<crate::persistence::core::identity::SessionId> for SessionId {
+    fn from(s: crate::persistence::core::identity::SessionId) -> Self {
+        Self(s.0)
+    }
 }
-impl From<SessionId> for crate::persistence::core::identity::SessionId{
-    fn from(s:SessionId)->Self{Self(s.0)}
+impl From<SessionId> for crate::persistence::core::identity::SessionId {
+    fn from(s: SessionId) -> Self {
+        Self(s.0)
+    }
 }

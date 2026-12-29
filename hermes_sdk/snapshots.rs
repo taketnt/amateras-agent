@@ -1,13 +1,27 @@
 //! Owned event snapshots. Snapshot payloads contain public, redacted data only.
 use serde_json::Value;
-#[derive(Clone,Debug,PartialEq,Eq)]
-pub enum CloseReason { Shutdown, NewSession, Expired, Closed }
-#[derive(Clone,Debug,PartialEq,Eq)]
-pub enum DeltaKind { Text, Reasoning }
-#[derive(Clone,Debug,PartialEq,Eq)]
-pub enum SteerStage { BeforeRequest, AfterTools }
-#[derive(Clone,Debug,PartialEq,Eq)]
-pub enum OpenReason { Create, Resume }
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CloseReason {
+    Shutdown,
+    NewSession,
+    Expired,
+    Closed,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeltaKind {
+    Text,
+    Reasoning,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SteerStage {
+    BeforeRequest,
+    AfterTools,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OpenReason {
+    Create,
+    Resume,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct ModelOutput {
     pub response_text: String,
@@ -352,7 +366,7 @@ pub struct BackgroundReview {
     pub session_id: Option<String>,
     pub platform: Option<String>,
 }
-#[derive(Clone,Debug,PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Snapshot {
     Call(Box<Call>),
     TracedCall(Box<TracedCall>),

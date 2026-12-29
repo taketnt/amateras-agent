@@ -154,6 +154,7 @@ impl<'a> PluginMessage<'a> {
         self.send(host, plan)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn edit_bound(
         plugin: &'a str,
         home: &'a Path,

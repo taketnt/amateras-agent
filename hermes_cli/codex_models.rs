@@ -89,7 +89,8 @@ pub fn ranked_slugs(entries: &Value) -> Vec<String> {
     let mut seen = BTreeSet::new();
     ranked
         .into_iter()
-        .filter_map(|(_, id)| seen.insert(id).then(|| id.to_owned()))
+        .filter(|&(_, id)| seen.insert(id))
+        .map(|(_, id)| id.to_owned())
         .collect()
 }
 

@@ -54,7 +54,7 @@ impl FieldKind {
                     return Some(Value::Bool(v));
                 }
                 if let Some(n) = value.as_i64() {
-                    return (0..=1).contains(&n).then(|| Value::Bool(n == 1));
+                    return (0..=1).contains(&n).then_some(Value::Bool(n == 1));
                 }
                 match value.as_str()?.trim().to_ascii_lowercase().as_str() {
                     "true" | "yes" | "on" => Some(Value::Bool(true)),

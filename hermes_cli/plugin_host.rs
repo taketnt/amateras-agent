@@ -113,6 +113,7 @@ impl PluginHost {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn request(
         &mut self,
         host: &dyn HostPolicy,

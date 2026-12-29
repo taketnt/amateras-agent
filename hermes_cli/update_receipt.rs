@@ -58,7 +58,7 @@ impl UpdateReceipt {
             || data["update_id"] != id
             || data["outcome"] != "running"
             || !data["finished_at"].is_null()
-            || !data["started_at"].as_str().is_some_and(|s| !s.is_empty())
+            || data["started_at"].as_str().is_none_or(|s| s.is_empty())
         {
             return Err(io::ErrorKind::InvalidData.into());
         }

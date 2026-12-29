@@ -81,6 +81,7 @@ impl Watch {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn handle_handoff_command<P: HandoffProfile>(
     command: &str,
     repo: &impl CoordinationRepository,

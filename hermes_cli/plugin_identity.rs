@@ -36,6 +36,7 @@ fn suffix(s: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
+#[allow(clippy::nonminimal_bool)]
 pub fn plugin_working_copies(dir: &Path, names: &[&str], home: &Path) -> Identity {
     let mut out = Identity::new();
     for &name in names {

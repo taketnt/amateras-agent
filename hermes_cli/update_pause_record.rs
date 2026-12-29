@@ -130,8 +130,7 @@ impl<H: TreeHost> Journal<'_, H> {
     }
 
     fn store(&mut self, mut next: Value, adopt: bool) -> io::Result<()> {
-        if !next["pause_id"].as_str().is_some_and(|s| !s.is_empty()) || self.host.current().pid == 0
-        {
+        if next["pause_id"].as_str().is_none_or(|s| s.is_empty()) || self.host.current().pid == 0 {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         let _lock = self.lock()?;

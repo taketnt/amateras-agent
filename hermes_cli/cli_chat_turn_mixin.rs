@@ -69,6 +69,7 @@ pub struct ChatTurn {
 }
 
 impl ChatTurn {
+    #[allow(clippy::too_many_arguments, clippy::result_unit_err)]
     pub fn wait_or_defer<W: TurnWorker>(
         &self,
         cli: &mut Conversation,

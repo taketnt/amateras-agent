@@ -72,6 +72,7 @@ fn absolute(path: &str) -> bool {
 
 /// None means clear. The host must approve the exact body and supply its local
 /// OSC 7577 SHA-256 trailer. No terminal credential is acquired or transferred.
+#[allow(clippy::format_collect)]
 pub fn program_resume_sequence(
     pid: u32,
     now: u64,

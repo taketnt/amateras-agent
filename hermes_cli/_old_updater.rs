@@ -70,6 +70,7 @@ pub fn relaunch_stopped_serves(
 mod tests {
     use super::*;
     #[test]
+    #[allow(clippy::field_reassign_with_default)]
     fn no_duplicate_child_or_unacknowledged_cleanup() {
         let mut old = HistoricalUpdate::default();
         old.active = true;

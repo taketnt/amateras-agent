@@ -103,7 +103,7 @@ pub fn admit(entries: &mut Vec<Value>, entry: Value, config: &Value) -> Result<(
         if old["session_id"] == entry["session_id"] {
             if replace.is_some()
                 || pid(old) != pid(&entry)
-                || !live.as_str().is_some_and(|s| !s.is_empty())
+                || live.as_str().is_none_or(|s| s.is_empty())
                 || old["metadata"]["live_session_id"] != *live
             {
                 return Err(Refusal::Owned);

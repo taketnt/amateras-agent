@@ -143,9 +143,9 @@ impl GatewaySessionStore {
         budget: Duration,
         mut connect: impl FnMut(Option<Duration>) -> Result<GatewayClient<T>, OpenError>,
     ) -> Result<String, OpenError> {
-        if !params["request_id"]
+        if params["request_id"]
             .as_str()
-            .is_some_and(|id| !id.trim().is_empty())
+            .is_none_or(|id| id.trim().is_empty())
         {
             return Err(Failure::NotSent.into());
         }

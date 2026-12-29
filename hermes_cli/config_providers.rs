@@ -121,10 +121,10 @@ fn endpoint_allowed(url: &str) -> bool {
         (h, suffix)
     };
     if !suffix.is_empty()
-        && !suffix
+        && suffix
             .strip_prefix(':')
             .and_then(|p| p.parse::<u16>().ok())
-            .is_some_and(|p| p > 0)
+            .is_none_or(|p| p == 0)
     {
         return false;
     }

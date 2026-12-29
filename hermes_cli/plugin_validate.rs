@@ -76,10 +76,7 @@ pub fn check_manifest(manifest: &Value) -> ValidationReport {
     let mut r = ValidationReport::default();
     let mut missing = vec![];
     for field in ["name", "version", "description"] {
-        if !manifest[field]
-            .as_str()
-            .is_some_and(|s| !s.trim().is_empty())
-        {
+        if manifest[field].as_str().is_none_or(|s| s.trim().is_empty()) {
             missing.push(field);
         }
     }

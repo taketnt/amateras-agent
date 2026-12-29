@@ -210,9 +210,9 @@ impl UpdateAttempt {
         record: &mut impl PauseRecord,
     ) -> Result<(), String> {
         if token.pause_id.is_empty()
-            || !record
+            || record
                 .tree_state()
-                .is_some_and(|s| s.pre_sha == step.pre.head)
+                .is_none_or(|s| s.pre_sha != step.pre.head)
         {
             return Err("unverified pause baseline".into());
         }

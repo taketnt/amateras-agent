@@ -152,9 +152,8 @@ pub fn created_by(dir: &Path, run_id: &str, entry: &Value) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        return dir
-            .metadata()
-            .is_ok_and(|s| entry["identity"] == json!([s.dev(), s.ino()]));
+        dir.metadata()
+            .is_ok_and(|s| entry["identity"] == json!([s.dev(), s.ino()]))
     }
     #[cfg(not(unix))]
     {

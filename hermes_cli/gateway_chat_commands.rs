@@ -65,6 +65,7 @@ fn mutate<T: Transport>(
 
 /// Retry and skill suggestions return a draft. Only a separate approved submit
 /// can start another turn. Detach never interrupts the owner.
+#[allow(clippy::nonminimal_bool)]
 pub fn run_command<T: Transport>(
     view: &mut GatewayChatView,
     c: &mut GatewayClient<T>,

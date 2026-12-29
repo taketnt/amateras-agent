@@ -3,6 +3,7 @@ use super::providers::get_provider;
 use serde_json::Value;
 use std::net::IpAddr;
 
+#[allow(clippy::nonminimal_bool)]
 pub fn validate_endpoint(provider: &str, url: &str) -> Result<(), &'static str> {
     if url.contains(['@', '?', '#', '\\', '%', '$'])
         || url.chars().any(|c| c.is_whitespace() || c.is_control())

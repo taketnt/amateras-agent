@@ -21,7 +21,7 @@ impl LocalChanges {
 fn local_path(path: &str) -> bool {
     let name = path.strip_suffix('/').unwrap_or(path);
     !name.contains(['\0', '\\'])
-        && !name.as_bytes().get(1).is_some_and(|c| *c == b':')
+        && name.as_bytes().get(1).is_none_or(|c| *c != b':')
         && name
             .split('/')
             .all(|s| !matches!(s, "" | "." | "..") && !s.eq_ignore_ascii_case(".git"))

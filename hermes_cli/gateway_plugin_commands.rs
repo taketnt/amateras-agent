@@ -149,6 +149,7 @@ impl Catalog {
         self.names.contains_key(exact) && self.busy.contains(exact)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn run(
         &mut self,
         c: &mut impl Authorized,

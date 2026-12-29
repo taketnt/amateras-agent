@@ -33,7 +33,7 @@ pub fn validate_completion(
     }
     if !is_update_receipt(row)
         || row["update_id"] != id
-        || !row["finished_at"].as_str().is_some_and(|ts| !ts.is_empty())
+        || row["finished_at"].as_str().is_none_or(|ts| ts.is_empty())
         || !matches!(
             row["outcome"].as_str(),
             Some("success" | "partial" | "failed" | "interrupted" | "refused")

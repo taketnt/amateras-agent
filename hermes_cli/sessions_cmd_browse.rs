@@ -148,6 +148,7 @@ impl Browser {
             .map(str::to_owned)
     }
 
+    #[allow(clippy::type_complexity)]
     pub fn handle_key(
         &mut self,
         key: Key,

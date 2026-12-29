@@ -72,6 +72,11 @@ fn run_original(args: &[String]) -> Result<(), String> {
                 }
             }
         }
+        [cmd, ..] if cmd == "model" => {
+            let home = amateras_agent::amateras_constants::get_amateras_home()?;
+            let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+            amateras_agent::hermes_cli::model_setup_flows::model_command(&home, &words)?;
+        }
         [cmd, rest @ ..] if cmd == "slack" => {
             amateras_agent::hermes_cli::subcommands::slack::run(rest)?
         }
@@ -156,6 +161,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             );
             println!("amateras status ID");
             println!("amateras gateway PORT");
+            println!("amateras model");
             println!("amateras slack manifest [--write [PATH]]");
             println!("amateras resume ID");
             println!("amateras stop ID");

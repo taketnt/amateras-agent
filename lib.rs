@@ -20,6 +20,10 @@ pub mod persistence {
         pub mod routing;
     }
     pub mod sqlite {
+        pub mod authority {
+            pub mod coordination;
+        }
+        pub mod _schema_ddl;
         pub mod workers {
             pub mod _compression;
             pub mod _receipt;
@@ -38,6 +42,8 @@ pub mod persistence {
         }
         pub mod conversation {
             pub mod _store {
+                pub mod compression;
+                pub mod messages;
                 pub mod retirement;
                 pub mod terminal;
             }
@@ -103,6 +109,108 @@ pub mod agent {
         pub mod sync_diagnostics;
         pub mod workspace;
         pub use __init__::Services;
+    pub mod agent_init_compression_notice;
+    pub mod compaction_display;
+    pub mod compaction_events;
+    pub mod compression_automation;
+    pub mod compression_lock_attestation;
+    pub mod compression_marker;
+    pub mod context_breakdown;
+    pub mod context_compressor;
+    pub mod context_compressor_handoff_drive;
+    pub mod context_compressor_prune;
+    pub mod context_compressor_summary;
+    pub mod context_compressor_tail;
+    pub mod context_compressor_window;
+    pub mod context_default_record;
+    pub mod context_pin;
+    pub mod conversation_compression;
+    pub mod conversation_compression_archive;
+    pub mod conversation_compression_checkpoint;
+    pub mod conversation_compression_feasibility;
+    pub mod conversation_compression_image_shrink;
+    pub mod conversation_compression_manual;
+    pub mod conversation_compression_reply_anchor;
+    pub mod conversation_compression_scaffolding;
+    pub mod conversation_compression_store;
+    pub mod conversation_compression_watermark;
+    pub mod image_token_cost;
+    pub mod manual_compression_feedback;
+    pub mod native_compaction;
+    pub mod output_budget_timeout;
+    pub mod prepared_compaction;
+    pub mod relay_compaction;
+    pub mod replay_cleanup;
+    pub mod session_activity;
+    pub mod turn_context_compaction;
+    pub mod turn_preflight;
+    pub mod turn_preflight_gate;
+    pub mod turn_proactive_prune;
+    pub mod usage_anchor;
+    pub mod compaction {
+        pub mod agent_init_compression_notice;
+        pub mod compaction_display;
+        pub mod compaction_events;
+        pub mod compression_automation;
+        pub mod context_breakdown;
+        pub mod context_compressor_handoff_drive;
+        pub mod conversation_compression_image_shrink;
+        pub mod conversation_compression_timeout;
+        pub mod manual_compression_feedback;
+        pub mod media;
+        pub mod native_compaction;
+        pub mod relay_compaction;
+        pub mod replay_cleanup;
+        pub mod stubs;
+        pub mod turn_context_compaction;
+        pub mod turn_preflight;
+        pub mod ui {
+            pub mod display;
+        }
+        pub mod attempt;
+        pub mod conversation_compression_reply_anchor;
+        pub mod prepared_compaction;
+        pub mod summary_input;
+        pub mod transcript_anchors;
+        pub mod turn {
+            pub mod preflight_flow;
+            pub mod runtime_bridge;
+        }
+        pub mod _engine_bindings;
+        pub mod _feasibility;
+        pub mod _in_place;
+        pub mod _scaffolding;
+        pub mod anchors;
+        pub mod assembly;
+        pub mod compression_lock_attestation;
+        pub mod context_accounting;
+        pub mod context_pin;
+        pub mod conversation_compression_archive;
+        pub mod conversation_compression_checkpoint;
+        pub mod conversation_compression_codex;
+        pub mod conversation_compression_deadline;
+        pub mod conversation_compression_feasibility;
+        pub mod conversation_compression_fence;
+        pub mod conversation_compression_lease;
+        pub mod conversation_compression_manual;
+        pub mod conversation_compression_recovery;
+        pub mod conversation_compression_scaffolding;
+        pub mod conversation_compression_store;
+        pub mod conversation_compression_watermark;
+        pub mod cut_plan;
+        pub mod guard;
+        pub mod image_token_cost;
+        pub mod policy;
+        pub mod row_kinds;
+        pub mod session;
+        pub mod session_host;
+        pub mod skills;
+        pub mod summary;
+        pub mod usage_anchor;
+    }
+    pub mod context_engine {
+        pub mod contract;
+        pub mod host;
     }
     pub mod checkpoints {
         pub mod candidates;
@@ -122,6 +230,7 @@ pub mod agent {
     pub mod conversation_loop;
     pub mod deadline;
     pub mod empty_response_guard;
+    pub mod message_metadata;
     pub mod session_persistence;
 }
 pub mod utils {
@@ -339,6 +448,7 @@ pub mod plugins {
     }
 }
 pub mod hermes_cli {
+    pub mod partial_compress;
     pub mod subcommands {
         pub mod slack;
     }

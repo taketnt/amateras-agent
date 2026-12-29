@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      # README で動作確認済みとしている版
+      RUSTUP_TOOLCHAIN: "1.85.0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal -c clippy -c rustfmt
+      - name: Install SQLite
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint (extended)
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Lint (original)
+        run: cargo clippy --locked --all-targets --no-default-features -- -D warnings
+      - name: Test (extended)
+        run: cargo test --locked --features extended
+      - name: Test (original)
+        run: cargo test --locked --no-default-features

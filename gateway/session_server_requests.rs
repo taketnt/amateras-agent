@@ -165,31 +165,51 @@ impl ServerRequests {
 
 /// The host supplies the authenticated fanout and enforces the session timeout.
 /// No mutex is held while calling the transport or waiting on the answer.
-pub trait RequestStream{
- fn recipients(&self)->Vec<u64>;
- fn write(&self,frame:&Value)->bool;
- fn cancel(&self,event:Value);
- fn interrupted(&self)->bool;
+pub trait RequestStream {
+    fn recipients(&self) -> Vec<u64>;
+    fn write(&self, frame: &Value) -> bool;
+    fn cancel(&self, event: Value);
+    fn interrupted(&self) -> bool;
 }
-pub fn ask_viewer_result(requests:&std::sync::Mutex<ServerRequests>,scope:&Scope,id:&str,batch:&Batch,stream:&impl RequestStream,timeout:Option<std::time::Duration>)->Option<Value>{
- use std::{time::{Duration,Instant},sync::mpsc::RecvTimeoutError};
- let recipients=stream.recipients();
- let (frame,rx)=requests.lock().ok()?.register(scope.clone(),id,batch,&recipients).ok()?;
- let sent=stream.write(&frame);
- let start=Instant::now();
- let timeout=timeout.filter(|d|!d.is_zero());
- loop{
- let interrupted=!sent||stream.interrupted();
- let remaining=timeout.map(|t|t.saturating_sub(start.elapsed()));
- if interrupted||remaining.is_some_and(|t|t.is_zero()){
- let cancel=requests.lock().ok()?.withdraw(scope,id,!interrupted);
- if let Some(event)=cancel{stream.cancel(event);return rx.try_recv().ok()}
- }
- let poll=Duration::from_millis(250);
- match rx.recv_timeout(remaining.map_or(poll,|t|t.min(poll))){
- Ok(answer)=>{stream.cancel(json!({"id":id,"method":"clarify","reason":"resolved"}));return Some(answer)}
- Err(RecvTimeoutError::Disconnected)=>return None,
- Err(RecvTimeoutError::Timeout)=>()
- }
- }
+pub fn ask_viewer_result(
+    requests: &std::sync::Mutex<ServerRequests>,
+    scope: &Scope,
+    id: &str,
+    batch: &Batch,
+    stream: &impl RequestStream,
+    timeout: Option<std::time::Duration>,
+) -> Option<Value> {
+    use std::{
+        sync::mpsc::RecvTimeoutError,
+        time::{Duration, Instant},
+    };
+    let recipients = stream.recipients();
+    let (frame, rx) = requests
+        .lock()
+        .ok()?
+        .register(scope.clone(), id, batch, &recipients)
+        .ok()?;
+    let sent = stream.write(&frame);
+    let start = Instant::now();
+    let timeout = timeout.filter(|d| !d.is_zero());
+    loop {
+        let interrupted = !sent || stream.interrupted();
+        let remaining = timeout.map(|t| t.saturating_sub(start.elapsed()));
+        if interrupted || remaining.is_some_and(|t| t.is_zero()) {
+            let cancel = requests.lock().ok()?.withdraw(scope, id, !interrupted);
+            if let Some(event) = cancel {
+                stream.cancel(event);
+                return rx.try_recv().ok();
+            }
+        }
+        let poll = Duration::from_millis(250);
+        match rx.recv_timeout(remaining.map_or(poll, |t| t.min(poll))) {
+            Ok(answer) => {
+                stream.cancel(json!({"id":id,"method":"clarify","reason":"resolved"}));
+                return Some(answer);
+            }
+            Err(RecvTimeoutError::Disconnected) => return None,
+            Err(RecvTimeoutError::Timeout) => (),
+        }
+    }
 }

@@ -1391,6 +1391,10 @@ fn run_report(
 
 | Rust | 上流 | 元バージョン | 対応 | 仕様と差異 |
 |---|---|---|---|---|
+| [hermes_cli/goals/kanban_loop](hermes_cli/goals/kanban_loop.rs) | [hermes_cli/goals/kanban_loop.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/goals/kanban_loop.py) | 1.0.6 | 一部対応 | カード状態・レビュー・予算に基づく明示的なワーカー継続 |
+| [hermes_cli/goals/manager](hermes_cli/goals/manager.rs) | [hermes_cli/goals/manager.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/goals/manager.py) | 1.0.6 | 一部対応 | 評価結果の反映、保留と再開、編集時の競合検査。評価器・ゲート実行はホスト側 |
+| [hermes_cli/goals/progress](hermes_cli/goals/progress.rs) | [hermes_cli/goals/progress.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/goals/progress.py) | 1.0.6 | 一部対応 | ゴール証跡の行番号と抽出・再評価。Unicodeの照合に一部差異あり |
+| [hermes_cli/goals/rotation](hermes_cli/goals/rotation.rs) | [hermes_cli/goals/rotation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/goals/rotation.py) | 1.0.6 | 一部対応 | 圧縮先の追跡と条件付き書き込み、同時編集の保護 |
 | [hermes_cli/commands](hermes_cli/commands.rs) | [hermes_cli/commands.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/commands.py) | 1.0.6 | 一部対応 | Gatewayで表示するコマンド定義。各コマンドの処理は別途必要 |
 | [hermes_cli/commands_platforms](hermes_cli/commands_platforms.rs) | [hermes_cli/commands_platforms.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/commands_platforms.py) | 1.0.6 | 一部対応 | Slackのコマンド名変換、件数制限とマニフェスト生成。他のプラットフォームは未対応 |
 | [hermes_cli/slack_cli](hermes_cli/slack_cli.rs) | [hermes_cli/slack_cli.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/slack_cli.py) | 1.0.6 | 一部対応 | Slackアプリの設定情報の生成と書き出し。インストールは含まない |

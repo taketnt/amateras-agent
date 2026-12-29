@@ -1262,6 +1262,12 @@ pub mod plugins {
     }
 }
 pub mod hermes_cli {
+pub mod goals {
+pub mod kanban_loop;
+pub mod manager;
+pub mod progress;
+pub mod rotation;
+}
     pub mod subcommands {
         pub mod slack;
     }

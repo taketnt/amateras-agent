@@ -293,7 +293,11 @@ pub fn reset_target(tx: &Transaction<'_>, parent: &str, entry: &Object) -> Bindi
     if count != 1 {
         return Err(refusal("not_found"));
     }
-    tx.execute("UPDATE sessions SET ended_at=?,end_reason='session_reset' WHERE id=?",params![now,parent]).map_err(sql)?;
+    tx.execute(
+        "UPDATE sessions SET ended_at=?,end_reason='session_reset' WHERE id=?",
+        params![now, parent],
+    )
+    .map_err(sql)?;
     tx.execute(
         "UPDATE sessions SET runtime_generation=runtime_generation+1 WHERE id=?",
         [owner],

@@ -1,77 +1,134 @@
 //! Process-local health samples and evidence for the previous gateway exit.
-use super::memory_status::{classify_pressure,PRESSURE_CRITICAL};
-use serde_json::{Value,json};
-use std::{fs,path::Path};
-fn fields(path:&Path,keys:&[(&str,&str)])->Value{
-let mut result=json!({});
-let raw=fs::read_to_string(path).unwrap_or_default();
-for line in raw.trim_start_matches('\u{feff}').lines(){
-let mut words=line.split_whitespace();
-let Some(k)=words.next() else{continue};
-if let Some((_,name))=keys.iter().find(|(key,_)|*key==k.trim_end_matches(':')){
-let Some(v)=words.next().and_then(|s|s.parse::<u64>().ok()) else{return json!({})};
-result[*name]=json!(v);
+use super::memory_status::{classify_pressure, PRESSURE_CRITICAL};
+use serde_json::{json, Value};
+use std::{fs, path::Path};
+fn fields(path: &Path, keys: &[(&str, &str)]) -> Value {
+    let mut result = json!({});
+    let raw = fs::read_to_string(path).unwrap_or_default();
+    for line in raw.trim_start_matches('\u{feff}').lines() {
+        let mut words = line.split_whitespace();
+        let Some(k) = words.next() else { continue };
+        if let Some((_, name)) = keys.iter().find(|(key, _)| *key == k.trim_end_matches(':')) {
+            let Some(v) = words.next().and_then(|s| s.parse::<u64>().ok()) else {
+                return json!({});
+            };
+            result[*name] = json!(v);
+        }
+    }
+    result
 }
+pub fn sample_memory() -> Value {
+    let mut sample = fields(Path::new("/proc/self/status"), &[("VmRSS", "rss_kib")]);
+    let mem = fields(
+        Path::new("/proc/meminfo"),
+        &[
+            ("MemTotal", "mem_total_kib"),
+            ("MemAvailable", "mem_available_kib"),
+            ("SwapTotal", "total"),
+            ("SwapFree", "free"),
+        ],
+    );
+    for k in ["mem_total_kib", "mem_available_kib"] {
+        if !mem[k].is_null() {
+            sample[k] = mem[k].clone();
+        }
+    }
+    if let (Some(total), Some(free)) = (mem["total"].as_u64(), mem["free"].as_u64()) {
+        sample["swap_used_kib"] = json!(total.saturating_sub(free));
+    }
+    sample
 }
-result
+pub fn sample_pressure_stall(root: &Path) -> Value {
+    let mut out = json!({});
+    'resource: for name in ["memory", "io"] {
+        let Ok(data) = fs::read_to_string(root.join(name)) else {
+            continue;
+        };
+        let mut sample = json!({});
+        for line in data.lines() {
+            let mut words = line.split_whitespace();
+            let Some(kind @ ("some" | "full")) = words.next() else {
+                continue;
+            };
+            for term in words {
+                if let Some((key @ ("avg10" | "avg60"), s)) = term.split_once('=') {
+                    let Ok(v) = s.parse::<f64>() else {
+                        continue 'resource;
+                    };
+                    sample[format!("{kind}_{key}")] = json!(v);
+                }
+            }
+        }
+        if sample.as_object().is_some_and(|m| !m.is_empty()) {
+            out[name] = sample;
+        }
+    }
+    out
 }
-pub fn sample_memory()->Value{
-let mut sample=fields(Path::new("/proc/self/status"),&[("VmRSS","rss_kib")]);
-let mem=fields(Path::new("/proc/meminfo"),&[("MemTotal","mem_total_kib"),("MemAvailable","mem_available_kib"),("SwapTotal","total"),("SwapFree","free")]);
-for k in ["mem_total_kib","mem_available_kib"]{if !mem[k].is_null(){sample[k]=mem[k].clone();}}
-if let (Some(total),Some(free))=(mem["total"].as_u64(),mem["free"].as_u64()){sample["swap_used_kib"]=json!(total.saturating_sub(free));}
-sample
+pub fn sample_oom_kills() -> Value {
+    let mut out = fields(Path::new("/proc/vmstat"), &[("oom_kill", "host_oom_kills")]);
+    if let Ok(id) = fs::read_to_string("/proc/sys/kernel/random/boot_id") {
+        if !id.trim().is_empty() {
+            out["boot_id"] = json!(id.trim());
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let Some(dir) = super::cgroup_cleanup::own_cgroup_path() {
+            let count = fields(&dir.join("memory.events"), &[("oom_kill", "count")]);
+            if let (Some(n), Ok(meta)) = (count["count"].as_u64(), dir.metadata()) {
+                out["cgroup_id"] = json!(meta.ino());
+                out["cgroup_oom_kills"] = json!(n);
+            }
+        }
+    }
+    out
 }
-pub fn sample_pressure_stall(root:&Path)->Value{
-let mut out=json!({});
-'resource:for name in ["memory","io"]{
-let Ok(data)=fs::read_to_string(root.join(name)) else{continue};
-let mut sample=json!({});
-for line in data.lines(){
-let mut words=line.split_whitespace();
-let Some(kind @ ("some"|"full"))=words.next() else{continue};
-for term in words{
-if let Some((key @ ("avg10"|"avg60"),s))=term.split_once('='){
-let Ok(v)=s.parse::<f64>() else{continue 'resource};
-sample[format!("{kind}_{key}")]=json!(v);
-}
-}
-}
-if sample.as_object().is_some_and(|m|!m.is_empty()){out[name]=sample;}
-}
-out
-}
-pub fn sample_oom_kills()->Value{
-let mut out=fields(Path::new("/proc/vmstat"),&[("oom_kill","host_oom_kills")]);
-if let Ok(id)=fs::read_to_string("/proc/sys/kernel/random/boot_id"){if !id.trim().is_empty(){out["boot_id"]=json!(id.trim());}}
-#[cfg(unix)]{
-use std::os::unix::fs::MetadataExt;
-if let Some(dir)=super::cgroup_cleanup::own_cgroup_path(){
-let count=fields(&dir.join("memory.events"),&[("oom_kill","count")]);
-if let (Some(n),Ok(meta))=(count["count"].as_u64(),dir.metadata()){
-out["cgroup_id"]=json!(meta.ino());out["cgroup_oom_kills"]=json!(n);
-}
-}
-}
-out
-}
-fn oom_scope(s:&Value,hb:&Value,current:&Value,now:f64)->Option<&'static str>{
-let t=crate::cron::jobs_time::parse_aware(hb["updated_at"].as_str()?)?;
-let prior=&hb["oom"];
-if hb["pid"].as_u64()?!=s["pid"].as_u64()?||t<s["start_time"].as_f64()?||!(0.0..=900.0).contains(&(now-t))||prior["boot_id"].as_str()?!=current["boot_id"].as_str()?{return None}
-let (key,scope)=if prior["cgroup_id"].is_u64()&&prior["cgroup_id"]==current["cgroup_id"]{("cgroup_oom_kills","cgroup")}else{("host_oom_kills","host")};
-(current[key].as_u64()?>prior[key].as_u64()?).then_some(scope)
+fn oom_scope(s: &Value, hb: &Value, current: &Value, now: f64) -> Option<&'static str> {
+    let t = crate::cron::jobs_time::parse_aware(hb["updated_at"].as_str()?)?;
+    let prior = &hb["oom"];
+    if hb["pid"].as_u64()? != s["pid"].as_u64()?
+        || t < s["start_time"].as_f64()?
+        || !(0.0..=900.0).contains(&(now - t))
+        || prior["boot_id"].as_str()? != current["boot_id"].as_str()?
+    {
+        return None;
+    }
+    let (key, scope) = if prior["cgroup_id"].is_u64() && prior["cgroup_id"] == current["cgroup_id"]
+    {
+        ("cgroup_oom_kills", "cgroup")
+    } else {
+        ("host_oom_kills", "host")
+    };
+    (current[key].as_u64()? > prior[key].as_u64()?).then_some(scope)
 }
 /// The caller must confirm absence of the prior owner via process identity or the runtime lock.
-pub fn unclean_exit_evidence(s:&Value,hb:&Value,owner_absent:bool,current:&Value,now:f64)->Option<Value>{
-if !owner_absent||s["phase"]!="running"{return None}
-let mut out=json!({"prior_pid":s["pid"],"prior_started_at":s["started_at"],"prior_start_time":s["start_time"]});
-if hb.as_object().is_some_and(|m|!m.is_empty()){out["last_heartbeat_at"]=hb["updated_at"].clone();}
-let mem=&hb["mem"];
-if mem.is_object(){
-out["last_heartbeat_mem"]=mem.clone();
-if classify_pressure(&mem["mem_available_kib"],&mem["mem_total_kib"])==PRESSURE_CRITICAL{out["suspected_oom"]=json!(true);}
-}
-if let Some(scope)=oom_scope(s,hb,current,now){out["oom_kill_seen"]=json!(true);out["oom_kill_scope"]=json!(scope);}
-Some(out)
+pub fn unclean_exit_evidence(
+    s: &Value,
+    hb: &Value,
+    owner_absent: bool,
+    current: &Value,
+    now: f64,
+) -> Option<Value> {
+    if !owner_absent || s["phase"] != "running" {
+        return None;
+    }
+    let mut out = json!({"prior_pid":s["pid"],"prior_started_at":s["started_at"],"prior_start_time":s["start_time"]});
+    if hb.as_object().is_some_and(|m| !m.is_empty()) {
+        out["last_heartbeat_at"] = hb["updated_at"].clone();
+    }
+    let mem = &hb["mem"];
+    if mem.is_object() {
+        out["last_heartbeat_mem"] = mem.clone();
+        if classify_pressure(&mem["mem_available_kib"], &mem["mem_total_kib"]) == PRESSURE_CRITICAL
+        {
+            out["suspected_oom"] = json!(true);
+        }
+    }
+    if let Some(scope) = oom_scope(s, hb, current, now) {
+        out["oom_kill_seen"] = json!(true);
+        out["oom_kill_scope"] = json!(scope);
+    }
+    Some(out)
 }

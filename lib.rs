@@ -271,6 +271,24 @@ pub mod agent {
     pub mod provider_registry;
     pub mod reply_quote;
     pub mod session_worktrees;
+pub mod async_utils;
+pub mod battery;
+pub mod daemon_pool;
+pub mod interpreter_shutdown;
+pub mod managed_worker;
+pub mod periodic_scheduler;
+pub mod process_transport;
+pub mod provider_projection;
+pub mod reactions;
+pub mod reasoning_timeouts;
+pub mod relay_cwd;
+pub mod reply_delivery;
+pub mod safe_worker_policy;
+pub mod sleep_clock;
+pub mod thinking_timeout_guidance;
+pub mod timeout_error_summary;
+pub mod transcription_provider;
+pub mod transcription_registry;
     pub mod tts_provider;
     pub mod tts_registry;
     pub mod checkpoints {

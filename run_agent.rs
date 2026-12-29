@@ -20,8 +20,21 @@ impl Agent {
     }
 }
 
-impl Agent{
- pub fn turn_with_compaction(&mut self,prompt:&str,provider:&mut impl Provider,budget:usize,compression:&mut crate::agent::conversation_compression::Compression<'_>)->Result<String,String>{
- crate::agent::conversation_loop::run_with_compaction(self,prompt,provider,budget,None,Some(compression))
- }
+impl Agent {
+    pub fn turn_with_compaction(
+        &mut self,
+        prompt: &str,
+        provider: &mut impl Provider,
+        budget: usize,
+        compression: &mut crate::agent::conversation_compression::Compression<'_>,
+    ) -> Result<String, String> {
+        crate::agent::conversation_loop::run_with_compaction(
+            self,
+            prompt,
+            provider,
+            budget,
+            None,
+            Some(compression),
+        )
+    }
 }

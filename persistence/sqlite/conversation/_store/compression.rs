@@ -346,7 +346,9 @@ impl RecoveryStore for CompressionStore<'_> {
 pub use super::messages::commit_in_place;
 
 pub(super) fn require_lease(
-    conn:&Connection, sid:&str, holder:&str,
+    conn: &Connection,
+    sid: &str,
+    holder: &str,
 ) -> std::result::Result<(), String> {
     let valid:bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM compression_locks WHERE session_id=?1 AND holder=?2 AND expires_at>?3)",
@@ -371,50 +373,103 @@ pub struct PublishOptions {
 }
 
 fn automatic_end(reason: Option<&str>) -> bool {
-    matches!(reason, Some("agent_close"|"ws_orphan_reap"|"superseded_by_resume"|
-        "startup_orphan_reap"|"tui_shutdown"|"ws_disconnect"|"idle_timeout"|"lru_evict"))
+    matches!(
+        reason,
+        Some(
+            "agent_close"
+                | "ws_orphan_reap"
+                | "superseded_by_resume"
+                | "startup_orphan_reap"
+                | "tui_shutdown"
+                | "ws_disconnect"
+                | "idle_timeout"
+                | "lru_evict"
+        )
+    )
 }
 
-fn carried_config(raw: Option<&str>, options: &PublishOptions) -> std::result::Result<Option<String>,String> {
+fn carried_config(
+    raw: Option<&str>,
+    options: &PublishOptions,
+) -> std::result::Result<Option<String>, String> {
     let mut output = serde_json::Map::new();
     if let Some(raw) = raw.filter(|s| !s.is_empty()) {
-        let previous:Value = serde_json::from_str(raw).map_err(|e|e.to_string())?;
-        for field in ["onboarding_run","prompt_refresh_epoch","_chat_adopted",
-            "cron_inbox","cron_inbox_continued","_worktrees"] {
-            if let Some(value) = previous.get(field) { output.insert(field.to_owned(),value.clone()); }
+        let previous: Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+        for field in [
+            "onboarding_run",
+            "prompt_refresh_epoch",
+            "_chat_adopted",
+            "cron_inbox",
+            "cron_inbox_continued",
+            "_worktrees",
+        ] {
+            if let Some(value) = previous.get(field) {
+                output.insert(field.to_owned(), value.clone());
+            }
         }
     }
     if let Some(config) = &options.model_config {
-        let fields = config.as_object().ok_or("Invalid child model configuration")?;
-        if ["_branched_from","_reset_from","_delegate_from"].iter().any(|key| !config[*key].is_null()) {
+        let fields = config
+            .as_object()
+            .ok_or("Invalid child model configuration")?;
+        if ["_branched_from", "_reset_from", "_delegate_from"]
+            .iter()
+            .any(|key| !config[*key].is_null())
+        {
             return Err("A fork cannot replace a compression continuation".into());
         }
         output.extend(fields.clone());
     }
-    Ok((!output.is_empty()).then(||Value::Object(output).to_string()))
+    Ok((!output.is_empty()).then(|| Value::Object(output).to_string()))
 }
 
-fn surface(value: &str) -> bool { !matches!(value,""|"unknown"|"local") }
+fn surface(value: &str) -> bool {
+    !matches!(value, "" | "unknown" | "local")
+}
 
 fn stamp_compression_ancestors(
-    conn:&Connection, child:&str, created:&str,
+    conn: &Connection,
+    child: &str,
+    created: &str,
 ) -> std::result::Result<(), String> {
     let mut current = child.to_owned();
     let mut seen = HashSet::new();
     for _ in 0..1000 {
-        let parent:Option<String> = conn.query_row(
-            "SELECT parent_session_id FROM sessions WHERE id=?1",[&current],|r|r.get(0)).map_err(db_error)?;
+        let parent: Option<String> = conn
+            .query_row(
+                "SELECT parent_session_id FROM sessions WHERE id=?1",
+                [&current],
+                |r| r.get(0),
+            )
+            .map_err(db_error)?;
         let Some(parent) = parent else { break };
-        if !seen.insert(parent.clone()) { break; }
-        let chosen:Option<String> = conn.query_row(CHILD,[&parent],|r|r.get(0)).optional().map_err(db_error)?;
-        if chosen.as_deref() != Some(current.as_str()) { break; }
-        let existing:Option<String> = conn.query_row(
-            "SELECT created_source FROM sessions WHERE id=?1",[&parent],|r|r.get(0)).map_err(db_error)?;
-        if let Some(label) = existing.as_deref().filter(|s|surface(s)) {
-            if label != created { break; }
+        if !seen.insert(parent.clone()) {
+            break;
+        }
+        let chosen: Option<String> = conn
+            .query_row(CHILD, [&parent], |r| r.get(0))
+            .optional()
+            .map_err(db_error)?;
+        if chosen.as_deref() != Some(current.as_str()) {
+            break;
+        }
+        let existing: Option<String> = conn
+            .query_row(
+                "SELECT created_source FROM sessions WHERE id=?1",
+                [&parent],
+                |r| r.get(0),
+            )
+            .map_err(db_error)?;
+        if let Some(label) = existing.as_deref().filter(|s| surface(s)) {
+            if label != created {
+                break;
+            }
         } else {
-            conn.execute("UPDATE sessions SET created_source=?1 WHERE id=?2",
-                params![created,parent]).map_err(db_error)?;
+            conn.execute(
+                "UPDATE sessions SET created_source=?1 WHERE id=?2",
+                params![created, parent],
+            )
+            .map_err(db_error)?;
         }
         current = parent;
     }
@@ -426,49 +481,92 @@ impl CompressionStore<'_> {
     /// above the captured watermark remain on the parent and are copied to
     /// the child after the handoff unless explicitly excluded by row or UID.
     pub fn publish_compression_child(
-        &self, parent:&str, child:&str, holder:&str, messages:&[Value], options:&PublishOptions,
-    ) -> std::result::Result<usize,String> {
+        &self,
+        parent: &str,
+        child: &str,
+        holder: &str,
+        messages: &[Value],
+        options: &PublishOptions,
+    ) -> std::result::Result<usize, String> {
         if parent.is_empty() || child.trim().is_empty() || child == parent || holder.is_empty() {
             return Err("Invalid compression publication identity".into());
         }
         super::messages::validate(messages)?;
-        let tx = rusqlite::Transaction::new_unchecked(self.db,TransactionBehavior::Immediate)
+        let tx = rusqlite::Transaction::new_unchecked(self.db, TransactionBehavior::Immediate)
             .map_err(db_error)?;
         if let Some(ttl) = options.refresh_ttl_seconds {
-            if !ttl.is_finite() || ttl <= 0. { return Err("Invalid lease refresh interval".into()); }
-            let count = tx.execute(
-                "UPDATE compression_locks SET expires_at=?1 WHERE session_id=?2 AND holder=?3",
-                params![clock()?+ttl,parent,holder]).map_err(db_error)?;
-            if count != 1 { return Err("Compression lease lost during refresh".into()); }
+            if !ttl.is_finite() || ttl <= 0. {
+                return Err("Invalid lease refresh interval".into());
+            }
+            let count = tx
+                .execute(
+                    "UPDATE compression_locks SET expires_at=?1 WHERE session_id=?2 AND holder=?3",
+                    params![clock()? + ttl, parent, holder],
+                )
+                .map_err(db_error)?;
+            if count != 1 {
+                return Err("Compression lease lost during refresh".into());
+            }
         }
-        require_lease(&tx,parent,holder)?;
-        let (revision,count,ended,reason,raw,source,created) = tx.query_row(
-            "SELECT revision,row_count,ended_at,end_reason,model_config,source,created_source
-             FROM sessions WHERE id=?1",[parent],|r|Ok((
-                r.get::<_,i64>(0)?, r.get::<_,usize>(1)?, r.get::<_,Option<f64>>(2)?,
-                r.get::<_,Option<String>>(3)?, r.get::<_,Option<String>>(4)?,
-                r.get::<_,String>(5)?, r.get::<_,Option<String>>(6)?,
-            ))).optional().map_err(db_error)?.ok_or("Compression parent not found")?;
-        if revision == i64::MAX || options.expected_revision.is_some_and(|expected|revision!=expected) {
+        require_lease(&tx, parent, holder)?;
+        let (revision, count, ended, reason, raw, source, created) = tx
+            .query_row(
+                "SELECT revision,row_count,ended_at,end_reason,model_config,source,created_source
+             FROM sessions WHERE id=?1",
+                [parent],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, usize>(1)?,
+                        r.get::<_, Option<f64>>(2)?,
+                        r.get::<_, Option<String>>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, String>(5)?,
+                        r.get::<_, Option<String>>(6)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(db_error)?
+            .ok_or("Compression parent not found")?;
+        if revision == i64::MAX
+            || options
+                .expected_revision
+                .is_some_and(|expected| revision != expected)
+        {
             return Err("Compression parent changed concurrently".into());
         }
         if ended.is_some() && !automatic_end(reason.as_deref()) {
             return Err("Compression parent already ended".into());
         }
-        let source = options.source.as_deref().filter(|s|!s.is_empty()).unwrap_or(&source);
-        if source=="tool" { return Err("A tool session cannot be a compression continuation".into()); }
-        let creator = created.as_deref().filter(|s|surface(s)).or_else(||surface(source).then_some(source));
-        let config = carried_config(raw.as_deref(),options)?;
-        let original = super::messages::active_rows(&tx,parent,count)?;
+        let source = options
+            .source
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(&source);
+        if source == "tool" {
+            return Err("A tool session cannot be a compression continuation".into());
+        }
+        let creator = created
+            .as_deref()
+            .filter(|s| surface(s))
+            .or_else(|| surface(source).then_some(source));
+        let config = carried_config(raw.as_deref(), options)?;
+        let original = super::messages::active_rows(&tx, parent, count)?;
         let mut handoff = messages.to_vec();
         let mut consumed = HashSet::new();
         for row in &mut handoff {
-            let uid = row["message_uid"].as_str().filter(|s|!s.is_empty());
-            if let Some((id,donor)) = original.iter().find(|(id,m)| {
-                if consumed.contains(id) { return false; }
-                if let Some(uid) = uid { return m["message_uid"]==uid; }
-                ["role","content","tool_call_id","tool_calls","tool_name"].iter()
-                    .all(|field|m[*field]==row[*field])
+            let uid = row["message_uid"].as_str().filter(|s| !s.is_empty());
+            if let Some((id, donor)) = original.iter().find(|(id, m)| {
+                if consumed.contains(id) {
+                    return false;
+                }
+                if let Some(uid) = uid {
+                    return m["message_uid"] == uid;
+                }
+                ["role", "content", "tool_call_id", "tool_calls", "tool_name"]
+                    .iter()
+                    .all(|field| m[*field] == row[*field])
             }) {
                 consumed.insert(*id);
                 if row["timestamp"].is_null() && donor["timestamp"].is_number() {
@@ -476,14 +574,25 @@ impl CompressionStore<'_> {
                 }
             }
             if let Some(map) = row.as_object_mut() {
-                for key in ["_row_id","_db_row_snapshot","_db_persisted","_canonical_row"] { map.remove(key); }
+                for key in [
+                    "_row_id",
+                    "_db_row_snapshot",
+                    "_db_persisted",
+                    "_canonical_row",
+                ] {
+                    map.remove(key);
+                }
             }
         }
         if let Some(mark) = options.watermark {
-            for (id,row) in original {
-                if id <= mark || options.watermark_ceiling.is_some_and(|max|id>max) ||
-                    options.excluded_tail_ids.contains(&id) ||
-                    row["message_uid"].as_str().is_some_and(|uid| !uid.is_empty() && options.excluded_tail_uids.contains(uid)) {
+            for (id, row) in original {
+                if id <= mark
+                    || options.watermark_ceiling.is_some_and(|max| id > max)
+                    || options.excluded_tail_ids.contains(&id)
+                    || row["message_uid"].as_str().is_some_and(|uid| {
+                        !uid.is_empty() && options.excluded_tail_uids.contains(uid)
+                    })
+                {
                     continue;
                 }
                 handoff.push(row);
@@ -497,25 +606,40 @@ impl CompressionStore<'_> {
               pinned,?4,?5,?6,id,?7,?3,?3 FROM sessions WHERE id=?8 AND revision=?9",
             params![child,handoff.len(),now,source,creator,config,options.system_prompt,parent,revision])
             .map_err(db_error)?;
-        if inserted != 1 { return Err("Compression child not inserted".into()); }
-        super::super::messages::append_batch(&tx,child,0,&handoff)?;
-        let closed = tx.execute(
-            "UPDATE sessions SET revision=revision+1,ended_at=?1,end_reason='compression',
+        if inserted != 1 {
+            return Err("Compression child not inserted".into());
+        }
+        super::super::messages::append_batch(&tx, child, 0, &handoff)?;
+        let closed = tx
+            .execute(
+                "UPDATE sessions SET revision=revision+1,ended_at=?1,end_reason='compression',
               archived=CASE WHEN archived=2 THEN 0 ELSE archived END,updated_at=CAST(?1 AS INTEGER)
              WHERE id=?2 AND revision=?3 AND ended_at IS ?4 AND end_reason IS ?5",
-            params![clock()?,parent,revision,ended,reason]).map_err(db_error)?;
-        if closed != 1 { return Err("Compression parent changed during publication".into()); }
+                params![clock()?, parent, revision, ended, reason],
+            )
+            .map_err(db_error)?;
+        if closed != 1 {
+            return Err("Compression parent changed during publication".into());
+        }
         {
-            let mut q = tx.prepare(&CHILD.replace("LIMIT 1","LIMIT 2")).map_err(db_error)?;
+            let mut q = tx
+                .prepare(&CHILD.replace("LIMIT 1", "LIMIT 2"))
+                .map_err(db_error)?;
             let mut children = q.query([parent]).map_err(db_error)?;
-            let preferred = children.next().map_err(db_error)?.map(|r|r.get::<_,String>(0))
-                .transpose().map_err(db_error)?;
+            let preferred = children
+                .next()
+                .map_err(db_error)?
+                .map(|r| r.get::<_, String>(0))
+                .transpose()
+                .map_err(db_error)?;
             if preferred.as_deref() != Some(child) || children.next().map_err(db_error)?.is_some() {
                 return Err("Conflicting compression continuation".into());
             }
         }
-        if let Some(label) = creator { stamp_compression_ancestors(&tx,child,label)?; }
-        require_lease(&tx,parent,holder)?;
+        if let Some(label) = creator {
+            stamp_compression_ancestors(&tx, child, label)?;
+        }
+        require_lease(&tx, parent, holder)?;
         tx.commit().map_err(db_error)?;
         Ok(handoff.len())
     }

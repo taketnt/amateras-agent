@@ -199,78 +199,132 @@ mod tests {
 }
 
 use super::compaction::{
- assembly::{last_template_visible_role,template_visible_role},
- attempt::{append_text_to_content,compress_window},
- cut_plan::is_real_user_turn,
- policy::CompactionPolicy,
- row_kinds::HANDOFF_PREFIXES,
- session::{rough_tokens,EngineAdapter,EngineResult},
- skills::{collect_ghosted_skill_names,reinject_pruned_skill_markers},
- summary::{generate_summary,build_static_fallback_summary,SummaryBackend,SummaryOptions,SummaryState},
- transcript_anchors::ensure_compressed_has_user_turn,
+    assembly::{last_template_visible_role, template_visible_role},
+    attempt::{append_text_to_content, compress_window},
+    cut_plan::is_real_user_turn,
+    policy::CompactionPolicy,
+    row_kinds::HANDOFF_PREFIXES,
+    session::{rough_tokens, EngineAdapter, EngineResult},
+    skills::{collect_ghosted_skill_names, reinject_pruned_skill_markers},
+    summary::{
+        build_static_fallback_summary, generate_summary, SummaryBackend, SummaryOptions,
+        SummaryState,
+    },
+    transcript_anchors::ensure_compressed_has_user_turn,
 };
-use super::message_metadata::{data_use_requirement,stamp_data_use};
-use serde_json::{json,Value};
+use super::message_metadata::{data_use_requirement, stamp_data_use};
+use serde_json::{json, Value};
 
 /// A backend is provided by the host. Nothing is discovered from the environment.
-pub struct SummaryEngine<'a>{
- pub policy:CompactionPolicy,
- pub backend:&'a mut dyn SummaryBackend,
- pub options:SummaryOptions,
- pub pin_task_turn:bool,
- pub allowed_data_use:std::collections::BTreeSet<String>,
+pub struct SummaryEngine<'a> {
+    pub policy: CompactionPolicy,
+    pub backend: &'a mut dyn SummaryBackend,
+    pub options: SummaryOptions,
+    pub pin_task_turn: bool,
+    pub allowed_data_use: std::collections::BTreeSet<String>,
 }
-impl<'a> SummaryEngine<'a>{
- pub fn new(policy:CompactionPolicy,backend:&'a mut dyn SummaryBackend)->Self{
-    Self{policy,backend,options:SummaryOptions::default(),pin_task_turn:false,allowed_data_use:Default::default()}
- }
+impl<'a> SummaryEngine<'a> {
+    pub fn new(policy: CompactionPolicy, backend: &'a mut dyn SummaryBackend) -> Self {
+        Self {
+            policy,
+            backend,
+            options: SummaryOptions::default(),
+            pin_task_turn: false,
+            allowed_data_use: Default::default(),
+        }
+    }
 }
 
-impl EngineAdapter for SummaryEngine<'_>{
- fn count_tokens(&self,rows:&[Value])->usize{rough_tokens(rows,self.policy.image_cost)}
- fn compact(&mut self,rows:Vec<Value>,_tokens:usize,focus:Option<&str>,_force:bool,_bypass:bool)->Result<EngineResult,String>{
-    let cut=compress_window(&rows,self.policy,self.pin_task_turn);
-    if cut.is_empty(){return Ok(EngineResult{messages:rows,..Default::default()});}
-    let middle=&rows[cut.middle_range()];
-    let mut required=data_use_requirement(middle);
-    if !required.is_subset(&self.allowed_data_use){return Err("summary backend lacks required data-use permissions".into());}
-    let mut state=SummaryState::default();
-    self.options.focus_topic=focus.map(str::to_owned);
-    self.options.max_tokens=self.policy.summary_budget(self.count_tokens(middle));
-    self.options.bypass_cooldown=_bypass;
-    let (text,fallback_used)=match generate_summary(middle,&self.options,&mut state,self.backend)?{
-       Some(s) if !s.trim().is_empty()=>(s,false),
-       _ if !self.policy.abort_on_failure=>(build_static_fallback_summary(middle,&self.options,&state,self.backend),true),
-       _=>return Err("summary unavailable".into()),
-    };
-    let names=collect_ghosted_skill_names(middle);
-    let text=reinject_pruned_skill_markers(&text,&names,|s|self.backend.redact(s));
-    let summary=format!("{}\n\n{text}\n\n--- END OF CONTEXT SUMMARY — respond to the message below, not the summary above ---",HANDOFF_PREFIXES[0]);
-    let mut out=rows[..cut.head_end].to_vec();
-    let mut tail=rows[cut.tail_start..].to_vec();
-    let last=last_template_visible_role(&out);
-    let first=tail.iter().position(|m|template_visible_role(m).is_some());
-    let role=if last==Some("user"){"assistant"}else{"user"};
-    let has_user=middle.iter().any(is_real_user_turn);
-    if let Some(i)=first.filter(|i|template_visible_role(&tail[*i])==Some(role)){
-        let target=&mut tail[i];
-        required.extend(data_use_requirement([&*target]));
-        let prefixed=append_text_to_content(&target["content"],&format!("{summary}\n\n"),true);
-        target["content"]=prefixed;
-        if let Some(map)=target.as_object_mut(){
-            for key in ["api_content","reasoning","reasoning_content","reasoning_details","codex_reasoning_items","_db_persisted"]{map.remove(key);}
-        }
-        target["_compressed_summary"]=json!(true);
-        target["_compressed_summary_has_user_turn"]=json!(has_user);
-        stamp_data_use(target,&required.into_iter().collect::<Vec<_>>());
-    }else{
-        let mut msg=json!({"role":role,"content":summary,"_compressed_summary":true,"_compressed_summary_has_user_turn":has_user});
-        if let Some(ts)=middle.iter().filter_map(|m|m["timestamp"].as_f64()).filter(|ts|*ts>0.).max_by(f64::total_cmp){msg["timestamp"]=json!(ts);}
-        stamp_data_use(&mut msg,&required.into_iter().collect::<Vec<_>>());
-        out.push(msg);
+impl EngineAdapter for SummaryEngine<'_> {
+    fn count_tokens(&self, rows: &[Value]) -> usize {
+        rough_tokens(rows, self.policy.image_cost)
     }
-    out.extend(tail);
-    ensure_compressed_has_user_turn(&rows,&mut out);
-    Ok(EngineResult{messages:out,fallback_used,..Default::default()})
- }
+    fn compact(
+        &mut self,
+        rows: Vec<Value>,
+        _tokens: usize,
+        focus: Option<&str>,
+        _force: bool,
+        _bypass: bool,
+    ) -> Result<EngineResult, String> {
+        let cut = compress_window(&rows, self.policy, self.pin_task_turn);
+        if cut.is_empty() {
+            return Ok(EngineResult {
+                messages: rows,
+                ..Default::default()
+            });
+        }
+        let middle = &rows[cut.middle_range()];
+        let mut required = data_use_requirement(middle);
+        if !required.is_subset(&self.allowed_data_use) {
+            return Err("summary backend lacks required data-use permissions".into());
+        }
+        let mut state = SummaryState::default();
+        self.options.focus_topic = focus.map(str::to_owned);
+        self.options.max_tokens = self.policy.summary_budget(self.count_tokens(middle));
+        self.options.bypass_cooldown = _bypass;
+        let (text, fallback_used) =
+            match generate_summary(middle, &self.options, &mut state, self.backend)? {
+                Some(s) if !s.trim().is_empty() => (s, false),
+                _ if !self.policy.abort_on_failure => (
+                    build_static_fallback_summary(middle, &self.options, &state, self.backend),
+                    true,
+                ),
+                _ => return Err("summary unavailable".into()),
+            };
+        let names = collect_ghosted_skill_names(middle);
+        let text = reinject_pruned_skill_markers(&text, &names, |s| self.backend.redact(s));
+        let summary=format!("{}\n\n{text}\n\n--- END OF CONTEXT SUMMARY — respond to the message below, not the summary above ---",HANDOFF_PREFIXES[0]);
+        let mut out = rows[..cut.head_end].to_vec();
+        let mut tail = rows[cut.tail_start..].to_vec();
+        let last = last_template_visible_role(&out);
+        let first = tail.iter().position(|m| template_visible_role(m).is_some());
+        let role = if last == Some("user") {
+            "assistant"
+        } else {
+            "user"
+        };
+        let has_user = middle.iter().any(is_real_user_turn);
+        if let Some(i) = first.filter(|i| template_visible_role(&tail[*i]) == Some(role)) {
+            let target = &mut tail[i];
+            required.extend(data_use_requirement([&*target]));
+            let prefixed =
+                append_text_to_content(&target["content"], &format!("{summary}\n\n"), true);
+            target["content"] = prefixed;
+            if let Some(map) = target.as_object_mut() {
+                for key in [
+                    "api_content",
+                    "reasoning",
+                    "reasoning_content",
+                    "reasoning_details",
+                    "codex_reasoning_items",
+                    "_db_persisted",
+                ] {
+                    map.remove(key);
+                }
+            }
+            target["_compressed_summary"] = json!(true);
+            target["_compressed_summary_has_user_turn"] = json!(has_user);
+            stamp_data_use(target, &required.into_iter().collect::<Vec<_>>());
+        } else {
+            let mut msg = json!({"role":role,"content":summary,"_compressed_summary":true,"_compressed_summary_has_user_turn":has_user});
+            if let Some(ts) = middle
+                .iter()
+                .filter_map(|m| m["timestamp"].as_f64())
+                .filter(|ts| *ts > 0.)
+                .max_by(f64::total_cmp)
+            {
+                msg["timestamp"] = json!(ts);
+            }
+            stamp_data_use(&mut msg, &required.into_iter().collect::<Vec<_>>());
+            out.push(msg);
+        }
+        out.extend(tail);
+        ensure_compressed_has_user_turn(&rows, &mut out);
+        Ok(EngineResult {
+            messages: out,
+            fallback_used,
+            ..Default::default()
+        })
+    }
 }

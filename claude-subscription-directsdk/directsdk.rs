@@ -1,8 +1,10 @@
-// Text and inline image transport, based on hermes-official-plugins v0.5.12.
+// Text, completed tool history and inline image transport, based on hermes-official-plugins v0.5.12.
 // Authentication and the network connection stay inside the installed CLI.
 use crate::Provider;
 use serde_json::{json, Value};
+use sha2::{Digest,Sha256};
 use std::{
+    collections::{BTreeMap,BTreeSet},
     io::{BufRead, BufReader, Read, Write},
     process::{Command, Stdio},
     sync::mpsc,
@@ -121,7 +123,68 @@ fn content_blocks(content: &Value) -> Result<Vec<Value>, String> {
         .collect()
 }
 
+// Only wire IDs change. Reserve native IDs before assigning deterministic replacements.
+fn wire_ids(history:&[Value])->Result<BTreeMap<String,String>,String>{
+let mut pending=BTreeSet::new();
+let mut all=BTreeSet::new();
+for row in history{
+if !row["function_call"].is_null(){return Err("legacy function_call is unsupported".into())}
+let calls=match row.get("tool_calls"){
+None|Some(Value::Null)=>&[][..],
+Some(Value::Array(a))=>a.as_slice(),
+_=>return Err("invalid tool_calls".into())};
+if row["role"]=="tool"{
+let id=row["tool_call_id"].as_str().ok_or("missing result ID")?;
+if !pending.remove(id){return Err("orphan or duplicated tool result".into())}
+}else if !pending.is_empty(){return Err("incomplete tool call group".into())}
+if !calls.is_empty()&&row["role"]!="assistant"{return Err("unexpected tool calls".into())}
+for call in calls{
+let id=call["id"].as_str().filter(|id|!id.is_empty()).ok_or("missing tool call ID")?;
+if !all.insert(id){return Err("ambiguous tool call ID".into())}
+pending.insert(id);
+}
+}
+if !pending.is_empty(){return Err("missing tool results".into())}
+let mut used:BTreeSet<String>=all.iter().filter(|id|id.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'||b==b'-')).map(|id|(*id).to_owned()).collect();
+let mut ids=BTreeMap::new();
+for id in all{
+let mapped=if used.contains(id){id.to_owned()}else{
+let hash=format!("{:x}",Sha256::digest(id.as_bytes()));
+let base=format!("toolu_amateras_{}",&hash[..32]);
+let mut candidate=base.clone();
+let mut n=0;
+while !used.insert(candidate.clone()){n+=1;candidate=format!("{base}_{n}");}
+candidate};
+ids.insert(id.to_owned(),mapped);
+}
+Ok(ids)
+}
+fn tool_history(row:&Value,ids:&BTreeMap<String,String>)->Result<Vec<Value>,String>{
+if row["role"]=="tool"{
+let id=row["tool_call_id"].as_str().and_then(|k|ids.get(k)).ok_or("unmatched tool result")?;
+let content=if row["content"].is_string(){row["content"].clone()}else{Value::Array(content_blocks(&row["content"])?)};
+let mut result=json!({"type":"tool_result","tool_use_id":id,"content":content});
+if !row["is_error"].is_null(){result["is_error"]=json!(row["is_error"].as_bool().ok_or("invalid error flag")?)}
+return Ok(vec![result])
+}
+let Some(calls)=row["tool_calls"].as_array().filter(|a|!a.is_empty()) else{return content_blocks(&row["content"])};
+let mut blocks=if row["content"].is_null()||row["content"].as_str().is_some_and(|s|s.trim().is_empty())||row["content"].as_array().is_some_and(Vec::is_empty){Vec::new()}else{content_blocks(&row["content"])?};
+for call in calls{
+let id=call["id"].as_str().and_then(|k|ids.get(k)).ok_or("invalid tool ID")?;
+let function=&call["function"];
+let name=function["name"].as_str().filter(|n|!n.is_empty()&&n.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'))).ok_or("invalid tool name")?;
+let args=&function["arguments"];
+let input=match args{
+Value::Object(_)=>args.clone(),
+Value::String(raw)=>serde_json::from_str::<Value>(raw).ok().filter(Value::is_object).unwrap_or_else(||json!({"_unparsed_arguments":raw.chars().take(2000).collect::<String>()})),
+_=>return Err("invalid tool arguments".into())};
+blocks.push(json!({"type":"tool_use","id":id,"name":format!("mcp__amateras__{name}"),"input":input}));
+}
+Ok(blocks)
+}
+
 fn prepare_history(history: &[Value]) -> Result<Vec<Value>, String> {
+    let ids=wire_ids(history)?;
     let mut frames: Vec<Value> = Vec::new();
     for row in history {
         if !row["data_use"].is_null() && !row["data_use"].as_array().is_some_and(Vec::is_empty)
@@ -132,18 +195,12 @@ fn prepare_history(history: &[Value]) -> Result<Vec<Value>, String> {
         {
             return Err("restricted history cannot be sent to Claude".into());
         }
-        if !row["function_call"].is_null()
-            || !row["tool_calls"].is_null()
-                && !row["tool_calls"].as_array().is_some_and(Vec::is_empty)
-        {
-            return Err("tool history is unsupported".into());
-        }
         let role = match row["role"].as_str() {
-            Some("user") => "user",
+            Some("user"|"tool") => "user",
             Some("assistant") if !frames.is_empty() => "assistant",
             _ => return Err("expected a user-led text history".into()),
         };
-        let blocks = content_blocks(&row["content"])?;
+        let blocks = tool_history(row,&ids)?;
         if role == "assistant" && blocks.iter().any(|b| b["type"] == "image") {
             return Err("invalid assistant image".into());
         }

@@ -1283,6 +1283,18 @@ pub mod hermes_cli {
         pub mod processes;
         pub mod recovery;
     }
+    pub mod plugin_catalog_presence;
+    pub mod plugin_catalog_store;
+    pub mod plugin_choices;
+    pub mod plugin_command_dispatch;
+    pub mod plugin_compat;
+    pub mod plugin_install_phase;
+    pub mod plugins_injection;
+    pub mod plugins_load_guard;
+    pub mod plugins_overrides;
+    pub mod plugins_provenance;
+    pub mod plugins_revision;
+    pub mod plugins_session_env;
     pub mod plugins_settings {
         pub mod cli;
         pub mod fields;

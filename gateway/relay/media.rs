@@ -69,7 +69,13 @@ impl RelayMediaClient {
         &self,
         cache: &dyn Cache,
         url: &str,
-        MediaResponse { suggested_name, data, declared, mime, disposition }: MediaResponse<'_>,
+        MediaResponse {
+            suggested_name,
+            data,
+            declared,
+            mime,
+            disposition,
+        }: MediaResponse<'_>,
     ) -> Option<(String, String)> {
         if !self.is_relay_media_url(url)
             || declared.is_some_and(|n| n != data.len())

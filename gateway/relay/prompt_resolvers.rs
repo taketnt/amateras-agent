@@ -46,7 +46,16 @@ impl PromptResolvers {
     }
     pub fn resolve(
         &mut self,
-        PromptReply { id, session, request, actor, admitted, option, now, proof }: PromptReply<'_>,
+        PromptReply {
+            id,
+            session,
+            request,
+            actor,
+            admitted,
+            option,
+            now,
+            proof,
+        }: PromptReply<'_>,
         settle: impl FnOnce(Answer) -> bool,
     ) -> Result<bool, &'static str> {
         let p = self.pending.get(id).ok_or("expired prompt")?;

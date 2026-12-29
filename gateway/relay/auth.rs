@@ -9,9 +9,11 @@ pub fn sign(payload: &str, signer: &dyn RelaySigner) -> Result<String, &'static 
         .hmac_sha256(payload.as_bytes())
         .map_err(|_| "relay signing failed")?;
     use std::fmt::Write;
-let mut hex=String::with_capacity(64);
-for b in bytes {write!(hex,"{b:02x}").map_err(|_| "invalid signature encoding")?;}
-Ok(hex)
+    let mut hex = String::with_capacity(64);
+    for b in bytes {
+        write!(hex, "{b:02x}").map_err(|_| "invalid signature encoding")?;
+    }
+    Ok(hex)
 }
 
 fn encode(data: &[u8]) -> String {

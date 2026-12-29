@@ -386,8 +386,7 @@ pub fn parse_liveness(v: &Value) -> Result<Liveness, &'static str> {
         Some("server_json")
             if map
                 .keys()
-                .all(|k| matches!(k.as_str(), "kind" | "path" | "fields")) =>
-        {}
+                .all(|k| matches!(k.as_str(), "kind" | "path" | "fields")) => {}
         _ => return Err("unsupported liveness configuration"),
     }
     let path = v["path"].as_str().unwrap_or("").trim();

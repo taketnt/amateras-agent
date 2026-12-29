@@ -371,6 +371,24 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod authz_mixin;
+pub mod bridged_env;
+pub mod cgroup_cleanup;
+pub mod channel_directory;
+pub mod display_config;
+pub mod drain_control;
+pub mod kanban_watchers;
+pub mod kanban_watchers_common;
+pub mod kanban_watchers_dispatcher;
+pub mod kanban_watchers_notifier;
+pub mod lifecycle_ledger;
+pub mod media_fetch;
+pub mod media_policy;
+pub mod media_repair;
+pub mod memory_status;
+pub mod mirror;
+pub mod pairing;
+pub mod parked_route_refusal;
     pub mod active_lease_io;
     pub mod code_skew;
     pub mod control_dispatch;

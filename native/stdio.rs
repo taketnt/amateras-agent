@@ -18,10 +18,10 @@ impl Provider for Stdio {
     }
 }
 fn exchange(history: &[Value], tools: &[Value]) -> Result<Value, String> {
-    let request=crate::agent::turn_api_request::build_api_request(history,tools,&Value::Null)?;
-    crate::agent::turn_api_call::perform_api_call(&request,send)
+    let request = crate::agent::turn_api_request::build_api_request(history, tools, &Value::Null)?;
+    crate::agent::turn_api_call::perform_api_call(&request, send)
 }
-fn send(request:&Value)->Result<Value,String>{
+fn send(request: &Value) -> Result<Value, String> {
     let mut out = io::stdout().lock();
     writeln!(out, "{request}")
         .and_then(|_| out.flush())

@@ -1,7 +1,7 @@
 //! Rust modules are statically linked. An explicit host can initialize optional
 //! local registries on demand. No imports, installation, or transport connection.
 use std::sync::OnceLock;
-pub const POST_LLM_TURN_MODULES:&[&str]=&[
+pub const POST_LLM_TURN_MODULES: &[&str] = &[
     "agent.rate_limit_tracker",
     "agent.compaction.context_accounting",
     "agent.transports.video_read",
@@ -22,7 +22,7 @@ pub const POST_LLM_TURN_MODULES:&[&str]=&[
     "terminal_backends.process_registry",
     "tools.process_registry_wait_policy",
 ];
-pub const FIRST_TURN_MODULES:&[&str]=&[
+pub const FIRST_TURN_MODULES: &[&str] = &[
     "agent.agent_init",
     "agent.chat_completion_helpers",
     "gateway.stream_consumer",
@@ -43,19 +43,38 @@ pub const FIRST_TURN_MODULES:&[&str]=&[
 ];
 
 #[derive(Default)]
-pub struct Preload{
-    completion:OnceLock<Vec<&'static str>>,
+pub struct Preload {
+    completion: OnceLock<Vec<&'static str>>,
 }
-impl Preload{
-    pub fn preload_turn_completion_modules(&self,mut prepare:impl FnMut(&str)->bool)->&[&'static str]{
-        self.completion.get_or_init(||POST_LLM_TURN_MODULES.iter().copied().filter(|name|!prepare(name)).collect())
+impl Preload {
+    pub fn preload_turn_completion_modules(
+        &self,
+        mut prepare: impl FnMut(&str) -> bool,
+    ) -> &[&'static str] {
+        self.completion.get_or_init(|| {
+            POST_LLM_TURN_MODULES
+                .iter()
+                .copied()
+                .filter(|name| !prepare(name))
+                .collect()
+        })
     }
-    pub fn preload_first_turn_modules(&self,mut prepare:impl FnMut(&str)->bool)->Vec<&'static str>{
-        let mut unavailable:Vec<_>=FIRST_TURN_MODULES.iter().copied().filter(|name|!prepare(name)).collect();
+    pub fn preload_first_turn_modules(
+        &self,
+        mut prepare: impl FnMut(&str) -> bool,
+    ) -> Vec<&'static str> {
+        let mut unavailable: Vec<_> = FIRST_TURN_MODULES
+            .iter()
+            .copied()
+            .filter(|name| !prepare(name))
+            .collect();
         unavailable.extend_from_slice(self.preload_turn_completion_modules(prepare));
         unavailable
     }
 }
-pub fn finish_boot_warmup(mut prepare:impl FnMut(&str)->bool)->Vec<&'static str>{
-    ["agent.skill_commands","display.thinking_verbs"].into_iter().filter(|s|!prepare(s)).collect()
+pub fn finish_boot_warmup(mut prepare: impl FnMut(&str) -> bool) -> Vec<&'static str> {
+    ["agent.skill_commands", "display.thinking_verbs"]
+        .into_iter()
+        .filter(|s| !prepare(s))
+        .collect()
 }

@@ -1,55 +1,112 @@
-use super::{chat_completion_helpers::estimate_request_context_tokens as estimate, message_sanitization, request_tool_rows,tool_history_as_text::tool_history_for_request};
-use serde_json::{Value,json};
+use super::{
+    chat_completion_helpers::estimate_request_context_tokens as estimate, message_sanitization,
+    request_tool_rows, tool_history_as_text::tool_history_for_request,
+};
+use serde_json::{json, Value};
 
-#[derive(Debug,Clone)]
-pub struct AssembledRequest{
-    pub api_messages:Vec<Value>,
-    pub tools_for_api:Vec<Value>,
-    pub approx_tokens:usize,
-    pub request_pressure_tokens:usize,
-    pub total_chars:usize,
+#[derive(Debug, Clone)]
+pub struct AssembledRequest {
+    pub api_messages: Vec<Value>,
+    pub tools_for_api: Vec<Value>,
+    pub approx_tokens: usize,
+    pub request_pressure_tokens: usize,
+    pub total_chars: usize,
 }
 
-pub fn assemble_api_request(history:&[Value],tools:&[Value],options:&Value)->AssembledRequest{
-    let mut rows=history.to_vec();
-    if let Some(system)=options["active_system_prompt"].as_str().filter(|s|!s.is_empty()){
-        if rows.first().is_some_and(|m|m["role"]=="system"){rows[0]["content"]=json!(system);}
-        else {rows.insert(0,json!({"role":"system","content":system}));}
+pub fn assemble_api_request(
+    history: &[Value],
+    tools: &[Value],
+    options: &Value,
+) -> AssembledRequest {
+    let mut rows = history.to_vec();
+    if let Some(system) = options["active_system_prompt"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+    {
+        if rows.first().is_some_and(|m| m["role"] == "system") {
+            rows[0]["content"] = json!(system);
+        } else {
+            rows.insert(0, json!({"role":"system","content":system}));
+        }
     }
-    if let Some(prefill)=options["prefill_messages"].as_array(){
-        let at=usize::from(rows.first().is_some_and(|r|r["role"]=="system"));
-        rows.splice(at..at,prefill.iter().cloned());
+    if let Some(prefill) = options["prefill_messages"].as_array() {
+        let at = usize::from(rows.first().is_some_and(|r| r["role"] == "system"));
+        rows.splice(at..at, prefill.iter().cloned());
     }
-    if !options.is_null(){
+    if !options.is_null() {
         request_tool_rows::drop_results_without_ids(&mut rows);
-        let project=request_tool_rows::tool_call_projection(options);
-        let mut clean:Vec<Value>=Vec::with_capacity(rows.len());
-        for mut row in rows{
+        let project = request_tool_rows::tool_call_projection(options);
+        let mut clean: Vec<Value> = Vec::with_capacity(rows.len());
+        for mut row in rows {
             project(&mut row);
-            if let Some(Value::String(s))=row.get_mut("content"){*s=s.trim().to_owned();}
-            if row["role"]=="assistant" && row["content"].as_str().unwrap_or_default().is_empty() && !row["content"].is_array() && !row["tool_calls"].as_array().is_some_and(|a|!a.is_empty()) && !row["reasoning_content"].is_null() && options["api_mode"]!="codex_responses"{continue}
-            if row["role"]=="user"{
-                if let Some(prev)=clean.last_mut().filter(|p|p["role"]=="user"){
-                    if let (Some(Value::String(first)),Some(next))=(prev.get_mut("content"),row["content"].as_str()){
-                        first.push_str("\n\n");first.push_str(next);continue;
+            if let Some(Value::String(s)) = row.get_mut("content") {
+                *s = s.trim().to_owned();
+            }
+            if row["role"] == "assistant"
+                && row["content"].as_str().unwrap_or_default().is_empty()
+                && !row["content"].is_array()
+                && row["tool_calls"].as_array().is_none_or(|a| a.is_empty())
+                && !row["reasoning_content"].is_null()
+                && options["api_mode"] != "codex_responses"
+            {
+                continue;
+            }
+            if row["role"] == "user" {
+                if let Some(prev) = clean.last_mut().filter(|p| p["role"] == "user") {
+                    if let (Some(Value::String(first)), Some(next)) =
+                        (prev.get_mut("content"), row["content"].as_str())
+                    {
+                        first.push_str("\n\n");
+                        first.push_str(next);
+                        continue;
                     }
                 }
             }
-            if let Some(map)=row.as_object_mut(){map.remove("_reasoning_tokens");}
+            if let Some(map) = row.as_object_mut() {
+                map.remove("_reasoning_tokens");
+            }
             clean.push(row);
         }
-        rows=clean;
-        if options["strip_images"]==true{message_sanitization::strip_request_images(&mut rows,||{});}
-        if let Some(pad)=options["reasoning_pad"].as_bool(){message_sanitization::reapply_reasoning_echo(&mut rows,pad,None);}
+        rows = clean;
+        if options["strip_images"] == true {
+            message_sanitization::strip_request_images(&mut rows, || {});
+        }
+        if let Some(pad) = options["reasoning_pad"].as_bool() {
+            message_sanitization::reapply_reasoning_echo(&mut rows, pad, None);
+        }
     }
-    let suffix=options["retry_hint"].as_str().unwrap_or_default();
-    if !suffix.is_empty(){
-        if let Some(Value::String(s))=rows.last_mut().and_then(|r|r.get_mut("content")){s.push_str(suffix);}
-        else{rows.push(json!({"role":"user","content":suffix}));}
+    let suffix = options["retry_hint"].as_str().unwrap_or_default();
+    if !suffix.is_empty() {
+        if let Some(Value::String(s)) = rows.last_mut().and_then(|r| r.get_mut("content")) {
+            s.push_str(suffix);
+        } else {
+            rows.push(json!({"role":"user","content":suffix}));
+        }
     }
-    let tools_for_api=if options["disable_tools"]==true{vec![]}else{tools.to_vec()};
-    let api_messages=tool_history_for_request(&rows,&tools_for_api,options["tool_choice"].as_str()).into_owned();
-    let approx_tokens=estimate(&Value::Array(api_messages.clone()));
-    let request_pressure_tokens=options["anchored_context_tokens"].as_u64().map(|n|(n as usize).saturating_add(suffix.chars().count().div_ceil(4))).unwrap_or_else(||approx_tokens.max(options["observed_input_tokens"].as_u64().unwrap_or_default() as usize));
-    AssembledRequest{api_messages,tools_for_api,approx_tokens,request_pressure_tokens,total_chars:approx_tokens.saturating_mul(4)}
+    let tools_for_api = if options["disable_tools"] == true {
+        vec![]
+    } else {
+        tools.to_vec()
+    };
+    let api_messages =
+        tool_history_for_request(&rows, &tools_for_api, options["tool_choice"].as_str())
+            .into_owned();
+    let approx_tokens = estimate(&Value::Array(api_messages.clone()));
+    let request_pressure_tokens = options["anchored_context_tokens"]
+        .as_u64()
+        .map(|n| (n as usize).saturating_add(suffix.chars().count().div_ceil(4)))
+        .unwrap_or_else(|| {
+            approx_tokens.max(
+                options["observed_input_tokens"]
+                    .as_u64()
+                    .unwrap_or_default() as usize,
+            )
+        });
+    AssembledRequest {
+        api_messages,
+        tools_for_api,
+        approx_tokens,
+        request_pressure_tokens,
+        total_chars: approx_tokens.saturating_mul(4),
+    }
 }

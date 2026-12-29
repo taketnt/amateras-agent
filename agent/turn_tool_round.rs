@@ -33,7 +33,10 @@ pub(crate) fn run_tool_round(
         .filter(|a| !a.is_empty())
         .ok_or("missing tool batch")?;
     validate_tool_calls(calls)?;
-    let parsed:Result<Vec<_>,_>=calls.iter().map(|c|super::tool_executor::parse_tool_arguments(&c["function"]["arguments"])).collect();
+    let parsed: Result<Vec<_>, _> = calls
+        .iter()
+        .map(|c| super::tool_executor::parse_tool_arguments(&c["function"]["arguments"]))
+        .collect();
     let mut attempts = Attempts::new(calls);
     let seq = agent.history.len();
     agent.history.push(msg.clone());
@@ -58,7 +61,7 @@ pub(crate) fn run_tool_round(
             agent.tool_tally.count_not_started();
             json!({"error":"turn stopped","executed":false}).to_string()
         } else {
-            let args=parsed.as_ref().map_err(|_| "invalid arguments")?[slot].clone();
+            let args = parsed.as_ref().map_err(|_| "invalid arguments")?[slot].clone();
             let before = agent.guardrails.before_call(name, &args);
             if !before.allows_execution() {
                 blocked = true;

@@ -393,9 +393,9 @@ pub fn merge_pending_message_event(
     let media = [&*existing, incoming]
         .iter()
         .any(|e| e["media_urls"].as_array().is_some_and(|v| !v.is_empty()));
-    let text_pair = merge_text && existing["message_type"] == "text" && incoming["message_type"] == "text";
-    if !(media || photo || text_pair)
-    {
+    let text_pair =
+        merge_text && existing["message_type"] == "text" && incoming["message_type"] == "text";
+    if !(media || photo || text_pair) {
         return false;
     }
     let old = existing["text"].as_str().unwrap_or("");

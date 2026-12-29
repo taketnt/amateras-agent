@@ -405,7 +405,7 @@ pub fn persist_tool_selection(
     if server.blocked || !server.enabled || canonical_digest(cfg) != server.revision {
         return Err("MCP configuration changed".into());
     }
-    let filter = tool_selection(cfg, tools, chosen)?;
+    let (filter, shadowed) = super::tools_config_mcp::apply_mcp_checklist(cfg, tools, chosen)?;
     let request = json!({"include":filter["include"],"exclude":filter["exclude"]});
     if !host.authorized(&server.name, &server.revision, "save_tools", &request) {
         return Err("MCP approval required".into());
@@ -414,10 +414,15 @@ pub fn persist_tool_selection(
         .map_err(|_| "Could not save tools")?;
     host.reload();
     Ok(format!(
-        "Saved {}: {}/{} tools enabled",
+        "Saved {}: {}/{} tools enabled{}",
         server.name,
-        chosen.len(),
-        tools.len()
+        chosen.len() - shadowed.len(),
+        tools.len(),
+        if shadowed.is_empty() {
+            String::new()
+        } else {
+            format!(" ({} still excluded by wildcard rules)", shadowed.len())
+        }
     ))
 }
 #[cfg(test)]

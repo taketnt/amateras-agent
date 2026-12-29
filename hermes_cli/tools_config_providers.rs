@@ -1,0 +1,73 @@
+//! Offline provider readiness. Hosts supply presence, never credential values.
+use super::{tools_config::provider_env_ready, tools_config_post_setup::Installed};
+use crate::tools::tool_backend_helpers::read_web_capability_selection;
+use serde_json::{json,Value};
+use std::collections::BTreeSet;
+
+pub fn web_provider_capabilities(backend: &str) -> &'static [&'static str] {
+    if backend.trim().eq_ignore_ascii_case("exa") { &["search","extract"] } else { &[] }
+}
+
+pub fn web_serving_backends(config: &Value) -> BTreeSet<String> {
+    ["search","extract"].into_iter()
+        .filter_map(|cap| read_web_capability_selection(config,cap).ok().flatten()).collect()
+}
+
+pub fn select_web_provider(config: &Value, backend: &str) -> Result<Value, &'static str> {
+    if !config.is_object() || web_provider_capabilities(backend).is_empty() {
+        return Err("Unsupported web provider");
+    }
+    let mut next = config.clone();
+    if next.get("web").is_none() { next["web"] = json!({}); }
+    let web = next["web"].as_object_mut().ok_or("Invalid web settings")?;
+    for key in ["use_gateway","search_backend","extract_backend"] {
+        web.remove(key);
+    }
+    web.insert("backend".into(),json!("exa"));
+    if let Some(tiers) = web.get_mut("provider_tier").and_then(Value::as_object_mut) {
+        tiers.remove("exa");
+    }
+    Ok(next)
+}
+
+pub fn provider_readiness_status(
+    row: &Value, config: &Value, installed: &Installed, platform: &str, present: impl Fn(&str) -> bool,
+) -> &'static str {
+    if !row.is_object() { return "unavailable"; }
+    if let Some(backend) = row.get("web_backend") {
+        if web_provider_capabilities(backend.as_str().unwrap_or_default()).is_empty() {
+            return "unavailable";
+        }
+        if !present(crate::plugins::web::exa::provider::ExaWebSearchProvider::KEY_ENV) { return "needs_keys"; }
+    }
+    if !provider_env_ready(row,present) { return "needs_keys"; }
+    if let Some(key) = row["post_setup"].as_str() {
+        if !installed.ready(key,platform,config) {
+            return if key == "openai_codex" { "needs_auth" } else { "needs_setup" };
+        }
+    }
+    "ready"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shared_web_choice_replaces_both_old_overrides() {
+        let old = json!({"web":{"use_gateway":true,"search_backend":"other","extract_backend":"other","limit":5}});
+        let next = select_web_provider(&old,"Exa").unwrap();
+        assert_eq!(next["web"],json!({"backend":"exa","limit":5}));
+        assert_eq!(web_serving_backends(&next),BTreeSet::from(["exa".to_owned()]));
+        assert!(select_web_provider(&old,"other").is_err());
+    }
+
+    #[test]
+    fn readiness_is_not_implied_by_selection() {
+        let row = json!({"web_backend":"exa"});
+        let cfg = json!({"web":{"backend":"exa"}});
+        let check = |key| provider_readiness_status(&row,&cfg,&Installed::default(),"linux",|_| key);
+        assert_eq!(check(false),"needs_keys");
+        assert_eq!(check(true),"ready");
+    }
+}

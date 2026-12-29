@@ -5,9 +5,7 @@ pub use super::_engine_bindings::{
 };
 use super::{
     guard::{evaluate_local, GuardDecision, GuardSnapshot, Trigger, TriggerClass},
-    policy::{
-        compute_tail_budget, compute_threshold, stated_window, CompactionPolicy,
-    },
+    policy::{compute_tail_budget, compute_threshold, stated_window, CompactionPolicy},
 };
 use crate::agent::context_engine::contract::ContextEngine;
 use serde_json::{json, Value};
@@ -138,7 +136,9 @@ pub struct ContextEngineAdapter<'a> {
 }
 impl<'a> ContextEngineAdapter<'a> {
     pub fn new(engine: &'a mut dyn SessionEngine) -> Self {
-        Self::with_counter(engine, |rows| rough_tokens(rows, super::context_accounting::current_image_token_cost()))
+        Self::with_counter(engine, |rows| {
+            rough_tokens(rows, super::context_accounting::current_image_token_cost())
+        })
     }
 
     pub fn with_counter(

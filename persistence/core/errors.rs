@@ -68,7 +68,11 @@ fn one_line(text: Option<&str>, limit: usize) -> Option<String> {
             if c.is_control() {
                 return false;
             }
-            // A printable prefix keeps combining marks printable in str::escape_debug.
+            // Rust's debug escaping can escape combining marks even after
+            // a printable prefix. Preserve decomposed text in refusal fields.
+            if matches!(*c, '\u{0300}'..='\u{036f}' | '\u{3099}' | '\u{309a}') {
+                return true;
+            }
             let mut buf = [b'.'; 5];
             let len = c.encode_utf8(&mut buf[1..]).len();
             std::str::from_utf8(&buf[..=len])
@@ -357,6 +361,10 @@ mod tests {
     use super::*;
     #[test]
     fn bounded_refusal_context() {
+        assert_eq!(
+            one_line(Some("e\u{301} は\u{309a}"), 5).as_deref(),
+            Some("e\u{301} は\u{309a}")
+        );
         let e = AuthorityRefusal::with_context(
             "bad",
             Some(" \n か\u{3099}  \t一\u{200b}二\0"),

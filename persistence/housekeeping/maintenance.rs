@@ -657,7 +657,7 @@ fn blake2b_96(input: &[u8]) -> [u8; 12] {
         block[..n].copy_from_slice(&input[offset..offset + n]);
         offset += n;
         let mut m = [0; 16];
-        for (word, chunk) in m.iter_mut().zip(block.chunks_exact(8)) {
+        for (word, chunk) in m.iter_mut().zip(block.chunks(8)) {
             *word = u64::from_le_bytes(chunk.try_into().unwrap())
         }
         let mut v = [0; 16];

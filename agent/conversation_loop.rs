@@ -81,7 +81,9 @@ pub(crate) fn run_durable(
             if id.is_empty()
                 || !ids.insert(id)
                 || c["type"] != "function"
-                || !c["function"]["name"].as_str().is_some_and(|s| !s.trim().is_empty())
+                || !c["function"]["name"]
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty())
                 || !c["function"]["arguments"].as_str().is_some_and(|raw| {
                     serde_json::from_str::<Value>(raw).is_ok_and(|args| args.is_object())
                 })

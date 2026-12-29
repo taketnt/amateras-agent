@@ -6,7 +6,10 @@ impl StreamWriters {
         let mut old = self.0.load(Ordering::Acquire);
         loop {
             let next = old.wrapping_add(1).max(1);
-            match self.0.compare_exchange_weak(old, next, Ordering::AcqRel, Ordering::Acquire) {
+            match self
+                .0
+                .compare_exchange_weak(old, next, Ordering::AcqRel, Ordering::Acquire)
+            {
                 Ok(_) => return next,
                 Err(current) => old = current,
             }

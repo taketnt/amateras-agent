@@ -254,7 +254,12 @@ impl ChatStream {
         for call in self.tools.materialize().values() {
             let name = call["function"]["name"].as_str().unwrap_or_default();
             let args = call["function"]["arguments"].as_str().unwrap_or_default();
-            if name.trim().is_empty() || !matches!(self.finish_reason.as_deref(), Some("tool_calls" | "stop" | "function_call")) || !serde_json::from_str::<Value>(args).is_ok_and(|v| v.is_object())
+            if name.trim().is_empty()
+                || !matches!(
+                    self.finish_reason.as_deref(),
+                    Some("tool_calls" | "stop" | "function_call")
+                )
+                || !serde_json::from_str::<Value>(args).is_ok_and(|v| v.is_object())
             {
                 dropped.push(name.to_owned());
                 continue;

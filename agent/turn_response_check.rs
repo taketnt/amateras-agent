@@ -42,7 +42,10 @@ pub fn assistant_choice(response: Value) -> Result<Value, String> {
     if response.get("choices").is_none() {
         return Ok(response);
     }
-    if response["_dropped_tool_names"].as_array().is_some_and(|a| !a.is_empty()) {
+    if response["_dropped_tool_names"]
+        .as_array()
+        .is_some_and(|a| !a.is_empty())
+    {
         return Err("incomplete streamed tool calls".into());
     }
     let choice = &response["choices"][0];

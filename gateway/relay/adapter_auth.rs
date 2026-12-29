@@ -7,8 +7,15 @@ pub enum RelayAuthLifecycle {
     Revoked,
 }
 impl RelayAuthLifecycle {
-    pub fn observe(&mut self, present: bool, revoked: bool, notify: impl FnOnce(&'static str)) -> bool {
-        if *self == Self::Revoked { return false; }
+    pub fn observe(
+        &mut self,
+        present: bool,
+        revoked: bool,
+        notify: impl FnOnce(&'static str),
+    ) -> bool {
+        if *self == Self::Revoked {
+            return false;
+        }
         if revoked {
             *self = Self::Revoked;
             notify("relay_disabled");

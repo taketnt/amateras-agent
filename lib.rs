@@ -371,6 +371,26 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod run;
+pub mod run_agent_cache;
+pub mod run_background;
+pub mod run_bootstrap;
+pub mod run_busy;
+pub mod run_catalog_recovery;
+pub mod run_goals;
+pub mod run_housekeeping_disk;
+pub mod run_inbound_moa;
+pub mod run_mcp_startup;
+pub mod run_plugin_injection;
+pub mod run_plugin_platforms;
+pub mod run_plugin_rewire;
+pub mod run_runtime;
+pub mod run_runtime_init;
+pub mod run_status_filter;
+pub mod run_turn_progress;
+pub mod run_voice;
+pub mod run_watchers;
+pub mod warning_notifications;
     pub mod active_lease_io;
     pub mod authz_mixin;
     pub mod bridged_env;

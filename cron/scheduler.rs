@@ -339,8 +339,13 @@ impl<H: RunHost, D: RunDelivery> JobRunner<'_, H, D> {
                 .map_err(|e| e.to_string())?.id,
         };
         job["execution_id"] = json!(execution);
-        let Some(record) = start_owned_run(self.ledger, &job, &execution).map_err(|e| e.to_string())? else {
-            return Ok(true);
+        let record = match start_owned_run(self.ledger, &job, &execution) {
+            Ok(Some(record)) => record,
+            Ok(None) => return Ok(true),
+            Err(error) => {
+                let _ = self.ledger.settle_unstarted_execution(&execution, &id, &error.to_string());
+                return Err(error.to_string());
+            }
         };
         let home = self.home;
         let request = CancelRequest::new(home, &execution);
@@ -365,7 +370,6 @@ impl<H: RunHost, D: RunDelivery> JobRunner<'_, H, D> {
             request.finish_lost_execution(ledger, "Fire claim ownership lost before terminal completion.")
                 .map(|_| true).map_err(|e| e.to_string())
         };
-        if request.is_set() { return lost(self.ledger) }
         let dispatched = {
             let _fence = host.lock_jobs(Some(id))?;
             if owner.is_some() && !owns_fire(host, id, owner.as_deref())? { return lost(self.ledger) }
@@ -377,12 +381,18 @@ impl<H: RunHost, D: RunDelivery> JobRunner<'_, H, D> {
                 .map_err(|e| e.to_string())?;
             return Ok(true);
         }
+        let cancelled = |ledger: &mut Ledger, snapshot: &Value| {
+            super::cancellation::finish_cancelled_run(host, ledger, snapshot, request, owner.as_deref())?;
+            Ok(true)
+        };
+        if request.is_set() { return cancelled(self.ledger, &job); }
         let result = run_job(host, self.home, &mut job, extra, request).unwrap_or_else(|error| {
             let mut failed = JobResult::failed(error.clone());
             failed.output = super::jobs_error_text::sanitize_persisted_error(&error);
             failed
         });
-        if request.is_set() || !self.ledger.touch_execution_progress(execution).map_err(|e| e.to_string())? {
+        if request.is_set() { return cancelled(self.ledger, &job); }
+        if !self.ledger.touch_execution_progress(execution).map_err(|e| e.to_string())? {
             return lost(self.ledger);
         }
         if job["id"] != id || job["execution_id"] != execution {
@@ -391,7 +401,8 @@ impl<H: RunHost, D: RunDelivery> JobRunner<'_, H, D> {
         let removed = host.self_removal_delivery_allowed(id);
         if !removed {
             let _fence = host.lock_jobs(Some(id))?;
-            if request.is_set() || !owns_fire(host, id, owner.as_deref())? {
+            if request.is_set() { return cancelled(self.ledger, &job); }
+            if !owns_fire(host, id, owner.as_deref())? {
                 return lost(self.ledger);
             }
             host.save_output(id, &result.output)?;
@@ -410,7 +421,8 @@ impl<H: RunHost, D: RunDelivery> JobRunner<'_, H, D> {
                 run.unresolved_origin = self.delivery.origin_unresolved(&run.job, failure);
             }
             let _fence = host.lock_jobs(Some(id))?;
-            if request.is_set() || (!removed && !owns_fire(host, id, owner.as_deref())?)
+            if request.is_set() { return cancelled(self.ledger, &run.job); }
+            if (!removed && !owns_fire(host, id, owner.as_deref())?)
                 || !self.ledger.touch_execution_progress(execution).map_err(|e| e.to_string())? {
                 return lost(self.ledger);
             }
@@ -424,7 +436,7 @@ impl<H: RunHost, D: RunDelivery> JobRunner<'_, H, D> {
         }
         fail_empty_response(&mut run, &result.final_response);
         if request.is_set() && (!attempted || run.delivery_error.is_some()) {
-            return lost(self.ledger);
+            return cancelled(self.ledger, &run.job);
         }
         if host.interrupted(execution) {
             finish_interrupted_run(host, id, execution, run.delivery_error.as_deref())?;
@@ -726,8 +738,6 @@ mod local_runtime {
                     if due.len() > 1 { return Err("Duplicate cron job ID".into()); }
                     let Some(snapshot) = due.pop() else { continue };
                     let owner = format!("{}:{:016x}", crate::cron::jobs::machine_id(), RandomState::new().hash_one(id));
-                    // Keep the post-scan slot until the execution ledger accepts the claim.
-                    let before_claim = self.store.load_jobs()?;
                     let Some(mut claimed) = self.store.claim_job_for_fire(&snapshot, &owner)? else { continue };
                     for key in ["_scheduled_instant", "_spread_seconds", "last_dispatch"] {
                         if let Some(value) = snapshot.get(key) { claimed[key] = value.clone(); }
@@ -736,11 +746,14 @@ mod local_runtime {
                         Ok(record) => record,
                         Err(error) => {
                             // The outer store lease still excludes edits and other claimants.
-                            self.store.save_jobs(&before_claim).map_err(|restore|
-                                format!("{error}; could not restore dispatch slot: {restore}"))?;
+                            if !self.store.release_unstarted_claim(&claimed).map_err(|restore|
+                                format!("{error}; could not restore dispatch slot: {restore}"))? {
+                                return Err(format!("{error}; dispatch claim changed, slot not restored"));
+                            }
                             return Err(error.to_string());
                         }
                     };
+                    claimed.as_object_mut().unwrap().remove("_unstarted_undo");
                     (claimed, record.id)
                 };
                 job["execution_id"] = json!(execution);
@@ -748,7 +761,12 @@ mod local_runtime {
                     home, running: &self.running, ledger: &mut ledger, queue: &mut queue,
                     host: &host, delivery: self, has_adapters: false,
                 };
-                if runner.run_one_job(job, None, true)? { count += 1; }
+                if runner.run_one_job(job, None, true)? {
+                    count += 1;
+                } else {
+                    ledger.settle_unstarted_execution(&execution, id, "Job already registered")
+                        .map_err(|e| e.to_string())?;
+                }
             }
             Ok(count)
         }
@@ -803,6 +821,38 @@ mod local_runtime {
             let runtime = LocalRuntime::new(db, "default", Value::Null, Fixture(calls.clone()));
             assert_eq!(runtime.run_due(&[id]).unwrap(), 0);
             assert_eq!(calls.get(), 1);
+        }
+
+        #[test]
+        fn cancelling_during_provider_call_closes_both_records_without_retry() {
+            struct CancelProvider(PathBuf);
+            impl crate::Provider for CancelProvider {
+                fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+                    panic!("unexpected tool-enabled call")
+                }
+                fn answer_only(&mut self, _: &[Value]) -> Result<Value, String> {
+                    let current = crate::cron::execution_identity::current_cron_execution(&self.0, false)
+                        .expect("active cron context");
+                    crate::cron::cancellation::request_cancel(&self.0, &current.execution_id, Some("operator stop"))
+                        .map_err(|e| e.to_string())?;
+                    Ok(json!({"role":"assistant","content":"discard this result"}))
+                }
+            }
+            let dir = Temp::new();
+            let db = CronStore::open(&dir.0).unwrap();
+            let job = db.create_job(&json!({"prompt":"report","schedule":"in 0m","deliver":"local"})).unwrap();
+            let id = job["id"].as_str().unwrap();
+            let runtime = LocalRuntime::new(db, "default", Value::Null, CancelProvider(dir.0.clone()));
+            assert_eq!(runtime.run_due(&[id]).unwrap(), 1);
+            let saved = runtime.store().get_job(id).unwrap().unwrap();
+            assert_eq!(saved["last_status"], "cancelled");
+            assert_eq!(saved["repeat"]["completed"], 1);
+            assert!(saved["last_error"].is_null());
+            assert!(saved["fire_claim"].is_null() && saved["run_claim"].is_null());
+            let row = Ledger::open(&dir.0).unwrap().latest_execution(id).unwrap().unwrap();
+            assert_eq!(row.status, "cancelled");
+            assert!(!crate::cron::cancellation::cancel_requested(&dir.0, &row.id));
+            assert_eq!(runtime.run_due(&[id]).unwrap(), 0);
         }
 
         #[test]

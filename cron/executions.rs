@@ -306,6 +306,19 @@ impl Ledger {
         });
         self.update(id,"UPDATE executions SET status=?,finished_at=?,error=?,handoff_pending=0,handoff_started_at=NULL,delivery_outcome=? WHERE id=? AND status IN ('claimed','running') AND process_id=? AND pid=?",params![status,utc_iso((self.clock)()),detail,delivery,id,self.process_id,self.pid],true)
     }
+    /// Close a failed submission without racing a worker that already started
+    /// or adopted it. The failure must not overwrite a terminal receipt.
+    pub fn settle_unstarted_execution(&mut self, id: &str, job: &str, error: &str) -> Result<bool> {
+        let detail = sanitize_persisted_error(error);
+        Ok(self.update(
+            id,
+            "UPDATE executions SET status='failed',finished_at=?,error=?,handoff_pending=0,handoff_started_at=NULL
+             WHERE id=? AND job_id=? AND status='claimed' AND process_id=? AND pid=?",
+            params![utc_iso((self.clock)()),detail,id,job,self.process_id,self.pid],
+            true,
+        )?.is_some())
+    }
+
     pub fn record_missed_occurrences(
         &mut self,
         job: &str,
@@ -549,6 +562,19 @@ mod tests {
             .finish_execution(&id, true, None, None, false)
             .unwrap()
             .is_none());
+    }
+    #[test]
+    fn failed_submission_only_closes_the_matching_unstarted_attempt() {
+        let mut l = ledger();
+        let id = l.create_execution("j", "scheduler", None).unwrap().id;
+        assert!(!l.settle_unstarted_execution(&id, "other", "mismatch").unwrap());
+        assert!(l.settle_unstarted_execution(&id, "j", "submit failed").unwrap());
+        assert!(!l.settle_unstarted_execution(&id, "j", "duplicate").unwrap());
+        assert_eq!(l.get_execution(&id).unwrap().unwrap().status, "failed");
+        let id = l.create_execution("j", "scheduler", None).unwrap().id;
+        l.mark_execution_running(&id).unwrap().unwrap();
+        assert!(!l.settle_unstarted_execution(&id, "j", "late rejection").unwrap());
+        assert_eq!(l.get_execution(&id).unwrap().unwrap().status, "running");
     }
     #[test]
     fn recovery_waits_for_handoff_and_does_not_repeat_side_effects() {

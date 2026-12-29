@@ -1161,7 +1161,7 @@ mod local_store {
         use serde_json::{json,Value};
         use std::{collections::BTreeSet,env};
 
-        fn run_ttl()->f64{
+        pub(super) fn run_ttl()->f64{
             let timeout=env::var("AMATERAS_CRON_TIMEOUT").ok()
                 .and_then(|v|v.trim().parse::<f64>().ok()).filter(|n|n.is_finite()).unwrap_or(600.);
             (timeout*CLAIM_TTL_INACTIVITY_HEADROOM as f64).max(1800.)
@@ -1535,6 +1535,116 @@ mod local_store {
     }
 
     impl CronStore {
+
+        /// Cancel the current execution without cancelling future occurrences.
+        pub fn cancel_job_run(&self, id: &str, reason: Option<&str>) -> Result<Value, String> {
+            let ledger = Ledger::open(&self.home)?;
+            cancel_run(&self.home, &ledger, id, reason).map_err(error)
+        }
+
+        /// Roll back a failed handoff before the execution ledger has accepted it.
+        /// Call under the same lease as acquisition when creating an execution.
+        /// An intervening heartbeat, ownership change or dispatch consumes this receipt.
+        pub fn release_unstarted_claim(&self, claimed: &Value) -> Result<bool, String> {
+            let Some(id) = claimed["id"].as_str().filter(|v| !v.is_empty()) else {
+                return Ok(false);
+            };
+            if truthy(&claimed["execution_id"]) || !claimed["_unstarted_undo"].is_object() {
+                return Ok(false);
+            }
+            let _guard = self.lease()?;
+            let mut jobs = self.load_jobs()?;
+            let Some(job) = jobs.iter_mut().find(|job| job["id"] == id) else {
+                return Ok(false);
+            };
+            if job["repeat"]["completed"] != claimed["repeat"]["completed"]
+                || job["run_claim"] != claimed["run_claim"]
+                || !extra_fire::release_unstarted_manual_claim(job, claimed)
+            {
+                return Ok(false);
+            }
+            if job["schedule"]["kind"] == "once" && job["run_claim"].is_object() {
+                job["run_claim"] = if truthy(&job["run_claim"]["outage"]) {
+                    json!({"outage":true})
+                } else {
+                    Value::Null
+                };
+            }
+            self.save_jobs(&jobs)?;
+            Ok(true)
+        }
+
+        /// A handoff failure precedes execution and has no execution status.
+        pub fn note_fire_forward_failure(&self, id: &str, detail: &str) -> Result<bool, String> {
+            let _guard = self.lease()?;
+            let mut jobs = self.load_jobs()?;
+            let Some(job) = jobs.iter_mut().find(|job| job["id"] == id) else {
+                return Ok(false);
+            };
+            let detail: String = crate::cron::jobs_error_text::sanitize_persisted_error(detail)
+                .chars().take(500).collect();
+            job["last_fire_error"] = json!({"at":utc_iso(now_epoch()),"detail":detail});
+            self.save_jobs(&jobs)?;
+            Ok(true)
+        }
+
+        fn set_preflight_alert(&self, id: &str, value: bool) -> Result<bool, String> {
+            let _guard = self.lease()?;
+            let mut jobs = self.load_jobs()?;
+            let Some(job) = jobs.iter_mut().find(|job| job["id"] == id) else {
+                return Ok(false);
+            };
+            let prior = truthy(&job["preflight_alerted"]);
+            if prior != value {
+                if value {
+                    job["preflight_alerted"] = true.into();
+                } else {
+                    job.as_object_mut().unwrap().remove("preflight_alerted");
+                }
+                self.save_jobs(&jobs)?;
+            }
+            Ok(prior)
+        }
+
+        /// Return whether the operator had already been alerted.
+        pub fn mark_preflight_alerted(&self, id: &str) -> Result<bool, String> {
+            self.set_preflight_alert(id, true)
+        }
+
+        pub fn clear_preflight_alerted(&self, id: &str) -> Result<(), String> {
+            self.set_preflight_alert(id, false).map(|_| ())
+        }
+
+        /// Explicitly create a new one-shot occurrence, resetting its spent budget.
+        pub fn rearm_oneshot(&self, reference: &str, run_at: &str) -> Result<Option<Value>, String> {
+            use crate::cron::constants::FIRE_CLAIM_TTL_SECONDS;
+            self.change(reference, |job| {
+                let now = now_epoch();
+                let zone = job["timezone"].as_str();
+                let schedule = super::parse_schedule(run_at, now, zone)?;
+                if job["schedule"]["kind"] != "once" || schedule["kind"] != "once" {
+                    return Err("Only a one-shot job can be re-armed with a new one-shot time".into());
+                }
+                let next = super::compute_next_run(&schedule, now, zone)
+                    .ok_or("Cannot re-arm a one-shot outside its grace window")?;
+                if claim_is_live(&job["run_claim"], now, due_scan::run_ttl())
+                    || claim_is_live(&job["fire_claim"], now, FIRE_CLAIM_TTL_SECONDS as f64) {
+                    return Err("Cannot re-arm a one-shot with a live claim".into());
+                }
+                if !job["repeat"].is_object() {
+                    job["repeat"] = json!({"times":1});
+                }
+                job["repeat"]["completed"] = 0.into();
+                job["schedule_display"] = schedule["display"].clone();
+                job["schedule"] = schedule;
+                job["run_claim"] = Value::Null;
+                job["fire_claim"] = Value::Null;
+                activate(job);
+                job["next_run_at"] = next.into();
+                Ok(())
+            })
+        }
+
         fn refresh_claim(&self, id: &str, key: &str, owner: &str) -> Result<bool, String> {
             let _guard = self.lease()?;
             let mut jobs = self.load_jobs()?;
@@ -1645,7 +1755,8 @@ mod local_store {
             }
             if force { activate(job); }
             job["fire_claim"] = json!({"at":utc_iso(now), "by":owner});
-            let undo = extra_fire::claim_slot(job, now, manual_fire, manual,
+            // Keep the slot receipt on the returned snapshot only until handoff succeeds.
+            let undo = extra_fire::claim_slot(job, now, manual_fire, true,
                 |schedule, _, timezone| super::compute_next_run(schedule, now, timezone.as_str()));
             let mut claimed = job.clone();
             self.save_jobs(&jobs)?;
@@ -1666,6 +1777,100 @@ mod local_store {
             ));
             fs::create_dir(&dir).unwrap();
             CronStore::open(&dir).unwrap()
+        }
+
+
+        #[test]
+        fn failed_handoff_restores_the_original_slot_and_pending_marker_once() {
+            let store = isolated();
+            let at = utc_iso(now_epoch() - 30.);
+            let job = json!({"id":"r","state":"scheduled","next_run_at":at,
+                "pending_slot":{"scheduled_at":at,"by":"scheduler"},
+                "schedule":{"kind":"interval","minutes":30}});
+            store.save_jobs(std::slice::from_ref(&job)).unwrap();
+            let claimed = store.claim_job_for_fire(&job, "worker").unwrap().unwrap();
+            assert_ne!(claimed["next_run_at"], job["next_run_at"]);
+            assert!(claimed.get("pending_slot").is_none());
+            assert!(store.release_unstarted_claim(&claimed).unwrap());
+            assert!(!store.release_unstarted_claim(&claimed).unwrap());
+            let restored = store.load_jobs().unwrap().remove(0);
+            assert_eq!(restored["next_run_at"], job["next_run_at"]);
+            assert_eq!(restored["pending_slot"], job["pending_slot"]);
+            assert!(restored["fire_claim"].is_null());
+            assert!(restored.get("_unstarted_undo").is_none());
+            fs::remove_dir_all(&store.home).unwrap();
+        }
+
+        #[test]
+        fn manual_rollback_preserves_edits_and_refuses_started_or_replaced_claims() {
+            let store = isolated();
+            let job = json!({"id":"m","schedule":{"kind":"interval","minutes":5},
+                "next_run_at":utc_iso(now_epoch()+3600.)});
+            store.save_jobs(std::slice::from_ref(&job)).unwrap();
+            let claimed = store.claim_job_for_fire_with_options(
+                &job, "owner", 300., false, true, None,
+            ).unwrap().unwrap();
+            let mut started = claimed.clone();
+            started["execution_id"] = "exec".into();
+            assert!(!store.release_unstarted_claim(&started).unwrap());
+            let mut stale = claimed.clone();
+            stale["fire_claim"]["by"] = "previous".into();
+            assert!(!store.release_unstarted_claim(&stale).unwrap());
+            let mut jobs = store.load_jobs().unwrap();
+            jobs[0]["schedule"]["minutes"] = 90.into();
+            let edited = utc_iso(now_epoch()+5400.);
+            jobs[0]["next_run_at"] = json!(edited);
+            store.save_jobs(&jobs).unwrap();
+            assert!(store.release_unstarted_claim(&claimed).unwrap());
+            let current = store.load_jobs().unwrap().remove(0);
+            assert_eq!(current["next_run_at"], edited);
+            assert!(current["fire_claim"].is_null());
+            fs::remove_dir_all(&store.home).unwrap();
+        }
+
+        #[test]
+        fn unstarted_once_preserves_outage_and_rearm_checks_live_claims() {
+            let store = isolated();
+            let at = utc_iso(now_epoch()-10.);
+            let job = json!({"id":"one","schedule":{"kind":"once","run_at":at},"next_run_at":at,
+                "run_claim":{"at":utc_iso(now_epoch()),"by":"local","outage":true},
+                "repeat":{"times":1,"completed":0}});
+            store.save_jobs(std::slice::from_ref(&job)).unwrap();
+            let claimed = store.claim_job_for_fire(&job, "current").unwrap().unwrap();
+            assert!(store.rearm_oneshot("one","in 1h").is_err());
+            assert!(store.release_unstarted_claim(&claimed).unwrap());
+            assert_eq!(store.load_jobs().unwrap()[0]["run_claim"], json!({"outage":true}));
+            let claimed = store.claim_job_for_fire(&job, "new").unwrap().unwrap();
+            assert!(store.claim_dispatch("one").unwrap());
+            assert!(!store.release_unstarted_claim(&claimed).unwrap());
+            assert!(store.mark_job_run("one", true, None, &json!({"expected_fire_owner":"new"}), &Value::Null).unwrap());
+            assert!(store.rearm_oneshot("one","every 1h").is_err());
+            let rearmed = store.rearm_oneshot("one","in 1h").unwrap().unwrap();
+            assert_eq!(rearmed["repeat"]["completed"],0);
+            assert_eq!(rearmed["state"],"scheduled");
+            assert!(rearmed["fire_claim"].is_null());
+            assert!(rearmed["run_claim"].is_null());
+            fs::remove_dir_all(&store.home).unwrap();
+        }
+
+        #[test]
+        fn failures_and_idle_cancellation_leave_the_schedule_intact() {
+            let store = isolated();
+            let job = json!({"id":"r","schedule":{"kind":"interval","minutes":5},
+                "next_run_at":utc_iso(now_epoch()+300.)});
+            store.save_jobs(std::slice::from_ref(&job)).unwrap();
+            assert!(!store.note_fire_forward_failure("missing","no route").unwrap());
+            assert!(store.note_fire_forward_failure("r",&"失敗".repeat(500)).unwrap());
+            assert!(!store.mark_preflight_alerted("r").unwrap());
+            assert!(store.mark_preflight_alerted("r").unwrap());
+            store.clear_preflight_alerted("r").unwrap();
+            assert_eq!(store.cancel_job_run("r",None).unwrap()["cancelled"],false);
+            let row = store.load_jobs().unwrap().remove(0);
+            assert_eq!(row["next_run_at"],job["next_run_at"]);
+            assert!(row["last_fire_error"]["detail"].as_str().unwrap().chars().count()<=500);
+            assert!(row.get("preflight_alerted").is_none());
+            assert!(row.get("last_run_at").is_none());
+            fs::remove_dir_all(&store.home).unwrap();
         }
 
         #[test]

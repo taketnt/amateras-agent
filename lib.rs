@@ -1262,41 +1262,41 @@ pub mod plugins {
     }
 }
 pub mod hermes_cli {
-pub mod local_runtime {
-pub mod capabilities;
-pub mod context_policy;
-pub mod detect;
-pub mod devices;
-pub mod endpoint;
-pub mod growth;
-pub mod load_progress;
-pub mod processes;
-pub mod recovery;
-}
-pub mod plugin_sdk {
-pub mod cli_aliases;
-pub mod cli_input;
-pub mod manifest;
-pub mod model;
-pub mod model_host;
-pub mod model_publish;
-pub mod runtime;
-pub mod services;
-pub mod surface;
-pub mod tasks;
-}
-pub mod skill_catalog {
-pub mod __init__;
-pub mod http;
-pub mod identity;
-pub mod installed;
-pub mod provenance;
-pub mod provider;
-pub mod registry;
-pub mod service;
-pub mod validation;
-pub use __init__::*;
-}
+    pub mod local_runtime {
+        pub mod capabilities;
+        pub mod context_policy;
+        pub mod detect;
+        pub mod devices;
+        pub mod endpoint;
+        pub mod growth;
+        pub mod load_progress;
+        pub mod processes;
+        pub mod recovery;
+    }
+    pub mod plugin_sdk {
+        pub mod cli_aliases;
+        pub mod cli_input;
+        pub mod manifest;
+        pub mod model;
+        pub mod model_host;
+        pub mod model_publish;
+        pub mod runtime;
+        pub mod services;
+        pub mod surface;
+        pub mod tasks;
+    }
+    pub mod skill_catalog {
+        pub mod __init__;
+        pub mod http;
+        pub mod identity;
+        pub mod installed;
+        pub mod provenance;
+        pub mod provider;
+        pub mod registry;
+        pub mod service;
+        pub mod validation;
+        pub use __init__::*;
+    }
     pub mod subcommands {
         pub mod slack;
     }

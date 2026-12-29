@@ -342,8 +342,12 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod approval_actor;
+pub mod action_handoff;
+pub mod bot_loop_guard;
+pub mod bot_peer_notices;
 pub mod chat_mute;
 pub mod cwd_placeholder;
+pub mod handoff_target;
 pub mod hosted_room_attachments;
 pub mod hosted_room_context;
 pub mod hosted_room_discussion;
@@ -351,6 +355,7 @@ pub mod hosted_room_driver;
 pub mod hosted_room_execution_policy;
 pub mod hosted_room_lead;
 pub mod hosted_room_links;
+pub mod hosted_room_peer;
 pub mod hosted_room_policy_checkpoint;
 pub mod hosted_room_replicas;
 pub mod hosted_room_router;
@@ -358,6 +363,8 @@ pub mod hosted_room_task_input;
 pub mod hosted_rooms;
 pub mod hosted_rooms_common;
 pub mod hosted_rooms_gateway_import;
+pub mod inbound_reply_context;
+pub mod message_timestamps;
     pub mod session_a2a;
     pub mod session_identity;
     pub mod session_route_identity;

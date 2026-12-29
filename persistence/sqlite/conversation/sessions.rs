@@ -77,6 +77,7 @@ impl Store {
 
     /// Compare-and-swap protects against concurrent resume and stale writers.
     pub fn flush(&mut self, agent: &Agent, phase: &str) -> Result<(), String> {
+        crate::persistence::core::io_guard::check_storage_io("flush session")?;
         let rows = agent.history.get(self.saved..).ok_or("history shortened")?;
         let tx = self
             .db
@@ -97,6 +98,7 @@ impl Store {
 }
 
 pub(crate) fn connect(path: &Path, create: bool) -> Result<Connection, String> {
+    crate::persistence::core::io_guard::check_storage_io("open database")?;
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_NO_MUTEX
         | OpenFlags::SQLITE_OPEN_NOFOLLOW;

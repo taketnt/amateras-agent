@@ -16,7 +16,38 @@ pub mod persistence {
         }
     }
     pub mod core {
+        pub mod admin;
+        pub mod aio;
+        pub mod answering;
+        pub mod artifacts;
+        pub mod backend;
+        pub mod canonical;
+        pub mod capabilities;
+        pub mod context;
+        pub mod conventions;
+        pub mod errors;
+        pub mod fences;
+        pub mod health;
+        pub mod identity;
+        pub mod io_guard;
         pub mod keys;
+    }
+    pub mod conversation {
+        pub mod lineage;
+        pub mod messages;
+        pub mod search;
+        pub mod sessions;
+        pub mod usage;
+    }
+    pub mod housekeeping {
+        pub mod maintenance;
+        pub mod profile_identity;
+        pub mod state_meta;
+    }
+    pub mod authority {
+        pub mod admissions;
+        pub mod bindings;
+        pub mod vocabulary;
     }
 }
 pub mod agent {

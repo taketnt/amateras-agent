@@ -378,7 +378,7 @@ mod creation {
     }
 }
 
-pub use local_store::{normalize_job_record, parse_jobs_file, CronStore};
+pub use local_store::{claim_is_live, machine_id, normalize_job_record, parse_jobs_file, CronStore};
 
 mod local_store {
     use super::{coerce_job_text, effective_job_state, is_terminal_job, truthy};
@@ -1132,6 +1132,574 @@ mod local_store {
             Ok(true)
         }
     }
+
+    mod due_scan {
+        use super::{CronStore, error, normalize_job_record, machine_id, claim_is_live, claim_owner_is_dead};
+        use super::super::{CronFields,compute_next_run,has_pause_marker,is_terminal_job,truthy};
+        use crate::cron::{
+            constants::{CLAIM_TTL_INACTIVITY_HEADROOM,FIRE_CLAIM_TTL_SECONDS,is_recurring},
+            dispatch_hold,executions::Ledger,extra_fire,jobs_oneshot_diagnostics,
+            jobs_time::{now_epoch,oneshot_instant,parse_aware,parse_iso,schedule_wall,utc_iso,zone_for_job},
+            missed_runs::{self,Action,MissedPlan,ONESHOT_GRACE_SECONDS},
+            occurrences,quota_hold,store_health::StoreHealth,unreachable_retry,
+        };
+        use rusqlite::{Connection,OpenFlags};
+        use serde_json::{json,Value};
+        use std::{collections::BTreeSet,env};
+
+        fn run_ttl()->f64{
+            let timeout=env::var("AMATERAS_CRON_TIMEOUT").ok()
+                .and_then(|v|v.trim().parse::<f64>().ok()).filter(|n|n.is_finite()).unwrap_or(600.);
+            (timeout*CLAIM_TTL_INACTIVITY_HEADROOM as f64).max(1800.)
+        }
+
+        fn recoverable(job:&Value)->bool{job["state"]=="error" && is_recurring(job)}
+
+        fn cadence(job:&Value,now:f64,tz:Option<&str>)->Option<f64>{
+            let schedule=&job["schedule"];
+            let gap=match schedule["kind"].as_str()?{
+                "interval"=>schedule["minutes"].as_f64()?*60.,
+                "cron"=>{
+                    let first=parse_aware(&compute_next_run(schedule,now,tz)?)?;
+                    parse_aware(&compute_next_run(schedule,first,tz)?)?-first
+                }
+                _=>return None,
+            };
+            (gap>0.).then_some(gap)
+        }
+
+        fn raw_wall(when:&str)->Option<f64>{
+            let split=when.find(['T','t',' '])?+1;
+            let clock=when[split..].split(['-','+','Z']).next()?;
+            parse_iso(&format!("{}{clock}Z",&when[..split]))
+        }
+        fn moved_off_schedule(job:&Value,slot:&str,at:f64,tz:Option<&str>)->bool{
+            if quota_hold::is_recovery_fire(job,slot)||unreachable_retry::is_retry_fire(job,slot){return false;}
+            let Some(expr)=job["schedule"]["expr"].as_str().and_then(CronFields::parse) else{return false;};
+            let matches=|t:f64|expr.next_wall(t.floor()-1.)==Some(t.floor());
+            !schedule_wall(at,tz).is_none_or(matches)&&!raw_wall(slot).is_some_and(matches)
+        }
+
+        struct Scan<'a>{
+            store:&'a CronStore,now:f64,stamp:String,owner:String,ttl:f64,
+            db:Option<Connection>,health:Option<&'a StoreHealth>,catch_up:bool,
+            plans:Vec<(Value,MissedPlan)>,wedged:Vec<Value>,due:Vec<Value>,
+        }
+        impl Scan<'_>{
+            fn stale(&self,job:&Value,gap:Option<f64>,running:bool)->bool{
+                if running||job["last_status"]!="error"||quota_hold::hold_active(job,self.now)
+                    ||claim_is_live(&job["fire_claim"],self.now,FIRE_CLAIM_TTL_SECONDS as f64){return false;}
+                let Some(last)=job["last_run_at"].as_str().and_then(parse_aware) else{return false;};
+                let start=job["skip_missed_resumed_at"].as_str().and_then(parse_aware).map_or(last,|t|t.max(last));
+                let grace=(gap.unwrap_or(0.)*0.5).floor().clamp(120.,7200.);
+                self.now-start>gap.unwrap_or(grace)+grace
+            }
+
+            // Return true only for intentional removal. Runtime annotations
+            // are attached to the dispatched copy, never the stored record.
+            fn evaluate(&mut self,job:&mut Value,running:bool)->bool{
+                let now=self.now;
+                let once=job["schedule"]["kind"]=="once";
+                let recurring=is_recurring(job);
+                let cron=job["schedule"]["kind"]=="cron";
+                if (is_terminal_job(job)&&!recoverable(job))||!job.get("enabled").is_none_or(truthy){return false;}
+                if has_pause_marker(job){
+                    job["enabled"]=false.into();
+                    job["state"]="paused".into();
+                    if !truthy(&job["paused_at"]){job["paused_at"]=json!(self.stamp);}
+                    if !truthy(&job["paused_reason"]){job["paused_reason"]="auto-disabled: enabled+paused contradiction".into();}
+                    return false;
+                }
+                if once&&claim_is_live(&job["run_claim"],now,self.ttl){return false;}
+                let zone=zone_for_job(job);
+                let tz=zone.as_deref();
+                let schedule=job["schedule"].clone();
+                let next=||compute_next_run(&schedule,now,tz);
+                if let Some(slot)=occurrences::unclaimed_pending_slot(job,now,&self.owner,running,
+                    claim_owner_is_dead(&job["pending_slot"])).map(str::to_owned){
+                    job["next_run_at"]=slot.into();
+                    job.as_object_mut().unwrap().remove("pending_slot");
+                }
+                if !truthy(&job["next_run_at"]){
+                    if once&&truthy(&job["last_run_at"]){return false;}
+                    let Some(recovered)=next() else{return false;};
+                    job["next_run_at"]=recovered.into();
+                    if recoverable(job){job["state"]="scheduled".into();}
+                }
+                let Some(mut slot)=job["next_run_at"].as_str().map(str::to_owned) else{return false;};
+                let Some(mut at)=oneshot_instant(&slot,tz) else{return false;};
+                let manual=job["manual_run_at"]==slot.as_str();
+                if !manual&&self.db.as_ref().is_some_and(|db|occurrences::completed_occurrence(db,job,&slot)){
+                    if recurring{if let Some(s)=next(){job["next_run_at"]=s.into();}}
+                    return false;
+                }
+                if cron&&!manual&&tz.is_none()&&at<=now&&parse_iso(&slot).is_some(){
+                    if let (Some(wall),Some(current))=(raw_wall(&slot),schedule_wall(now,None)){
+                        if wall>current{
+                            if let Some(s)=next(){job["next_run_at"]=s.into();return false;}
+                        }
+                    }
+                }
+                if at>now&&job["last_status"]!="error"{return false;}
+                let gap=cadence(job,now,tz);
+                if recurring&&at>now&&self.stale(job,gap,running){
+                    let replacement=if cron{next()}else{Some(self.stamp.clone())};
+                    if let Some(s)=replacement{
+                        if let Some(earlier)=parse_aware(&s).filter(|&t|t<at){
+                            slot=s;
+                            at=earlier;
+                            job["next_run_at"]=json!(slot);
+                        }
+                    }
+                }
+                if at>now{return false;}
+                let mut dispatch=normalize_job_record(job.clone());
+                if occurrences::spread_holds(&mut dispatch,at,now,&self.store.dir,gap){return false;}
+                dispatch["_scheduled_instant"]=if manual{Value::Null}else{json!(occurrences::scheduled_instant(&slot))};
+                if !manual&&cron&&moved_off_schedule(job,&slot,at,tz){
+                    if let Some(s)=next(){job["next_run_at"]=s.into();}
+                    return false;
+                }
+                let spread=dispatch["_spread_seconds"].as_i64().unwrap_or_default();
+                let grace=occurrences::spread_grace_seconds(job,gap).max(spread+60);
+                if !manual&&recurring{
+                    if let Some(plan)=missed_runs::fast_forward_missed_recurring(job,now,grace,self.catch_up,next,|prev|{
+                        compute_next_run(&schedule,oneshot_instant(prev,tz)?,tz)
+                    }){
+                        let skip=plan.skip_dispatch();
+                        self.plans.push((job.clone(),plan.clone()));
+                        if let Some(s)=plan.next_run_at{job["next_run_at"]=s.into();}
+                        if skip{return false;}
+                    }
+                    let late=(now-at).max(0.);
+                    let adjusted=late-spread as f64;
+                    let kind=if adjusted>grace as f64{"catch_up"}else if adjusted>300.{"late"}else{"on_time"};
+                    let stamp=json!({"scheduled_at":slot,"dispatched_at":self.stamp,
+                        "lateness_seconds":(late*10.).round()/10.,"kind":kind});
+                    dispatch["last_dispatch"]=stamp.clone();
+                    job["last_dispatch"]=stamp;
+                    job["pending_slot"]=occurrences::pending_slot_stamp(&slot,now,&self.owner);
+                }
+                if once{
+                    let limit=ONESHOT_GRACE_SECONDS as f64;
+                    let hold=dispatch_hold::grace_starts_at(&self.store.dir,at,limit);
+                    let outage=self.health.is_some_and(|h|h.outage_covers(&self.store.dir,at,limit));
+                    if let Some(plan)=missed_runs::retire_expired_oneshot(job,now,Some(hold),outage){
+                        if plan.action==Action::Retire{self.plans.push((job.clone(),plan));return true;}
+                        return false;
+                    }
+                    let times=job["repeat"]["times"].as_u64().unwrap_or_default();
+                    if times>0&&job["repeat"]["completed"].as_u64().unwrap_or_default()>=times{
+                        if running{return false;}
+                        self.wedged.push(job.clone());
+                        return true;
+                    }
+                    let mut claim=json!({"at":self.stamp,"by":self.owner});
+                    if now-at>limit{claim["outage"]=true.into();}
+                    job["run_claim"]=claim.clone();
+                    dispatch["run_claim"]=claim;
+                }
+                self.due.push(dispatch);
+                false
+            }
+        }
+
+        impl CronStore{
+            pub fn get_due_jobs(&self)->Result<Vec<Value>,String>{
+                self.get_due_jobs_with_config(&Value::Null,None)
+            }
+            pub fn get_due_jobs_with_config(&self,config:&Value,health:Option<&StoreHealth>)->Result<Vec<Value>,String>{
+                self.get_due_jobs_matching(config, health, |_| true)
+            }
+            pub(crate) fn get_due_jobs_matching(
+                &self, config: &Value, health: Option<&StoreHealth>, selected: impl Fn(&Value)->bool,
+            ) -> Result<Vec<Value>, String> {
+                let guard=self.lease()?;
+                let (mut jobs,repair)=self.read()?;
+                let original=jobs.clone();
+                let now=now_epoch();
+                let days=config["completed_retention_days"].as_f64().unwrap_or(7.);
+                for job in &mut jobs{
+                    if !selected(job) { continue; }
+                    if !truthy(&job["id"]){
+                        let legacy=job.as_object_mut().unwrap().remove("job_id").filter(truthy);
+                        job["id"]=if let Some(id)=legacy{id}else{
+                            let id:String=guard.0.query_row("SELECT lower(hex(randomblob(6)))",[],|r|r.get(0)).map_err(error)?;
+                            id.into()
+                        };
+                    }
+                    if !job["schedule"].is_object(){job["schedule"]=json!({});}
+                    for key in ["next_run_at","last_run_at"]{
+                        if !job[key].is_null()&&job[key].as_str().and_then(parse_aware).is_none(){
+                            job.as_object_mut().unwrap().remove(key);
+                        }
+                    }
+                }
+                let path=self.dir.join("executions.db");
+                let mut ledger=None;
+                let mut running=BTreeSet::new();
+                let mut db=None;
+                if path.is_file(){
+                    let l=Ledger::open(&self.home)?;
+                    let ids:Vec<_>=jobs.iter().filter_map(|j|j["id"].as_str()).collect();
+                    for batch in ids.chunks(500){
+                        running.extend(l.live_executions(batch).map_err(error)?.into_keys());
+                    }
+                    db=Some(Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW).map_err(error)?);
+                    ledger=Some(l);
+                }
+                let mut scan=Scan{
+                    store:self,now,stamp:utc_iso(now),owner:machine_id(),ttl:run_ttl(),
+                    db,health,catch_up:config["catch_up"].as_bool().unwrap_or(true),
+                    plans:Vec::new(),wedged:Vec::new(),due:Vec::new()
+                };
+                let mut removed=BTreeSet::new();
+                jobs.retain_mut(|job|{
+                    if !selected(job) { return true; }
+                    let expired=days>0.0 &&job["state"]=="completed"&&job["schedule"]["kind"]=="once"
+                        &&job["last_run_at"].as_str().and_then(parse_aware).is_some_and(|t|t<now-days*86400.);
+                    let active=job["id"].as_str().is_some_and(|id|running.contains(id));
+                    if expired||scan.evaluate(job,active){
+                        if let Some(id)=job["id"].as_str(){removed.insert(id.to_owned());}
+                        false
+                    }else{true}
+                });
+                if repair||jobs!=original{
+                    // Never expose an unpersisted one-shot claim to the caller.
+                    self.publish(&jobs,&removed)?;
+                }
+                if let Some(h)=health{h.end_recovery_window(&self.dir);}
+                let save=|id:&str,text:&str|self.save_job_output(id,text,50).map(|_|());
+                for job in scan.wedged{
+                    jobs_oneshot_diagnostics::write_wedged(&job,&scan.stamp,save);
+                }
+                if !scan.plans.is_empty()&&ledger.is_none(){
+                    match Ledger::open(&self.home){
+                        Ok(l)=>ledger=Some(l),
+                        Err(e)=>eprintln!("Cannot record missed cron slots: {e}")
+                    }
+                }
+                for (job,plan) in scan.plans{
+                    if plan.action==Action::Retire{
+                        jobs_oneshot_diagnostics::write_missed(&job,&plan.first,&scan.stamp,save);
+                    }
+                    if let Some(l)=ledger.as_mut(){plan.on_saved(&job,&self.dir,l,|_|{});}
+                }
+                Ok(scan.due)
+            }
+
+            pub fn advance_next_runs(&self,ids:&[&str])->Result<(),String>{
+                if ids.is_empty(){return Ok(());}
+                let wanted:BTreeSet<_>=ids.iter().copied().collect();
+                let _guard=self.lease()?;
+                let (mut jobs,mut changed)=self.read()?;
+                let now=now_epoch();
+                for job in &mut jobs{
+                    if !job["id"].as_str().is_some_and(|id|wanted.contains(id))
+                        ||(is_terminal_job(job)&&!recoverable(job))||!is_recurring(job)||extra_fire::queued(job){continue;}
+                    if let Some(next)=compute_next_run(&job["schedule"],now,zone_for_job(job).as_deref()){
+                        if job["next_run_at"]!=next.as_str(){
+                            job["next_run_at"]=next.into();
+                            changed=true;
+                        }
+                    }
+                }
+                if changed{self.publish(&jobs,&BTreeSet::new())?;}
+                Ok(())
+            }
+        }
+
+        #[cfg(test)]
+        mod tests{
+            use super::*;
+            use std::{fs,hash::{BuildHasher,RandomState}};
+            struct Fixture(CronStore);
+            impl Fixture{
+                fn new(jobs:Value)->Self{
+                    let home=env::temp_dir().join(format!("aa-due-{:x}",RandomState::new().hash_one("due")));
+                    fs::create_dir(&home).unwrap();
+                    let store=CronStore::open(&home).unwrap();
+                    store.publish(jobs.as_array().unwrap(),&BTreeSet::new()).unwrap();
+                    Self(store)
+                }
+            }
+            impl Drop for Fixture{fn drop(&mut self){let _=fs::remove_dir_all(&self.0.home);}}
+
+            #[test]
+            fn one_shot_lock_and_record_repair(){
+                let at=utc_iso(now_epoch()-10.);
+                let fixture=Fixture::new(json!([
+                    {"job_id":"once","schedule":{"kind":"once","run_at":at},"next_run_at":"bad"},
+                    {"id":"paused","enabled":true,"state":"paused","schedule":{"kind":"interval","minutes":1},"next_run_at":at},
+                    {"id":"disabled","enabled":false,"next_run_at":at},
+                    {"id":"old","state":"completed","schedule":{"kind":"once"},"last_run_at":utc_iso(now_epoch()-864000.)}
+                ]));
+                let store=&fixture.0;
+                let due=store.get_due_jobs().unwrap();
+                assert_eq!(due.len(),1);
+                assert_eq!(due[0]["id"],"once");
+                assert!(due[0]["run_claim"]["by"].is_string());
+                assert!(store.get_due_jobs().unwrap().is_empty());
+                assert_eq!(store.get_job("paused").unwrap().unwrap()["enabled"],false);
+                assert!(store.get_job("old").unwrap().is_none());
+            }
+
+            #[test]
+            fn batch_advance_and_pending_slot_recovery(){
+                let at=utc_iso(now_epoch()-10.);
+                let fixture=Fixture::new(json!([
+                    {"id":"r","schedule":{"kind":"interval","minutes":30},"next_run_at":at},
+                    {"id":"done","state":"completed","schedule":{"kind":"interval","minutes":30},"next_run_at":at},
+                    {"id":"future","schedule":{"kind":"once","run_at":utc_iso(now_epoch()+3600.)}}
+                ]));
+                let store=&fixture.0;
+                let due=store.get_due_jobs().unwrap();
+                assert_eq!(due.len(),1);
+                assert_eq!(due[0]["last_dispatch"]["kind"],"on_time");
+                store.advance_next_runs(&["r","r","done","missing","future"]).unwrap();
+                let saved=store.get_job("r").unwrap().unwrap();
+                assert_ne!(saved["next_run_at"],at);
+                assert_eq!(saved["pending_slot"]["scheduled_at"],at);
+                assert!(saved.get("_scheduled_instant").is_none());
+                assert_eq!(store.get_job("done").unwrap().unwrap()["next_run_at"],at);
+                assert_eq!(store.get_due_jobs().unwrap()[0]["next_run_at"],at);
+            }
+
+            #[test]
+            fn missed_runs_skip_or_collapse_and_expired_once_retires(){
+                let at=utc_iso(now_epoch()-3600.);
+                let fixture=Fixture::new(json!([
+                    {"id":"yes","schedule":{"kind":"interval","minutes":5},"catch_up":true,"next_run_at":at},
+                    {"id":"no","schedule":{"kind":"interval","minutes":5},"catch_up":false,"next_run_at":at},
+                    {"id":"expired","schedule":{"kind":"once","run_at":at},"next_run_at":at}
+                ]));
+                let store=&fixture.0;
+                let due=store.get_due_jobs().unwrap();
+                assert_eq!(due.len(),1);
+                assert_eq!(due[0]["id"],"yes");
+                assert_eq!(due[0]["last_dispatch"]["kind"],"catch_up");
+                assert!(store.get_job("expired").unwrap().is_none());
+                assert_ne!(store.get_job("no").unwrap().unwrap()["next_run_at"],at);
+            }
+        }
+    }
+
+
+    fn claim_hostname() -> Option<String> {
+        fs::read_to_string("/proc/sys/kernel/hostname").ok()
+            .or_else(|| std::env::var("COMPUTERNAME").ok())
+            .or_else(|| std::env::var("HOSTNAME").ok())
+            .map(|name| name.trim().to_owned()).filter(|name| !name.is_empty())
+    }
+
+    pub fn machine_id() -> String {
+        std::env::var("AMATERAS_MACHINE_ID").ok()
+            .map(|id| id.trim().to_owned()).filter(|id| !id.is_empty())
+            .unwrap_or_else(|| format!("{}:{}",
+                claim_hostname().as_deref().unwrap_or("unknown"), std::process::id()))
+    }
+
+    fn claim_owner_is_dead(claim: &Value) -> bool {
+        let Some(host) = claim_hostname() else { return false };
+        crate::cron::scheduler_ownership::claim_owner_is_dead(claim, &host, |pid| {
+            if pid == 0 || !cfg!(target_os = "linux") || !Path::new("/proc/self/stat").exists() {
+                return None;
+            }
+            match crate::cron::executions::process_start(pid) {
+                Ok(_) => Some(true),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Some(false),
+                Err(_) => None,
+            }
+        })
+    }
+
+    pub fn claim_is_live(claim: &Value, now: f64, ttl_seconds: f64) -> bool {
+        claim["at"].as_str().and_then(parse_aware)
+            .is_some_and(|at| (0.0..ttl_seconds).contains(&(now - at)))
+            && !claim_owner_is_dead(claim)
+    }
+
+    impl CronStore {
+        fn refresh_claim(&self, id: &str, key: &str, owner: &str) -> Result<bool, String> {
+            let _guard = self.lease()?;
+            let mut jobs = self.load_jobs()?;
+            let Some(job) = jobs.iter_mut().find(|job| job["id"] == id) else {
+                return Ok(false);
+            };
+            if (key == "run_claim" && job["schedule"]["kind"] != "once")
+                || owner.trim().is_empty() || job[key]["by"] != owner
+            {
+                return Ok(false);
+            }
+            job[key]["at"] = json!(utc_iso(now_epoch()));
+            self.save_jobs(&jobs)?;
+            Ok(true)
+        }
+
+        pub fn heartbeat_fire_claim(&self, id: &str, expected_owner: &str) -> Result<bool, String> {
+            self.refresh_claim(id, "fire_claim", expected_owner)
+        }
+
+        pub fn heartbeat_run_claim(&self, id: &str, expected_owner: &str) -> Result<bool, String> {
+            self.refresh_claim(id, "run_claim", expected_owner)
+        }
+
+        pub fn clear_run_claim(&self, id: &str) -> Result<bool, String> {
+            let _guard = self.lease()?;
+            let mut jobs = self.load_jobs()?;
+            let Some(job) = jobs.iter_mut().find(|job| job["id"] == id) else {
+                return Ok(false);
+            };
+            let claim = &job["run_claim"];
+            let outage = json!({"outage":true});
+            if job["schedule"]["kind"] != "once" || claim.is_null() || claim == &outage {
+                return Ok(false);
+            }
+            job["run_claim"] = if truthy(&claim["outage"]) { outage } else { Value::Null };
+            self.save_jobs(&jobs)?;
+            Ok(true)
+        }
+
+        /// The caller supplies a unique owner token for each acquisition.
+        /// Re-read the job under the store lease before checking its current slot.
+        pub fn claim_job_for_fire(&self, job: &Value, owner: &str) -> Result<Option<Value>, String> {
+            self.claim_job_for_fire_with_options(
+                job, owner, crate::cron::constants::FIRE_CLAIM_TTL_SECONDS as f64,
+                false, false, job["_scheduled_instant"].as_str().or(job["next_run_at"].as_str()),
+            )
+        }
+
+        pub fn claim_job_for_fire_with_options(
+            &self, snapshot: &Value, owner: &str, ttl_seconds: f64,
+            force: bool, manual: bool, occurrence: Option<&str>,
+        ) -> Result<Option<Value>, String> {
+            use crate::cron::{constants::FIRE_CLAIM_SKEW_SECONDS, occurrences};
+            let Some(id) = snapshot["id"].as_str().filter(|id| !id.is_empty()) else {
+                return Ok(None);
+            };
+            if owner.trim().is_empty() {
+                return Err("Expected a unique cron fire owner".into());
+            }
+            let _guard = self.lease()?;
+            let mut jobs = self.load_jobs()?;
+            let Some(job) = jobs.iter_mut().find(|job| job["id"] == id) else {
+                return Ok(None);
+            };
+            let recoverable = job["state"] == "error" && is_recurring(job);
+            if (is_terminal_job(job) && !recoverable) || (!force && !super::is_job_runnable(job)) {
+                return Ok(None);
+            }
+            let now = now_epoch();
+            if claim_is_live(&job["fire_claim"], now, ttl_seconds) {
+                return Ok(None);
+            }
+            let manual_fire = force || manual || job["manual_run_at"] == job["next_run_at"];
+            let mut instant = None;
+            if !manual_fire {
+                instant = job["next_run_at"].as_str().and_then(occurrences::scheduled_instant)
+                    .filter(|s| parse_aware(s).is_some_and(|at| at - now < FIRE_CLAIM_SKEW_SECONDS as f64));
+                let path = self.dir.join("executions.db");
+                if path.try_exists().map_err(error)? {
+                    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY
+                        | OpenFlags::SQLITE_OPEN_NOFOLLOW).map_err(error)?;
+                    if occurrences::redelivered_occurrence_taken(
+                        &db, job, occurrence.unwrap_or_default(), instant.as_deref(),
+                    ).map_err(error)? {
+                        return Ok(None);
+                    }
+                    if instant.as_deref().is_some_and(|s| occurrences::completed_occurrence(&db, job, s)) {
+                        if is_recurring(job) {
+                            if let Some(next) = super::compute_next_run(
+                                &job["schedule"], now, job["timezone"].as_str(),
+                            ) {
+                                job["next_run_at"] = json!(next);
+                                self.save_jobs(&jobs)?;
+                            }
+                        }
+                        return Ok(None);
+                    }
+                }
+            }
+            if force { activate(job); }
+            job["fire_claim"] = json!({"at":utc_iso(now), "by":owner});
+            let undo = extra_fire::claim_slot(job, now, manual_fire, manual,
+                |schedule, _, timezone| super::compute_next_run(schedule, now, timezone.as_str()));
+            let mut claimed = job.clone();
+            self.save_jobs(&jobs)?;
+            claimed["_scheduled_instant"] = json!(instant);
+            if let Some(undo) = undo { claimed["_unstarted_undo"] = undo; }
+            Ok(Some(claimed))
+        }
+    }
+
+    #[cfg(test)]
+    mod claim_tests {
+        use super::*;
+
+        fn isolated() -> CronStore {
+            use std::hash::{BuildHasher, RandomState};
+            let dir = std::env::temp_dir().join(format!(
+                "amateras-claim-{:016x}", RandomState::new().hash_one("fire")
+            ));
+            fs::create_dir(&dir).unwrap();
+            CronStore::open(&dir).unwrap()
+        }
+
+        #[test]
+        fn claim_expiry_excludes_future_and_exact_deadline() {
+            let claim = json!({"at":utc_iso(100.0),"by":"opaque"});
+            assert!(claim_is_live(&claim, 100.0, 300.0));
+            assert!(!claim_is_live(&claim, 99.0, 300.0));
+            assert!(!claim_is_live(&claim, 400.0, 300.0));
+            assert!(!claim_is_live(&json!({"at":"invalid"}), 100.0, 300.0));
+        }
+
+        #[test]
+        fn owner_checked_heartbeats_and_outage_marker() {
+            let store = isolated();
+            let job = json!({"id":"j","schedule":{"kind":"once"},"next_run_at":utc_iso(100.0),
+                "run_claim":{"by":"scheduler","at":utc_iso(20.0),"outage":true}});
+            store.save_jobs(std::slice::from_ref(&job)).unwrap();
+            let acquired = store.claim_job_for_fire(&job, "worker1").unwrap().unwrap();
+            assert_eq!(acquired["_scheduled_instant"], utc_iso(100.0));
+            assert!(store.claim_job_for_fire(&job, "worker2").unwrap().is_none());
+            assert!(!store.heartbeat_fire_claim("j", "worker2").unwrap());
+            assert!(store.heartbeat_fire_claim("j", "worker1").unwrap());
+            assert!(!store.heartbeat_run_claim("j", "worker1").unwrap());
+            assert!(store.heartbeat_run_claim("j", "scheduler").unwrap());
+            assert!(store.clear_run_claim("j").unwrap());
+            assert!(!store.clear_run_claim("j").unwrap());
+            let stored = store.get_job("j").unwrap().unwrap();
+            assert_eq!(stored["run_claim"], json!({"outage":true}));
+            assert!(stored.get("_scheduled_instant").is_none());
+            fs::remove_dir_all(&store.home).unwrap();
+        }
+
+        #[test]
+        fn completed_and_redelivered_slots_are_suppressed_but_manual_runs_are_allowed() {
+            let store = isolated();
+            let slot = utc_iso(100.0);
+            let mut job = json!({"id":"j","schedule":{"kind":"once"},"next_run_at":slot});
+            store.save_jobs(std::slice::from_ref(&job)).unwrap();
+            let db = Connection::open(store.dir.join("executions.db")).unwrap();
+            db.execute_batch("CREATE TABLE executions(id TEXT,job_id TEXT,scheduled_instant TEXT,
+                status TEXT,finished_at TEXT,claimed_at TEXT)").unwrap();
+            db.execute("INSERT INTO executions VALUES('e','j',?1,'completed',?1,NULL)", [&slot]).unwrap();
+            assert!(store.claim_job_for_fire(&job, "a").unwrap().is_none());
+            let old = job.clone();
+            job["next_run_at"] = json!(utc_iso(200.0));
+            store.save_jobs(std::slice::from_ref(&job)).unwrap();
+            assert!(store.claim_job_for_fire(&old, "b").unwrap().is_none());
+            let claimed = store.claim_job_for_fire_with_options(&job, "c", 300.0, false, true, None)
+                .unwrap().unwrap();
+            assert!(claimed["_scheduled_instant"].is_null());
+            assert_eq!(claimed["_unstarted_undo"]["next_run_at"], job["next_run_at"]);
+            assert!(store.get_job("j").unwrap().unwrap().get("_unstarted_undo").is_none());
+            drop(db);
+            fs::remove_dir_all(&store.home).unwrap();
+        }
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;

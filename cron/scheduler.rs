@@ -320,11 +320,11 @@ pub struct JobRunner<'a, H, D> {
     pub ledger: &'a mut Ledger,
     pub queue: &'a mut DeliveryQueue,
     pub host: &'a H,
-    pub delivery: &'a SchedulerDelivery<'a, D>,
+    pub delivery: &'a D,
     pub has_adapters: bool,
 }
 
-impl<H: RunHost, D: DeliveryHost> JobRunner<'_, H, D> {
+impl<H: RunHost, D: RunDelivery> JobRunner<'_, H, D> {
     /// Run a directly submitted or pre-claimed job. An already running
     /// execution cannot enter this path a second time.
     pub fn run_one_job(&mut self, mut job: Value, extra: Option<&str>, admitted: bool) -> Result<bool, String> {
@@ -344,7 +344,8 @@ impl<H: RunHost, D: DeliveryHost> JobRunner<'_, H, D> {
         };
         let home = self.home;
         let request = CancelRequest::new(home, &execution);
-        let result = with_cron_execution(home, self.delivery.active_profile, &job, &record, || {
+        let profile = self.delivery.profile().to_owned();
+        let result = with_cron_execution(home, &profile, &job, &record, || {
             self.run_one_job_body(job.clone(), &record, extra, &request)
         });
         if let Err(message) = &result {
@@ -375,7 +376,11 @@ impl<H: RunHost, D: DeliveryHost> JobRunner<'_, H, D> {
                 .map_err(|e| e.to_string())?;
             return Ok(true);
         }
-        let result = run_job(host, self.home, &mut job, extra, request).unwrap_or_else(JobResult::failed);
+        let result = run_job(host, self.home, &mut job, extra, request).unwrap_or_else(|error| {
+            let mut failed = JobResult::failed(error.clone());
+            failed.output = super::jobs_error_text::sanitize_persisted_error(&error);
+            failed
+        });
         if request.is_set() || !self.ledger.touch_execution_progress(execution).map_err(|e| e.to_string())? {
             return lost(self.ledger);
         }
@@ -395,14 +400,13 @@ impl<H: RunHost, D: DeliveryHost> JobRunner<'_, H, D> {
             return Ok(true);
         }
         let mut run = RunOutcome { job, success: result.error.is_none(), error: result.error, ..RunOutcome::default() };
-        let content = compose_run_delivery(host, &mut run, &result.final_response, self.delivery.config);
+        let content = compose_run_delivery(host, &mut run, &result.final_response, self.delivery.config());
         let mut attempted = false;
         if run.should_deliver {
             let failure = !run.success;
             let lane = delivery_lane_value(&run.job, failure);
             if lane == "origin" {
-                let resolved = self.delivery.routes.resolve_delivery_targets(&run.job, failure);
-                run.unresolved_origin = resolved.targets.is_empty() && resolved.skipped.is_empty();
+                run.unresolved_origin = self.delivery.origin_unresolved(&run.job, failure);
             }
             let _fence = host.lock_jobs(Some(id))?;
             if request.is_set() || (!removed && !owns_fire(host, id, owner.as_deref())?)
@@ -411,7 +415,7 @@ impl<H: RunHost, D: DeliveryHost> JobRunner<'_, H, D> {
             }
             if truthy(&run.job["no_agent"]) {
                 attempted = true;
-                run.delivery_error = self.delivery.deliver_result(&mut run.job, &content, failure);
+                run.delivery_error = self.delivery.deliver(&mut run.job, &content, failure);
             } else if !run.unresolved_origin && lane != "local" {
                 enqueue_delivery(self.queue, &mut run, execution, &content).map_err(|e| e.to_string())?;
                 attempted = true;
@@ -426,6 +430,387 @@ impl<H: RunHost, D: DeliveryHost> JobRunner<'_, H, D> {
             return Ok(true);
         }
         finish_completed_run(host, &mut run, owner.as_deref(), execution, false, self.has_adapters)
+    }
+}
+
+
+pub trait RunDelivery {
+    fn profile(&self) -> &str;
+    fn config(&self) -> &Value;
+    fn origin_unresolved(&self, job: &Value, failure: bool) -> bool;
+    fn deliver(&self, job: &mut Value, content: &str, failure: bool) -> Option<String>;
+}
+
+impl<D: DeliveryHost> RunDelivery for SchedulerDelivery<'_, D> {
+    fn profile(&self) -> &str { self.active_profile }
+    fn config(&self) -> &Value { self.config }
+    fn origin_unresolved(&self, job: &Value, failure: bool) -> bool {
+        let resolved = self.routes.resolve_delivery_targets(job, failure);
+        resolved.targets.is_empty() && resolved.skipped.is_empty()
+    }
+    fn deliver(&self, job: &mut Value, content: &str, failure: bool) -> Option<String> {
+        self.deliver_result(job, content, failure)
+    }
+}
+
+pub use local_runtime::{LocalRuntime, RuntimeBackend};
+mod local_runtime {
+    use super::*;
+    use crate::cron::{
+        delivery_outcome::previous_output_delivery_note,
+        incidents::Incidents,
+        job_definition::{DropGuard, JobSchedule},
+        jobs::CronStore,
+        jobs_error_text::sanitize_persisted_error,
+        jobs_time::utc_iso,
+        notepad::Notepad,
+        scheduler_bookkeeping::LocalHost,
+        scheduler_prompt::{build_job_prompt, job_doc_header, job_skill_names, PromptInputs},
+    };
+    use std::{cell::RefCell, fs, io};
+
+    /// All model access is supplied by the caller. No default provider is resolved.
+    pub trait RuntimeBackend {
+        fn validate(&self, job: &Value) -> Result<(), String>;
+        fn answer(&self, job: &Value, prompt: &str, cancel: &CancelRequest<'_>) -> Result<String, String>;
+        fn vetted_skills(&self, job: &Value) -> Result<Vec<String>, String> {
+            if job_skill_names(job).is_empty() { Ok(Vec::new()) }
+            else { Err("Scheduled skills require a configured skill loader".into()) }
+        }
+        fn script(&self, _name: &str, _dir: Option<&str>, _interpreter: Option<&str>) -> Result<String, String> {
+            Err("Scheduled scripts are not enabled".into())
+        }
+        fn monitor_url(&self, _url: &str, _limit: usize, _redirects: usize, _timeout: u64) -> Result<Vec<u8>, String> {
+            Err("URL monitoring requires a safe transport".into())
+        }
+        fn interrupted(&self, _id: &str) -> bool { false }
+    }
+
+    impl<T> JobSchedule for LocalHost<'_, T> {
+        fn parse_schedule(&self, input: &str, job: &Value) -> Result<Value, String> {
+            self.store.parse_schedule(input, job)
+        }
+        fn apply_schedule_update(&self, job: &mut Value, changes: &Value, label: &str) -> Result<(), String> {
+            self.store.apply_schedule_update(job, changes, label)
+        }
+    }
+
+    impl<T> JobStore for LocalHost<'_, T> {
+        fn cron_dir(&self) -> &Path { self.store.cron_dir() }
+        fn lock_jobs(&self, fence: Option<&str>) -> Result<Box<dyn DropGuard + '_>, String> {
+            self.store.lock_jobs(fence)
+        }
+        fn load_jobs(&self) -> Result<Vec<Value>, String> { self.store.load_jobs() }
+        fn save_jobs(&self, jobs: &[Value]) -> Result<(), String> { self.store.save_jobs(jobs) }
+        fn create_job(&self, fields: &Value, receipt: &Value) -> Result<Value, String> {
+            JobStore::create_job(self.store, fields, receipt)
+        }
+    }
+
+    fn snapshot(dir: &Path, id: &str) -> io::Result<PathBuf> {
+        if matches!(id.trim(), "" | "." | "..") || id.contains(['/', '\\', ':', '\0']) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let out = dir.join("output");
+        let folder = out.join(id);
+        let path = folder.join(crate::cron::monitor::SNAPSHOT_FILENAME);
+        if out.is_symlink() || folder.is_symlink() || path.is_symlink() {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        Ok(path)
+    }
+
+    impl<T: RuntimeBackend> MonitorSource for LocalHost<'_, T> {
+        fn run_script(&self, name: &str, dir: Option<&str>, interpreter: Option<&str>) -> Result<String, String> {
+            let path = crate::cron::scheduler_script::resolve_script_path(self.home(), name)?;
+            crate::cron::lifecycle_guard::check_gateway_lifecycle(None, Some(&path)).map_err(|e| e.0)?;
+            self.backend.script(path.to_str().ok_or("Invalid script path")?, dir, interpreter)
+        }
+        fn fetch_safe_url(&self, url: &str, limit: usize, redirects: usize, timeout: u64) -> Result<Vec<u8>, String> {
+            self.backend.monitor_url(url, limit, redirects, timeout)
+        }
+        fn last_output(&self, id: &str) -> Option<String> {
+            let path = snapshot(self.cron_dir(), id).ok()?;
+            if !path.is_file() { return None; }
+            fs::read_to_string(path).ok()
+        }
+        fn save_full_text(&self, _: &str) -> String {
+            "full output retained only in the local monitor snapshot".into()
+        }
+    }
+
+    impl<T: RuntimeBackend> RunHost for LocalHost<'_, T> {
+        fn claim_dispatch(&self, job: &Value) -> Result<bool, String> {
+            self.store.claim_dispatch(job["id"].as_str().ok_or("missing job id")?)
+        }
+        fn check_config_and_payload(&self, job: &Value) -> Result<(), String> {
+            self.backend.validate(job)
+        }
+        fn run_prerun_script(&self, job: &Value) -> Result<(bool, String), String> {
+            self.run_script(job["script"].as_str().ok_or("missing script")?, job["workdir"].as_str(),
+                job["interpreter"].as_str()).map(|text| (true, text))
+        }
+        fn publish_monitor(&self, id: &str, output: &str) -> io::Result<()> {
+            use std::io::Write;
+            use std::hash::{BuildHasher, RandomState};
+            let path = snapshot(self.cron_dir(), id)?;
+            let mut folder = fs::DirBuilder::new();
+            folder.recursive(true);
+            let mut options = fs::OpenOptions::new();
+            options.create_new(true).write(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+                folder.mode(0o700);
+                options.mode(0o600);
+            }
+            folder.create(path.parent().unwrap())?;
+            let tmp = path.with_extension(format!("{:x}.tmp", RandomState::new().hash_one(id)));
+            let mut file = options.open(&tmp)?;
+            let result = (|| {
+                file.write_all(output.as_bytes())?;
+                file.sync_all()?;
+                drop(file);
+                fs::rename(&tmp, &path)
+            })();
+            if result.is_err() { let _ = fs::remove_file(tmp); }
+            result
+        }
+        fn execute(&self, job: &mut Value, prepared: &Value, extra: Option<&str>, cancel: &CancelRequest<'_>) -> JobResult {
+            let result = (|| -> Result<JobResult, String> {
+                let id = job["id"].as_str().ok_or("missing job id")?;
+                let name = job["name"].as_str().unwrap_or(id);
+                let time = utc_iso(now_epoch());
+                if truthy(&job["no_agent"]) {
+                    self.backend.validate(job)?;
+                    let (_, output) = self.run_prerun_script(job)?;
+                    let response = if output.trim().is_empty() { SILENT_MARKER.into() } else { output.clone() };
+                    return Ok(JobResult { output, final_response: response, error: None });
+                }
+                let context = self.cron_dir().join("output");
+                if context.is_symlink() { return Err("Invalid output directory".into()); }
+                let notes = Notepad::new(self.home()).render_notepad_section(id);
+                let skills = self.backend.vetted_skills(job)?;
+                let previous = Ledger::open(self.home()).map(|ledger| {
+                    let queue = DeliveryQueue::open(self.home()).ok();
+                    previous_output_delivery_note(job, &ledger, queue.as_ref())
+                }).unwrap_or_default();
+                let script = &prepared["prerun_script"];
+                let Some(prompt) = build_job_prompt(job, PromptInputs {
+                    run_time: &time, extra: extra.or_else(|| job["manual_run_prompt"].as_str()),
+                    runtime: prepared["monitor_context"].as_str(),
+                    script: script[1].as_str().map(|text| (script[0] == true, text)),
+                    context_root: Some(&context), context_budget: 100_000,
+                    previous_delivery_note: &previous, notepad: &notes, vetted_skills: &skills,
+                })? else { return Ok(JobResult::silent()) };
+                if cancel.is_set() { return Err(cancel.reason().into()); }
+                let answer = self.backend.answer(job, &prompt, cancel)?;
+                let header = job_doc_header(name, id, &time, "agent");
+                let output = format!("{header}\n---\n**Prompt Characters:** {}\n## Prompt\n\n{prompt}\n\n**Response Characters:** {}\n## Response\n\n{answer}\n", prompt.chars().count(), answer.chars().count());
+                Ok(JobResult { output, final_response: answer, error: None })
+            })();
+            result.unwrap_or_else(|e| JobResult::failed(sanitize_persisted_error(&e)))
+        }
+        fn save_output(&self, id: &str, output: &str) -> Result<(), String> {
+            let keep = self.config["cron"]["output_retention"].as_u64().unwrap_or(50);
+            self.store.save_job_output(id, output, keep as usize).map(|_| ()).map_err(|e| e.to_string())
+        }
+        fn interrupted(&self, id: &str) -> bool { self.backend.interrupted(id) }
+        fn is_silent(&self, response: &str) -> bool { response.trim().eq_ignore_ascii_case(SILENT_MARKER) }
+        fn resolve_incidents(&self, job: &Value) {
+            if let (Some(id), Ok(db)) = (job["id"].as_str(), Incidents::open(self.home())) {
+                let _ = db.close_incidents_for_recovered_job(id);
+            }
+        }
+        fn failure_incident(&self, job: &Value, error: &str, declared: bool) -> (bool, Option<String>) {
+            let Ok(mut db) = Incidents::open(self.home()) else { return (false, None) };
+            let Some(job_id) = job["id"].as_str() else { return (false, None) };
+            let Ok((id, _)) = db.upsert_incident(job_id, error, declared.then_some("agent_reported"), None)
+                else { return (false, None) };
+            let incident = db.get_incident(&id).ok().flatten().unwrap_or_default();
+            let hours = self.config["cron"]["failure_repeat_alert_hours"].as_f64().unwrap_or(6.);
+            let suppress = incident["state"] == "closed" ||
+                (incident["state"] == "alerted" && repeat_alert_withheld(&incident, hours, now_epoch()));
+            (suppress, Some(id))
+        }
+        fn summarize_failure(&self, job: &Value, error: &str) -> String {
+            generic_failure_notice(job["name"].as_str().unwrap_or("job"),
+                job["id"].as_str().unwrap_or_default(), &sanitize_persisted_error(error))
+        }
+    }
+
+    /// A synchronous, explicitly scoped runner. It never opens a network
+    /// connection or chooses a fallback provider on its own.
+    pub struct LocalRuntime<P> {
+        store: CronStore,
+        provider: RefCell<P>,
+        profile: String,
+        config: Value,
+        running: RunningJobs,
+        health: crate::cron::store_health::StoreHealth,
+    }
+
+    impl<P: crate::Provider> RuntimeBackend for LocalRuntime<P> {
+        fn validate(&self, job: &Value) -> Result<(), String> {
+            if job_route_pinned(job) || truthy(&job["owner_plugin"]) {
+                return Err("The local runner cannot substitute a pinned model or plugin".into());
+            }
+            if delivery_lane_value(job, false) != "local" || delivery_lane_value(job, true) != "local" {
+                return Err("External delivery requires a configured adapter".into());
+            }
+            if truthy(&job["no_agent"]) || truthy(&job["script"]) || job_has_monitor(job)
+                || !job_skill_names(job).is_empty() || truthy(&job["attach_to_session"])
+                || truthy(&job["context_from"]) || truthy(&job["enabled_toolsets"]) {
+                return Err("This job requires a full scheduler backend".into());
+            }
+            Ok(())
+        }
+
+        fn answer(&self, _: &Value, prompt: &str, cancel: &CancelRequest<'_>) -> Result<String, String> {
+            if cancel.is_set() { return Err(cancel.reason().into()); }
+            let mut provider = self.provider.try_borrow_mut().map_err(|_| "Provider is busy")?;
+            let message = provider.answer_only(&[json!({"role":"user","content":prompt})])?;
+            if cancel.is_set() { return Err(cancel.reason().into()); }
+            if message["role"] != "assistant" || truthy(&message["tool_calls"])
+                || truthy(&message["function_call"]) || message["finish_reason"] == "interrupted" {
+                return Err("Expected a complete text-only assistant response".into());
+            }
+            message["content"].as_str().map(str::to_owned).ok_or_else(|| "Missing response text".into())
+        }
+    }
+
+    impl<P> RunDelivery for LocalRuntime<P> {
+        fn profile(&self) -> &str { &self.profile }
+        fn config(&self) -> &Value { &self.config }
+        fn origin_unresolved(&self, _: &Value, _: bool) -> bool { true }
+        fn deliver(&self, job: &mut Value, _: &str, failure: bool) -> Option<String> {
+            (delivery_lane_value(job, failure) != "local").then(|| "Local delivery only".into())
+        }
+    }
+
+    impl<P: crate::Provider> LocalRuntime<P> {
+        pub fn new(store: CronStore, profile: &str, config: Value, provider: P) -> Self {
+            Self { store, provider: RefCell::new(provider), profile: profile.into(),
+                config, running: RunningJobs::default(), health: Default::default() }
+        }
+
+        pub fn store(&self) -> &CronStore { &self.store }
+
+        /// Run one scan for the supplied IDs only. A provider failure is a
+        /// recorded job outcome. The count reports handled runs, not successes.
+        pub fn run_due(&self, ids: &[&str]) -> Result<usize, String> {
+            use std::hash::{BuildHasher, RandomState};
+            if ids.is_empty() || self.config["cron"]["paused"] == true { return Ok(0); }
+            let host = LocalHost { store: &self.store, config: &self.config, backend: self };
+            let home = host.home();
+            let mut ledger = Ledger::open(home)?;
+            let mut queue = DeliveryQueue::open(home)?;
+            let recovered = queue.recover_abandoned().map_err(|e| e.to_string())?;
+            for event in &recovered { host.settle_delivery_event(event)?; }
+            ledger.recover_interrupted_executions(None).map_err(|e| e.to_string())?;
+            let mut count = 0;
+            let mut seen = HashSet::new();
+            for &id in ids {
+                if id.is_empty() || !seen.insert(id) { continue; }
+                let (mut job, execution) = {
+                    let _guard = self.store.lock_jobs(Some(id))?;
+                    let Some(current) = self.store.get_job(id)? else { continue };
+                    self.validate(&current)?;
+                    if self.running.is_job_running(home, id)
+                        || ledger.live_inflight_execution(id).map_err(|e| e.to_string())?.is_some() {
+                        continue;
+                    }
+                    let mut due = self.store.get_due_jobs_matching(&self.config["cron"], Some(&self.health),
+                        |j| j["id"] == id && self.validate(j).is_ok())?;
+                    if due.len() > 1 { return Err("Duplicate cron job ID".into()); }
+                    let Some(snapshot) = due.pop() else { continue };
+                    let owner = format!("{}:{:016x}", crate::cron::jobs::machine_id(), RandomState::new().hash_one(id));
+                    let Some(mut claimed) = self.store.claim_job_for_fire(&snapshot, &owner)? else { continue };
+                    for key in ["_scheduled_instant", "_spread_seconds", "last_dispatch"] {
+                        if let Some(value) = snapshot.get(key) { claimed[key] = value.clone(); }
+                    }
+                    let record = ledger.create_execution(id, "scheduler", claimed["_scheduled_instant"].as_str())
+                        .map_err(|e| e.to_string())?;
+                    (claimed, record.id)
+                };
+                job["execution_id"] = json!(execution);
+                let mut runner = JobRunner {
+                    home, running: &self.running, ledger: &mut ledger, queue: &mut queue,
+                    host: &host, delivery: self, has_adapters: false,
+                };
+                if runner.run_one_job(job, None, true)? { count += 1; }
+            }
+            Ok(count)
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::{cell::Cell, hash::{BuildHasher, RandomState}, rc::Rc};
+
+        struct Temp(PathBuf);
+        impl Temp {
+            fn new() -> Self {
+                let path = std::env::temp_dir().join(format!("aa-runtime-{:x}", RandomState::new().hash_one(0)));
+                fs::create_dir(&path).unwrap();
+                Self(path)
+            }
+        }
+        impl Drop for Temp {
+            fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
+        }
+
+        struct Fixture(Rc<Cell<usize>>);
+        impl crate::Provider for Fixture {
+            fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+                panic!("A scheduled text-only job must use answer_only")
+            }
+            fn answer_only(&mut self, input: &[Value]) -> Result<Value, String> {
+                assert!(input[0]["content"].as_str().unwrap().contains("weekly report"));
+                self.0.set(self.0.get() + 1);
+                Ok(json!({"role":"assistant","content":"報告済み"}))
+            }
+        }
+
+        #[test]
+        fn due_once_is_archived_and_cannot_replay_after_restart() {
+            let dir = Temp::new();
+            let db = CronStore::open(&dir.0).unwrap();
+            let job = db.create_job(&json!({"prompt":"weekly report","schedule":"in 0m","deliver":"local"})).unwrap();
+            let id = job["id"].as_str().unwrap();
+            let calls = Rc::new(Cell::new(0));
+            let runtime = LocalRuntime::new(db, "default", Value::Null, Fixture(calls.clone()));
+            assert_eq!(runtime.run_due(&[id, id]).unwrap(), 1);
+            drop(runtime);
+            let db = CronStore::open(&dir.0).unwrap();
+            let stored = db.get_job(id).unwrap().unwrap();
+            assert_eq!(stored["state"], "completed");
+            assert_eq!(stored["last_status"], "ok");
+            assert_eq!(stored["repeat"]["completed"], 1);
+            let archived = crate::cron::scheduler_prompt::latest_context(&db.cron_dir().join("output"), id, 1000);
+            assert_eq!(archived.as_deref(), Some("報告済み"));
+            let runtime = LocalRuntime::new(db, "default", Value::Null, Fixture(calls.clone()));
+            assert_eq!(runtime.run_due(&[id]).unwrap(), 0);
+            assert_eq!(calls.get(), 1);
+        }
+
+        #[test]
+        fn no_implicit_model_fallback_or_delivery() {
+            let dir = Temp::new();
+            let db = CronStore::open(&dir.0).unwrap();
+            let calls = Rc::new(Cell::new(0));
+            let runtime = LocalRuntime::new(db, "default", Value::Null, Fixture(calls.clone()));
+            for change in [json!({"model":"explicit"}), json!({"deliver":"slack:channel"})] {
+                let mut fields = json!({"prompt":"weekly report","schedule":"in 0m"});
+                fields.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());
+                let job = runtime.store().create_job(&fields).unwrap();
+                let id = job["id"].as_str().unwrap();
+                assert!(runtime.run_due(&[id]).is_err());
+                assert!(runtime.store().get_job(id).unwrap().unwrap()["run_claim"].is_null());
+            }
+            assert_eq!(calls.get(), 0);
+        }
     }
 }
 

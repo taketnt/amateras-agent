@@ -103,7 +103,7 @@ pub struct RequestContext{
 pub fn request_context(reasoning:&Value,context:&Value)->RequestContext{
     let effort=if reasoning["enabled"]==false{Some("none".to_owned())}else{reasoning["effort"].as_str().map(str::to_owned)};
     RequestContext{model:context["model"].as_str().unwrap_or_default().into(),effort,auxiliary:context.get("session_id").is_none(),
-        delegated_child:context["cache_scope_id"].as_str().is_some_and(crate::agent::prompt_cache_scope::is_sibling_cache_scope)}
+        delegated_child:context["cache_scope_id"].as_str().is_some_and(|id|id.starts_with("sub_"))}
 }
 /// Project metering counts only. No pricing or account lookup.
 pub fn call_usage(usage:&Value)->Value{

@@ -249,6 +249,11 @@ pub mod utils {
     pub mod urls;
 }
 pub mod tools {
+pub mod web_result_cache;
+pub mod web_tools;
+pub mod web_tools_extract;
+pub mod web_tools_truncate;
+pub mod website_policy;
     pub mod ansi_strip;
     pub mod approval;
     pub mod approval_context;

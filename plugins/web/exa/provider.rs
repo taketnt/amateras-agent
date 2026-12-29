@@ -106,7 +106,9 @@ impl ExaWebSearchProvider{
             let Some(row)=response["results"].as_array().into_iter().flatten().find(|r|r["id"]==key||r["url"]==key) else{
                 out.push(page_error(key,"No result for URL"));continue
             };
-            let canonical=row["url"].as_str().filter(|s|public_web_url(s)).unwrap_or(key);
+            let Some(canonical)=row["url"].as_str().filter(|s|public_web_url(s)) else{
+                out.push(page_error(key,"Invalid final URL"));continue
+            };
             let text=row["text"].as_str().unwrap_or("").trim();
             if text.is_empty(){out.push(page_error(key,"No page content"));continue}
             let part=clip(text,MAX_DOCUMENT_BYTES.min(remaining));

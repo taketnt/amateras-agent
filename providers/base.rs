@@ -68,12 +68,13 @@ impl ProviderProfile{
         let mut p=json!({"api_mode":"chat_completions","auth_type":"api_key","display_name":"","description":"",
             "signup_url":"","base_url":"","models_url":"","hostname":"","default_aux_model":"","models_dev_id":"",
             "aliases":[],"env_vars":[],"secret_env_vars":[],"fallback_models":[],"hostnames":[],"metadata_hostnames":[],
-            "static_models":[],"unsupported_response_formats":[],"model_aliases":{},"default_headers":{},"model_capabilities":{},
-            "supports_streaming":null,"supports_health_check":true,"supports_model_listing":true,"supports_vision":false,
+            "static_models":[],"unsupported_response_formats":[],"model_aliases":{},"default_headers":{},"model_capabilities":{}});
+        let features=json!({"supports_streaming":null,"supports_health_check":true,"supports_model_listing":true,"supports_vision":false,
             "supports_vision_tool_messages":true,"supports_prompt_cache_key":false,"hidden":false,"aggregator":false,
             "responses_replay_item_ids":true,"responses_prompt_cache_key":true,"responses_trusts_completed_status":true,
             "responses_native_compaction":true,"responses_profile_reasoning":false,"forwards_max_tokens":false,
             "replays_tool_call_signatures":false,"strict_client":false,"catalog_aliases":false});
+        if let (Some(defaults),Value::Object(flags))=(p.as_object_mut(),features){defaults.extend(flags)}
         for (key,v) in input{
             if let Some(default)=p.get(key){
                 if (default.is_boolean() && !v.is_boolean()) || (default.is_string() && !v.is_string()) ||

@@ -182,6 +182,16 @@ agent.approvals.policy = Policy::parse(&json!({
 - `approvers_only: true` の場合、許可できるのは明示した承認者と管理者です。参加を許可されたメンバーは拒否できます。別のワークスペースや会話からの回答は受け付けません。
 - `Authority::may_answer` の最終引数には送信者の参加許可判定を渡します。このAPIは送信元の本人確認を行いません。Slackなどの実チャットとの連携は未対応です。
 
+### Slackアダプター（Rust API）
+
+`plugins::platforms::slack` で認証済みのSlackイベントを処理できます。ネットワーク接続、署名検証、本人と外部アカウントのひも付けは行いません。未検証のHTTP本文を直接渡さないでください。
+
+1. ホストが認証した導入先のIDを `SlackAdapter::new` に渡します。メッセージは `message_sender`、スラッシュコマンドは `slash_sender` で送信者を抽出します。Slack Connectでは導入先と発言者の所属先が異なる場合があります。導入先が1件の場合は、イベント内の候補が一致しなくてもその導入先に振り分けます。この判定は本人確認には使えません。
+2. ホストが送信した承認カードのメッセージ時刻を `Sender::approval_card` に指定します。ホストが保持するカードと受信側を操作ごとに対応付けます。依頼者に限定する場合は `{"approvers":[]}` と管理者なしの設定を使います。
+3. 検証済みのボタン操作を `handle_approval_action` に渡します。ワークスペース、チャンネル、メッセージ時刻、回答者の権限を確認し、最初の有効な回答だけを返します。既存のボタンIDを受け付けます。承認待ちの期限切れや通信失敗時は呼び出し元で拒否してください。
+
+[テスト例](tests/slack_adapter.rs) では外部通信を行わず、承認結果を `Gate` に渡してタスクを更新しています。
+
 ## 書き込み前の検査
 
 両版の `security_guidance::guarded_write` は保存予定の全文をローカルで検査します。既定の `Warn` は検査結果を添えて保存処理を呼びます。`Block` は検出時と検査不能時（256 KiB超過、非UTF-8、NULを含む入力）に保存処理を呼びません。呼び出し側がパスの認可と更新競合の確認を担当します。現時点でファイル編集ツールや外部プロセスの書き込みには適用されません。
@@ -202,6 +212,21 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 
 | 機能 | 移植元 | 元バージョン | 対応状況 | 対応範囲・差分 |
 |---|---|---|---|---|
+| [Slack送信者と承認](plugins/platforms/slack/adapter.rs) | [plugins/platforms/slack/adapter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter.py) | 1.0.6 | 一部対応 | 導入先の判定、メッセージ・スラッシュコマンドの送信者、承認カードの回答。通信は含まない |
+| [添付の帰属](plugins/platforms/slack/adapter_authorship.rs) | [plugins/platforms/slack/adapter_authorship.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_authorship.py) | 1.0.6 | 一部対応 | 転送・他人のアップロードの区別、表示ラベル。本文中の参照処理は未対応 |
+| [Slack設定](plugins/platforms/slack/adapter_config_readers.rs) | [plugins/platforms/slack/adapter_config_readers.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_config_readers.py) | 1.0.6 | 一部対応 | ローカル設定のフラグとチャンネル集合、代替値の選択 |
+| [転送ファイル](plugins/platforms/slack/adapter_forwarded.rs) | [plugins/platforms/slack/adapter_forwarded.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_forwarded.py) | 1.0.6 | 一部対応 | 転送とリンクの区別、ファイルIDの重複排除、添付表示。本文描画は未対応 |
+| [画像の一括処理](plugins/platforms/slack/adapter_image_batch.rs) | [plugins/platforms/slack/adapter_image_batch.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_image_batch.py) | 1.0.6 | 一部対応 | 許可済みファイル・画像データの整列と代替テキスト。取得・送信は呼び出し元が担当 |
+| [コマンド実行順](plugins/platforms/slack/adapter_slash_lane.rs) | [plugins/platforms/slack/adapter_slash_lane.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_slash_lane.py) | 1.0.6 | 一部対応 | 同一キー内の受付順、キャンセル時の解放。同期処理用 |
+| [コマンド解析](plugins/platforms/slack/adapter_slash_payload.rs) | [plugins/platforms/slack/adapter_slash_payload.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_slash_payload.py) | 1.0.6 | 一部対応 | コマンド本文とスレッドの抽出。登録済みコマンド一覧は呼び出し元が提供 |
+| [非公開返信](plugins/platforms/slack/adapter_slash_reply.rs) | [plugins/platforms/slack/adapter_slash_reply.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/adapter_slash_reply.py) | 1.0.6 | 一部対応 | 返信先とDM初回置換の期限判定。応答URLへの送信は未対応 |
+| [SlackのファイルURL](plugins/platforms/slack/file_urls.rs) | [plugins/platforms/slack/file_urls.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/file_urls.py) | 1.0.6 | 一部対応 | HTTPSのホストとパスを検査。443以外のポート、ユーザー情報、多重符号化は拒否 |
+| [Slack環境設定](plugins/platforms/slack/gateway_env.rs) | [plugins/platforms/slack/gateway_env.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/gateway_env.py) | 1.0.6 | 一部対応 | Bot設定とホームチャンネルの反映。チャンネル変更時に旧利用者情報を破棄 |
+| [Slack送信先](plugins/platforms/slack/send_targets.rs) | [plugins/platforms/slack/send_targets.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/platforms/slack/send_targets.py) | 1.0.6 | 一部対応 | チャンネル、スレッド、ユーザーIDとメンションの解析。名前解決は未対応 |
+| [会話の利用者識別](gateway/session_identity.rs) | [gateway/session_identity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_identity.py) | 1.0.6 | 一部対応 | 認証済み利用者の識別子とプロファイルの復元。認証自体はホストが担当 |
+| [会話のモデル経路](gateway/session_route_identity.rs) | [gateway/session_route_identity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_route_identity.py) | 1.0.6 | 一部対応 | 名前付き接続先とモデル経路の比較。外部レジストリは未接続 |
+| [送信先の共通設定](gateway/platforms/send_targets.rs) | [gateway/platforms/send_targets.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/send_targets.py) | 1.0.6 | 一部対応 | 単発送信の設定と空入力検査。汎用パターン解析は未対応 |
+| [接続先URLの比較](hermes_cli/route_identity.rs) | [hermes_cli/route_identity.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/route_identity.py) | 1.0.6 | 一部対応 | 既定ポート、IPv6、クエリなどの正規化。接続許可の判定には使わない |
 | [Gateway HTTP](gateway/platforms/api_server.rs) | [`gateway/platforms/api_server.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server.py) | 1.0.6 | 一部対応 | ローカルHTTP、単一のBearerキー、承認回答、承認要求と終了イベントのSSE |
 | [Gateway再送判定](gateway/platforms/api_server_run_idempotency.rs) | [`gateway/platforms/api_server_run_idempotency.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_run_idempotency.py) | 1.0.6 | 一部対応 | SQLiteで実行前に予約。単一プロセス・自動削除なし |
 | [Gateway Runs](gateway/platforms/api_server_runs.rs) | [`gateway/platforms/api_server_runs.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_runs.py) | 1.0.6 | 一部対応 | テキスト入力、HTTP 202の応答形式、終了状態の判定。実行ID照会と再起動後の重複排除に対応 |

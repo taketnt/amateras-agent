@@ -369,6 +369,28 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod session_acp_lifecycle;
+pub mod session_authorities;
+pub mod session_cli_turn;
+pub mod session_cron;
+pub mod session_cron_commands;
+pub mod session_dm_threads;
+pub mod session_kanban;
+pub mod session_lifecycle;
+pub mod session_messaging_compress;
+pub mod session_messaging_picks;
+pub mod session_moa_turn;
+pub mod session_persistence;
+pub mod session_plugin_rpc;
+pub mod session_prune;
+pub mod session_reactions;
+pub mod session_recovery;
+pub mod session_routing_state;
+pub mod session_setup;
+pub mod session_stall;
+pub mod session_surface;
+pub mod session_teammate_waits;
+pub mod session_tool_events;
     pub mod agent_cache_pressure;
     pub mod approval_actor;
     pub mod bot_loop_guard;

@@ -43,6 +43,8 @@ pub struct Binding {
     pub private_reply: Option<bool>,
 }
 pub trait NativeHost {
+    /// A preset requires explicit per-turn authorization even on restore.
+    fn allow_moa_preset(&self, _event: &Value, _preset: &str) -> bool { false }
     fn capture_provenance(&self, event: &Value) -> SessionResult<Value>;
     /// Verify sender, profile, role freshness, private lane, command classification and source round-trip.
     /// Returned source is a credential-free projection that resolves to the same adapter.
@@ -192,6 +194,11 @@ pub fn snapshot_native(host: &impl NativeHost, event: &Value) -> SessionResult<V
     let p = host.capture_provenance(event)?;
     let e = adapter_event(event)?;
     let b = validate(host, &e, &p, false)?;
+    if let Some(preset) = e.get("_moa_preset") {
+        if !preset.as_str().is_some_and(|name|name.trim()==name && !name.is_empty() && host.allow_moa_preset(&e,name)){
+            return Err(AuthorityRefusal::new("permission_denied"));
+        }
+    }
     let stamp = e["timestamp"]
         .as_str()
         .filter(|s| parse_aware(s).is_some())
@@ -240,6 +247,7 @@ pub fn snapshot_native(host: &impl NativeHost, event: &Value) -> SessionResult<V
             env["event"][*k] = e[*k].clone();
         }
     }
+    super::session_moa_turn::stamp_moa_turn(&e,&mut env)?;
     Ok(json!({"text":e["text"],"native_text_v1":env}))
 }
 pub use self::snapshot_native as prepare_native;
@@ -264,7 +272,7 @@ pub fn restore_native(
     adapter: &str,
 ) -> SessionResult<Value> {
     let env = &payload["native_text_v1"];
-    if ["automation", "webhook_delivery", "moa_turn_v1"]
+    if ["automation", "webhook_delivery"]
         .iter()
         .any(|k| env.get(*k).is_some())
     {
@@ -300,7 +308,11 @@ pub fn restore_native(
         .unwrap_or_else(|| json!("text"));
     let records = list(env, "media")?;
     e["media_urls"] = Value::Array(vec![json!(""); records.len()]);
+    super::session_moa_turn::restore_moa_turn(env,&mut e)?;
     let b = validate(host, &e, &env["provenance"], true)?;
+    if let Some(preset) = e["_moa_preset"].as_str() {
+        if !host.allow_moa_preset(&e,preset){return Err(AuthorityRefusal::new("permission_denied"))}
+    }
     if env["route"].as_str() != Some(b.route.as_str())
         || host.route(available_source)? != b.route
         || session_id.is_empty()

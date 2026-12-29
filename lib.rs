@@ -247,6 +247,27 @@ pub mod utils {
     pub mod urls;
 }
 pub mod tools {
+pub mod ansi_strip;
+pub mod approval;
+pub mod approval_context;
+pub mod approval_notify_lease;
+pub mod approval_wrappers;
+pub mod approval_yolo;
+pub mod arg_coercion;
+pub mod arg_validation;
+pub mod mcp_elicitation_form;
+pub mod mcp_oauth;
+pub mod mcp_tool_discovery;
+pub mod process_registry;
+pub mod process_registry_access;
+pub mod process_registry_awaiting;
+pub mod process_registry_handoff;
+pub mod process_registry_stdin;
+pub mod process_registry_wait_policy;
+pub mod registry;
+pub mod schema_sanitizer;
+pub mod schemas;
+pub mod toolsets;
     pub mod mcp {
         pub mod auth {
             pub mod coordinator;
@@ -522,4 +543,8 @@ pub mod hermes_cli {
     pub mod commands_platforms;
     pub mod route_identity;
     pub mod slack_cli;
+}
+
+pub mod terminal_backends {
+pub mod process_registry;
 }

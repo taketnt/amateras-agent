@@ -35,7 +35,7 @@ fn validate_caps(p: &Value) -> SessionResult<()> {
     if !p.is_object() {
         return Err(invalid("capabilities"));
     }
-    if !p["client"].is_null() && super::session_client::client_problem(&p["client"]).is_some(){
+    if !p["client"].is_null() && super::session_client::client_problem(&p["client"]).is_some() {
         return Err(invalid("capabilities.client"));
     }
     Ok(())
@@ -47,8 +47,12 @@ pub fn activity(host: &mut impl HelloHost, p: &Value) -> SessionResult<Value> {
     if !p.is_object() {
         return Err(invalid("activity"));
     }
-    if let Some(problem)=super::session_presence::activity_problem(p) {
-        return Err(AuthorityRefusal::with_context("invalid_params",Some("activity"),Some(problem)));
+    if let Some(problem) = super::session_presence::activity_problem(p) {
+        return Err(AuthorityRefusal::with_context(
+            "invalid_params",
+            Some("activity"),
+            Some(problem),
+        ));
     }
     host.report_activity(p)?;
     Ok(json!({}))

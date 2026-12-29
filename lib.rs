@@ -215,8 +215,8 @@ pub mod persistence {
 }
 pub mod agent {
     pub mod context_references;
-pub mod session_worktrees;
     pub mod reply_quote;
+    pub mod session_worktrees;
     pub mod checkpoints {
         pub mod candidates;
         pub mod file_versions;
@@ -370,21 +370,9 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
-pub mod session_backfills {
-pub mod legacy_rows;
-}
-pub mod session_ancillary;
-pub mod session_client;
-pub mod session_commands;
-pub mod session_config;
-pub mod session_execution;
-pub mod session_group_peers;
-pub mod session_presence;
-pub mod session_provider_auth;
-pub mod session_refine;
-pub mod session_setting_commands;
-pub mod session_skin;
-pub mod session_worktrees;
+    pub mod session_backfills {
+        pub mod legacy_rows;
+    }
     pub mod agent_cache_pressure;
     pub mod approval_actor;
     pub mod bot_loop_guard;
@@ -422,6 +410,7 @@ pub mod session_worktrees;
     pub mod session_a2a;
     pub mod session_acp_lifecycle;
     pub mod session_active_list;
+    pub mod session_ancillary;
     pub mod session_api;
     pub mod session_api_media;
     pub mod session_api_turn;
@@ -438,10 +427,13 @@ pub mod session_worktrees;
     pub mod session_clarify_batch;
     pub mod session_clarify_lock;
     pub mod session_cli_turn;
+    pub mod session_client;
     pub mod session_cold_review;
     pub mod session_command_sink;
+    pub mod session_commands;
     pub mod session_complete_path;
     pub mod session_completion_notes;
+    pub mod session_config;
     pub mod session_connections;
     pub mod session_context;
     pub mod session_context_refs;
@@ -459,9 +451,11 @@ pub mod session_worktrees;
     pub mod session_dm_threads;
     pub mod session_envelope;
     pub mod session_events;
+    pub mod session_execution;
     pub mod session_file_versions;
     pub mod session_finite;
     pub mod session_group_controls;
+    pub mod session_group_peers;
     pub mod session_handoff;
     pub mod session_hello;
     pub mod session_history_mount;
@@ -515,6 +509,7 @@ pub mod session_worktrees;
     pub mod session_plugin_rpc;
     pub mod session_policy;
     pub mod session_policy_refresh;
+    pub mod session_presence;
     pub mod session_private_reply;
     pub mod session_producer_lifecycle;
     pub mod session_prompt_history;
@@ -523,6 +518,7 @@ pub mod session_worktrees;
     pub mod session_prompt_pin;
     pub mod session_prompt_restore;
     pub mod session_prompt_suggestion;
+    pub mod session_provider_auth;
     pub mod session_prune;
     pub mod session_queue_batch;
     pub mod session_queue_hold;
@@ -530,6 +526,7 @@ pub mod session_worktrees;
     pub mod session_reactions;
     pub mod session_readiness;
     pub mod session_recovery;
+    pub mod session_refine;
     pub mod session_results;
     pub mod session_retirement;
     pub mod session_retry_admission;
@@ -538,8 +535,10 @@ pub mod session_worktrees;
     pub mod session_routing_state;
     pub mod session_runtime_workers;
     pub mod session_server_requests;
+    pub mod session_setting_commands;
     pub mod session_settlement_recovery;
     pub mod session_setup;
+    pub mod session_skin;
     pub mod session_stall;
     pub mod session_state;
     pub mod session_stored_reads;
@@ -560,6 +559,7 @@ pub mod session_worktrees;
     pub mod session_worker_delegation;
     pub mod session_worker_reservation;
     pub mod session_worker_spawn;
+    pub mod session_worktrees;
     pub mod slash_access;
     pub mod platforms {
         pub mod _http_client_limits;

@@ -546,6 +546,32 @@ pub mod hermes_cli {
 }
 
 pub mod terminal_backends {
+pub mod backends;
+pub mod conformance;
+pub mod credential_files;
+pub mod daytona;
+pub mod device;
+pub mod docker;
+pub mod docker_egress;
+pub mod docker_mount_guard;
+pub mod docker_ownership;
+pub mod env_passthrough;
+pub mod file_sync;
+pub mod lifecycle;
+pub mod local;
+pub mod local_secret_handoff;
+pub mod macos_open;
+pub mod managed_modal;
+pub mod modal;
+pub mod plugin;
+pub mod plugin_secret_env;
+pub mod pty_query_responder;
+pub mod remote_common;
+pub mod ssh;
+pub mod sudo;
+pub mod sudo_askpass;
+pub mod sudo_password_note;
+pub mod vercel_sandbox;
     pub mod config;
     pub mod environment;
     pub mod environment_foreground;

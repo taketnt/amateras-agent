@@ -11,17 +11,32 @@ pub fn platforms_verb_notice(arg: &str, translate: impl FnOnce(&str) -> String) 
 fn header(title: &str, width: usize) -> Vec<String> {
     let bar = format!("+{}+", "-".repeat(width));
     let pad = width.saturating_sub(title.chars().count());
-    let middle = format!("|{}{title}{}|", " ".repeat(pad / 2), " ".repeat(pad - pad / 2));
+    let middle = format!(
+        "|{}{title}{}|",
+        " ".repeat(pad / 2),
+        " ".repeat(pad - pad / 2)
+    );
     vec![String::new(), bar.clone(), middle, bar, String::new()]
 }
 
-pub fn toolsets_lines(catalog: &Toolsets, enabled: &Names, t: impl Fn(&str) -> String) -> Vec<String> {
+pub fn toolsets_lines(
+    catalog: &Toolsets,
+    enabled: &Names,
+    t: impl Fn(&str) -> String,
+) -> Vec<String> {
     let mut out = header(&t("cli.toolsets.header"), 58);
     for name in catalog.get_toolset_names() {
         if let Some(group) = catalog.get_toolset(&name) {
-            let marker = if enabled.contains(&name) { "(*)" } else { "   " };
+            let marker = if enabled.contains(&name) {
+                "(*)"
+            } else {
+                "   "
+            };
             let count = catalog.resolve_toolset(&name).len();
-            out.push(format!("  {marker} {name:<18} [{count:>2} tools] - {}", group.description));
+            out.push(format!(
+                "  {marker} {name:<18} [{count:>2} tools] - {}",
+                group.description
+            ));
         }
     }
     for key in ["currently_enabled_legend", "tip_enable_all", "example"] {
@@ -45,12 +60,19 @@ pub fn platforms_lines(
         out.push(format!("  {}", label("platform_config_header")));
         out.push(format!("  {}", "-".repeat(55)));
         for (id, name) in [
-            ("slack", "Slack"), ("a2a", "A2A"), ("teams", "Teams"),
-            ("google_chat", "Google Chat"), ("line", "LINE"),
+            ("slack", "Slack"),
+            ("a2a", "A2A"),
+            ("teams", "Teams"),
+            ("google_chat", "Google Chat"),
+            ("line", "LINE"),
         ] {
             if let Some(item) = config.platforms.get(id).filter(|p| p.settings.enabled) {
-                let channel = item.settings.home_channel.as_ref()
-                    .map(|c| format!(" → {}", c.name)).unwrap_or_default();
+                let channel = item
+                    .settings
+                    .home_channel
+                    .as_ref()
+                    .map(|c| format!(" → {}", c.name))
+                    .unwrap_or_default();
                 out.push(format!("    ✓ {name:<12} {}{channel}", label("enabled")));
             } else {
                 out.push(format!("    ○ {name:<12} {}", label("not_configured")));
@@ -63,7 +85,11 @@ pub fn platforms_lines(
         out.push(format!("  {}", label("load_error")));
         out.push(format!("  {}", label("to_configure")));
     }
-    out.push(format!("  {} {}", label("config_file"), home.join("config.yaml").display()));
+    out.push(format!(
+        "  {} {}",
+        label("config_file"),
+        home.join("config.yaml").display()
+    ));
     out.push(String::new());
     out
 }
@@ -74,7 +100,10 @@ mod tests {
 
     #[test]
     fn only_the_first_word_controls_the_notice() {
-        assert_eq!(platforms_verb_notice(" PaUSE slack", str::to_owned).as_deref(), Some("pause"));
+        assert_eq!(
+            platforms_verb_notice(" PaUSE slack", str::to_owned).as_deref(),
+            Some("pause")
+        );
         assert!(platforms_verb_notice("list resume", |_| panic!()).is_none());
     }
 }

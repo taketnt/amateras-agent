@@ -70,7 +70,8 @@ mod tests {
             required: vec!["A".into(), "B".into()],
         }];
         let disabled = BTreeSet::from(["slack".into()]);
-        let check = |b| config_check_diagnostics(vec![], &voice, &disabled, &plugins, |k| k == "A" || b);
+        let check =
+            |b| config_check_diagnostics(vec![], &voice, &disabled, &plugins, |k| k == "A" || b);
         assert_eq!(check(false), ["invalid voice. check settings."]);
         assert!(check(true)[1].contains("amateras plugins enable platforms/slack"));
     }

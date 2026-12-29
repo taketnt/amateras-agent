@@ -4,14 +4,21 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const MARKER: &str = "AMATERAS_UPDATE_SYSTEM_PROXY";
 pub const SAVED_PREFIX: &str = "AMATERAS_UPDATE_USER_";
 const ADDED: [&str; 6] = [
-    "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy",
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "NO_PROXY",
+    "no_proxy",
 ];
 const BYPASS: [&str; 2] = ["NO_PROXY", "no_proxy"];
 pub type Env = BTreeMap<String, String>;
 pub type Published = BTreeMap<String, BTreeSet<String>>;
 
 fn published(values: &Published, key: &str, value: &str) -> bool {
-    values.get(&key.to_ascii_lowercase()).is_some_and(|set| set.contains(value))
+    values
+        .get(&key.to_ascii_lowercase())
+        .is_some_and(|set| set.contains(value))
 }
 
 pub fn restore_user_proxy_env(env: &mut Env, values: &Published) {
@@ -38,30 +45,41 @@ pub fn prefer_dotenv_proxy_env(env: &mut Env, values: &Published) {
     if !env.contains_key(MARKER) {
         return;
     }
-    if ["https_proxy", "http_proxy", "all_proxy"].iter()
+    if ["https_proxy", "http_proxy", "all_proxy"]
+        .iter()
         .any(|&key| values.get(key).is_some_and(|set| !set.is_empty()))
     {
         restore_user_proxy_env(env, values);
         return;
     }
-    let Some(user) = BYPASS.iter().filter_map(|&key| env.get(key))
-        .find(|s| published(values, "no_proxy", s)) else {
+    let Some(user) = BYPASS
+        .iter()
+        .filter_map(|&key| env.get(key))
+        .find(|s| published(values, "no_proxy", s))
+    else {
         return;
     };
     if entries(user).any(|s| s == "*") {
         restore_user_proxy_env(env, values);
         return;
     }
-    let original: BTreeSet<_> = BYPASS.iter()
+    let original: BTreeSet<_> = BYPASS
+        .iter()
         .filter_map(|key| env.get(&format!("{SAVED_PREFIX}{key}")))
-        .flat_map(|s| entries(s)).collect();
+        .flat_map(|s| entries(s))
+        .collect();
     let mut seen = BTreeSet::new();
-    let added = BYPASS.iter().filter_map(|&key| env.get(key))
+    let added = BYPASS
+        .iter()
+        .filter_map(|&key| env.get(key))
         .filter(|&s| s != user)
         .flat_map(|s| entries(s))
         .filter(|s| !original.contains(*s));
-    let merged = entries(user).chain(added).filter(|s| seen.insert(*s))
-        .collect::<Vec<_>>().join(",");
+    let merged = entries(user)
+        .chain(added)
+        .filter(|s| seen.insert(*s))
+        .collect::<Vec<_>>()
+        .join(",");
     for key in BYPASS {
         if let Some(value) = env.get_mut(key) {
             value.clone_from(&merged);

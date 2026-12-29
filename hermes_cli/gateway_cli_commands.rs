@@ -37,10 +37,8 @@ impl Handoff<'_> {
     }
 
     pub fn fail_pending(&mut self, reason: &str) -> Result<Value> {
-        self.connection.call(
-            "handoff.fail",
-            json!({"session_id":self.id,"error":reason}),
-        )
+        self.connection
+            .call("handoff.fail", json!({"session_id":self.id,"error":reason}))
     }
 }
 
@@ -51,7 +49,8 @@ pub trait Cli {
     fn print(&mut self, key: &str, fields: Value);
     fn print_session_diff(&mut self, result: &Value, stat_only: bool);
     /// The CLI owns its existing two-phase wait. False means the session moved.
-    fn handoff_wait(&mut self, platform: &str, id: &str, pending: &mut Handoff<'_>) -> Result<bool>;
+    fn handoff_wait(&mut self, platform: &str, id: &str, pending: &mut Handoff<'_>)
+        -> Result<bool>;
 }
 
 fn route(
@@ -64,14 +63,17 @@ fn route(
     match canonical {
         "diff" => {
             let args = cmd.split_once(' ').map_or("", |(_, s)| s);
-            if !args.split_whitespace().any(|s| s.eq_ignore_ascii_case("session")) {
+            if !args
+                .split_whitespace()
+                .any(|s| s.eq_ignore_ascii_case("session"))
+            {
                 return Ok(Verdict::Local);
             }
             let reply = connection.call("rollback.session_diff", json!({"session_id":id}))?;
             if reply["enabled"] == true {
-                let stat = args.split_whitespace().any(|s| {
-                    s.eq_ignore_ascii_case("--stat") || s.eq_ignore_ascii_case("stat")
-                });
+                let stat = args
+                    .split_whitespace()
+                    .any(|s| s.eq_ignore_ascii_case("--stat") || s.eq_ignore_ascii_case("stat"));
                 cli.print_session_diff(&reply, stat);
             } else {
                 cli.print("diff.not_enabled", json!({}));
@@ -92,7 +94,11 @@ fn route(
                 .map_or("", |(_, s)| s.trim())
                 .to_lowercase();
             if platform.is_empty() {
-                for key in ["handoff.usage", "handoff.usage_detail_1", "handoff.usage_detail_2"] {
+                for key in [
+                    "handoff.usage",
+                    "handoff.usage_detail_1",
+                    "handoff.usage_detail_2",
+                ] {
                     cli.print(key, json!({}));
                 }
                 return Ok(Verdict::Handled);
@@ -116,7 +122,10 @@ fn route(
                 json!({"title":title,"platform":platform,"home":home}),
             );
             cli.print("handoff.waiting", json!({}));
-            let mut pending = Handoff { connection, id: &id };
+            let mut pending = Handoff {
+                connection,
+                id: &id,
+            };
             if !cli.handoff_wait(&platform, &id, &mut pending)? {
                 return Ok(Verdict::ExitSession);
             }
@@ -181,7 +190,8 @@ mod tests {
             Ok(())
         }
         fn print(&mut self, key: &str, fields: Value) {
-            self.output.push(fields["text"].as_str().unwrap_or(key).into());
+            self.output
+                .push(fields["text"].as_str().unwrap_or(key).into());
         }
         fn print_session_diff(&mut self, _: &Value, stat: bool) {
             assert!(stat);

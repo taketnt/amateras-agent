@@ -41,14 +41,21 @@ pub fn fingerprints(registry: &Value) -> io::Result<Fingerprints> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid connection registry");
     let mut result = Fingerprints::default();
     for row in registry["connections"].as_array().ok_or_else(invalid)? {
-        let id = row["id"].as_str().filter(|id| !id.is_empty()).ok_or_else(invalid)?;
+        let id = row["id"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .ok_or_else(invalid)?;
         let mut hash = Sha256::new();
         for &field in DIAL_FIELDS {
             let bytes = serde_json::to_vec(&row[field])?;
             hash.update((bytes.len() as u64).to_le_bytes());
             hash.update(bytes);
         }
-        if result.prints.insert(id.into(), hash.finalize().into()).is_none() {
+        if result
+            .prints
+            .insert(id.into(), hash.finalize().into())
+            .is_none()
+        {
             result.order.push(id.into());
         }
     }
@@ -144,9 +151,9 @@ impl StoreWatch {
 }
 
 fn revision(registry: &Value) -> io::Result<u64> {
-    registry["revision"].as_u64().ok_or_else(|| {
-        io::Error::new(io::ErrorKind::InvalidData, "invalid connection revision")
-    })
+    registry["revision"]
+        .as_u64()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid connection revision"))
 }
 
 /// The caller controls scheduling and cancellation. A busy store is retried.

@@ -1,6 +1,9 @@
 //! Threshold policy for a host with a generational collector. Rust itself has no GC.
 use std::{
-    sync::{atomic::{AtomicU64, Ordering}, LazyLock, OnceLock},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        LazyLock, OnceLock,
+    },
     time::Instant,
 };
 
@@ -18,13 +21,21 @@ pub struct FullCollectionPace {
 
 impl Default for FullCollectionPace {
     fn default() -> Self {
-        Self { start: Instant::now(), last: AtomicU64::new(0), thresholds: OnceLock::new() }
+        Self {
+            start: Instant::now(),
+            last: AtomicU64::new(0),
+            thresholds: OnceLock::new(),
+        }
     }
 }
 
 impl FullCollectionPace {
     /// The host registers collection_phase once when this returns true.
-    pub fn defer_full_collections_while_streaming(&self, enabled: bool, normal: Thresholds) -> bool {
+    pub fn defer_full_collections_while_streaming(
+        &self,
+        enabled: bool,
+        normal: Thresholds,
+    ) -> bool {
         let [young, middle, full] = normal;
         if !enabled || young == 0 {
             return false;

@@ -61,7 +61,8 @@ impl Delivery {
 
     fn refuse(&mut self, name: &str, owner: &str, message: &str) {
         if let Some((field, subject)) = transform(name) {
-            let notice = format!("{subject} was withheld because plugin '{owner}' could not inspect it");
+            let notice =
+                format!("{subject} was withheld because plugin '{owner}' could not inspect it");
             let notice = if field == "result" {
                 json!({"error":notice}).to_string()
             } else {
@@ -71,7 +72,8 @@ impl Delivery {
             self.results = vec![json!(notice)];
             self.withheld = true;
         } else {
-            self.results.push(json!({"action":"block","message":message}));
+            self.results
+                .push(json!({"action":"block","message":message}));
         }
     }
 

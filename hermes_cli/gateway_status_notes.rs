@@ -57,11 +57,21 @@ pub fn report_incompatible_owner(
     let running = if pids.is_empty() {
         "The running gateway".to_owned()
     } else {
-        let ids = pids.iter().map(u32::to_string).collect::<Vec<_>>().join(", ");
+        let ids = pids
+            .iter()
+            .map(u32::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
         format!("Gateway is running (PID: {ids})")
     };
-    writeln!(output, "✗ {running} but cannot serve this Amateras ({reason})")?;
-    writeln!(output, "  Another Amateras version started it. TUI, Desktop and chat cannot attach.")?;
+    writeln!(
+        output,
+        "✗ {running} but cannot serve this Amateras ({reason})"
+    )?;
+    writeln!(
+        output,
+        "  Another Amateras version started it. TUI, Desktop and chat cannot attach."
+    )?;
     writeln!(output, "  Replace it with this version")?;
     writeln!(output, "    amateras gateway restart")?;
     Ok(true)
@@ -83,7 +93,10 @@ pub fn print_standalone_by_config(
         .collect();
     if !names.is_empty() {
         let list = names.into_iter().collect::<Vec<_>>().join(", ");
-        writeln!(output, "standalone by config (temporary compatibility shim): {list}")?;
+        writeln!(
+            output,
+            "standalone by config (temporary compatibility shim): {list}"
+        )?;
     }
     Ok(())
 }

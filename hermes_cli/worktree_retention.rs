@@ -7,8 +7,18 @@ use std::{
 };
 
 const OPAQUE: &[&str] = &[
-    "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache",
-    ".ruff_cache", ".tox", ".next", ".turbo", ".cache", ".gradle",
+    "node_modules",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".tox",
+    ".next",
+    ".turbo",
+    ".cache",
+    ".gradle",
 ];
 const MAX_ENTRIES: usize = 200_000;
 pub const KEEP_UNARCHIVABLE: &str = "keep-unarchivable";
@@ -77,7 +87,9 @@ fn walk(wt: &Path, rel: &str) -> Scan {
                 let entry = entry?;
                 scan.entries += 1;
                 if scan.entries > MAX_ENTRIES {
-                    return Err(io::Error::other("over 200000 entries, embedded repository possible"));
+                    return Err(io::Error::other(
+                        "over 200000 entries, embedded repository possible",
+                    ));
                 }
                 if entry.file_name() == ".git" {
                     scan.embedded.push(dir.clone());
@@ -85,7 +97,9 @@ fn walk(wt: &Path, rel: &str) -> Scan {
                 }
                 let meta = fs::symlink_metadata(entry.path())?;
                 if meta.is_dir() && !link(&meta) {
-                    let name = entry.file_name().into_string()
+                    let name = entry
+                        .file_name()
+                        .into_string()
                         .map_err(|_| io::Error::other("non-UTF8 directory"))?;
                     stack.push(format!("{dir}/{name}"));
                 }
@@ -100,15 +114,36 @@ fn walk(wt: &Path, rel: &str) -> Scan {
 }
 
 fn ignored(host: &impl RetentionHost, wt: &Path) -> io::Result<Vec<String>> {
-    let args = ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory",
-        "--no-empty-directory", "-z"];
+    let args = [
+        "ls-files",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "--directory",
+        "--no-empty-directory",
+        "-z",
+    ];
     match git(host, wt, &args) {
-        Ok(s) => Ok(s.split('\0').filter(|p| !p.is_empty()).map(str::to_owned).collect()),
+        Ok(s) => Ok(s
+            .split('\0')
+            .filter(|p| !p.is_empty())
+            .map(str::to_owned)
+            .collect()),
         Err(_) => {
-            let args = ["status", "--porcelain", "-z", "--ignored=traditional",
-                "--untracked-files=normal", "--no-renames"];
+            let args = [
+                "status",
+                "--porcelain",
+                "-z",
+                "--ignored=traditional",
+                "--untracked-files=normal",
+                "--no-renames",
+            ];
             let out = git(host, wt, &args)?;
-            Ok(out.split('\0').filter_map(|s| s.strip_prefix("!! ")).map(str::to_owned).collect())
+            Ok(out
+                .split('\0')
+                .filter_map(|s| s.strip_prefix("!! "))
+                .map(str::to_owned)
+                .collect())
         }
     }
 }
@@ -124,7 +159,9 @@ fn named(paths: &[String]) -> String {
 pub fn disposable_dirs(host: &impl RetentionHost, wt: &Path) -> io::Result<Vec<(String, String)>> {
     let mut found = Vec::new();
     for entry in ignored(host, wt)? {
-        let Some(rel) = entry.strip_suffix('/') else { continue };
+        let Some(rel) = entry.strip_suffix('/') else {
+            continue;
+        };
         let leaf = rel.rsplit('/').next().unwrap_or_default();
         if !OPAQUE.contains(&leaf) || !safe_relative(wt, rel, true)? {
             continue;
@@ -142,12 +179,18 @@ pub fn disposable_dirs(host: &impl RetentionHost, wt: &Path) -> io::Result<Vec<(
 
 pub fn scan_tree(host: &impl RetentionHost, wt: &Path) -> io::Result<Scan> {
     let mut scan = Scan::default();
-    let out = git(host, wt, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    let out = git(
+        host,
+        wt,
+        &["ls-files", "--others", "--exclude-standard", "-z"],
+    )?;
     for path in out.split('\0').filter_map(|p| p.strip_suffix('/')) {
         scan.embedded.push(path.to_owned());
     }
     for entry in ignored(host, wt)? {
-        let Some(rel) = entry.strip_suffix('/') else { continue };
+        let Some(rel) = entry.strip_suffix('/') else {
+            continue;
+        };
         if !safe_relative(wt, rel, true)? {
             continue;
         }
@@ -167,7 +210,9 @@ pub fn hidden_index_edits(host: &impl RetentionHost, wt: &Path) -> io::Result<Ve
     let mut present = Vec::new();
     let out = git(host, wt, &["ls-files", "-v", "-s", "-z"])?;
     for record in out.split('\0').filter(|record| !record.is_empty()) {
-        let (meta, rel) = record.split_once('\t').ok_or_else(|| io::Error::other("bad index entry"))?;
+        let (meta, rel) = record
+            .split_once('\t')
+            .ok_or_else(|| io::Error::other("bad index entry"))?;
         let fields: Vec<_> = meta.split_whitespace().collect();
         let [flag, mode, id, _] = fields.as_slice() else {
             return Err(io::Error::other("bad index flags"));
@@ -200,7 +245,12 @@ pub fn hidden_index_edits(host: &impl RetentionHost, wt: &Path) -> io::Result<Ve
             continue;
         };
         let hash = |arg: &str| {
-            host.git(wt, &["hash-object", "--stdin", arg], &data, Duration::from_secs(60))
+            host.git(
+                wt,
+                &["hash-object", "--stdin", arg],
+                &data,
+                Duration::from_secs(60),
+            )
         };
         if hash("--no-filters")?.trim() != id && hash(&format!("--path={rel}"))?.trim() != id {
             edits.push(rel.to_owned());
@@ -210,20 +260,39 @@ pub fn hidden_index_edits(host: &impl RetentionHost, wt: &Path) -> io::Result<Ve
 }
 
 pub fn private_worktree_refs(host: &impl RetentionHost, wt: &Path) -> io::Result<Vec<String>> {
-    let out = git(host, wt, &[
-        "for-each-ref", "--format=%(refname)%00%(objectname)",
-        "refs/worktree/", "refs/bisect/", "refs/rewritten/",
-    ])?;
+    let out = git(
+        host,
+        wt,
+        &[
+            "for-each-ref",
+            "--format=%(refname)%00%(objectname)",
+            "refs/worktree/",
+            "refs/bisect/",
+            "refs/rewritten/",
+        ],
+    )?;
     let mut private = Vec::new();
     for line in out.lines() {
-        let (name, id) = line.split_once('\0').ok_or_else(|| io::Error::other("bad worktree ref"))?;
+        let (name, id) = line
+            .split_once('\0')
+            .ok_or_else(|| io::Error::other("bad worktree ref"))?;
         if id.is_empty() || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(io::Error::other("bad worktree object ID"));
         }
-        let commits = git(host, wt, &[
-            "rev-list", "--max-count=1", id, "--not", "--branches", "--tags", "--remotes",
-            "--glob=refs/amateras/archive/*",
-        ])?;
+        let commits = git(
+            host,
+            wt,
+            &[
+                "rev-list",
+                "--max-count=1",
+                id,
+                "--not",
+                "--branches",
+                "--tags",
+                "--remotes",
+                "--glob=refs/amateras/archive/*",
+            ],
+        )?;
         if !commits.trim().is_empty() {
             private.push(name.to_owned());
         }
@@ -245,26 +314,48 @@ pub fn removal_blocker(
         }
         let scan = scan_tree(host, wt)?;
         if let Some(first) = scan.embedded.first() {
-            return Ok(Some((KEEP_UNARCHIVABLE, format!("embedded repository {first} cannot be archived"))));
+            return Ok(Some((
+                KEEP_UNARCHIVABLE,
+                format!("embedded repository {first} cannot be archived"),
+            )));
         }
         if !scan.blind.is_empty() {
-            return Ok(Some((KEEP_UNARCHIVABLE, format!("ignored files: {}", scan.blind))));
+            return Ok(Some((
+                KEEP_UNARCHIVABLE,
+                format!("ignored files: {}", scan.blind),
+            )));
         }
         let refs = private_worktree_refs(host, wt)?;
         if !refs.is_empty() {
-            return Ok(Some((KEEP_WORKTREE_REFS,
-                format!("per-worktree ref {} holds commits no branch has", named(&refs)))));
+            return Ok(Some((
+                KEEP_WORKTREE_REFS,
+                format!(
+                    "per-worktree ref {} holds commits no branch has",
+                    named(&refs)
+                ),
+            )));
         }
         if !skipped.is_empty() {
-            let paths: Vec<_> = skipped.iter()
-                .map(|v| v["path"].as_str().unwrap_or("?").to_owned()).collect();
-            return Ok(Some((KEEP_LARGE_UNTRACKED,
-                format!("untracked file(s) over the archive size cap: {}", named(&paths)))));
+            let paths: Vec<_> = skipped
+                .iter()
+                .map(|v| v["path"].as_str().unwrap_or("?").to_owned())
+                .collect();
+            return Ok(Some((
+                KEEP_LARGE_UNTRACKED,
+                format!(
+                    "untracked file(s) over the archive size cap: {}",
+                    named(&paths)
+                ),
+            )));
         }
         Ok(None)
     };
-    check().unwrap_or_else(|e| Some((KEEP_UNARCHIVABLE,
-        format!("could not verify the tree is safe to remove: {e}"))))
+    check().unwrap_or_else(|e| {
+        Some((
+            KEEP_UNARCHIVABLE,
+            format!("could not verify the tree is safe to remove: {e}"),
+        ))
+    })
 }
 
 #[cfg(test)]
@@ -280,7 +371,8 @@ mod tests {
                 "for-each-ref" => "refs/bisect/first\0abc\n",
                 "rev-list" => "abc\n",
                 _ => "",
-            }.into())
+            }
+            .into())
         }
         fn submodule_work(&self, _: &Path, gitlinks: bool) -> io::Result<Option<String>> {
             Ok(gitlinks.then(|| "submodule".into()))
@@ -295,8 +387,14 @@ mod tests {
         let host = Local(".venv/\0");
         let dirs = disposable_dirs(&host, &wt)?;
         assert_eq!(dirs[0].1, "embedded repository .venv/src/tool");
-        assert_eq!(removal_blocker(&host, &wt, &[], false).unwrap().0, KEEP_UNARCHIVABLE);
-        assert_eq!(removal_blocker(&host, &wt, &[], true).unwrap().0, KEEP_SUBMODULE_WORK);
+        assert_eq!(
+            removal_blocker(&host, &wt, &[], false).unwrap().0,
+            KEEP_UNARCHIVABLE
+        );
+        assert_eq!(
+            removal_blocker(&host, &wt, &[], true).unwrap().0,
+            KEEP_SUBMODULE_WORK
+        );
         assert_eq!(hidden_index_edits(&host, &wt)?, vec!["gone"]);
         fs::remove_dir_all(wt)
     }
@@ -304,8 +402,14 @@ mod tests {
     #[test]
     fn private_refs_and_unsafe_paths_fail_closed() {
         let wt = Path::new(".");
-        assert_eq!(removal_blocker(&Local(""), wt, &[], false).unwrap().0, KEEP_WORKTREE_REFS);
+        assert_eq!(
+            removal_blocker(&Local(""), wt, &[], false).unwrap().0,
+            KEEP_WORKTREE_REFS
+        );
         let host = Local("../node_modules/\0");
-        assert_eq!(removal_blocker(&host, wt, &[], false).unwrap().0, KEEP_UNARCHIVABLE);
+        assert_eq!(
+            removal_blocker(&host, wt, &[], false).unwrap().0,
+            KEEP_UNARCHIVABLE
+        );
     }
 }

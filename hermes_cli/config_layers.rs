@@ -55,14 +55,16 @@ pub fn read_yaml_layers(
     parse: impl Fn(&str) -> Result<Value, String>,
 ) -> Result<Value, String> {
     let user = read_layer(&home.join("config.yaml"), &parse)?;
-    let mut result = super::config_model_section::normalize_root_model_keys(&expand_env_vars(&user, env));
+    let mut result =
+        super::config_model_section::normalize_root_model_keys(&expand_env_vars(&user, env));
     let Some(path) = managed_path else {
         return Ok(result);
     };
     let mut managed = match read_layer(path, &parse) {
-        Ok(layer) => super::config_model_section::normalize_root_model_keys(
-            &expand_env_vars(&layer, &EnvRefs::process()),
-        ),
+        Ok(layer) => super::config_model_section::normalize_root_model_keys(&expand_env_vars(
+            &layer,
+            &EnvRefs::process(),
+        )),
         Err(_) if !strict_managed => return Ok(result),
         Err(error) => return Err(error),
     };
@@ -78,8 +80,8 @@ pub fn read_yaml_layers(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::config_env_refs::Environment;
+    use super::*;
 
     #[test]
     fn absent_user_still_honors_policy_and_invalid_input_fails() -> io::Result<()> {
@@ -89,16 +91,29 @@ mod tests {
         let admin = home.join("managed.yaml");
         let staged = Environment::from([("LOCAL".into(), "demo".into())]);
         let read = |strict| {
-            read_yaml_layers(&home, strict, &EnvRefs::refs_read_from(&staged), Some(&admin), |s| {
-                serde_json::from_str(s).map_err(|_| "invalid document".to_owned())
-            })
+            read_yaml_layers(
+                &home,
+                strict,
+                &EnvRefs::refs_read_from(&staged),
+                Some(&admin),
+                |s| serde_json::from_str(s).map_err(|_| "invalid document".to_owned()),
+            )
         };
-        fs::write(&admin, r#"{"model":{"provider":"custom"},"nested":{"x":3},"section":null}"#)?;
+        fs::write(
+            &admin,
+            r#"{"model":{"provider":"custom"},"nested":{"x":3},"section":null}"#,
+        )?;
         assert_eq!(read(true).unwrap()["model"]["provider"], "custom");
         assert!(!user.exists());
-        fs::write(&user, r#"{"model":"${LOCAL}","nested":{"x":1,"y":2},"section":{"role":"a"}}"#)?;
+        fs::write(
+            &user,
+            r#"{"model":"${LOCAL}","nested":{"x":1,"y":2},"section":{"role":"a"}}"#,
+        )?;
         let config = read(true).unwrap();
-        assert_eq!(config["model"], json!({"provider":"custom","default":"demo"}));
+        assert_eq!(
+            config["model"],
+            json!({"provider":"custom","default":"demo"})
+        );
         assert_eq!(config["nested"], json!({"x":3,"y":2}));
         assert_eq!(config["section"]["role"], "a");
         fs::write(&admin, "false")?;

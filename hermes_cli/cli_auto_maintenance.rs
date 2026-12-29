@@ -124,7 +124,10 @@ fn run(
                 .ok_or("invalid auto-archive days")?,
         };
         let interval_hours = integer(cfg, "min_interval_hours", 24)?;
-        if host.permitted(&Action::Archive { idle_days, interval_hours }) {
+        if host.permitted(&Action::Archive {
+            idle_days,
+            interval_hours,
+        }) {
             host.maybe_auto_archive(idle_days, interval_hours)?;
             events.push(Outcome::ArchiveChecked);
         } else {

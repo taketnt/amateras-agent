@@ -19,7 +19,11 @@ pub fn provider_has_credentials(
     inspect: impl FnOnce(&str) -> Option<CredentialStatus>,
 ) -> bool {
     let id = provider.trim().to_ascii_lowercase();
-    if id == "custom" || id.strip_prefix("custom:").is_some_and(|s| !s.trim().is_empty()) {
+    if id == "custom"
+        || id
+            .strip_prefix("custom:")
+            .is_some_and(|s| !s.trim().is_empty())
+    {
         return true;
     }
     if !ADOPTED_PROVIDERS.contains(&id.as_str()) {
@@ -96,7 +100,9 @@ impl Catalogs {
         current: &str,
     ) -> Option<String> {
         let id = normalize(registry, current)?;
-        let cached = self.cached.profile_slot_get(Some(registry), &id, Value::Null);
+        let cached = self
+            .cached
+            .profile_slot_get(Some(registry), &id, Value::Null);
         catalog_match(model, &catalog_ids(&cached)?)
     }
 
@@ -139,7 +145,12 @@ impl Catalogs {
         vendor(model).is_some_and(|v| self.native_vendor(registry, provider).as_ref() == Some(&v))
     }
 
-    pub fn native_first(&self, registry: &Registry, providers: &[String], model: &str) -> Vec<String> {
+    pub fn native_first(
+        &self,
+        registry: &Registry,
+        providers: &[String],
+        model: &str,
+    ) -> Vec<String> {
         let mut ordered = providers.to_owned();
         if let Some(owner) = vendor(model) {
             ordered.sort_by_key(|id| self.native_vendor(registry, id).as_ref() != Some(&owner));
@@ -161,7 +172,7 @@ mod tests {
         catalogs.cached.profile_slot_set(
             Some(&registry),
             "openai-codex",
-            json!(["openai/gpt-test","GPT-test"]),
+            json!(["openai/gpt-test", "GPT-test"]),
         );
         let resolve = |r| catalogs.current_provider_catalog_match(r, "gpt-test", "chatgpt");
         assert_eq!(resolve(&registry).as_deref(), Some("GPT-test"));
@@ -172,9 +183,13 @@ mod tests {
     fn ambiguous_catalog_has_no_native_vendor() {
         let registry = Registry::new();
         let mut catalogs = Catalogs::default();
-        catalogs.curated.insert("anthropic".into(), vec!["claude-x".into(), "other".into()]);
+        catalogs
+            .curated
+            .insert("anthropic".into(), vec!["claude-x".into(), "other".into()]);
         assert_eq!(catalogs.native_vendor(&registry, "anthropic"), None);
-        catalogs.relisted.insert("anthropic".into(), BTreeSet::from(["other".into()]));
+        catalogs
+            .relisted
+            .insert("anthropic".into(), BTreeSet::from(["other".into()]));
         let order = ["openrouter".into(), "anthropic".into(), "custom".into()];
         assert_eq!(
             catalogs.native_first(&registry, &order, "claude-new"),

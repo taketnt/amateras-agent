@@ -49,9 +49,13 @@ mod tests {
     #[test]
     fn defaults_and_explicit_flags() {
         assert!(runs_ignoring_config(&json!({"command":"config"})));
-        assert!(runs_ignoring_config(&json!({"command":"doctor","fix":false})));
+        assert!(runs_ignoring_config(
+            &json!({"command":"doctor","fix":false})
+        ));
         assert!(!runs_ignoring_config(&json!({"command":"doctor"})));
-        assert!(!runs_ignoring_config(&json!({"command":"acp","setup":false})));
+        assert!(!runs_ignoring_config(
+            &json!({"command":"acp","setup":false})
+        ));
         assert!(!runs_ignoring_config(&json!({"command":"gateway"})));
         let args = json!({"command":"sessions","sessions_action":"delete"});
         let error = run_command::<()>(&args, true, |_| panic!()).unwrap_err();

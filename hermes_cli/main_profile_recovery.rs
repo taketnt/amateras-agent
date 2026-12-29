@@ -9,9 +9,9 @@ fn command_argv<'a>(mut args: &'a [&'a str]) -> &'a [&'a str] {
             break;
         }
         args = match head {
-            "-z" | "--oneshot" | "-m" | "--model" | "--provider" | "--reasoning"
-            | "-t" | "--toolsets" | "-r" | "--resume" | "-s" | "--skills" | "--usage-file"
-            | "--in" | "--cpu-profile" | "-c" | "--continue" | "-p" | "--profile" => {
+            "-z" | "--oneshot" | "-m" | "--model" | "--provider" | "--reasoning" | "-t"
+            | "--toolsets" | "-r" | "--resume" | "-s" | "--skills" | "--usage-file" | "--in"
+            | "--cpu-profile" | "-c" | "--continue" | "-p" | "--profile" => {
                 rest.get(1..).unwrap_or_default()
             }
             _ => rest,
@@ -22,10 +22,24 @@ fn command_argv<'a>(mut args: &'a [&'a str]) -> &'a [&'a str] {
 
 fn uninstall_keeps_data(mut args: &[&str]) -> bool {
     const FLAGS: &[&str] = &[
-        "--help", "--full", "--gui", "--data", "--migrate-from-source", "--keep-checkout",
-        "--force-stop", "--json", "--inspect-source-migration", "--running-app-path",
-        "--bundle-version", "--bundle-commit", "--bundle-commit-date", "--no-reregister-service",
-        "--gui-summary", "--yes", "--dry-run", "--desktop-userdata",
+        "--help",
+        "--full",
+        "--gui",
+        "--data",
+        "--migrate-from-source",
+        "--keep-checkout",
+        "--force-stop",
+        "--json",
+        "--inspect-source-migration",
+        "--running-app-path",
+        "--bundle-version",
+        "--bundle-commit",
+        "--bundle-commit-date",
+        "--no-reregister-service",
+        "--gui-summary",
+        "--yes",
+        "--dry-run",
+        "--desktop-userdata",
     ];
     let mut mode = None;
     let mut destructive = false;
@@ -38,8 +52,13 @@ fn uninstall_keeps_data(mut args: &[&str]) -> bool {
             _ if !token.starts_with("--") => continue,
             _ => (),
         }
-        let (prefix, inline) = token.split_once('=').map_or((token, None), |(k, v)| (k, Some(v)));
-        let mut options = FLAGS.iter().copied().filter(|flag| flag.starts_with(prefix));
+        let (prefix, inline) = token
+            .split_once('=')
+            .map_or((token, None), |(k, v)| (k, Some(v)));
+        let mut options = FLAGS
+            .iter()
+            .copied()
+            .filter(|flag| flag.starts_with(prefix));
         let flag = if FLAGS.contains(&prefix) {
             prefix
         } else {
@@ -50,8 +69,12 @@ fn uninstall_keeps_data(mut args: &[&str]) -> bool {
             }
         };
         match flag {
-            "--migrate-from-source" | "--running-app-path" | "--bundle-version"
-            | "--bundle-commit" | "--bundle-commit-date" | "--desktop-userdata" => {
+            "--migrate-from-source"
+            | "--running-app-path"
+            | "--bundle-version"
+            | "--bundle-commit"
+            | "--bundle-commit-date"
+            | "--desktop-userdata" => {
                 let value = if let Some(value) = inline {
                     value
                 } else if let Some((&value, rest)) = args.split_first() {
@@ -71,7 +94,10 @@ fn uninstall_keeps_data(mut args: &[&str]) -> bool {
             "--help" => return true,
             _ => (),
         }
-        if matches!(flag, "--full" | "--data" | "--gui" | "--migrate-from-source") {
+        if matches!(
+            flag,
+            "--full" | "--data" | "--gui" | "--migrate-from-source"
+        ) {
             if mode.replace(flag).is_some_and(|old| old != flag) {
                 return false;
             }
@@ -105,11 +131,23 @@ mod tests {
 
     #[test]
     fn rejects_data_loss_ambiguous_options_and_missing_values() {
-        for flag in ["--full", "--fu", "--dat", "--d", "--f", "--data=yes", "--migrate"] {
+        for flag in [
+            "--full",
+            "--fu",
+            "--dat",
+            "--d",
+            "--f",
+            "--data=yes",
+            "--migrate",
+        ] {
             assert!(!allowed(&["uninstall", "-y", flag]));
         }
         assert!(allowed(&["uninstall", "--gui"]));
-        assert!(allowed(&["uninstall", "--migrate-from-source=src", "--keep-checkout"]));
+        assert!(allowed(&[
+            "uninstall",
+            "--migrate-from-source=src",
+            "--keep-checkout"
+        ]));
         assert!(allowed(&["uninstall", "--full", "--help"]));
         assert!(allowed(&["uninstall"]));
     }

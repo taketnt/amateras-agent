@@ -23,7 +23,11 @@ impl State {
     }
 
     fn matches(&self, token: &str) -> bool {
-        !token.is_empty() && self.permit.as_ref().is_some_and(|(current, _)| current == token)
+        !token.is_empty()
+            && self
+                .permit
+                .as_ref()
+                .is_some_and(|(current, _)| current == token)
     }
 }
 
@@ -154,11 +158,14 @@ mod tests {
         assert_eq!(fence.active_count(), 1);
         assert_eq!(fence.prepare(|| panic!(), || panic!())["ok"], false);
         drop(admission);
-        let reply = fence.prepare(|| {
-            assert!(fence.acquire().is_none());
-            assert_eq!(fence.prepare(|| panic!(), || panic!())["ok"], false);
-            Some(true)
-        }, || Some([255; 32]));
+        let reply = fence.prepare(
+            || {
+                assert!(fence.acquire().is_none());
+                assert_eq!(fence.prepare(|| panic!(), || panic!())["ok"], false);
+                Some(true)
+            },
+            || Some([255; 32]),
+        );
         let token = reply["token"].as_str().unwrap();
         assert_eq!(token, format!("{}8", "_".repeat(42)));
         assert_eq!(fence.commit("wrong")["ok"], false);

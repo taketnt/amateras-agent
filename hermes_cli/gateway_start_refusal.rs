@@ -16,7 +16,12 @@ fn record_path(home: &Path) -> PathBuf {
 }
 
 fn now() -> Option<f64> {
-    Some(SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).ok()?.as_secs_f64())
+    Some(
+        SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .ok()?
+            .as_secs_f64(),
+    )
 }
 
 pub fn record_start_refusal(home: &Path, reason_code: &str, detail: &str) {

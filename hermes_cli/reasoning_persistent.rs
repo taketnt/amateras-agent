@@ -13,8 +13,17 @@ pub struct Route<'a> {
     pub account_offers: Option<bool>,
 }
 
-fn persistent_offered(model: &str, provider: &str, base_url: &str, account_offers: Option<bool>) -> bool {
-    let provider = if provider.eq_ignore_ascii_case("codex") { "openai-codex" } else { provider };
+fn persistent_offered(
+    model: &str,
+    provider: &str,
+    base_url: &str,
+    account_offers: Option<bool>,
+) -> bool {
+    let provider = if provider.eq_ignore_ascii_case("codex") {
+        "openai-codex"
+    } else {
+        provider
+    };
     if !route_supports_persistent_reasoning(provider, model, "", base_url) {
         return false;
     }
@@ -29,14 +38,23 @@ pub fn persistent_available(route: Route<'_>) -> bool {
             route.api_mode.trim().to_ascii_lowercase().as_str(),
             "" | "auto" | "amateras" | "default" | "codex_responses" | "codex_app_server"
         )
-        && persistent_offered(route.model, route.provider, route.base_url, route.account_offers)
+        && persistent_offered(
+            route.model,
+            route.provider,
+            route.base_url,
+            route.account_offers,
+        )
 }
 
 pub fn filter_persistent<'a>(levels: &[&'a str], route: Route<'_>) -> Vec<&'a str> {
     if !levels.contains(&PERSISTENT) || persistent_available(route) {
         return levels.to_vec();
     }
-    levels.iter().copied().filter(|level| *level != PERSISTENT).collect()
+    levels
+        .iter()
+        .copied()
+        .filter(|level| *level != PERSISTENT)
+        .collect()
 }
 
 pub fn is_persistent(effort: &str) -> bool {
@@ -73,10 +91,16 @@ mod tests {
     #[test]
     fn unsupported_modes_are_filtered_without_affecting_ordinary_levels() {
         let route = Route {
-            provider: "openai", model: "gpt-6.3-astra", base_url: "",
-            api_mode: "chat_completions", account_offers: Some(true),
+            provider: "openai",
+            model: "gpt-6.3-astra",
+            base_url: "",
+            api_mode: "chat_completions",
+            account_offers: Some(true),
         };
-        assert_eq!(filter_persistent(&["low", "persistent", "high"], route), ["low", "high"]);
+        assert_eq!(
+            filter_persistent(&["low", "persistent", "high"], route),
+            ["low", "high"]
+        );
         assert!(persistent_rejection(" PERSISTENT ", route).is_some());
         let config = serde_json::json!({"effort":"persistent"});
         assert!(ordinary_reasoning_config(&config, route.model, |v, _| Some(v.clone())).is_none());

@@ -42,7 +42,11 @@ pub fn raw_manifest_url(repo: &str, sha: &str, subdir: &str) -> Option<String> {
     let repo = repo.strip_suffix('/').unwrap_or(repo);
     let (owner, name) = repo.split_once('/')?;
     let name = name.strip_suffix(".git").unwrap_or(name);
-    if !segment(owner) || !segment(name) || sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if !segment(owner)
+        || !segment(name)
+        || sha.len() != 40
+        || !sha.bytes().all(|b| b.is_ascii_hexdigit())
+    {
         return None;
     }
     let sub = subdir.trim_matches('/');
@@ -54,7 +58,9 @@ pub fn raw_manifest_url(repo: &str, sha: &str, subdir: &str) -> Option<String> {
     } else {
         format!("{sub}/plugin.json")
     };
-    Some(format!("https://raw.githubusercontent.com/{owner}/{name}/{sha}/{path}"))
+    Some(format!(
+        "https://raw.githubusercontent.com/{owner}/{name}/{sha}/{path}"
+    ))
 }
 
 fn field<'a>(entry: &'a Value, key: &str) -> &'a str {
@@ -62,7 +68,11 @@ fn field<'a>(entry: &'a Value, key: &str) -> &'a str {
 }
 
 fn key(entry: &Value) -> Option<String> {
-    raw_manifest_url(field(entry, "repo"), field(entry, "sha"), field(entry, "subdir"))
+    raw_manifest_url(
+        field(entry, "repo"),
+        field(entry, "sha"),
+        field(entry, "subdir"),
+    )
 }
 
 #[derive(Default)]
@@ -117,7 +127,10 @@ impl Catalog<'_> {
                 return missing(format!("needs {}", gpu_label(decl.required_gpu())))
             }
             "version_too_old" => {
-                let found = available.version.map(|v| format!(" (found {v})")).unwrap_or_default();
+                let found = available
+                    .version
+                    .map(|v| format!(" (found {v})"))
+                    .unwrap_or_default();
                 let min = available.min_version.unwrap_or_default();
                 return missing(format!("needs {title} {min} or newer{found}"));
             }
@@ -169,7 +182,9 @@ impl Catalog<'_> {
         let Some(Some(manifest)) = key(entry).and_then(|k| self.manifests.0.get(&k)) else {
             return UNKNOWN;
         };
-        let Some(servers) = manifest["extensions"]["com.nousresearch.hermes"]["servers"].as_object() else {
+        let Some(servers) =
+            manifest["extensions"]["com.nousresearch.hermes"]["servers"].as_object()
+        else {
             return UNKNOWN;
         };
         let mut parsed = Vec::new();
@@ -204,15 +219,16 @@ impl Catalog<'_> {
         let Some(platforms) = entry["platforms"].as_array() else {
             return entry["platforms"].is_null();
         };
-        platforms.is_empty() || platforms.iter().any(|p| {
-            let os = p.as_str().unwrap_or_default().to_lowercase();
-            let os = match os.as_str() {
-                "macos" => "darwin",
-                "windows" => "win32",
-                value => value,
-            };
-            self.facts.os_family == os
-        })
+        platforms.is_empty()
+            || platforms.iter().any(|p| {
+                let os = p.as_str().unwrap_or_default().to_lowercase();
+                let os = match os.as_str() {
+                    "macos" => "darwin",
+                    "windows" => "win32",
+                    value => value,
+                };
+                self.facts.os_family == os
+            })
     }
 
     fn onboarding(&self) -> Vec<&Value> {
@@ -223,7 +239,10 @@ impl Catalog<'_> {
     }
 
     pub fn onboarding_names(&self) -> Vec<String> {
-        self.onboarding().into_iter().map(|e| field(e, "name").to_owned()).collect()
+        self.onboarding()
+            .into_iter()
+            .map(|e| field(e, "name").to_owned())
+            .collect()
     }
 
     pub fn onboarding_entries(&self) -> Vec<Value> {
@@ -242,7 +261,9 @@ impl Catalog<'_> {
     pub fn presence_for(&self, names: &[&str]) -> Vec<Value> {
         let entries: BTreeMap<_, _> = self.entries.iter().map(|e| (field(e, "name"), e)).collect();
         let mut seen = BTreeSet::new();
-        names.iter().copied()
+        names
+            .iter()
+            .copied()
             .filter(|name| seen.insert(*name))
             .filter_map(|name| entries.get(name).copied())
             .filter(|e| self.supported(e))
@@ -258,7 +279,10 @@ impl Catalog<'_> {
 }
 
 fn title(entry: &Value) -> &str {
-    entry["title"].as_str().filter(|s| !s.is_empty()).unwrap_or_else(|| field(entry, "name"))
+    entry["title"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| field(entry, "name"))
 }
 
 pub fn first_sentence(text: &str) -> String {
@@ -271,7 +295,11 @@ pub fn first_sentence(text: &str) -> String {
 
 pub fn disclosure(text: &str) -> String {
     for (index, _) in text.match_indices("Disclosure") {
-        if text[..index].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_') {
+        if text[..index]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_')
+        {
             continue;
         }
         let tail = text[index + "Disclosure".len()..].trim_start();
@@ -304,6 +332,9 @@ mod tests {
     fn summary_and_disclosure() {
         assert_eq!(first_sentence(" first\n sentence. more"), "first sentence.");
         assert_eq!(disclosure("xDisclosure: no"), "");
-        assert_eq!(disclosure("Note. Disclosure — Read this. Or more."), "Read this.");
+        assert_eq!(
+            disclosure("Note. Disclosure — Read this. Or more."),
+            "Read this."
+        );
     }
 }

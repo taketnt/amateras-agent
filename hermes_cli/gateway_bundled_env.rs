@@ -29,7 +29,10 @@ pub fn bundled_resource_env_pairs(
 }
 
 pub fn systemd_env_line(name: &str, value: &str) -> String {
-    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"").replace('%', "%%");
+    let escaped = value
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('%', "%%");
     format!("Environment=\"{name}={escaped}\"\n")
 }
 
@@ -37,11 +40,18 @@ pub fn systemd_bundled_env_block(pairs: &[(&str, String)]) -> String {
     pairs.iter().map(|(k, v)| systemd_env_line(k, v)).collect()
 }
 
+#[allow(clippy::format_collect)]
 pub fn launchd_bundled_env_xml(pairs: &[(&str, String)]) -> String {
-    pairs.iter().map(|(name, v)| {
-        let escaped = v.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-        format!("\n        <key>{name}</key>\n        <string>{escaped}</string>")
-    }).collect()
+    pairs
+        .iter()
+        .map(|(name, v)| {
+            let escaped = v
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            format!("\n        <key>{name}</key>\n        <string>{escaped}</string>")
+        })
+        .collect()
 }
 
 #[cfg(test)]

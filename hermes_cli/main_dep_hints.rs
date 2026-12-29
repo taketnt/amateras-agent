@@ -30,7 +30,9 @@ mod tests {
         assert!(smart_app_control_block_message("missing _ssl").is_none());
         assert!(smart_app_control_block_message("DLL load failed: other").is_none());
         let error = "DLL load failed while importing _ssl";
-        assert!(smart_app_control_block_message(error).unwrap().contains(error));
+        assert!(smart_app_control_block_message(error)
+            .unwrap()
+            .contains(error));
         let msg = missing_optional_deps_message("CLI", "plugins", "");
         assert!(msg.contains("CLI") && msg.contains("plugins"));
     }

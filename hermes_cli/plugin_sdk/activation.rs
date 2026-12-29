@@ -16,13 +16,7 @@ pub type Release = Box<dyn FnOnce() + Send>;
 pub trait Registrar: HostPolicy {
     fn permit(&self, plugin: &str, generation: u64, action: &str, details: &Value) -> bool;
 
-    fn register(
-        &self,
-        plugin: &str,
-        generation: u64,
-        kind: &str,
-        name: &str,
-    ) -> Result<Release>;
+    fn register(&self, plugin: &str, generation: u64, kind: &str, name: &str) -> Result<Release>;
 
     fn setup(
         &self,
@@ -73,7 +67,10 @@ impl<'a, R: Registrar> Activation<'a, R> {
 
     fn permit(&self, action: &str, details: &Value) -> Result<()> {
         self.check()?;
-        if !self.registrar.permit(self.plugin, self.generation, action, details) {
+        if !self
+            .registrar
+            .permit(self.plugin, self.generation, action, details)
+        {
             return Err("plugin operation refused");
         }
         self.check()
@@ -100,7 +97,9 @@ impl<'a, R: Registrar> Activation<'a, R> {
             return Err("duplicate registration");
         }
         self.permit("register", &json!({"kind":kind,"name":name}))?;
-        let release = self.registrar.register(self.plugin, self.generation, kind, name)?;
+        let release = self
+            .registrar
+            .register(self.plugin, self.generation, kind, name)?;
         self.releases.push(release);
         self.check()
     }
@@ -144,7 +143,10 @@ impl<'a, R: Registrar> Activation<'a, R> {
         }
         self.bound = true;
         let result = (|| {
-            self.permit(if start { "start" } else { "inspect" }, &json!(d.capabilities))?;
+            self.permit(
+                if start { "start" } else { "inspect" },
+                &json!(d.capabilities),
+            )?;
             if start {
                 self.permit("setup", &Value::Null)?;
                 let releases = &mut self.releases;
@@ -188,7 +190,8 @@ impl<'a, R: Registrar> Activation<'a, R> {
             return Ok(json!({
                 "error":"Invalid arguments. The tool was NOT invoked.",
                 "error_type":"invalid_arguments"
-            }).to_string());
+            })
+            .to_string());
         };
         self.check()?;
         let result = run(self.services, values)?;
@@ -233,8 +236,8 @@ impl<R: Registrar> Drop for Activation<'_, R> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::{runtime::Activation as _, services::Service};
+    use super::*;
     use std::sync::{Arc, Mutex};
 
     struct Host(Arc<Mutex<Vec<String>>>);
@@ -286,9 +289,14 @@ mod tests {
         let mut ctx = Activation::new(&host, "sample", 1).unwrap();
         let mut declaration = Declaration::default();
         for name in ["a", "b"] {
-            declaration.providers.push(Provider { name: name.into(), kind: Kind::Other });
+            declaration.providers.push(Provider {
+                name: name.into(),
+                kind: Kind::Other,
+            });
         }
-        declaration.provider_factories.push(|_| panic!("denied factory ran"));
+        declaration
+            .provider_factories
+            .push(|_| panic!("denied factory ran"));
         assert!(ctx.start(&declaration).is_err());
         ctx.dispose();
         assert_eq!(*host.0.lock().unwrap(), vec!["b", "a", "dispose"]);

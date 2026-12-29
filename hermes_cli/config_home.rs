@@ -17,11 +17,19 @@ pub struct HomeInitializationError {
 
 impl fmt::Display for HomeInitializationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Cannot initialize Amateras directory {}: {}. ", self.path.display(), self.reason)?;
+        write!(
+            f,
+            "Cannot initialize Amateras directory {}: {}. ",
+            self.path.display(),
+            self.reason
+        )?;
         if !self.links.is_empty() {
             write!(f, "Directory links: {}. ", self.links.join("; "))?;
         }
-        write!(f, "Check mount availability, link targets and directory permissions.")
+        write!(
+            f,
+            "Check mount availability, link targets and directory permissions."
+        )
     }
 }
 
@@ -32,11 +40,20 @@ impl std::error::Error for HomeInitializationError {
 }
 
 fn failure(path: &Path, reason: io::Error) -> HomeInitializationError {
-    let mut links: Vec<_> = path.ancestors().filter_map(|p| {
-        fs::read_link(p).ok().map(|target| format!("{} -> {}", p.display(), target.display()))
-    }).collect();
+    let mut links: Vec<_> = path
+        .ancestors()
+        .filter_map(|p| {
+            fs::read_link(p)
+                .ok()
+                .map(|target| format!("{} -> {}", p.display(), target.display()))
+        })
+        .collect();
     links.reverse();
-    HomeInitializationError { path: path.into(), reason, links }
+    HomeInitializationError {
+        path: path.into(),
+        reason,
+        links,
+    }
 }
 
 fn missing(message: &str) -> io::Error {
@@ -47,9 +64,13 @@ fn named_profile(home: &Path) -> io::Result<bool> {
     let Some(parent) = home.parent().filter(|p| p.ends_with("profiles")) else {
         return Ok(false);
     };
-    let name = home.file_name().ok_or_else(|| missing("missing profile name"))?;
+    let name = home
+        .file_name()
+        .ok_or_else(|| missing("missing profile name"))?;
     if !home.is_dir() || parent.join(".deleted").join(name).try_exists()? {
-        return Err(missing("named profile home does not exist; create the profile explicitly"));
+        return Err(missing(
+            "named profile home does not exist; create the profile explicitly",
+        ));
     }
     Ok(true)
 }
@@ -77,7 +98,10 @@ fn ensure_directory(home: &Path, path: &Path, create: bool, secure: bool) -> io:
         } else {
             // Never recreate a profile removed between the liveness check and mkdir.
             let mut current = home.to_owned();
-            for part in path.strip_prefix(home).map_err(|_| missing("outside home"))? {
+            for part in path
+                .strip_prefix(home)
+                .map_err(|_| missing("outside home"))?
+            {
                 current.push(part);
                 if !current.is_dir() {
                     match builder.create(&current) {
@@ -95,7 +119,8 @@ fn ensure_directory(home: &Path, path: &Path, create: bool, secure: bool) -> io:
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let mode = std::env::var("AMATERAS_HOME_MODE").ok()
+            let mode = std::env::var("AMATERAS_HOME_MODE")
+                .ok()
                 .and_then(|v| u32::from_str_radix(v.trim(), 8).ok())
                 .filter(|v| *v <= 0o777)
                 .unwrap_or(0o700);
@@ -112,14 +137,25 @@ pub fn initialize_home(
     managed: bool,
     ensure_soul: impl FnOnce(&Path) -> io::Result<()>,
 ) -> Result<(), HomeInitializationError> {
-    let required = if managed { MANAGED_REQUIRED_SUBDIRS } else { subdirs };
-    if !home.is_absolute() || home.parent().is_none()
+    let required = if managed {
+        MANAGED_REQUIRED_SUBDIRS
+    } else {
+        subdirs
+    };
+    if !home.is_absolute()
+        || home.parent().is_none()
         || home.components().any(|part| part == Component::ParentDir)
         || required.iter().any(|s| {
-            s.is_empty() || Path::new(s).components().any(|part| !matches!(part, Component::Normal(_)))
+            s.is_empty()
+                || Path::new(s)
+                    .components()
+                    .any(|part| !matches!(part, Component::Normal(_)))
         })
     {
-        return Err(failure(home, io::Error::new(io::ErrorKind::InvalidInput, "invalid home path")));
+        return Err(failure(
+            home,
+            io::Error::new(io::ErrorKind::InvalidInput, "invalid home path"),
+        ));
     }
     let ensure = |path: &Path, create, secure| {
         ensure_directory(home, path, create, secure).map_err(|e| failure(path, e))
@@ -146,9 +182,16 @@ pub fn config_load_issue(error: &(dyn std::error::Error + 'static)) -> ConfigIss
             "Check the reported path, link target, mount and permissions. Keep config.yaml unchanged.",
         )
     } else {
-        ("Could not load config.yaml".into(), "Run 'amateras setup' to create a valid config")
+        (
+            "Could not load config.yaml".into(),
+            "Run 'amateras setup' to create a valid config",
+        )
     };
-    ConfigIssue { severity: "error".into(), message, hint: hint.into() }
+    ConfigIssue {
+        severity: "error".into(),
+        message,
+        hint: hint.into(),
+    }
 }
 
 #[cfg(test)]
@@ -184,7 +227,8 @@ mod tests {
         fs::create_dir(&root)?;
         let link = root.join("logs");
         std::os::unix::fs::symlink("missing", &link)?;
-        let error = initialize_home(&root, &["logs"], &mut BTreeSet::new(), false, |_| Ok(())).unwrap_err();
+        let error =
+            initialize_home(&root, &["logs"], &mut BTreeSet::new(), false, |_| Ok(())).unwrap_err();
         assert!(error.to_string().contains(" -> missing"));
         assert!(link.is_symlink());
         assert!(!root.join("missing").exists());

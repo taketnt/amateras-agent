@@ -51,7 +51,12 @@ fn attempt(
         let start = Instant::now();
         let step = match backup.step(pages) {
             Ok(step) => step,
-            Err(e) if matches!(e.sqlite_error_code(), Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked)) => {
+            Err(e)
+                if matches!(
+                    e.sqlite_error_code(),
+                    Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked)
+                ) =>
+            {
                 StepResult::Busy
             }
             Err(e) => return Err(sql(e)),
@@ -60,7 +65,10 @@ fn attempt(
             StepResult::Busy | StepResult::Locked => {
                 let left = timeout.saturating_sub(progress.elapsed());
                 if left.is_zero() {
-                    return Err(io::Error::new(io::ErrorKind::TimedOut, "SQLite backup busy"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "SQLite backup busy",
+                    ));
                 }
                 thread::sleep(sleep.min(left));
             }
@@ -68,7 +76,11 @@ fn attempt(
             StepResult::More => {
                 let p = backup.progress();
                 let restarted = previous.is_some_and(|n| p.remaining >= n);
-                let from = if restarted { p.pagecount } else { previous.unwrap_or(p.pagecount) };
+                let from = if restarted {
+                    p.pagecount
+                } else {
+                    previous.unwrap_or(p.pagecount)
+                };
                 rate.pages += from.saturating_sub(p.remaining).max(0) as u64;
                 rate.seconds += start.elapsed().as_secs_f64();
                 rate.total = p.pagecount;
@@ -85,7 +97,9 @@ fn attempt(
 
 fn copy_pages(src: &Connection, dst: &mut Connection, timeout: Duration) -> io::Result<()> {
     // Ask SQLite directly, never close a raw descriptor on a live source.
-    let journal: String = src.query_row("PRAGMA journal_mode", [], |r| r.get(0)).map_err(sql)?;
+    let journal: String = src
+        .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+        .map_err(sql)?;
     let mut rate = Rate::default();
     let wal = journal.eq_ignore_ascii_case("wal");
     let pause = Duration::from_millis(if wal { 100 } else { 10 });
@@ -126,7 +140,10 @@ impl Stage {
         for suffix in SUFFIXES {
             let file = sidecar(path, suffix);
             if file.try_exists()? || file.is_symlink() {
-                return Err(io::Error::new(io::ErrorKind::AlreadyExists, "stale sidecar"));
+                return Err(io::Error::new(
+                    io::ErrorKind::AlreadyExists,
+                    "stale sidecar",
+                ));
             }
         }
         let mut options = OpenOptions::new();
@@ -157,17 +174,29 @@ impl Drop for Stage {
 
 fn snapshot(source: &Path, staging: &Path, timeout: Duration) -> io::Result<Stage> {
     if !source.symlink_metadata()?.is_file() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid database source"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid database source",
+        ));
     }
     let stage = Stage::create(staging)?;
     thread::scope(|scope| {
-        thread::Builder::new().name("sqlite-snapshot".into()).spawn_scoped(scope, || {
-            let src = connect_tracked(source, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(sql)?;
-            src.busy_timeout(Duration::ZERO).map_err(sql)?;
-            let mut dst = connect_tracked(staging, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(sql)?;
-            dst.busy_timeout(Duration::ZERO).map_err(sql)?;
-            copy_pages(&src, dst.destination(), timeout)
-        })?.join().map_err(|_| io::Error::other("snapshot worker failed"))?
+        thread::Builder::new()
+            .name("sqlite-snapshot".into())
+            .spawn_scoped(scope, || {
+                let src = connect_tracked(source, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(sql)?;
+                src.busy_timeout(Duration::ZERO).map_err(sql)?;
+                let mut dst =
+                    connect_tracked(staging, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(sql)?;
+                dst.busy_timeout(Duration::ZERO).map_err(sql)?;
+                copy_pages(&src, dst.destination(), timeout)?;
+                // A read-only open of a WAL database without its -shm file can fail.
+                dst.destination()
+                    .query_row("PRAGMA journal_mode=DELETE", [], |_| Ok(()))
+                    .map_err(sql)
+            })?
+            .join()
+            .map_err(|_| io::Error::other("snapshot worker failed"))?
     })?;
     Ok(stage)
 }
@@ -186,21 +215,30 @@ fn emergency_files(home: &Path, staged: bool) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(home) else {
         return Vec::new();
     };
-    entries.flatten().filter_map(|entry| {
-        let name = entry.file_name();
-        let name = name.to_str()?.strip_prefix(PREFIX)?;
-        let is_match = if staged {
-            name.ends_with(".partial") || SUFFIXES.iter().any(|s| name.ends_with(&format!(".partial{s}")))
-        } else {
-            name.ends_with(".bak")
-        };
-        (is_match && entry.file_type().ok()?.is_file()).then(|| entry.path())
-    }).collect()
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let name = name.to_str()?.strip_prefix(PREFIX)?;
+            let is_match = if staged {
+                name.ends_with(".partial")
+                    || SUFFIXES
+                        .iter()
+                        .any(|s| name.ends_with(&format!(".partial{s}")))
+            } else {
+                name.ends_with(".bak")
+            };
+            (is_match && entry.file_type().ok()?.is_file()).then(|| entry.path())
+        })
+        .collect()
 }
 
 pub fn reclaim_abandoned_staging(home: &Path, now: SystemTime) {
     for file in emergency_files(home, true) {
-        let old = file.metadata().and_then(|m| m.modified()).ok()
+        let old = file
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
             .and_then(|t| now.duration_since(t).ok())
             .is_some_and(|age| age > Duration::from_secs(ABANDONED_SECONDS));
         if old {
@@ -215,13 +253,20 @@ fn verify(path: &Path) -> io::Result<u64> {
     let size = path.metadata()?.len();
     let verdict = verify_offline(path, false, DEFAULT_INTEGRITY_CHECK_MAX_BYTES);
     if verdict["valid"] != true {
-        return Err(io::Error::other("snapshot header or schema verification failed"));
+        return Err(io::Error::other(
+            "snapshot header or schema verification failed",
+        ));
     }
     if size <= DEFAULT_INTEGRITY_CHECK_MAX_BYTES {
         let db = connect_tracked(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(sql)?;
         let mut query = db.prepare("PRAGMA quick_check").map_err(sql)?;
         let mut rows = query.query([]).map_err(sql)?;
-        let first = rows.next().map_err(sql)?.map(|r| r.get::<_, String>(0)).transpose().map_err(sql)?;
+        let first = rows
+            .next()
+            .map_err(sql)?
+            .map(|r| r.get::<_, String>(0))
+            .transpose()
+            .map_err(sql)?;
         if first.as_deref() != Some("ok") || rows.next().map_err(sql)?.is_some() {
             return Err(io::Error::other("snapshot quick_check failed"));
         }
@@ -238,7 +283,9 @@ pub fn preflight_state_db(home: &Path) -> io::Result<Value> {
     reclaim_abandoned_staging(home, now);
     let t = now.duration_since(UNIX_EPOCH).map_err(io::Error::other)?;
     let iso = crate::cron::jobs_time::utc_iso(t.as_secs() as f64);
-    let date = iso.strip_suffix("+00:00").ok_or_else(|| io::Error::other("invalid time"))?;
+    let date = iso
+        .strip_suffix("+00:00")
+        .ok_or_else(|| io::Error::other("invalid time"))?;
     let stamp = format!("{}-{:06}Z", date.replace(':', "-"), t.subsec_micros());
     let base = format!("{PREFIX}{stamp}-{}", std::process::id());
     let path = home.join(format!("{base}.bak"));
@@ -249,7 +296,10 @@ pub fn preflight_state_db(home: &Path) -> io::Result<Value> {
         let _guard = offline_file_access(&stage.0)?;
         OpenOptions::new().write(true).open(&stage.0)?.sync_all()?;
         if !publish_new_file(&stage.0, &path)? {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, "snapshot exists"));
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "snapshot exists",
+            ));
         }
     }
     drop(stage);
@@ -276,13 +326,19 @@ mod tests {
         assert!(preflight_state_db(&home).unwrap()["path"].is_null());
         let src = home.join("state.db");
         let writer = connect_tracked(&src, OpenFlags::default()).unwrap();
-        writer.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE sample(n);").unwrap();
+        writer
+            .execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE sample(n);")
+            .unwrap();
         for n in 1..=3 {
-            writer.execute("INSERT INTO sample VALUES (?)", [n]).unwrap();
+            writer
+                .execute("INSERT INTO sample VALUES (?)", [n])
+                .unwrap();
             let result = preflight_state_db(&home).unwrap();
             let path = Path::new(result["path"].as_str().unwrap());
             let db = connect_tracked(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-            let count: i32 = db.query_row("SELECT count(*) FROM sample", [], |r| r.get(0)).unwrap();
+            let count: i32 = db
+                .query_row("SELECT count(*) FROM sample", [], |r| r.get(0))
+                .unwrap();
             assert_eq!(count, n);
         }
         assert_eq!(emergency_files(&home, false).len(), 2);

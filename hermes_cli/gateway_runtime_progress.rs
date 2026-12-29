@@ -24,7 +24,10 @@ pub fn starting_owner_pid(
     homes
         .iter()
         .filter(|p| seen.insert(*p))
-        .find_map(|home| host.verified_gateway(&home.join("gateway.pid")).filter(|pid| *pid > 0))
+        .find_map(|home| {
+            host.verified_gateway(&home.join("gateway.pid"))
+                .filter(|pid| *pid > 0)
+        })
         .or(child.filter(|pid| *pid > 0))
 }
 
@@ -66,9 +69,10 @@ impl StartRunway {
         child: Option<u32>,
         host: &dyn Observations,
     ) -> f64 {
-        let throttled = now < self.deadline
-            && self.sampled.is_some_and(|last| now - last < SAMPLE_EVERY_S);
-        if !self.adaptive || !now.is_finite() || (homes.is_empty() && child.is_none()) || throttled {
+        let throttled =
+            now < self.deadline && self.sampled.is_some_and(|last| now - last < SAMPLE_EVERY_S);
+        if !self.adaptive || !now.is_finite() || (homes.is_empty() && child.is_none()) || throttled
+        {
             return self.deadline;
         }
         self.sampled = Some(now);

@@ -87,7 +87,10 @@ mod tests {
         assert_eq!(query.as_deref(), Some("\"$(literal)\"\n\u{fffd}\n"));
         query = None;
         read_query_file(&mut query, Some("-"), &bytes[..]).unwrap();
-        assert_eq!(query.as_deref(), Some("\u{feff}\"$(literal)\"\r\n\u{fffd}\r"));
+        assert_eq!(
+            query.as_deref(),
+            Some("\u{feff}\"$(literal)\"\r\n\u{fffd}\r")
+        );
     }
 
     #[test]

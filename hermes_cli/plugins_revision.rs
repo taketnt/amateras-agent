@@ -9,7 +9,10 @@ use std::{
 
 fn source(name: &str) -> bool {
     name.ends_with(".py")
-        || matches!(name, "plugin.yaml" | "plugin.yml" | "manifest.json" | "pyproject.toml")
+        || matches!(
+            name,
+            "plugin.yaml" | "plugin.yml" | "manifest.json" | "pyproject.toml"
+        )
 }
 
 fn body_hash(path: &Path) -> io::Result<Option<Sha256>> {
@@ -105,7 +108,9 @@ pub fn plugin_revision(loaded: Option<&LoadedPlugin>) -> &str {
         return "";
     };
     plugin.revision.get_or_init(|| {
-        let digest = plugin.path.as_deref()
+        let digest = plugin
+            .path
+            .as_deref()
             .filter(|p| !p.as_os_str().is_empty())
             .map(source_digest)
             .unwrap_or_default();

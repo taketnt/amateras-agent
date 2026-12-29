@@ -40,7 +40,9 @@ fn png_size(data: &str) -> Option<usize> {
     if data.is_empty()
         || data.len() % 4 != 0
         || padding > 2
-        || !unpadded.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'+' || c == b'/')
+        || !unpadded
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'+' || c == b'/')
     {
         return None;
     }
@@ -57,7 +59,8 @@ fn half_block(([r, g, b, alpha], [u, v, w, bottom]): Cell) -> String {
 }
 
 pub fn image_rows(image: &InlineImage, tmux: bool) -> Option<Vec<ImageRow>> {
-    let valid = |cols: usize, rows: usize| (1..=MAX_COLS).contains(&cols) && (1..=MAX_ROWS).contains(&rows);
+    let valid =
+        |cols: usize, rows: usize| (1..=MAX_COLS).contains(&cols) && (1..=MAX_ROWS).contains(&rows);
     match image {
         InlineImage::Kitty {
             color,
@@ -82,7 +85,9 @@ pub fn image_rows(image: &InlineImage, tmux: bool) -> Option<Vec<ImageRow>> {
             let mut chunks = png_base64.as_bytes().chunks(4096).peekable();
             while let Some(piece) = chunks.next() {
                 if transmit.is_empty() {
-                    transmit.push_str(&format!("\x1b_Ga=T,U=1,i={id},c={cols},r={rows},f=100,q=2,"));
+                    transmit.push_str(&format!(
+                        "\x1b_Ga=T,U=1,i={id},c={cols},r={rows},f=100,q=2,"
+                    ));
                 } else {
                     transmit.push_str("\x1b_G");
                 }
@@ -98,7 +103,11 @@ pub fn image_rows(image: &InlineImage, tmux: bool) -> Option<Vec<ImageRow>> {
             lines.first_mut()?.1 = passthrough(transmit, tmux);
             Some(lines)
         }
-        InlineImage::Iterm { cols, rows, png_base64 } => {
+        InlineImage::Iterm {
+            cols,
+            rows,
+            png_base64,
+        } => {
             if !valid(*cols, *rows) {
                 return None;
             }
@@ -139,7 +148,9 @@ pub fn vscode_images_hint(
 ) -> bool {
     let auto = configured.is_null()
         || configured == true
-        || configured.as_str().is_some_and(|s| s.trim().eq_ignore_ascii_case("auto"));
+        || configured
+            .as_str()
+            .is_some_and(|s| s.trim().eq_ignore_ascii_case("auto"));
     auto && probe() == Some(false) && random() < VSCODE_HINT_ODDS
 }
 
@@ -147,7 +158,12 @@ pub trait TerminalHost {
     fn inline_enabled_on_tty(&self) -> bool;
     fn columns(&self) -> usize;
     fn tmux(&self) -> bool;
-    fn render_authorized_local(&self, path: &Path, max_cols: usize, max_rows: usize) -> Option<InlineImage>;
+    fn render_authorized_local(
+        &self,
+        path: &Path,
+        max_cols: usize,
+        max_rows: usize,
+    ) -> Option<InlineImage>;
     fn print_row(&mut self, history: &str, raw_once: &str);
 }
 

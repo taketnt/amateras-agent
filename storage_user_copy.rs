@@ -4,12 +4,7 @@ use crate::storage_space::no_space_at;
 use serde_json::Value;
 use std::path::Path;
 
-pub fn says_disk_full(
-    home: &Path,
-    code: Option<i32>,
-    message: &str,
-    data: &Value,
-) -> bool {
+pub fn says_disk_full(home: &Path, code: Option<i32>, message: &str, data: &Value) -> bool {
     data["cause"] == "disk_full"
         || is_disk_full_error(code, message)
         || (data["reason"] == "storage_unavailable" && no_space_at(home))
@@ -33,13 +28,19 @@ pub fn reserve_release_notice(root: &Path) -> String {
             root,
         )
     } else {
-        format!("Amateras released its emergency reserve on {}. Free space soon.", root.display())
+        format!(
+            "Amateras released its emergency reserve on {}. Free space soon.",
+            root.display()
+        )
     }
 }
 
 pub fn unsaved_reply_notice(cause: &str, home: &Path) -> String {
     let action = if cause == "disk" {
-        format!("Check free space and permissions on {}.", home.join("state.db").display())
+        format!(
+            "Check free space and permissions on {}.",
+            home.join("state.db").display()
+        )
     } else {
         format!("History write failed ({cause}). Run `amateras doctor`.")
     };
@@ -47,7 +48,11 @@ pub fn unsaved_reply_notice(cause: &str, home: &Path) -> String {
 }
 
 pub fn unsaved_exit_notice(cause: &str) -> String {
-    let why = if cause == "disk" { "the disk was full" } else { cause };
+    let why = if cause == "disk" {
+        "the disk was full"
+    } else {
+        cause
+    };
     format!("A reply was not saved ({why}). Resuming will omit that reply.")
 }
 
@@ -60,7 +65,12 @@ mod tests {
     fn unrelated_connection_errors_do_not_imply_a_failed_write() {
         let home = Path::new(".");
         assert!(!says_disk_full(home, None, "disconnected", &Value::Null));
-        assert!(says_disk_full(home, None, "", &json!({"cause":"disk_full"})));
+        assert!(says_disk_full(
+            home,
+            None,
+            "",
+            &json!({"cause":"disk_full"})
+        ));
         assert!(says_disk_full(home, Some(13), "", &Value::Null));
     }
 }

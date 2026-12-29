@@ -75,7 +75,10 @@ pub fn queue_notifications(
     let mut queue = Vec::new();
     for mut batch in group_process_notifications(claimed) {
         if batch.notifications.len() != 1
-            || batch.notifications[0].0["type"].as_str().unwrap_or("completion") == "completion"
+            || batch.notifications[0].0["type"]
+                .as_str()
+                .unwrap_or("completion")
+                == "completion"
         {
             queue.push(Pending::Batch(batch));
             continue;
@@ -210,7 +213,9 @@ mod tests {
     fn ownership_requires_a_positive_match() {
         let event = json!({"session_key":"old"});
         assert!(!owns_process_notification(&event, "new", |_| None));
-        assert!(owns_process_notification(&event, "new", |_| Some("new".into())));
+        assert!(owns_process_notification(&event, "new", |_| Some(
+            "new".into()
+        )));
         assert!(!owns_process_notification(&event, "", |_| Some("".into())));
     }
 }

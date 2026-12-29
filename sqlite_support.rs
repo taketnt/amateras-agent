@@ -61,8 +61,9 @@ pub fn open_db(
         for attempt in 0..options.wal_lock_retries {
             match apply(&conn) {
                 Ok(()) => break,
-                Err(e) if attempt + 1 < options.wal_lock_retries
-                    && e.to_string().eq_ignore_ascii_case("database is locked") =>
+                Err(e)
+                    if attempt + 1 < options.wal_lock_retries
+                        && e.to_string().eq_ignore_ascii_case("database is locked") =>
                 {
                     std::thread::sleep(Duration::from_millis(10 << attempt.min(10)));
                 }
@@ -93,7 +94,9 @@ pub fn add_column_if_missing(
     let table = table.replace('"', "\"\"");
     match conn.execute(&format!("ALTER TABLE \"{table}\" ADD COLUMN {ddl}"), []) {
         Ok(_) => Ok(true),
-        Err(Error::SqliteFailure(_, Some(msg))) if msg.to_lowercase().contains("duplicate column name") => {
+        Err(Error::SqliteFailure(_, Some(msg)))
+            if msg.to_lowercase().contains("duplicate column name") =>
+        {
             Ok(false)
         }
         Err(e) => Err(e),

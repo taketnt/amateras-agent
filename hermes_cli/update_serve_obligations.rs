@@ -13,8 +13,11 @@ fn serve(row: &Value) -> bool {
 }
 
 pub fn is_unit_serve_row(row: &Value) -> bool {
-    serve(row) && row["supervisor"] == "systemd"
-        && row["detail"]["systemd_unit"].as_str().is_some_and(|s| !s.is_empty())
+    serve(row)
+        && row["supervisor"] == "systemd"
+        && row["detail"]["systemd_unit"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty())
 }
 
 pub fn is_reminder_row(row: &Value) -> bool {
@@ -41,14 +44,18 @@ pub fn defer_serve(
     host: &impl ProcessIdentity,
 ) -> bool {
     let unit = is_unit_serve_row(row);
-    if !is_reminder_row(row) || (!unit && row["restart_via"] != "respawn-argv")
+    if !is_reminder_row(row)
+        || (!unit && row["restart_via"] != "respawn-argv")
         || !row["detail"].is_object()
     {
         return false;
     }
     let Some(pid) = pid(row) else { return false };
     let detail = &row["detail"];
-    let Some(created) = detail["create_time"].as_f64().filter(|x| x.is_finite() && *x > 0.0) else {
+    let Some(created) = detail["create_time"]
+        .as_f64()
+        .filter(|x| x.is_finite() && *x > 0.0)
+    else {
         return !require_alive && host.matches(pid, None) == Some(false);
     };
     let alive = host.matches(pid, Some(created));
@@ -67,7 +74,9 @@ pub fn defer_serve(
     }
     let dir = home.join("serve_restart_pending");
     let path = dir.join(format!("{pid}-{}.json", timestamp_key(created)));
-    std::fs::create_dir_all(dir).and_then(|_| atomic_json_write(&path, &saved)).is_ok()
+    std::fs::create_dir_all(dir)
+        .and_then(|_| atomic_json_write(&path, &saved))
+        .is_ok()
 }
 
 pub fn host_owes_no_gateway_restart(
@@ -93,7 +102,10 @@ pub fn retain_receipt_manual_serves(
         &receipt["carried_manual_serves"],
     ] {
         for row in source.as_array().into_iter().flatten() {
-            if is_reminder_row(row) && !defer_serve(home, row, false, host) && !pending.contains(row) {
+            if is_reminder_row(row)
+                && !defer_serve(home, row, false, host)
+                && !pending.contains(row)
+            {
                 pending.push(row.clone());
             }
         }
@@ -118,9 +130,9 @@ pub fn pending_reminders(home: &Path, host: &impl ProcessIdentity) -> std::io::R
     paths.sort();
     let mut pending = Vec::new();
     for path in paths {
-        let parsed = std::fs::read_to_string(&path).ok().and_then(|s| {
-            serde_json::from_str::<Value>(s.trim_start_matches('\u{feff}')).ok()
-        });
+        let parsed = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<Value>(s.trim_start_matches('\u{feff}')).ok());
         if let Some(row) = parsed {
             if let (Some(id), Some(created)) = (pid(&row), row["create_time"].as_f64()) {
                 if created > 0.0 && host.matches(id, Some(created)) == Some(false) {

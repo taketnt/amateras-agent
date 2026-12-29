@@ -16,7 +16,9 @@ fn placeholder(text: &str) -> bool {
         return false;
     };
     let mut bytes = name.bytes();
-    bytes.next().is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+    bytes
+        .next()
+        .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
         && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
@@ -36,7 +38,10 @@ pub fn redact_config_value(
         }
         match v {
             Value::Array(items) => Value::Array(
-                items.iter().map(|i| visit(i, depth + 1, secret, mask)).collect(),
+                items
+                    .iter()
+                    .map(|i| visit(i, depth + 1, secret, mask))
+                    .collect(),
             ),
             Value::Object(fields) => {
                 let mut out = serde_json::Map::new();
@@ -83,7 +88,10 @@ mod tests {
     fn masks_numbers_without_masking_flags_or_environment_references() {
         let v = json!([{"pw":42},{"pw":true},{"pw":"${ABC_2}"},{"pw":"${0}"}]);
         let out = redact_config_value(&v, &|k| k == "pw", &|_| "***".into());
-        assert_eq!(out, json!([{"pw":"***"},{"pw":true},{"pw":"${ABC_2}"},{"pw":"***"}]));
+        assert_eq!(
+            out,
+            json!([{"pw":"***"},{"pw":true},{"pw":"${ABC_2}"},{"pw":"***"}])
+        );
         assert_eq!(v[0]["pw"], 42);
     }
 }

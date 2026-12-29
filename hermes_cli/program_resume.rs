@@ -31,23 +31,35 @@ pub struct Launch<'a> {
 
 fn valid_command(arg: &str) -> bool {
     let bytes = arg.as_bytes();
-    !arg.is_empty() && !arg.chars().any(char::is_control)
-        && (arg.starts_with('/') || arg.starts_with("\\\\")
-            || (bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+    !arg.is_empty()
+        && !arg.chars().any(char::is_control)
+        && (arg.starts_with('/')
+            || arg.starts_with("\\\\")
+            || (bytes.len() >= 3
+                && bytes[0].is_ascii_alphabetic()
+                && bytes[1] == b':'
                 && matches!(bytes[2], b'/' | b'\\'))
             || (!arg.contains(['/', '\\']) && !arg.starts_with('-')))
 }
 
-pub fn resume_argv_prefix(launch: &Launch<'_>, surface: &str, flags: &[&str]) -> Option<Vec<String>> {
-    if launch.tui_gateway_url.is_some_and(|url| !url.trim().is_empty())
-        || !valid_command(launch.launcher) || !matches!(surface, "cli" | "tui")
+pub fn resume_argv_prefix(
+    launch: &Launch<'_>,
+    surface: &str,
+    flags: &[&str],
+) -> Option<Vec<String>> {
+    if launch
+        .tui_gateway_url
+        .is_some_and(|url| !url.trim().is_empty())
+        || !valid_command(launch.launcher)
+        || !matches!(surface, "cli" | "tui")
         || launch.default_root.canonicalize().ok()? != launch.fresh_root.canonicalize().ok()?
     {
         return None;
     }
     let name = launch.profile;
     let valid = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
-    if name.len() > 64 || !name.bytes().next().is_some_and(valid)
+    if name.len() > 64
+        || !name.bytes().next().is_some_and(valid)
         || !name.bytes().all(|b| valid(b) || matches!(b, b'-' | b'_'))
     {
         return None;
@@ -60,11 +72,19 @@ pub fn resume_argv_prefix(launch: &Launch<'_>, surface: &str, flags: &[&str]) ->
     if !selected.is_dir() || selected.canonicalize().ok()? != launch.home.canonicalize().ok()? {
         return None;
     }
-    let mut prefix = vec![launch.launcher.to_owned(), "-p".into(), name.into(), format!("--{surface}")];
+    let mut prefix = vec![
+        launch.launcher.to_owned(),
+        "-p".into(),
+        name.into(),
+        format!("--{surface}"),
+    ];
     prefix.extend(flags.iter().map(|s| (*s).to_owned()));
     if !flags.contains(&SAFE) && !flags.contains(&IGNORE) {
-        prefix.extend(bypass_flags(launch.safe_mode, launch.ignore_user_config)
-            .iter().map(|s| (*s).to_owned()));
+        prefix.extend(
+            bypass_flags(launch.safe_mode, launch.ignore_user_config)
+                .iter()
+                .map(|s| (*s).to_owned()),
+        );
     }
     Some(prefix)
 }
@@ -114,7 +134,11 @@ pub struct ProgramResumeReporter<T>(Mutex<State<T>>);
 
 impl<T: Terminal> ProgramResumeReporter<T> {
     pub fn new(terminal: T) -> Self {
-        Self(Mutex::new(State { terminal, last: None, closed: false }))
+        Self(Mutex::new(State {
+            terminal,
+            last: None,
+            closed: false,
+        }))
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, State<T>> {
@@ -144,7 +168,8 @@ impl<T: Terminal> ProgramResumeReporter<T> {
         if !force && state.last.as_ref() == Some(&argv) {
             return;
         }
-        let valid = argv.len() <= 64 && argv.first().is_some_and(|s| valid_command(s))
+        let valid = argv.len() <= 64
+            && argv.first().is_some_and(|s| valid_command(s))
             && !argv.iter().any(|s| s.chars().any(char::is_control));
         if valid && state.terminal.report(&argv) {
             state.last = Some(argv);
@@ -175,9 +200,16 @@ mod tests {
     #[derive(Default)]
     struct Pane(usize, usize);
     impl Terminal for Pane {
-        fn token_available(&self) -> bool { true }
-        fn report(&mut self, _: &[String]) -> bool { self.0 += 1; true }
-        fn clear(&mut self) { self.1 += 1; }
+        fn token_available(&self) -> bool {
+            true
+        }
+        fn report(&mut self, _: &[String]) -> bool {
+            self.0 += 1;
+            true
+        }
+        fn clear(&mut self) {
+            self.1 += 1;
+        }
     }
 
     #[test]
@@ -200,12 +232,21 @@ mod tests {
     fn bypass_requires_a_session_and_attached_launch_never_resumes_locally() {
         let root = std::env::temp_dir();
         let mut launch = Launch {
-            launcher: "amateras", home: &root, default_root: &root, fresh_root: &root,
-            profile: "default", tui_gateway_url: None, safe_mode: true, ignore_user_config: true,
+            launcher: "amateras",
+            home: &root,
+            default_root: &root,
+            fresh_root: &root,
+            profile: "default",
+            tui_gateway_url: None,
+            safe_mode: true,
+            ignore_user_config: true,
         };
         assert!(resume_argv(&launch, None, "cli", &[]).is_none());
         let args = resume_argv(&launch, Some("s"), "cli", &[]).unwrap();
-        assert_eq!(args, ["amateras", "-p", "default", "--cli", SAFE, "--resume", "s"]);
+        assert_eq!(
+            args,
+            ["amateras", "-p", "default", "--cli", SAFE, "--resume", "s"]
+        );
         launch.tui_gateway_url = Some("attached");
         assert!(resume_argv(&launch, Some("s"), "tui", &[]).is_none());
     }

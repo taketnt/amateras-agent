@@ -117,10 +117,15 @@ mod tests {
     #[test]
     fn isolated_probe_rejects_failed_processes() {
         let env = BTreeMap::from([("PYTHONHOME".into(), "old".into())]);
-        let info = probe_sqlite_runtime(Path::new("python"), Duration::from_secs(30), &env, |_, _, e| {
-            assert!(e.is_empty());
-            Some((1, vec![]))
-        });
+        let info = probe_sqlite_runtime(
+            Path::new("python"),
+            Duration::from_secs(30),
+            &env,
+            |_, _, e| {
+                assert!(e.is_empty());
+                Some((1, vec![]))
+            },
+        );
         assert!(info.is_none());
         assert!(parse_probe(b"{}").is_none());
     }

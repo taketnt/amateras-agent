@@ -8,7 +8,9 @@ use std::{
 };
 
 fn parent(path: &Path) -> &Path {
-    path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."))
+    path.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
 }
 
 fn sync_parents(destination: &Path) {
@@ -27,7 +29,14 @@ fn sync_directory(path: &Path) -> io::Result<()> {
     {
         let dir = File::open(path)?;
         match dir.sync_all() {
-            Err(e) if matches!(e.kind(), io::ErrorKind::InvalidInput | io::ErrorKind::Unsupported) => Ok(()),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::InvalidInput | io::ErrorKind::Unsupported
+                ) =>
+            {
+                Ok(())
+            }
             result => result,
         }
     }
@@ -85,7 +94,11 @@ fn normalize_tree(staging: &Path) -> io::Result<(Vec<PathBuf>, Vec<PathBuf>)> {
 
 fn sync_tree(files: &[PathBuf], dirs: &[PathBuf]) -> io::Result<()> {
     for path in files {
-        OpenOptions::new().read(true).write(true).open(path)?.sync_all()?;
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(path)?
+            .sync_all()?;
     }
     for dir in dirs.iter().rev() {
         sync_directory(dir)?;
@@ -97,10 +110,16 @@ fn sync_tree(files: &[PathBuf], dirs: &[PathBuf]) -> io::Result<()> {
 /// The caller owns the staging tree and must not mutate it during publication.
 pub fn publish_private_tree(staging: &Path, destination: &Path) -> io::Result<()> {
     let root = parent(destination);
-    if staging == destination || parent(staging) != root || staging.file_name().is_none()
-        || destination.file_name().is_none() || root.file_name().is_none()
+    if staging == destination
+        || parent(staging) != root
+        || staging.file_name().is_none()
+        || destination.file_name().is_none()
+        || root.file_name().is_none()
     {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid snapshot paths"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid snapshot paths",
+        ));
     }
     private(root, true)?;
     let (files, dirs) = normalize_tree(staging)?;
@@ -142,7 +161,11 @@ pub fn atomic_output_path_with_lock(
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        let mut file = options.read(true).write(true).create_new(true).open(partial)?;
+        let mut file = options
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(partial)?;
         writer(&mut file)?;
         file.flush()?;
         let Some(destination) = publish_path(final_path) else {
@@ -161,15 +184,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn interrupted_discarded_and_diverted_archives_preserve_the_previous_backup() -> io::Result<()> {
+    fn interrupted_discarded_and_diverted_archives_preserve_the_previous_backup() -> io::Result<()>
+    {
         let root = std::env::temp_dir().join(format!("amateras-archive-{}", std::process::id()));
         fs::create_dir(&root)?;
         let path = root.join("backup.zip");
         fs::write(&path, "before")?;
-        let result = atomic_output_path(&path, |f| {
-            f.write_all(b"partial")?;
-            Err(io::Error::other("interrupted"))
-        }, |_| panic!());
+        let result = atomic_output_path(
+            &path,
+            |f| {
+                f.write_all(b"partial")?;
+                Err(io::Error::other("interrupted"))
+            },
+            |_| panic!(),
+        );
         assert!(result.is_err());
         assert!(atomic_output_path(&path, |_| Ok(()), |_| None)?.is_none());
         assert_eq!(fs::read_dir(&root)?.count(), 1);
@@ -197,7 +225,10 @@ mod tests {
         {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(dest.metadata()?.permissions().mode() & 0o777, 0o700);
-            assert_eq!(dest.join("payload").metadata()?.permissions().mode() & 0o777, 0o600);
+            assert_eq!(
+                dest.join("payload").metadata()?.permissions().mode() & 0o777,
+                0o600
+            );
         }
         fs::remove_dir_all(root)
     }

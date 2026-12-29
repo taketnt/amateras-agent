@@ -172,7 +172,11 @@ impl Pager {
         let mut rows = Vec::new();
         let mut span = (0, 0);
         for (i, (prompt, reply)) in turns.iter().enumerate() {
-            let style = if selected == i { SELECTED_STYLE } else { PROMPT_STYLE };
+            let style = if selected == i {
+                SELECTED_STYLE
+            } else {
+                PROMPT_STYLE
+            };
             let first = rows.len();
             for row in self.block('›', prompt, width, cells) {
                 rows.push((style, row.clone()));
@@ -204,7 +208,11 @@ impl Pager {
         if std::mem::take(&mut self.reveal) {
             self.scroll_offset = scroll_into_view(self.scroll_offset, span, visible, body.len());
         }
-        let mut rows: Vec<_> = body.into_iter().skip(self.scroll_offset).take(visible).collect();
+        let mut rows: Vec<_> = body
+            .into_iter()
+            .skip(self.scroll_offset)
+            .take(visible)
+            .collect();
         rows.extend(hints.into_iter().map(|row| ("class:clarify-hint", row)));
         Panel {
             title: cells.clip(view.title, width - 2),

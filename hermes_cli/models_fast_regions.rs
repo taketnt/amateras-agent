@@ -40,7 +40,11 @@ pub fn openai_tier_route<'a>(
     let regional = openai_fast_region_allows(base_url, model_id, tier);
     (
         if direct { Some("openai-api") } else { provider },
-        if regional { Some("https://api.openai.com") } else { base_url },
+        if regional {
+            Some("https://api.openai.com")
+        } else {
+            base_url
+        },
     )
 }
 
@@ -57,11 +61,18 @@ mod tests {
         assert!(!openai_fast_region_allows(eu, Some("gpt-6-astra"), None));
         let custom = Some("custom");
         let proxy = Some("https://eu.api.openai.com.example.org");
-        assert_eq!(openai_tier_route(model, custom, proxy, None), (custom, proxy));
+        assert_eq!(
+            openai_tier_route(model, custom, proxy, None),
+            (custom, proxy)
+        );
         assert_eq!(
             openai_tier_route(model, custom, eu, None),
             (Some("openai-api"), Some("https://api.openai.com"))
         );
-        assert!(openai_fast_region_allows(Some("https://us.api.openai.com"), None, None));
+        assert!(openai_fast_region_allows(
+            Some("https://us.api.openai.com"),
+            None,
+            None
+        ));
     }
 }

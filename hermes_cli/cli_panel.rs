@@ -21,22 +21,35 @@ impl<'a> Panel<'a> {
             let pad = width.saturating_sub(3).saturating_sub(cells.width(title));
             lines.push((border.into(), format!(" {}╮\n", "─".repeat(pad))));
         }
-        Self { lines, border: border.into(), width, cells }
+        Self {
+            lines,
+            border: border.into(),
+            width,
+            cells,
+        }
     }
 
     pub fn row(&mut self, style: &str, text: &str) {
-        let pad = self.width.saturating_sub(2).saturating_sub(self.cells.width(text));
+        let pad = self
+            .width
+            .saturating_sub(2)
+            .saturating_sub(self.cells.width(text));
         self.lines.push((self.border.clone(), "│ ".into()));
-        self.lines.push((style.into(), format!("{text}{}", " ".repeat(pad))));
+        self.lines
+            .push((style.into(), format!("{text}{}", " ".repeat(pad))));
         self.lines.push((self.border.clone(), " │\n".into()));
     }
 
     pub fn blank(&mut self) {
-        self.lines.push((self.border.clone(), format!("│{}│\n", " ".repeat(self.width))));
+        self.lines.push((
+            self.border.clone(),
+            format!("│{}│\n", " ".repeat(self.width)),
+        ));
     }
 
     pub fn close(mut self) -> Fragments {
-        self.lines.push((self.border, format!("╰{}╯\n", "─".repeat(self.width))));
+        self.lines
+            .push((self.border, format!("╰{}╯\n", "─".repeat(self.width))));
         self.lines
     }
 }
@@ -47,9 +60,15 @@ mod tests {
 
     struct Wide;
     impl Cells for Wide {
-        fn width(&self, text: &str) -> usize { text.chars().count() * 2 }
-        fn wrap(&self, _: &str, _: usize, _: bool) -> Vec<String> { unreachable!() }
-        fn clip(&self, _: &str, _: usize) -> String { unreachable!() }
+        fn width(&self, text: &str) -> usize {
+            text.chars().count() * 2
+        }
+        fn wrap(&self, _: &str, _: usize, _: bool) -> Vec<String> {
+            unreachable!()
+        }
+        fn clip(&self, _: &str, _: usize) -> String {
+            unreachable!()
+        }
     }
 
     #[test]

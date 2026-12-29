@@ -63,7 +63,11 @@ pub fn settings_keys(
     manifest: &ModelManifest,
     parent_manifest_name: Option<&str>,
 ) -> Vec<String> {
-    let Some(parent) = package.parent().and_then(Path::file_name).and_then(|s| s.to_str()) else {
+    let Some(parent) = package
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|s| s.to_str())
+    else {
         return Vec::new();
     };
     let Some(leaf) = package.file_name().and_then(|s| s.to_str()) else {
@@ -71,7 +75,9 @@ pub fn settings_keys(
     };
     let scoped = format!("{parent}/{leaf}");
     if manifest.key.contains('/') {
-        let owner = parent_manifest_name.filter(|name| !name.is_empty()).unwrap_or(parent);
+        let owner = parent_manifest_name
+            .filter(|name| !name.is_empty())
+            .unwrap_or(parent);
         vec![scoped, owner.to_owned()]
     } else if parent == "model-providers" {
         vec![manifest.key.clone(), scoped]
@@ -89,7 +95,9 @@ fn saved_settings(config: &Value, key: &str, defaults: &BTreeSet<String>) -> Opt
         ("config", &entry["config"]),
         ("legacy", &plugins[key]),
     ] {
-        if place == "legacy" && (defaults.contains(key) || matches!(key, "entries" | "enabled" | "disabled")) {
+        if place == "legacy"
+            && (defaults.contains(key) || matches!(key, "entries" | "enabled" | "disabled"))
+        {
             continue;
         }
         if value.as_object().is_some_and(|m| !m.is_empty()) {
@@ -151,13 +159,26 @@ mod tests {
         assert_ne!(a, identity(json!({"a":2})));
         assert!(!a[0].contains("private value"));
         let row = json!({"fp":a[0]});
-        assert!(!drop_outdated_catalog_memo::<()>("custom", &row, &a[0], |_| panic!()));
-        assert!(drop_outdated_catalog_memo("custom", &row, "changed", |_| Ok::<_, ()>(())));
+        assert!(!drop_outdated_catalog_memo::<()>(
+            "custom",
+            &row,
+            &a[0],
+            |_| panic!()
+        ));
+        assert!(drop_outdated_catalog_memo(
+            "custom",
+            &row,
+            "changed",
+            |_| Ok::<_, ()>(())
+        ));
     }
 
     #[test]
     fn nested_and_provider_keys() {
-        let manifest = ModelManifest { key: "owner/provider".into(), declared_env: BTreeSet::new() };
+        let manifest = ModelManifest {
+            key: "owner/provider".into(),
+            declared_env: BTreeSet::new(),
+        };
         assert_eq!(
             settings_keys(Path::new("owner/provider"), &manifest, Some("package")),
             ["owner/provider", "package"]

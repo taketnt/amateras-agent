@@ -87,32 +87,46 @@ pub fn plugins_provenance_with(
     };
     let mut paths: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
     paths.sort();
-    paths.into_iter().filter_map(|path| {
-        let name = path.file_name()?.to_string_lossy().into_owned();
-        if name.starts_with('.') || !path.is_dir() {
-            return None;
-        }
-        let row = rows.remove(&name).filter(Value::is_object);
-        let installed = row.as_ref().and_then(Value::as_object).is_some_and(|m| !m.is_empty());
-        let klass = match (installed, path.join(".git").exists()) {
-            (true, true) => ProvenanceClass::Git,
-            (true, false) => ProvenanceClass::Drift,
-            (false, true) => ProvenanceClass::SelfCloned,
-            (false, false) => ProvenanceClass::Manual,
-        };
-        let origin_url = if klass == ProvenanceClass::SelfCloned {
-            lookup(&path, Duration::from_secs(10))
-                .and_then(|s| nonempty(&s))
-                .or_else(|| config_origin(&path))
-        } else {
-            None
-        };
-        let saved_update_url = row.as_ref()
-            .and_then(|r| r["update_url"].as_str())
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned);
-        Some(Provenance { name, klass, path, row, origin_url, saved_update_url })
-    }).collect()
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let name = path.file_name()?.to_string_lossy().into_owned();
+            if name.starts_with('.') || !path.is_dir() {
+                return None;
+            }
+            let row = rows.remove(&name).filter(Value::is_object);
+            let installed = row
+                .as_ref()
+                .and_then(Value::as_object)
+                .is_some_and(|m| !m.is_empty());
+            let klass = match (installed, path.join(".git").exists()) {
+                (true, true) => ProvenanceClass::Git,
+                (true, false) => ProvenanceClass::Drift,
+                (false, true) => ProvenanceClass::SelfCloned,
+                (false, false) => ProvenanceClass::Manual,
+            };
+            let origin_url = if klass == ProvenanceClass::SelfCloned {
+                lookup(&path, Duration::from_secs(10))
+                    .and_then(|s| nonempty(&s))
+                    .or_else(|| config_origin(&path))
+            } else {
+                None
+            };
+            let saved_update_url = row
+                .as_ref()
+                .and_then(|r| r["update_url"].as_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned);
+            Some(Provenance {
+                name,
+                klass,
+                path,
+                row,
+                origin_url,
+                saved_update_url,
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -129,9 +143,15 @@ mod tests {
         }
         fs::create_dir(root.join("a/.git"))?;
         fs::create_dir(root.join("c/.git"))?;
-        fs::write(root.join("c/.git/config"), "[remote \"origin\"]\nurl = local-path\n")?;
+        fs::write(
+            root.join("c/.git/config"),
+            "[remote \"origin\"]\nurl = local-path\n",
+        )?;
         let sidecar = root.join(".install-metadata.json");
-        fs::write(&sidecar, "\u{feff}{\"a\":{\"update_url\":\"feed\"},\"b\":{},\"d\":{\"source\":\"local\"}}")?;
+        fs::write(
+            &sidecar,
+            "\u{feff}{\"a\":{\"update_url\":\"feed\"},\"b\":{},\"d\":{\"source\":\"local\"}}",
+        )?;
         let rows = plugins_provenance_with(&root, |dir, timeout| {
             assert!(dir.ends_with("c"));
             assert_eq!(timeout, Duration::from_secs(10));

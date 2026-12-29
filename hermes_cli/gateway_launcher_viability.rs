@@ -55,7 +55,9 @@ pub enum Activation<'a> {
 pub fn launcher_activation_failure(state: Activation<'_>) -> Option<String> {
     match state {
         Activation::Native => None,
-        Activation::Missing => Some("no dependency environment is committed for this install".into()),
+        Activation::Missing => {
+            Some("no dependency environment is committed for this install".into())
+        }
         Activation::Unreadable {
             permission_denied: true,
             named_install: true,
@@ -67,8 +69,13 @@ pub fn launcher_activation_failure(state: Activation<'_>) -> Option<String> {
             if selected.iter().any(|dir| dir.is_dir()) || !runtime_facts_path(paths).is_file() {
                 return None;
             }
-            let path = selected.first().map(|p| p.display().to_string()).unwrap_or_default();
-            Some(format!("dependency environment has no site-packages: {path}"))
+            let path = selected
+                .first()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default();
+            Some(format!(
+                "dependency environment has no site-packages: {path}"
+            ))
         }
     }
 }
@@ -137,6 +144,7 @@ mod tests {
             named_install: true,
             permission_denied: true,
             public_reason: "permission".into(),
-        }).is_none());
+        })
+        .is_none());
     }
 }

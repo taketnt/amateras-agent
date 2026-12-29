@@ -103,7 +103,10 @@ mod tests {
         assert_eq!(code(json!({"interrupted":true,"failed":true})), 130);
         assert_eq!(code(json!({"partial":true,"failure_reason":"timeout"})), 75);
         let rejected = json!({"completed":false,"failure_reason":"auth"});
-        assert_eq!(turn_exit_code(&rejected, false, CredentialFlags::default()), 1);
+        assert_eq!(
+            turn_exit_code(&rejected, false, CredentialFlags::default()),
+            1
+        );
         assert_eq!(code(rejected), 78);
     }
 

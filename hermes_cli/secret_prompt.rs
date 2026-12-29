@@ -9,7 +9,8 @@ pub enum Keyboard {
 }
 
 fn next_key(keys: &mut impl Iterator<Item = io::Result<char>>) -> io::Result<char> {
-    keys.next().unwrap_or_else(|| Err(io::ErrorKind::UnexpectedEof.into()))
+    keys.next()
+        .unwrap_or_else(|| Err(io::ErrorKind::UnexpectedEof.into()))
 }
 
 fn read_key(

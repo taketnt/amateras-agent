@@ -6,7 +6,10 @@ pub const LEFTOVER_STEER_TURN_LIMIT: usize = 3;
 pub const KANBAN_TASK_ENV: &str = "AMATERAS_KANBAN_TASK";
 
 pub fn pop_pending_steer(result: &mut Value, into: &mut Vec<String>) {
-    if let Some(Value::String(text)) = result.as_object_mut().and_then(|m| m.remove("pending_steer")) {
+    if let Some(Value::String(text)) = result
+        .as_object_mut()
+        .and_then(|m| m.remove("pending_steer"))
+    {
         if !text.trim().is_empty() {
             into.push(text);
         }
@@ -27,7 +30,10 @@ pub fn may_run_steer_turns(result: &Value, kanban_task: Option<&str>) -> bool {
 
 pub fn report_undelivered_steers(steers: &[String], stderr: &mut impl Write) -> io::Result<()> {
     for steer in steers {
-        writeln!(stderr, "amateras: /steer not delivered (the run ended first): {steer}")?;
+        writeln!(
+            stderr,
+            "amateras: /steer not delivered (the run ended first): {steer}"
+        )?;
         stderr.flush()?;
     }
     Ok(())

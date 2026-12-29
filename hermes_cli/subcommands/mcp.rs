@@ -298,9 +298,7 @@ const SPEC: &str = r###"[
 
 pub fn commands() -> &'static [Value] {
     static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| {
-        serde_json::from_str(SPEC).expect("invalid mcp argument schema")
-    })
+    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid mcp argument schema"))
 }
 
 pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
@@ -313,7 +311,7 @@ pub fn dispatch(
     user: &mut Value,
     portable: &Value,
     owners: &Value,
-) -> Result<Value,String> {
+) -> Result<Value, String> {
     match parse(words)? {
         super::_shared::Parsed::Help(text) => Ok(Value::String(text)),
         super::_shared::Parsed::Args(mut args) => {
@@ -323,8 +321,10 @@ pub fn dispatch(
                 Some("reauth") => "login",
                 _ => "",
             };
-            if !action.is_empty() { args["mcp_action"] = Value::from(action); }
-            super::super::mcp_config::mcp_command(host,user,portable,owners,&args)
+            if !action.is_empty() {
+                args["mcp_action"] = Value::from(action);
+            }
+            super::super::mcp_config::mcp_command(host, user, portable, owners, &args)
         }
     }
 }

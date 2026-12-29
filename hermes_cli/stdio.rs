@@ -66,7 +66,8 @@ impl StdioConfig {
         {
             return false;
         }
-        env.entry("PYTHONIOENCODING".into()).or_insert_with(|| "utf-8".into());
+        env.entry("PYTHONIOENCODING".into())
+            .or_insert_with(|| "utf-8".into());
         env.entry("PYTHONUTF8".into()).or_insert_with(|| "1".into());
         if ["EDITOR", "VISUAL"]
             .iter()
@@ -75,7 +76,10 @@ impl StdioConfig {
         {
             env.insert("EDITOR".into(), "notepad".into());
         }
-        if let Some(root) = env.get("LOCALAPPDATA").filter(|v| !v.is_empty() && !v.contains(';')) {
+        if let Some(root) = env
+            .get("LOCALAPPDATA")
+            .filter(|v| !v.is_empty() && !v.contains(';'))
+        {
             let old = env.get("PATH").cloned().unwrap_or_default();
             let mut prefix = Vec::new();
             for suffix in [

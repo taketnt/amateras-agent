@@ -47,7 +47,9 @@ mod tests {
         });
         assert!(failed.is_err());
         assert!(db.is_autocommit());
-        write_txn(&mut db, |conn| conn.execute("INSERT INTO items VALUES (1)", []))?;
+        write_txn(&mut db, |conn| {
+            conn.execute("INSERT INTO items VALUES (1)", [])
+        })?;
         let count: i64 = transaction(db, false, |conn| {
             conn.query_row("SELECT count(*) FROM items", [], |r| r.get(0))
         })?;

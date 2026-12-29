@@ -15,7 +15,10 @@ pub const DEFAULT_KEEP: usize = 5;
 const LARGE_BACKUP_MIN_BYTES: u64 = 1024;
 
 pub fn backups_dir(config: &Path) -> PathBuf {
-    config.parent().unwrap_or(Path::new(".")).join("backups/config")
+    config
+        .parent()
+        .unwrap_or(Path::new("."))
+        .join("backups/config")
 }
 
 fn regular(path: &Path) -> bool {
@@ -37,7 +40,8 @@ pub fn list_config_backups(config: &Path, reason: Option<&str>) -> Vec<PathBuf> 
         Some(tag) => format!("{name}.{tag}."),
         None => format!("{name}."),
     };
-    let mut paths: Vec<_> = entries.flatten()
+    let mut paths: Vec<_> = entries
+        .flatten()
         .filter(|e| e.file_name().to_string_lossy().starts_with(&prefix))
         .map(|e| e.path())
         .filter(|p| regular(p))
@@ -59,9 +63,16 @@ fn secure(path: &Path, keep_group: bool) -> io::Result<()> {
         use std::os::unix::fs::PermissionsExt;
         let meta = path.symlink_metadata()?;
         if !meta.is_file() {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a regular backup"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "not a regular backup",
+            ));
         }
-        let mode = if keep_group { meta.permissions().mode() & 0o770 } else { 0o600 };
+        let mode = if keep_group {
+            meta.permissions().mode() & 0o770
+        } else {
+            0o600
+        };
         fs::set_permissions(path, fs::Permissions::from_mode(mode))?;
     }
     #[cfg(not(unix))]
@@ -88,7 +99,10 @@ fn sweep_legacy_siblings(config: &Path, root: &Path) {
 }
 
 fn size(path: &Path) -> u64 {
-    path.symlink_metadata().ok().filter(|m| m.is_file()).map_or(0, |m| m.len())
+    path.symlink_metadata()
+        .ok()
+        .filter(|m| m.is_file())
+        .map_or(0, |m| m.len())
 }
 
 fn prune_backups(backups: &[PathBuf], reason: &str, keep: usize) -> io::Result<()> {
@@ -96,7 +110,9 @@ fn prune_backups(backups: &[PathBuf], reason: &str, keep: usize) -> io::Result<(
     let spare = if reason == "good" && !kept.is_empty() {
         let largest = kept.iter().map(|p| size(p)).max().unwrap_or(0);
         let threshold = LARGE_BACKUP_MIN_BYTES.max(largest.saturating_mul(2));
-        stale.iter().filter(|p| size(p) >= threshold)
+        stale
+            .iter()
+            .filter(|p| size(p) >= threshold)
             .max_by_key(|p| (size(p), p.file_name().map(|s| s.to_owned())))
     } else {
         None
@@ -137,7 +153,10 @@ fn write_exclusive(dest: &Path, bytes: &[u8]) -> io::Result<bool> {
 }
 
 fn backup_at(config: &Path, reason: &str, keep: usize, stamp: &str) -> io::Result<Option<PathBuf>> {
-    if reason.is_empty() || !reason.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+    if reason.is_empty()
+        || !reason
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
         || size(config) == 0
     {
         return Ok(None);
@@ -195,7 +214,9 @@ pub fn backup_before_shrink(config: &Path, existing: &Value, proposed: &Value) -
     }
     let dropped: Vec<_> = old.keys().filter(|k| !new.contains_key(*k)).collect();
     if dropped.len() * 2 >= old.len()
-        || dropped.iter().any(|k| matches!(k.as_str(), "model" | "plugins" | "delegation"))
+        || dropped
+            .iter()
+            .any(|k| matches!(k.as_str(), "model" | "plugins" | "delegation"))
     {
         return backup_config(config, "pre-shrink", DEFAULT_KEEP);
     }
@@ -206,9 +227,13 @@ pub fn load_newest_good_backup(
     config: &Path,
     parse: impl FnOnce(&str) -> Result<Value, String>,
 ) -> Option<Value> {
-    let newest = list_config_backups(config, Some("good")).into_iter().next()?;
+    let newest = list_config_backups(config, Some("good"))
+        .into_iter()
+        .next()?;
     let data = fs::read_to_string(newest).ok()?;
-    parse(data.trim_start_matches('\u{feff}')).ok().filter(Value::is_object)
+    parse(data.trim_start_matches('\u{feff}'))
+        .ok()
+        .filter(Value::is_object)
 }
 
 #[cfg(test)]
@@ -237,7 +262,9 @@ mod tests {
         }
         assert_eq!(list_config_backups(&file, Some("good")).len(), 2);
         assert!(original.is_file());
-        assert!(load_newest_good_backup(&file, |s| serde_json::from_str(s).map_err(|e| e.to_string())).is_none());
+        assert!(load_newest_good_backup(&file, |s| serde_json::from_str(s)
+            .map_err(|e| e.to_string()))
+        .is_none());
         assert!(backup_config(&file, "../escape", 5).is_none());
         fs::remove_dir_all(home)
     }

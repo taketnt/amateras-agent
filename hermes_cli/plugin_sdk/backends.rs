@@ -31,7 +31,9 @@ impl Family {
         let name = name.trim();
         let key = name.to_ascii_lowercase();
         if key.is_empty()
-            || !key.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+            || !key
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
             || (self == Self::Web && name != "exa")
             || (self == Self::Browser && key != name)
             || (self != Self::Delegation
@@ -91,7 +93,10 @@ fn choose(family: Family, key: &str, state: &Value, pins: &[String]) -> Result<V
     }
     let (_, _, section, selection) = family.spec();
     let before = &state["selection_config"];
-    let mut next = before.as_object().ok_or("missing selection config")?.clone();
+    let mut next = before
+        .as_object()
+        .ok_or("missing selection config")?
+        .clone();
     next.insert(selection.to_owned(), json!(key));
     if family != Family::Delegation {
         next.remove("use_gateway");

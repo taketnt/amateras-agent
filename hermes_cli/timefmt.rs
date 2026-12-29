@@ -19,7 +19,9 @@ pub fn relative_time(value: &Value) -> String {
 }
 
 pub fn relative_time_at(value: &Value, now: f64, zone: Option<&str>) -> String {
-    let Some(ts) = coerce_epoch(value) else { return "?".into() };
+    let Some(ts) = coerce_epoch(value) else {
+        return "?".into();
+    };
     if ts == 0.0 && !value.is_string() {
         return "?".into();
     }
@@ -35,7 +37,10 @@ pub fn relative_time_at(value: &Value, now: f64, zone: Option<&str>) -> String {
     } else if elapsed < 604800.0 {
         format!("{}d ago", (elapsed / 86400.0) as u32)
     } else {
-        utc_iso(schedule_wall(ts, zone).unwrap_or(ts)).get(..10).unwrap_or("?").into()
+        utc_iso(schedule_wall(ts, zone).unwrap_or(ts))
+            .get(..10)
+            .unwrap_or("?")
+            .into()
     }
 }
 

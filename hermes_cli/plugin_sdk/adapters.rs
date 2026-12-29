@@ -14,7 +14,10 @@ pub fn ensure_active(disposed: bool) -> Result<()> {
 }
 
 pub fn rebuilt(value: Value) -> Result<Value> {
-    value.is_object().then_some(value).ok_or("expected a mapping")
+    value
+        .is_object()
+        .then_some(value)
+        .ok_or("expected a mapping")
 }
 
 pub fn names(value: &Value) -> Result<Vec<&str>> {
@@ -58,7 +61,8 @@ impl Adapters<'_> {
         if name.is_empty() || !args.is_object() {
             return Err("invalid tool request");
         }
-        self.0.invoke(Service::Tools, &json!({"name":name,"args":args}))
+        self.0
+            .invoke(Service::Tools, &json!({"name":name,"args":args}))
     }
 
     pub fn call_mcp(
@@ -117,20 +121,25 @@ impl Adapters<'_> {
                 }
             }
             "save_inbound" => {
-                let limit = self.media("max_inbound_bytes", &json!({}))?
-                    .as_u64().ok_or("unknown inbound limit")?;
+                let limit = self
+                    .media("max_inbound_bytes", &json!({}))?
+                    .as_u64()
+                    .ok_or("unknown inbound limit")?;
                 let bytes = args["data"].as_array().ok_or("missing inbound data")?;
                 if bytes.len() as u64 > limit
                     || !bytes.iter().all(|b| b.as_u64().is_some_and(|n| n < 256))
-                    || !matches!(args["kind"].as_str(), Some("image" | "video" | "audio" | "document"))
-                        && !args["kind"].is_null()
+                    || !matches!(
+                        args["kind"].as_str(),
+                        Some("image" | "video" | "audio" | "document")
+                    ) && !args["kind"].is_null()
                 {
                     return Err("invalid inbound media");
                 }
             }
             _ => return Err("unsupported media operation"),
         }
-        self.0.invoke(Service::Media, &json!({"operation":operation,"args":args}))
+        self.0
+            .invoke(Service::Media, &json!({"operation":operation,"args":args}))
     }
 }
 

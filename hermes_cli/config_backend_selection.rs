@@ -1,7 +1,10 @@
 pub const BACKEND_ENV: &str = "AMATERAS_CONFIG_BACKEND";
 
 /// Resolve after the deployment's environment loader has run, without opening a backend.
-pub fn selected_backend_name(bootstrap: impl FnOnce(), env: impl FnOnce(&str) -> Option<String>) -> String {
+pub fn selected_backend_name(
+    bootstrap: impl FnOnce(),
+    env: impl FnOnce(&str) -> Option<String>,
+) -> String {
     bootstrap();
     let name = env(BACKEND_ENV).unwrap_or_default().trim().to_lowercase();
     if name.is_empty() {

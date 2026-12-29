@@ -168,9 +168,7 @@ const SPEC: &str = r###"[
 
 pub fn commands() -> &'static [Value] {
     static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| {
-        serde_json::from_str(SPEC).expect("invalid uninstall argument schema")
-    })
+    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid uninstall argument schema"))
 }
 
 pub fn parse(words: &[&str]) -> super::_shared::ParseResult {

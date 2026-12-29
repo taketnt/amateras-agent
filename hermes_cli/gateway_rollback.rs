@@ -40,7 +40,11 @@ fn listing(result: &Value, cwd: &str) -> String {
     for (idx, row) in rows.iter().enumerate() {
         let timestamp = text(row, "timestamp");
         let when = if let Some((date, time)) = timestamp.split_once('T') {
-            let hm: String = time.chars().take_while(|&c| !matches!(c, '+' | '-')).take(5).collect();
+            let hm: String = time
+                .chars()
+                .take_while(|&c| !matches!(c, '+' | '-'))
+                .take(5)
+                .collect();
             format!("{date} {hm}")
         } else {
             timestamp.into()
@@ -101,7 +105,12 @@ fn kept(cli: &mut dyn Client, result: &Value) {
         let Some(paths) = result[field].as_array().filter(|v| !v.is_empty()) else {
             continue;
         };
-        let mut files = paths.iter().take(5).filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+        let mut files = paths
+            .iter()
+            .take(5)
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
         if paths.len() > 5 {
             files.push_str(&cli.translate(
                 "cli.commands.shared.more_suffix",
@@ -184,7 +193,9 @@ fn execute(
     }
     kept(cli, &result);
     note(cli, "snapshot_saved", json!({}));
-    if result["history_removed"] == true || result["history_removed"].as_u64().is_some_and(|n| n > 0) {
+    if result["history_removed"] == true
+        || result["history_removed"].as_u64().is_some_and(|n| n > 0)
+    {
         let snapshot = connection.call("session.resume", json!({"session_id":id}))?;
         cli.adopt_snapshot(&snapshot, visible_history(&snapshot));
         note(cli, "chat_turn_undone", json!({}));

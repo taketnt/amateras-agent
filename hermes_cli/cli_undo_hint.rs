@@ -55,7 +55,9 @@ pub fn undo_rollback_hint(
             let reply = owner.rollback_list(session_id, since).ok()?;
             reply.get("undo_hint")?.clone()
         }
-        Source::Local { context, cwd } => undo_hint_payload(Some(context), cwd, &json!(since), None)?,
+        Source::Local { context, cwd } => {
+            undo_hint_payload(Some(context), cwd, &json!(since), None)?
+        }
     };
     let text = hint["text"].as_str().filter(|text| !text.is_empty())?;
     Some(format!("  {text}"))

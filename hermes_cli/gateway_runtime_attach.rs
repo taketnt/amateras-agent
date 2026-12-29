@@ -31,7 +31,11 @@ pub fn windows_service_session(session: Option<u32>, elevated: Option<bool>) -> 
 }
 
 pub fn scrub_client_launch_env(env: &mut BTreeMap<String, String>) {
-    env.retain(|key, _| !CLIENT_LAUNCH_ENV.iter().any(|name| key.eq_ignore_ascii_case(name)));
+    env.retain(|key, _| {
+        !CLIENT_LAUNCH_ENV
+            .iter()
+            .any(|name| key.eq_ignore_ascii_case(name))
+    });
 }
 
 #[derive(Clone)]
@@ -94,7 +98,12 @@ pub fn failure_message(receipt: &GatewayDiscovery) -> String {
     if reason == "runtime_exited" {
         return format!("{head}\n{}", receipt.detail);
     }
-    for line in receipt.detail.lines().map(str::trim).filter(|s| !s.is_empty()) {
+    for line in receipt
+        .detail
+        .lines()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         head.push_str(&format!("\ngateway {}: {line}", receipt.state));
     }
     head
@@ -146,7 +155,13 @@ pub trait Host {
     fn may_repair(&self, home: &Path) -> bool;
     fn resolve(&self, home: &Path, decision: Decision) -> Result<PathBuf, TicketUnavailable>;
     fn discover(&self, home: &Path, timeout: f64, decision: Decision) -> GatewayDiscovery;
-    fn ensure(&self, home: &Path, timeout: f64, idle_exit: bool, decision: Decision) -> GatewayDiscovery;
+    fn ensure(
+        &self,
+        home: &Path,
+        timeout: f64,
+        idle_exit: bool,
+        decision: Decision,
+    ) -> GatewayDiscovery;
     fn authorize_grant(
         &self,
         home: &Path,
@@ -163,8 +178,10 @@ pub fn mint_ticket(
     purpose: &str,
     scope: &str,
 ) -> Result<Ticket, TicketUnavailable> {
-    if !matches!(purpose, "interactive" | "native-http" | "native-profile-create" | "native-profile-registry")
-        || !(scope == "profile" || scope == "host" && purpose == "interactive")
+    if !matches!(
+        purpose,
+        "interactive" | "native-http" | "native-profile-create" | "native-profile-registry"
+    ) || !(scope == "profile" || scope == "host" && purpose == "interactive")
     {
         return Err(TicketUnavailable::new("invalid_grant", None));
     }
@@ -190,7 +207,10 @@ pub fn attach_gateway(
     timeout: f64,
 ) -> Result<GatewayAttach, TicketUnavailable> {
     if let Some(receipt) = host.run_elsewhere_verdict(home) {
-        return Ok(GatewayAttach { receipt, ticket: None });
+        return Ok(GatewayAttach {
+            receipt,
+            ticket: None,
+        });
     }
     if !timeout.is_finite() || timeout <= 0.0 {
         return Err(TicketUnavailable::new("invalid_timeout", None));
@@ -237,7 +257,10 @@ mod tests {
             detail: " first\n\n second ".into(),
             ..Default::default()
         };
-        assert_eq!(failure_message(&r), "gateway absent: not ready\ngateway absent: first\ngateway absent: second");
+        assert_eq!(
+            failure_message(&r),
+            "gateway absent: not ready\ngateway absent: first\ngateway absent: second"
+        );
         assert!(!r.attachable());
         assert!(!windows_service_session(None, Some(true)));
     }

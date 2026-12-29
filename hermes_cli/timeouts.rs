@@ -26,7 +26,8 @@ impl Timeouts<'_> {
             return None;
         }
         let provider = &self.config["providers"][self.provider];
-        self.model.filter(|m| !m.is_empty())
+        self.model
+            .filter(|m| !m.is_empty())
             .and_then(|m| positive(&provider["models"][m][model_key]))
             .or_else(|| positive(&provider[provider_key]))
     }
@@ -44,8 +45,12 @@ impl Timeouts<'_> {
 
     pub fn get_provider_request_timeout(&self, streaming: bool) -> Option<f64> {
         let value = self.request_override();
-        if value.is_some() || self.environment_keys.contains("AMATERAS_API_TIMEOUT")
-            || (streaming && self.environment_keys.contains("AMATERAS_STREAM_READ_TIMEOUT"))
+        if value.is_some()
+            || self.environment_keys.contains("AMATERAS_API_TIMEOUT")
+            || (streaming
+                && self
+                    .environment_keys
+                    .contains("AMATERAS_STREAM_READ_TIMEOUT"))
         {
             value
         } else {
@@ -57,7 +62,8 @@ impl Timeouts<'_> {
         if self.request_override().is_some() {
             return request;
         }
-        request.max(stale.filter(|n| n.is_finite()).unwrap_or(0.0))
+        request
+            .max(stale.filter(|n| n.is_finite()).unwrap_or(0.0))
             .max(if local { 1800.0 } else { 0.0 })
     }
 
@@ -67,8 +73,15 @@ impl Timeouts<'_> {
 
     pub fn get_provider_default_stale_timeout(&self, local: bool) -> Option<f64> {
         let declared = self.declared("stale_timeout_seconds")?;
-        let chosen = self.effective_user_config["agent"].get("local_stream_stale_timeout").is_some();
-        if local && (chosen || self.environment_keys.contains("AMATERAS_LOCAL_STREAM_STALE_TIMEOUT")) {
+        let chosen = self.effective_user_config["agent"]
+            .get("local_stream_stale_timeout")
+            .is_some();
+        if local
+            && (chosen
+                || self
+                    .environment_keys
+                    .contains("AMATERAS_LOCAL_STREAM_STALE_TIMEOUT"))
+        {
             None
         } else {
             Some(declared)
@@ -89,8 +102,12 @@ mod tests {
         let profile = json!({"request_timeout_seconds":3,"stale_timeout_seconds":8});
         let user = json!({"agent":{"local_stream_stale_timeout":null}});
         let mut t = Timeouts {
-            config: &config, profile: &profile, provider: "p", model: Some("m"),
-            effective_user_config: &user, environment_keys: &env,
+            config: &config,
+            profile: &profile,
+            provider: "p",
+            model: Some("m"),
+            effective_user_config: &user,
+            environment_keys: &env,
         };
         assert_eq!(t.get_provider_request_timeout(true), Some(12.0));
         assert_eq!(t.get_stream_read_timeout(12.0, Some(90.0), true), 12.0);
@@ -99,7 +116,10 @@ mod tests {
         t.config = &Value::Null;
         assert_eq!(t.get_provider_request_timeout(true), None);
         assert_eq!(t.get_provider_request_timeout(false), Some(3.0));
-        assert_eq!(t.get_stream_read_timeout(10.0, Some(f64::NAN), true), 1800.0);
+        assert_eq!(
+            t.get_stream_read_timeout(10.0, Some(f64::NAN), true),
+            1800.0
+        );
         assert_eq!(t.get_provider_default_stale_timeout(true), None);
     }
 }

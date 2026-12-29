@@ -48,9 +48,9 @@ pub fn multiplexer_root_for(home: &Path, default: &Path) -> Option<PathBuf> {
                 .iter()
                 .any(|marker| root.join(marker).exists())
             || profiles.join(".deleted").is_dir()
-            || root.canonicalize().is_ok_and(|path| {
-                default.canonicalize().is_ok_and(|other| path == other)
-            });
+            || root
+                .canonicalize()
+                .is_ok_and(|path| default.canonicalize().is_ok_and(|other| path == other));
         if marked {
             return Some(root.to_owned());
         }
@@ -58,7 +58,11 @@ pub fn multiplexer_root_for(home: &Path, default: &Path) -> Option<PathBuf> {
     None
 }
 
-pub fn host_serves_named_profile(root: &Path, home: &Path, policy: &dyn ProfilePolicy) -> Option<bool> {
+pub fn host_serves_named_profile(
+    root: &Path,
+    home: &Path,
+    policy: &dyn ProfilePolicy,
+) -> Option<bool> {
     if parse_bool(&policy.config(home)["gateway"]["standalone"], false) {
         return Some(false);
     }
@@ -139,6 +143,9 @@ mod tests {
         assert_eq!(implied_host_root(home, &p), root);
         p.0 = true;
         assert_eq!(multiplexer_serves_home(home, &p), root);
-        assert_eq!(multiplexer_serves_home(Path::new("root/profiles/.deleted"), &p), None);
+        assert_eq!(
+            multiplexer_serves_home(Path::new("root/profiles/.deleted"), &p),
+            None
+        );
     }
 }

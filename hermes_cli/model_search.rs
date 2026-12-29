@@ -32,10 +32,16 @@ mod tests {
 
     #[test]
     fn deduplicate_bare_ids_but_preserve_search_case() {
-        assert_eq!(model_alias_canonical(" K3 "), model_alias_canonical("kimi-k3"));
+        assert_eq!(
+            model_alias_canonical(" K3 "),
+            model_alias_canonical("kimi-k3")
+        );
         assert_eq!(model_alias_canonical("X-preview-f-free"), "ox-alpha");
         assert_eq!(model_search_text(" K3 "), "K3 kimi-k3 kimi");
-        assert_eq!(model_search_text("X-preview-f-free"), "X-preview-f-free ox-alpha ox");
+        assert_eq!(
+            model_search_text("X-preview-f-free"),
+            "X-preview-f-free ox-alpha ox"
+        );
         assert_eq!(model_search_text(" vendor/K3 "), "vendor/K3");
         assert_eq!(model_search_text(" \t"), " \t");
         assert_eq!(model_alias_canonical(" \t"), "");

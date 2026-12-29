@@ -29,13 +29,21 @@ fn short(text: &str, limit: Option<usize>) -> String {
 }
 
 pub fn refusal_text(error: &str, data: &Value) -> String {
-    let mut field = data["field"].as_str().unwrap_or_default().trim().to_string();
+    let mut field = data["field"]
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_string();
     let detail = data["detail"].as_str().unwrap_or_default().trim();
     if error == "launch_credentials_unavailable" {
         let named = if field.is_empty() {
             String::new()
         } else {
-            let reason = if detail.is_empty() { "unavailable" } else { detail };
+            let reason = if detail.is_empty() {
+                "unavailable"
+            } else {
+                detail
+            };
             format!(" ({field}: {reason})")
         };
         return format!(
@@ -83,8 +91,16 @@ pub fn chat_error_response(
     } else {
         stamped
     };
-    let provider = if provider.is_empty() { "The provider" } else { provider };
-    let model = if model.is_empty() { "the current model" } else { model };
+    let provider = if provider.is_empty() {
+        "The provider"
+    } else {
+        provider
+    };
+    let model = if model.is_empty() {
+        "the current model"
+    } else {
+        model
+    };
     let lead = match reason {
         "auth" | "auth_permanent" => {
             format!("{provider} rejected authentication. Check your provider settings.")
@@ -114,7 +130,10 @@ pub fn agent_init_failure_message(
     if out_of_space(home, code, error, data) {
         return disk_full_notice("Your message was not sent.", home);
     }
-    let text = short(&refusal_text(error, data), (!gateway_unavailable).then_some(120));
+    let text = short(
+        &refusal_text(error, data),
+        (!gateway_unavailable).then_some(120),
+    );
     let reason = if text.is_empty() { error_type } else { &text };
     format!("The agent could not start. Your message was not sent. {reason}")
 }
@@ -140,7 +159,10 @@ mod tests {
     #[test]
     fn rpc_details_and_changed_key_guidance() {
         let data = json!({"fields":["a","b"],"detail":"unavailable"});
-        assert_eq!(refusal_text("invalid", &data), "invalid (a, b: unavailable)");
+        assert_eq!(
+            refusal_text("invalid", &data),
+            "invalid (a, b: unavailable)"
+        );
         assert!(refusal_text("launch_credentials_unavailable", &Value::Null).contains("/new"));
         assert_eq!(
             refusal_text("invalid", &json!({"detail":"bad"})),

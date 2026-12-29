@@ -51,7 +51,9 @@ pub fn apply_in_dir(args: &mut ResumeArgs, host: &mut dyn ResumeHost) -> Result<
     if !target.is_absolute() || !host.is_dir(&target) {
         return Err((1, format!("Error: --in directory not found: {raw}")));
     }
-    let refresh = host.terminal_cwd().is_some_and(|cwd| !cwd.trim().is_empty());
+    let refresh = host
+        .terminal_cwd()
+        .is_some_and(|cwd| !cwd.trim().is_empty());
     host.enter(&target, refresh)
         .map_err(|e| (1, format!("Error: cannot enter --in directory {raw}: {e}")))?;
     args.no_restore_cwd = true;
@@ -59,7 +61,12 @@ pub fn apply_in_dir(args: &mut ResumeArgs, host: &mut dyn ResumeHost) -> Result<
 }
 
 pub fn import_foreign_resume(args: &mut ResumeArgs, host: &mut dyn ResumeHost) -> Result<String> {
-    let name = args.resume.as_deref().unwrap_or_default().trim().to_lowercase();
+    let name = args
+        .resume
+        .as_deref()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
     let source = match name.as_str() {
         "@claude" => "claude",
         "@codex" => "codex",
@@ -74,8 +81,15 @@ pub fn import_foreign_resume(args: &mut ResumeArgs, host: &mut dyn ResumeHost) -
     Ok(msg)
 }
 
-pub fn recreate_resumed_tui_worktree(args: &ResumeArgs, host: &mut dyn ResumeHost) -> Result<String> {
-    let Some(id) = args.resume.as_deref().filter(|s| !s.is_empty() && !args.worktree) else {
+pub fn recreate_resumed_tui_worktree(
+    args: &ResumeArgs,
+    host: &mut dyn ResumeHost,
+) -> Result<String> {
+    let Some(id) = args
+        .resume
+        .as_deref()
+        .filter(|s| !s.is_empty() && !args.worktree)
+    else {
         return Ok(String::new());
     };
     let restored = host.restore(id).map_err(|e| (1, format!("Error: {e}")))?;
@@ -131,8 +145,12 @@ mod tests {
         assert!(args.no_restore_cwd);
         import_foreign_resume(&mut args, &mut host).unwrap();
         assert_eq!(args.resume.as_deref(), Some("imported"));
-        assert!(recreate_resumed_tui_worktree(&args, &mut host).unwrap().contains("new"));
+        assert!(recreate_resumed_tui_worktree(&args, &mut host)
+            .unwrap()
+            .contains("new"));
         args.worktree = true;
-        assert!(recreate_resumed_tui_worktree(&args, &mut host).unwrap().is_empty());
+        assert!(recreate_resumed_tui_worktree(&args, &mut host)
+            .unwrap()
+            .is_empty());
     }
 }

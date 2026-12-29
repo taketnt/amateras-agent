@@ -59,9 +59,9 @@ pub struct LoopState<'a> {
 }
 
 pub fn loop_row(current: &str, state: Option<&LoopState<'_>>, now: f64) -> LoopRow {
-    let Some(s) = state.filter(|s| {
-        s.session_id == current && matches!(s.status, "active" | "paused")
-    }) else {
+    let Some(s) =
+        state.filter(|s| s.session_id == current && matches!(s.status, "active" | "paused"))
+    else {
         return LoopRow::default();
     };
     let n = s.ticks_fired;
@@ -102,7 +102,11 @@ pub fn queued_prompts(
     local: &VecDeque<Pending>,
     consumed: impl Fn(&str) -> bool,
 ) -> Vec<String> {
-    let owned = if current.is_empty() { &[][..] } else { published };
+    let owned = if current.is_empty() {
+        &[][..]
+    } else {
+        published
+    };
     owned
         .iter()
         .chain(local)

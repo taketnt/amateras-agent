@@ -127,13 +127,24 @@ mod tests {
 
     #[test]
     fn durable_record_precedes_mutation_and_retains_partial_moves() {
-        let mut token = Token { pause_id: "pause".into(), ..Token::default() };
-        let mut store = Record { saves: Vec::new(), reject: true };
-        let revert = || Bounds { revert: true, ..Bounds::default() };
+        let mut token = Token {
+            pause_id: "pause".into(),
+            ..Token::default()
+        };
+        let mut store = Record {
+            saves: Vec::new(),
+            reject: true,
+        };
+        let revert = || Bounds {
+            revert: true,
+            ..Bounds::default()
+        };
         let failed: Result<(), _> = checkout_move(&mut token, revert(), &mut store, |_| panic!());
         assert!(failed.is_err());
         store.reject = false;
-        let result = checkout_move(&mut token, revert(), &mut store, |_| Err::<(), _>("partial".into()));
+        let result = checkout_move(&mut token, revert(), &mut store, |_| {
+            Err::<(), _>("partial".into())
+        });
         assert_eq!(result.unwrap_err(), "partial");
         assert_eq!(store.saves.len(), 2);
         assert!(store.saves[0].baselines[0].move_paths.contains("x"));

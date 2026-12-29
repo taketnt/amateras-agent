@@ -29,7 +29,8 @@ pub fn invoke_plugin_command<T>(
         [_, tail @ ..] => (None, tail),
     };
     let accepts = |key: &str| {
-        rest.iter().any(|p| matches!(p, PositionalOrKeyword(k) | KeywordOnly(k) if *k == key))
+        rest.iter()
+            .any(|p| matches!(p, PositionalOrKeyword(k) | KeywordOnly(k) if *k == key))
     };
     let all = rest.iter().any(|p| matches!(p, Keywords));
     let mut kwargs = Map::new();
@@ -39,7 +40,10 @@ pub fn invoke_plugin_command<T>(
         }
     }
     if accepts(SIDE_QUESTION_TOKEN) {
-        kwargs.insert(SIDE_QUESTION_TOKEN.into(), issue_token().unwrap_or_default());
+        kwargs.insert(
+            SIDE_QUESTION_TOKEN.into(),
+            issue_token().unwrap_or_default(),
+        );
     }
     handler(raw_args, kwargs)
 }

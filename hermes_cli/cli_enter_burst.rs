@@ -21,7 +21,8 @@ pub struct Burst {
 
 impl Burst {
     fn recent_paste(&self, now: Duration) -> bool {
-        self.pasted.is_some_and(|at| now.saturating_sub(at) < BURST_END_QUIET)
+        self.pasted
+            .is_some_and(|at| now.saturating_sub(at) < BURST_END_QUIET)
     }
 
     pub fn note_text_change(&mut self, now: Duration) {
@@ -40,7 +41,9 @@ impl Burst {
         can_wait: bool,
         queued: bool,
     ) -> Action {
-        let Some(at) = self.last_change else { return Action::Normal };
+        let Some(at) = self.last_change else {
+            return Action::Normal;
+        };
         let since = now.saturating_sub(at);
         let rapid = since < RAPID_INPUT_ENTER_WINDOW;
         let pasted = self.recent_paste(now);
@@ -57,15 +60,26 @@ impl Burst {
         }
         self.generation = self.generation.wrapping_add(1);
         self.held = Some((self.generation, text.clone(), *cursor));
-        Action::Hold { generation: self.generation, delay: BURST_END_QUIET }
+        Action::Hold {
+            generation: self.generation,
+            delay: BURST_END_QUIET,
+        }
     }
 
     /// A true result asks the event loop to submit the original document once.
-    pub fn settle(&mut self, generation: u64, text: &mut String, cursor: &mut usize, running: bool) -> bool {
-        if !self.held.as_ref().is_some_and(|h| h.0 == generation) {
+    pub fn settle(
+        &mut self,
+        generation: u64,
+        text: &mut String,
+        cursor: &mut usize,
+        running: bool,
+    ) -> bool {
+        if self.held.as_ref().is_none_or(|h| h.0 != generation) {
             return false;
         }
-        let Some((_, snapshot, position)) = self.held.take() else { return false };
+        let Some((_, snapshot, position)) = self.held.take() else {
+            return false;
+        };
         if !running || snapshot != *text || position != *cursor {
             return false;
         }
@@ -85,8 +99,16 @@ mod tests {
         let mut text = String::from("東京");
         let mut cursor = 3;
         state.note_text_change(Duration::ZERO);
-        let action = state.enter(Duration::from_millis(10), &mut text, &mut cursor, true, false);
-        let Action::Hold { generation, .. } = action else { panic!() };
+        let action = state.enter(
+            Duration::from_millis(10),
+            &mut text,
+            &mut cursor,
+            true,
+            false,
+        );
+        let Action::Hold { generation, .. } = action else {
+            panic!()
+        };
         assert_eq!(text, "東\n京");
         assert!(state.settle(generation, &mut text, &mut cursor, true));
         assert!(!state.settle(generation, &mut text, &mut cursor, true));
@@ -99,7 +121,10 @@ mod tests {
         state.note_text_change(Duration::ZERO);
         let mut text = String::new();
         let mut cursor = 0;
-        assert_eq!(state.enter(Duration::ZERO, &mut text, &mut cursor, true, true), Action::Newline);
+        assert_eq!(
+            state.enter(Duration::ZERO, &mut text, &mut cursor, true, true),
+            Action::Newline
+        );
         assert_eq!(text, "\n");
     }
 }

@@ -30,7 +30,11 @@ pub struct Cleanup {
 /// Recheck the approved identity before each operation. Never prompt for elevation.
 pub trait CleanupHost {
     fn exists(&self, home: &Path, entry: Registration) -> io::Result<bool>;
-    fn pinned_home(&self, home: &Path, entry: Registration) -> io::Result<Option<std::path::PathBuf>>;
+    fn pinned_home(
+        &self,
+        home: &Path,
+        entry: Registration,
+    ) -> io::Result<Option<std::path::PathBuf>>;
     fn approved(&self, home: &Path, entry: Registration) -> bool;
     fn is_root(&self) -> bool;
     fn run(
@@ -62,7 +66,10 @@ fn permitted(
     result: &mut Cleanup,
 ) -> io::Result<bool> {
     if !home.is_absolute() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "absolute profile home required"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "absolute profile home required",
+        ));
     }
     if !host.exists(home, entry)? {
         return Ok(false);
@@ -101,7 +108,12 @@ pub fn remove_system_systemd_unit(
     let entry = Registration::SystemUnit;
     if permitted(host, profile_dir, entry, &mut result)? {
         // A failed stop must not let the unit resurrect a deleted profile on reboot.
-        for action in [Action::Disable, Action::Stop, Action::Remove, Action::Reload] {
+        for action in [
+            Action::Disable,
+            Action::Stop,
+            Action::Remove,
+            Action::Reload,
+        ] {
             apply(host, profile_dir, entry, action, &mut result)?;
         }
     }
@@ -110,7 +122,11 @@ pub fn remove_system_systemd_unit(
 
 pub fn remove_windows_task(host: &mut impl CleanupHost, profile_dir: &Path) -> io::Result<Cleanup> {
     let mut result = Cleanup::default();
-    for entry in [Registration::ScheduledTask, Registration::Startup, Registration::LegacyStartup] {
+    for entry in [
+        Registration::ScheduledTask,
+        Registration::Startup,
+        Registration::LegacyStartup,
+    ] {
         if permitted(host, profile_dir, entry, &mut result)? {
             apply(host, profile_dir, entry, Action::Remove, &mut result)?;
         }
@@ -157,7 +173,13 @@ mod tests {
         ) -> io::Result<i32> {
             assert_eq!(timeout, Duration::from_secs(30));
             self.actions.push((entry, action));
-            Ok(if action == Action::Stop || entry == Registration::ScheduledTask { 1 } else { 0 })
+            Ok(
+                if action == Action::Stop || entry == Registration::ScheduledTask {
+                    1
+                } else {
+                    0
+                },
+            )
         }
     }
 
@@ -175,7 +197,10 @@ mod tests {
         host.owner = Some(home.clone());
         let result = remove_system_systemd_unit(&mut host, &home)?;
         assert!(result.removed);
-        assert_eq!(result.failures, vec![(Registration::SystemUnit, Action::Stop, 1)]);
+        assert_eq!(
+            result.failures,
+            vec![(Registration::SystemUnit, Action::Stop, 1)]
+        );
         assert_eq!(host.actions.len(), 4);
         assert_eq!(host.actions[3].1, Action::Reload);
         Ok(())
@@ -183,7 +208,10 @@ mod tests {
 
     #[test]
     fn windows_login_cleanup_continues_after_failed_task_delete() -> io::Result<()> {
-        let mut host = Fake { approved: true, ..Default::default() };
+        let mut host = Fake {
+            approved: true,
+            ..Default::default()
+        };
         let result = remove_windows_task(&mut host, &std::env::temp_dir())?;
         assert!(result.removed);
         assert_eq!(result.failures.len(), 1);

@@ -3,8 +3,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
-    fs,
-    io,
+    fs, io,
     path::{Path, PathBuf},
     sync::Mutex,
     time::SystemTime,
@@ -24,7 +23,9 @@ pub struct StrictReadCache {
 
 impl StrictReadCache {
     pub fn retire_home(&self, home: &Path) {
-        self.entries.lock().unwrap_or_else(|e| e.into_inner())
+        self.entries
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .retain(|path, _| !path.starts_with(home));
     }
 
@@ -70,8 +71,7 @@ pub fn require_readable_strict_config(
     if let Some(cached) = cache.hit(path, &version) {
         return Ok(cached);
     }
-    let text = std::str::from_utf8(&bytes)
-        .map_err(|_| refusal(path, "invalid UTF-8", false))?;
+    let text = std::str::from_utf8(&bytes).map_err(|_| refusal(path, "invalid UTF-8", false))?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     if text.trim().is_empty() {
         return Ok(json!({}));
@@ -100,10 +100,12 @@ mod tests {
         let path = home.join("config.yaml");
         let cache = StrictReadCache::default();
         let calls = std::cell::Cell::new(0);
-        let read = || require_readable_strict_config(&cache, &path, |s| {
-            calls.set(calls.get() + 1);
-            serde_json::from_str(s).map_err(|_| "invalid".to_string())
-        });
+        let read = || {
+            require_readable_strict_config(&cache, &path, |s| {
+                calls.set(calls.get() + 1);
+                serde_json::from_str(s).map_err(|_| "invalid".to_string())
+            })
+        };
         assert_eq!(read().unwrap(), json!({}));
         fs::write(&path, r#"{"v":1}"#)?;
         let mut copy = read().unwrap();

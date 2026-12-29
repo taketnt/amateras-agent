@@ -3,13 +3,21 @@ use super::sqlite_safe_read::{connect_tracked, offline_file_access};
 use crate::persistence::sqlite::{_registry, admin::_backup};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Value};
-use std::{fs, io::{self, Read}, path::Path, time::Duration};
+use std::{
+    fs,
+    io::{self, Read},
+    path::Path,
+    time::Duration,
+};
 
 pub const DEFAULT_INTEGRITY_CHECK_MAX_BYTES: u64 = 2 << 30;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 
 fn store_name(path: &Path) -> bool {
-    matches!(path.file_name().and_then(|v| v.to_str()), Some("state.db" | "shared-state.db"))
+    matches!(
+        path.file_name().and_then(|v| v.to_str()),
+        Some("state.db" | "shared-state.db")
+    )
 }
 
 fn query_ro<T>(
@@ -38,6 +46,7 @@ fn grouped(bytes: u64) -> String {
 /// The caller must ensure that an offline snapshot stays offline throughout verification.
 /// Acquire the host's tracked pre-open guard before opening a raw file descriptor. Closing
 /// one beside an active SQLite handle can release the process's POSIX locks.
+#[allow(clippy::format_collect)]
 pub fn verify_sqlite_integrity<G>(
     path: &Path,
     check_header: bool,
@@ -61,7 +70,9 @@ pub fn verify_sqlite_integrity<G>(
     };
     let fail = |msg: String| done(false, msg, Some(size));
     if size < 100 {
-        return fail(format!("too small ({size} bytes) to be a valid SQLite database"));
+        return fail(format!(
+            "too small ({size} bytes) to be a valid SQLite database"
+        ));
     }
     if check_header {
         if !_registry::other_generations_for_path(path, None).is_empty() {
@@ -71,7 +82,10 @@ pub fn verify_sqlite_integrity<G>(
             return fail("cannot read header".into());
         };
         let mut header = [0; 16];
-        if fs::File::open(path).and_then(|mut f| f.read_exact(&mut header)).is_err() {
+        if fs::File::open(path)
+            .and_then(|mut f| f.read_exact(&mut header))
+            .is_err()
+        {
             return fail("cannot read header".into());
         }
         if &header != SQLITE_HEADER {
@@ -82,7 +96,9 @@ pub fn verify_sqlite_integrity<G>(
     if max_bytes > 0 && size > max_bytes {
         let probe = query_ro(path, |db| {
             db.query_row("PRAGMA schema_version", [], |r| r.get::<_, i64>(0))?;
-            db.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0))
+            db.query_row("SELECT count(*) FROM sqlite_master", [], |r| {
+                r.get::<_, i64>(0)
+            })
         });
         if let Err(e) = probe {
             return fail(format!("schema probe failed: {e}"));
@@ -102,7 +118,9 @@ pub fn verify_sqlite_integrity<G>(
         rows.take(5).collect::<rusqlite::Result<Vec<_>>>()
     });
     match rows {
-        Ok(rows) if rows.len() == 1 && rows[0] == "ok" => done(true, "integrity check passed", Some(size)),
+        Ok(rows) if rows.len() == 1 && rows[0] == "ok" => {
+            done(true, "integrity check passed", Some(size))
+        }
         Ok(rows) => fail(format!("integrity check failed: {}", rows.join("; "))),
         Err(e) => fail(format!("cannot open database: {e}")),
     }
@@ -130,13 +148,22 @@ mod tests {
         fs::write(&path, [0; 100])?;
         assert_eq!(check(0)["valid"], false);
         fs::remove_file(&path)?;
-        Connection::open(&path).unwrap().execute_batch("CREATE TABLE sample(x)").unwrap();
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch("CREATE TABLE sample(x)")
+            .unwrap();
         let size = path.metadata()?.len();
         assert_eq!(check(size)["message"], "integrity check passed");
-        assert!(check(size - 1)["message"].as_str().unwrap().contains("schema probe passed"));
-        assert_eq!(verify_sqlite_integrity(&path, true, true, 0, |_| {
-            Err::<(), _>(io::Error::other("busy"))
-        })["valid"], false);
+        assert!(check(size - 1)["message"]
+            .as_str()
+            .unwrap()
+            .contains("schema probe passed"));
+        assert_eq!(
+            verify_sqlite_integrity(&path, true, true, 0, |_| {
+                Err::<(), _>(io::Error::other("busy"))
+            })["valid"],
+            false
+        );
         fs::remove_dir_all(dir)
     }
 
@@ -145,7 +172,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("amateras-store-probe-{}", std::process::id()));
         fs::create_dir(&dir)?;
         let path = dir.join("shared-state.db");
-        Connection::open(&path).unwrap().execute_batch("CREATE TABLE sample(x)").unwrap();
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch("CREATE TABLE sample(x)")
+            .unwrap();
         let result = verify_sqlite_integrity::<()>(&path, false, false, 0, |_| panic!());
         assert_eq!(result["valid"], true);
         fs::remove_dir_all(dir)

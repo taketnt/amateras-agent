@@ -91,10 +91,14 @@ pub fn run_action(
     if interrupted {
         return (String::new(), INTERRUPTED_STATUS);
     }
-    let values = command.arguments.iter().map(|(name, spec)| {
-        let value = namespace.get(name).unwrap_or(&spec["default"]);
-        (name.clone(), value.clone())
-    }).collect();
+    let values = command
+        .arguments
+        .iter()
+        .map(|(name, spec)| {
+            let value = namespace.get(name).unwrap_or(&spec["default"]);
+            (name.clone(), value.clone())
+        })
+        .collect();
     handler(values, command.action.terminal).unwrap_or_default()
 }
 
@@ -116,10 +120,15 @@ mod tests {
             },
         ];
         let commands = add_actions(&actions).unwrap();
-        let result = run_action(&commands[&actions[1].path], &Map::new(), false, |args, term| {
-            assert!(args.contains_key("scope_id") && !term);
-            None
-        });
+        let result = run_action(
+            &commands[&actions[1].path],
+            &Map::new(),
+            false,
+            |args, term| {
+                assert!(args.contains_key("scope_id") && !term);
+                None
+            },
+        );
         assert_eq!(result.1, 0);
         actions[1].fields.push(json!({"name":"--scope_id"}));
         assert!(add_actions(&actions).is_err());

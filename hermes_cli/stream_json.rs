@@ -76,7 +76,10 @@ impl<W: Write, E: Write> StreamJsonEmitter<W, E> {
             return;
         }
         payload["timestamp"] = json!(((self.clock)() * 1000.0) as i64);
-        if writeln!(self.output, "{payload}").and_then(|_| self.output.flush()).is_err() {
+        if writeln!(self.output, "{payload}")
+            .and_then(|_| self.output.flush())
+            .is_err()
+        {
             self.closed = true;
         }
     }
@@ -229,7 +232,10 @@ mod tests {
             &json!({"tool_name":"t","tool_call_id":"a","result":"字".repeat(5001)}),
         );
         let result = json!({"interrupted":true,"replay_gap":true,"input_tokens":2});
-        assert_eq!(sink.emit_turn_result(&result, "", false, CredentialFlags::default()), 130);
+        assert_eq!(
+            sink.emit_turn_result(&result, "", false, CredentialFlags::default()),
+            130
+        );
         assert_eq!(sink.emit_result(&Value::Null, "wrong", 0), 130);
         sink.on_text_delta(Some("late"));
         let (out, err) = sink.into_writers();

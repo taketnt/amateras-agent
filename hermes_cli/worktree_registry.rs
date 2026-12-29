@@ -34,7 +34,9 @@ pub fn registered_repos_at(path: &Path) -> Vec<PathBuf> {
 }
 
 pub fn registered_repos() -> Vec<PathBuf> {
-    registry_path().map(|p| registered_repos_at(&p)).unwrap_or_default()
+    registry_path()
+        .map(|p| registered_repos_at(&p))
+        .unwrap_or_default()
 }
 
 fn record_at<G>(
@@ -46,7 +48,10 @@ fn record_at<G>(
         return Ok(());
     }
     let repo = root.canonicalize()?;
-    let _guard = lock(&path.with_file_name("worktree_repos.json.lock"), Duration::from_secs(5))?;
+    let _guard = lock(
+        &path.with_file_name("worktree_repos.json.lock"),
+        Duration::from_secs(5),
+    )?;
     if path.is_symlink() {
         return Err(io::Error::other("worktree registry must be a local file"));
     }
@@ -62,7 +67,9 @@ fn record_at<G>(
     }
     if kept != current {
         if kept.iter().any(|p| p.to_str().is_none()) {
-            return Err(io::Error::other("repository path cannot be represented in JSON"));
+            return Err(io::Error::other(
+                "repository path cannot be represented in JSON",
+            ));
         }
         atomic_json_write(path, &json!({"version": 1, "repos": kept}))?;
     }
@@ -71,10 +78,7 @@ fn record_at<G>(
 
 /// Supply the local cross-process file lock. Its returned guard releases on drop.
 /// Registration failure must never abort worktree creation.
-pub fn record_worktree_repo<G>(
-    root: &Path,
-    lock: impl FnOnce(&Path, Duration) -> io::Result<G>,
-) {
+pub fn record_worktree_repo<G>(root: &Path, lock: impl FnOnce(&Path, Duration) -> io::Result<G>) {
     if let Ok(path) = registry_path() {
         let _ = record_at(&path, root, lock);
     }
@@ -94,7 +98,10 @@ mod tests {
         assert!(!path.exists());
         let repo = dir.canonicalize()?;
         fs::write(repo.join(".git"), "")?;
-        atomic_json_write(&path, &json!({"repos":[repo, dir.join("old"), repo, 1, ""]}))?;
+        atomic_json_write(
+            &path,
+            &json!({"repos":[repo, dir.join("old"), repo, 1, ""]}),
+        )?;
         let before = fs::read(&path)?;
         assert!(record_at(&path, &dir, |_, _| Err::<(), _>(io::Error::other("busy"))).is_err());
         assert_eq!(before, fs::read(&path)?);

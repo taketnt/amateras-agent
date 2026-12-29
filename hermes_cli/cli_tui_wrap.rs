@@ -18,10 +18,14 @@ pub fn prefix_wrapped_rows(
     first_prefix: &str,
     indent: &str,
 ) -> Vec<String> {
-    wrap(label, width).into_iter().enumerate().map(|(i, row)| {
-        let prefix = if i == 0 { first_prefix } else { indent };
-        format!("{prefix}{row}")
-    }).collect()
+    wrap(label, width)
+        .into_iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let prefix = if i == 0 { first_prefix } else { indent };
+            format!("{prefix}{row}")
+        })
+        .collect()
 }
 
 pub fn num_prefix(index: usize) -> String {
@@ -38,7 +42,12 @@ mod tests {
 
     #[test]
     fn continuation_rows_keep_the_item_index() {
-        let rows = wrap_rows(|s, _, _| vec![s.into(), "next".into()], &["a".into()], 2, " ");
+        let rows = wrap_rows(
+            |s, _, _| vec![s.into(), "next".into()],
+            &["a".into()],
+            2,
+            " ",
+        );
         assert_eq!(rows[1].0, 0);
         assert_eq!([8, 9, 10].map(num_prefix), ["9", "0", " "]);
     }

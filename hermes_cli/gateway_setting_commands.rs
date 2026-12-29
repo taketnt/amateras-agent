@@ -4,7 +4,15 @@ use crate::gateway::session_cron_commands::cron_read;
 use serde_json::{json, Value};
 
 pub const GATEWAY_SETTINGS: [&str; 9] = [
-    "personality", "busy", "approvals", "footer", "fast", "refine", "review", "cron", "toolsets",
+    "personality",
+    "busy",
+    "approvals",
+    "footer",
+    "fast",
+    "refine",
+    "review",
+    "cron",
+    "toolsets",
 ];
 
 // POSIX shlex.split with comments disabled. Quoted empty arguments matter.
@@ -75,7 +83,10 @@ pub fn run(
     let Some(connection) = connection.filter(|_| GATEWAY_SETTINGS.contains(&canonical)) else {
         return false;
     };
-    let arg = cmd.trim().split_once(char::is_whitespace).map_or("", |(_, tail)| tail.trim());
+    let arg = cmd
+        .trim()
+        .split_once(char::is_whitespace)
+        .map_or("", |(_, tail)| tail.trim());
     let command = if arg.is_empty() {
         canonical.to_owned()
     } else {

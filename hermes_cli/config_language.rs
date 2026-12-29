@@ -54,6 +54,8 @@ mod tests {
         assert!(display_language_error(" ", &mut catalog).is_none());
         assert!(!catalog.0);
         assert!(display_language_error("ja-JP", &mut catalog).is_none());
-        assert!(display_language_error("xx", &mut catalog).unwrap().contains("Available: ja."));
+        assert!(display_language_error("xx", &mut catalog)
+            .unwrap()
+            .contains("Available: ja."));
     }
 }

@@ -5,7 +5,10 @@ use super::{
 };
 use crate::{
     tools::{mcp::policy::is_secret_argument_name, website_policy::WebsitePolicy},
-    utils::url_safety::{http_url_syntax_error, normalize_url_for_request, resolve_http_target, PinnedTarget, Resolver, UrlPolicy},
+    utils::url_safety::{
+        http_url_syntax_error, normalize_url_for_request, resolve_http_target, PinnedTarget,
+        Resolver, UrlPolicy,
+    },
 };
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -84,18 +87,30 @@ impl Ownership {
     pub fn owns_setting(&self, plugin: &str, key: &str) -> bool {
         let name = bare_id(plugin);
         let parts: Vec<_> = key.split('.').collect();
-        if name.is_empty() || parts.iter().any(|p| p.is_empty() || is_secret_argument_name(p)) {
+        if name.is_empty()
+            || parts
+                .iter()
+                .any(|p| p.is_empty() || is_secret_argument_name(p))
+        {
             return false;
         }
         let rivals = self.rivals.iter().filter(|other| other.as_str() != plugin);
         match parts.as_slice() {
-            ["browser", section, _] if *section == name && !self.reserved_browser.contains(name) => {
-                rivals.filter(|s| bare_id(s) == name).all(|s| self.rank(plugin) > self.rank(s))
+            ["browser", section, _]
+                if *section == name && !self.reserved_browser.contains(name) =>
+            {
+                rivals
+                    .filter(|s| bare_id(s) == name)
+                    .all(|s| self.rank(plugin) > self.rank(s))
             }
             ["terminal", leaf] => {
                 let prefix = terminal_prefix(plugin);
-                if !leaf.starts_with(&prefix) || *leaf == prefix
-                    || self.reserved_terminal.iter().any(|k| k.starts_with(&prefix))
+                if !leaf.starts_with(&prefix)
+                    || *leaf == prefix
+                    || self
+                        .reserved_terminal
+                        .iter()
+                        .any(|k| k.starts_with(&prefix))
                 {
                     return false;
                 }
@@ -157,7 +172,9 @@ impl Navigation<'_> {
         }
         let url = normalize_url_for_request(raw);
         for s in [raw, url.as_str()] {
-            if (self.contains_secret)(s) || (self.contains_secret)(&decoded(s).ok_or("invalid URL")?) {
+            if (self.contains_secret)(s)
+                || (self.contains_secret)(&decoded(s).ok_or("invalid URL")?)
+            {
                 return Err("secrets are not permitted in URLs");
             }
         }
@@ -197,30 +214,46 @@ pub struct HostPolicy<'a>(pub Services<'a>);
 
 impl HostPolicy<'_> {
     pub fn state_get(&self, key: &str, default: &Value) -> Result<Value> {
-        self.0.invoke(Service::State, &json!({"operation":"get","key":key,"default":default}))
+        self.0.invoke(
+            Service::State,
+            &json!({"operation":"get","key":key,"default":default}),
+        )
     }
 
     pub fn state_set(&self, key: &str, value: &Value) -> Result<()> {
-        self.0.invoke(Service::State, &json!({"operation":"set","key":key,"value":value}))?;
+        self.0.invoke(
+            Service::State,
+            &json!({"operation":"set","key":key,"value":value}),
+        )?;
         Ok(())
     }
 
     pub fn state_delete(&self, key: &str) -> Result<()> {
-        self.0.invoke(Service::State, &json!({"operation":"delete","key":key}))?;
+        self.0
+            .invoke(Service::State, &json!({"operation":"delete","key":key}))?;
         Ok(())
     }
 
     pub fn get_config(&self, key: &str, default: &Value) -> Result<Value> {
-        self.0.invoke(Service::Settings, &json!({"operation":"get","key":key,"default":default}))
+        self.0.invoke(
+            Service::Settings,
+            &json!({"operation":"get","key":key,"default":default}),
+        )
     }
 
     pub fn set_config(&self, key: &str, value: &Value) -> Result<()> {
-        self.0.invoke(Service::Settings, &json!({"operation":"set","key":key,"value":value}))?;
+        self.0.invoke(
+            Service::Settings,
+            &json!({"operation":"set","key":key,"value":value}),
+        )?;
         Ok(())
     }
 
     pub fn platform_settings(&self, name: &str) -> Result<Value> {
-        self.0.invoke(Service::Settings, &json!({"operation":"platform","name":name}))
+        self.0.invoke(
+            Service::Settings,
+            &json!({"operation":"platform","name":name}),
+        )
     }
 
     pub fn host_setting(&self, key: &str) -> Result<Value> {
@@ -231,12 +264,17 @@ impl HostPolicy<'_> {
         if !payload.is_object() || event.trim().is_empty() {
             return Err("invalid event");
         }
-        Ok(self.0.invoke(Service::Events, &json!({"event":event,"payload":payload}))? == true)
+        Ok(self
+            .0
+            .invoke(Service::Events, &json!({"event":event,"payload":payload}))?
+            == true)
     }
 
     pub fn check_path(&self, path: &str, write: bool) -> Result<()> {
         let op = if write { "check_write" } else { "check_read" };
-        let answer = self.0.invoke(Service::Policy, &json!({"operation":op,"path":path}))?;
+        let answer = self
+            .0
+            .invoke(Service::Policy, &json!({"operation":op,"path":path}))?;
         if !answer.is_null() {
             return Err("path denied");
         }
@@ -244,7 +282,10 @@ impl HostPolicy<'_> {
     }
 
     pub fn redact_value(&self, value: &Value) -> Result<Value> {
-        self.0.invoke(Service::Redaction, &json!({"operation":"redact_value","value":value}))
+        self.0.invoke(
+            Service::Redaction,
+            &json!({"operation":"redact_value","value":value}),
+        )
     }
 }
 
@@ -259,8 +300,15 @@ mod tests {
         assert!(!owner.owns_setting("long", "terminal.long_name_arg"));
         assert!(owner.owns_setting("long", "terminal.long_arg"));
         let config = json!({"auxiliary":{"vision":{"base_url":"https://example.org/v1?x=1"}}});
-        assert_eq!(owner.host_setting("long", &config, "auxiliary.vision.base_url").unwrap(), "https://example.org/v1");
-        assert!(owner.host_setting("long", &config, "browser.cdp_url").is_err());
+        assert_eq!(
+            owner
+                .host_setting("long", &config, "auxiliary.vision.base_url")
+                .unwrap(),
+            "https://example.org/v1"
+        );
+        assert!(owner
+            .host_setting("long", &config, "browser.cdp_url")
+            .is_err());
         assert_eq!(decoded("a%20b").as_deref(), Some("a b"));
         assert!(decoded("%zz").is_none());
     }

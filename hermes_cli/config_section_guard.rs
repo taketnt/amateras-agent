@@ -24,10 +24,7 @@ pub fn guard_with_notice(
         Value::Array(_) => "list",
         _ => "scalar",
     };
-    if key == "model"
-        && !force
-        && (value.is_array() || (value.is_object() && existing.is_some()))
-    {
+    if key == "model" && !force && (value.is_array() || (value.is_object() && existing.is_some())) {
         return Err(format!(
             "Cannot set 'model' to a {kind}. Use model.provider or model.default, \
              or use amateras config set --force model to replace the whole section."

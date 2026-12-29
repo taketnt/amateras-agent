@@ -60,17 +60,18 @@ pub fn prompt_degraded(job: &Value) -> bool {
 }
 
 fn snapshot_prompts(jobs: &[Value]) -> BTreeMap<String, String> {
-    jobs.iter().filter_map(|job| {
-        let prompt = job.get("prompt")?.as_str().filter(|p| !p.trim().is_empty())?;
-        Some((field(job, "id"), prompt.to_owned()))
-    }).collect()
+    jobs.iter()
+        .filter_map(|job| {
+            let prompt = job
+                .get("prompt")?
+                .as_str()
+                .filter(|p| !p.trim().is_empty())?;
+            Some((field(job, "id"), prompt.to_owned()))
+        })
+        .collect()
 }
 
-fn restore(
-    jobs: &mut [Value],
-    prompts: &BTreeMap<String, String>,
-    apply: bool,
-) -> Vec<String> {
+fn restore(jobs: &mut [Value], prompts: &BTreeMap<String, String>, apply: bool) -> Vec<String> {
     let mut restored = Vec::new();
     for job in jobs.iter_mut().filter(|job| prompt_degraded(job)) {
         let id = field(job, "id");
@@ -100,7 +101,8 @@ pub fn restore_cron_prompt_fields_if_degraded(
     home: Option<&Path>,
 ) -> Option<Value> {
     let mut parts = Path::new(snapshot_id).components();
-    if !matches!(parts.next(), Some(Component::Normal(_))) || parts.next().is_some()
+    if !matches!(parts.next(), Some(Component::Normal(_)))
+        || parts.next().is_some()
         || snapshot_id.contains(['/', '\\'])
     {
         return None;
@@ -111,7 +113,9 @@ pub fn restore_cron_prompt_fields_if_degraded(
     };
     let snapshots = home.join("state-snapshots");
     let snap = snapshots.join(snapshot_id);
-    if snapshots.is_symlink() || snap.is_symlink() || snap.join("cron").is_symlink()
+    if snapshots.is_symlink()
+        || snap.is_symlink()
+        || snap.join("cron").is_symlink()
         || home.join("cron").is_symlink()
     {
         return None;
@@ -122,14 +126,17 @@ pub fn restore_cron_prompt_fields_if_degraded(
         return None;
     }
     let ids = under_lock(&home, &prompts).ok()?;
-    (!ids.is_empty()).then(|| json!({
-        "restored": true, "prompts": ids.len(), "job_ids": ids, "snapshot_id": snapshot_id
-    }))
+    (!ids.is_empty()).then(|| {
+        json!({
+            "restored": true, "prompts": ids.len(), "job_ids": ids, "snapshot_id": snapshot_id
+        })
+    })
 }
 
 fn profile_id(name: &str) -> bool {
     let valid = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
-    name.len() <= 64 && name.bytes().next().is_some_and(valid)
+    name.len() <= 64
+        && name.bytes().next().is_some_and(valid)
         && name.bytes().all(|b| valid(b) || b == b'_' || b == b'-')
 }
 
@@ -176,8 +183,10 @@ mod tests {
             json!({"id":"e"}),
         ];
         let prompts = snapshot_prompts(&[
-            json!({"id":"a","prompt":"original"}), json!({"id":"b","prompt":"skip"}),
-            json!({"id":"c","prompt":"skip"}), json!({"id":"d","prompt":"   "}),
+            json!({"id":"a","prompt":"original"}),
+            json!({"id":"b","prompt":"skip"}),
+            json!({"id":"c","prompt":"skip"}),
+            json!({"id":"d","prompt":"   "}),
         ]);
         assert_eq!(restore(&mut jobs, &prompts, false), vec!["a"]);
         assert_eq!(jobs[0]["prompt"], " job ");
@@ -188,13 +197,17 @@ mod tests {
 
     #[test]
     fn sibling_restore_uses_its_own_snapshot_and_preserves_new_edits() -> std::io::Result<()> {
-        let root = std::env::temp_dir().join(format!("amateras-cron-repair-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("amateras-cron-repair-{}", std::process::id()));
         fs::create_dir(&root)?;
         let home = root.join("profiles/worker");
         let snap = home.join("state-snapshots/a");
         fs::create_dir_all(snap.join("cron"))?;
         fs::create_dir_all(home.join("cron"))?;
-        fs::write(snap.join(JOBS), "\u{feff}[{\"id\":\"1\",\"prompt\":\"before\"}]")?;
+        fs::write(
+            snap.join(JOBS),
+            "\u{feff}[{\"id\":\"1\",\"prompt\":\"before\"}]",
+        )?;
         let live = home.join(JOBS);
         fs::write(&live, r#"{"jobs":[{"id":"1","name":"x","prompt":"x"}]}"#)?;
         let map = BTreeMap::from([("worker".to_owned(), "a".to_owned())]);

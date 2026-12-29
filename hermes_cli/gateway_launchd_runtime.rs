@@ -53,7 +53,11 @@ pub struct GatewayJob {
 fn number(s: &str, key: &str) -> Option<i32> {
     s.lines().find_map(|line| {
         let rest = line.trim_start().strip_prefix(key)?;
-        let n = rest.trim_start_matches('-').bytes().take_while(u8::is_ascii_digit).count();
+        let n = rest
+            .trim_start_matches('-')
+            .bytes()
+            .take_while(u8::is_ascii_digit)
+            .count();
         let end = n + usize::from(rest.starts_with('-'));
         rest.get(..end)?.parse().ok()
     })
@@ -61,7 +65,13 @@ fn number(s: &str, key: &str) -> Option<i32> {
 
 impl GatewayJob {
     pub fn new(target: String, deadline: Option<f64>) -> Self {
-        Self { target, deadline, pid: None, status: None, checked: None }
+        Self {
+            target,
+            deadline,
+            pid: None,
+            status: None,
+            checked: None,
+        }
     }
 
     pub fn extend_deadline(&mut self, deadline: f64) {
@@ -88,7 +98,10 @@ impl GatewayJob {
             let wrapper = pid as u32;
             let left = budget(host.now(), self.deadline, 5.0);
             if left > 0.0 && self.pid.is_none_or(|p| p == wrapper) {
-                self.pid = host.first_child(wrapper, left).filter(|p| *p > 0).or(Some(wrapper));
+                self.pid = host
+                    .first_child(wrapper, left)
+                    .filter(|p| *p > 0)
+                    .or(Some(wrapper));
             }
         } else {
             self.status = number(&done.stdout, "last exit code = ");
@@ -111,9 +124,11 @@ fn remove_finished_jobs(host: &impl LaunchHost, deadline: Option<f64>) {
             continue;
         };
         let left = budget(host.now(), deadline, 10.0);
-        if left > 0.0 && label.strip_prefix(LABEL_PREFIX).is_some_and(|id| {
-            id.len() == 12 && id.bytes().all(|b| b.is_ascii_hexdigit())
-        }) {
+        if left > 0.0
+            && label
+                .strip_prefix(LABEL_PREFIX)
+                .is_some_and(|id| id.len() == 12 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
             host.remove_finished(label, left);
         }
     }
@@ -159,7 +174,10 @@ mod tests {
         assert_eq!(budget(2.0, Some(1.0), 5.0), 0.0);
         assert_eq!(budget(2.0, Some(3.0), 5.0), 1.0);
         assert_eq!(number("  pid = 42\n", "pid = "), Some(42));
-        assert_eq!(number("  last exit code = -9", "last exit code = "), Some(-9));
+        assert_eq!(
+            number("  last exit code = -9", "last exit code = "),
+            Some(-9)
+        );
         assert_eq!(number("other pid = 5", "pid = "), None);
     }
 }

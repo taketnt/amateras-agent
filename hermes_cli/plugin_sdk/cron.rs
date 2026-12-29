@@ -125,7 +125,10 @@ impl<'a> HostCron<'a> {
     }
 
     pub fn list_jobs(&self) -> Result<Vec<Value>> {
-        self.rows()?.iter().map(|r| record(r, self.output)).collect()
+        self.rows()?
+            .iter()
+            .map(|r| record(r, self.output))
+            .collect()
     }
 
     pub fn scheduling_allowed(&self) -> Result<bool> {
@@ -172,7 +175,11 @@ impl<'a> HostCron<'a> {
         self.create(&input)
     }
 
-    pub fn preview_next_run(&self, schedule: &str, timezone: Option<&str>) -> Result<Option<String>> {
+    pub fn preview_next_run(
+        &self,
+        schedule: &str,
+        timezone: Option<&str>,
+    ) -> Result<Option<String>> {
         let args = json!({"schedule":schedule,"timezone":timezone});
         let v = self.call("preview_next_run", args)?;
         if v.is_null() {

@@ -9,9 +9,9 @@ use serde_json::{json, Value};
 pub fn required_env_names(manifest: &Value, declared: &[String]) -> Result<Vec<String>, String> {
     for name in declared {
         let listed = manifest["requires_env"].as_array().is_some_and(|items| {
-            items.iter().any(|item| {
-                item.as_str().or_else(|| item["name"].as_str()) == Some(name.as_str())
-            })
+            items
+                .iter()
+                .any(|item| item.as_str().or_else(|| item["name"].as_str()) == Some(name.as_str()))
         });
         if name.is_empty() || !listed {
             return Err(format!("undeclared environment variable {name}"));

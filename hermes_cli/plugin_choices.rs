@@ -23,7 +23,9 @@ pub fn clarify_asker(
 }
 
 fn field(v: &Value) -> String {
-    v.as_str().map(String::from).unwrap_or_else(|| v.to_string())
+    v.as_str()
+        .map(String::from)
+        .unwrap_or_else(|| v.to_string())
 }
 
 fn option(choice: &Value) -> Option<(String, String, String)> {

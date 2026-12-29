@@ -29,7 +29,9 @@ pub fn run_approval_mode_command(
     let current = normalize_approval_mode(&host.effective_mode());
     let requested = requested.unwrap_or_default().trim().to_ascii_lowercase();
     let mut reply = ApprovalModeResult {
-        ok: true, mode: current, changed: false,
+        ok: true,
+        mode: current,
+        changed: false,
         message: format!("Approval mode: {current} (persistent profile setting)."),
     };
     let active = !session.is_empty() && preapproved::is_active(session);
@@ -69,14 +71,18 @@ pub fn run_approval_mode_command(
             reply.ok = false;
             reply.message = if detail.is_empty() {
                 "Approval mode is managed and cannot be changed.".into()
-            } else { detail };
+            } else {
+                detail
+            };
             return reply;
         }
         let effective = normalize_approval_mode(&host.effective_mode());
         reply.mode = effective;
         if requested != effective {
             reply.ok = false;
-            reply.message = format!("Approval mode remains {effective}; the requested value did not become effective.");
+            reply.message = format!(
+                "Approval mode remains {effective}; the requested value did not become effective."
+            );
             return reply;
         }
         reply.changed = current != effective;
@@ -85,7 +91,9 @@ pub fn run_approval_mode_command(
     if active {
         let report = preapproved::format_skipped(&preapproved::disable(session));
         reply.changed = true;
-        reply.message.push_str(&format!("\nPreapproved-only is off for this chat.\n{report}"));
+        reply.message.push_str(&format!(
+            "\nPreapproved-only is off for this chat.\n{report}"
+        ));
     }
     reply
 }
@@ -93,34 +101,52 @@ pub fn run_approval_mode_command(
 #[cfg(test)]
 mod tests {
     use super::*;
-    struct Profile { mode: Value, writes: usize, managed: bool }
+    struct Profile {
+        mode: Value,
+        writes: usize,
+        managed: bool,
+    }
     impl ApprovalProfile for Profile {
-        fn effective_mode(&self) -> Value { self.mode.clone() }
-        fn bypass_active(&self, key: &str) -> bool { key == "bypass" }
-        fn save_mode(&mut self, value:&str) -> Result<(),String> {
+        fn effective_mode(&self) -> Value {
+            self.mode.clone()
+        }
+        fn bypass_active(&self, key: &str) -> bool {
+            key == "bypass"
+        }
+        fn save_mode(&mut self, value: &str) -> Result<(), String> {
             self.writes += 1;
-            if !self.managed { self.mode = Value::from(value); }
+            if !self.managed {
+                self.mode = Value::from(value);
+            }
             Ok(())
         }
     }
     #[test]
     fn managed_profile_can_exit_without_a_write() {
-        let mut p=Profile{mode:Value::from("manual"),writes:0,managed:true};
-        let key="mode-managed-96";
-        assert!(run_approval_mode_command(&mut p,Some("preapproved"),key).changed);
-        assert!(!run_approval_mode_command(&mut p,Some("smart"),key).ok);
+        let mut p = Profile {
+            mode: Value::from("manual"),
+            writes: 0,
+            managed: true,
+        };
+        let key = "mode-managed-96";
+        assert!(run_approval_mode_command(&mut p, Some("preapproved"), key).changed);
+        assert!(!run_approval_mode_command(&mut p, Some("smart"), key).ok);
         assert!(preapproved::is_active(key));
-        assert!(run_approval_mode_command(&mut p,Some("manual"),key).changed);
+        assert!(run_approval_mode_command(&mut p, Some("manual"), key).changed);
         assert!(!preapproved::is_active(key));
-        assert_eq!(p.writes,1);
+        assert_eq!(p.writes, 1);
     }
     #[test]
     fn bypass_and_bad_modes_never_activate() {
-        let mut p=Profile{mode:Value::from("smart"),writes:0,managed:false};
-        assert!(!run_approval_mode_command(&mut p,Some("preapproved"),"bypass").ok);
-        assert!(!run_approval_mode_command(&mut p,Some("always"),"").ok);
-        assert!(run_approval_mode_command(&mut p,Some(" OFF "),"").changed);
-        assert!(!run_approval_mode_command(&mut p,Some("preapproved"),"mode-off-96").ok);
-        assert_eq!(p.writes,1);
+        let mut p = Profile {
+            mode: Value::from("smart"),
+            writes: 0,
+            managed: false,
+        };
+        assert!(!run_approval_mode_command(&mut p, Some("preapproved"), "bypass").ok);
+        assert!(!run_approval_mode_command(&mut p, Some("always"), "").ok);
+        assert!(run_approval_mode_command(&mut p, Some(" OFF "), "").changed);
+        assert!(!run_approval_mode_command(&mut p, Some("preapproved"), "mode-off-96").ok);
+        assert_eq!(p.writes, 1);
     }
 }

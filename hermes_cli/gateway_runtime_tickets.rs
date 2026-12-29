@@ -45,7 +45,9 @@ fn request_line(stream: &mut dyn BufRead) -> io::Result<Line> {
     let mut over = false;
     loop {
         buf.clear();
-        let n = (&mut *stream).take(limit as u64).read_until(b'\n', &mut buf)?;
+        let n = (&mut *stream)
+            .take(limit as u64)
+            .read_until(b'\n', &mut buf)?;
         if n == 0 && !over {
             return Ok(Line::End);
         }
@@ -108,11 +110,20 @@ fn mint(
         return mint_ticket(host, home, endpoint, purpose, "profile");
     };
     let mut routed = endpoint.clone();
-    let control = endpoint.control_home.as_deref().unwrap_or_else(|| Path::new(&endpoint.profile_id));
+    let control = endpoint
+        .control_home
+        .as_deref()
+        .unwrap_or_else(|| Path::new(&endpoint.profile_id));
     routed.control_home = Some(control.to_owned());
-    routed.profile_id = path.to_str().ok_or_else(|| TicketUnavailable::new("invalid_profile", None))?.to_owned();
+    routed.profile_id = path
+        .to_str()
+        .ok_or_else(|| TicketUnavailable::new("invalid_profile", None))?
+        .to_owned();
     mint_ticket(host, home, &routed, purpose, "profile").map_err(|e| {
-        if host.identify(control, DISCOVER_TIMEOUT).is_some_and(|v| gateway_lacks(endpoint, path, &v)) {
+        if host
+            .identify(control, DISCOVER_TIMEOUT)
+            .is_some_and(|v| gateway_lacks(endpoint, path, &v))
+        {
             TicketUnavailable::new(PROFILE_NOT_SERVED, None)
         } else {
             e
@@ -131,7 +142,9 @@ fn reply(
 ) -> Value {
     let invalid = |msg: &str| refuse(&Value::Null, "invalid_request", msg);
     let Line::Body(bytes) = line else {
-        return invalid(&format!("request line is longer than {MAX_REQUEST_LINE_BYTES} bytes"));
+        return invalid(&format!(
+            "request line is longer than {MAX_REQUEST_LINE_BYTES} bytes"
+        ));
     };
     let Ok(req) = serde_json::from_slice::<Value>(&bytes) else {
         return invalid("request line is not JSON");
@@ -150,7 +163,11 @@ fn reply(
     }
     let home = if let Some(value) = req.get("profile") {
         if purpose == "interactive" {
-            return refuse(id, "invalid_request", "an interactive ticket takes no profile: it serves every one");
+            return refuse(
+                id,
+                "invalid_request",
+                "an interactive ticket takes no profile: it serves every one",
+            );
         }
         let name = value.as_str().unwrap_or_default().trim();
         if !valid_profile(name) {
@@ -164,12 +181,20 @@ fn reply(
         None
     };
     match issue(purpose, home.as_deref()) {
-        Ok(ticket) => json!({"id":id,"ok":true,"ticket":ticket.into_secret(),"expires_in":TTL_SECONDS}),
-        Err(e) if e.reason == PROFILE_NOT_SERVED => {
-            refuse(id, PROFILE_NOT_SERVED, "the running gateway does not serve this profile")
+        Ok(ticket) => {
+            json!({"id":id,"ok":true,"ticket":ticket.into_secret(),"expires_in":TTL_SECONDS})
         }
+        Err(e) if e.reason == PROFILE_NOT_SERVED => refuse(
+            id,
+            PROFILE_NOT_SERVED,
+            "the running gateway does not serve this profile",
+        ),
         Err(e) => {
-            let detail = e.detail.filter(|d| !d.is_empty()).map(|d| format!(" ({d})")).unwrap_or_default();
+            let detail = e
+                .detail
+                .filter(|d| !d.is_empty())
+                .map(|d| format!(" ({d})"))
+                .unwrap_or_default();
             let msg = format!("gateway refused the ticket: {}{detail}", e.reason);
             refuse(id, "ticket_unavailable", &msg)
         }
@@ -197,50 +222,61 @@ pub fn cmd_gateway_tickets(
     out: &mut dyn Write,
 ) -> io::Result<i32> {
     if probe {
-        write(out, &json!({
-            "protocol":TICKETS_PROTOCOL,"purposes":TICKET_PURPOSES,
-            "windows_service_session":host.windows_service_session(),
-        }))?;
+        write(
+            out,
+            &json!({
+                "protocol":TICKETS_PROTOCOL,"purposes":TICKET_PURPOSES,
+                "windows_service_session":host.windows_service_session(),
+            }),
+        )?;
         return Ok(0);
     }
-    Decision::default().lock_decision(
-        || host.may_repair(home),
-        |decision| {
-            let profile = host.resolve(home, decision).map_err(|_| {
-                io::Error::new(io::ErrorKind::PermissionDenied, "profile unavailable")
-            })?;
-            let receipt = host.discover(&profile, DISCOVER_TIMEOUT, decision);
-            let Some(endpoint) = receipt.endpoint.as_ref().filter(|_| receipt.attachable()) else {
-                write(out, &json!({"type":"error","error":{
-                    "code":receipt.state,"reason_code":receipt.reason_code,
-                    "message":failure_message(&receipt),
-                }}))?;
-                return Ok(exit_code(&receipt));
-            };
-            write(out, &json!({
-                "type":"hello","protocol":TICKETS_PROTOCOL,"endpoint":endpoint.payload(),
-            }))?;
-            loop {
-                let line = request_line(input)?;
-                if matches!(line, Line::End) {
-                    return Ok(0);
+    Decision::default()
+        .lock_decision(
+            || host.may_repair(home),
+            |decision| {
+                let profile = host.resolve(home, decision).map_err(|_| {
+                    io::Error::new(io::ErrorKind::PermissionDenied, "profile unavailable")
+                })?;
+                let receipt = host.discover(&profile, DISCOVER_TIMEOUT, decision);
+                let Some(endpoint) = receipt.endpoint.as_ref().filter(|_| receipt.attachable())
+                else {
+                    write(
+                        out,
+                        &json!({"type":"error","error":{
+                            "code":receipt.state,"reason_code":receipt.reason_code,
+                            "message":failure_message(&receipt),
+                        }}),
+                    )?;
+                    return Ok(exit_code(&receipt));
+                };
+                write(
+                    out,
+                    &json!({
+                        "type":"hello","protocol":TICKETS_PROTOCOL,"endpoint":endpoint.payload(),
+                    }),
+                )?;
+                loop {
+                    let line = request_line(input)?;
+                    if matches!(line, Line::End) {
+                        return Ok(0);
+                    }
+                    let result = reply(
+                        line,
+                        |name| host.profile_home(name),
+                        |purpose, requested| mint(host, &profile, endpoint, purpose, requested),
+                    );
+                    write(out, &result)?;
                 }
-                let result = reply(
-                    line,
-                    |name| host.profile_home(name),
-                    |purpose, requested| mint(host, &profile, endpoint, purpose, requested),
-                );
-                write(out, &result)?;
+            },
+        )
+        .or_else(|e: io::Error| {
+            if e.kind() == io::ErrorKind::BrokenPipe {
+                Ok(0)
+            } else {
+                Err(e)
             }
-        },
-    )
-    .or_else(|e: io::Error| {
-        if e.kind() == io::ErrorKind::BrokenPipe {
-            Ok(0)
-        } else {
-            Err(e)
-        }
-    })
+        })
 }
 
 #[cfg(test)]

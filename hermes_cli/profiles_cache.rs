@@ -89,7 +89,8 @@ mod tests {
 
     #[test]
     fn cache_tracks_file_replacement_and_kind_and_returns_a_copy() {
-        let dir = std::env::temp_dir().join(format!("amateras-profile-cache-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("amateras-profile-cache-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let path = dir.join("profile.yaml");
         let cache = ProfileFileCache::default();

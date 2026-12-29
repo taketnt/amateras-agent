@@ -44,7 +44,10 @@ mod tests {
     #[test]
     fn stamp_avoids_git_and_missing_objects_remain_local() {
         let root = Path::new(".");
-        let stamp = Stamp { source: "package", commit: "abcde" };
+        let stamp = Stamp {
+            source: "package",
+            commit: "abcde",
+        };
         assert!(checkout_contains(root, "abc", Some(stamp), |_| panic!()));
         assert!(!checkout_contains(root, "--help", None, |_| panic!()));
         assert!(checkout_contains(root, "abc", None, |probe| {

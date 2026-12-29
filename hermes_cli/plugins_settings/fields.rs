@@ -3,17 +3,27 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
 pub fn relative_key(key: &str) -> bool {
-    let root = key.split('.').next().unwrap_or_default().to_ascii_lowercase();
+    let root = key
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     !matches!(root.as_str(), "model" | "plugins" | "security" | "settings")
         && key.split('.').all(|part| {
             (1..=128).contains(&part.len())
                 && part.as_bytes()[0].is_ascii_alphanumeric()
-                && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
         })
 }
 
 pub fn secret_env_name(id: &str, key: &str, spec: &Value) -> String {
-    if let Some(env) = spec["env"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(env) = spec["env"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         return env.to_owned();
     }
     format!("{id}_{key}")
@@ -30,7 +40,11 @@ fn choices(spec: &Value) -> Vec<String> {
         .as_array()
         .into_iter()
         .flatten()
-        .map(|v| v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string()))
+        .map(|v| {
+            v.as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| v.to_string())
+        })
         .collect()
 }
 
@@ -38,7 +52,12 @@ pub fn field_type(spec: &Value) -> &'static str {
     if spec["secret"] == true {
         return "secret";
     }
-    match spec["type"].as_str().unwrap_or("").to_ascii_lowercase().as_str() {
+    match spec["type"]
+        .as_str()
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "secret" => "secret",
         "number" | "float" | "integer" | "int" => "number",
         "bool" | "boolean" => "boolean",
@@ -97,7 +116,10 @@ pub fn plugin_settings_fields(
             if let Some(default) = spec.get("default") {
                 field["default"] = default.clone();
             }
-            field["value"] = current.get(key.as_str()).unwrap_or(&spec["default"]).clone();
+            field["value"] = current
+                .get(key.as_str())
+                .unwrap_or(&spec["default"])
+                .clone();
         }
         fields.push(field);
     }
@@ -111,7 +133,9 @@ pub fn save_plugin_settings(
     mut save: impl FnMut(&[&str], &Value) -> Result<(), String>,
 ) -> Result<Vec<String>, String> {
     for (key, value) in values {
-        let spec = schema.get(key).filter(|s| s.is_object() && relative_key(key))
+        let spec = schema
+            .get(key)
+            .filter(|s| s.is_object() && relative_key(key))
             .ok_or_else(|| format!("undeclared or invalid setting {key}"))?;
         let kind = field_type(spec);
         let valid = match kind {
@@ -119,7 +143,9 @@ pub fn save_plugin_settings(
             "number" => value.is_number(),
             "boolean" => value.is_boolean(),
             "json" => value.is_array() || value.is_object(),
-            "enum" => value.as_str().is_some_and(|v| choices(spec).iter().any(|c| c == v)),
+            "enum" => value
+                .as_str()
+                .is_some_and(|v| choices(spec).iter().any(|c| c == v)),
             _ => value.is_string(),
         };
         if !valid {
@@ -143,7 +169,9 @@ mod tests {
         let values = json!({"a":1, "z":"hidden"});
         let fields = plugin_settings_fields("t-x", schema, &values, |k| k == "T_X_Z");
         assert!(!json!(fields).to_string().contains("hidden"));
-        assert!(save_plugin_settings(schema, values.as_object().unwrap(), |_, _| panic!()).is_err());
+        assert!(
+            save_plugin_settings(schema, values.as_object().unwrap(), |_, _| panic!()).is_err()
+        );
         assert!(!relative_key("SECURITY.key"));
         assert!(!relative_key("a..b"));
     }

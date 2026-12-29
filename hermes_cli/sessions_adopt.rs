@@ -67,9 +67,18 @@ pub fn adoptable_sessions(
         let Some(row) = get_session(&tx, &tip).map_err(error)? else {
             continue;
         };
-        let chat = row["chat_id"].as_str().filter(|v| !v.is_empty()).unwrap_or(&tip);
+        let chat = row["chat_id"]
+            .as_str()
+            .filter(|v| !v.is_empty())
+            .unwrap_or(&tip);
         if scan.marked.contains(chat)
-            || validate_legacy_row(profile, &legacy_row(&row), Some(&rule.host_subject), Some(&rule)).is_err()
+            || validate_legacy_row(
+                profile,
+                &legacy_row(&row),
+                Some(&rule.host_subject),
+                Some(&rule),
+            )
+            .is_err()
         {
             continue;
         }
@@ -82,7 +91,11 @@ pub fn adoptable_sessions(
 }
 
 pub enum ResumeError {
-    Refused { reason: String, field: Option<String>, detail: Option<String> },
+    Refused {
+        reason: String,
+        field: Option<String>,
+        detail: Option<String>,
+    },
     Transport,
 }
 
@@ -95,7 +108,9 @@ pub trait NativeGateway {
 
 fn refusal(reason: &str, field: Option<String>, detail: Option<String>) -> String {
     let why = match reason {
-        "launch_credentials_unavailable" => "saved model route unavailable, open once and pick a model".into(),
+        "launch_credentials_unavailable" => {
+            "saved model route unavailable, open once and pick a model".into()
+        }
         "not_found" => "another identity or profile may own this chat".into(),
         _ => match (field, detail) {
             (Some(f), Some(d)) if !f.is_empty() && !d.is_empty() => format!("{f}: {d}"),
@@ -115,16 +130,27 @@ pub fn adopt_sessions(
     for (i, row) in rows.iter().enumerate() {
         let snapshot = match client.resume(&row.session_id) {
             Ok(snapshot) => snapshot,
-            Err(ResumeError::Refused { reason, field, detail }) => {
+            Err(ResumeError::Refused {
+                reason,
+                field,
+                detail,
+            }) => {
                 *skipped.entry(refusal(&reason, field, detail)).or_insert(0) += 1;
                 continue;
             }
             Err(ResumeError::Transport) => return Err("Gateway connection/read failed".into()),
         };
-        let id = snapshot["session_id"].as_str().filter(|s| !s.is_empty()).unwrap_or(&row.session_id);
-        let subscription = snapshot["subscription_id"].as_str()
-            .filter(|s| !s.is_empty()).ok_or("Missing gateway subscription")?;
-        client.detach(id, subscription).map_err(|_| "Gateway detach failed")?;
+        let id = snapshot["session_id"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(&row.session_id);
+        let subscription = snapshot["subscription_id"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or("Missing gateway subscription")?;
+        client
+            .detach(id, subscription)
+            .map_err(|_| "Gateway detach failed")?;
         adopted += 1;
         if (i + 1) % 25 == 0 {
             report(format!("  {}/{} …", i + 1, rows.len()));
@@ -142,7 +168,10 @@ pub fn cmd_adopt<G: NativeGateway>(
     mut report: impl FnMut(String),
 ) -> Result<(), String> {
     let path = home.join("state.db");
-    if !path.try_exists().map_err(|_| "Cannot check session database")? {
+    if !path
+        .try_exists()
+        .map_err(|_| "Cannot check session database")?
+    {
         report(format!("No session database at {}", path.display()));
         return Ok(());
     }
@@ -156,7 +185,11 @@ pub fn cmd_adopt<G: NativeGateway>(
         *counts.entry(&row.source).or_insert(0usize) += 1;
     }
     let labels: Vec<_> = counts.iter().map(|(s, n)| format!("{n} {s}")).collect();
-    report(format!("{} pre-gateway chats to adopt ({})", rows.len(), labels.join(", ")));
+    report(format!(
+        "{} pre-gateway chats to adopt ({})",
+        rows.len(),
+        labels.join(", ")
+    ));
     if dry_run {
         report("Dry run. Nothing was adopted.".into());
         return Ok(());
@@ -181,7 +214,11 @@ mod tests {
         fn resume(&mut self, id: &str) -> Result<Value, ResumeError> {
             self.0 += 1;
             if id == "other" {
-                return Err(ResumeError::Refused { reason: "not_found".into(), field: None, detail: None });
+                return Err(ResumeError::Refused {
+                    reason: "not_found".into(),
+                    field: None,
+                    detail: None,
+                });
             }
             Ok(json!({"session_id":"tip","subscription_id":"sub"}))
         }
@@ -194,7 +231,10 @@ mod tests {
 
     #[test]
     fn refusals_are_counted_without_retry() {
-        let rows = ["old", "other"].map(|id| Chat { session_id: id.into(), source: "cli".into() });
+        let rows = ["old", "other"].map(|id| Chat {
+            session_id: id.into(),
+            source: "cli".into(),
+        });
         let mut client = Client::default();
         let (n, skipped) = adopt_sessions(&rows, &mut client, |_| {}).unwrap();
         assert_eq!((n, client.0), (1, 2));

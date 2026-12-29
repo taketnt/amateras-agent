@@ -115,9 +115,14 @@ impl HostModels<'_> {
                 continue;
             };
             let custom = row["is_user_defined"] == true;
-            let name = row["name"].as_str().filter(|s| !s.is_empty()).unwrap_or(slug);
+            let name = row["name"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .unwrap_or(slug);
             let endpoint = address(row["api_url"].as_str().unwrap_or_default());
-            let oauth = row["auth_type"].as_str().is_some_and(|s| s.starts_with("oauth"));
+            let oauth = row["auth_type"]
+                .as_str()
+                .is_some_and(|s| s.starts_with("oauth"));
             out.push(json!({
                 "slug":slug,"name":name,"is_user_defined":custom,
                 "api_url":if custom { endpoint } else { "" },
@@ -164,10 +169,13 @@ impl HostModels<'_> {
         if raw.is_empty() {
             return Ok(raw);
         }
-        self.call("normalize_provider", json!({"name":raw,"resolve_credentials":false}))?
-            .as_str()
-            .map(String::from)
-            .ok_or("invalid provider name")
+        self.call(
+            "normalize_provider",
+            json!({"name":raw,"resolve_credentials":false}),
+        )?
+        .as_str()
+        .map(String::from)
+        .ok_or("invalid provider name")
     }
 
     pub fn service_tier(

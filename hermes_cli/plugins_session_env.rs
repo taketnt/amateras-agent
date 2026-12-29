@@ -83,7 +83,9 @@ impl SessionEnv {
             if reg.scope == scope && reg.owner.as_deref() != owner {
                 if let Some(key) = names.intersection(&reg.names).next() {
                     let holder = reg.owner.as_deref().unwrap_or("another plugin");
-                    return Err(format!("session env '{key}' already registered by '{holder}'"));
+                    return Err(format!(
+                        "session env '{key}' already registered by '{holder}'"
+                    ));
                 }
             }
         }
@@ -174,10 +176,18 @@ mod tests {
             .register_session_env("b", ["PANE"], read, Some("two"))
             .unwrap();
         let unset = env
-            .register_session_env("a", ["PANE"], Arc::new(|_| Ok(json!({"PANE":null}))), Some("one"))
+            .register_session_env(
+                "a",
+                ["PANE"],
+                Arc::new(|_| Ok(json!({"PANE":null}))),
+                Some("one"),
+            )
             .unwrap();
         assert_eq!(env.resolve_session_env("a", "x")["PANE"], None);
-        assert_eq!(env.resolve_session_env("b", "y")["PANE"].as_deref(), Some("y"));
+        assert_eq!(
+            env.resolve_session_env("b", "y")["PANE"].as_deref(),
+            Some("y")
+        );
         unset.release();
         unset.release();
         let values = env.resolve_session_env("a", "z");

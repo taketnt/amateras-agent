@@ -17,7 +17,10 @@ fn candidate(root: &Path, entry: &Value) -> Option<Candidate> {
         return None;
     }
     let mut argv = vec![root.join("amateras").to_str()?.to_owned()];
-    if let Some(profile) = entry["profile"].as_str().filter(|p| !p.is_empty() && *p != "default") {
+    if let Some(profile) = entry["profile"]
+        .as_str()
+        .filter(|p| !p.is_empty() && *p != "default")
+    {
         argv.extend(["--profile".into(), profile.into()]);
     }
     argv.push(purpose.into());
@@ -27,7 +30,10 @@ fn candidate(root: &Path, entry: &Value) -> Option<Candidate> {
     argv.extend(["--port".into(), port.to_string()]);
     Some(Candidate {
         pid: entry["pid"].as_u64().unwrap_or_default(),
-        home: entry["amateras_home"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from),
+        home: entry["amateras_home"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from),
         argv,
     })
 }
@@ -38,8 +44,14 @@ pub trait ResumeHost {
 }
 
 pub fn resume(request: &Value, host: &mut impl ResumeHost) -> Result<bool, String> {
-    let root = Path::new(request["root"].as_str().ok_or("missing installation root")?);
-    let token = request["stopped_serves"].as_object().ok_or("missing stop record")?;
+    let root = Path::new(
+        request["root"]
+            .as_str()
+            .ok_or("missing installation root")?,
+    );
+    let token = request["stopped_serves"]
+        .as_object()
+        .ok_or("missing stop record")?;
     if token.get("pending").and_then(Value::as_bool) != Some(true) {
         return Ok(true);
     }
@@ -48,15 +60,25 @@ pub fn resume(request: &Value, host: &mut impl ResumeHost) -> Result<bool, Strin
         None | Some(Value::Null) => return Ok(true),
         Some(v) => v.as_array().ok_or("invalid entries")?,
     };
-    let commands: Vec<_> = entries.iter().filter_map(|entry| candidate(root, entry))
-        .filter(|c| host.authorize(c, own)).collect();
-    let failed = if commands.is_empty() { 0 } else { host.respawn(&commands)? };
+    let commands: Vec<_> = entries
+        .iter()
+        .filter_map(|entry| candidate(root, entry))
+        .filter(|c| host.authorize(c, own))
+        .collect();
+    let failed = if commands.is_empty() {
+        0
+    } else {
+        host.respawn(&commands)?
+    };
     Ok(failed == 0 && commands.len() == entries.len())
 }
 
 pub fn main(context: &Path, result: &Path, host: &mut impl ResumeHost) -> i32 {
-    let outcome = std::fs::read_to_string(context).map_err(|e| e.to_string())
-        .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).map_err(|e| e.to_string()))
+    let outcome = std::fs::read_to_string(context)
+        .map_err(|e| e.to_string())
+        .and_then(|s| {
+            serde_json::from_str(s.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())
+        })
         .and_then(|request| resume(&request, host));
     let handled = json!({"serves_handled":outcome.is_ok()});
     if atomic_json_write(result, &handled).is_err() || outcome != Ok(true) {

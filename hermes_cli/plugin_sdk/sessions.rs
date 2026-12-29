@@ -331,10 +331,16 @@ impl<'a> HostSessions<'a> {
     pub fn identity(&self) -> Result<Value> {
         let v = self.call("identity", json!({}))?;
         let mut out = project(&v, &["key", "platform"]);
-        let p = v["platform"].as_str().unwrap_or_default().trim().to_lowercase();
+        let p = v["platform"]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_lowercase();
         let origin = &v["origin"];
-        out["origin"] = if matches!(p.as_str(), "slack" | "msteams" | "teams" | "google_chat" | "googlechat" | "line" | "a2a")
-            && origin["chat_id"].as_str().is_some_and(|s| !s.is_empty())
+        out["origin"] = if matches!(
+            p.as_str(),
+            "slack" | "msteams" | "teams" | "google_chat" | "googlechat" | "line" | "a2a"
+        ) && origin["chat_id"].as_str().is_some_and(|s| !s.is_empty())
         {
             let mut fields = project(
                 origin,
@@ -431,7 +437,10 @@ impl<'a> PostedMessage<'a> {
         let args = json!({
             "op":"edit","message_id":self.id,"receipt":self.receipt,"text":text,
         });
-        Self::from_reply(self.services, self.services.invoke(Service::Sessions, &args)?)
+        Self::from_reply(
+            self.services,
+            self.services.invoke(Service::Sessions, &args)?,
+        )
     }
 }
 

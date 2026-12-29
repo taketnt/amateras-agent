@@ -16,7 +16,8 @@ impl Launch {
         let enabled = |name| get(name).as_deref().and_then(parse_bool_token) == Some(true);
         self.safe_mode |= enabled("AMATERAS_SAFE_MODE");
         self.ignore_user_config |= enabled("AMATERAS_IGNORE_USER_CONFIG");
-        self.remote_gateway |= get("AMATERAS_TUI_GATEWAY_URL").is_some_and(|s| !s.trim().is_empty());
+        self.remote_gateway |=
+            get("AMATERAS_TUI_GATEWAY_URL").is_some_and(|s| !s.trim().is_empty());
         self
     }
 
@@ -75,10 +76,15 @@ mod tests {
 
     #[test]
     fn no_profile_probe_in_safe_mode() {
-        let args = Launch::default().with_environment(|k| (k == "AMATERAS_SAFE_MODE").then(|| "yes".into()));
+        let args = Launch::default()
+            .with_environment(|k| (k == "AMATERAS_SAFE_MODE").then(|| "yes".into()));
         assert!(ensure_launch_provider(&args, || panic!(), || panic!()));
         let mut guarded = false;
-        assert!(!ensure_launch_provider(&Launch::default(), || false, || guarded = true));
+        assert!(!ensure_launch_provider(
+            &Launch::default(),
+            || false,
+            || guarded = true
+        ));
         assert!(guarded);
     }
 
@@ -96,6 +102,9 @@ mod tests {
                 false
             }
         }
-        assert_eq!(launch_gateway_chat(&Launch::default(), &mut Denied), Err(LaunchError::Refused));
+        assert_eq!(
+            launch_gateway_chat(&Launch::default(), &mut Denied),
+            Err(LaunchError::Refused)
+        );
     }
 }

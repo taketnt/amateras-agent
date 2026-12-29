@@ -23,12 +23,17 @@ pub fn remedy(name: &str, path: &Path) -> String {
 }
 
 fn key(manifest: &Value) -> Option<&str> {
-    manifest["key"].as_str().filter(|s| !s.is_empty())
+    manifest["key"]
+        .as_str()
+        .filter(|s| !s.is_empty())
         .or_else(|| manifest["name"].as_str().filter(|s| !s.is_empty()))
 }
 
 fn path(manifest: &Value) -> Option<&Path> {
-    manifest["path"].as_str().filter(|s| !s.is_empty()).map(Path::new)
+    manifest["path"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(Path::new)
 }
 
 fn custom(manifest: &Value) -> bool {
@@ -36,7 +41,9 @@ fn custom(manifest: &Value) -> bool {
 }
 
 pub fn has_bundled_twin(name: &str, accepted: &[Value]) -> bool {
-    accepted.iter().any(|item| item["source"] == "bundled" && key(item) == Some(name))
+    accepted
+        .iter()
+        .any(|item| item["source"] == "bundled" && key(item) == Some(name))
 }
 
 pub fn warn_if_override(manifest: &Value, accepted: &[Value]) -> Option<String> {
@@ -99,7 +106,9 @@ pub fn bundled_dashboard_names(root: &Path) -> BTreeSet<String> {
     let Ok(dirs) = root.read_dir() else {
         return BTreeSet::new();
     };
-    dirs.flatten().filter_map(|entry| dashboard_name(&entry.path())).collect()
+    dirs.flatten()
+        .filter_map(|entry| dashboard_name(&entry.path()))
+        .collect()
 }
 
 /// Later accepted sources win. A different folder cannot claim a bundled name.
@@ -124,11 +133,14 @@ pub fn agent_overrides(root: &Path, accepted: &[Value]) -> Vec<(String, PathBuf)
         }
         winners.insert(name, manifest);
     }
-    winners.into_iter().filter_map(|(name, winner)| {
-        let dir = path(winner)?;
-        (custom(winner) && bundled.contains(name) && under(dir, root))
-            .then(|| (name.into(), dir.to_owned()))
-    }).collect()
+    winners
+        .into_iter()
+        .filter_map(|(name, winner)| {
+            let dir = path(winner)?;
+            (custom(winner) && bundled.contains(name) && under(dir, root))
+                .then(|| (name.into(), dir.to_owned()))
+        })
+        .collect()
 }
 
 /// Only winners already selected by the dashboard host are eligible.
@@ -137,12 +149,15 @@ pub fn dashboard_overrides(
     bundled: &BTreeSet<String>,
     selected: &[Value],
 ) -> Vec<(String, PathBuf)> {
-    let mut result: Vec<_> = selected.iter().filter_map(|plugin| {
-        let name = plugin["name"].as_str()?;
-        let dir = Path::new(plugin["_dir"].as_str()?).parent()?;
-        (plugin["source"] != "bundled" && bundled.contains(name) && under(dir, root))
-            .then(|| (name.to_owned(), dir.to_owned()))
-    }).collect();
+    let mut result: Vec<_> = selected
+        .iter()
+        .filter_map(|plugin| {
+            let name = plugin["name"].as_str()?;
+            let dir = Path::new(plugin["_dir"].as_str()?).parent()?;
+            (plugin["source"] != "bundled" && bundled.contains(name) && under(dir, root))
+                .then(|| (name.to_owned(), dir.to_owned()))
+        })
+        .collect();
     result.sort();
     result
 }
@@ -161,9 +176,14 @@ mod tests {
             json!({"source":"user","key":"web/search","path":"local/search"}),
         ];
         assert!(agent_overrides(root, &candidates[..2]).is_empty());
-        assert_eq!(agent_overrides(root, &candidates), vec![("web/search".into(), PathBuf::from("local/search"))]);
+        assert_eq!(
+            agent_overrides(root, &candidates),
+            vec![("web/search".into(), PathBuf::from("local/search"))]
+        );
         assert!(warn_if_override(&candidates[0], &candidates).is_none());
-        assert!(warn_if_override(&candidates[2], &candidates).unwrap().contains("local/search"));
+        assert!(warn_if_override(&candidates[2], &candidates)
+            .unwrap()
+            .contains("local/search"));
         assert!(!under(Path::new("local/../other/search"), root));
         assert!(!under(Path::new("local2/search"), root));
     }
@@ -176,7 +196,10 @@ mod tests {
             json!({"name":"panel","source":"user","_dir":"local/panel/dashboard"}),
         ];
         let entries = dashboard_overrides(Path::new("local"), &bundled, &selected);
-        assert_eq!(entries, vec![("panel".into(), PathBuf::from("local/panel"))]);
+        assert_eq!(
+            entries,
+            vec![("panel".into(), PathBuf::from("local/panel"))]
+        );
         assert!(warn_if_dashboard_override(&selected[1], &bundled).is_some());
     }
 }

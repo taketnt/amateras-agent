@@ -10,9 +10,15 @@ pub const FORCED_STOP_SECONDS: f64 = 5.0;
 
 pub fn refusal_detail(code: &str) -> Option<&'static str> {
     Some(match code {
-        "owner_newer" => "A newer Amateras owns this profile. Update Amateras or run amateras gateway stop.",
-        "foreign_install" => "Another installation owns this profile. Run amateras gateway stop there.",
-        "owner_unverified" => "The older gateway could not be verified. Check amateras gateway status.",
+        "owner_newer" => {
+            "A newer Amateras owns this profile. Update Amateras or run amateras gateway stop."
+        }
+        "foreign_install" => {
+            "Another installation owns this profile. Run amateras gateway stop there."
+        }
+        "owner_unverified" => {
+            "The older gateway could not be verified. Check amateras gateway status."
+        }
         "owner_did_not_exit" => "The older gateway did not exit. Check amateras gateway status.",
         "owner_unreachable" => "The older gateway was unreachable. Check amateras gateway status.",
         _ => return None,
@@ -62,7 +68,9 @@ pub trait Host {
 
 fn same(a: &Path, b: &Path) -> bool {
     if cfg!(windows) {
-        a.to_str().zip(b.to_str()).is_some_and(|(x, y)| x.eq_ignore_ascii_case(y))
+        a.to_str()
+            .zip(b.to_str())
+            .is_some_and(|(x, y)| x.eq_ignore_ascii_case(y))
     } else {
         a == b
     }
@@ -84,7 +92,9 @@ pub fn verified_owner(
     if !claimed.is_absolute()
         || !same(&claimed.canonicalize().map_err(|_| foreign)?, &control)
         || !(same(&control, &root)
-            || control.parent().is_some_and(|dir| same(dir, &root.join("profiles"))))
+            || control
+                .parent()
+                .is_some_and(|dir| same(dir, &root.join("profiles"))))
     {
         return Err(foreign);
     }
@@ -105,7 +115,11 @@ pub fn verified_owner(
     if current.abs_diff(recorded) > 200 {
         return Err(unverified);
     }
-    Ok(Owner { control, pid, start_time: current })
+    Ok(Owner {
+        control,
+        pid,
+        start_time: current,
+    })
 }
 
 pub fn sessions_only_owner_replaceable(host: &impl Host, home: &Path, pid: u32) -> bool {
@@ -154,9 +168,9 @@ fn retire(
     let Some(owner) = found else {
         return Ok(());
     };
-    if expected.is_some_and(|pid| {
-        pid != owner.pid || !sessions_only_owner_replaceable(host, home, pid)
-    }) || host.start_time(owner.pid) != Some(owner.start_time)
+    if expected
+        .is_some_and(|pid| pid != owner.pid || !sessions_only_owner_replaceable(host, home, pid))
+        || host.start_time(owner.pid) != Some(owner.start_time)
     {
         return Err("owner_unverified");
     }
@@ -255,8 +269,14 @@ mod tests {
         assert_eq!(verified_owner(&f, f.root(), &newer), Err("owner_newer"));
         assert!(!retire_sessions_only_owner(&f, f.root(), f.pid, 20.0));
         assert_eq!(f.signals.get(), 0);
-        assert_eq!(replace_incompatible_owner(&f, f.root(), 21.0), Err("owner_did_not_exit"));
+        assert_eq!(
+            replace_incompatible_owner(&f, f.root(), 21.0),
+            Err("owner_did_not_exit")
+        );
         assert_eq!(f.signals.get(), 1);
-        assert_eq!(replace_incompatible_owner(&f, f.root(), 21.0), Err("owner_unverified"));
+        assert_eq!(
+            replace_incompatible_owner(&f, f.root(), 21.0),
+            Err("owner_unverified")
+        );
     }
 }

@@ -139,7 +139,9 @@ pub fn persistent_turn_budget(value: &Value) -> Option<Value> {
     let instructions = value["instructions"].as_str()?;
     let template = value["deadline_template"].as_str()?;
     let seconds = value["budget_seconds"].as_u64()?;
-    let refresh = value["refresh_interval_seconds"].as_u64().filter(|v| *v > 0);
+    let refresh = value["refresh_interval_seconds"]
+        .as_u64()
+        .filter(|v| *v > 0);
     Some(json!({
         "instructions":instructions,
         "deadline_template":template,
@@ -158,13 +160,20 @@ pub struct PersistentMessages {
 pub fn advertised_persistent_messages(entry: &Value) -> PersistentMessages {
     let messages = &entry["model_messages"];
     PersistentMessages {
-        instructions: messages["persistent_instructions"].as_str().map(str::to_owned),
+        instructions: messages["persistent_instructions"]
+            .as_str()
+            .map(str::to_owned),
         turn_budget: persistent_turn_budget(&messages["persistent_turn_budget"]),
     }
 }
 
 fn slug(model: &str) -> String {
-    let id = model.trim().rsplit('/').next().unwrap_or_default().to_ascii_lowercase();
+    let id = model
+        .trim()
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     id.strip_suffix("-900k").unwrap_or(&id).to_string()
 }
 
@@ -187,13 +196,19 @@ impl PersistentCatalogs {
             ..Default::default()
         };
         for entry in entries {
-            let Some(name) = entry["slug"].as_str().map(str::trim).filter(|s| !s.is_empty()) else {
+            let Some(name) = entry["slug"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            else {
                 continue;
             };
             if let Some(levels) = advertised_reasoning_levels(entry) {
                 record.levels.insert(name.into(), levels);
             }
-            record.messages.insert(name.into(), advertised_persistent_messages(entry));
+            record
+                .messages
+                .insert(name.into(), advertised_persistent_messages(entry));
         }
         if self.0.len() >= MAX_CATALOGS && !self.0.contains_key(&scope) {
             if let Some((&oldest, _)) = self.0.iter().min_by_key(|(_, v)| v.fetched_at) {
@@ -246,25 +261,39 @@ mod tests {
         })];
         catalogs.remember_catalog(1, &entries, 10);
         let variant = "vendor/gpt-6.3-astra-900k";
-        assert_eq!(catalogs.account_offers_persistent(1, variant, 3609), Some(true));
+        assert_eq!(
+            catalogs.account_offers_persistent(1, variant, 3609),
+            Some(true)
+        );
         assert_eq!(catalogs.account_offers_persistent(2, variant, 10), None);
         assert_eq!(catalogs.account_offers_persistent(1, variant, 3610), None);
-        let meta = catalogs.persistent_messages_for_model(1, variant, 10).unwrap();
+        let meta = catalogs
+            .persistent_messages_for_model(1, variant, 10)
+            .unwrap();
         assert_eq!(meta.instructions.as_deref(), Some(""));
         assert!(meta.turn_budget.as_ref().unwrap()["refresh_interval_seconds"].is_null());
-        catalogs.remember_catalog(1, &[json!({"slug":MODEL,"supported_reasoning_levels":[]})], 11);
-        assert_eq!(catalogs.account_offers_persistent(1, MODEL, 11), Some(false));
+        catalogs.remember_catalog(
+            1,
+            &[json!({"slug":MODEL,"supported_reasoning_levels":[]})],
+            11,
+        );
+        assert_eq!(
+            catalogs.account_offers_persistent(1, MODEL, 11),
+            Some(false)
+        );
     }
 
     #[test]
     fn malformed_metadata_is_unknown_and_sets_no_deadline() {
         assert!(advertised_reasoning_levels(&json!({
             "supported_reasoning_levels":["persistent", false]
-        })).is_none());
+        }))
+        .is_none());
         for value in [json!(-1), json!(true), json!(0.5), json!("60")] {
             assert!(persistent_turn_budget(&json!({
                 "instructions":"i","deadline_template":"t","budget_seconds":value
-            })).is_none());
+            }))
+            .is_none());
         }
     }
 }

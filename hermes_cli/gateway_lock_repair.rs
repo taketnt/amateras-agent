@@ -69,7 +69,15 @@ mod tests {
             has_foreign_legacy_home: true,
             ..Operation::default()
         };
-        assert!(!may_repair_lock(Path::new("profile"), Some(op), |_| panic!()));
-        assert!(!may_repair_lock(Path::new("profile"), Some(Operation::default()), |_| false));
+        assert!(!may_repair_lock(
+            Path::new("profile"),
+            Some(op),
+            |_| panic!()
+        ));
+        assert!(!may_repair_lock(
+            Path::new("profile"),
+            Some(Operation::default()),
+            |_| false
+        ));
     }
 }

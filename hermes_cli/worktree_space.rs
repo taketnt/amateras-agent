@@ -1,6 +1,9 @@
 //! Free space check for a new worktree. Measurements never fetch missing objects.
 use serde_json::{json, Value};
-use std::{path::{Path, PathBuf}, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 const GB: u64 = 1024 * 1024 * 1024;
 const UNKNOWN_BLOB_BYTES: u64 = 64 * 1024;
@@ -15,7 +18,8 @@ pub struct WorktreeSpaceShortfall {
 
 impl WorktreeSpaceShortfall {
     pub fn need_bytes(&self) -> u64 {
-        self.floor_bytes.saturating_add(self.checkout_bytes.saturating_mul(2))
+        self.floor_bytes
+            .saturating_add(self.checkout_bytes.saturating_mul(2))
     }
 
     pub fn as_detail(&self) -> Value {
@@ -99,13 +103,26 @@ pub fn worktree_space_shortfall(
     let checkout_bytes = if free_bytes < floor_bytes {
         0
     } else {
-        let args = ["--no-lazy-fetch", "ls-tree", "-r", "-l", "-z", "--end-of-options", revision];
+        let args = [
+            "--no-lazy-fetch",
+            "ls-tree",
+            "-r",
+            "-l",
+            "-z",
+            "--end-of-options",
+            revision,
+        ];
         host.local_git(repo, &args, Duration::from_secs(10))
             .as_deref()
             .map(checkout_bytes)
             .unwrap_or_default()
     };
-    let gap = WorktreeSpaceShortfall { path, free_bytes, checkout_bytes, floor_bytes };
+    let gap = WorktreeSpaceShortfall {
+        path,
+        free_bytes,
+        checkout_bytes,
+        floor_bytes,
+    };
     (free_bytes < gap.need_bytes()).then_some(gap)
 }
 
@@ -114,7 +131,10 @@ fn size(bytes: u64) -> String {
         let n = format!("{:.1}", bytes as f64 / GB as f64);
         format!("{} GB", n.trim_end_matches(".0"))
     } else if bytes > 0 {
-        format!("{} MB", (bytes as f64 / 1_048_576.0).round_ties_even().max(1.0))
+        format!(
+            "{} MB",
+            (bytes as f64 / 1_048_576.0).round_ties_even().max(1.0)
+        )
     } else {
         "0 MB".into()
     }
@@ -124,7 +144,10 @@ pub fn shortfall_summary(s: &WorktreeSpaceShortfall) -> String {
     let checkout = if s.checkout_bytes == 0 {
         "Amateras keeps".to_owned()
     } else {
-        format!("A new worktree of this repo needs about {}, and Amateras keeps", size(s.checkout_bytes))
+        format!(
+            "A new worktree of this repo needs about {}, and Amateras keeps",
+            size(s.checkout_bytes)
+        )
     };
     format!(
         "Not creating a worktree: {} is on a disk with {} free. {checkout} {} free so sessions and tools can still write.",
@@ -163,9 +186,16 @@ pub fn resolve_shortfall(
             }
         }
         gap = worktree_space_shortfall(host, repo, revision);
-        let after = gap.as_ref().map(|v| v.free_bytes)
-            .or_else(|| host.free_bytes(&existing_dir(repo))).unwrap_or_default();
-        host.print(&format!("Freed {}. {} free now.", size(after.saturating_sub(s.free_bytes)), size(after)));
+        let after = gap
+            .as_ref()
+            .map(|v| v.free_bytes)
+            .or_else(|| host.free_bytes(&existing_dir(repo)))
+            .unwrap_or_default();
+        host.print(&format!(
+            "Freed {}. {} free now.",
+            size(after.saturating_sub(s.free_bytes)),
+            size(after)
+        ));
     }
     true
 }
@@ -190,23 +220,37 @@ mod tests {
     #[test]
     fn partial_clone_counts_missing_blobs_without_network_access() {
         assert_eq!(checkout_bytes("0 blob a BAD\tfile\0"), 65536);
-        assert_eq!(checkout_bytes("0 blob a 3\tx\x000 blob b 6\ty\x000 blob c BAD\tz\x000 commit d -\tmod"), 13);
+        assert_eq!(
+            checkout_bytes(
+                "0 blob a 3\tx\x000 blob b 6\ty\x000 blob c BAD\tz\x000 commit d -\tmod"
+            ),
+            13
+        );
         assert_eq!(floor_bytes(&json!({"worktree_min_free_gb":"0.5"})), GB / 2);
         assert_eq!(floor_bytes(&json!({"worktree_min_free_gb":-1})), 0);
         assert_eq!(floor_bytes(&Value::Null), 2 * GB);
-        assert_eq!(anyway_flag("--anyway new   a --anyway"), (true, "new a".to_owned()));
+        assert_eq!(
+            anyway_flag("--anyway new   a --anyway"),
+            (true, "new a".to_owned())
+        );
     }
 
     struct Host(u64, bool);
     impl SpaceHost for Host {
-        fn config(&self) -> &Value { &Value::Null }
-        fn free_bytes(&mut self, _: &Path) -> Option<u64> { Some(self.0) }
+        fn config(&self) -> &Value {
+            &Value::Null
+        }
+        fn free_bytes(&mut self, _: &Path) -> Option<u64> {
+            Some(self.0)
+        }
         fn local_git(&mut self, _: &Path, args: &[&str], _: Duration) -> Option<String> {
             assert!(self.0 >= 2 * GB);
             assert_eq!(args[0], "--no-lazy-fetch");
             Some("0 blob abc 1\tx".into())
         }
-        fn main_thread_tty(&self) -> bool { self.1 }
+        fn main_thread_tty(&self) -> bool {
+            self.1
+        }
         fn print(&mut self, _: &str) {}
         fn choose(&mut self, _: &str, default: Choice) -> Choice {
             assert!(self.1 && default == Choice::Cancel);

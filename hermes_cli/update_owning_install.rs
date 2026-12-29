@@ -32,12 +32,19 @@ pub fn owning_install_root(
         let state = environments.parent()?;
         let text = std::fs::read_to_string(state.join("inputs/.project-root")).ok()?;
         let path = Path::new(text.trim_start_matches('\u{feff}').trim());
-        if !path.is_absolute() || install_key(path)? != state.file_name()?.to_str()? || !installation(path) {
+        if !path.is_absolute()
+            || install_key(path)? != state.file_name()?.to_str()?
+            || !installation(path)
+        {
             return None;
         }
         path.canonicalize().ok()?
     };
-    if owner == root || selected.iter().any(|p| p.canonicalize().ok().as_ref() == Some(&root)) {
+    if owner == root
+        || selected
+            .iter()
+            .any(|p| p.canonicalize().ok().as_ref() == Some(&root))
+    {
         return None;
     }
     Some(owner)

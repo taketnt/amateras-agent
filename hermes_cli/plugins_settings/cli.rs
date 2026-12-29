@@ -9,30 +9,36 @@ pub fn humanize_key(key: &str) -> String {
         if c.is_ascii_uppercase()
             && (prev.is_ascii_lowercase()
                 || prev.is_ascii_digit()
-                || (prev.is_ascii_uppercase() && chars.peek().is_some_and(char::is_ascii_lowercase)))
+                || (prev.is_ascii_uppercase()
+                    && chars.peek().is_some_and(char::is_ascii_lowercase)))
         {
             spaced.push(' ');
         }
         spaced.push(if "_.-/".contains(c) { ' ' } else { c });
         prev = c;
     }
-    spaced.split_whitespace().enumerate().map(|(i, s)| {
-        let word = s.to_lowercase();
-        match word.as_str() {
-            "ids" => "IDs".into(),
-            "oauth" => "OAuth".into(),
-            "urls" => "URLs".into(),
-            "ai" | "api" | "cpu" | "css" | "dns" | "gpu" | "html" | "http" | "https"
-            | "id" | "ip" | "json" | "llm" | "mcp" | "sql" | "ssh" | "ssl" | "tls"
-            | "tts" | "ui" | "uri" | "url" | "xml" => word.to_uppercase(),
-            _ if i == 0 => {
-                let mut chars = word.chars();
-                let first = chars.next().unwrap_or_default().to_uppercase();
-                format!("{first}{}", chars.as_str())
+    spaced
+        .split_whitespace()
+        .enumerate()
+        .map(|(i, s)| {
+            let word = s.to_lowercase();
+            match word.as_str() {
+                "ids" => "IDs".into(),
+                "oauth" => "OAuth".into(),
+                "urls" => "URLs".into(),
+                "ai" | "api" | "cpu" | "css" | "dns" | "gpu" | "html" | "http" | "https" | "id"
+                | "ip" | "json" | "llm" | "mcp" | "sql" | "ssh" | "ssl" | "tls" | "tts" | "ui"
+                | "uri" | "url" | "xml" => word.to_uppercase(),
+                _ if i == 0 => {
+                    let mut chars = word.chars();
+                    let first = chars.next().unwrap_or_default().to_uppercase();
+                    format!("{first}{}", chars.as_str())
+                }
+                _ => word,
             }
-            _ => word,
-        }
-    }).collect::<Vec<_>>().join(" ")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn masked(field: &Value) -> bool {
@@ -41,7 +47,12 @@ fn masked(field: &Value) -> bool {
 
 pub fn display_value(field: &Value) -> String {
     if masked(field) {
-        return if field["has_value"] == true { "set" } else { "not set" }.into();
+        return if field["has_value"] == true {
+            "set"
+        } else {
+            "not set"
+        }
+        .into();
     }
     match &field["value"] {
         Value::Null => "not set".into(),
@@ -54,13 +65,18 @@ pub fn display_value(field: &Value) -> String {
 }
 
 pub fn missing_required(fields: &[Value]) -> Vec<&str> {
-    fields.iter().filter(|f| {
-        f["required"] == true && if masked(f) || f["type"] == "env" {
-            f["has_value"] != true
-        } else {
-            f["value"].is_null() || f["value"] == ""
-        }
-    }).filter_map(|f| f["label"].as_str()).collect()
+    fields
+        .iter()
+        .filter(|f| {
+            f["required"] == true
+                && if masked(f) || f["type"] == "env" {
+                    f["has_value"] != true
+                } else {
+                    f["value"].is_null() || f["value"] == ""
+                }
+        })
+        .filter_map(|f| f["label"].as_str())
+        .collect()
 }
 
 pub fn parse_json_value(raw: &str) -> Result<Value, String> {

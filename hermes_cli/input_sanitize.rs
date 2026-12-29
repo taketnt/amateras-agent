@@ -91,7 +91,10 @@ mod tests {
     fn only_long_trailing_runs_are_collapsed() {
         let run = "~[[e".repeat(4);
         for partial in ["", "[", "[e"] {
-            assert_eq!(sanitize_user_prompt_text(&format!("文{partial}{run}")), "文");
+            assert_eq!(
+                sanitize_user_prompt_text(&format!("文{partial}{run}")),
+                "文"
+            );
         }
         let short = "~[[e".repeat(3);
         assert_eq!(sanitize_user_prompt_text(&short), short);

@@ -1,5 +1,9 @@
 //! Interactive end-of-session decision. Cancellation and failed probes retain the tree.
-use std::{io, path::{Path, PathBuf}, time::Duration};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 pub const KEEP: &str = "keep";
 pub const ARCHIVE: &str = "archive";
@@ -30,7 +34,12 @@ pub trait ExitHost {
     /// Verify the exact repository, path, branch and approval before any mutation.
     fn authorized(&self, tree: &Worktree, choice: &str) -> bool;
     /// Apply the configured untracked size cap and retention checks before unlocking/removing.
-    fn archive_then_remove(&mut self, tree: &Worktree, reason: &str, exclude_pid: u32) -> io::Result<Archived>;
+    fn archive_then_remove(
+        &mut self,
+        tree: &Worktree,
+        reason: &str,
+        exclude_pid: u32,
+    ) -> io::Result<Archived>;
     fn release_lsp_clients(&mut self, path: &Path);
     fn unlock(&mut self, tree: &Worktree) -> io::Result<()>;
     fn force_remove(&mut self, tree: &Worktree, timeout: Duration) -> io::Result<()>;
@@ -107,12 +116,16 @@ pub fn apply_exit_choice(host: &mut impl ExitHost, tree: &mut Worktree) -> bool 
                     host.echo(&format!("Archived {path} at {reference}"));
                 } else {
                     let why = archive.reason.as_deref().unwrap_or("?");
-                    host.echo(&format!("Archived {path} at {reference}, retained tree ({why})"));
+                    host.echo(&format!(
+                        "Archived {path} at {reference}, retained tree ({why})"
+                    ));
                 }
                 let name = reference.rsplit('/').next().unwrap_or(&reference);
                 host.echo(&format!("Restore with amateras worktree restore {name}"));
             }
-            Err(error) => host.echo(&format!("Archive failed for {path}, keeping the tree ({error})")),
+            Err(error) => host.echo(&format!(
+                "Archive failed for {path}, keeping the tree ({error})"
+            )),
         }
         return true;
     }
@@ -145,22 +158,36 @@ mod tests {
     }
 
     impl ExitHost for Host {
-        fn interactive_tty(&self) -> bool { true }
-        fn is_dir(&self, _: &Path) -> io::Result<bool> { Ok(!self.removed) }
-        fn dirty(&self, _: &Worktree, _: Duration) -> io::Result<bool> { Ok(true) }
-        fn unpushed(&self, _: &Path, _: Duration) -> io::Result<bool> { panic!() }
-        fn live_process(&self, _: &Path, _: u32) -> io::Result<bool> { Ok(self.busy) }
+        fn interactive_tty(&self) -> bool {
+            true
+        }
+        fn is_dir(&self, _: &Path) -> io::Result<bool> {
+            Ok(!self.removed)
+        }
+        fn dirty(&self, _: &Worktree, _: Duration) -> io::Result<bool> {
+            Ok(true)
+        }
+        fn unpushed(&self, _: &Path, _: Duration) -> io::Result<bool> {
+            panic!()
+        }
+        fn live_process(&self, _: &Path, _: u32) -> io::Result<bool> {
+            Ok(self.busy)
+        }
         fn sleep(&mut self, _: Duration) {}
         fn choose(&mut self, state: &str, _: &Path, _: &[&str]) -> io::Result<usize> {
             assert_eq!(state, "dirty");
             Ok(2)
         }
-        fn authorized(&self, _: &Worktree, _: &str) -> bool { true }
+        fn authorized(&self, _: &Worktree, _: &str) -> bool {
+            true
+        }
         fn archive_then_remove(&mut self, _: &Worktree, _: &str, _: u32) -> io::Result<Archived> {
             Err(io::Error::other("interrupted"))
         }
         fn release_lsp_clients(&mut self, _: &Path) {}
-        fn unlock(&mut self, _: &Worktree) -> io::Result<()> { Ok(()) }
+        fn unlock(&mut self, _: &Worktree) -> io::Result<()> {
+            Ok(())
+        }
         fn force_remove(&mut self, _: &Worktree, timeout: Duration) -> io::Result<()> {
             assert_eq!(timeout, Duration::from_secs(60));
             self.removed = true;
@@ -176,7 +203,11 @@ mod tests {
 
     #[test]
     fn busy_and_failed_archives_keep_the_tree_and_discard_is_consumed_once() {
-        let mut host = Host { busy: true, removed: false, branch_deleted: false };
+        let mut host = Host {
+            busy: true,
+            removed: false,
+            branch_deleted: false,
+        };
         let mut tree = Worktree {
             path: "repo/.worktrees/a".into(),
             repo_root: "repo".into(),

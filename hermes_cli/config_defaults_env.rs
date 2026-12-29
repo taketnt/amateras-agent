@@ -1,6 +1,9 @@
 //! Optional environment entry factories and lazy, reentrant publication.
 use serde_json::{json, Map, Value};
-use std::{cell::Cell, sync::{Arc, Mutex}};
+use std::{
+    cell::Cell,
+    sync::{Arc, Mutex},
+};
 
 pub type Entries = Map<String, Value>;
 type Fill = dyn Fn(&OptionalEnvVars) -> Result<Entries, String> + Send + Sync;
@@ -38,19 +41,31 @@ impl OptionalEnvVars {
         fill: impl Fn(&OptionalEnvVars) -> Result<Entries, String> + Send + Sync + 'static,
         published: Option<Arc<Published>>,
     ) {
-        let pending = Pending { fill: Box::new(fill), published };
+        let pending = Pending {
+            fill: Box::new(fill),
+            published,
+        };
         self.0.lock().unwrap_or_else(|e| e.into_inner()).pending = Some(Arc::new(pending));
     }
 
     pub fn insert(&self, key: String, value: Value) -> Option<Value> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).entries.insert(key, value)
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .insert(key, value)
     }
 
     fn ready(&self) -> Result<(), String> {
         if FILLING.get() {
             return Ok(());
         }
-        let pending = self.0.lock().map_err(|_| "env table unavailable")?.pending.clone();
+        let pending = self
+            .0
+            .lock()
+            .map_err(|_| "env table unavailable")?
+            .pending
+            .clone();
         let Some(pending) = pending else {
             return Ok(());
         };
@@ -61,7 +76,11 @@ impl OptionalEnvVars {
         };
         {
             let mut table = self.0.lock().map_err(|_| "env table unavailable")?;
-            if !table.pending.as_ref().is_some_and(|p| Arc::ptr_eq(p, &pending)) {
+            if !table
+                .pending
+                .as_ref()
+                .is_some_and(|p| Arc::ptr_eq(p, &pending))
+            {
                 return Ok(());
             }
             table.entries.extend(entries.clone());
@@ -75,22 +94,43 @@ impl OptionalEnvVars {
 
     pub fn copy(&self) -> Result<Entries, String> {
         self.ready()?;
-        Ok(self.0.lock().map_err(|_| "env table unavailable")?.entries.clone())
+        Ok(self
+            .0
+            .lock()
+            .map_err(|_| "env table unavailable")?
+            .entries
+            .clone())
     }
 
     pub fn get(&self, key: &str) -> Result<Option<Value>, String> {
         self.ready()?;
-        Ok(self.0.lock().map_err(|_| "env table unavailable")?.entries.get(key).cloned())
+        Ok(self
+            .0
+            .lock()
+            .map_err(|_| "env table unavailable")?
+            .entries
+            .get(key)
+            .cloned())
     }
 
     pub fn contains_key(&self, key: &str) -> Result<bool, String> {
         self.ready()?;
-        Ok(self.0.lock().map_err(|_| "env table unavailable")?.entries.contains_key(key))
+        Ok(self
+            .0
+            .lock()
+            .map_err(|_| "env table unavailable")?
+            .entries
+            .contains_key(key))
     }
 
     pub fn len(&self) -> Result<usize, String> {
         self.ready()?;
-        Ok(self.0.lock().map_err(|_| "env table unavailable")?.entries.len())
+        Ok(self
+            .0
+            .lock()
+            .map_err(|_| "env table unavailable")?
+            .entries
+            .len())
     }
 
     pub fn is_empty(&self) -> Result<bool, String> {
@@ -115,7 +155,11 @@ pub struct Category {
 
 impl Category {
     pub const fn new(name: &'static str, password: bool, advanced: bool) -> Self {
-        Self { name, password, advanced }
+        Self {
+            name,
+            password,
+            advanced,
+        }
     }
 
     pub fn make(&self, description: &str, prompt: &str, options: &Value) -> Value {
@@ -164,22 +208,28 @@ mod tests {
     fn failed_fill_remains_armed_and_reentrant_reads_do_not_refill() {
         let table = OptionalEnvVars::default();
         let attempts = AtomicUsize::new(0);
-        table.arm(move |vars| {
-            assert_eq!(vars.len()?, 1);
-            if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
-                return Err("retry".into());
-            }
-            let mut entries = Entries::new();
-            entries.insert("SECOND".into(), base_url("Sample", None));
-            Ok(entries)
-        }, None);
+        table.arm(
+            move |vars| {
+                assert_eq!(vars.len()?, 1);
+                if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                    return Err("retry".into());
+                }
+                let mut entries = Entries::new();
+                entries.insert("SECOND".into(), base_url("Sample", None));
+                Ok(entries)
+            },
+            None,
+        );
         table.insert("FIRST".into(), json!({}));
         assert!(table.copy().is_err());
         assert_eq!(table.len().unwrap(), 2);
         let second = table.get("SECOND").unwrap().unwrap();
         assert_eq!(second["password"], false);
         assert_eq!(second.get("url"), Some(&Value::Null));
-        assert!(TOOL.make("x", "y", &json!({"password":null})).get("password").is_none());
+        assert!(TOOL
+            .make("x", "y", &json!({"password":null}))
+            .get("password")
+            .is_none());
     }
 
     #[test]
@@ -187,9 +237,12 @@ mod tests {
         let table = OptionalEnvVars::default();
         let count = Arc::new(AtomicUsize::new(0));
         let observer = count.clone();
-        table.arm(|_| Ok(Entries::new()), Some(Arc::new(move |_| {
-            observer.fetch_add(1, Ordering::SeqCst);
-        })));
+        table.arm(
+            |_| Ok(Entries::new()),
+            Some(Arc::new(move |_| {
+                observer.fetch_add(1, Ordering::SeqCst);
+            })),
+        );
         std::thread::scope(|scope| {
             for _ in 0..4 {
                 scope.spawn(|| assert!(table.is_empty().unwrap()));

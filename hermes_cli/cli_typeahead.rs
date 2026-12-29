@@ -49,7 +49,10 @@ pub fn one_finished_line(probed: &[Vec<u8>], waiting: &[u8]) -> Option<String> {
         return None;
     }
     let line = std::str::from_utf8(body).ok()?;
-    if line.contains(char::is_control) || line.trim().is_empty() || line.trim_start().starts_with('!') {
+    if line.contains(char::is_control)
+        || line.trim().is_empty()
+        || line.trim_start().starts_with('!')
+    {
         return None;
     }
     Some(line.into())
@@ -92,7 +95,11 @@ fn escape_len(bytes: &[u8]) -> Option<usize> {
                 _ => None,
             }
         }
-        b'O' if matches!(body.first(), Some(b'A'..=b'D' | b'F' | b'H' | b'M' | b'P'..=b'S')) => {
+        b'O' if matches!(
+            body.first(),
+            Some(b'A'..=b'D' | b'F' | b'H' | b'M' | b'P'..=b'S')
+        ) =>
+        {
             Some(3)
         }
         _ => None,
@@ -203,7 +210,10 @@ mod tests {
     #[test]
     fn only_unambiguous_non_shell_lines_are_finished() {
         let replies = vec![b"\x1b]11;rgb:0/0/0\x1b\\\x1b[?1;c\x1b[?2;0S".to_vec()];
-        assert_eq!(one_finished_line(&replies, b"ok!\r").as_deref(), Some("ok!"));
+        assert_eq!(
+            one_finished_line(&replies, b"ok!\r").as_deref(),
+            Some("ok!")
+        );
         assert!(one_finished_line(&[], b" !cmd\n").is_none());
         assert!(one_finished_line(&[], b"one\ntwo\n").is_none());
         assert!(one_finished_line(&[], b"\xff\n").is_none());

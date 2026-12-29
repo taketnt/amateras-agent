@@ -31,11 +31,19 @@ mod tests {
 
     #[test]
     fn only_explicit_recovery_reopens_the_old_backend() -> io::Result<()> {
-        let dir = std::env::temp_dir().join(format!("amateras-backend-marker-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("amateras-backend-marker-{}", std::process::id()));
         fs::create_dir(&dir)?;
         let marker = dir.join(MANIFEST_NAME);
         assert!(!backend_retired_by_migration(Some(&dir)));
-        for state in ["restored", "rolled_back", "failed", "running", "done", "unknown"] {
+        for state in [
+            "restored",
+            "rolled_back",
+            "failed",
+            "running",
+            "done",
+            "unknown",
+        ] {
             fs::write(&marker, format!("\u{feff}{{\"state\":\"{state}\"}}"))?;
             assert_eq!(
                 backend_retired_by_migration(Some(&dir)),

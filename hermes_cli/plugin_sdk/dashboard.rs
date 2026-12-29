@@ -36,16 +36,21 @@ pub struct HostedDashboards {
 
 impl HostedDashboards {
     pub fn serve(&mut self, plugin: &str, directory: &str) {
-        self.served.insert((plugin.to_owned(), directory.to_owned()));
+        self.served
+            .insert((plugin.to_owned(), directory.to_owned()));
     }
 
     pub fn handle(&mut self, params: &Value, host: &impl DashboardHost) -> Result<Value, String> {
         let plugin = params["plugin"].as_str().ok_or("missing plugin")?;
-        let dir = params["dashboard_dir"].as_str().ok_or("missing directory")?;
+        let dir = params["dashboard_dir"]
+            .as_str()
+            .ok_or("missing directory")?;
         if !self.served.contains(&(plugin.into(), dir.into())) {
             return Err("unregistered dashboard directory".into());
         }
-        let root = Path::new(dir).parent().ok_or("invalid dashboard directory")?;
+        let root = Path::new(dir)
+            .parent()
+            .ok_or("invalid dashboard directory")?;
         let Some(active) = host.resolve(root, plugin) else {
             self.bound.remove(root);
             return Err("inactive plugin".into());
@@ -55,12 +60,18 @@ impl HostedDashboards {
             return Ok(Value::Null);
         }
         if !self.bound.get(root).is_some_and(|(_, old)| old == &active) {
-            self.next = self.next.checked_add(1).ok_or("dashboard identifier exhausted")?;
+            self.next = self
+                .next
+                .checked_add(1)
+                .ok_or("dashboard identifier exhausted")?;
             self.bound.insert(root.into(), (self.next, active.clone()));
         }
         let load = self.bound[root].0;
-        let methods: BTreeSet<_> = host.methods(&active).into_iter()
-            .filter(|name| request_method(name)).collect();
+        let methods: BTreeSet<_> = host
+            .methods(&active)
+            .into_iter()
+            .filter(|name| request_method(name))
+            .collect();
         Ok(json!({
             "plugin_key": format!("dashboard:{load}:{}", active.name),
             "load": load, "plugin_id": active.plugin_id, "profile_name": active.profile,
@@ -97,7 +108,11 @@ mod tests {
         }
 
         fn methods(&self, _: &Activation) -> Vec<String> {
-            vec!["register_tool".into(), "get_config".into(), "spawn_task".into()]
+            vec![
+                "register_tool".into(),
+                "get_config".into(),
+                "spawn_task".into(),
+            ]
         }
     }
 

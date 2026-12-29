@@ -133,7 +133,10 @@ pub fn iter_user_prompt_records(sessions: &[Value]) -> impl Iterator<Item = Valu
     })
 }
 
-pub fn export_record_count(sessions: &[Value], only: Option<&str>) -> Result<(usize, &'static str)> {
+pub fn export_record_count(
+    sessions: &[Value],
+    only: Option<&str>,
+) -> Result<(usize, &'static str)> {
     Ok(if normalize_export_only(only)?.is_some() {
         (iter_user_prompt_records(sessions).count(), "prompt")
     } else {
@@ -353,7 +356,10 @@ pub fn assert_exports_safe(
     if limit != 0 {
         for id in ids {
             store
-                .assert_export_safe(id, u64::try_from(limit).map_err(|_| "negative export limit")?)
+                .assert_export_safe(
+                    id,
+                    u64::try_from(limit).map_err(|_| "negative export limit")?,
+                )
                 .map_err(|_| "session size check failed")?;
         }
     }
@@ -362,7 +368,9 @@ pub fn assert_exports_safe(
 
 pub fn drop_undone_rows(export: &mut Value) -> Result<()> {
     let keep = |flag: &Value| flag == true || flag.as_i64() == Some(1);
-    let rows = export["messages"].as_array_mut().ok_or("missing messages")?;
+    let rows = export["messages"]
+        .as_array_mut()
+        .ok_or("missing messages")?;
     rows.retain(|row| keep(&row["active"]) || keep(&row["compacted"]));
     let timings = export_timings(rows);
     export["timings"] = timings;
@@ -415,7 +423,10 @@ pub fn default_save_filename(id: &str, fmt: &str) -> Result<String> {
         .filter(|c| c.is_alphanumeric() || matches!(*c, '-' | '_'))
         .collect();
     let key = if safe.is_empty() { "session" } else { &safe };
-    Ok(format!("amateras_session_{key}.{}", normalize_save_format(fmt)?))
+    Ok(format!(
+        "amateras_session_{key}.{}",
+        normalize_save_format(fmt)?
+    ))
 }
 
 #[cfg(test)]

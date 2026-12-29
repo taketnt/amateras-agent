@@ -137,7 +137,10 @@ fn render_messages(session: &Value) -> io::Result<String> {
 fn check_fmt(fmt: &str) -> io::Result<()> {
     match fmt {
         "md" | "qmd" => Ok(()),
-        _ => Err(io::Error::new(io::ErrorKind::InvalidInput, "expected md or qmd")),
+        _ => Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected md or qmd",
+        )),
     }
 }
 
@@ -161,18 +164,36 @@ pub fn render_session_markdown(
         ("session_id", json!(id)),
         ("title", session["title"].clone()),
         ("source", session["source"].clone()),
-        ("created_at", json!(timestamp(session, "started_at", "created_at"))),
-        ("updated_at", json!(timestamp(session, "last_active", "updated_at"))),
+        (
+            "created_at",
+            json!(timestamp(session, "started_at", "created_at")),
+        ),
+        (
+            "updated_at",
+            json!(timestamp(session, "last_active", "updated_at")),
+        ),
         ("ended_at", json!(iso(&session["ended_at"], false))),
         ("model", session["model"].clone()),
         ("provider", session["provider"].clone()),
         ("cwd", session["cwd"].clone()),
-        ("archived", json!(session["archived"] == true || session["archived"] == 1)),
+        (
+            "archived",
+            json!(session["archived"] == true || session["archived"] == 1),
+        ),
         ("message_count", json!(count)),
-        ("tool_call_count", json!(session["tool_call_count"].as_u64().unwrap_or(0))),
+        (
+            "tool_call_count",
+            json!(session["tool_call_count"].as_u64().unwrap_or(0)),
+        ),
     ];
-    if session["lineage_session_ids"].as_array().is_some_and(|v| !v.is_empty()) {
-        fields.push(("lineage_session_ids", session["lineage_session_ids"].clone()));
+    if session["lineage_session_ids"]
+        .as_array()
+        .is_some_and(|v| !v.is_empty())
+    {
+        fields.push((
+            "lineage_session_ids",
+            session["lineage_session_ids"].clone(),
+        ));
     }
     fields.extend([
         ("format", json!(fmt)),
@@ -218,14 +239,21 @@ fn slug(value: &str, limit: usize) -> String {
             gap = true;
         }
     }
-    out.trim_matches(['.', '-', '_']).chars().take(limit).collect()
+    out.trim_matches(['.', '-', '_'])
+        .chars()
+        .take(limit)
+        .collect()
 }
 
 pub fn safe_session_filename(session: &Value, fmt: &str) -> io::Result<String> {
     check_fmt(fmt)?;
     let id = slug(&session_id(session), 100);
     let title = slug(&plain(&session["title"]), 60).to_ascii_lowercase();
-    let id = if id.is_empty() { "unknown-session" } else { &id };
+    let id = if id.is_empty() {
+        "unknown-session"
+    } else {
+        &id
+    };
     let title = if title.is_empty() { "session" } else { &title };
     Ok(format!("{id}-{title}.{fmt}"))
 }
@@ -257,7 +285,10 @@ pub fn verify_export_file(path: &Path, session: &Value) -> (bool, &'static str) 
     };
     let count = message_count(session);
     let id = session_id(session);
-    if !footer.lines().any(|s| s == format!("- Exported messages: `{count}`")) {
+    if !footer
+        .lines()
+        .any(|s| s == format!("- Exported messages: `{count}`"))
+    {
         return (false, "message count mismatch");
     }
     if !footer.lines().any(|s| s == format!("- Session id: `{id}`")) {
@@ -289,7 +320,10 @@ fn directory(dir: &Path) -> io::Result<PathBuf> {
 fn publish(path: &Path, data: &[u8], force: bool) -> io::Result<()> {
     if let Ok(metadata) = path.symlink_metadata() {
         if !force || !metadata.file_type().is_file() {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, "target exists"));
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "target exists",
+            ));
         }
     }
     let serial = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -369,7 +403,10 @@ pub fn write_session_markdown(
 /// Serialize writers across processes via a create-new lock, replacing the
 /// manifest atomically so its destination can never be a followed symlink.
 pub fn append_manifest_entry(export: &WrittenExport) -> io::Result<PathBuf> {
-    let parent = export.path.parent().ok_or_else(|| io::Error::other("missing directory"))?;
+    let parent = export
+        .path
+        .parent()
+        .ok_or_else(|| io::Error::other("missing directory"))?;
     let manifest = parent.join("manifest.jsonl");
     let lock = parent.join(".manifest.lock");
     let guard = File::create_new(&lock)?;
@@ -409,7 +446,11 @@ mod tests {
             "secretA":1, "secretB":2
         });
         let clean = redact_session_data(&row, &|s| {
-            Some(if s.contains("secret") { "***".into() } else { s.into() })
+            Some(if s.contains("secret") {
+                "***".into()
+            } else {
+                s.into()
+            })
         })
         .unwrap();
         assert_eq!(clean["***"], 1);

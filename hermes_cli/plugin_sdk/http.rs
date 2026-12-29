@@ -112,7 +112,11 @@ impl PluginHttp<'_> {
             let key = key.to_ascii_lowercase();
             if !matches!(
                 key.as_str(),
-                "accept" | "accept-language" | "content-type" | "if-none-match" | "if-modified-since"
+                "accept"
+                    | "accept-language"
+                    | "content-type"
+                    | "if-none-match"
+                    | "if-modified-since"
             ) || value.contains(char::is_control)
                 || headers.insert(key, value).is_some()
             {
@@ -143,9 +147,9 @@ impl PluginHttp<'_> {
         }) && !matches!(status, 100..=199 | 204 | 304)
             && method != "HEAD"
             && (response["decoded"] != true
-                || !response["wire_bytes"]
+                || response["wire_bytes"]
                     .as_u64()
-                    .is_some_and(|n| n <= wire_limit as u64))
+                    .is_none_or(|n| n > wire_limit as u64))
         {
             return Err("unverified compressed response");
         }

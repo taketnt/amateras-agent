@@ -69,6 +69,7 @@ pub(crate) fn open(path: &Path, writable: bool, seconds: f64) -> AdminResult<Con
     } else {
         OpenFlags::SQLITE_OPEN_READ_ONLY
     };
+    let path = &crate::amateras_constants::resolve_parent(path).map_err(fail)?;
     let db = Connection::open_with_flags(
         path,
         mode | OpenFlags::SQLITE_OPEN_NOFOLLOW | OpenFlags::SQLITE_OPEN_NO_MUTEX,

@@ -43,7 +43,10 @@ pub fn strip_update_installs(
         mode: Some(0o600),
         ..Default::default()
     };
-    atomic_write(config_path, &options, |file| file.write_all(text.as_bytes())).is_ok()
+    atomic_write(config_path, &options, |file| {
+        file.write_all(text.as_bytes())
+    })
+    .is_ok()
 }
 
 /// Callbacks must resolve all configuration relative to the supplied home.
@@ -95,19 +98,31 @@ mod tests {
         let before = r#"{"update":{"installs":[]}}"#;
         fs::write(&path, before).unwrap();
         let parse = |s: &str| serde_json::from_str::<Value>(s).map_err(|e| e.to_string());
-        assert!(!strip_update_installs(&path, true, parse, |_| Err("codec".into())));
+        assert!(!strip_update_installs(&path, true, parse, |_| Err(
+            "codec".into()
+        )));
         assert_eq!(fs::read_to_string(&path).unwrap(), before);
-        assert!(strip_update_installs(&path, true, parse, |v| Ok(v.to_string())));
+        assert!(strip_update_installs(&path, true, parse, |v| Ok(
+            v.to_string()
+        )));
         assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
         assert!(migrate_profile_config_if_outdated(
-            &dir, true, |_| Ok((4, 4)), |_| Ok(true), |home, interactive, quiet| {
+            &dir,
+            true,
+            |_| Ok((4, 4)),
+            |_| Ok(true),
+            |home, interactive, quiet| {
                 assert_eq!(home, dir.as_path());
                 assert!(!interactive && quiet);
                 Ok(())
             },
         ));
         assert!(!migrate_profile_config_if_outdated(
-            &dir, true, |_| Ok((5, 4)), |_| panic!(), |_, _, _| panic!(),
+            &dir,
+            true,
+            |_| Ok((5, 4)),
+            |_| panic!(),
+            |_, _, _| panic!(),
         ));
         fs::remove_dir_all(dir).unwrap();
     }

@@ -103,7 +103,11 @@ pub fn print_tool_listing(
     let mut out = format!("{}\n", t("cli.toolsets.header", 0));
     for name in catalog.get_toolset_names() {
         if let Some(info) = catalog.get_toolset(&name) {
-            let marker = if enabled.contains(&name) { "(*)" } else { "   " };
+            let marker = if enabled.contains(&name) {
+                "(*)"
+            } else {
+                "   "
+            };
             let count = catalog.resolve_toolset(&name).len();
             out.push_str(&format!(
                 "  {marker} {name:<18} [{count:>2} tools] - {}\n",

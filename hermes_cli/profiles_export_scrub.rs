@@ -16,9 +16,9 @@ pub fn gateway_connection_store(name: &str) -> bool {
     ]
     .iter()
     .any(|base| {
-        lower.strip_prefix(*base).is_some_and(|rest| {
-            rest.is_empty() || (rest.starts_with('.') && rest.len() > 1)
-        })
+        lower
+            .strip_prefix(*base)
+            .is_some_and(|rest| rest.is_empty() || (rest.starts_with('.') && rest.len() > 1))
     })
 }
 
@@ -30,14 +30,35 @@ pub fn should_redact_export_file(path: &Path) -> bool {
     name == ".cursorrules"
         || lower.ends_with(".env.example")
         || lower.starts_with("config.yaml.")
-        || Path::new(&lower).extension().and_then(|s| s.to_str()).is_some_and(|ext| {
-            matches!(
-                ext,
-                "md" | "txt" | "yaml" | "yml" | "json" | "jsonl" | "toml" | "ini" | "cfg"
-                    | "conf" | "py" | "sh" | "bash" | "zsh" | "js" | "ts" | "tsx" | "jsx"
-                    | "css" | "html" | "xml" | "csv"
-            )
-        })
+        || Path::new(&lower)
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|ext| {
+                matches!(
+                    ext,
+                    "md" | "txt"
+                        | "yaml"
+                        | "yml"
+                        | "json"
+                        | "jsonl"
+                        | "toml"
+                        | "ini"
+                        | "cfg"
+                        | "conf"
+                        | "py"
+                        | "sh"
+                        | "bash"
+                        | "zsh"
+                        | "js"
+                        | "ts"
+                        | "tsx"
+                        | "jsx"
+                        | "css"
+                        | "html"
+                        | "xml"
+                        | "csv"
+                )
+            })
 }
 
 fn mask_node(node: &mut Value) -> bool {
@@ -90,7 +111,9 @@ pub fn scrub_export_secrets(
             let item = item?;
             let path = item.path();
             let name = item.file_name();
-            let name = name.to_str().ok_or_else(|| io::Error::other("non-UTF8 export name"))?;
+            let name = name
+                .to_str()
+                .ok_or_else(|| io::Error::other("non-UTF8 export name"))?;
             if gateway_connection_store(name) || name.eq_ignore_ascii_case(".env") {
                 return Err(io::Error::other("credential store in export staging tree"));
             }
@@ -131,11 +154,19 @@ mod tests {
 
     #[test]
     fn catches_sidecars_and_backup_names_without_matching_arbitrary_suffixes() {
-        for name in ["gateway-connections.json.lock", "gateway-connection-tokens.json.corrupt-1"] {
+        for name in [
+            "gateway-connections.json.lock",
+            "gateway-connection-tokens.json.corrupt-1",
+        ] {
             assert!(gateway_connection_store(name));
         }
         assert!(!gateway_connection_store("gateway-connections.jsonx"));
-        for name in [".cursorrules", "CONFIG.YAML.bak-user", "a.env.example", "a.JS"] {
+        for name in [
+            ".cursorrules",
+            "CONFIG.YAML.bak-user",
+            "a.env.example",
+            "a.JS",
+        ] {
             assert!(should_redact_export_file(Path::new(name)));
         }
         assert!(!should_redact_export_file(Path::new("session.db")));

@@ -22,7 +22,10 @@ fn directory(home: &Path) -> io::Result<PathBuf> {
     }
     builder.create(&dir)?;
     if dir.is_symlink() || !dir.is_dir() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid migration directory"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid migration directory",
+        ));
     }
     Ok(dir)
 }
@@ -36,12 +39,20 @@ fn read_small(path: &Path) -> Option<String> {
         return None;
     }
     let mut text = String::new();
-    File::open(path).ok()?.take(4097).read_to_string(&mut text).ok()?;
+    File::open(path)
+        .ok()?
+        .take(4097)
+        .read_to_string(&mut text)
+        .ok()?;
     (text.len() <= 4096).then(|| text.trim_start_matches('\u{feff}').to_owned())
 }
 
 pub fn holder_pid(home: &Path) -> Option<u32> {
-    read_small(&lock_path(home))?.split_whitespace().next()?.parse().ok()
+    read_small(&lock_path(home))?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
 }
 
 /// The supplied callback must take a non-blocking OS lock on the open file.
@@ -62,7 +73,10 @@ impl MigrationLock {
         }
         let path = directory(home)?.join(LOCK_NAME);
         if path.is_symlink() || (path.exists() && !path.is_file()) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid lock file"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid lock file",
+            ));
         }
         let mut options = OpenOptions::new();
         options.read(true).write(true).create(true).truncate(false);
@@ -77,14 +91,22 @@ impl MigrationLock {
             use std::os::unix::fs::MetadataExt;
             let meta = file.metadata()?;
             let entry = path.symlink_metadata()?;
-            if !entry.is_file() || meta.nlink() != 1 || meta.ino() != entry.ino() || meta.dev() != entry.dev() {
-                return Err(io::Error::new(io::ErrorKind::InvalidData, "lock identity changed"));
+            if !entry.is_file()
+                || meta.nlink() != 1
+                || meta.ino() != entry.ino()
+                || meta.dev() != entry.dev()
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "lock identity changed",
+                ));
             }
         }
         if !try_lock(&file)? {
             return Ok(false);
         }
-        let _ = file.rewind()
+        let _ = file
+            .rewind()
             .and_then(|_| file.set_len(0))
             .and_then(|_| writeln!(file, "{}", std::process::id()))
             .and_then(|_| file.flush());
@@ -100,11 +122,15 @@ impl MigrationLock {
 pub fn status_command(home: &Path, standard_root: &Path, powershell: bool) -> String {
     let (root, name) = if home == standard_root || home.as_os_str().is_empty() {
         (standard_root, Some("default"))
-    } else if let (Some(dir), Some(name)) = (home.parent(), home.file_name().and_then(|s| s.to_str())) {
+    } else if let (Some(dir), Some(name)) =
+        (home.parent(), home.file_name().and_then(|s| s.to_str()))
+    {
         if dir.ends_with("profiles")
             && name.len() <= 64
             && name.starts_with(|c: char| c.is_ascii_alphanumeric())
-            && name.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+            && name
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
         {
             (dir.parent().unwrap_or(home), Some(name))
         } else {
@@ -150,13 +176,16 @@ pub fn print_busy(home: &Path, standard_root: &Path, as_json: bool, mode: &str) 
         json!({
             "applied":false,"mode":mode,"error":"already_running","message":message,
             "holder_pid":pid,"status_command":cmd,
-        }).to_string()
+        })
+        .to_string()
     } else {
         format!("✗ {message}")
     }
 }
 
-pub fn new_ack_token(secure_random: impl FnOnce(&mut [u8; 8]) -> io::Result<()>) -> io::Result<String> {
+pub fn new_ack_token(
+    secure_random: impl FnOnce(&mut [u8; 8]) -> io::Result<()>,
+) -> io::Result<String> {
     let mut bytes = [0; 8];
     secure_random(&mut bytes)?;
     Ok(bytes.map(|b| format!("{b:02x}")).join(""))
@@ -166,7 +195,10 @@ fn ack_path(home: &Path, token: &str) -> Option<PathBuf> {
     if token.is_empty() || !token.chars().all(char::is_alphanumeric) {
         return None;
     }
-    Some(home.join("backend_migration").join(format!("detach-ack-{token}.json")))
+    Some(
+        home.join("backend_migration")
+            .join(format!("detach-ack-{token}.json")),
+    )
 }
 
 pub fn write_ack(home: &Path, token: &str, locked: bool) -> io::Result<()> {
@@ -181,7 +213,9 @@ pub fn write_ack(home: &Path, token: &str, locked: bool) -> io::Result<()> {
         create_mode: Some(0o600),
         ..Default::default()
     };
-    atomic_write(&path, &options, |f| f.write_all(data.to_string().as_bytes()))
+    atomic_write(&path, &options, |f| {
+        f.write_all(data.to_string().as_bytes())
+    })
 }
 
 pub fn prune_stale_acks(home: &Path, now: SystemTime) {
@@ -202,7 +236,9 @@ pub fn prune_stale_acks(home: &Path, now: SystemTime) {
             continue;
         };
         if meta.is_file()
-            && meta.modified().ok()
+            && meta
+                .modified()
+                .ok()
                 .and_then(|t| now.duration_since(t).ok())
                 .is_some_and(|age| age > Duration::from_secs(ACK_WAIT_SECONDS))
         {
@@ -248,7 +284,8 @@ mod tests {
         let token = new_ack_token(|b| {
             b.fill(1);
             Ok(())
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(token.len(), 16);
         write_ack(&home, &token, false).unwrap();
         let ack = wait_ack(&home, &token, Some(Duration::ZERO)).unwrap();
@@ -265,6 +302,9 @@ mod tests {
     #[test]
     fn status_pins_standard_profile() {
         let root = Path::new("standard");
-        assert_eq!(status_command(&root.join("profiles/a"), root, false), "amateras -p a gateway migrate --backends --status");
+        assert_eq!(
+            status_command(&root.join("profiles/a"), root, false),
+            "amateras -p a gateway migrate --backends --status"
+        );
     }
 }

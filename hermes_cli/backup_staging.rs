@@ -11,7 +11,11 @@ use std::{
 const PREFIX: &str = ".amateras-backup-stage-";
 const LEASE: &str = "owner.lock";
 const PAYLOADS: [&str; 5] = [
-    "archive.partial", "snapshot.db", "snapshot.db-journal", "snapshot.db-wal", "snapshot.db-shm",
+    "archive.partial",
+    "snapshot.db",
+    "snapshot.db-journal",
+    "snapshot.db-wal",
+    "snapshot.db-shm",
 ];
 static ACTIVE: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Mutex::default);
 
@@ -46,8 +50,11 @@ fn plain(path: &Path, directory: bool) -> bool {
 fn stage_name(path: &Path) -> Option<&str> {
     let name = path.file_name()?.to_str()?;
     let id = name.strip_prefix(PREFIX)?;
-    (id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()))
-        .then_some(name)
+    (id.len() == 32
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()))
+    .then_some(name)
 }
 
 fn marker(name: &str) -> String {
@@ -89,7 +96,8 @@ pub fn is_backup_staging(stage: &Path) -> bool {
 }
 
 fn remove_payload(stage: &Path) -> io::Result<()> {
-    let paths = entries(stage).ok_or_else(|| io::Error::other("unexpected backup staging contents"))?;
+    let paths =
+        entries(stage).ok_or_else(|| io::Error::other("unexpected backup staging contents"))?;
     for path in paths {
         if path.file_name().is_some_and(|name| name != LEASE) {
             fs::remove_file(path)?;
@@ -104,14 +112,21 @@ fn remove_shell(stage: &Path) -> io::Result<()> {
 }
 
 fn active(stage: &Path) -> bool {
-    ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).contains(stage)
+    ACTIVE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(stage)
 }
 
 fn reclaim_one(stage: &Path, lock: LeaseLock<'_>) -> bool {
     if active(stage) || !is_backup_staging(stage) {
         return false;
     }
-    let Ok(lease) = OpenOptions::new().read(true).write(true).open(stage.join(LEASE)) else {
+    let Ok(lease) = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(stage.join(LEASE))
+    else {
         return false;
     };
     if lock(&lease).is_err() || !is_backup_staging(stage) || remove_payload(stage).is_err() {
@@ -125,8 +140,12 @@ fn children(directory: &Path) -> Vec<PathBuf> {
     if !plain(directory, true) {
         return Vec::new();
     }
-    let mut paths: Vec<_> = fs::read_dir(directory).into_iter().flatten()
-        .filter_map(Result::ok).map(|e| e.path()).collect();
+    let mut paths: Vec<_> = fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .collect();
     paths.sort();
     paths
 }
@@ -140,15 +159,25 @@ pub fn reclaim_backup_staging(directory: &Path, lock: LeaseLock<'_>) {
 }
 
 fn legacy(name: &str) -> bool {
-    if name.strip_prefix("tmp").and_then(|s| s.strip_suffix(".db")).is_some_and(|s| !s.is_empty()) {
+    if name
+        .strip_prefix("tmp")
+        .and_then(|s| s.strip_suffix(".db"))
+        .is_some_and(|s| !s.is_empty())
+    {
         return true;
     }
-    let Some((stem, suffix)) = name.strip_prefix('.').and_then(|s| s.strip_suffix(".partial"))
-        .and_then(|s| s.rsplit_once(".zip.")) else {
+    let Some((stem, suffix)) = name
+        .strip_prefix('.')
+        .and_then(|s| s.strip_suffix(".partial"))
+        .and_then(|s| s.rsplit_once(".zip."))
+    else {
         return false;
     };
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    !stem.is_empty() && suffix.split_once('-').is_some_and(|(a, b)| digits(a) && digits(b))
+    !stem.is_empty()
+        && suffix
+            .split_once('-')
+            .is_some_and(|(a, b)| digits(a) && digits(b))
 }
 
 #[derive(Default)]
@@ -164,7 +193,11 @@ impl Residue {
     }
 
     pub fn warn_legacy_backup_file(&mut self, path: &Path) {
-        if path.file_name().and_then(|s| s.to_str()).is_some_and(legacy) {
+        if path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .is_some_and(legacy)
+        {
             self.note(path);
         }
     }
@@ -193,7 +226,9 @@ impl Residue {
                 continue;
             }
             match marked(&stage) {
-                Some(true) => { reclaim_one(&stage, lock); }
+                Some(true) => {
+                    reclaim_one(&stage, lock);
+                }
                 Some(false) if !active(&stage) => self.note(&stage),
                 Some(false) => (),
                 None => kept.push(name.clone()),
@@ -246,7 +281,10 @@ impl Drop for Stage {
         } else if self.lease.is_none() {
             let _ = fs::remove_dir(&self.path);
         }
-        ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.path);
+        ACTIVE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&self.path);
     }
 }
 
@@ -257,11 +295,18 @@ pub fn staged_backup_file<T>(
     write: impl FnOnce(&Path) -> io::Result<T>,
 ) -> io::Result<T> {
     if !matches!(name, "archive.partial" | "snapshot.db") || !plain(directory, true) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid staging destination"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid staging destination",
+        ));
     }
     reclaim_backup_staging(directory, lock);
     let random = RandomState::new();
-    let id = format!("{PREFIX}{:016x}{:016x}", random.hash_one(0u8), random.hash_one(1u8));
+    let id = format!(
+        "{PREFIX}{:016x}{:016x}",
+        random.hash_one(0u8),
+        random.hash_one(1u8)
+    );
     let path = directory.join(&id);
     let mut builder = fs::DirBuilder::new();
     let mut options = OpenOptions::new();
@@ -273,8 +318,15 @@ pub fn staged_backup_file<T>(
     }
     builder.create(&path)?;
     let mut stage = Stage { path, lease: None };
-    ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).insert(stage.path.clone());
-    let lease = options.read(true).write(true).create_new(true).open(stage.path.join(LEASE))?;
+    ACTIVE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(stage.path.clone());
+    let lease = options
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(stage.path.join(LEASE))?;
     let lease = stage.lease.insert(lease);
     lease.write_all(b" ")?;
     lease.flush()?;

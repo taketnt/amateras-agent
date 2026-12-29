@@ -53,7 +53,9 @@ pub fn has_live_connection(path: &Path) -> bool {
 pub struct Registration(Option<PathBuf>);
 
 pub fn track_connection(path: &Path) -> io::Result<Registration> {
-    let mut counts = LIVE.lock().map_err(|_| io::Error::other("tracking unavailable"))?;
+    let mut counts = LIVE
+        .lock()
+        .map_err(|_| io::Error::other("tracking unavailable"))?;
     let name = key(path);
     *counts.entry(name.clone()).or_default() += 1;
     Ok(Registration(Some(name)))
@@ -142,7 +144,9 @@ pub struct OfflineGuard {
 }
 
 pub fn offline_file_access(path: &Path) -> io::Result<OfflineGuard> {
-    let guard = LIVE.lock().map_err(|_| io::Error::other("tracking unavailable"))?;
+    let guard = LIVE
+        .lock()
+        .map_err(|_| io::Error::other("tracking unavailable"))?;
     if live(&guard, path) {
         return Err(io::Error::new(
             io::ErrorKind::WouldBlock,
@@ -153,7 +157,10 @@ pub fn offline_file_access(path: &Path) -> io::Result<OfflineGuard> {
     if let Ok(meta) = path.metadata() {
         use std::os::unix::fs::MetadataExt;
         if meta.nlink() > 1 {
-            return Err(io::Error::new(io::ErrorKind::WouldBlock, "ambiguous SQLite file alias"));
+            return Err(io::Error::new(
+                io::ErrorKind::WouldBlock,
+                "ambiguous SQLite file alias",
+            ));
         }
     }
     Ok(OfflineGuard { _guard: guard })
@@ -165,7 +172,11 @@ pub fn read_header_bytes_preopen(path: &Path, length: usize) -> Option<Vec<u8>> 
         return None;
     }
     let mut data = Vec::new();
-    fs::File::open(path).ok()?.take(length as u64).read_to_end(&mut data).ok()?;
+    fs::File::open(path)
+        .ok()?
+        .take(length as u64)
+        .read_to_end(&mut data)
+        .ok()?;
     Some(data)
 }
 
@@ -187,7 +198,10 @@ mod tests {
         drop(db);
         assert!(read_header_bytes_preopen(&path, 16).is_none());
         drop(second);
-        assert_eq!(read_header_bytes_preopen(&path, 16).unwrap(), b"SQLite format 3\0");
+        assert_eq!(
+            read_header_bytes_preopen(&path, 16).unwrap(),
+            b"SQLite format 3\0"
+        );
         fs::remove_file(path).unwrap();
         fs::remove_dir(dir).unwrap();
     }

@@ -74,7 +74,8 @@ fn three_way(live: &Value, desired: &Value, base: &Value, frozen: &Value) -> Val
                     continue;
                 }
                 let mut now = current.get(key).unwrap_or(&Value::Null);
-                if (prior.is_object() && !now.is_object()) || (prior.is_array() && !now.is_array()) {
+                if (prior.is_object() && !now.is_object()) || (prior.is_array() && !now.is_array())
+                {
                     if current.contains_key(key) || frozen.get(key).is_some() {
                         continue;
                     }
@@ -86,11 +87,13 @@ fn three_way(live: &Value, desired: &Value, base: &Value, frozen: &Value) -> Val
             Value::Object(merged)
         }
         (Value::Array(current), Value::Array(wanted), Value::Array(before)) => {
-            let mut kept: Vec<_> = current.iter()
+            let mut kept: Vec<_> = current
+                .iter()
                 .filter(|v| !before.contains(v) || wanted.contains(v))
                 .cloned()
                 .collect();
-            let additions: Vec<_> = wanted.iter()
+            let additions: Vec<_> = wanted
+                .iter()
                 .filter(|v| !before.contains(v) && !kept.contains(v))
                 .cloned()
                 .collect();
@@ -148,8 +151,10 @@ mod tests {
         let base = json!({"rules":["keep","remove"],"settings":{"a":1},"drop":1});
         let config = json!({"rules":["keep","add"],"settings":{"a":2}});
         let live = json!({"rules":["remove","other"],"drop":2});
-        assert_eq!(three_way(&live, &config, &base, &base),
-            json!({"rules":["other","add"],"drop":2}));
+        assert_eq!(
+            three_way(&live, &config, &base, &base),
+            json!({"rules":["other","add"],"drop":2})
+        );
         let changed = json!({"settings":false});
         assert_eq!(three_way(&changed, &config, &base, &base), changed);
     }
@@ -159,20 +164,34 @@ mod tests {
         let base = json!({"allow":[]});
         let config = json!({"allow":["one"]});
         let apply = |defaults| {
-            let worker = FrozenWorker { loaded: &base, snapshot: &base, bypass_defaults: defaults };
+            let worker = FrozenWorker {
+                loaded: &base,
+                snapshot: &base,
+                bypass_defaults: defaults,
+            };
             rebase_for_save(&config, &json!({}), true, None, Some(worker)).unwrap()
         };
         assert_eq!(apply(None), json!({}));
         assert_eq!(apply(Some(&base)), config);
-        let worker = FrozenWorker { loaded: &base, snapshot: &base, bypass_defaults: None };
+        let worker = FrozenWorker {
+            loaded: &base,
+            snapshot: &base,
+            bypass_defaults: None,
+        };
         let edits = EditBase::from([("allow".into(), None)]);
-        assert_eq!(rebase_for_save(&base, &json!({}), true, Some(&edits), Some(worker)).unwrap(), base);
+        assert_eq!(
+            rebase_for_save(&base, &json!({}), true, Some(&edits), Some(worker)).unwrap(),
+            base
+        );
     }
 
     #[test]
     fn top_level_and_nested_nulls_use_distinct_rules() {
         let raw = json!({"root":{"section":{"a":1},"keep":2},"other":{"x":1}});
         let patch = json!({"root":{"section":null},"other":null});
-        assert_eq!(merge_partial_save(&raw, &patch), json!({"root":raw["root"],"other":null}));
+        assert_eq!(
+            merge_partial_save(&raw, &patch),
+            json!({"root":raw["root"],"other":null})
+        );
     }
 }

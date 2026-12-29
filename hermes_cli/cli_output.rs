@@ -21,9 +21,17 @@ pub fn print_header(text: &str) {
     println!("{}", color(&format!("\n  {text}"), &[Colors::YELLOW]));
 }
 
-pub fn print_truncated(more: Option<usize>, hint: &str, count_label: impl FnOnce(Option<usize>) -> String) {
+pub fn print_truncated(
+    more: Option<usize>,
+    hint: &str,
+    count_label: impl FnOnce(Option<usize>) -> String,
+) {
     let count = count_label(more);
-    let suffix = if hint.is_empty() { String::new() } else { format!(" ({hint})") };
+    let suffix = if hint.is_empty() {
+        String::new()
+    } else {
+        format!(" ({hint})")
+    };
     print_info(&format!("… {count}{suffix}"));
 }
 
@@ -81,7 +89,10 @@ pub fn prompt(
 }
 
 fn cancelled(kind: io::ErrorKind) -> bool {
-    matches!(kind, io::ErrorKind::Interrupted | io::ErrorKind::UnexpectedEof)
+    matches!(
+        kind,
+        io::ErrorKind::Interrupted | io::ErrorKind::UnexpectedEof
+    )
 }
 
 pub fn prompt_yes_no(
@@ -112,6 +123,9 @@ mod tests {
                 Ok("  ".into())
             }
         }
-        assert_eq!(prompt(&mut Secret, "Key", Some("private"), true).unwrap(), "private");
+        assert_eq!(
+            prompt(&mut Secret, "Key", Some("private"), true).unwrap(),
+            "private"
+        );
     }
 }

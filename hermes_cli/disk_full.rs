@@ -12,11 +12,19 @@ pub fn survives_full_disk<T>(
         warn(&reserve_release_notice(root));
     }
     entry().map_err(|error| {
-        if !matches!(error.kind(), io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded) {
+        if !matches!(
+            error.kind(),
+            io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded
+        ) {
             return error;
         }
-        let dir = destination.and_then(Path::parent)
-            .filter(|p| !p.as_os_str().is_empty()).unwrap_or(root);
-        io::Error::new(error.kind(), disk_full_notice("This command could not finish.", dir))
+        let dir = destination
+            .and_then(Path::parent)
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(root);
+        io::Error::new(
+            error.kind(),
+            disk_full_notice("This command could not finish.", dir),
+        )
     })
 }

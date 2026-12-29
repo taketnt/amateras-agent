@@ -10,17 +10,33 @@ pub fn filter_to_enabled_toolsets(
     if enabled.iter().all(String::is_empty) {
         return unavailable.to_vec();
     }
-    let tools: Names = enabled.iter().filter(|n| !n.is_empty())
-        .flat_map(|name| catalog.resolve_toolset(name)).collect();
-    unavailable.iter().filter(|item| {
-        item["name"].as_str().is_some_and(|n| !n.is_empty() && enabled.contains(n))
-            || item["tools"].as_array().into_iter().flatten()
-                .filter_map(Value::as_str).any(|tool| tools.contains(tool))
-    }).cloned().collect()
+    let tools: Names = enabled
+        .iter()
+        .filter(|n| !n.is_empty())
+        .flat_map(|name| catalog.resolve_toolset(name))
+        .collect();
+    unavailable
+        .iter()
+        .filter(|item| {
+            item["name"]
+                .as_str()
+                .is_some_and(|n| !n.is_empty() && enabled.contains(n))
+                || item["tools"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .any(|tool| tools.contains(tool))
+        })
+        .cloned()
+        .collect()
 }
 
 pub fn current_terminal_backend(config: &Value) -> &str {
-    config["env_type"].as_str().filter(|name| !name.is_empty()).unwrap_or("local")
+    config["env_type"]
+        .as_str()
+        .filter(|name| !name.is_empty())
+        .unwrap_or("local")
 }
 
 pub fn tool_availability_warning_lines(
@@ -34,16 +50,24 @@ pub fn tool_availability_warning_lines(
         let name = item["name"].as_str().unwrap_or_default();
         match name {
             "terminal" => {
-                let detail = terminal_reason.filter(|s| !s.is_empty())
-                    .map(|s| format!(" ({s})")).unwrap_or_default();
+                let detail = terminal_reason
+                    .filter(|s| !s.is_empty())
+                    .map(|s| format!(" ({s})"))
+                    .unwrap_or_default();
                 lines.push(format!(
                     "⚠ Terminal backend '{terminal_backend}' is unavailable{detail}. Run `amateras doctor`."
                 ));
             }
-            "web" => lines.push("⚠ Web search is off. Configure Exa for web search and content retrieval.".into()),
+            "web" => lines.push(
+                "⚠ Web search is off. Configure Exa for web search and content retrieval.".into(),
+            ),
             _ => {
-                let keys = item["env_vars"].as_array().into_iter().flatten()
-                    .filter_map(Value::as_str).collect::<Vec<_>>();
+                let keys = item["env_vars"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>();
                 if !keys.is_empty() {
                     generic.push(format!("   • {name} ({})", keys.join(", ")));
                 }
@@ -65,8 +89,10 @@ mod tests {
 
     #[test]
     fn web_has_only_the_adopted_provider_and_does_not_display_secrets() {
-        let unavailable = [json!({"name":"web","env_vars":["IGNORED"],"value":"hidden"}),
-            json!({"name":"other","env_vars":["OTHER_KEY"]})];
+        let unavailable = [
+            json!({"name":"web","env_vars":["IGNORED"],"value":"hidden"}),
+            json!({"name":"other","env_vars":["OTHER_KEY"]}),
+        ];
         let enabled = Names::from(["web".into()]);
         let selected = filter_to_enabled_toolsets(&unavailable, &enabled, &Toolsets::default());
         let lines = tool_availability_warning_lines(&selected, None, "local");

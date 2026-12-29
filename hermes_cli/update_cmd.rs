@@ -1,4 +1,4 @@
-//! Source update preflight. Compare immutable local commits, never fetch or move refs.
+//! Source update preflight. Only an explicit --check reads public GitHub metadata.
 use super::{
     release_channels::{valid_branch,validate_name},
     subcommands::{_shared::Parsed,update},
@@ -57,13 +57,16 @@ pub fn update_plan(root:&Path, args:&Value, install:&Install<'_>, updates:&Value
         return Err(refusal.message);
     }
     let channel=source_update_channel(args)?;
-    if channel!="main" {return Err("offline preflight requires a source branch".into());}
+    if args["check"]!=true && channel!="main" {return Err("offline preflight requires a source branch".into());}
     let branch=args["branch"].as_str().unwrap_or("main");
     if !valid_branch(branch) {return Err("invalid source branch".into());}
     let checkout=inspect_checkout(root)?;
     let head=checkout["head"].as_str().ok_or("missing checkout identity")?;
     if checkout["in_progress"]==true || checkout["conflicted"]==true {
         return Err("finish the current Git operation before updating".into());
+    }
+    if args["check"]==true {
+        return super::source_check::check_checkout(root,head,branch,channel);
     }
     let comparison=compare_target(root,branch,head)?;
     let mode=resolve_pre_update_backup_mode(args["no_backup"]==true,args["backup"]==true,updates);
@@ -84,7 +87,7 @@ pub fn update_command(words:&[&str])->Result<(String,i32),String> {
     };
     let actions=["plan","check","check_state_compat"];
     if actions.iter().filter(|&&key|args[key]==true).count()!=1 {
-        return Err("select one local operation: --plan, --check or --check-state-compat".into());
+        return Err("select one operation: --plan, --check or --check-state-compat".into());
     }
     if ["gateway","list_venv_holders","yes","keep_stash","switch_branch","force","force_venv",
         "install_id","no_gateway_restart"].iter().any(|&key|args[key]==true)

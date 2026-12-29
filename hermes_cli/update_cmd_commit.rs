@@ -42,7 +42,8 @@ impl TreeMove<'_> {
     pub fn marker(&self, pid: u32) -> Result<String,String> {
         if pid==0 || !is_object_id(&self.pre.head) || !is_object_id(self.target)
             || self.stash.is_some_and(|s| !is_object_id(s))
-            || self.rollback.is_some_and(|s| !is_object_id(s))
+            || self.rollback.is_some_and(|s| !matches!(s,"branch"|"detach"))
+            || (self.rollback == Some("branch") && self.pre.branch == "HEAD")
             || self.index_lock.chars().any(char::is_control)
             || self.pre.branch.is_empty() || self.pre.branch.chars().any(char::is_whitespace)
             || self.pre.branch.chars().any(char::is_control) {
@@ -183,8 +184,11 @@ mod tests {
     fn markers_cannot_inject_fields() {
         let pre = Checkout { head:"1".repeat(40),branch:"main".into() };
         let target = "2".repeat(40);
-        let mut step = TreeMove { pre:&pre,target:&target,stash:None,rollback:Some(&pre.head),index_lock:"" };
+        let mut step = TreeMove { pre:&pre,target:&target,stash:None,rollback:Some("branch"),index_lock:"" };
         assert!(step.marker(123).unwrap().contains("ref=refs/heads/main\n"));
+        let record=super::super::_early_recovery::Marker::parse(&step.marker(123).unwrap()).unwrap();
+        assert_eq!(record.rollback.as_deref(),Some("branch"));
+        assert_eq!(record.named_ref.as_deref(),Some("refs/heads/main"));
         step.index_lock = "bad\npid=0";
         assert!(step.marker(123).is_err());
         assert!(!checkout_untouched(&pre,&pre,true,false));

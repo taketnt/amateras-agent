@@ -152,7 +152,8 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras gateway PORT");
             println!("amateras slack manifest [--write [PATH]]");
             println!("amateras resume ID");
-            println!("amateras update --plan | --check | --check-state-compat (local only)");
+            println!("amateras update --plan | --check-state-compat (local only)");
+            println!("amateras update --check [--branch NAME | --channel stable|canary] (public GitHub)");
             println!("amateras stop ID");
             println!("amateras approvals <test|suggest> [options]");
             println!("amateras project <action> [options]");

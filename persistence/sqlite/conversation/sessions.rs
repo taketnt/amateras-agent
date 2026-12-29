@@ -3,7 +3,7 @@ use crate::{todo::TodoStore, Agent};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension, TransactionBehavior};
 use std::path::Path;
 
-const APP_ID: i64 = 0x414d4154;
+pub(crate) const APP_ID: i64 = 0x414d4154;
 pub(crate) struct Store {
     db: Connection,
     id: String,

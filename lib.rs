@@ -5,12 +5,42 @@ pub mod run_agent;
 pub mod session_keys;
 pub mod session_retention;
 pub mod persistence {
+    pub mod workers {
+        pub mod compaction;
+        pub mod compression;
+        pub mod compression_reads;
+        pub mod delegations;
+        pub mod executions;
+        pub mod receipts;
+        pub mod sessions;
+        pub mod vocabulary;
+    }
+    pub mod gateway {
+        pub mod hosted_rooms;
+        pub mod routing;
+    }
     pub mod sqlite {
+        pub mod workers {
+            pub mod _compression;
+            pub mod _receipt;
+        }
+        pub mod __init__;
+        pub mod _backend;
+        pub use __init__::*;
+        pub mod _state {
+            pub mod keys;
+        }
         pub mod housekeeping {
+            pub mod _settled_results;
             pub(crate) mod maintenance;
-            pub(crate) mod state_meta;
+            pub mod profile_identity;
+            pub mod state_meta;
         }
         pub mod conversation {
+            pub mod _store {
+                pub mod retirement;
+                pub mod terminal;
+            }
             pub mod messages;
             pub mod sessions;
         }
@@ -47,6 +77,9 @@ pub mod persistence {
     pub mod authority {
         pub mod admissions;
         pub mod bindings;
+        pub mod coordination;
+        pub mod runtime;
+        pub mod subagents;
         pub mod vocabulary;
     }
 }

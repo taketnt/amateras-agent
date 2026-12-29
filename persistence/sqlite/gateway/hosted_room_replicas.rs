@@ -1,10 +1,12 @@
-use super::{_hosted_store::HostedStore,_hosted_rooms_common::*};
+use super::{_hosted_rooms_common::*, _hosted_store::HostedStore};
 use crate::persistence::gateway::hosted_rooms::*;
-use rusqlite::{Connection,params,OptionalExtension};
-use serde_json::{Value,json};
-fn clock(now:Option<f64>)->f64 { now.unwrap_or_else(crate::cron::jobs_time::now_epoch) }
+use rusqlite::{params, Connection, OptionalExtension};
+use serde_json::{json, Value};
+fn clock(now: Option<f64>) -> f64 {
+    now.unwrap_or_else(crate::cron::jobs_time::now_epoch)
+}
 use crate::session_rules::hosted_rooms as rules;
-const SCHEMA:&str=r#"CREATE TABLE IF NOT EXISTS hosted_room_replicas (
+const SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS hosted_room_replicas (
             room_id TEXT PRIMARY KEY, name TEXT NOT NULL, members_json TEXT NOT NULL,
             authority_gateway_id TEXT NOT NULL,
             authority_epoch INTEGER NOT NULL CHECK (authority_epoch >= 1),
@@ -18,24 +20,44 @@ CREATE TABLE IF NOT EXISTS hosted_room_replica_events (
             payload_json TEXT NOT NULL, created_at REAL NOT NULL,
             PRIMARY KEY (room_id, seq)
         )"#;
-fn object(v:Value)->RoomResult<Object>{v.as_object().cloned().ok_or_else(||invalid("expected object"))}
-fn control(c:&Connection,id:&str,kind:&str,e:i64,payload:Value,t:f64)->RoomResult<()>{
-    let (eid,kind,actor,p)=rules::control_event(kind,e,&payload).map_err(invalid)?;
-    let bytes=(eid.len()+kind.len()+actor.len()+p.len()) as i64;
+fn object(v: Value) -> RoomResult<Object> {
+    v.as_object()
+        .cloned()
+        .ok_or_else(|| invalid("expected object"))
+}
+fn control(c: &Connection, id: &str, kind: &str, e: i64, payload: Value, t: f64) -> RoomResult<()> {
+    let (eid, kind, actor, p) = rules::control_event(kind, e, &payload).map_err(invalid)?;
+    let bytes = (eid.len() + kind.len() + actor.len() + p.len()) as i64;
     fenced_update(c,"INSERT INTO hosted_room_events(room_id,seq,event_id,kind,actor_json,authority_epoch,payload_json,created_at) SELECT room_id,next_seq,?,?,?,?,?,? FROM hosted_rooms WHERE room_id=? AND disbanded_at IS NULL",params![eid,kind,actor,e,p,t,id],invalid("room unavailable"))?;
     c.execute("UPDATE hosted_rooms SET next_seq=next_seq+1,event_bytes=event_bytes+?,updated_at=? WHERE room_id=?",params![bytes,t,id]).map_err(sql)?;
     Ok(())
 }
-fn regression()->HostedRoomError{error(RoomErrorKind::ReplicaEpochRegressionError,"authority regression")}
+fn regression() -> HostedRoomError {
+    error(
+        RoomErrorKind::ReplicaEpochRegressionError,
+        "authority regression",
+    )
+}
 
-pub type SQLiteHostedRoomReplicaRepository=HostedStore;
+pub type SQLiteHostedRoomReplicaRepository = HostedStore;
 impl HostedRoomReplicaRepository for HostedStore {
-    fn ingest_page( &self, placement: HostedPlacement, room_id: &str, room_name: &str, members_json: &str, page: &ReplicaPage, now: Option<f64>, ) -> RoomResult<Object> {
-        let t=clock(now);
-        let g=&page.authority_gateway_id;
-        let e=page.authority_epoch;
-        rules::validate_members(&serde_json::from_str(members_json).map_err(invalid)?).map_err(invalid)?;
-        if e<1 || page.events.len()>rules::MAX_LOG_LIMIT{return Err(invalid("invalid replica page"))}
+    fn ingest_page(
+        &self,
+        placement: HostedPlacement,
+        room_id: &str,
+        room_name: &str,
+        members_json: &str,
+        page: &ReplicaPage,
+        now: Option<f64>,
+    ) -> RoomResult<Object> {
+        let t = clock(now);
+        let g = &page.authority_gateway_id;
+        let e = page.authority_epoch;
+        rules::validate_members(&serde_json::from_str(members_json).map_err(invalid)?)
+            .map_err(invalid)?;
+        if e < 1 || page.events.len() > rules::MAX_LOG_LIMIT {
+            return Err(invalid("invalid replica page"));
+        }
         self.with(placement,true,|c|{
             c.execute_batch(SCHEMA).map_err(sql)?;
             let prev=c.query_row("SELECT authority_gateway_id,authority_epoch,last_seq,latest_seq,event_bytes FROM hosted_room_replicas WHERE room_id=?",[room_id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?,r.get::<_,i64>(3)?,r.get::<_,i64>(4)?))).optional().map_err(sql)?;
@@ -65,7 +87,14 @@ impl HostedRoomReplicaRepository for HostedStore {
         })
     }
 
-    fn promote_replica( &self, placement: HostedPlacement, room_id: &str, local_gateway_id: &str, reason: &str, now: Option<f64>, ) -> RoomResult<Object> {
+    fn promote_replica(
+        &self,
+        placement: HostedPlacement,
+        room_id: &str,
+        local_gateway_id: &str,
+        reason: &str,
+        now: Option<f64>,
+    ) -> RoomResult<Object> {
         self.with(placement,true,|c|{
             let t=clock(now);
             c.execute_batch(SCHEMA).map_err(sql)?;
@@ -81,7 +110,15 @@ impl HostedRoomReplicaRepository for HostedStore {
         })
     }
 
-    fn demote_room( &self, placement: HostedPlacement, room_id: &str, observed_gateway_id: &str, observed_epoch: i64, local_gateway_id: &str, now: Option<f64>, ) -> RoomResult<Object> {
+    fn demote_room(
+        &self,
+        placement: HostedPlacement,
+        room_id: &str,
+        observed_gateway_id: &str,
+        observed_epoch: i64,
+        local_gateway_id: &str,
+        now: Option<f64>,
+    ) -> RoomResult<Object> {
         self.with(placement,true,|c|{
             let (g,e):(String,i64)=c.query_row("SELECT authority_gateway_id,authority_epoch FROM hosted_rooms WHERE room_id=? AND disbanded_at IS NULL",[room_id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(sql)?;
             let same=g==observed_gateway_id && e==observed_epoch;

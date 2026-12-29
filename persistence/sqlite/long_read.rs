@@ -12,7 +12,7 @@ pub fn side_reader<T>(
     application_id: i64,
     read: impl FnOnce(&Connection) -> Result<T>,
 ) -> Result<Option<T>> {
-    if !super::_registry::wal_active_on(path,writer_identity,Some(application_id))
+    if !super::_registry::wal_active_on(path, writer_identity, Some(application_id))
         || stat_db_file_identity(path) != writer_identity
         || crate::persistence::core::io_guard::check_storage_io("open long read").is_err()
     {
@@ -25,7 +25,7 @@ pub fn side_reader<T>(
         let app: i64 = db.query_row("PRAGMA application_id", [], |r| r.get(0))?;
         if !mode.eq_ignore_ascii_case("wal")
             || app != application_id
- || !super::_registry::wal_active_on(path,writer_identity,Some(application_id))
+            || !super::_registry::wal_active_on(path, writer_identity, Some(application_id))
             || stat_db_file_identity(path) != writer_identity
         {
             return Ok(None);

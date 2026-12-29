@@ -1,8 +1,8 @@
-use rusqlite::Connection;
 use super::_hosted_rooms_common::*;
 use crate::persistence::gateway::hosted_rooms::RoomResult;
+use rusqlite::Connection;
 
-const SCHEMA:&str=r#"
+const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS hosted_rooms (
             room_id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
@@ -105,19 +105,28 @@ CREATE INDEX IF NOT EXISTS hosted_rooms_updated ON hosted_rooms(updated_at DESC,
 "#;
 
 /// Run inside the same write transaction that opens the room store.
-pub fn initialize(c:&Connection)->RoomResult<()> {
+pub fn initialize(c: &Connection) -> RoomResult<()> {
     c.execute_batch(SCHEMA).map_err(sql)?;
-    for (table,col,decl) in [
-        ("hosted_rooms","revision","INTEGER NOT NULL DEFAULT 1"),
-        ("hosted_rooms","disbanded_at","REAL"),
-        ("hosted_rooms","event_bytes","INTEGER NOT NULL DEFAULT 0"),
-        ("hosted_room_links","connection_id","TEXT NOT NULL DEFAULT ''"),
-        ("hosted_room_owed_revokes","held","INTEGER NOT NULL DEFAULT 0"),
-        ("hosted_room_peer_reservations","revoked_at","REAL"),
+    for (table, col, decl) in [
+        ("hosted_rooms", "revision", "INTEGER NOT NULL DEFAULT 1"),
+        ("hosted_rooms", "disbanded_at", "REAL"),
+        ("hosted_rooms", "event_bytes", "INTEGER NOT NULL DEFAULT 0"),
+        (
+            "hosted_room_links",
+            "connection_id",
+            "TEXT NOT NULL DEFAULT ''",
+        ),
+        (
+            "hosted_room_owed_revokes",
+            "held",
+            "INTEGER NOT NULL DEFAULT 0",
+        ),
+        ("hosted_room_peer_reservations", "revoked_at", "REAL"),
     ] {
-        if !table_columns(c,table)?.contains(col) {
-            c.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {col} {decl}")).map_err(sql)?;
-            if col=="event_bytes" {
+        if !table_columns(c, table)?.contains(col) {
+            c.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {col} {decl}"))
+                .map_err(sql)?;
+            if col == "event_bytes" {
                 c.execute_batch("UPDATE hosted_rooms SET event_bytes=(SELECT COALESCE(sum(length(CAST(event_id||kind||actor_json||payload_json AS BLOB))),0) FROM hosted_room_events e WHERE e.room_id=hosted_rooms.room_id)").map_err(sql)?;
             }
         }

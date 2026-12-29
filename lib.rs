@@ -20,24 +20,24 @@ pub mod persistence {
         pub mod routing;
     }
     pub mod sqlite {
-pub mod _holder;
-pub mod _registry;
-pub mod _schema;
+        pub mod _holder;
+        pub mod _registry;
+        pub mod _schema;
         pub mod gateway {
-pub mod _hosted_rooms_common;
-pub mod _hosted_rooms_legacy_import;
-pub mod _hosted_rooms_schema;
-pub mod _hosted_store;
-pub mod _hosted_work;
-pub mod hosted_room_attachments;
-pub mod hosted_room_driver;
-pub mod hosted_room_peers;
-pub mod hosted_room_policy;
-pub mod hosted_room_replicas;
-pub mod hosted_rooms;
             pub mod _delivery_ledger;
+            pub mod _hosted_rooms_common;
+            pub mod _hosted_rooms_legacy_import;
+            pub mod _hosted_rooms_schema;
+            pub mod _hosted_store;
+            pub mod _hosted_work;
             pub mod _local_lineage;
             pub mod _routes;
+            pub mod hosted_room_attachments;
+            pub mod hosted_room_driver;
+            pub mod hosted_room_peers;
+            pub mod hosted_room_policy;
+            pub mod hosted_room_replicas;
+            pub mod hosted_rooms;
             pub mod routing;
         }
         pub mod admin {
@@ -107,7 +107,7 @@ pub mod hosted_rooms;
             pub mod write;
         }
         pub mod housekeeping {
-pub mod _portability;
+            pub mod _portability;
             pub mod _retirement;
             pub mod _settled_results;
             pub(crate) mod maintenance;

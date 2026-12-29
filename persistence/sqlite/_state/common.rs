@@ -153,7 +153,7 @@ pub fn is_advisory_lock_contention(e: &io::Error) -> bool {
 pub fn json_or(raw: &str, fallback: Value) -> Value {
     serde_json::from_str(raw).unwrap_or(fallback)
 }
-pub(super) fn canonical(path: &Path) -> PathBuf {
+pub(in crate::persistence::sqlite) fn canonical(path: &Path) -> PathBuf {
     let expanded = path
         .strip_prefix("~")
         .ok()

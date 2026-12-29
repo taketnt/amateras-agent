@@ -4,6 +4,57 @@ pub mod amateras_constants;
 pub mod run_agent;
 pub mod session_keys;
 pub mod session_retention;
+pub mod speech {
+pub mod audio_container;
+pub mod command_provider;
+pub mod elevenlabs_error;
+pub mod voice_mode_transcript;
+pub mod synthesis {
+pub mod delivery;
+pub mod lifecycle;
+pub mod local;
+pub mod neutts_synth;
+pub mod openai_compatible;
+pub mod openai_realtime;
+pub mod plugins;
+pub mod providers;
+pub mod speaker;
+pub mod streaming;
+pub mod text_normalize;
+}
+pub mod transcription {
+pub mod audio;
+pub mod chunking;
+pub mod cloud;
+pub mod command;
+pub mod lease;
+pub mod local;
+pub mod preview;
+pub mod settings;
+pub mod streaming;
+pub mod transcriber;
+pub mod whisper_cpp;
+}
+pub mod voice {
+pub mod client_config;
+pub mod elevenlabs_live;
+pub mod gemini_live;
+pub mod grok_live;
+pub mod grok_live_client;
+pub mod live;
+pub mod live_auth;
+pub mod live_delegation;
+pub mod live_engines;
+pub mod live_policy;
+pub mod mode;
+pub mod wake_gate;
+}
+pub mod wake_word {
+pub mod engines;
+pub mod listener;
+pub mod phrases;
+}
+}
 pub mod persistence {
     pub mod workers {
         pub mod compaction;
@@ -215,6 +266,10 @@ pub mod persistence {
 }
 pub mod agent {
     pub mod context_references;
+pub mod provider_base;
+pub mod provider_registry;
+pub mod tts_provider;
+pub mod tts_registry;
     pub mod persisted_turn_receipt;
     pub mod reply_quote;
     pub mod session_worktrees;

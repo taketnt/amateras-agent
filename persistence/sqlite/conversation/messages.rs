@@ -33,8 +33,7 @@ pub(super) fn read_resume(
             |r| r.get(0),
         )
         .map_err(|e| e.to_string())?;
-    let live:usize=db.query_row("SELECT count(*) FROM messages WHERE session_id=?1 AND coalesce(json_extract(body,'$.active'),1)=1",[id],|r|r.get(0)).map_err(|e|e.to_string())?;
-    super::_store::core::check_resume_limit(live, limit)?;
+    super::_store::core::check_resume_limit(actual, limit)?;
     if actual != count {
         return Err("incomplete transcript".into());
     }
@@ -47,6 +46,7 @@ pub(super) fn read_resume(
         })
         .map_err(|e| e.to_string())?;
     let mut result = vec![];
+    let mut inactive = 0;
     for (expected, row) in rows.enumerate() {
         let (seq, text) = row.map_err(|e| e.to_string())?;
         let value: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
@@ -56,9 +56,11 @@ pub(super) fn read_resume(
         }
         if super::_store::uid_projection::active(&value) {
             result.push(value);
+        } else {
+            inactive += 1;
         }
     }
-    if result.len() != live {
+    if result.len() + inactive != count {
         return Err("incomplete transcript".into());
     }
     Ok(result)

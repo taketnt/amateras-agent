@@ -608,25 +608,40 @@ pub mod providers {
 }
 #[path = "hermes_state_loop_guard.rs"]
 pub mod amateras_state_loop_guard;
-pub mod storage_limits;
 pub mod storage_errors;
+pub mod storage_limits;
 pub mod storage_space;
 pub mod plugins {
-    pub mod context_engine { pub mod __init__; }
-    pub mod cron_providers { pub mod __init__; }
-    pub mod delegation { pub mod default { pub mod __init__; } }
+    pub mod context_engine {
+        pub mod __init__;
+    }
+    pub mod cron_providers {
+        pub mod __init__;
+    }
+    pub mod delegation {
+        pub mod default {
+            pub mod __init__;
+        }
+    }
     #[path = "disk-cleanup"]
     pub mod disk_cleanup {
         pub mod __init__;
+        #[allow(clippy::module_inception)] // Preserve disk-cleanup/disk_cleanup.py as one source unit.
         pub mod disk_cleanup;
     }
-    pub mod kanban { pub mod dashboard { pub mod plugin_api; } }
+    pub mod kanban {
+        pub mod dashboard {
+            pub mod plugin_api;
+        }
+    }
     pub mod memory {
         pub mod __init__;
         pub mod config_schema;
         pub mod query_rewrite;
     }
-    pub mod secret_store { pub mod __init__; }
+    pub mod secret_store {
+        pub mod __init__;
+    }
     pub mod __init__;
     pub mod plugin_loader;
     pub mod plugin_storage;

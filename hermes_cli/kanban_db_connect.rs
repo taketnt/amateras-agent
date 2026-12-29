@@ -22,10 +22,9 @@ pub fn delegated_scope<T>(child: bool, body: impl FnOnce() -> T) -> T {
     let _reset = Reset(CHILD.replace(CHILD.get() || child));
     body()
 }
+pub fn delegated_child() -> bool {CHILD.get() || std::env::var_os("AMATERAS_DELEGATED_CHILD_CONTEXT").is_some_and(|v| !v.is_empty())}
 pub fn check_write(db: &Connection) -> Result<()> {
-    if CHILD.get()
-        || std::env::var_os("AMATERAS_DELEGATED_CHILD_CONTEXT").is_some_and(|v| !v.is_empty())
-        || db.is_readonly(rusqlite::DatabaseName::Main)?
+    if delegated_child() || db.is_readonly(rusqlite::DatabaseName::Main)?
     {
         return Err(Error::InvalidParameterName(
             "Kanban mutation refused in delegated or read-only context".into(),

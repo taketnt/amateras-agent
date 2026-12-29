@@ -100,7 +100,7 @@ pub fn serialized_messages_bytes(rows: &[Value]) -> usize {
         serde_json::to_vec(rows).map_or(0, |b| b.len())
     }
 }
-pub const INTERRUPTED_PLACEHOLDER: &str = "[interrupt: no assistant output for this turn]";
+pub use super::agent_runtime_helpers_placeholders::INTERRUPTED_PLACEHOLDER;
 pub fn close_interrupted_tool_sequence(
     rows: &mut Vec<Value>,
     final_response: Option<&str>,
@@ -111,7 +111,7 @@ pub fn close_interrupted_tool_sequence(
     }
     let text = final_response.unwrap_or_default().trim();
     let mut row = if text.is_empty() || text == INTERRUPTED_PLACEHOLDER {
-        json!({"role":"assistant","content":"","display_kind":"hidden","api_content":INTERRUPTED_PLACEHOLDER})
+        super::agent_runtime_helpers_placeholders::hidden_interrupt_placeholder_row()
     } else {
         json!({"role":"assistant","content":text})
     };

@@ -84,6 +84,39 @@ pub mod persistence {
     }
 }
 pub mod agent {
+pub mod activity_tracking;
+pub mod agent_runtime_helpers;
+pub mod agent_runtime_helpers_dead_connections;
+pub mod agent_runtime_helpers_placeholders;
+pub mod api_request_hooks;
+pub mod aux_accounting;
+pub mod auxiliary_call_outcome;
+pub mod auxiliary_error_policy;
+pub mod auxiliary_rate_limit_backoff;
+pub mod cache_bounds;
+pub mod frozen_value;
+pub mod inline_tool_executors;
+pub mod primary_runtime_snapshot;
+pub mod prompt_cache_boundary;
+pub mod prompt_refresh;
+pub mod request_compat;
+pub mod request_tool_rows;
+pub mod tool_executor;
+pub mod tool_snapshot;
+pub mod turn_api_call;
+pub mod turn_api_error;
+pub mod turn_api_request;
+pub mod turn_context;
+pub mod turn_explainers;
+pub mod turn_facade;
+pub mod turn_facade_lease;
+pub mod turn_failure_copy;
+pub mod turn_iteration_prep;
+pub mod turn_preload;
+pub mod turn_request_assembly;
+pub mod turn_scripted_prelude;
+pub mod turn_usage;
+pub mod usage_pricing;
     pub mod anthropic_adapter;
     pub mod anthropic_credentials;
     pub mod anthropic_endpoints;

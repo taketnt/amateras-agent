@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
 pub trait Provider {
     fn answer_only(&mut self, history: &[Value]) -> Result<Value, String> {
@@ -18,9 +18,10 @@ impl Provider for Stdio {
     }
 }
 fn exchange(history: &[Value], tools: &[Value]) -> Result<Value, String> {
-    let history =
-        crate::agent::tool_history_as_text::tool_history_for_request(history, tools, None);
-    let request = json!({"messages":history,"tools":tools});
+    let request=crate::agent::turn_api_request::build_api_request(history,tools,&Value::Null)?;
+    crate::agent::turn_api_call::perform_api_call(&request,send)
+}
+fn send(request:&Value)->Result<Value,String>{
     let mut out = io::stdout().lock();
     writeln!(out, "{request}")
         .and_then(|_| out.flush())
@@ -35,6 +36,5 @@ fn exchange(history: &[Value], tools: &[Value]) -> Result<Value, String> {
     if n == 0 || n > 1048576 {
         return Err("missing or oversized response".into());
     }
-    let msg: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
-    crate::agent::turn_response_check::assistant_choice(msg)
+    serde_json::from_str(&line).map_err(|e| e.to_string())
 }

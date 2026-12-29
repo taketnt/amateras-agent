@@ -1455,6 +1455,22 @@ pub mod hermes_cli {
     pub mod web_server_file_response;
     pub mod web_server_remote_media;
     pub mod web_server_session_token;
+    pub mod callbacks;
+    pub mod chat_catalog;
+    pub mod chat_launch;
+    pub mod clipboard_cmd;
+    pub mod focus_view;
+    pub mod model_data_policy_guard;
+    pub mod model_retirement;
+    pub mod model_setup;
+    pub mod old_updater_deps;
+    pub mod provider_catalog;
+    pub mod stale_modules;
+    pub mod status_bar_git;
+    pub mod terminal_breadcrumbs;
+    pub mod update_launch_files;
+    pub mod update_stage;
+    pub mod working_diff;
     pub mod plugins_settings {
         pub mod cli;
         pub mod fields;

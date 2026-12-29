@@ -215,6 +215,7 @@ pub mod persistence {
 }
 pub mod agent {
     pub mod context_references;
+pub mod session_worktrees;
     pub mod reply_quote;
     pub mod checkpoints {
         pub mod candidates;
@@ -369,6 +370,21 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod session_backfills {
+pub mod legacy_rows;
+}
+pub mod session_ancillary;
+pub mod session_client;
+pub mod session_commands;
+pub mod session_config;
+pub mod session_execution;
+pub mod session_group_peers;
+pub mod session_presence;
+pub mod session_provider_auth;
+pub mod session_refine;
+pub mod session_setting_commands;
+pub mod session_skin;
+pub mod session_worktrees;
     pub mod agent_cache_pressure;
     pub mod approval_actor;
     pub mod bot_loop_guard;

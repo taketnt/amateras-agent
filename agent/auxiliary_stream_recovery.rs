@@ -9,18 +9,35 @@ pub struct StreamRecovery {
 }
 
 impl StreamRecovery {
-    pub fn observe_chunk(&mut self) { self.started = true; }
+    pub fn observe_chunk(&mut self) {
+        self.started = true;
+    }
 
-    pub fn prepare_same_provider_retry(&mut self, provider: &str, retry_provider: &str,
-        explicit_key: bool, recoverable: bool, original: &Value, mut rebuilt: Value) -> Option<Value> {
+    pub fn prepare_same_provider_retry(
+        &mut self,
+        provider: &str,
+        retry_provider: &str,
+        explicit_key: bool,
+        recoverable: bool,
+        original: &Value,
+        mut rebuilt: Value,
+    ) -> Option<Value> {
         let provider = provider.trim().to_ascii_lowercase();
-        if self.started || self.offered || explicit_key || !recoverable || provider.is_empty()
-            || provider.starts_with("nous") || !provider.eq_ignore_ascii_case(retry_provider.trim()) {
+        if self.started
+            || self.offered
+            || explicit_key
+            || !recoverable
+            || provider.is_empty()
+            || provider.starts_with("nous")
+            || !provider.eq_ignore_ascii_case(retry_provider.trim())
+        {
             return None;
         }
         let body = rebuilt.as_object_mut()?;
-        for key in ["stream","stream_options"] {
-            if let Some(v) = original.get(key) { body.insert(key.to_owned(),v.clone()); }
+        for key in ["stream", "stream_options"] {
+            if let Some(v) = original.get(key) {
+                body.insert(key.to_owned(), v.clone());
+            }
         }
         self.offered = true;
         Some(rebuilt)

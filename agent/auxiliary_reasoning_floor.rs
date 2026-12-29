@@ -1,48 +1,85 @@
 //! A mandatory reasoning floor is advisory. Only explicit approval can change a request.
 use super::auxiliary_openai_url::parse_endpoint;
-use serde_json::{json,Value};
+use serde_json::{json, Value};
 use std::collections::HashSet;
 
-pub const REASONING_FLOOR_EFFORT:&str="low";
-#[derive(Clone,Copy,PartialEq,Eq,Debug)]
-pub enum ReasoningApproval { Denied, Approved }
-
-fn off(v:&Value)->bool {
-    v==false || v==0 || v.as_str().is_some_and(|s|matches!(s.trim().to_ascii_lowercase().as_str(),"none"|"off"|"disabled"|"false"|"0"))
+pub const REASONING_FLOOR_EFFORT: &str = "low";
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ReasoningApproval {
+    Denied,
+    Approved,
 }
 
-fn floor()->Value {json!({"enabled":true,"effort":REASONING_FLOOR_EFFORT})}
-
-pub fn floor_reasoning_config(config:&Value,approval:ReasoningApproval)->Value {
-    if approval==ReasoningApproval::Approved && config["enabled"]==false {floor()}else{config.clone()}
+fn off(v: &Value) -> bool {
+    v == false
+        || v == 0
+        || v.as_str().is_some_and(|s| {
+            matches!(
+                s.trim().to_ascii_lowercase().as_str(),
+                "none" | "off" | "disabled" | "false" | "0"
+            )
+        })
 }
 
-pub fn with_reasoning_floor(kwargs:&Value,approval:ReasoningApproval)->Option<Value> {
-    if approval!=ReasoningApproval::Approved || !kwargs.is_object(){return None;}
-    let mut retry=kwargs.clone();
-    if off(&kwargs["reasoning_effort"]) {retry["reasoning_effort"]=Value::from(REASONING_FLOOR_EFFORT);}
-    if kwargs["_reasoning_config"]["enabled"]==false {retry["_reasoning_config"]=floor();}
-    let nested=&kwargs["extra_body"]["reasoning"];
-    if nested["enabled"]==false || off(&nested["effort"]) {retry["extra_body"]["reasoning"]=floor();}
-    (&retry!=kwargs).then_some(retry)
+fn floor() -> Value {
+    json!({"enabled":true,"effort":REASONING_FLOOR_EFFORT})
+}
+
+pub fn floor_reasoning_config(config: &Value, approval: ReasoningApproval) -> Value {
+    if approval == ReasoningApproval::Approved && config["enabled"] == false {
+        floor()
+    } else {
+        config.clone()
+    }
+}
+
+pub fn with_reasoning_floor(kwargs: &Value, approval: ReasoningApproval) -> Option<Value> {
+    if approval != ReasoningApproval::Approved || !kwargs.is_object() {
+        return None;
+    }
+    let mut retry = kwargs.clone();
+    if off(&kwargs["reasoning_effort"]) {
+        retry["reasoning_effort"] = Value::from(REASONING_FLOOR_EFFORT);
+    }
+    if kwargs["_reasoning_config"]["enabled"] == false {
+        retry["_reasoning_config"] = floor();
+    }
+    let nested = &kwargs["extra_body"]["reasoning"];
+    if nested["enabled"] == false || off(&nested["effort"]) {
+        retry["extra_body"]["reasoning"] = floor();
+    }
+    (&retry != kwargs).then_some(retry)
 }
 
 #[derive(Default)]
 pub struct ReasoningFloors {
-    routes:HashSet<(String,String)>,
+    routes: HashSet<(String, String)>,
 }
 
-fn key(provider:&str,url:&str,model:&str)->Option<(String,String)> {
-    let id=if url.is_empty(){provider.trim().to_ascii_lowercase()}else{parse_endpoint(url)?.netloc};
-    (!id.is_empty()).then(||(id,model.to_owned()))
+fn key(provider: &str, url: &str, model: &str) -> Option<(String, String)> {
+    let id = if url.is_empty() {
+        provider.trim().to_ascii_lowercase()
+    } else {
+        parse_endpoint(url)?.netloc
+    };
+    (!id.is_empty()).then(|| (id, model.to_owned()))
 }
 
 impl ReasoningFloors {
-    pub fn remember_reasoning_floor(&mut self,provider:&str,url:&str,model:&str) {
-        if let Some(id)=key(provider,url,model){self.routes.insert(id);}
+    pub fn remember_reasoning_floor(&mut self, provider: &str, url: &str, model: &str) {
+        if let Some(id) = key(provider, url, model) {
+            self.routes.insert(id);
+        }
     }
 
-    pub fn known_reasoning_floor(&self,provider:&str,url:&str,model:&str,local_caps:&Value)->bool {
-        key(provider,url,model).is_some_and(|id|self.routes.contains(&id)) || local_caps["mandatory"]==true
+    pub fn known_reasoning_floor(
+        &self,
+        provider: &str,
+        url: &str,
+        model: &str,
+        local_caps: &Value,
+    ) -> bool {
+        key(provider, url, model).is_some_and(|id| self.routes.contains(&id))
+            || local_caps["mandatory"] == true
     }
 }

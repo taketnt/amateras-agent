@@ -369,6 +369,36 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod session_discovery;
+pub mod session_hosted_attachments;
+pub mod session_hosted_controls;
+pub mod session_hosted_member_homes;
+pub mod session_hosted_members;
+pub mod session_hosted_rpc;
+pub mod session_hosted_service;
+pub mod session_hosted_transport;
+pub mod session_operator;
+pub mod session_picker_fields;
+pub mod session_private_reply;
+pub mod session_producer_lifecycle;
+pub mod session_prompt_history;
+pub mod session_prompt_hooks;
+pub mod session_prompt_ledger;
+pub mod session_prompt_pin;
+pub mod session_prompt_restore;
+pub mod session_prompt_suggestion;
+pub mod session_queue_batch;
+pub mod session_queue_hold;
+pub mod session_readiness;
+pub mod session_results;
+pub mod session_retry_admission;
+pub mod session_settlement_recovery;
+pub mod session_stored_reads;
+pub mod session_transcript;
+pub mod session_transcript_rows;
+pub mod session_transcript_subagent;
+pub mod session_unattended_unknown;
+pub mod session_usage;
     pub mod agent_cache_pressure;
     pub mod approval_actor;
     pub mod bot_loop_guard;

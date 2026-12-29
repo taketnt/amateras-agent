@@ -1,0 +1,71 @@
+//! Result capture and fenced admission settlement. Redaction is supplied by the host.
+use crate::{persistence::{authority::admissions::*,core::errors::AuthorityRefusal},
+    session_rules::results::compact_result};
+use serde_json::{json,Value};
+
+pub fn record_unexecuted_failure(capture:&mut Object,reply:&str,error:Option<&str>,reason:Option<&str>){
+    if capture.contains_key("result"){return;}
+    let message=error.filter(|s|!s.is_empty()).or_else(||(!reply.is_empty()).then_some(reply))
+        .unwrap_or("The admitted turn failed.");
+    let mut result=json!({"final_response":"","messages":[],"failed":true,"completed":false,"error":message});
+    if let Some(r)=reason.filter(|r|!r.is_empty()){result["failure_reason"]=json!(r);}
+    capture.insert("result".into(),result);
+}
+pub fn record_terminal_failure(capture:&mut Object,result:Value){
+    capture.insert("terminal_result".into(),result);
+}
+fn inline_media(s:&str)->bool {
+    let Some((mime,data))=s.strip_prefix("data:").and_then(|v|v.split_once(";base64,")) else{return false;};
+    mime.split_once('/').is_some_and(|(a,b)|[a,b].iter().all(|v|!v.is_empty() &&
+        v.bytes().all(|b|b.is_ascii_alphanumeric() || b"_.+-".contains(&b))))
+        && data.bytes().all(|b|b.is_ascii_alphanumeric() || b.is_ascii_whitespace() || b"+/=".contains(&b))
+}
+fn redact(v:&mut Value,filter:&impl Fn(&str)->String){
+    match v {
+        Value::String(s) if !inline_media(s)=>*s=filter(s),
+        Value::Array(a)=>a.iter_mut().for_each(|v|redact(v,filter)),
+        Value::Object(m)=>m.values_mut().for_each(|v|redact(v,filter)),
+        _=>(),
+    }
+}
+fn truth(v:&Value)->bool{
+    match v {Value::Null=>false, Value::Bool(b)=>*b,Value::Number(n)=>n.as_f64()!=Some(0.),
+        Value::String(s)=>!s.is_empty(),Value::Array(a)=>!a.is_empty(),Value::Object(m)=>!m.is_empty()}
+}
+pub fn prepare_result(row:&AdmissionRecord,response:&str,mut outcome:Settlement,result:Option<Value>,
+    filter:&impl Fn(&str)->String)->ResultRow<(Settlement,Object)>{
+    let mut full=result.unwrap_or_else(||json!({"result":{"final_response":response,"messages":[]},"usage":{}}));
+    let value=full.get_mut("result").filter(|v|v.is_object()).ok_or_else(||AuthorityRefusal::new("invalid_params"))?;
+    if truth(&value["interrupted"]){outcome=Settlement::Interrupted;}
+    else if truth(&value["failed"]) || truth(&value["error"]){outcome=Settlement::Failed;}
+    match &outcome {
+        Settlement::Failed=>{value["failed"]=json!(true);value["completed"]=json!(false);}
+        Settlement::Interrupted=>{value["interrupted"]=json!(true);value["completed"]=json!(false);}
+        Settlement::Completed if value["silenced"]==true=>{
+            value["final_response"]=json!("");value["pre_transform_response"]=Value::Null;
+        }
+        _=>(),
+    }
+    let mut compact=compact_result(&full,row.payload.get("text").unwrap_or(&Value::Null));
+    redact(&mut compact,filter);
+    Ok((outcome,compact.as_object().cloned().ok_or_else(||AuthorityRefusal::new("invalid_params"))?))
+}
+
+pub fn finish_result(store:&impl AdmissionRepository,epoch:i64,row:&AdmissionRecord,response:&str,
+    outcome:Settlement,result:Option<Value>,filter:&impl Fn(&str)->String,transfers:Option<SteerTransfers>,
+    boundary:Option<TurnBoundary>)->ResultRow<(AdmissionRecord,String)>{
+    let generation=row.generation.ok_or_else(||AuthorityRefusal::new("invalid_params"))?;
+    if let Some(saved)=store.settled_result(&row.admission_id,Some(epoch),Some(generation))? {
+        if let Some(result)=saved.result {
+            let answer=result.get("result").and_then(|v|v["final_response"].as_str()).unwrap_or_default();
+            return Ok((saved.record,answer.into()));
+        }
+    }
+    let (outcome,result)=prepare_result(row,response,outcome,result,filter)?;
+    let silenced=result.get("result").is_some_and(|v|v["silenced"]==true);
+    let record=store.settle(epoch,&row.admission_id,generation,Settle{outcome,result:Some(result),transfers,boundary})?;
+    Ok((record,if silenced {String::new()} else {response.into()}))
+}
+pub fn admission_result(store:&impl AdmissionRepository,id:&str)->ResultRow<Option<Object>> {
+    Ok(store.settled_result(id,None,None)?.and_then(|saved|saved.result))
+}

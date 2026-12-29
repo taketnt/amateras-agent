@@ -405,7 +405,7 @@ pub(super) fn schedule_timestamp(input: &str, name: Option<&str>) -> Option<Stri
     offset_iso(wall, offset)
 }
 
-pub(super) fn schedule_wall(epoch: f64, name: Option<&str>) -> Option<f64> {
+pub(crate) fn schedule_wall(epoch: f64, name: Option<&str>) -> Option<f64> {
     let z = schedule_zone(name)?;
     let i = z.changes.partition_point(|&(at, _)| (at as f64) <= epoch);
     let offset = if i == 0 {

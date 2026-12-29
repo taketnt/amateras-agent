@@ -202,6 +202,83 @@ impl SQLiteStore<'_> {
         }
         f(slot.as_mut().expect("opened connection"))
     }
+    pub fn health(&self) -> super::services::SQLiteStorageHealth {
+        super::services::SQLiteStorageHealth(self.store_path().to_owned())
+    }
+    pub fn plan_rewind(
+        &self,
+        sid: &str,
+        ordinal: isize,
+    ) -> Result<super::conversation::_store::rewind::RewindPlan, Error> {
+        self.with_db(|db| {
+            super::conversation::_store::rewind::plan_user_turn_rewind(db, sid, ordinal, false)
+                .map_err(translate)
+        })
+    }
+    pub fn apply_rewind(
+        &self,
+        plan: super::conversation::_store::rewind::RewindPlan,
+    ) -> Result<super::conversation::_store::rewind::RewindOutcome, Error> {
+        if self.read_only {
+            return Err(Error::PermanentStoreError("read-only session".into()));
+        }
+        self.with_db(|db| {
+            super::conversation::_store::rewind::rewind_user_turn(db, plan).map_err(translate)
+        })
+    }
+    pub fn search_messages(
+        &self,
+        query: &str,
+        options: &crate::persistence::conversation::search::SearchMessagesOptions,
+    ) -> Result<Vec<crate::persistence::conversation::search::SearchHit>, Error> {
+        self.with_db(|db| {
+            super::conversation::_store::search::search_messages(db, query, options)
+                .map_err(translate)
+        })
+    }
+    pub fn transcript_page(
+        &self,
+        sid: &str,
+        read: &crate::persistence::conversation::messages::TranscriptRead,
+    ) -> Result<super::conversation::_store::transcript_paging::TranscriptPage, Error> {
+        self.with_db(|db| {
+            super::conversation::_store::transcript_paging::get_messages_page(db, sid, read)
+                .map_err(translate)
+        })
+    }
+    pub fn gateway_sessions(
+        &self,
+        platform: Option<&str>,
+        active: bool,
+    ) -> Result<Vec<serde_json::Value>, Error> {
+        self.with_db(|db| {
+            super::conversation::_store::gateway::list_gateway_sessions(db, platform, active)
+                .map_err(translate)
+        })
+    }
+    pub fn workers<T>(
+        &self,
+        operation: impl FnOnce(
+            &mut super::workers::executions::SQLiteWorkerExecutionRepository<'_>,
+        ) -> super::workers::_receipt::WorkerResult<T>,
+    ) -> Result<T, Error> {
+        use super::workers::_receipt::WorkerError;
+        if self.read_only {
+            return Err(Error::PermanentStoreError("read-only worker store".into()));
+        }
+        self.with_db(|db| {
+            operation(&mut super::workers::executions::SQLiteWorkerExecutionRepository::new(db))
+                .map_err(|err| match err {
+                    WorkerError::Refusal(reason) => Error::AuthorityRefusal(reason),
+                    WorkerError::Database(err) => translate(err),
+                    WorkerError::Json(err) => Error::CorruptStoreError(err.to_string()),
+                    WorkerError::CooldownRestoreRefused(reason) => {
+                        Error::PermanentStoreError(reason)
+                    }
+                    WorkerError::Unavailable(reason) => Error::StoreUnavailable(reason.to_owned()),
+                })
+        })
+    }
     pub fn ready(&self) -> Result<(), Error> {
         self.with_db(|_| Ok(()))
     }

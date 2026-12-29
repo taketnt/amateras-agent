@@ -1,0 +1,186 @@
+//! Normalize provider token counters. No pricing lookup or credential access.
+use crate::persistence::conversation::usage::TokenCounts;
+use serde_json::Value;
+
+#[derive(Default, Clone, Debug, PartialEq)]
+pub struct CanonicalUsage {
+    pub tokens: TokenCounts,
+    pub cache_reported: bool,
+    pub cache_write_reported: bool,
+    pub prompt_reported: bool,
+    pub cache_write_by_ttl: Vec<(&'static str, i64)>,
+}
+
+impl CanonicalUsage {
+    pub fn prompt_tokens(&self) -> i64 {
+        self.tokens
+            .input_tokens
+            .saturating_add(self.tokens.cache_read_tokens)
+            .saturating_add(self.tokens.cache_write_tokens)
+    }
+    pub fn total_tokens(&self) -> i64 {
+        self.prompt_tokens()
+            .saturating_add(self.tokens.output_tokens)
+    }
+    pub fn has_token_usage(&self) -> bool {
+        self.total_tokens() > 0 || self.tokens.reasoning_tokens > 0
+    }
+    pub fn add(&mut self, other: &Self) {
+        let a = &mut self.tokens;
+        let b = &other.tokens;
+        a.input_tokens = a.input_tokens.saturating_add(b.input_tokens);
+        a.output_tokens = a.output_tokens.saturating_add(b.output_tokens);
+        a.cache_read_tokens = a.cache_read_tokens.saturating_add(b.cache_read_tokens);
+        a.cache_write_tokens = a.cache_write_tokens.saturating_add(b.cache_write_tokens);
+        a.reasoning_tokens = a.reasoning_tokens.saturating_add(b.reasoning_tokens);
+        self.cache_reported |= other.cache_reported;
+        self.cache_write_reported |= other.cache_write_reported;
+        self.prompt_reported |= other.prompt_reported;
+        for &(tier, count) in &other.cache_write_by_ttl {
+            if let Some((_, n)) = self
+                .cache_write_by_ttl
+                .iter_mut()
+                .find(|(key, _)| *key == tier)
+            {
+                *n = n.saturating_add(count);
+            } else {
+                self.cache_write_by_ttl.push((tier, count));
+            }
+        }
+    }
+}
+
+pub fn has_chat_usage_counts(u: &Value) -> bool {
+    let mut any = false;
+    for field in [
+        "prompt_tokens",
+        "input_tokens",
+        "completion_tokens",
+        "output_tokens",
+    ] {
+        if u[field].is_null() {
+            continue;
+        }
+        if u[field].as_i64().is_none_or(|v| v < 0) {
+            return false;
+        }
+        any = true;
+    }
+    any
+}
+
+fn count(u: &Value, paths: &[&str]) -> Option<i64> {
+    let mut zero = None;
+    for path in paths {
+        if let Some(n) = u.pointer(path).and_then(Value::as_i64).filter(|n| *n >= 0) {
+            if n > 0 {
+                return Some(n);
+            }
+            zero = Some(0);
+        }
+    }
+    zero
+}
+
+pub fn normalize_usage(u: &Value, provider: &str, mode: &str) -> CanonicalUsage {
+    let anthropic = provider.trim().eq_ignore_ascii_case("anthropic")
+        || mode.trim().eq_ignore_ascii_case("anthropic_messages");
+    let codex = mode.trim().eq_ignore_ascii_case("codex_responses");
+    let (prompt, out, read, write) = if anthropic {
+        (
+            count(u, &["/input_tokens"]),
+            count(u, &["/output_tokens"]),
+            count(u, &["/cache_read_input_tokens"]),
+            count(u, &["/cache_creation_input_tokens"]),
+        )
+    } else if codex {
+        (
+            count(u, &["/input_tokens"]),
+            count(u, &["/output_tokens"]),
+            count(u, &["/input_tokens_details/cached_tokens"]),
+            count(
+                u,
+                &[
+                    "/input_tokens_details/cache_write_tokens",
+                    "/input_tokens_details/cache_creation_tokens",
+                ],
+            ),
+        )
+    } else {
+        (
+            count(u, &["/prompt_tokens", "/input_tokens"]),
+            count(u, &["/completion_tokens", "/output_tokens"]),
+            count(
+                u,
+                &[
+                    "/prompt_tokens_details/cached_tokens",
+                    "/cache_read_input_tokens",
+                    "/prompt_cache_hit_tokens",
+                    "/cached_tokens",
+                ],
+            ),
+            count(
+                u,
+                &[
+                    "/prompt_tokens_details/cache_write_tokens",
+                    "/prompt_tokens_details/cache_creation_input_tokens",
+                    "/cache_creation_input_tokens",
+                    "/cache_write_tokens",
+                ],
+            ),
+        )
+    };
+    let output_tokens = out.unwrap_or(0);
+    let reasoning_tokens = count(
+        u,
+        &[
+            "/output_tokens_details/reasoning_tokens",
+            "/completion_tokens_details/reasoning_tokens",
+            "/output_tokens_details/thinking_tokens",
+        ],
+    )
+    .unwrap_or(0);
+    let cache_read_tokens = read.unwrap_or(0);
+    let cache_write_tokens = write.unwrap_or(0);
+    let cached = cache_read_tokens.saturating_add(cache_write_tokens);
+    let total = prompt.unwrap_or(0);
+    let separate = anthropic
+        || !codex
+            && cached > 0
+            && cached != reasoning_tokens
+            && u["total_tokens"].as_i64()
+                == Some(total.saturating_add(cached).saturating_add(output_tokens));
+    let input_tokens = if separate {
+        total
+    } else {
+        total.saturating_sub(cached).max(0)
+    };
+    let cache_write_by_ttl = [
+        ("5m", "/cache_creation/ephemeral_5m_input_tokens"),
+        ("1h", "/cache_creation/ephemeral_1h_input_tokens"),
+        (
+            "30m",
+            "/input_tokens_details/cache_write_tokens_details/ttl_30m_tokens",
+        ),
+        (
+            "12h",
+            "/input_tokens_details/cache_write_tokens_details/ttl_12h_tokens",
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(key, path)| count(u, &[path]).filter(|n| *n > 0).map(|n| (key, n)))
+    .collect();
+    CanonicalUsage {
+        tokens: TokenCounts {
+            input_tokens,
+            output_tokens,
+            cache_read_tokens,
+            cache_write_tokens,
+            reasoning_tokens,
+        },
+        cache_reported: read.is_some(),
+        cache_write_reported: write.is_some(),
+        prompt_reported: prompt.is_some(),
+        cache_write_by_ttl,
+    }
+}

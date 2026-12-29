@@ -1,0 +1,149 @@
+//! One admission decision per model request. No provider is selected here.
+use super::compaction::{
+    conversation_compression_deadline::monotonic_seconds,
+    guard::Trigger,
+    session::{CompactionReport, CompactionSession, EngineAdapter},
+};
+use crate::{persistence::sqlite::conversation::sessions::Store, Agent};
+use serde_json::Value;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub struct Compression<'a> {
+    pub session: &'a mut CompactionSession,
+    pub engine: &'a mut dyn EngineAdapter,
+}
+
+impl Compression<'_> {
+    pub fn compress_context(
+        &mut self,
+        agent: &mut Agent,
+        focus: Option<&str>,
+    ) -> Result<Option<CompactionReport>, String> {
+        self.apply(agent, None, Trigger::Manual, None, focus)
+    }
+    pub(crate) fn apply(
+        &mut self,
+        agent: &mut Agent,
+        mut store: Option<&mut Store>,
+        trigger: Trigger,
+        overflow: Option<&str>,
+        focus: Option<&str>,
+    ) -> Result<Option<CompactionReport>, String> {
+        let now = monotonic_seconds();
+        let wall = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_secs_f64();
+        let history = agent.history();
+        let tokens = self.engine.count_tokens(history);
+        if trigger != Trigger::Manual
+            && (!self.session.policy.enabled
+                || (overflow.is_none() && tokens < self.session.policy.threshold))
+        {
+            return Ok(None);
+        }
+        let mut next = self.session.clone();
+        if let Some(db) = store.as_deref_mut() {
+            db.refresh_guard(&mut next.guard_snapshot, now, wall)?;
+        }
+        let estimate = i64::try_from(tokens).unwrap_or(i64::MAX);
+        let decision = match overflow {
+            Some(err) => next.on_overflow(err, estimate, now, wall).1,
+            None if trigger == Trigger::Manual => next.manual_check(history.len()),
+            None => next.before_request_for(estimate, now, wall, trigger),
+        };
+        if decision.new_recovery_deadline.is_some() || decision.new_ineffective_count.is_some() {
+            if let Some(db) = store.as_deref() {
+                db.persist_guard_decision(&next.guard_snapshot)?;
+            }
+        }
+        if !decision.allow {
+            *self.session = next;
+            return Ok(None);
+        }
+        let mut run = || {
+            let mut report = next.run(history, trigger, self.engine, now, wall, focus);
+            // A failed model request can be resumed from the stored input. Never
+            // replace its original user row with a merged or synthetic request.
+            if report.changed()
+                && (report.messages.is_empty()
+                    || history.last().is_some_and(|m| m["role"] == "user")
+                        && report.messages.last() != history.last())
+            {
+                next.compaction_count = self.session.compaction_count;
+                next.last_prompt_tokens = tokens;
+                next.guard_snapshot = self.session.guard_snapshot;
+                report.messages = history.to_vec();
+                report.after_rows = history.len();
+                report.after_tokens = report.before_tokens;
+                report.outcome = super::compaction::session::CompactionOutcome::Aborted;
+                report.error = Some("compaction would replace the active request".into());
+            }
+            report
+        };
+        let report = if let Some(db) = store {
+            let Some(report) = db.compact(history, run)? else {
+                return Ok(None);
+            };
+            report
+        } else {
+            run()
+        };
+        if report.changed() {
+            agent.history = report.messages.clone();
+        }
+        *self.session = next;
+        Ok(Some(report))
+    }
+}
+
+pub(crate) fn model_request(
+    agent: &mut Agent,
+    provider: &mut impl crate::Provider,
+    mut store: Option<&mut Store>,
+    runtime: &mut Compression<'_>,
+    budget: usize,
+) -> Result<(Value, usize), String> {
+    use super::compaction::policy::stated_window;
+    use crate::session_rules::tool_result_order::replay;
+    let mut calls = 0;
+    let mut overflow = None;
+    loop {
+        let trigger = if overflow.is_some() {
+            Trigger::Overflow
+        } else if agent.history().last().is_some_and(|m| m["role"] == "tool") {
+            Trigger::PostTool
+        } else {
+            Trigger::PreApi
+        };
+        let result = runtime.apply(
+            agent,
+            store.as_deref_mut(),
+            trigger,
+            overflow.as_deref(),
+            None,
+        )?;
+        if let Some(previous) = overflow.take() {
+            if !result.as_ref().is_some_and(CompactionReport::changed) {
+                return Err(previous);
+            }
+        }
+        if runtime.session.policy.abort_on_failure {
+            if let Some(err) = result.and_then(|r| r.error) {
+                return Err(err);
+            }
+        }
+        calls += 1;
+        match provider.complete(&replay(agent.history())) {
+            Ok(reply) => return Ok((reply, calls)),
+            Err(error)
+                if calls < budget
+                    && calls <= runtime.session.policy.max_attempts
+                    && stated_window(&error).is_some() =>
+            {
+                overflow = Some(error)
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}

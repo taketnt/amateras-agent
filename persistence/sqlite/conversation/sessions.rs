@@ -9,6 +9,7 @@ pub(crate) struct Store {
     id: String,
     revision: i64,
     saved: usize,
+    physical: usize,
     pub phase: String,
 }
 
@@ -30,6 +31,7 @@ impl Store {
         let tx = db
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(err)?;
+        ensure_not_rotated(&tx, id)?;
         if create {
             // Only starting a conversation may recover an automatic archive.
             // Failed history validation rolls this change back.
@@ -64,7 +66,8 @@ impl Store {
                 db,
                 id: id.into(),
                 revision,
-                saved,
+                saved: history.len(),
+                physical: saved,
                 phase,
             },
             Agent {
@@ -75,6 +78,45 @@ impl Store {
         ))
     }
 
+    /// Commit the dispatch claim after approval but before entering the handler.
+    /// This is evidence of intent, never evidence that a side effect completed.
+    pub(crate) fn record_dispatch(
+        &mut self,
+        seq: usize,
+        slot: usize,
+        call: &serde_json::Value,
+    ) -> Result<(), String> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(err)?;
+        let body:String=tx.query_row("SELECT m.body FROM messages m JOIN sessions s ON s.id=m.session_id
+        WHERE s.id=?1 AND s.archived=0 AND s.phase='calling' AND s.revision=?2 AND m.seq=?3 AND s.row_count=?4",
+        params![self.id,self.revision,seq,seq+1+slot],|r|r.get(0)).map_err(err)?;
+        let msg: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
+        if msg["role"] != "assistant" || msg["tool_calls"].get(slot) != Some(call) {
+            return Err("tool request no longer matches transcript".into());
+        }
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS tool_dispatch_attempts(
+          session_id TEXT NOT NULL,seq INTEGER NOT NULL,slot INTEGER NOT NULL,call_id TEXT NOT NULL,
+          PRIMARY KEY(session_id,seq,slot),UNIQUE(session_id,seq,call_id),
+          FOREIGN KEY(session_id,seq) REFERENCES messages(session_id,seq) ON DELETE CASCADE);",
+        )
+        .map_err(err)?;
+        tx.execute(
+            "INSERT INTO tool_dispatch_attempts(session_id,seq,slot,call_id) VALUES(?1,?2,?3,?4)",
+            params![
+                self.id,
+                seq,
+                slot,
+                crate::session_rules::turns::coalesce_tool_call_id(call)
+            ],
+        )
+        .map_err(err)?;
+        tx.commit().map_err(err)
+    }
+
     /// Compare-and-swap protects against concurrent resume and stale writers.
     pub fn flush(&mut self, agent: &Agent, phase: &str) -> Result<(), String> {
         crate::persistence::core::io_guard::check_storage_io("flush session")?;
@@ -83,13 +125,15 @@ impl Store {
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(err)?;
+        ensure_not_rotated(&tx, &self.id)?;
         let changed=tx.execute("UPDATE sessions SET revision=revision+1,updated_at=CAST(strftime('%s','now') AS INTEGER),phase=?1,row_count=?2,todos=?3 WHERE id=?4 AND revision=?5",
-            params![phase,agent.history.len(),agent.todos.snapshot().to_string(),self.id,self.revision]).map_err(err)?;
+            params![phase,self.physical+rows.len(),agent.todos.snapshot().to_string(),self.id,self.revision]).map_err(err)?;
         if changed != 1 {
             return Err("session changed concurrently".into());
         }
-        append_batch(&tx, &self.id, self.saved, rows)?;
+        append_batch(&tx, &self.id, self.physical, rows)?;
         tx.commit().map_err(err)?;
+        self.physical += rows.len();
         self.saved = agent.history.len();
         self.revision += 1;
         self.phase = phase.into();
@@ -183,6 +227,16 @@ pub(crate) fn connect(path: &Path, create: bool) -> Result<Connection, String> {
         &reader,
     ))
     .map_err(|_| compat::REFUSAL_REASON.to_owned())?;
+    super::_store::turn_clock::ensure_turn_clock_schema(&tx).map_err(err)?;
+    super::super::authority::admissions::ensure_admission_schema(&tx).map_err(err)?;
+    super::super::authority::bindings::ensure_binding_schema(&tx).map_err(err)?;
+    super::super::authority::runtime::ensure_runtime_schema(&tx).map_err(err)?;
+    super::super::gateway::routing::ensure_routing_schema(&tx).map_err(err)?;
+    super::super::gateway::_delivery_ledger::ensure_obligations_table(&tx).map_err(err)?;
+    super::lineage::ensure_lineage_schema(&tx).map_err(err)?;
+    super::_store::usage::ensure_usage_schema(&tx).map_err(err)?;
+    super::_store::search::ensure_search_schema(&tx).map_err(err)?;
+    super::_store::reply_hold_rows::backfill_reply_holds(&tx, 256).map_err(err)?;
     tx.commit().map_err(err)?;
     Ok(db)
 }
@@ -200,4 +254,136 @@ pub fn set_pinned(path: &Path, id: &str, pinned: bool) -> Result<(), String> {
         return Err("session not found or archived".into());
     }
     Ok(())
+}
+
+use super::_store::compression::{commit_in_place, CompressionStore};
+use crate::agent::compaction::{
+    guard::GuardSnapshot,
+    session::{CompactionOutcome, CompactionReport},
+};
+
+fn ensure_not_rotated(tx: &rusqlite::Transaction<'_>, id: &str) -> Result<(), String> {
+    let has_boundary: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('sessions') WHERE name='end_reason')",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(err)?;
+    if has_boundary
+        && tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sessions WHERE id=?1 AND end_reason='compression')",
+                [id],
+                |r| r.get::<_, bool>(0),
+            )
+            .map_err(err)?
+    {
+        return Err("session was rotated by compression; reopen its continuation".into());
+    }
+    Ok(())
+}
+
+impl Store {
+    pub(crate) fn refresh_guard(
+        &mut self,
+        guard: &mut GuardSnapshot,
+        mono: f64,
+        wall: f64,
+    ) -> Result<(), String> {
+        let store = CompressionStore::new(&mut self.db).map_err(err)?;
+        let row = store
+            .get_compression_failure_cooldown_row(&self.id)
+            .map_err(err)?
+            .ok_or("session no longer exists")?;
+        let hygiene = crate::agent::compaction::summary::is_hygiene_preagent_only_cooldown(
+            row.error.as_deref(),
+        );
+        guard.summary_failure_cooldown_until = if hygiene {
+            0.
+        } else {
+            row.until
+                .filter(|t| *t > wall)
+                .map_or(0., |t| mono + (t - wall))
+        };
+        guard.ineffective_count = store
+            .get_compression_ineffective_count(&self.id)
+            .map_err(err)?;
+        guard.anti_thrash_recovery_deadline = store
+            .get_compression_recovery_deadline(&self.id)
+            .map_err(err)?;
+        Ok(())
+    }
+
+    pub(crate) fn persist_guard_decision(&self, guard: &GuardSnapshot) -> Result<(), String> {
+        self.db.execute("UPDATE sessions SET compression_recovery_deadline=NULLIF(?1,0),compression_ineffective_count=?2 WHERE id=?3 AND revision=?4 AND NOT EXISTS(SELECT 1 FROM compression_locks WHERE session_id=?3)",params![guard.anti_thrash_recovery_deadline,guard.ineffective_count,self.id,self.revision]).map_err(err)?;
+        Ok(())
+    }
+    pub(crate) fn compact(
+        &mut self,
+        before: &[serde_json::Value],
+        run: impl FnOnce() -> CompactionReport,
+    ) -> Result<Option<CompactionReport>, String> {
+        let holder: String = self
+            .db
+            .query_row(
+                "SELECT 'pid='||?1||':nonce='||hex(randomblob(16))",
+                [std::process::id()],
+                |row| row.get(0),
+            )
+            .map_err(err)?;
+        let acquired=self.db.execute("INSERT INTO compression_locks(session_id,holder,acquired_at,expires_at)
+      SELECT id,?1,CAST(strftime('%s','now') AS INTEGER),CAST(strftime('%s','now') AS INTEGER)+600 FROM sessions WHERE id=?2 AND revision=?3 AND archived=0 AND end_reason IS NULL
+      ON CONFLICT(session_id) DO UPDATE SET holder=excluded.holder,acquired_at=excluded.acquired_at,expires_at=excluded.expires_at
+      WHERE compression_locks.expires_at<excluded.acquired_at",params![holder,self.id,self.revision]).map_err(err)?;
+        if acquired == 0 {
+            return Ok(None);
+        }
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+        let result = (|| {
+            let report = outcome.map_err(|_| "compression was interrupted")?;
+            if report.changed() {
+                let revision = commit_in_place(
+                    &mut self.db,
+                    &self.id,
+                    self.revision,
+                    &holder,
+                    before,
+                    &report.messages,
+                )?;
+                self.saved = report.messages.len();
+                self.revision = revision;
+            }
+            // A late worker cannot clear a successor's backoff. The transcript
+            // has already committed, so never discard it for a diagnostic failure.
+            let failed = matches!(
+                report.outcome,
+                CompactionOutcome::Aborted | CompactionOutcome::Fallback
+            );
+            let changed = report.changed();
+            let ineffective = matches!(
+                report.outcome,
+                CompactionOutcome::Nothing | CompactionOutcome::Grew
+            );
+            let saved=self.db.execute("UPDATE sessions SET
+         compression_ineffective_count=CASE WHEN ?1 THEN 0 WHEN ?2 THEN compression_ineffective_count+1 ELSE compression_ineffective_count END,
+         compression_recovery_deadline=CASE WHEN ?1 THEN NULL ELSE compression_recovery_deadline END,
+         compression_failure_cooldown_until=CASE WHEN ?3 THEN MAX(COALESCE(compression_failure_cooldown_until,0),CAST(strftime('%s','now') AS INTEGER)+600) WHEN ?1 THEN NULL ELSE compression_failure_cooldown_until END,
+         compression_failure_error=CASE WHEN ?3 THEN 'compression failed' WHEN ?1 THEN NULL ELSE compression_failure_error END
+         WHERE id=?4 AND revision=?5 AND EXISTS(SELECT 1 FROM compression_locks WHERE session_id=?4 AND holder=?6)",
+         params![changed,ineffective,failed,self.id,self.revision,holder]);
+            if !changed {
+                saved.map_err(err)?;
+            }
+            Ok(Some(report))
+        })();
+        let released = self.db.execute(
+            "DELETE FROM compression_locks WHERE session_id=?1 AND holder=?2",
+            params![self.id, holder],
+        );
+        if released.is_err() {
+            eprintln!("compression lock cleanup deferred to lease expiry");
+        }
+        result
+    }
 }

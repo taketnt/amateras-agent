@@ -1,0 +1,408 @@
+//! Per-profile tool registry. Only a current, session-specific selection can dispatch.
+use super::arg_validation::{call_with_arg_checks, ToolEntry as ArgumentEntry};
+use crate::{
+    approval::context::{ApprovalContext, ScopedGate},
+    session_rules::tool_call_entries::canonical_name,
+};
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+pub type Names = BTreeSet<String>;
+type Handler = Arc<dyn Fn(&Value) -> String + Send + Sync>;
+pub type Probe = Arc<dyn Fn() -> bool + Send + Sync>;
+pub type SchemaOverride = Arc<dyn Fn() -> Value + Send + Sync>;
+pub type DeadlineFloor = Arc<dyn Fn(&Value) -> Duration + Send + Sync>;
+pub const CHECK_FN_TTL: Duration = Duration::from_secs(30);
+pub const CHECK_FN_TIMEOUT: Duration = Duration::from_secs(10);
+const MAX_ERROR_CHARS: usize = 2048;
+
+#[derive(Clone, PartialEq, Eq)]
+pub enum Owner {
+    Builtin,
+    Plugin(String),
+    Mcp { server: String, tool: String },
+}
+#[derive(Clone)]
+pub struct ToolEntry {
+    pub name: String,
+    pub toolset: String,
+    pub schema: Value,
+    pub owner: Owner,
+    pub requires_env: Names,
+    pub default_platforms: Names,
+    pub emoji: String,
+    pub search_hint: String,
+    pub max_result_size_chars: Option<usize>,
+    pub execution_timeout: Option<Duration>,
+    pub check_fn: Option<Probe>,
+    pub cache_probe: bool,
+    pub dynamic_schema_overrides: Option<SchemaOverride>,
+    pub deadline_floor: Option<DeadlineFloor>,
+    handler: Handler,
+}
+impl ToolEntry {
+    pub fn new(
+        name: &str,
+        toolset: &str,
+        schema: Value,
+        owner: Owner,
+        handler: impl Fn(&Value) -> String + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            toolset: toolset.into(),
+            schema,
+            owner,
+            requires_env: Names::new(),
+            default_platforms: Names::new(),
+            emoji: "⚡".into(),
+            search_hint: String::new(),
+            max_result_size_chars: None,
+            execution_timeout: None,
+            check_fn: None,
+            cache_probe: true,
+            dynamic_schema_overrides: None,
+            deadline_floor: None,
+            handler: Arc::new(handler),
+        }
+    }
+    pub fn definition(&self) -> Value {
+        let mut schema = self.schema.clone();
+        if let Some(f) = &self.dynamic_schema_overrides {
+            if let (Some(fields), Value::Object(changes)) = (schema.as_object_mut(), f()) {
+                fields.extend(changes);
+            }
+        }
+        schema["name"] = json!(self.name);
+        json!({"type":"function","function":schema})
+    }
+    pub fn is_builtin(&self) -> bool {
+        self.owner == Owner::Builtin
+    }
+}
+fn valid(s: &str) -> bool {
+    !s.is_empty() && s.trim() == s && !s.chars().any(char::is_control)
+}
+type Entries = BTreeMap<String, ToolEntry>;
+#[derive(Default)]
+pub struct ToolRegistry {
+    global: Entries,
+    scoped: BTreeMap<String, Entries>,
+    aliases: BTreeMap<String, String>,
+    override_policy: Names,
+    generation: u64,
+    stamp: Arc<()>,
+    checks: BTreeMap<(String, String), (Instant, bool)>,
+}
+#[derive(Clone)]
+pub struct Selection {
+    pub(crate) session: String,
+    pub(crate) platform: String,
+    pub(crate) stamp: Arc<()>,
+    pub(crate) definitions: BTreeMap<String, Value>,
+    pub(crate) deadline: Instant,
+}
+impl Selection {
+    pub fn names(&self) -> Names {
+        self.definitions.keys().cloned().collect()
+    }
+    pub fn current(&self, r: &ToolRegistry, ctx: &ApprovalContext) -> bool {
+        self.session == ctx.session_key
+            && self.platform == ctx.platform
+            && Arc::ptr_eq(&self.stamp, &r.stamp)
+    }
+}
+fn error(message: &str) -> String {
+    json!({"error":message.chars().take(MAX_ERROR_CHARS).collect::<String>()}).to_string()
+}
+fn bound_error(raw: String) -> String {
+    if raw.len() <= MAX_ERROR_CHARS || !raw.contains("\"error\"") {
+        return raw;
+    }
+    let Ok(mut obj) = serde_json::from_str::<Value>(&raw) else {
+        return raw;
+    };
+    if let Some(s) = obj["error"]
+        .as_str()
+        .filter(|s| s.chars().count() > MAX_ERROR_CHARS)
+    {
+        obj["error"] = json!(s.chars().take(MAX_ERROR_CHARS - 1).collect::<String>() + "…");
+        return obj.to_string();
+    }
+    raw
+}
+impl ToolRegistry {
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+    pub fn invalidate_check_fn_cache(&mut self) {
+        self.checks.clear();
+        self.stamp = Arc::new(());
+        self.generation = self.generation.saturating_add(1);
+    }
+    pub fn set_plugin_override_policy(&mut self, owner: &str, allowed: bool) {
+        if allowed {
+            self.override_policy.insert(owner.into());
+        } else {
+            self.override_policy.remove(owner);
+        }
+        self.invalidate_check_fn_cache();
+    }
+    pub fn get_entry(&self, name: &str, session: &str) -> Option<&ToolEntry> {
+        self.scoped
+            .get(session)
+            .and_then(|s| s.get(name))
+            .or_else(|| self.global.get(name))
+    }
+    pub fn get_all_entries(&self, session: &str) -> BTreeMap<String, &ToolEntry> {
+        self.global
+            .iter()
+            .chain(self.scoped.get(session).into_iter().flatten())
+            .map(|(k, v)| (k.clone(), v))
+            .collect()
+    }
+    pub fn get_all_tool_names(&self, session: &str) -> Names {
+        self.get_all_entries(session).into_keys().collect()
+    }
+    pub fn get_toolset_for_tool(&self, name: &str, session: &str) -> Option<&str> {
+        self.get_entry(name, session).map(|e| e.toolset.as_str())
+    }
+    pub fn register(
+        &mut self,
+        session: Option<&str>,
+        entry: ToolEntry,
+        replace: bool,
+    ) -> Result<(), &'static str> {
+        if !valid(&entry.name)
+            || !valid(&entry.toolset)
+            || session.is_some_and(|s| !valid(s))
+            || canonical_name(&entry.name) != entry.name.as_str()
+        {
+            return Err("invalid or noncanonical registration");
+        }
+        if !entry.schema.is_object()
+            || entry
+                .schema
+                .get("parameters")
+                .is_some_and(|v| !v.is_null() && !v.is_object())
+        {
+            return Err("invalid tool schema");
+        }
+        match &entry.owner {
+            Owner::Mcp { server, tool } => {
+                if !valid(server)
+                    || !valid(tool)
+                    || super::mcp::schema::mcp_prefixed_tool_name(server, tool) != entry.name
+                {
+                    return Err("invalid MCP identity");
+                }
+            }
+            Owner::Plugin(owner) if !valid(owner) => return Err("missing plugin identity"),
+            _ if entry.name.starts_with("mcp__") => return Err("reserved MCP namespace"),
+            _ => (),
+        }
+        let allowed = match &entry.owner {
+            Owner::Builtin => true,
+            Owner::Plugin(o) => self.override_policy.contains(o),
+            Owner::Mcp { .. } => false,
+        };
+        let local = self.get_entry(&entry.name, session.unwrap_or(""));
+        if let Some(old) = local {
+            if !replace || (old.owner != entry.owner && !allowed) {
+                return Err("tool owner collision");
+            }
+        }
+        if session.is_none()
+            && self.scoped.values().any(|scope| {
+                scope
+                    .get(&entry.name)
+                    .is_some_and(|e| e.owner != entry.owner)
+            })
+        {
+            return Err("conflicting session registration");
+        }
+        let map = match session {
+            Some(s) => self.scoped.entry(s.into()).or_default(),
+            None => &mut self.global,
+        };
+        map.insert(entry.name.clone(), entry);
+        self.invalidate_check_fn_cache();
+        Ok(())
+    }
+    pub fn deregister(&mut self, session: Option<&str>, name: &str) -> Option<ToolEntry> {
+        let entry = match session {
+            Some(s) => self.scoped.get_mut(s)?.remove(name)?,
+            None => self.global.remove(name)?,
+        };
+        if !self
+            .global
+            .values()
+            .chain(self.scoped.values().flat_map(|m| m.values()))
+            .any(|e| e.toolset == entry.toolset)
+        {
+            self.aliases
+                .retain(|_, v| v.as_str() != entry.toolset.as_str());
+        }
+        self.invalidate_check_fn_cache();
+        Some(entry)
+    }
+    pub fn clear_session(&mut self, session: &str) {
+        if self.scoped.remove(session).is_some() {
+            self.invalidate_check_fn_cache();
+        }
+    }
+    pub fn move_to_scope(&mut self, names: &Names, session: &str) -> Result<(), &'static str> {
+        if !valid(session)
+            || names.iter().any(|n| {
+                !self.global.contains_key(n)
+                    || self.scoped.get(session).is_some_and(|s| s.contains_key(n))
+            })
+        {
+            return Err("invalid scope move");
+        }
+        let slot = self.scoped.entry(session.into()).or_default();
+        for name in names {
+            if let Some(e) = self.global.remove(name) {
+                slot.insert(name.clone(), e);
+            }
+        }
+        self.invalidate_check_fn_cache();
+        Ok(())
+    }
+    pub fn register_toolset_alias(
+        &mut self,
+        alias: &str,
+        target: &str,
+    ) -> Result<(), &'static str> {
+        if !valid(alias)
+            || !valid(target)
+            || alias == target
+            || matches!(alias, "*" | "all")
+            || self.aliases.get(alias).is_some_and(|v| v != target)
+        {
+            return Err("invalid toolset alias");
+        }
+        self.aliases.insert(alias.into(), target.into());
+        self.invalidate_check_fn_cache();
+        Ok(())
+    }
+    pub fn aliases(&self) -> &BTreeMap<String, String> {
+        &self.aliases
+    }
+    pub fn definition_for(&self, name: &str, session: &str) -> Option<Value> {
+        self.get_entry(name, session).map(ToolEntry::definition)
+    }
+    pub fn get_deadline_floor(&self, name: &str, session: &str, args: &Value) -> Option<Duration> {
+        self.get_entry(name, session)?
+            .deadline_floor
+            .as_ref()
+            .map(|f| f(args))
+            .filter(|v| !v.is_zero())
+    }
+    /// Availability probes are host-supplied, side-effect-free checks. The host bounds probe execution.
+    pub fn available(&mut self, name: &str, session: &str) -> bool {
+        let Some(entry) = self.get_entry(name, session) else {
+            return false;
+        };
+        let Some(probe) = entry.check_fn.clone() else {
+            return true;
+        };
+        let cache = entry.cache_probe;
+        let key = (session.to_owned(), name.to_owned());
+        let now = Instant::now();
+        if let Some((_, value)) = self.checks.get(&key).filter(|(end, _)| *end > now) {
+            return *value;
+        }
+        let value = probe() && now.elapsed() < CHECK_FN_TIMEOUT;
+        if cache {
+            self.checks.retain(|_, (end, _)| *end > now);
+            if self.checks.len() >= 512 {
+                self.checks.pop_first();
+            }
+            self.checks.insert(key, (now + CHECK_FN_TTL, value));
+        }
+        value
+    }
+    pub fn get_definitions(&mut self, names: &Names, session: &str) -> Vec<Value> {
+        names
+            .iter()
+            .filter_map(|n| {
+                if self.available(n, session) {
+                    self.definition_for(n, session)
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+    pub(crate) fn select(&self, ctx: &ApprovalContext, defs: BTreeMap<String, Value>) -> Selection {
+        let mut deadline = Instant::now() + CHECK_FN_TTL;
+        for n in defs.keys() {
+            if let Some((until, _)) = self.checks.get(&(ctx.session_key.clone(), n.clone())) {
+                deadline = deadline.min(*until);
+            }
+            if self
+                .get_entry(n, &ctx.session_key)
+                .is_some_and(|e| !e.cache_probe)
+            {
+                deadline = Instant::now();
+            }
+        }
+        Selection {
+            session: ctx.session_key.clone(),
+            platform: ctx.platform.clone(),
+            stamp: self.stamp.clone(),
+            definitions: defs,
+            deadline,
+        }
+    }
+    pub fn dispatch(
+        &self,
+        ctx: &ApprovalContext,
+        gate: Option<&mut ScopedGate>,
+        selection: &Selection,
+        name: &str,
+        args: &Value,
+    ) -> String {
+        let Some(gate) = gate else {
+            return error("approval unavailable");
+        };
+        let name = canonical_name(name);
+        if !selection.current(self, ctx) || !args.is_object() {
+            return error("invalid tool invocation or stale selection");
+        }
+        let Some(schema) = selection.definitions.get(name) else {
+            return error("tool not selected");
+        };
+        let Some(e) = self.get_entry(name, &ctx.session_key) else {
+            return error("unknown tool");
+        };
+        if let Some(check) = &e.check_fn {
+            let started = Instant::now();
+            if !check() || started.elapsed() >= CHECK_FN_TIMEOUT {
+                return error("tool unavailable");
+            }
+        }
+        if matches!(&e.owner, Owner::Mcp { .. }) {
+            return error("MCP dispatch requires server-specific authorization");
+        }
+        let mut normalized = args.clone();
+        super::arg_coercion::coerce_tool_args(
+            &schema["parameters"],
+            &mut normalized,
+            schema["strict"] == true,
+        );
+        let entry = ArgumentEntry::new(name, schema, e.is_builtin());
+        let result = call_with_arg_checks(Some(&entry), &normalized, |checked| {
+            if let Err(reason) = gate.authorize(ctx, name, checked) {
+                return error(reason);
+            }
+            (e.handler)(checked)
+        });
+        bound_error(result)
+    }
+}

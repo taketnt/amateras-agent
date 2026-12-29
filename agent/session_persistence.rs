@@ -74,6 +74,31 @@ impl Session {
         provider: &mut impl Provider,
         budget: usize,
     ) -> Result<String, String> {
+        self.turn_with_compaction(prompt, provider, budget, None)
+    }
+    pub fn compress_context(
+        &mut self,
+        runtime: &mut super::conversation_compression::Compression<'_>,
+        focus: Option<&str>,
+    ) -> Result<Option<super::compaction::session::CompactionReport>, String> {
+        if self.store.phase != "complete" {
+            return Err("manual compression requires a complete turn".into());
+        }
+        runtime.apply(
+            &mut self.agent,
+            Some(&mut self.store),
+            super::compaction::guard::Trigger::Manual,
+            None,
+            focus,
+        )
+    }
+    pub fn turn_with_compaction(
+        &mut self,
+        prompt: &str,
+        provider: &mut impl Provider,
+        budget: usize,
+        compression: Option<&mut super::conversation_compression::Compression<'_>>,
+    ) -> Result<String, String> {
         let can_start = match self.store.phase.as_str() {
             "new" | "complete" => true,
             "input" => Self::adopt_unanswered_turn(self.agent.history(), prompt),
@@ -82,12 +107,13 @@ impl Session {
         if !can_start {
             return Err("unresolved turn; check session status".into());
         }
-        super::conversation_loop::run_durable(
+        super::conversation_loop::run_with_compaction(
             &mut self.agent,
             prompt,
             provider,
             budget,
             Some(&mut self.store),
+            compression,
         )
     }
     /// Fence a paused turn without replaying it or interrupting an in-flight operation.
@@ -104,22 +130,38 @@ impl Session {
             return Err(format!("resume refused: {}", v.reason));
         }
         self.store.flush(&self.agent, "following")?;
-        let msg = provider.answer_only(&replay(self.agent.history()))?;
+        let mut msg = super::turn_response_intake::normalize_model_response(
+            provider.answer_only(&replay(self.agent.history()))?,
+        );
         if msg["role"] != "assistant"
             || !msg["function_call"].is_null()
             || !(msg["tool_calls"].is_null()
                 || msg["tool_calls"].as_array().is_some_and(Vec::is_empty))
-            || msg["finish_reason"] == "interrupted"
+            || matches!(
+                msg["finish_reason"].as_str(),
+                Some(
+                    "interrupted"
+                        | "error"
+                        | "error_finish"
+                        | "content_filter"
+                        | "length"
+                        | "incomplete"
+                )
+            )
             || msg["display_metadata"]["interrupted"] == true
             || !msg["display_kind"].is_null()
         {
             return Err("expected a final answer without tool calls".into());
         }
-        let answer = msg["content"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .ok_or("empty final answer")?
-            .to_owned();
+        let answer = super::think_scrubber::strip_think_blocks(
+            msg["content"].as_str().ok_or("empty final answer")?,
+        )
+        .trim()
+        .to_owned();
+        if answer.is_empty() {
+            return Err("empty final answer".into());
+        }
+        msg["content"] = answer.clone().into();
         self.agent.history.push(msg);
         self.store.flush(&self.agent, "complete")?;
         Ok(answer)

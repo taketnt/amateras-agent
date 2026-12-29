@@ -1,0 +1,107 @@
+//! Preserve an input that was interrupted before the runtime could commit it.
+use super::{
+    response_filters::persisted_user_metadata_for_event, session_display::TurnDisplay,
+    session_transcript::has_platform_message_id,
+};
+use rusqlite::{Connection, Result};
+use serde_json::{json, Value};
+pub const STOPPED_BEFORE_START_EXIT: &str = "stopped_before_start";
+pub fn user_transcript_entry(
+    display: &TurnDisplay,
+    event: &Value,
+    prepared: &Value,
+    ts: f64,
+) -> Value {
+    let content = if prepared["persist_user_message"].is_null() {
+        &prepared["message_text"]
+    } else {
+        &prepared["persist_user_message"]
+    };
+    let mut entry = json!({"role":"user","content":content,"timestamp":prepared["persist_user_timestamp"].as_f64().unwrap_or(ts)});
+    if let Some(kind) = prepared["persist_user_display_kind"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+    {
+        entry["display_kind"] = json!(kind)
+    }
+    let mut meta = json!({});
+    if let Some(owner) = prepared["persistence_owner"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+    {
+        meta["gateway_input_owner"] = json!(owner)
+    }
+    if let Some(fields) = persisted_user_metadata_for_event(display, event).as_object() {
+        for (key, value) in fields {
+            meta[key.as_str()] = value.clone()
+        }
+    }
+    if meta.as_object().is_some_and(|o| !o.is_empty()) {
+        entry["display_metadata"] = meta
+    }
+    if let Some(id) = event["message_id"].as_str().filter(|s| !s.is_empty()) {
+        entry["message_id"] = json!(id)
+    }
+    entry
+}
+pub trait UnrunStore {
+    fn connection(&self) -> &Connection;
+    fn next_owner(&self) -> String;
+    fn append(&self, sid: &str, row: &Value) -> Result<()>;
+    fn retain_for_display(&self, sid: &str, owner: &str, notice: &str) -> Result<bool>;
+    fn close_failed(&self, sid: &str, notice: &str) -> Result<()>;
+    fn failure_notice(&self, result: &Value) -> String;
+}
+pub fn persist_unrun_turn(
+    store: &impl UnrunStore,
+    sid: &str,
+    mut entry: Value,
+    result: &mut Value,
+    interrupted: bool,
+) -> Result<bool> {
+    let stopped = result["turn_exit_reason"] == STOPPED_BEFORE_START_EXIT;
+    if result["agent_persisted"] != false || !(stopped || interrupted && result["failed"] == true) {
+        return Ok(false);
+    }
+    if entry["content"].is_null() || entry["content"] == "" {
+        return Ok(false);
+    }
+    if let Some(id) = entry["message_id"].as_str().filter(|s| !s.is_empty()) {
+        if has_platform_message_id(store.connection(), sid, id)? {
+            result["agent_persisted"] = json!(true);
+            return Ok(false);
+        }
+    }
+    let owner = entry["display_metadata"]["gateway_input_owner"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| store.next_owner());
+    if !entry["display_metadata"].is_object() {
+        entry["display_metadata"] = json!({})
+    }
+    entry["display_metadata"]["gateway_input_owner"] = json!(owner);
+    let notice = if stopped {
+        result["final_response"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    } else {
+        store.failure_notice(result)
+    };
+    store.append(sid, &entry)?;
+    result["agent_persisted"] = json!(true);
+    if stopped
+        && entry["display_kind"].is_null()
+        && store
+            .retain_for_display(sid, &owner, &notice)
+            .unwrap_or(false)
+    {
+        return Ok(true);
+    }
+    store.close_failed(sid, &notice)?;
+    if stopped {
+        result["stored_notice"] = json!(notice)
+    }
+    Ok(true)
+}

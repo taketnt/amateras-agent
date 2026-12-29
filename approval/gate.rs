@@ -76,31 +76,52 @@ impl Gate {
         Ok(())
     }
 
+    fn lookup(&self, key: &[u8; 32]) -> Result<bool, &'static str> {
+        if self.session.contains(key) {
+            return Ok(true);
+        }
+        let Some((db, _)) = &self.durable else {
+            return Ok(false);
+        };
+        db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM tool_grants WHERE digest=?1)",
+            [key.as_slice()],
+            |r| r.get(0),
+        )
+        .map_err(|_| "approval lookup failed")
+    }
+    /// Check a previously granted invocation without presenting a prompt.
+    pub fn remembered(&self, name: &str, args: &Value) -> Result<bool, &'static str> {
+        let name = canonical_name(name);
+        if name.is_empty() || !args.is_object() {
+            return Err("invalid invocation");
+        }
+        if self.policy.evaluate(name, args) == Decision::Deny {
+            return Ok(false);
+        }
+        self.lookup(&self.key(name, args)?)
+    }
     pub fn authorize(&mut self, name: &str, args: &Value) -> Result<(), &'static str> {
         let name = canonical_name(name);
         if name.is_empty() || !args.is_object() {
             return Err("invalid invocation");
         }
-        match self.policy.evaluate(name, args) {
+        self.authorize_with_minimum(name, args, Decision::Allow)
+    }
+    pub(crate) fn authorize_with_minimum(
+        &mut self,
+        name: &str,
+        args: &Value,
+        minimum: Decision,
+    ) -> Result<(), &'static str> {
+        match self.policy.evaluate(name, args).max(minimum) {
             Decision::Allow => return Ok(()),
             Decision::Deny => return Err("tool denied by policy"),
             Decision::Ask => {}
         }
         let key = self.key(name, args)?;
-        if self.session.contains(&key) {
+        if self.lookup(&key)? {
             return Ok(());
-        }
-        if let Some((db, _)) = &self.durable {
-            if db
-                .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM tool_grants WHERE digest=?1)",
-                    [key.as_slice()],
-                    |r| r.get::<_, bool>(0),
-                )
-                .map_err(|_| "approval lookup failed")?
-            {
-                return Ok(());
-            }
         }
         let ask = self.prompt.as_mut().ok_or("human approval required")?;
         match ask(name, args, self.durable.is_some()) {

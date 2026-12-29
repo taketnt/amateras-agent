@@ -33,11 +33,7 @@ pub(super) fn read_resume(
             |r| r.get(0),
         )
         .map_err(|e| e.to_string())?;
-    if actual > limit {
-        return Err(format!(
-            "resume message limit exceeded ({actual} > {limit})"
-        ));
-    }
+    super::_store::core::check_resume_limit(actual, limit)?;
     if actual != count {
         return Err("incomplete transcript".into());
     }
@@ -50,17 +46,21 @@ pub(super) fn read_resume(
         })
         .map_err(|e| e.to_string())?;
     let mut result = vec![];
-    for row in rows {
+    let mut inactive = 0;
+    for (expected, row) in rows.enumerate() {
         let (seq, text) = row.map_err(|e| e.to_string())?;
         let value: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-        if seq != result.len()
-            || !matches!(value["role"].as_str(), Some("user" | "assistant" | "tool"))
+        if seq != expected || !matches!(value["role"].as_str(), Some("user" | "assistant" | "tool"))
         {
             return Err("invalid stored transcript".into());
         }
-        result.push(value);
+        if super::_store::uid_projection::active(&value) {
+            result.push(value);
+        } else {
+            inactive += 1;
+        }
     }
-    if result.len() != count {
+    if result.len() + inactive != count {
         return Err("incomplete transcript".into());
     }
     Ok(result)

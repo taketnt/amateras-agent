@@ -2,7 +2,7 @@
 use super::api_server_runs::{Failure, Runs};
 use serde_json::{json, Value};
 use std::{
-    io::{Cursor, Read},
+    io::Cursor,
     sync::{Arc, Mutex},
 };
 use tiny_http::{Method, Request, Response, Server};
@@ -42,19 +42,121 @@ fn authenticated(req: &Request, secret: &str) -> bool {
         == 0
 }
 fn read_json(req: &mut Request) -> Result<Value, Failure> {
-    let mut bytes = Vec::new();
-    req.as_reader()
-        .take(65537)
-        .read_to_end(&mut bytes)
-        .map_err(|_| (400, "invalid_body"))?;
-    if bytes.len() > 65536 {
-        return Err((413, "input_too_large"));
-    }
+    let bytes = crate::gateway::run_api::read_bounded_http_body(req.as_reader(), None, 65536)
+        .map_err(|error| match error.kind() {
+            std::io::ErrorKind::InvalidData => (413, "input_too_large"),
+            _ => (400, "invalid_body"),
+        })?;
     serde_json::from_slice(&bytes).map_err(|_| (400, "invalid_json"))
+}
+fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply, Failure> {
+    use super::api_server_openai_routes::{parse_chat_messages, parse_responses_input};
+    let key = header(req, "Idempotency-Key")?.map(str::to_owned);
+    let body = read_json(req)?;
+    let invalid = (400, "unsupported_request");
+    let input = if chat { "messages" } else { "input" };
+    for (k, v) in body.as_object().ok_or(invalid)? {
+        match k.as_str() {
+            "model" if v == "amateras" => (),
+            "stream" | "store" if v == false => (),
+            field if field == input => (),
+            _ => return Err(invalid),
+        }
+    }
+    let raw = &body[input];
+    let text = if !chat && raw.is_string() {
+        raw.as_str().unwrap().to_owned()
+    } else {
+        let [turn] = raw.as_array().ok_or(invalid)?.as_slice() else {
+            return Err(invalid);
+        };
+        if turn["role"] != "user"
+            || turn.as_object().is_none_or(|obj| {
+                obj.keys()
+                    .any(|k| !matches!(k.as_str(), "role" | "content" | "type"))
+            })
+            || turn.get("type").is_some_and(|v| v != "message")
+            || !turn["content"].is_string()
+        {
+            return Err(invalid);
+        }
+        let messages = if chat {
+            parse_chat_messages(std::slice::from_ref(turn), false)
+                .map_err(|_| invalid)?
+                .1
+        } else {
+            parse_responses_input(raw, false).map_err(|_| invalid)?
+        };
+        messages
+            .first()
+            .and_then(|m| m["content"].as_str())
+            .ok_or(invalid)?
+            .to_owned()
+    };
+    if text.trim().is_empty() {
+        return Err(invalid);
+    }
+    // Leave workers available to answer approval requests, even on replay.
+    static WAITER: Mutex<()> = Mutex::new(());
+    let _slot = WAITER.try_lock().map_err(|_| (429, "run_busy"))?;
+    let actor = crate::gateway::approval_actor::Actor::local_operator();
+    let (run, replayed) = {
+        let mut runs = runs.lock().unwrap();
+        let (receipt, replayed) = runs.admit(json!({"input":text}), key, &actor)?;
+        (
+            runs.find(receipt["run_id"].as_str().ok_or((500, "invalid_receipt"))?)?,
+            replayed,
+        )
+    };
+    let state = run.wait_for_result();
+    let id = state["run_id"].as_str().ok_or((500, "invalid_run"))?;
+    let created = state["created_at"].as_f64().unwrap_or_default() as u64;
+    let output = &state["output"];
+    let mut reply = match state["status"].as_str() {
+        Some("completed") if chat => json_reply(
+            200,
+            json!({
+                "id":format!("chatcmpl-{id}"),"object":"chat.completion","model":"amateras","created":created,
+                "choices":[{"index":0,"message":{"role":"assistant","content":output},"finish_reason":"stop"}]
+            }),
+        ),
+        Some("completed") => json_reply(
+            200,
+            json!({
+                "id":format!("resp_{id}"),"object":"response","model":"amateras","created_at":created,
+                "status":"completed","store":false,"error":null,
+                "output":[{"id":format!("msg_{id}"),"type":"message","role":"assistant","status":"completed",
+                "content":[{"type":"output_text","text":output,"annotations":[]}]}]
+            }),
+        ),
+        Some("waiting_for_approval" | "running") => json_reply(
+            202,
+            json!({"run_id":id,"status":state["status"],"poll":format!("/v1/runs/{id}")}),
+        ),
+        _ => json_reply(
+            422,
+            json!({"run_id":id,"error":{"type":"run_error","code":state["status"],"message":"Run did not complete"}}),
+        ),
+    };
+    if replayed {
+        reply.add_header(
+            "Idempotency-Replayed: true"
+                .parse::<tiny_http::Header>()
+                .unwrap(),
+        );
+    }
+    Ok(reply)
 }
 fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, Failure> {
     if !authenticated(req, secret) {
         return Err((401, "invalid_api_key"));
+    }
+    if req.method() == &Method::Post {
+        match req.url() {
+            "/v1/chat/completions" => return completion(req, runs, true),
+            "/v1/responses" => return completion(req, runs, false),
+            _ => (),
+        }
     }
     let actor = crate::gateway::approval_actor::Actor::local_operator();
     if req.method() == &Method::Post && req.url() == "/v1/runs" {
@@ -116,7 +218,19 @@ pub fn serve(port: u16) -> Result<(), String> {
         .ok()
         .filter(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_graphic()))
         .ok_or("set AMATERAS_API_SERVER_KEY to a nonempty visible ASCII token")?;
-    let server = Arc::new(Server::http(("127.0.0.1", port)).map_err(|e| e.to_string())?);
+    let handle = crate::gateway::run_api::start_gateway_api(
+        std::net::SocketAddr::from(([127, 0, 0, 1], port)),
+        false,
+    )
+    .map_err(|err| match err {
+        crate::gateway::run_api::BindFailure::Primary(e)
+        | crate::gateway::run_api::BindFailure::Companion(e) => e.to_string(),
+    })?;
+    handle
+        .socket
+        .set_nonblocking(false)
+        .map_err(|e| e.to_string())?;
+    let server = Arc::new(Server::from_listener(handle.socket, None).map_err(|e| e.to_string())?);
     let runs = Mutex::new(Runs::open(&key)?);
     eprintln!("Listening on http://{}", server.server_addr());
 

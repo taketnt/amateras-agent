@@ -1,0 +1,318 @@
+//! Owner-loop prompt table. A response resolves only the displayed choice
+//! for the attached session, generation and prompt ID.
+use super::session_controls::{fields, invalid, text, AuthorityConnection, ControlResult};
+use crate::{approval::gate::Choice, persistence::core::errors::AuthorityRefusal};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
+pub enum Response<'a> {
+    Approval(Choice, Option<Vec<i64>>),
+    Clarify(Option<&'a str>),
+}
+pub struct PendingControls {
+    session: String,
+    generation: i64,
+    pending: BTreeMap<String, Value>,
+    restored: BTreeSet<String>,
+    events: Vec<Value>,
+    used: BTreeSet<String>,
+}
+impl PendingControls {
+    pub fn new(session: &str, generation: i64) -> ControlResult<Self> {
+        if session.is_empty() || generation < 1 {
+            return Err(invalid());
+        }
+        Ok(Self {
+            session: session.into(),
+            generation,
+            pending: BTreeMap::new(),
+            restored: BTreeSet::new(),
+            events: vec![],
+            used: BTreeSet::new(),
+        })
+    }
+    fn publish(&mut self, kind: &str, payload: &Value) {
+        self.events
+            .push(json!({"session_id":self.session,"type":kind,"payload":payload}))
+    }
+    pub fn take_events(&mut self) -> Vec<Value> {
+        std::mem::take(&mut self.events)
+    }
+    fn insert(&mut self, mut prompt: Value, timeout: Option<f64>, now: f64) -> ControlResult {
+        let id = text(&prompt["prompt_id"])?.to_owned();
+        if self.used.contains(&id) || self.restored.contains(&id) || !now.is_finite() {
+            return Err(invalid());
+        }
+        if let Some(seconds) = timeout {
+            if seconds <= 0.0 || !(now + seconds).is_finite() {
+                return Err(invalid());
+            }
+            prompt["timeout_s"] = json!(seconds);
+            prompt["created_at"] = json!(now);
+            prompt["deadline_at"] = json!(now + seconds);
+        }
+        prompt["execution_generation"] = json!(self.generation);
+        let event = format!("{}.request", text(&prompt["kind"])?);
+        self.publish(&event, &prompt);
+        self.used.insert(id.clone());
+        self.pending.insert(id, prompt.clone());
+        Ok(prompt)
+    }
+    /// Redaction is supplied by the local approval boundary for every field
+    /// displayed, including effects, diffs, job summaries and machine facts.
+    pub fn register(
+        &mut self,
+        data: &Value,
+        timeout: Option<f64>,
+        now: f64,
+        redact: impl Fn(&Value) -> Value,
+    ) -> ControlResult {
+        let id = text(&data["request_id"])?;
+        let mut choices = vec!["once", "deny"];
+        if data.get("edit").is_none()
+            && data
+                .get("smart_denied")
+                .is_none_or(|x| x.as_bool() == Some(false))
+        {
+            if data
+                .get("allow_session")
+                .is_none_or(|v| v.as_bool() == Some(true))
+            {
+                choices.push("session")
+            }
+            if data
+                .get("allow_permanent")
+                .is_none_or(|v| v.as_bool() == Some(true))
+            {
+                choices.push("always")
+            }
+        }
+        let mut p = json!({"kind":"approval","prompt_id":id,"choices":choices});
+        for key in [
+            "command",
+            "description",
+            "why",
+            "runs_on",
+            "boundary",
+            "effect",
+            "file_diff",
+            "edit",
+        ] {
+            if let Some(value) = data.get(key) {
+                p[key] = redact(value)
+            }
+        }
+        if let Some(kind) = data["kind"].as_str().filter(|&s| s != "command") {
+            p["approval_kind"] = json!(kind)
+        }
+        if data["optional"] == true || (data["kind"] == "schedule" && choices.contains(&"session"))
+        {
+            p["optional"] = json!(true)
+        }
+        if let Some(jobs) = data.get("jobs") {
+            let mut shown = vec![];
+            let mut seen = BTreeSet::new();
+            for job in jobs.as_array().ok_or_else(invalid)? {
+                let index = job["index"].as_i64().ok_or_else(invalid)?;
+                if !seen.insert(index) {
+                    return Err(invalid());
+                }
+                shown.push(json!({"index":index,"name":redact(&job["name"]),"summary":redact(&job["summary"])}))
+            }
+            if !shown.is_empty() {
+                p["jobs"] = Value::Array(shown)
+            }
+        }
+        self.insert(p, timeout, now)
+    }
+    pub fn register_clarify(
+        &mut self,
+        entry: &Value,
+        timeout: Option<f64>,
+        now: f64,
+        redact: impl Fn(&str) -> String,
+    ) -> ControlResult {
+        let mut choices = vec![];
+        for choice in entry["choices"].as_array().into_iter().flatten() {
+            choices.push(redact(text(choice)?))
+        }
+        let prompt = json!({"kind":"clarify","prompt_id":text(&entry["clarify_id"])?,"question":redact(text(&entry["question"])?),
+            "choices":choices,"multi_select":entry["multi_select"]==true});
+        self.insert(prompt, timeout, now)
+    }
+    pub fn note_restored(&mut self, id: &str) {
+        if !self.pending.contains_key(id) {
+            self.restored.insert(id.to_owned());
+        }
+    }
+    pub fn settle_restored(&mut self, generation: i64, id: Option<&str>) {
+        if generation != self.generation {
+            return;
+        }
+        for key in self.restored.clone() {
+            if id.is_none_or(|s| s == key) {
+                self.restored.remove(&key);
+                self.publish(
+                    "clarify.settled",
+                    &json!({"prompt_id":key,"execution_generation":generation}),
+                )
+            }
+        }
+    }
+    fn settle(&mut self, id: &str) {
+        if let Some(p) = self.pending.remove(id) {
+            let event = if p["kind"] == "approval" {
+                "approval.settled"
+            } else {
+                "clarify.settled"
+            };
+            self.publish(
+                event,
+                &json!({"prompt_id":id,"execution_generation":self.generation}),
+            )
+        }
+    }
+    pub fn advance(&mut self, generation: i64) -> ControlResult<()> {
+        if generation <= self.generation {
+            return Err(AuthorityRefusal::new("stale_generation"));
+        }
+        for id in self.pending.keys().cloned().collect::<Vec<_>>() {
+            self.settle(&id)
+        }
+        self.settle_restored(self.generation, None);
+        self.used.clear();
+        self.generation = generation;
+        Ok(())
+    }
+    pub fn snapshot(
+        &mut self,
+        now: f64,
+        active: impl Fn(&str) -> bool,
+    ) -> ControlResult<Vec<Value>> {
+        if !now.is_finite() {
+            return Err(invalid());
+        }
+        let mut out = Vec::new();
+        for (id, mut p) in self.pending.clone() {
+            if !active(&id) || p["deadline_at"].as_f64().is_some_and(|t| now >= t) {
+                self.settle(&id);
+                continue;
+            }
+            if let Some(t) = p["deadline_at"].as_f64() {
+                p["remaining_s"] = json!((t - now).max(0.0))
+            }
+            out.push(p)
+        }
+        Ok(out)
+    }
+    pub fn waiting_kinds(
+        &mut self,
+        now: f64,
+        active: impl Fn(&str) -> bool,
+    ) -> ControlResult<BTreeSet<String>> {
+        Ok(self
+            .snapshot(now, active)?
+            .iter()
+            .filter_map(|p| p["kind"].as_str().map(str::to_owned))
+            .collect())
+    }
+    /// Resolve through the existing authority. The resolver rechecks pending
+    /// state and atomically applies or refuses the exact operation.
+    pub fn respond(
+        &mut self,
+        c: &AuthorityConnection,
+        kind: &str,
+        p: &Value,
+        now: f64,
+        resolve: impl FnOnce(&str, &str, i64, &str, Response<'_>) -> ControlResult<bool>,
+    ) -> ControlResult {
+        let cap = match kind {
+            "approval" => {
+                fields(
+                    p,
+                    &[
+                        "profile",
+                        "session_id",
+                        "execution_generation",
+                        "prompt_id",
+                        "choice",
+                        "include",
+                    ],
+                )?;
+                "session:approve"
+            }
+            "clarify" => {
+                fields(
+                    p,
+                    &[
+                        "profile",
+                        "session_id",
+                        "execution_generation",
+                        "prompt_id",
+                        "answer",
+                    ],
+                )?;
+                "session:respond"
+            }
+            _ => return Err(invalid()),
+        };
+        if c.session(p, cap)? != self.session
+            || p["execution_generation"].as_i64() != Some(self.generation)
+        {
+            return Err(AuthorityRefusal::new("stale_generation"));
+        }
+        let id = text(&p["prompt_id"])?;
+        self.snapshot(now, |_| true)?;
+        let Some(prompt) = self.pending.get(id) else {
+            return Ok(json!({"status":"already_resolved","prompt_id":id}));
+        };
+        if prompt["kind"] != kind {
+            return Err(invalid());
+        }
+        let answer = if kind == "clarify" {
+            let a = p["answer"].as_str().ok_or_else(invalid)?;
+            if a.chars().count() > 16384 {
+                return Err(invalid());
+            }
+            Response::Clarify((!a.trim().is_empty()).then_some(a))
+        } else {
+            let word = text(&p["choice"])?;
+            if !prompt["choices"]
+                .as_array()
+                .is_some_and(|items| items.iter().any(|s| s == word))
+            {
+                return Err(invalid());
+            }
+            let choice = match word {
+                "once" => Choice::Once,
+                "session" => Choice::Session,
+                "always" => Choice::Always,
+                "deny" => Choice::Deny,
+                _ => return Err(invalid()),
+            };
+            let jobs = prompt["jobs"].as_array();
+            let include = if let Some(indices) = p.get("include") {
+                let jobs = jobs.ok_or_else(invalid)?;
+                let mut selected = BTreeSet::new();
+                for i in indices.as_array().ok_or_else(invalid)? {
+                    let n = i.as_i64().ok_or_else(invalid)?;
+                    if !jobs.iter().any(|job| job["index"] == n) {
+                        return Err(invalid());
+                    }
+                    selected.insert(n);
+                }
+                if selected.is_empty() {
+                    return Err(invalid());
+                }
+                Some(selected.into_iter().collect())
+            } else if jobs.is_some() && choice != Choice::Deny {
+                return Err(invalid());
+            } else {
+                None
+            };
+            Response::Approval(choice, include)
+        };
+        let resolved = resolve(c.subject(), &self.session, self.generation, id, answer)?;
+        self.settle(id);
+        Ok(json!({"status":if resolved{"resolved"}else{"already_resolved"},"prompt_id":id}))
+    }
+}

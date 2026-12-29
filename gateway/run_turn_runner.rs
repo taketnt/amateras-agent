@@ -1,0 +1,61 @@
+//! Determine whether the agent or the gateway owns transcript persistence.
+use crate::agent::persisted_turn_receipt::TurnReceipt;
+use serde_json::Value;
+use std::collections::HashSet;
+pub fn agent_persisted_flag(
+    result: &Value,
+    started_with_db: bool,
+    user_index: Option<usize>,
+) -> bool {
+    if let Some(explicit) = result["agent_persisted"].as_bool() {
+        return explicit;
+    }
+    if !started_with_db {
+        return false;
+    }
+    if result["failure_reason"]
+        .as_str()
+        .is_some_and(|v| v.starts_with("session_persistence_failed:"))
+    {
+        return user_index
+            .and_then(|idx| result["messages"].get(idx))
+            .is_some_and(|m| m["_db_persisted"] == true);
+    }
+    true
+}
+pub fn persisted_turn(
+    result: &Value,
+    history: &[Value],
+    start: i64,
+    compressions: Option<u64>,
+    current: Option<u64>,
+    uids: &HashSet<String>,
+    same_row: impl Fn(&Value, &Value) -> bool,
+) -> Option<Value> {
+    let status = if result["interrupted"] == true {
+        "interrupted"
+    } else if result["failed"] == true
+        || result["error"].as_str().is_some_and(|s| !s.is_empty())
+        || result["error"].is_object()
+    {
+        "error"
+    } else {
+        "complete"
+    };
+    TurnReceipt {
+        history,
+        start,
+        raw: &result["final_response"],
+        status,
+        compression_unchanged: compressions.is_some() && compressions == current,
+        turn_uids: uids,
+    }
+    .persisted_turn_receipt(result["messages"].as_array()?, same_row)
+}
+pub fn settled_result<T, E>(outcome: &str, ready: impl FnOnce() -> Result<T, E>) -> Option<T> {
+    if outcome == "ambiguous" {
+        None
+    } else {
+        ready().ok()
+    }
+}

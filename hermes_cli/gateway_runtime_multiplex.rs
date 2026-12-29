@@ -1,6 +1,6 @@
 //! Decide which home owns a named profile when its gateway is offline.
 use crate::gateway::status::read_json_file;
-use crate::utils::booleans::{parse_bool, parse_bool_token};
+use crate::utils::booleans::parse_bool;
 use serde_json::Value;
 use std::path::{Component, Path, PathBuf};
 
@@ -63,23 +63,12 @@ pub fn host_serves_named_profile(
     home: &Path,
     policy: &dyn ProfilePolicy,
 ) -> Option<bool> {
+    use super::gateway_multiplex_mode::{explicit_multiplex_flag, host_serves_named_profile as decision};
     if parse_bool(&policy.config(home)["gateway"]["standalone"], false) {
-        return Some(false);
+        return decision(true, None);
     }
-    let explicit = policy.multiplex_override().unwrap_or_else(|| {
-        let config = policy.config(root);
-        let mut flag = &config["multiplex_profiles"];
-        if flag.is_null() {
-            flag = &config["gateway"]["multiplex_profiles"];
-        }
-        match flag {
-            Value::String(s) => parse_bool_token(s).unwrap_or(true),
-            Value::Object(o) => !o.is_empty(),
-            Value::Array(a) => !a.is_empty(),
-            v => parse_bool(v, false),
-        }
-    });
-    explicit.then_some(true)
+    let explicit = policy.multiplex_override().or_else(|| explicit_multiplex_flag(&policy.config(root), None));
+    decision(false, explicit)
 }
 
 pub fn implied_host_root(home: &Path, policy: &dyn ProfilePolicy) -> Option<PathBuf> {

@@ -1,37 +1,85 @@
-use super::registry::{Check,Key,Registry,State};
-pub const HEARTBEAT_INTERVAL:u64=30;
-pub const STALE_IDLE_SECONDS:u64=15*HEARTBEAT_INTERVAL;
-pub const STALE_IN_TOOL_SECONDS:u64=40*HEARTBEAT_INTERVAL;
-pub const STALE_RESULT_GRACE_SECONDS:u64=2;
-pub const LIVENESS_POLL_SECONDS:u64=5;
-pub fn preview_goal(goal:&str)->String{
-    let text=goal.split_whitespace().collect::<Vec<_>>().join(" ");
-    if text.chars().count()<=220{return text}
-    let short:String=text.chars().take(219).collect();
-    format!("{}…",short.trim_end())
-}
-#[derive(Debug,PartialEq,Eq)]
-pub enum Signal{Healthy,BudgetWarning,Stale,Stopped,Timeout}
-pub struct ChildRun{
-    key:Key,started:u64,progress:u64,last_poll:u64,fingerprint:String,warned:bool,timeout:Option<u64>,
-}
-impl ChildRun{
-    pub fn observe(registry:&Registry,key:&Key,timeout:Option<u64>)->Check<Self>{
-        let row=registry.lookup(key)?;
-        if row.state!=State::Running{return Err("child not running")}
-        let started=row.started_at.ok_or("missing start time")?;
-        Ok(Self{key:key.clone(),started,progress:started,last_poll:started,fingerprint:String::new(),warned:false,timeout})
+use super::registry::{Check, Key, Registry, State};
+pub const HEARTBEAT_INTERVAL: u64 = 30;
+pub const STALE_IDLE_SECONDS: u64 = 15 * HEARTBEAT_INTERVAL;
+pub const STALE_IN_TOOL_SECONDS: u64 = 40 * HEARTBEAT_INTERVAL;
+pub const STALE_RESULT_GRACE_SECONDS: u64 = 2;
+pub const LIVENESS_POLL_SECONDS: u64 = 5;
+pub fn preview_goal(goal: &str) -> String {
+    let text = goal.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.chars().count() <= 220 {
+        return text;
     }
-    pub fn tick(&mut self,registry:&Registry,now:u64,fingerprint:&str,in_tool:bool)->Check<Signal>{
-        if registry.lookup(&self.key)?.state!=State::Running{return Ok(Signal::Stopped)}
-        if now<self.last_poll{return Err("non-monotonic child clock")}
-        self.last_poll=now;
-        if self.fingerprint!=fingerprint{self.progress=now;self.fingerprint=fingerprint.to_string()}
-        let elapsed=now-self.started;
-        if self.timeout.is_some_and(|t|elapsed>=t){return Ok(Signal::Timeout)}
-        let limit=if in_tool{STALE_IN_TOOL_SECONDS}else{STALE_IDLE_SECONDS};
-        if now-self.progress>=limit{return Ok(Signal::Stale)}
-        if !self.warned && self.timeout.is_some_and(|t|elapsed>=t-t/5){self.warned=true;return Ok(Signal::BudgetWarning)}
+    let short: String = text.chars().take(219).collect();
+    format!("{}…", short.trim_end())
+}
+#[derive(Debug, PartialEq, Eq)]
+pub enum Signal {
+    Healthy,
+    BudgetWarning,
+    Stale,
+    Stopped,
+    Timeout,
+}
+pub struct ChildRun {
+    key: Key,
+    started: u64,
+    progress: u64,
+    last_poll: u64,
+    fingerprint: String,
+    warned: bool,
+    timeout: Option<u64>,
+}
+impl ChildRun {
+    pub fn observe(registry: &Registry, key: &Key, timeout: Option<u64>) -> Check<Self> {
+        let row = registry.lookup(key)?;
+        if row.state != State::Running {
+            return Err("child not running");
+        }
+        let started = row.started_at.ok_or("missing start time")?;
+        Ok(Self {
+            key: key.clone(),
+            started,
+            progress: started,
+            last_poll: started,
+            fingerprint: String::new(),
+            warned: false,
+            timeout,
+        })
+    }
+    pub fn tick(
+        &mut self,
+        registry: &Registry,
+        now: u64,
+        fingerprint: &str,
+        in_tool: bool,
+    ) -> Check<Signal> {
+        if registry.lookup(&self.key)?.state != State::Running {
+            return Ok(Signal::Stopped);
+        }
+        if now < self.last_poll {
+            return Err("non-monotonic child clock");
+        }
+        self.last_poll = now;
+        if self.fingerprint != fingerprint {
+            self.progress = now;
+            self.fingerprint = fingerprint.to_string()
+        }
+        let elapsed = now - self.started;
+        if self.timeout.is_some_and(|t| elapsed >= t) {
+            return Ok(Signal::Timeout);
+        }
+        let limit = if in_tool {
+            STALE_IN_TOOL_SECONDS
+        } else {
+            STALE_IDLE_SECONDS
+        };
+        if now - self.progress >= limit {
+            return Ok(Signal::Stale);
+        }
+        if !self.warned && self.timeout.is_some_and(|t| elapsed >= t - t / 5) {
+            self.warned = true;
+            return Ok(Signal::BudgetWarning);
+        }
         Ok(Signal::Healthy)
     }
 }

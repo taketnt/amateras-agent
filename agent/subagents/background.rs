@@ -1,60 +1,132 @@
 //! Delivery state for local completion events. No timers or network dispatch.
-use super::registry::{Action,Approval,Check,Key,Registry,State};
+use super::registry::{Action, Approval, Check, Key, Registry, State};
 use serde_json::Value;
-pub const DEFAULT_MAX_ASYNC_CHILDREN:usize=3;
-pub const MAX_RETAINED_COMPLETED:usize=50;
-pub const STALL_GRACE_SECONDS:u64=120;
-pub fn batch_status(combined:&Value)->&'static str{
-    if combined["results"].as_array().is_some_and(|a|!a.is_empty() && a.iter().all(|r|r["status"]!="completed")){
+pub const DEFAULT_MAX_ASYNC_CHILDREN: usize = 3;
+pub const MAX_RETAINED_COMPLETED: usize = 50;
+pub const STALL_GRACE_SECONDS: u64 = 120;
+pub fn batch_status(combined: &Value) -> &'static str {
+    if combined["results"]
+        .as_array()
+        .is_some_and(|a| !a.is_empty() && a.iter().all(|r| r["status"] != "completed"))
+    {
         "error"
-    }else{"completed"}
-}
-#[derive(PartialEq,Eq,Debug)]
-pub struct Claim{key:Key,attempt:u32,expires:u64}
-pub struct Completion{
-    key:Key,payload:Value,created:u64,until:u64,lease_end:Option<u64>,attempts:u32,max_attempts:u32,delivered:bool,
-}
-impl Completion{
-    pub fn new(registry:&Registry,key:&Key,payload:Value,now:u64,max_age:u64,max_attempts:u32)->Check<Self>{
-        let row=registry.lookup(key)?;
-        if row.state.active() || max_attempts==0 || max_age==0 || !payload.is_object(){return Err("invalid completion")}
-        Ok(Self{key:key.clone(),payload,created:now,until:now.saturating_add(max_age),
-            lease_end:None,attempts:0,max_attempts,delivered:false})
+    } else {
+        "completed"
     }
-    pub fn claim(&mut self,registry:&Registry,now:u64,ttl:u64,gate:&mut impl Approval)->Check<Claim>{
-        let row=registry.lookup(&self.key)?;
-        if row.state.active() || self.delivered || now<self.created || now>=self.until || self.attempts>=self.max_attempts ||
-            ttl==0 || self.lease_end.is_some_and(|end|now<end){return Err("completion not claimable")}
-        gate.approve(&self.key,Action::ClaimDelivery)?;
-        self.attempts+=1;
-        let expires=now.saturating_add(ttl).min(self.until);
-        self.lease_end=Some(expires);
-        Ok(Claim{key:self.key.clone(),attempt:self.attempts,expires})
+}
+#[derive(PartialEq, Eq, Debug)]
+pub struct Claim {
+    key: Key,
+    attempt: u32,
+    expires: u64,
+}
+pub struct Completion {
+    key: Key,
+    payload: Value,
+    created: u64,
+    until: u64,
+    lease_end: Option<u64>,
+    attempts: u32,
+    max_attempts: u32,
+    delivered: bool,
+}
+impl Completion {
+    pub fn new(
+        registry: &Registry,
+        key: &Key,
+        payload: Value,
+        now: u64,
+        max_age: u64,
+        max_attempts: u32,
+    ) -> Check<Self> {
+        let row = registry.lookup(key)?;
+        if row.state.active() || max_attempts == 0 || max_age == 0 || !payload.is_object() {
+            return Err("invalid completion");
+        }
+        Ok(Self {
+            key: key.clone(),
+            payload,
+            created: now,
+            until: now.saturating_add(max_age),
+            lease_end: None,
+            attempts: 0,
+            max_attempts,
+            delivered: false,
+        })
     }
-    pub fn payload(&self,registry:&Registry,claim:&Claim,now:u64)->Check<&Value>{
+    pub fn claim(
+        &mut self,
+        registry: &Registry,
+        now: u64,
+        ttl: u64,
+        gate: &mut impl Approval,
+    ) -> Check<Claim> {
+        let row = registry.lookup(&self.key)?;
+        if row.state.active()
+            || self.delivered
+            || now < self.created
+            || now >= self.until
+            || self.attempts >= self.max_attempts
+            || ttl == 0
+            || self.lease_end.is_some_and(|end| now < end)
+        {
+            return Err("completion not claimable");
+        }
+        gate.approve(&self.key, Action::ClaimDelivery)?;
+        self.attempts += 1;
+        let expires = now.saturating_add(ttl).min(self.until);
+        self.lease_end = Some(expires);
+        Ok(Claim {
+            key: self.key.clone(),
+            attempt: self.attempts,
+            expires,
+        })
+    }
+    pub fn payload(&self, registry: &Registry, claim: &Claim, now: u64) -> Check<&Value> {
         registry.lookup(&self.key)?;
-        if self.key!=claim.key || self.lease_end!=Some(claim.expires) || self.attempts!=claim.attempt ||
-            now>=claim.expires || now<self.created || self.delivered{return Err("stale delivery claim")}
+        if self.key != claim.key
+            || self.lease_end != Some(claim.expires)
+            || self.attempts != claim.attempt
+            || now >= claim.expires
+            || now < self.created
+            || self.delivered
+        {
+            return Err("stale delivery claim");
+        }
         Ok(&self.payload)
     }
-    pub fn release(&mut self,registry:&Registry,claim:&Claim,now:u64)->Check<()>{
-        self.payload(registry,claim,now)?;
-        self.lease_end=None;
+    pub fn release(&mut self, registry: &Registry, claim: &Claim, now: u64) -> Check<()> {
+        self.payload(registry, claim, now)?;
+        self.lease_end = None;
         Ok(())
     }
-    pub fn complete(&mut self,registry:&Registry,claim:&Claim,now:u64,gate:&mut impl Approval)->Check<()>{
-        self.payload(registry,claim,now)?;
-        gate.approve(&self.key,Action::CompleteDelivery)?;
-        self.lease_end=None;self.delivered=true;
+    pub fn complete(
+        &mut self,
+        registry: &Registry,
+        claim: &Claim,
+        now: u64,
+        gate: &mut impl Approval,
+    ) -> Check<()> {
+        self.payload(registry, claim, now)?;
+        gate.approve(&self.key, Action::CompleteDelivery)?;
+        self.lease_end = None;
+        self.delivered = true;
         Ok(())
     }
-    pub fn delivered(&self)->bool{self.delivered}
+    pub fn delivered(&self) -> bool {
+        self.delivered
+    }
 }
 #[derive(Default)]
-pub struct StallMonitor{since:Option<u64>}
-impl StallMonitor{
-    pub fn stalled(&mut self,state:State,stale:bool,now:u64)->bool{
-        if state!=State::Running || !stale{self.since=None;return false}
-        now.saturating_sub(*self.since.get_or_insert(now))>=STALL_GRACE_SECONDS
+pub struct StallMonitor {
+    since: Option<u64>,
+}
+impl StallMonitor {
+    pub fn stalled(&mut self, state: State, stale: bool, now: u64) -> bool {
+        if state != State::Running || !stale {
+            self.since = None;
+            return false;
+        }
+        now.saturating_sub(*self.since.get_or_insert(now)) >= STALL_GRACE_SECONDS
     }
 }

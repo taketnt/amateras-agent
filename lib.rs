@@ -84,39 +84,39 @@ pub mod persistence {
     }
 }
 pub mod agent {
-pub mod delegation_backends;
-pub mod delegation_context;
-pub mod delegation_provider;
-pub mod delegation_registry;
-pub mod subagents {
-pub mod auto_resume;
-pub mod background;
-pub mod batch;
-pub mod child_run;
-pub mod config;
-pub mod continuation;
-pub mod dispatch_receipts;
-pub mod effect_fence;
-pub mod effect_occurrences;
-pub mod live_log;
-pub mod output_schema;
-pub mod owner_identity;
-pub mod prefix_gate;
-pub mod progress;
-pub mod receipts;
-pub mod recovery_hints;
-pub mod redaction;
-pub mod registry;
-pub mod results;
-pub mod resumable;
-pub mod routes;
-pub mod sessions;
-pub mod spawn;
-pub mod toolsets;
-pub mod tuning;
-pub mod worker_ledger;
-pub mod worktree;
-}
+    pub mod delegation_backends;
+    pub mod delegation_context;
+    pub mod delegation_provider;
+    pub mod delegation_registry;
+    pub mod subagents {
+        pub mod auto_resume;
+        pub mod background;
+        pub mod batch;
+        pub mod child_run;
+        pub mod config;
+        pub mod continuation;
+        pub mod dispatch_receipts;
+        pub mod effect_fence;
+        pub mod effect_occurrences;
+        pub mod live_log;
+        pub mod output_schema;
+        pub mod owner_identity;
+        pub mod prefix_gate;
+        pub mod progress;
+        pub mod receipts;
+        pub mod recovery_hints;
+        pub mod redaction;
+        pub mod registry;
+        pub mod results;
+        pub mod resumable;
+        pub mod routes;
+        pub mod sessions;
+        pub mod spawn;
+        pub mod toolsets;
+        pub mod tuning;
+        pub mod worker_ledger;
+        pub mod worktree;
+    }
     pub mod memory_caller_scope;
     pub mod memory_context;
     pub mod memory_cron_retention;

@@ -1,5 +1,5 @@
 //! Local capability snapshots. No account, credential, pricing or network access.
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 pub const CATALOG_TTL: u64 = 3600;
 pub const MAX_CATALOGS: usize = 128;
@@ -132,5 +132,139 @@ pub fn negotiate_request_tier<'a>(
         Some("priority")
     } else {
         None
+    }
+}
+
+pub fn persistent_turn_budget(value: &Value) -> Option<Value> {
+    let instructions = value["instructions"].as_str()?;
+    let template = value["deadline_template"].as_str()?;
+    let seconds = value["budget_seconds"].as_u64()?;
+    let refresh = value["refresh_interval_seconds"].as_u64().filter(|v| *v > 0);
+    Some(json!({
+        "instructions":instructions,
+        "deadline_template":template,
+        "budget_seconds":seconds,
+        "refresh_interval_seconds":refresh
+    }))
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PersistentMessages {
+    /// None means absent. Some("") explicitly disables the default.
+    pub instructions: Option<String>,
+    pub turn_budget: Option<Value>,
+}
+
+pub fn advertised_persistent_messages(entry: &Value) -> PersistentMessages {
+    let messages = &entry["model_messages"];
+    PersistentMessages {
+        instructions: messages["persistent_instructions"].as_str().map(str::to_owned),
+        turn_budget: persistent_turn_budget(&messages["persistent_turn_budget"]),
+    }
+}
+
+fn slug(model: &str) -> String {
+    let id = model.trim().rsplit('/').next().unwrap_or_default().to_ascii_lowercase();
+    id.strip_suffix("-900k").unwrap_or(&id).to_string()
+}
+
+#[derive(Default)]
+struct ScopedCatalog {
+    fetched_at: u64,
+    levels: BTreeMap<String, BTreeSet<String>>,
+    messages: BTreeMap<String, PersistentMessages>,
+}
+
+/// Each host-assigned scope identifies one account and endpoint. Never use
+/// a credential, header or access token as a cache key.
+#[derive(Default)]
+pub struct PersistentCatalogs(BTreeMap<u64, ScopedCatalog>);
+
+impl PersistentCatalogs {
+    pub fn remember_catalog(&mut self, scope: u64, entries: &[Value], now: u64) {
+        let mut record = ScopedCatalog {
+            fetched_at: now,
+            ..Default::default()
+        };
+        for entry in entries {
+            let Some(name) = entry["slug"].as_str().map(str::trim).filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            if let Some(levels) = advertised_reasoning_levels(entry) {
+                record.levels.insert(name.into(), levels);
+            }
+            record.messages.insert(name.into(), advertised_persistent_messages(entry));
+        }
+        if self.0.len() >= MAX_CATALOGS && !self.0.contains_key(&scope) {
+            if let Some((&oldest, _)) = self.0.iter().min_by_key(|(_, v)| v.fetched_at) {
+                self.0.remove(&oldest);
+            }
+        }
+        self.0.insert(scope, record);
+    }
+
+    fn fresh(&self, scope: u64, now: u64) -> Option<&ScopedCatalog> {
+        let record = self.0.get(&scope)?;
+        (now.checked_sub(record.fetched_at)? < CATALOG_TTL).then_some(record)
+    }
+
+    pub fn account_offers_persistent(&self, scope: u64, model: &str, now: u64) -> Option<bool> {
+        self.fresh(scope, now)?
+            .levels
+            .get(&slug(model))
+            .map(|levels| levels.contains("persistent"))
+    }
+
+    pub fn persistent_messages_for_model(
+        &self,
+        scope: u64,
+        model: &str,
+        now: u64,
+    ) -> Option<&PersistentMessages> {
+        self.fresh(scope, now)?.messages.get(&slug(model))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MODEL: &str = "gpt-6.3-astra";
+    #[test]
+    fn account_metadata_is_scoped_and_expires_without_refresh() {
+        let mut catalogs = PersistentCatalogs::default();
+        let entries = [json!({
+            "slug":MODEL,
+            "supported_reasoning_levels":["high",{"effort":" Persistent "}],
+            "model_messages":{
+                "persistent_instructions":"",
+                "persistent_turn_budget":{
+                    "instructions":"i","deadline_template":"d","budget_seconds":0,
+                    "refresh_interval_seconds":0
+                }
+            }
+        })];
+        catalogs.remember_catalog(1, &entries, 10);
+        let variant = "vendor/gpt-6.3-astra-900k";
+        assert_eq!(catalogs.account_offers_persistent(1, variant, 3609), Some(true));
+        assert_eq!(catalogs.account_offers_persistent(2, variant, 10), None);
+        assert_eq!(catalogs.account_offers_persistent(1, variant, 3610), None);
+        let meta = catalogs.persistent_messages_for_model(1, variant, 10).unwrap();
+        assert_eq!(meta.instructions.as_deref(), Some(""));
+        assert!(meta.turn_budget.as_ref().unwrap()["refresh_interval_seconds"].is_null());
+        catalogs.remember_catalog(1, &[json!({"slug":MODEL,"supported_reasoning_levels":[]})], 11);
+        assert_eq!(catalogs.account_offers_persistent(1, MODEL, 11), Some(false));
+    }
+
+    #[test]
+    fn malformed_metadata_is_unknown_and_sets_no_deadline() {
+        assert!(advertised_reasoning_levels(&json!({
+            "supported_reasoning_levels":["persistent", false]
+        })).is_none());
+        for value in [json!(-1), json!(true), json!(0.5), json!("60")] {
+            assert!(persistent_turn_budget(&json!({
+                "instructions":"i","deadline_template":"t","budget_seconds":value
+            })).is_none());
+        }
     }
 }

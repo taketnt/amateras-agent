@@ -1,11 +1,18 @@
 //! Receipt-backed operations for a connection with the conversation schema installed.
-use super::{_context,_executions,_gateway,_lifecycle,_receipt::{self,invalid,refuse,WorkerResult,WorkerStore},_runtime_workers};
-use crate::persistence::workers::executions::{RegisterOptions,ReserveForAdmissionOptions,ReserveChildOptions,WorkerOperation,WorkerExecutionRecord,AdmissionWorkerScope};
-use rusqlite::{Connection,params};
-use serde_json::{Value,json};
+use super::{
+    _context, _executions, _gateway, _lifecycle,
+    _receipt::{self, invalid, refuse, WorkerResult, WorkerStore},
+    _runtime_workers,
+};
+use crate::persistence::workers::executions::{
+    AdmissionWorkerScope, RegisterOptions, ReserveChildOptions, ReserveForAdmissionOptions,
+    WorkerExecutionRecord, WorkerOperation,
+};
+use rusqlite::{params, Connection};
+use serde_json::{json, Value};
 
 /// The authority owner must establish its epoch separately.
-pub fn ensure_worker_schema(db:&Connection)->rusqlite::Result<()>{
+pub fn ensure_worker_schema(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(r#"
 CREATE TABLE IF NOT EXISTS runtime_epoch (
     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -95,67 +102,181 @@ CREATE INDEX IF NOT EXISTS idx_worker_executions_open ON worker_executions(statu
 }
 
 pub struct SQLiteWorkerStore;
-impl WorkerStore for SQLiteWorkerStore{
-    fn readable_ids(&self,db:&Connection,sid:&str)->WorkerResult<Vec<String>>{_runtime_workers::runtime_lineage(db,sid)}
-    fn session_context(&self,db:&Connection,sid:&str)->WorkerResult<Value>{_context::worker_context(db,sid)}
-    fn restore_turn_clock(&self,db:&Connection,sid:&str)->WorkerResult<()>{_executions::sync_clock(db,sid)}
-    fn turn_key(&self,db:&Connection,sid:&str)->WorkerResult<String>{
-        let ids=serde_json::to_string(&_runtime_workers::runtime_lineage(db,sid)?)?;
+impl WorkerStore for SQLiteWorkerStore {
+    fn readable_ids(&self, db: &Connection, sid: &str) -> WorkerResult<Vec<String>> {
+        _runtime_workers::runtime_lineage(db, sid)
+    }
+    fn session_context(&self, db: &Connection, sid: &str) -> WorkerResult<Value> {
+        _context::worker_context(db, sid)
+    }
+    fn restore_turn_clock(&self, db: &Connection, sid: &str) -> WorkerResult<()> {
+        _executions::sync_clock(db, sid)
+    }
+    fn turn_key(&self, db: &Connection, sid: &str) -> WorkerResult<String> {
+        let ids = serde_json::to_string(&_runtime_workers::runtime_lineage(db, sid)?)?;
         let key=db.query_row("SELECT id FROM sessions WHERE id IN (SELECT value FROM json_each(?1)) AND (parent_session_id IS NULL OR parent_session_id NOT IN (SELECT value FROM json_each(?1))) ORDER BY id LIMIT 1",[ids],|r|r.get(0))?;
         Ok(key)
     }
-    fn supports_operation(&self,name:&str)->bool{
-        _context::WORKER_CONTEXT_HANDLERS.contains(&name)||_lifecycle::WORKER_LIFECYCLE_HANDLERS.contains(&name)
+    fn supports_operation(&self, name: &str) -> bool {
+        _context::WORKER_CONTEXT_HANDLERS.contains(&name)
+            || _lifecycle::WORKER_LIFECYCLE_HANDLERS.contains(&name)
     }
-    fn additional_operation(&self,db:&Connection,sid:&str,op:&str,p:&Value)->WorkerResult<Value>{
-        if _context::WORKER_CONTEXT_HANDLERS.contains(&op){_context::handle(db,sid,op,p)}else{_lifecycle::handle(db,sid,op,p)}
-    }
-    fn append(&self,db:&Connection,sid:&str,p:&mut Value)->WorkerResult<i64>{
-        let key=self.turn_key(db,sid)?;
-        let busy:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM session_turn_leases WHERE conversation_id=? AND expires_at>? AND holder IS NOT ?)",params![key,_receipt::now(),p["turn_lease_holder"].as_str()],|r|r.get(0))?;
-        if busy{return Err(refuse("stale_generation"))}
-        let rows=p["messages"].as_array_mut().ok_or_else(invalid)?;
-        let mut seq:i64=db.query_row("SELECT row_count FROM sessions WHERE id=?",[sid],|r|r.get(0))?;
-        let count:i64=db.query_row("SELECT count(*) FROM messages WHERE session_id=?",[sid],|r|r.get(0))?;
-        if count!=seq{return Err(refuse("stale_generation"))}
-        let mut added=0;
-        for row in rows{
-            if let Some(id)=row["_row_id"].as_i64(){
-                let valid:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM messages WHERE session_id=? AND rowid=?)",params![sid,id],|r|r.get(0))?;
-                if !valid{return Err(refuse("permission_denied"))}
-                continue
-            }
-            if !matches!(row["role"].as_str(),Some("user"|"assistant"|"tool")){return Err(invalid())}
-            if row["timestamp"].is_null(){row["timestamp"]=json!(_receipt::now());}
-            db.execute("INSERT INTO messages(session_id,seq,body) VALUES(?,?,?)",params![sid,seq,row.to_string()])?;
-            row["_row_id"]=json!(db.last_insert_rowid());
-            seq+=1;added+=1;
+    fn additional_operation(
+        &self,
+        db: &Connection,
+        sid: &str,
+        op: &str,
+        p: &Value,
+    ) -> WorkerResult<Value> {
+        if _context::WORKER_CONTEXT_HANDLERS.contains(&op) {
+            _context::handle(db, sid, op, p)
+        } else {
+            _lifecycle::handle(db, sid, op, p)
         }
-        if added>0{db.execute("UPDATE sessions SET row_count=?,revision=revision+1,updated_at=CAST(strftime('%s','now') AS INTEGER) WHERE id=?",params![seq,sid])?;}
+    }
+    fn append(&self, db: &Connection, sid: &str, p: &mut Value) -> WorkerResult<i64> {
+        let key = self.turn_key(db, sid)?;
+        let busy:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM session_turn_leases WHERE conversation_id=? AND expires_at>? AND holder IS NOT ?)",params![key,_receipt::now(),p["turn_lease_holder"].as_str()],|r|r.get(0))?;
+        if busy {
+            return Err(refuse("stale_generation"));
+        }
+        let rows = p["messages"].as_array_mut().ok_or_else(invalid)?;
+        let mut seq: i64 =
+            db.query_row("SELECT row_count FROM sessions WHERE id=?", [sid], |r| {
+                r.get(0)
+            })?;
+        let count: i64 = db.query_row(
+            "SELECT count(*) FROM messages WHERE session_id=?",
+            [sid],
+            |r| r.get(0),
+        )?;
+        if count != seq {
+            return Err(refuse("stale_generation"));
+        }
+        let mut added = 0;
+        for row in rows {
+            if let Some(id) = row["_row_id"].as_i64() {
+                let valid: bool = db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM messages WHERE session_id=? AND rowid=?)",
+                    params![sid, id],
+                    |r| r.get(0),
+                )?;
+                if !valid {
+                    return Err(refuse("permission_denied"));
+                }
+                continue;
+            }
+            if !matches!(row["role"].as_str(), Some("user" | "assistant" | "tool")) {
+                return Err(invalid());
+            }
+            if row["timestamp"].is_null() {
+                row["timestamp"] = json!(_receipt::now());
+            }
+            db.execute(
+                "INSERT INTO messages(session_id,seq,body) VALUES(?,?,?)",
+                params![sid, seq, row.to_string()],
+            )?;
+            row["_row_id"] = json!(db.last_insert_rowid());
+            seq += 1;
+            added += 1;
+        }
+        if added > 0 {
+            db.execute("UPDATE sessions SET row_count=?,revision=revision+1,updated_at=CAST(strftime('%s','now') AS INTEGER) WHERE id=?",params![seq,sid])?;
+        }
         Ok(added)
     }
 }
 
-pub struct SQLiteWorkerExecutionRepository<'a>{db:&'a mut Connection,store:&'a dyn WorkerStore}
-impl<'a> SQLiteWorkerExecutionRepository<'a>{
-    pub fn new(db:&'a mut Connection)->Self{Self{db,store:&SQLiteWorkerStore}}
-    pub fn with_store(db:&'a mut Connection,store:&'a dyn WorkerStore)->Self{Self{db,store}}
-    pub fn persist_operation(&mut self,op:&WorkerOperation,name:&str,payload:&Value)->WorkerResult<Value>{
-        _receipt::mutate_worker_execution(self.store,self.db,op,name,payload)
+pub struct SQLiteWorkerExecutionRepository<'a> {
+    db: &'a mut Connection,
+    store: &'a dyn WorkerStore,
+}
+impl<'a> SQLiteWorkerExecutionRepository<'a> {
+    pub fn new(db: &'a mut Connection) -> Self {
+        Self {
+            db,
+            store: &SQLiteWorkerStore,
+        }
     }
-    pub fn register(&mut self,o:&RegisterOptions)->WorkerResult<WorkerExecutionRecord>{_executions::register_worker_execution(self.db,o)}
-    pub fn adopt(&mut self,epoch:u64,id:&str,sid:&str,generation:u64,secret:&str)->WorkerResult<WorkerExecutionRecord>{
-        _executions::adopt_worker_execution(self.db,epoch,id,sid,generation,secret)
+    pub fn with_store(db: &'a mut Connection, store: &'a dyn WorkerStore) -> Self {
+        Self { db, store }
     }
-    pub fn finish(&mut self,op:&WorkerOperation)->WorkerResult<()>{self.persist_operation(op,"execution.finish",&json!({}))?;Ok(())}
-    pub fn reserve_for_admission(&mut self,o:&ReserveForAdmissionOptions)->WorkerResult<AdmissionWorkerScope>{_gateway::reserve_admission_worker(self.db,o)}
-    pub fn reserve_child(&mut self,op:&WorkerOperation,o:&ReserveChildOptions)->WorkerResult<Value>{_gateway::reserve_child(self.db,op,o)}
-    pub fn verify_claim(&self,id:&str,sid:&str,generation:u64,secret:&str)->WorkerResult<WorkerExecutionRecord>{_gateway::verify_claim(self.db,id,sid,generation,secret)}
-    pub fn execution_session(&self,id:&str)->WorkerResult<Option<String>>{_gateway::execution_session(self.db,id)}
-    pub fn has_live_worker(&self)->WorkerResult<bool>{_gateway::has_live_worker(self.db)}
-    pub fn detached_reservations(&self,epoch:u64)->WorkerResult<Vec<Value>>{_runtime_workers::read_detached_reservations(self.db,epoch)}
-    pub fn detached_holds(&self,epoch:u64)->WorkerResult<Vec<Value>>{_runtime_workers::read_detached_holds(self.db,epoch)}
-    pub fn record_hold_stop(&mut self,epoch:u64,id:&str,generation:u64)->WorkerResult<bool>{_runtime_workers::record_hold_stop(self.db,epoch,id,generation)}
-    pub fn claim_origin(&self,id:&str,sid:&str)->WorkerResult<String>{super::_compression::worker_claim_origin(self.db,id,sid)}
-    pub fn publication_target(&self,op:&WorkerOperation,name:&str,p:&Value)->WorkerResult<String>{super::_compression::worker_retry_target(self.db,op,name,p)}
+    pub fn persist_operation(
+        &mut self,
+        op: &WorkerOperation,
+        name: &str,
+        payload: &Value,
+    ) -> WorkerResult<Value> {
+        _receipt::mutate_worker_execution(self.store, self.db, op, name, payload)
+    }
+    pub fn register(&mut self, o: &RegisterOptions) -> WorkerResult<WorkerExecutionRecord> {
+        _executions::register_worker_execution(self.db, o)
+    }
+    pub fn adopt(
+        &mut self,
+        epoch: u64,
+        id: &str,
+        sid: &str,
+        generation: u64,
+        secret: &str,
+    ) -> WorkerResult<WorkerExecutionRecord> {
+        _executions::adopt_worker_execution(self.db, epoch, id, sid, generation, secret)
+    }
+    pub fn finish(&mut self, op: &WorkerOperation) -> WorkerResult<()> {
+        self.persist_operation(op, "execution.finish", &json!({}))?;
+        Ok(())
+    }
+    pub fn reserve_for_admission(
+        &mut self,
+        o: &ReserveForAdmissionOptions,
+    ) -> WorkerResult<AdmissionWorkerScope> {
+        _gateway::reserve_admission_worker(self.db, o)
+    }
+    pub fn reserve_child(
+        &mut self,
+        op: &WorkerOperation,
+        o: &ReserveChildOptions,
+    ) -> WorkerResult<Value> {
+        _gateway::reserve_child(self.db, op, o)
+    }
+    pub fn verify_claim(
+        &self,
+        id: &str,
+        sid: &str,
+        generation: u64,
+        secret: &str,
+    ) -> WorkerResult<WorkerExecutionRecord> {
+        _gateway::verify_claim(self.db, id, sid, generation, secret)
+    }
+    pub fn execution_session(&self, id: &str) -> WorkerResult<Option<String>> {
+        _gateway::execution_session(self.db, id)
+    }
+    pub fn has_live_worker(&self) -> WorkerResult<bool> {
+        _gateway::has_live_worker(self.db)
+    }
+    pub fn detached_reservations(&self, epoch: u64) -> WorkerResult<Vec<Value>> {
+        _runtime_workers::read_detached_reservations(self.db, epoch)
+    }
+    pub fn detached_holds(&self, epoch: u64) -> WorkerResult<Vec<Value>> {
+        _runtime_workers::read_detached_holds(self.db, epoch)
+    }
+    pub fn record_hold_stop(
+        &mut self,
+        epoch: u64,
+        id: &str,
+        generation: u64,
+    ) -> WorkerResult<bool> {
+        _runtime_workers::record_hold_stop(self.db, epoch, id, generation)
+    }
+    pub fn claim_origin(&self, id: &str, sid: &str) -> WorkerResult<String> {
+        super::_compression::worker_claim_origin(self.db, id, sid)
+    }
+    pub fn publication_target(
+        &self,
+        op: &WorkerOperation,
+        name: &str,
+        p: &Value,
+    ) -> WorkerResult<String> {
+        super::_compression::worker_retry_target(self.db, op, name, p)
+    }
 }

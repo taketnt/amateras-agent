@@ -1,29 +1,63 @@
 //! Worker constructor. The caller owns the transaction and validates worker identity.
-use rusqlite::{params,OptionalExtension,Result,Transaction};
+use rusqlite::{params, OptionalExtension, Result, Transaction};
 use serde_json::Value;
-use sha2::{Digest,Sha256};
+use sha2::{Digest, Sha256};
 
 pub fn insert_session_row_in_transaction(
-    tx:&Transaction<'_>,sid:&str,source:&str,fields:&Value,own_profile:&str,now:f64,
-)->Result<()> {
-    if sid.trim().is_empty() || !now.is_finite(){return Err(rusqlite::Error::InvalidQuery);}
+    tx: &Transaction<'_>,
+    sid: &str,
+    source: &str,
+    fields: &Value,
+    own_profile: &str,
+    now: f64,
+) -> Result<()> {
+    if sid.trim().is_empty() || !now.is_finite() {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
     super::turn_clock::ensure_turn_clock_schema(tx)?;
-    let prior=tx.query_row("SELECT parent_session_id FROM sessions WHERE id=?1",[sid],|r|r.get::<_,Option<String>>(0)).optional()?;
-    if prior.is_none() && tx.query_row("SELECT EXISTS(SELECT 1 FROM state_meta WHERE key=?1)",
-        [format!("gateway.retired_session.v1.{sid}")],|r|r.get::<_,bool>(0))? {
+    let prior = tx
+        .query_row(
+            "SELECT parent_session_id FROM sessions WHERE id=?1",
+            [sid],
+            |r| r.get::<_, Option<String>>(0),
+        )
+        .optional()?;
+    if prior.is_none()
+        && tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM state_meta WHERE key=?1)",
+            [format!("gateway.retired_session.v1.{sid}")],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
         return Err(rusqlite::Error::QueryReturnedNoRows);
     }
-    let mut cfg=fields["model_config"].clone();
-    if fields["session_key"].as_str().is_some_and(|s|!s.is_empty()) && !cfg["_reset_from"].is_null() {
-        if let Some(map)=cfg.as_object_mut(){map.remove("_delegate_from");}
+    let mut cfg = fields["model_config"].clone();
+    if fields["session_key"]
+        .as_str()
+        .is_some_and(|s| !s.is_empty())
+        && !cfg["_reset_from"].is_null()
+    {
+        if let Some(map) = cfg.as_object_mut() {
+            map.remove("_delegate_from");
+        }
     }
-    let config=cfg.as_object().filter(|m|!m.is_empty()).map(|_|cfg.to_string());
-    let hash=if let Some(prompt)=fields["system_prompt"].as_str().filter(|s|!s.is_empty()){
-        let h=format!("{:x}",Sha256::digest(prompt.as_bytes()));
-        tx.execute("INSERT OR IGNORE INTO system_prompts(hash,prompt) VALUES(?1,?2)",params![h,prompt])?;
+    let config = cfg
+        .as_object()
+        .filter(|m| !m.is_empty())
+        .map(|_| cfg.to_string());
+    let hash = if let Some(prompt) = fields["system_prompt"].as_str().filter(|s| !s.is_empty()) {
+        let h = format!("{:x}", Sha256::digest(prompt.as_bytes()));
+        tx.execute(
+            "INSERT OR IGNORE INTO system_prompts(hash,prompt) VALUES(?1,?2)",
+            params![h, prompt],
+        )?;
         Some(h)
-    }else{None};
-    let parent=fields["parent_session_id"].as_str().filter(|s|!s.is_empty());
+    } else {
+        None
+    };
+    let parent = fields["parent_session_id"]
+        .as_str()
+        .filter(|s| !s.is_empty());
     tx.execute(r#"INSERT INTO sessions(id,revision,phase,row_count,todos,source,created_source,user_id,session_key,chat_id,chat_type,
         model,model_config,system_prompt_hash,parent_session_id,started_at)
         VALUES(?1,0,'new',0,'{"revision":0,"todos":[]}',?2,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
@@ -42,32 +76,65 @@ pub fn insert_session_row_in_transaction(
         chat_type=coalesce(sessions.chat_type,excluded.chat_type),parent_session_id=coalesce(sessions.parent_session_id,excluded.parent_session_id)"#,
         params![sid,source,fields["user_id"].as_str(),fields["session_key"].as_str(),fields["chat_id"].as_str(),fields["chat_type"].as_str(),
             fields["model"].as_str(),config,hash,parent,now])?;
-    if let Some(h)=hash {
+    if let Some(h) = hash {
         tx.execute("DELETE FROM system_prompts WHERE hash=?1 AND NOT EXISTS(SELECT 1 FROM sessions WHERE system_prompt_hash=?1)",[h])?;
     }
-    tx.execute_batch("CREATE TABLE IF NOT EXISTS session_lifecycle(
-        id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,metadata TEXT NOT NULL)")?;
-    let get_meta=|id:&str|->Result<Value>{
-        let raw=tx.query_row("SELECT metadata FROM session_lifecycle WHERE id=?1",[id],|r|r.get::<_,String>(0)).optional()?;
-        serde_json::from_str(raw.as_deref().unwrap_or("{}")).map_err(|_|rusqlite::Error::InvalidQuery)
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS session_lifecycle(
+        id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,metadata TEXT NOT NULL)",
+    )?;
+    let get_meta = |id: &str| -> Result<Value> {
+        let raw = tx
+            .query_row(
+                "SELECT metadata FROM session_lifecycle WHERE id=?1",
+                [id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?;
+        serde_json::from_str(raw.as_deref().unwrap_or("{}"))
+            .map_err(|_| rusqlite::Error::InvalidQuery)
     };
-    let mut meta=get_meta(sid)?;
-    if !meta.is_object(){return Err(rusqlite::Error::InvalidQuery);}
-    for k in ["thread_id","cwd","profile_name","transport_profile","git_repo_root","origin_json","display_name"]{
-        if meta[k].is_null() && !fields[k].is_null(){meta[k]=fields[k].clone();}
+    let mut meta = get_meta(sid)?;
+    if !meta.is_object() {
+        return Err(rusqlite::Error::InvalidQuery);
     }
-    if meta["profile_name"].as_str().unwrap_or("").trim().is_empty() && !own_profile.trim().is_empty(){meta["profile_name"]=own_profile.into();}
-    if let Some(pid)=prior.flatten().as_deref().or(parent) {
-        let inherited=get_meta(pid)?;
-        for k in ["cwd","git_repo_root"] {
-            if meta[k].is_null() && !inherited[k].is_null(){meta[k]=inherited[k].clone();}
+    for k in [
+        "thread_id",
+        "cwd",
+        "profile_name",
+        "transport_profile",
+        "git_repo_root",
+        "origin_json",
+        "display_name",
+    ] {
+        if meta[k].is_null() && !fields[k].is_null() {
+            meta[k] = fields[k].clone();
         }
-        if super::turn_clock::conversation(tx,sid,true)?.contains(pid) {
+    }
+    if meta["profile_name"]
+        .as_str()
+        .unwrap_or("")
+        .trim()
+        .is_empty()
+        && !own_profile.trim().is_empty()
+    {
+        meta["profile_name"] = own_profile.into();
+    }
+    if let Some(pid) = prior.flatten().as_deref().or(parent) {
+        let inherited = get_meta(pid)?;
+        for k in ["cwd", "git_repo_root"] {
+            if meta[k].is_null() && !inherited[k].is_null() {
+                meta[k] = inherited[k].clone();
+            }
+        }
+        if super::turn_clock::conversation(tx, sid, true)?.contains(pid) {
             tx.execute("UPDATE sessions SET session_key=coalesce(session_key,(SELECT session_key FROM sessions WHERE id=?2)),
                 chat_id=coalesce(chat_id,(SELECT chat_id FROM sessions WHERE id=?2)),
                 chat_type=coalesce(chat_type,(SELECT chat_type FROM sessions WHERE id=?2)) WHERE id=?1",params![sid,pid])?;
-            for k in ["thread_id","transport_profile","origin_json"] {
-                if meta[k].is_null() && !inherited[k].is_null(){meta[k]=inherited[k].clone();}
+            for k in ["thread_id", "transport_profile", "origin_json"] {
+                if meta[k].is_null() && !inherited[k].is_null() {
+                    meta[k] = inherited[k].clone();
+                }
             }
         }
     }

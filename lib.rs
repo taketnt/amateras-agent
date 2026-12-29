@@ -1171,6 +1171,7 @@ pub mod plugins {
     }
 }
 pub mod hermes_cli {
+    pub mod reasoning_persistent;
     pub mod subcommands {
         pub mod slack;
     }

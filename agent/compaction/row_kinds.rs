@@ -115,7 +115,7 @@ fn visible(content: &Value) -> bool {
             .rsplit(':')
             .next()
             .unwrap_or_default();
-        if !matches!(
+        if !(matches!(
             local,
             "think"
                 | "thinking"
@@ -132,7 +132,7 @@ fn visible(content: &Value) -> bool {
                 | "function_calls"
                 | "toolcall"
                 | "tool_result"
-        ) && !(local == "function" && name.contains("name="))
+        ) || local == "function" && name.contains("name="))
         {
             return true;
         }

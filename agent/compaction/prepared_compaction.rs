@@ -756,6 +756,7 @@ impl PreparedCompaction {
         .ok()
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn take_with(
         &self,
         rows: &[Value],
@@ -958,6 +959,7 @@ impl DeferredGuard {
         false
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn defer_for_running_prepared(
         &mut self,
         state: &PreparedCompaction,

@@ -382,7 +382,7 @@ fn result_id(row: &Value) -> &str {
         .filter(|s| !s.is_empty())
         .unwrap_or(raw)
 }
-fn reused<'a>(original: &'a [Value]) -> HashSet<&'a str> {
+fn reused(original: &[Value]) -> HashSet<&str> {
     let (mut seen, mut duplicates) = (HashSet::new(), HashSet::new());
     for row in original.iter().filter(|row| role(row) == "assistant") {
         for id in call_ids(row) {

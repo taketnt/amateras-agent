@@ -72,7 +72,7 @@ impl Compression<'_> {
             {
                 next.compaction_count = self.session.compaction_count;
                 next.last_prompt_tokens = tokens;
-                next.guard_snapshot = self.session.guard_snapshot.clone();
+                next.guard_snapshot = self.session.guard_snapshot;
                 report.messages = history.to_vec();
                 report.after_rows = history.len();
                 report.after_tokens = report.before_tokens;

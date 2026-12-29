@@ -42,3 +42,17 @@ pub fn state_db(create: bool) -> Result<PathBuf, String> {
     }
     Ok(home.join("state.db"))
 }
+
+/// SQLite's NOFOLLOW rejects a symlink anywhere in the path, including system
+/// ones such as macOS `/var`. Resolve the directory only, so that a database
+/// file which is itself a symlink is still refused.
+pub(crate) fn resolve_parent(path: &std::path::Path) -> Result<PathBuf, String> {
+    let name = path.file_name().ok_or("database path has no file name")?;
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    Ok(fs::canonicalize(parent)
+        .map_err(|e| e.to_string())?
+        .join(name))
+}

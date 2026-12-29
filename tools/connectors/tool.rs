@@ -36,7 +36,7 @@ pub fn filter_hosted_rows(
 pub struct ConnectionView<'a> {
     pub servers: &'a Value,
     pub hosted: &'a [Value],
-    pub visible_count: &'a dyn Fn(&'a str) -> Option<usize>,
+    pub visible_count: &'a dyn Fn(&str) -> Option<usize>,
 }
 pub fn manage_connections<H: TransportHost>(
     args: &Value,

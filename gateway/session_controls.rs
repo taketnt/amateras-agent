@@ -1,140 +1,289 @@
 //! Per-transport authority boundary for session RPC. Identity and session
 //! ownership come from the authenticated host, never the request body.
 use crate::persistence::core::errors::AuthorityRefusal;
-use serde_json::{Value,json};
-use std::collections::{HashSet,HashMap};
-pub type ControlResult<T=Value>=Result<T,AuthorityRefusal>;
-pub(crate) fn invalid()->AuthorityRefusal{AuthorityRefusal::new("invalid_params")}
-pub(crate) fn denied()->AuthorityRefusal{AuthorityRefusal::new("permission_denied")}
-pub(crate) fn text(v:&Value)->ControlResult<&str>{v.as_str().filter(|s|!s.trim().is_empty()).ok_or_else(invalid)}
-pub(crate) fn fields(params:&Value,allowed:&[&str])->ControlResult<()>{
-    if params.as_object().is_some_and(|m|m.keys().all(|k|allowed.contains(&k.as_str()))){Ok(())}else{Err(invalid())}
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+pub type ControlResult<T = Value> = Result<T, AuthorityRefusal>;
+pub(crate) fn invalid() -> AuthorityRefusal {
+    AuthorityRefusal::new("invalid_params")
 }
-pub struct AuthorityConnection{
-    subject:String,profile:String,capabilities:HashSet<String>,host_scoped:bool,
-    subscriptions:HashMap<String,u64>,staged_images:HashMap<String,Vec<Value>>,
-    closed:bool,pub draining:bool,
+pub(crate) fn denied() -> AuthorityRefusal {
+    AuthorityRefusal::new("permission_denied")
 }
-impl AuthorityConnection{
+pub(crate) fn text(v: &Value) -> ControlResult<&str> {
+    v.as_str()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(invalid)
+}
+pub(crate) fn fields(params: &Value, allowed: &[&str]) -> ControlResult<()> {
+    if params
+        .as_object()
+        .is_some_and(|m| m.keys().all(|k| allowed.contains(&k.as_str())))
+    {
+        Ok(())
+    } else {
+        Err(invalid())
+    }
+}
+pub struct AuthorityConnection {
+    subject: String,
+    profile: String,
+    capabilities: HashSet<String>,
+    host_scoped: bool,
+    subscriptions: HashMap<String, u64>,
+    staged_images: HashMap<String, Vec<Value>>,
+    closed: bool,
+    pub draining: bool,
+}
+impl AuthorityConnection {
     /// Build from a verified transport identity, never client-supplied capabilities.
-    pub fn new(profile:&str,instance:&str,identity:&Value,operator:bool)->ControlResult<Self>{
-        let subject=text(&identity["user_id"]).map_err(|_|denied())?;
-        if profile.is_empty() || instance.is_empty() || identity.get("instance_id").is_some_and(|id|id!=instance) ||
-            identity.get("profile_id").is_some_and(|id|id!=profile){return Err(denied())}
-        let mut capabilities:HashSet<String>=if let Some(raw)=identity.get("capabilities"){
-            raw.as_array().ok_or_else(denied)?.iter().map(|v|text(v).map(str::to_owned)).collect::<ControlResult<_>>()?
-        }else{
-            ["session:read","session:submit","session:control","session:approve","session:respond","session:create"].into_iter().map(str::to_owned).collect()
+    pub fn new(
+        profile: &str,
+        instance: &str,
+        identity: &Value,
+        operator: bool,
+    ) -> ControlResult<Self> {
+        let subject = text(&identity["user_id"]).map_err(|_| denied())?;
+        if profile.is_empty()
+            || instance.is_empty()
+            || identity.get("instance_id").is_some_and(|id| id != instance)
+            || identity.get("profile_id").is_some_and(|id| id != profile)
+        {
+            return Err(denied());
+        }
+        let mut capabilities: HashSet<String> = if let Some(raw) = identity.get("capabilities") {
+            raw.as_array()
+                .ok_or_else(denied)?
+                .iter()
+                .map(|v| text(v).map(str::to_owned))
+                .collect::<ControlResult<_>>()?
+        } else {
+            [
+                "session:read",
+                "session:submit",
+                "session:control",
+                "session:approve",
+                "session:respond",
+                "session:create",
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
         };
         capabilities.remove("session:operator");
-        if operator{capabilities.insert("session:operator".into());}
-        Ok(Self{subject:subject.into(),profile:profile.into(),capabilities,host_scoped:identity["profile_scope"]=="host",
-            closed:false,draining:false,subscriptions:HashMap::new(),staged_images:HashMap::new()})
-    }
-    pub fn subject(&self)->&str{&self.subject}
-    pub fn profile(&self)->&str{&self.profile}
-    pub fn host_scoped(&self)->bool{self.host_scoped}
-    pub fn allows(&self,cap:&str)->bool{!self.closed && self.capabilities.contains(cap)}
-    pub fn authorize(&self,cap:&str,params:&Value)->ControlResult<()>{
-        if self.closed{return Err(AuthorityRefusal::new("runtime_retired"))}
-        if !self.allows(cap){return Err(denied())}
-        if !params.is_object(){return Err(invalid())}
-        if let Some(profile)=params.get("profile"){
-            if profile.as_str()!=Some(self.profile()){return Err(AuthorityRefusal::new("profile_mismatch"))}
+        if operator {
+            capabilities.insert("session:operator".into());
         }
-        if self.draining && !matches!(cap,"session:read"|"session:approve"|"session:respond"){
-            return Err(AuthorityRefusal::new("runtime_draining"))
+        Ok(Self {
+            subject: subject.into(),
+            profile: profile.into(),
+            capabilities,
+            host_scoped: identity["profile_scope"] == "host",
+            closed: false,
+            draining: false,
+            subscriptions: HashMap::new(),
+            staged_images: HashMap::new(),
+        })
+    }
+    pub fn subject(&self) -> &str {
+        &self.subject
+    }
+    pub fn profile(&self) -> &str {
+        &self.profile
+    }
+    pub fn host_scoped(&self) -> bool {
+        self.host_scoped
+    }
+    pub fn allows(&self, cap: &str) -> bool {
+        !self.closed && self.capabilities.contains(cap)
+    }
+    pub fn authorize(&self, cap: &str, params: &Value) -> ControlResult<()> {
+        if self.closed {
+            return Err(AuthorityRefusal::new("runtime_retired"));
+        }
+        if !self.allows(cap) {
+            return Err(denied());
+        }
+        if !params.is_object() {
+            return Err(invalid());
+        }
+        if let Some(profile) = params.get("profile") {
+            if profile.as_str() != Some(self.profile()) {
+                return Err(AuthorityRefusal::new("profile_mismatch"));
+            }
+        }
+        if self.draining && !matches!(cap, "session:read" | "session:approve" | "session:respond") {
+            return Err(AuthorityRefusal::new("runtime_draining"));
         }
         Ok(())
     }
-    pub fn attach(&mut self,sid:&str,cursor:u64,owner_check:impl FnOnce(&str,&str,&str)->bool)->ControlResult<()>{
-        self.authorize("session:read",&json!({}))?;
-        if sid.is_empty() || !owner_check(&self.subject,&self.profile,sid){return Err(denied())}
-        self.subscriptions.insert(sid.into(),cursor);
+    pub fn attach(
+        &mut self,
+        sid: &str,
+        cursor: u64,
+        owner_check: impl FnOnce(&str, &str, &str) -> bool,
+    ) -> ControlResult<()> {
+        self.authorize("session:read", &json!({}))?;
+        if sid.is_empty() || !owner_check(&self.subject, &self.profile, sid) {
+            return Err(denied());
+        }
+        self.subscriptions.insert(sid.into(), cursor);
         Ok(())
     }
-    pub fn session<'a>(&self,params:&'a Value,cap:&str)->ControlResult<&'a str>{
-        self.authorize(cap,params)?;
-        let sid=text(&params["session_id"])?;
-        if !self.subscriptions.contains_key(sid){return Err(denied())}
+    pub fn session<'a>(&self, params: &'a Value, cap: &str) -> ControlResult<&'a str> {
+        self.authorize(cap, params)?;
+        let sid = text(&params["session_id"])?;
+        if !self.subscriptions.contains_key(sid) {
+            return Err(denied());
+        }
         Ok(sid)
     }
-    pub fn detach(&mut self,sid:&str)->Option<u64>{
+    pub fn detach(&mut self, sid: &str) -> Option<u64> {
         self.staged_images.remove(sid);
         self.subscriptions.remove(sid)
     }
-    pub fn advance_cursor(&mut self,sid:&str,seq:u64)->ControlResult<()>{
-        let cursor=self.subscriptions.get_mut(sid).ok_or_else(denied)?;
-        if seq<*cursor{return Err(invalid())}
-        *cursor=seq;
+    pub fn advance_cursor(&mut self, sid: &str, seq: u64) -> ControlResult<()> {
+        let cursor = self.subscriptions.get_mut(sid).ok_or_else(denied)?;
+        if seq < *cursor {
+            return Err(invalid());
+        }
+        *cursor = seq;
         Ok(())
     }
-    pub fn stage_image(&mut self,sid:&str,reference:Value)->ControlResult<()>{
-        self.session(&json!({"session_id":sid}),"session:submit")?;
-        let entries=self.staged_images.entry(sid.into()).or_default();
-        if entries.len()>=10 || !reference.is_object(){return Err(invalid())}
+    pub fn stage_image(&mut self, sid: &str, reference: Value) -> ControlResult<()> {
+        self.session(&json!({"session_id":sid}), "session:submit")?;
+        let entries = self.staged_images.entry(sid.into()).or_default();
+        if entries.len() >= 10 || !reference.is_object() {
+            return Err(invalid());
+        }
         entries.push(reference);
         Ok(())
     }
-    pub fn staged(&self,sid:&str)->&[Value]{self.staged_images.get(sid).map(Vec::as_slice).unwrap_or_default()}
-    pub fn admitted(&mut self,sid:&str){self.staged_images.remove(sid);}
-    pub fn close(&mut self){
-        self.closed=true;
+    pub fn staged(&self, sid: &str) -> &[Value] {
+        self.staged_images
+            .get(sid)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    }
+    pub fn admitted(&mut self, sid: &str) {
+        self.staged_images.remove(sid);
+    }
+    pub fn close(&mut self) {
+        self.closed = true;
         self.subscriptions.clear();
         self.staged_images.clear();
         self.capabilities.clear();
     }
-    pub fn dispatch(&self,request:&Value,handler:impl FnOnce(&str,&Value)->ControlResult)->Value{
-        let id=&request["id"];
-        let checked=||->ControlResult{
-            if request.get("jsonrpc").is_some_and(|v|v!="2.0"){return Err(invalid())}
-            let method=text(&request["method"])?;
-            let empty=json!({});
-            let p=request.get("params").unwrap_or(&empty);
-            if let Some((cap,_))=super::session_group_controls::method_spec(method){
-                self.authorize(cap,p)?;
-                super::session_group_controls::validate(self,method,p)?;
-            }else{
-                let cap=match method{
-                    "ping"|"runtime.describe"|"session.list"|"session.active_list"|"session.resume"|
-                    "rollback.file_history"|"complete.path"|"session.info"|"session.events.since"|"session.detach"|"prompt.receipt"|"config.get"|"session.stats"=>"session:read",
-                    "session.create"=>"session:create",
-                    "rollback.file_restore"|"session.control"|"session.interrupt"|"session.mutate"|"session.steer"|"session.redirect"|"config.set"|
-                    "prompt.cancel"|"prompt.resolve_unknown"|"prompt.steer_queued"|"prompt.recheck_detached_hold"|
-                    "prompt.replace_queued"|"prompt.send_queued_next"|"prompt.resume_queue"=>"session:control",
-                    "prompt.submit"|"image.attach_bytes"|"media.attach_bytes"=>"session:submit",
-                    "approval.respond"=>"session:approve",
-                    "clarify.respond"|"clarify.lock"=>"session:respond",
-                    _=>return Err(AuthorityRefusal::new("unknown_method"))
-                };
-                if matches!(method,"ping"|"runtime.describe"|"session.list"|"session.active_list"|"session.create"|"session.resume"|"clarify.lock"){
-                    self.authorize(cap,p)?
-                }else{self.session(p,cap)?;}
-                if method=="prompt.replace_queued"{self.authorize("session:submit",p)?}
+    pub fn dispatch(
+        &self,
+        request: &Value,
+        handler: impl FnOnce(&str, &Value) -> ControlResult,
+    ) -> Value {
+        let id = &request["id"];
+        let checked = || -> ControlResult {
+            if request.get("jsonrpc").is_some_and(|v| v != "2.0") {
+                return Err(invalid());
             }
-            handler(method,p)
+            let method = text(&request["method"])?;
+            let empty = json!({});
+            let p = request.get("params").unwrap_or(&empty);
+            if let Some((cap, _)) = super::session_group_controls::method_spec(method) {
+                self.authorize(cap, p)?;
+                super::session_group_controls::validate(self, method, p)?;
+            } else {
+                let cap = match method {
+                    "ping"
+                    | "runtime.describe"
+                    | "session.list"
+                    | "session.active_list"
+                    | "session.resume"
+                    | "rollback.file_history"
+                    | "complete.path"
+                    | "session.info"
+                    | "session.events.since"
+                    | "session.detach"
+                    | "prompt.receipt"
+                    | "config.get"
+                    | "session.stats" => "session:read",
+                    "session.create" => "session:create",
+                    "rollback.file_restore"
+                    | "session.control"
+                    | "session.interrupt"
+                    | "session.mutate"
+                    | "session.steer"
+                    | "session.redirect"
+                    | "config.set"
+                    | "prompt.cancel"
+                    | "prompt.resolve_unknown"
+                    | "prompt.steer_queued"
+                    | "prompt.recheck_detached_hold"
+                    | "prompt.replace_queued"
+                    | "prompt.send_queued_next"
+                    | "prompt.resume_queue" => "session:control",
+                    "prompt.submit" | "image.attach_bytes" | "media.attach_bytes" => {
+                        "session:submit"
+                    }
+                    "approval.respond" => "session:approve",
+                    "clarify.respond" | "clarify.lock" => "session:respond",
+                    _ => return Err(AuthorityRefusal::new("unknown_method")),
+                };
+                if matches!(
+                    method,
+                    "ping"
+                        | "runtime.describe"
+                        | "session.list"
+                        | "session.active_list"
+                        | "session.create"
+                        | "session.resume"
+                        | "clarify.lock"
+                ) {
+                    self.authorize(cap, p)?
+                } else {
+                    self.session(p, cap)?;
+                }
+                if method == "prompt.replace_queued" {
+                    self.authorize("session:submit", p)?
+                }
+            }
+            handler(method, p)
         };
-        match checked(){
-            Ok(value)=>json!({"jsonrpc":"2.0","id":id,"result":value}),
-            Err(e)=>{
-                let code=match e.reason.as_str(){"unknown_method"=>-32601,"storage_unavailable"=>5001,_=>4001};
-                let mut data=json!({"reason":e.reason});
-                if let Some(field)=e.field{data["field"]=json!(field)}
+        match checked() {
+            Ok(value) => json!({"jsonrpc":"2.0","id":id,"result":value}),
+            Err(e) => {
+                let code = match e.reason.as_str() {
+                    "unknown_method" => -32601,
+                    "storage_unavailable" => 5001,
+                    _ => 4001,
+                };
+                let mut data = json!({"reason":e.reason});
+                if let Some(field) = e.field {
+                    data["field"] = json!(field)
+                }
                 json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":e.reason,"data":data}})
             }
         }
     }
 }
 
-impl AuthorityConnection{
- /// The host supplies the attached stream incarnation, never a client-provided generation.
- pub fn lock_answer(&self,requests:&mut super::session_server_requests::ServerRequests,scope:&super::session_server_requests::Scope,transport:u64,params:&Value)->ControlResult{
- self.authorize("session:respond",params)?;
- fields(params,&["profile","request_id","question_id","answer"])?;
- let viewer=super::session_server_requests::Viewer{
- scope,transport,attached:self.profile()==scope.profile&&self.subscriptions.contains_key(&scope.session),
- respond:self.allows("session:respond")
- };
- super::session_clarify_lock::clarify_lock(requests,&viewer,params).map_err(AuthorityRefusal::new)
- }
+impl AuthorityConnection {
+    /// The host supplies the attached stream incarnation, never a client-provided generation.
+    pub fn lock_answer(
+        &self,
+        requests: &mut super::session_server_requests::ServerRequests,
+        scope: &super::session_server_requests::Scope,
+        transport: u64,
+        params: &Value,
+    ) -> ControlResult {
+        self.authorize("session:respond", params)?;
+        fields(params, &["profile", "request_id", "question_id", "answer"])?;
+        let viewer = super::session_server_requests::Viewer {
+            scope,
+            transport,
+            attached: self.profile() == scope.profile
+                && self.subscriptions.contains_key(&scope.session),
+            respond: self.allows("session:respond"),
+        };
+        super::session_clarify_lock::clarify_lock(requests, &viewer, params)
+            .map_err(AuthorityRefusal::new)
+    }
 }

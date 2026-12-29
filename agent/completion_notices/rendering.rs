@@ -204,7 +204,7 @@ pub fn delegation_wakes_parent(e: &Value) -> bool {
     }
     e["role"] != "cron_run"
         && results(e).into_iter().any(|r| {
-            !done(status(r)) && !(e["stalled_after_quiet_seconds"].is_null() && stopped(status(r)))
+            !(done(status(r)) || e["stalled_after_quiet_seconds"].is_null() && stopped(status(r)))
         })
 }
 pub fn completion_resumes_parent(e: &Value) -> bool {

@@ -353,6 +353,8 @@ mod tests {
         fs::create_dir(&tmp).unwrap();
         fs::create_dir_all(store.join("projects")).unwrap();
         fs::create_dir_all(root.join("nested")).unwrap();
+        // Registered work directories are stored with links resolved.
+        let root = fs::canonicalize(root).unwrap();
         fs::write(store.join("HEAD"), "").unwrap();
         fs::write(
             store.join("projects/id.json"),

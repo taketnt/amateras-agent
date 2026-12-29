@@ -263,7 +263,7 @@ impl<'a> Maintenance<'a> {
             } else {
                 continue;
             }
-            if !orphan && !(age > 0. && age < cutoff) {
+            if !(orphan || age > 0. && age < cutoff) {
                 continue;
             }
             let size = dir_size(&dir)?;
@@ -295,7 +295,7 @@ impl<'a> Maintenance<'a> {
                     .as_f64()
                     .or_else(|| meta["last_touch"].as_str()?.parse().ok())
                     .unwrap_or(0.);
-                if !orphan && !(touch > 0. && touch < cutoff) {
+                if !(orphan || touch > 0. && touch < cutoff) {
                     continue;
                 }
                 self.git.run(

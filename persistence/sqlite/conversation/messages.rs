@@ -33,11 +33,7 @@ pub(super) fn read_resume(
             |r| r.get(0),
         )
         .map_err(|e| e.to_string())?;
-    if actual > limit {
-        return Err(format!(
-            "resume message limit exceeded ({actual} > {limit})"
-        ));
-    }
+    super::_store::core::check_resume_limit(actual,limit)?;
     if actual != count {
         return Err("incomplete transcript".into());
     }

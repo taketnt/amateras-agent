@@ -545,8 +545,9 @@ pub(super) fn handle(
     match name {
         "compression.watermark" => {
             fields(p, &[], &[])?;
+            let legacy:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('messages') WHERE name='active')",[],|r|r.get(0))?;
             let n: i64 = db.query_row(
-                "SELECT COALESCE(MAX(id),0) FROM messages WHERE session_id=? AND active=1",
+                if legacy{"SELECT COALESCE(MAX(rowid),0) FROM messages WHERE session_id=? AND active=1"}else{"SELECT COALESCE(MAX(rowid),0) FROM messages WHERE session_id=? AND coalesce(json_extract(body,'$.active'),1)=1"},
                 [sid],
                 |r| r.get(0),
             )?;

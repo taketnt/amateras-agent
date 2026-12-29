@@ -270,7 +270,7 @@ pub(super) fn validate_messages(
         if let Some(id) = row.get("_row_id") {
             let id = id.as_i64().ok_or_else(invalid)?;
             if !conn.query_row(
-                "SELECT EXISTS(SELECT 1 FROM messages WHERE id=? AND session_id=?)",
+                "SELECT EXISTS(SELECT 1 FROM messages WHERE rowid=? AND session_id=?)",
                 params![id, sid],
                 |r| r.get::<_, bool>(0),
             )? {

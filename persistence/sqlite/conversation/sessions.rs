@@ -183,6 +183,8 @@ pub(crate) fn connect(path: &Path, create: bool) -> Result<Connection, String> {
         &reader,
     ))
     .map_err(|_| compat::REFUSAL_REASON.to_owned())?;
+    super::_store::turn_clock::ensure_turn_clock_schema(&tx).map_err(err)?;
+    super::_store::reply_hold_rows::backfill_reply_holds(&tx,256).map_err(err)?;
     tx.commit().map_err(err)?;
     Ok(db)
 }

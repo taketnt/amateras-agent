@@ -1,0 +1,60 @@
+use std::collections::{BTreeMap,BTreeSet};
+use serde_json::Value;
+pub fn session_expiry_timestamp(info:&Value)->Option<f64>{
+    let v=&info["expires_at"];
+    if let Some(n)=v.as_f64(){return Some(n);}
+    let raw=v.as_str()?.trim();
+    let raw=raw.strip_suffix('z').map_or_else(||raw.to_owned(),|v|format!("{v}Z"));
+    let raw=if raw.len()==10||raw.len()==8{format!("{raw}T00:00:00")}else{raw};
+    crate::cron::jobs_time::oneshot_instant(&raw,Some("UTC"))
+}
+pub fn session_has_expired(info:&Value,now:f64)->bool{
+    session_expiry_timestamp(info).is_some_and(|deadline|now>=deadline)
+}
+#[derive(Default)]
+pub struct TabActivity{
+    pub timestamps:BTreeMap<String,f64>,
+    pub created:BTreeSet<String>,
+    pub protected:BTreeSet<String>,
+}
+impl TabActivity{
+    pub fn record_session_created_targets(&mut self,ids:&[String],now:f64){
+        if !now.is_finite(){return;}
+        for id in ids.iter().filter(|s|!s.is_empty()){
+            self.created.insert(id.clone());
+            self.timestamps.insert(id.clone(),now);
+        }
+    }
+    pub fn forget(&mut self,id:&str){
+        self.timestamps.remove(id);
+        self.created.remove(id);
+        self.protected.remove(id);
+    }
+    /// Plan only. Protect human-owned tabs and always leave at least one page.
+    pub fn select_tabs_to_close(&self,pages:&[String],close:&BTreeSet<String>,now:f64,
+        max_tabs:usize,idle_timeout:f64)->Vec<String>{
+        if !now.is_finite(){return vec![];}
+        let mut seen=BTreeSet::new();
+        let mut remaining:Vec<_>=pages.iter().filter(|id|seen.insert((*id).clone())).cloned().collect();
+        let mut out=Vec::new();
+        let age=|id:&str|self.timestamps.get(id).copied().filter(|v|v.is_finite()).unwrap_or(now);
+        for pass in 0..3{
+            if pass==2{
+                if max_tabs==0{break;}
+                remaining.sort_by(|a,b|age(a).total_cmp(&age(b)));
+            }
+            let mut count=remaining.len();
+            remaining.retain(|id|{
+                if count<=1||self.protected.contains(id)||!self.created.contains(id){return true;}
+                let remove=match pass{
+                    0=>close.contains(id),
+                    1=>idle_timeout>0.0&&now-age(id)>=idle_timeout,
+                    _=>count>max_tabs,
+                };
+                if remove{count-=1;out.push(id.clone());}
+                !remove
+            });
+        }
+        out
+    }
+}

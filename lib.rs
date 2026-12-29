@@ -250,7 +250,60 @@ pub mod utils {
     pub mod url_safety;
     pub mod urls;
 }
+pub mod browser {
+pub mod desktop_profile;
+pub mod exec_workspace;
+pub mod harness_launcher;
+pub mod launcher;
+pub mod launcher_holders;
+pub mod lightpanda;
+pub mod session;
+pub mod session_cdp;
+pub mod session_cloud;
+pub mod session_lifecycle;
+pub mod session_real_profile;
+pub mod session_sandbox;
+pub mod supervisor;
+pub mod supervisor_capture;
+pub mod supervisor_dialogs;
+pub mod supervisor_frames;
+}
+pub mod hermes_platform {
+pub mod declaration;
+pub mod host {
+pub mod cuda_driver;
+pub mod darwin_pci;
+pub mod facts;
+pub mod filesystems;
+pub mod gpu_adapters;
+pub mod products;
+pub mod runtime;
+pub mod summary;
+}
+pub mod resolver {
+pub mod app;
+pub mod availability;
+pub mod base;
+pub mod core;
+pub mod git;
+pub mod known_dirs;
+pub mod windows_package;
+pub mod windows_system;
+}
+}
+pub use hermes_platform as amateras_platform;
 pub mod bots {
+ pub mod desktop {
+pub mod idle_watch;
+pub mod install;
+pub mod lease;
+pub mod placement;
+pub mod resources;
+pub mod rfb_filter;
+pub mod runtime;
+pub mod sandbox_host;
+pub mod thumbnail;
+}
     pub mod delivery_status;
     pub mod dm_chain;
     pub mod dm_coordination;

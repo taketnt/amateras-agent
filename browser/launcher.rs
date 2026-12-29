@@ -1,0 +1,55 @@
+use super::desktop_profile::dock_argv;
+use std::path::Path;
+use crate::approval::context::{ApprovalContext,ScopedGate};
+use serde_json::json;
+
+pub fn launch_timeout(timeout:Option<u64>,command_timeout:u64)->u64{timeout.unwrap_or(command_timeout.max(120))}
+pub fn merge_disable_features(args:&mut Vec<String>){
+    let mut features=Vec::new();
+    for arg in args.iter(){
+        if let Some(csv)=arg.strip_prefix("--disable-features="){
+            for f in csv.split(',').filter(|s|!s.is_empty()){
+                if !features.contains(&f){features.push(f);}
+            }
+        }
+    }
+    if features.is_empty(){return;}
+    let merged=format!("--disable-features={}",features.join(","));
+    args.retain(|s|!s.starts_with("--disable-features="));
+    args.push(merged);
+}
+pub fn read_devtools_file(text:&str)->Option<(u16,String)>{
+    let mut lines=text.trim_start_matches('\u{feff}').lines();
+    let port=lines.next()?.trim().parse::<u16>().ok()?;
+    let path=lines.next()?.trim();
+    let raw=format!("ws://127.0.0.1:{port}{path}");
+    super::session_cdp::resolve_cdp_override(&raw,None)?;
+    Some((port,path.into()))
+}
+pub fn build_chromium_argv(exe:&Path,state:&Path,headed:bool,extra:&[&str])->Result<Vec<String>,&'static str>{
+    let mut args=dock_argv(exe,state).ok_or("invalid isolated browser paths")?;
+    args.extend(["--disable-background-networking".into(),"--disable-sync".into(),"--disable-default-apps".into()]);
+    if !headed{args.push("--headless=new".into());}
+    for arg in extra{
+        match *arg{
+            "--mute-audio"|"--disable-gpu"|"--hide-scrollbars"|"--disable-dev-shm-usage"=>args.push((*arg).into()),
+            _=>return Err("unsupported browser argument"),
+        }
+    }
+    merge_disable_features(&mut args);
+    args.push("about:blank".into());
+    Ok(args)
+}
+pub struct BrowserApproval<'a>{
+    pub gate:&'a mut ScopedGate,pub ctx:&'a ApprovalContext,
+}
+impl BrowserApproval<'_>{
+    /// Use only with isolated executable and state paths verified by the trusted host.
+    pub fn launch<T>(&mut self,task:&str,exe:&Path,state:&Path,headed:bool,extra:&[&str],
+        host:impl FnOnce(&[String])->Result<T,&'static str>)->Result<T,&'static str>{
+        if task.trim().is_empty(){return Err("missing task");}
+        let args=build_chromium_argv(exe,state,headed,extra)?;
+        self.gate.authorize(self.ctx,"browser_launch",&json!({"task":task,"argv":args}))?;
+        host(&args)
+    }
+}

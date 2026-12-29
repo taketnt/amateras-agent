@@ -37,8 +37,19 @@ fn publish(root: &Path, random: impl FnOnce() -> io::Result<[u8; 16]>) -> io::Re
         options.mode(0o600);
     }
     dir.create(root)?;
-    let lock = options.open(root.join(".install_id.lock"))?;
-    lock.lock()?;
+    // Use the existing SQLite dependency as a cross-process writer lock on
+    // Rust 1.85. No schema or identity is stored in the lock file. Closing
+    // the connection releases the reservation, including on early returns.
+    let lock_path = root.join(".install_id.lock");
+    drop(options.open(&lock_path)?);
+    let lock = rusqlite::Connection::open_with_flags(
+        &lock_path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE,
+    )
+    .map_err(io::Error::other)?;
+    lock.busy_timeout(std::time::Duration::from_secs(10))
+        .map_err(io::Error::other)?;
+    lock.execute_batch("BEGIN IMMEDIATE").map_err(io::Error::other)?;
     if let Some(id) = read_existing(&path)? {
         return Ok(id);
     }

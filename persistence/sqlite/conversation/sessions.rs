@@ -115,6 +115,7 @@ pub(crate) fn connect(path: &Path, create: bool) -> Result<Connection, String> {
             Err(e) => return Err(e.to_string()),
         }
     }
+    let path = crate::amateras_constants::resolve_parent(path)?;
     let mut db = Connection::open_with_flags(path, flags).map_err(err)?;
     db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;")
         .map_err(err)?;

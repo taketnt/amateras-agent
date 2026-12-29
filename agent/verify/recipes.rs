@@ -404,6 +404,8 @@ mod tests {
     use super::*;
 
     fn project(test: impl FnOnce(&Path)) {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         struct Temp(std::path::PathBuf);
         impl Drop for Temp {
             fn drop(&mut self) {
@@ -414,8 +416,10 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("amateras-recipe-{}-{stamp}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "amateras-recipe-{}-{stamp}-{next}",
+            std::process::id()
+        ));
         fs::create_dir(&root).unwrap();
         let temp = Temp(root);
         test(&temp.0);

@@ -108,7 +108,7 @@ impl SessionContext{
     }
     pub fn declare_stateless_channel(&mut self){self.async_delivery=Some(false)}
     pub fn async_delivery_supported(&self,host:&Value,worker:bool)->bool{
-        !worker && !host["AMATERAS_KANBAN_TASK"].as_str().is_some_and(|s|!s.is_empty()) && self.async_delivery.unwrap_or(true)
+        !worker && host["AMATERAS_KANBAN_TASK"].as_str().is_none_or(str::is_empty) && self.async_delivery.unwrap_or(true)
     }
     pub fn session_history_delivery_supported(&self)->bool{self.history_delivery.as_deref()==Some("1")}
 }

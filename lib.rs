@@ -214,8 +214,8 @@ pub mod persistence {
     }
 }
 pub mod agent {
-pub mod context_references;
-pub mod reply_quote;
+    pub mod context_references;
+    pub mod reply_quote;
     pub mod checkpoints {
         pub mod candidates;
         pub mod file_versions;
@@ -344,26 +344,6 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
-pub mod session_automation;
-pub mod session_busy_controls;
-pub mod session_command_sink;
-pub mod session_connections;
-pub mod session_context;
-pub mod session_context_refs;
-pub mod session_contract;
-pub mod session_control_actions;
-pub mod session_controls;
-pub mod session_display;
-pub mod session_envelope;
-pub mod session_events;
-pub mod session_file_versions;
-pub mod session_group_controls;
-pub mod session_hello;
-pub mod session_history_mount;
-pub mod session_info_reads;
-pub mod session_info_route;
-pub mod session_pending_controls;
-pub mod session_queued_controls;
     pub mod agent_cache_pressure;
     pub mod approval_actor;
     pub mod bot_loop_guard;
@@ -404,22 +384,42 @@ pub mod session_queued_controls;
     pub mod session_api_media;
     pub mod session_api_turn;
     pub mod session_approval_mode;
+    pub mod session_automation;
     pub mod session_bot;
     pub mod session_bot_cancel;
     pub mod session_bot_mailbox;
     pub mod session_bot_outcome;
     pub mod session_bot_state;
+    pub mod session_busy_controls;
     pub mod session_claim_return;
     pub mod session_clarify_batch;
     pub mod session_clarify_lock;
     pub mod session_cold_review;
+    pub mod session_command_sink;
     pub mod session_complete_path;
     pub mod session_completion_notes;
+    pub mod session_connections;
+    pub mod session_context;
+    pub mod session_context_refs;
+    pub mod session_contract;
+    pub mod session_control_actions;
+    pub mod session_controls;
     pub mod session_db_recovery;
     pub mod session_deferred_pick;
     pub mod session_detached;
     pub mod session_detached_workers;
+    pub mod session_display;
+    pub mod session_envelope;
+    pub mod session_events;
+    pub mod session_file_versions;
+    pub mod session_group_controls;
+    pub mod session_hello;
+    pub mod session_history_mount;
     pub mod session_identity;
+    pub mod session_info_reads;
+    pub mod session_info_route;
+    pub mod session_pending_controls;
+    pub mod session_queued_controls;
     pub mod session_route_identity;
     pub mod session_server_requests;
     pub mod slash_access;

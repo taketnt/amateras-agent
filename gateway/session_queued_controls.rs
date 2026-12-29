@@ -16,7 +16,7 @@ pub fn queued_controls(row:&AdmissionRecord,source:&str,viewer_input:bool)->Vec<
         p.get("cli_turn_v1").is_none_or(|v|v==&json!({}) || v==&json!({"clarify_batch":true})) &&
         !p.get("display_v1").is_some_and(|d|d["kind"]=="hidden"){
         if let Some(t)=p.get("text").and_then(Value::as_str).map(str::trim).filter(|s|!s.is_empty()){
-            if !t.starts_with('/') && !p.get("display_v1").is_some_and(|d|!d["reply_to"].is_null()){controls.push("steer")}
+            if !t.starts_with('/') && p.get("display_v1").is_none_or(|d|d["reply_to"].is_null()){controls.push("steer")}
             controls.push("replace")
         }
     }

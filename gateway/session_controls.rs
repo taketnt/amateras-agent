@@ -97,17 +97,17 @@ impl AuthorityConnection{
             }else{
                 let cap=match method{
                     "ping"|"runtime.describe"|"session.list"|"session.active_list"|"session.resume"|
-                    "session.info"|"session.events.since"|"session.detach"|"prompt.receipt"|"config.get"|"session.stats"=>"session:read",
+                    "rollback.file_history"|"complete.path"|"session.info"|"session.events.since"|"session.detach"|"prompt.receipt"|"config.get"|"session.stats"=>"session:read",
                     "session.create"=>"session:create",
-                    "session.control"|"session.interrupt"|"session.mutate"|"session.steer"|"session.redirect"|"config.set"|
+                    "rollback.file_restore"|"session.control"|"session.interrupt"|"session.mutate"|"session.steer"|"session.redirect"|"config.set"|
                     "prompt.cancel"|"prompt.resolve_unknown"|"prompt.steer_queued"|"prompt.recheck_detached_hold"|
                     "prompt.replace_queued"|"prompt.send_queued_next"|"prompt.resume_queue"=>"session:control",
                     "prompt.submit"|"image.attach_bytes"|"media.attach_bytes"=>"session:submit",
                     "approval.respond"=>"session:approve",
-                    "clarify.respond"=>"session:respond",
+                    "clarify.respond"|"clarify.lock"=>"session:respond",
                     _=>return Err(AuthorityRefusal::new("unknown_method"))
                 };
-                if matches!(method,"ping"|"runtime.describe"|"session.list"|"session.active_list"|"session.create"|"session.resume"){
+                if matches!(method,"ping"|"runtime.describe"|"session.list"|"session.active_list"|"session.create"|"session.resume"|"clarify.lock"){
                     self.authorize(cap,p)?
                 }else{self.session(p,cap)?;}
                 if method=="prompt.replace_queued"{self.authorize("session:submit",p)?}
@@ -124,4 +124,17 @@ impl AuthorityConnection{
             }
         }
     }
+}
+
+impl AuthorityConnection{
+ /// The host supplies the attached stream incarnation, never a client-provided generation.
+ pub fn lock_answer(&self,requests:&mut super::session_server_requests::ServerRequests,scope:&super::session_server_requests::Scope,transport:u64,params:&Value)->ControlResult{
+ self.authorize("session:respond",params)?;
+ fields(params,&["profile","request_id","question_id","answer"])?;
+ let viewer=super::session_server_requests::Viewer{
+ scope,transport,attached:self.profile()==scope.profile&&self.subscriptions.contains_key(&scope.session),
+ respond:self.allows("session:respond")
+ };
+ super::session_clarify_lock::clarify_lock(requests,&viewer,params).map_err(AuthorityRefusal::new)
+ }
 }

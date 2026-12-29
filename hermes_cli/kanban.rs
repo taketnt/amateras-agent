@@ -223,7 +223,7 @@ fn dispatch(boards: &Boards<'_>, args: &Value, now: i64) -> Output {
     let path = boards.kanban_db_path(&board).map_err(err)?;
     if scoped {
         if let Some(pin) = env::var_os("AMATERAS_KANBAN_DB").filter(|s| !s.is_empty()) {
-            if PathBuf::from(pin) != path {
+            if std::path::Path::new(&pin) != path.as_path() {
                 return Err(err("board does not match the worker database"));
             }
         }
@@ -364,7 +364,9 @@ fn create_duration(value: Option<&str>) -> Result<Option<i64>, (i32, String)> {
     Ok(Some(seconds as i64))
 }
 
-fn create_workspace(raw: Option<&str>) -> Result<(Option<&str>, Option<String>), (i32, String)> {
+type WorkspaceSelection<'a> = (Option<&'a str>, Option<String>);
+
+fn create_workspace(raw: Option<&str>) -> Result<WorkspaceSelection<'_>, (i32, String)> {
     let Some(value) = raw.filter(|s| !s.is_empty()) else { return Ok((None, None)) };
     let workspace = value.trim();
     if matches!(workspace, "scratch" | "worktree") {
@@ -1167,7 +1169,7 @@ fn lifecycle(db:&mut Connection,cmd:&str,args:&Value,now:i64)->Output{
     match cmd{
         "claim"=>{
             let file=db.path().map(str::to_owned);
-            let claimed=kb::life_claim(db,id,args["ttl"].as_i64(),None,None,now,false,|task|life_workspace(task,file.as_deref())).map_err(err)?;
+            let claimed=kb::life_claim(db,id,args["ttl"].as_i64(),(None,None),now,false,|task|life_workspace(task,file.as_deref())).map_err(err)?;
             if let Some(task)=claimed{
                 return Ok(format!("Claimed {id}\nWorkspace: {}",task["workspace_path"].as_str().unwrap_or_default()));
             }

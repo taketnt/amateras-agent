@@ -1,0 +1,159 @@
+//! CLI session selection. Looking up a name never creates a session or calls a model.
+use super::{chat_launch::print_exit_summary, terminal_breadcrumbs};
+use crate::{
+    agent::session_source::CLI_FAMILY_SOURCES,
+    amateras_constants::{get_amateras_home, state_db},
+    persistence::{
+        conversation::lineage::LineageRepository,
+        core::identity::SessionId,
+        sqlite::{
+            _holder::StoreHolder,
+            conversation::{
+                _store::{sessions::resolve_session_id, sql_common::sql_session_last_active, titles::resolve_session_by_title},
+                lineage::SQLiteLineageRepository,
+                sessions::connect,
+            },
+        },
+    },
+};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde_json::{json, Value};
+use std::{fs, path::Path};
+
+fn workspace(cwd: &Path) -> String {
+    let root = cwd.ancestors().find(|p| p.join(".git").exists()).unwrap_or(cwd);
+    root.to_string_lossy().into_owned()
+}
+
+fn terminal_config() -> Value {
+    // Unreadable or unsupported profile configuration must not enable a
+    // terminal history write that the user may have disabled.
+    let disabled = || json!({"session":{"terminal_continue":false}});
+    let Ok(home) = get_amateras_home() else { return disabled() };
+    let path = home.join("config.yaml");
+    match fs::read_to_string(&path) {
+        Ok(text) => serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap_or_else(|_| disabled()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && !path.is_symlink() => json!({}),
+        _ => disabled(),
+    }
+}
+
+fn available(db: &Connection, id: &str) -> rusqlite::Result<bool> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND archived=0 AND hidden=0)",
+        [id],
+        |row| row.get(0),
+    )
+}
+
+fn tip(db: &Connection, id: String) -> rusqlite::Result<Option<String>> {
+    let current = SQLiteLineageRepository::new(db).tip(SessionId(id))?.0;
+    Ok(available(db, &current)?.then_some(current))
+}
+
+fn named(db: &Connection, name: &str) -> rusqlite::Result<Option<String>> {
+    let exact = db.query_row("SELECT id FROM sessions WHERE id=?", [name], |row| row.get::<_, String>(0)).optional()?;
+    let id = if exact.is_some() {
+        exact
+    } else if let Some(title) = resolve_session_by_title(db, name)? {
+        Some(title)
+    } else if name.starts_with("local-") {
+        resolve_session_id(db, name)?
+    } else {
+        None
+    };
+    match id {
+        Some(id) => tip(db, id),
+        None => Ok(None),
+    }
+}
+
+fn latest(db: &Connection, scope: Option<&str>, terminal: Option<&str>) -> rusqlite::Result<Option<String>> {
+    if let Some(id) = terminal {
+        if let Some(found) = tip(db, id.to_owned())? {
+            return Ok(Some(found));
+        }
+    }
+    // Legacy native sessions have a NULL source. Never select a bot or worker
+    // conversation as the fallback for a terminal.
+    let activity = sql_session_last_active("s");
+    let id = db.query_row(
+        &format!("SELECT id FROM sessions s
+         WHERE archived=0 AND hidden=0 AND row_count>0
+           AND (source IN (?1,?2) OR (source IS NULL AND created_source IS NULL))
+         ORDER BY CASE WHEN workspace_key=?3 THEN 0 ELSE 1 END,
+                  {activity} DESC, s.rowid DESC LIMIT 1"),
+        params![CLI_FAMILY_SOURCES[0], CLI_FAMILY_SOURCES[1], scope],
+        |row| row.get::<_, String>(0),
+    ).optional()?;
+    match id {
+        Some(id) => tip(db, id),
+        None => Ok(None),
+    }
+}
+
+/// A bare --continue prefers this terminal. --resume latest is workspace scoped.
+pub fn resolve_resume(name: Option<&str>, continuing: bool) -> Result<String, String> {
+    let path = state_db(false)?;
+    let holder = StoreHolder::open_read_only(&path).map_err(|e| e.to_string())?;
+    let scope = std::env::current_dir().ok().map(|p| workspace(&p));
+    let crumb = if continuing && name.is_none() && terminal_breadcrumbs::is_enabled(&terminal_config()) {
+        terminal_breadcrumbs::read_breadcrumb()
+    } else {
+        None
+    };
+    holder.read(|db| match name {
+        Some("latest") if !continuing => latest(db, scope.as_deref(), None),
+        Some(name) if !name.trim().is_empty() => named(db, name),
+        None if continuing => latest(db, scope.as_deref(), crumb.as_ref().and_then(|v| v["session_id"].as_str())),
+        _ => Ok(None),
+    }).map_err(|e| e.to_string())?.ok_or_else(|| "no matching active session".into())
+}
+
+/// Save only after the turn committed. Summary output is separate from JSONL.
+pub fn finish_cli_session(id: &str, report: bool) {
+    let Ok(path) = state_db(false) else { return };
+    let Ok(db) = connect(&path, false) else { return };
+    let cwd = std::env::current_dir().ok();
+    let key = cwd.as_deref().map(workspace);
+    let cwd_text = cwd.as_ref().map(|p| p.to_string_lossy().into_owned());
+    if db.execute(
+        "UPDATE sessions SET workspace_key=coalesce(workspace_key,?2),
+         cwd=coalesce(cwd,?3),source=coalesce(source,'cli')
+         WHERE id=?1 AND archived=0 AND hidden=0 AND phase='complete'
+           AND (source IN ('cli','oneshot') OR (source IS NULL AND created_source IS NULL))",
+        params![id, key, cwd_text],
+    ).ok() != Some(1) {
+        return;
+    }
+    terminal_breadcrumbs::write_breadcrumb(id, cwd.as_deref(), &terminal_config());
+    if report {
+        print_exit_summary(&db, id, "amateras", "", None, |line| eprintln!("{line}"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terminal_then_workspace_then_mru_excludes_bots_and_archives() {
+        let root = std::env::temp_dir().join(format!("amateras-resume-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let db = connect(&root.join("state.db"), true).unwrap();
+        db.execute_batch(
+            "INSERT INTO sessions(id,revision,phase,row_count,todos,title,workspace_key,source,updated_at,archived)
+             VALUES ('a',0,'complete',1,'{}','First','ws','cli',1,0),
+                    ('b',0,'complete',1,'{}','Second','other','oneshot',2,0),
+                    ('c',0,'complete',1,'{}','Bot','ws','slack',3,0),
+                    ('d',0,'complete',1,'{}','Archived','ws','cli',4,1);"
+        ).unwrap();
+        assert_eq!(named(&db,"First").unwrap().as_deref(), Some("a"));
+        assert_eq!(named(&db,"d").unwrap(), None);
+        assert_eq!(latest(&db,Some("ws"),Some("b")).unwrap().as_deref(), Some("b"));
+        assert_eq!(latest(&db,Some("ws"),Some("missing")).unwrap().as_deref(), Some("a"));
+        assert_eq!(latest(&db,Some("elsewhere"),None).unwrap().as_deref(), Some("b"));
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+}

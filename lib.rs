@@ -45,8 +45,15 @@ pub mod session_rules {
     pub mod automation;
     pub mod checkpoints;
     pub mod display_kinds;
+    pub mod hosted_attachments;
+    pub mod hosted_rooms;
+    pub mod hosted_tasks;
+    pub mod imports;
+    pub mod legacy_local;
     pub mod local_create;
     pub mod media;
+    pub mod onboarding_first_tasks;
+    pub mod onboarding_flow;
     pub mod plain_batches;
     pub mod prompt_commands;
     pub mod recovery;

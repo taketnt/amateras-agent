@@ -175,7 +175,10 @@ mod tests {
         assert_eq!(a, b);
         assert_eq!(a[0], "plugin_settings=f7149262a01b9b8127ac2c96dff6ae7c");
         let unicode = identity(json!({"日本語":"☀😀\u{7f}"}));
-        assert_eq!(unicode[0], "plugin_settings=7c80830eb19ea8e4b31247a65e6d804a");
+        assert_eq!(
+            unicode[0],
+            "plugin_settings=7c80830eb19ea8e4b31247a65e6d804a"
+        );
         assert_ne!(a, identity(json!({"a":2})));
         assert!(!a[0].contains("private value"));
         let row = json!({"fp":a[0]});

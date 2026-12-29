@@ -21,7 +21,9 @@ pub fn mime(head: &[u8]) -> &'static str {
         (b"II*\0", "image/tiff"),
         (b"MM\0*", "image/tiff"),
     ];
-    signatures.iter().find_map(|(sig, mime)| head.starts_with(sig).then_some(*mime))
+    signatures
+        .iter()
+        .find_map(|(sig, mime)| head.starts_with(sig).then_some(*mime))
         .unwrap_or("application/octet-stream")
 }
 
@@ -58,10 +60,21 @@ fn extract(dest: &Path, host: &impl LocalClipboard) -> io::Result<(i32, Value)> 
         let bytes = match host.read_image()? {
             Clipboard::Image(bytes) if !bytes.is_empty() => bytes,
             Clipboard::NoTool(tools) => {
-                let message = format!("no clipboard tool found; install one of: {}", tools.join(", "));
-                return Ok((EXIT_NO_TOOL, json!({"ok":false,"reason":"no_tool","tools":tools,"message":message})));
+                let message = format!(
+                    "no clipboard tool found; install one of: {}",
+                    tools.join(", ")
+                );
+                return Ok((
+                    EXIT_NO_TOOL,
+                    json!({"ok":false,"reason":"no_tool","tools":tools,"message":message}),
+                ));
             }
-            _ => return Ok((EXIT_NO_IMAGE, json!({"ok":false,"reason":"no_image","message":"the clipboard holds no image"}))),
+            _ => {
+                return Ok((
+                    EXIT_NO_IMAGE,
+                    json!({"ok":false,"reason":"no_image","message":"the clipboard holds no image"}),
+                ))
+            }
         };
         file.write_all(&bytes)?;
         if let Some(mode) = existing {
@@ -70,7 +83,10 @@ fn extract(dest: &Path, host: &impl LocalClipboard) -> io::Result<(i32, Value)> 
         file.sync_all()?;
         drop(file);
         std::fs::rename(&tmp, dest)?;
-        Ok((EXIT_OK, json!({"ok":true,"path":dest.to_string_lossy(),"mime":mime(&bytes),"bytes":bytes.len()})))
+        Ok((
+            EXIT_OK,
+            json!({"ok":true,"path":dest.to_string_lossy(),"mime":mime(&bytes),"bytes":bytes.len()}),
+        ))
     })();
     if !matches!(&result, Ok((EXIT_OK, _))) {
         let _ = std::fs::remove_file(tmp);
@@ -81,7 +97,8 @@ fn extract(dest: &Path, host: &impl LocalClipboard) -> io::Result<(i32, Value)> 
 pub fn extract_clipboard_image(dest: &Path, host: &impl LocalClipboard) -> (i32, Value) {
     let path = match dest.strip_prefix("~") {
         Ok(rel) => std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-            .map(|home| Path::new(&home).join(rel)).ok_or_else(|| io::Error::from(io::ErrorKind::NotFound)),
+            .map(|home| Path::new(&home).join(rel))
+            .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound)),
         Err(_) => std::path::absolute(dest),
     };
     let display = path.as_deref().unwrap_or(dest).display().to_string();
@@ -112,7 +129,11 @@ mod tests {
             true
         }
         fn read_image(&self) -> io::Result<Clipboard> {
-            Ok(if self.0 { Clipboard::Image(b"GIF89a".to_vec()) } else { Clipboard::Empty })
+            Ok(if self.0 {
+                Clipboard::Image(b"GIF89a".to_vec())
+            } else {
+                Clipboard::Empty
+            })
         }
     }
 
@@ -124,7 +145,10 @@ mod tests {
         std::fs::create_dir(&dir).unwrap();
         let path = dir.join("copied");
         std::fs::write(&path, b"old").unwrap();
-        assert_eq!(extract_clipboard_image(&path, &Local(false)).0, EXIT_NO_IMAGE);
+        assert_eq!(
+            extract_clipboard_image(&path, &Local(false)).0,
+            EXIT_NO_IMAGE
+        );
         assert_eq!(std::fs::read(&path).unwrap(), b"old");
         let (code, reply) = extract_clipboard_image(&path, &Local(true));
         assert_eq!(code, EXIT_OK);

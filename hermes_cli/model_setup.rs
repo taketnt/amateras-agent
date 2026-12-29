@@ -29,7 +29,10 @@ pub fn persist_model_selection(
 ) -> Result<Value, String> {
     let model = model.trim();
     let provider = provider.trim();
-    if !ADOPTED_PROVIDERS.contains(&provider) || model.is_empty() || model.chars().any(char::is_control) {
+    if !ADOPTED_PROVIDERS.contains(&provider)
+        || model.is_empty()
+        || model.chars().any(char::is_control)
+    {
         return Err("invalid provider or model".into());
     }
     if let Some(warning) = data_training_warning(model, Some(provider), base_url) {
@@ -43,7 +46,15 @@ pub fn persist_model_selection(
     }
     let mut section = cfg["model"].as_object().cloned().unwrap_or_default();
     let switched = section.get("provider").and_then(Value::as_str) != Some(provider);
-    for field in ["api_key", "api", "key_env", "api_key_env", "model", "name", "api_base"] {
+    for field in [
+        "api_key",
+        "api",
+        "key_env",
+        "api_key_env",
+        "model",
+        "name",
+        "api_base",
+    ] {
         section.remove(field);
     }
     if switched {
@@ -101,9 +112,15 @@ mod tests {
 
     #[test]
     fn switching_clears_credentials_and_old_endpoint() {
-        let mut host = Host(json!({"model":{"provider":"custom","key_env":"VAR","api_key":"old","base_url":"old","context_length":99}}), false);
+        let mut host = Host(
+            json!({"model":{"provider":"custom","key_env":"VAR","api_key":"old","base_url":"old","context_length":99}}),
+            false,
+        );
         let saved = persist_model_selection(&mut host, "m", "anthropic", None, None).unwrap();
-        assert_eq!(saved, json!({"provider":"anthropic","default":"m","context_length":99}));
+        assert_eq!(
+            saved,
+            json!({"provider":"anthropic","default":"m","context_length":99})
+        );
         assert!(host.1);
     }
 

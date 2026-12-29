@@ -33,21 +33,34 @@ pub fn resolve_focus_arg(arg: &str, current: bool) -> (&'static str, Option<bool
     }
 }
 
-pub fn would_display_tool_line(mode: &Value, function_name: &str, last_tool_name: Option<&str>) -> bool {
+pub fn would_display_tool_line(
+    mode: &Value,
+    function_name: &str,
+    last_tool_name: Option<&str>,
+) -> bool {
     let normalized = normalize_tool_progress_mode(mode, "all");
-    !function_name.is_empty() && TOOL_PROGRESS_VISIBLE_MODES.contains(&normalized.as_str())
+    !function_name.is_empty()
+        && TOOL_PROGRESS_VISIBLE_MODES.contains(&normalized.as_str())
         && !(normalized == "new" && Some(function_name) == last_tool_name)
 }
 
 pub fn format_hidden_line(count: i64) -> Option<String> {
     (count > 0).then(|| {
-        let item = if count == 1 { "tool line" } else { "tool lines" };
+        let item = if count == 1 {
+            "tool line"
+        } else {
+            "tool lines"
+        };
         format!("⋯ {count} {item} hidden · /verbose focus off to show")
     })
 }
 
 pub fn focus_statusbar_segment(enabled: bool) -> &'static str {
-    if enabled { FOCUS_STATUSBAR_LABEL } else { "" }
+    if enabled {
+        FOCUS_STATUSBAR_LABEL
+    } else {
+        ""
+    }
 }
 
 pub fn format_focus_status(enabled: bool, configured_mode: &Value) -> String {
@@ -75,12 +88,18 @@ mod tests {
 
     #[test]
     fn counts_only_lines_that_would_have_been_visible() {
-        assert!(!would_display_tool_line(&json!(" NEW "), "read", Some("read")));
+        assert!(!would_display_tool_line(
+            &json!(" NEW "),
+            "read",
+            Some("read")
+        ));
         assert!(!would_display_tool_line(&json!("log"), "read", None));
         assert!(!would_display_tool_line(&json!(false), "read", None));
         assert!(would_display_tool_line(&json!(true), "read", Some("read")));
         assert!(format_hidden_line(0).is_none());
-        assert!(format_hidden_line(1).unwrap().contains("1 tool line hidden"));
+        assert!(format_hidden_line(1)
+            .unwrap()
+            .contains("1 tool line hidden"));
     }
 
     #[test]

@@ -8,7 +8,14 @@ use std::{
 };
 
 pub trait SecretUi {
-    fn begin(&mut self, name: &str, prompt: &str, metadata: &Value, reply: Sender<String>, deadline: Instant);
+    fn begin(
+        &mut self,
+        name: &str,
+        prompt: &str,
+        metadata: &Value,
+        reply: Sender<String>,
+        deadline: Instant,
+    );
     fn ring_bell(&mut self, name: &str);
     fn clear_input(&mut self);
     fn invalidate(&mut self);
@@ -39,7 +46,12 @@ fn capture(
             let prompt = format!("{prompt} (hidden, ESC or empty Enter to skip): ");
             match terminal.masked(&prompt) {
                 Ok(value) => Ok(Some(value)),
-                Err(e) if matches!(e.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::Interrupted) => {
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        io::ErrorKind::UnexpectedEof | io::ErrorKind::Interrupted
+                    ) =>
+                {
                     Ok(Some(String::new()))
                 }
                 Err(_) => Err("Masked input unavailable."),
@@ -83,21 +95,34 @@ pub fn prompt_for_secret(
     save_secure: impl FnOnce(&str, &str) -> io::Result<bool>,
 ) -> Result<Value, &'static str> {
     let mut bytes = var_name.bytes();
-    if !bytes.next().is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+    if !bytes
+        .next()
+        .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
         || !bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
         || var_name.starts_with("HERMES_")
     {
         return Err("Unsupported secret key.");
     }
     let empty = json!({});
-    let value = capture(input, var_name, prompt, metadata.unwrap_or(&empty), Duration::from_secs(120))?;
+    let value = capture(
+        input,
+        var_name,
+        prompt,
+        metadata.unwrap_or(&empty),
+        Duration::from_secs(120),
+    )?;
     let Some(value) = value else {
-        return Ok(skipped(var_name, "timeout", "Secret setup timed out and was skipped."));
+        return Ok(skipped(
+            var_name,
+            "timeout",
+            "Secret setup timed out and was skipped.",
+        ));
     };
     if value.is_empty() {
         return Ok(skipped(var_name, "cancelled", "Secret setup was skipped."));
     }
-    let validated = save_secure(var_name, &value).map_err(|_| "Local secret storage refused or unavailable.")?;
+    let validated = save_secure(var_name, &value)
+        .map_err(|_| "Local secret storage refused or unavailable.")?;
     Ok(json!({
         "success": true, "stored_as": var_name, "validated": validated, "skipped": false,
         "message": "Secret stored securely. The secret value was not exposed to the model."
@@ -106,8 +131,8 @@ pub fn prompt_for_secret(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::secret_prompt::{Keyboard, MaskedTerminal};
+    use super::*;
 
     #[test]
     fn result_and_terminal_do_not_include_secret_contents() {
@@ -116,13 +141,22 @@ mod tests {
             output: Vec::new(),
             keyboard: Keyboard::Posix,
         };
-        let result = prompt_for_secret(Input::Terminal(&mut terminal), "KEY", "Enter", None, |_, value| {
-            assert_eq!(value, "example-input");
-            Ok(true)
-        }).unwrap();
+        let result = prompt_for_secret(
+            Input::Terminal(&mut terminal),
+            "KEY",
+            "Enter",
+            None,
+            |_, value| {
+                assert_eq!(value, "example-input");
+                Ok(true)
+            },
+        )
+        .unwrap();
         assert_eq!(result["skipped"], false);
         assert!(!result.to_string().contains("example-input"));
-        assert!(!String::from_utf8(terminal.output).unwrap().contains("example-input"));
+        assert!(!String::from_utf8(terminal.output)
+            .unwrap()
+            .contains("example-input"));
     }
 
     #[test]
@@ -132,12 +166,20 @@ mod tests {
         impl SecretUi for Ui {
             fn begin(&mut self, _: &str, _: &str, _: &Value, _: Sender<String>, _: Instant) {}
             fn ring_bell(&mut self, _: &str) {}
-            fn clear_input(&mut self) { self.0 += 1; }
+            fn clear_input(&mut self) {
+                self.0 += 1;
+            }
             fn invalidate(&mut self) {}
-            fn finish(&mut self) { self.1 = true; }
+            fn finish(&mut self) {
+                self.1 = true;
+            }
         }
         let mut ui = Ui::default();
-        assert!(capture(Input::App(&mut ui), "KEY", "", &Value::Null, Duration::ZERO).unwrap().is_none());
+        assert!(
+            capture(Input::App(&mut ui), "KEY", "", &Value::Null, Duration::ZERO)
+                .unwrap()
+                .is_none()
+        );
         assert_eq!((ui.0, ui.1), (2, true));
     }
 }

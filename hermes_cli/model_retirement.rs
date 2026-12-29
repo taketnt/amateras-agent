@@ -90,7 +90,11 @@ pub fn format_retirement_notice(issue: &RetiredModelIssue) -> String {
 
 pub fn warn_retired_models_at_startup(config: &Value, mut stderr: impl Write) {
     if let Some(issue) = find_retired_primary_model(config) {
-        let _ = writeln!(stderr, "\x1b[33m⚠ {}\x1b[0m\n", format_retirement_notice(&issue));
+        let _ = writeln!(
+            stderr,
+            "\x1b[33m⚠ {}\x1b[0m\n",
+            format_retirement_notice(&issue)
+        );
     }
 }
 
@@ -103,7 +107,11 @@ mod tests {
     fn canonical_codex_only() {
         assert!(model_retirement("openrouter", "openai/gpt-5.4").is_none());
         assert!(model_retirement("openai-codex", "other/gpt-5.4").is_none());
-        for name in ["openai:GPT-5.4-900k", "openai/gpt-5.4", "openai-codex:gpt-5.4"] {
+        for name in [
+            "openai:GPT-5.4-900k",
+            "openai/gpt-5.4",
+            "openai-codex:gpt-5.4",
+        ] {
             let r = model_retirement("chatgpt", name).unwrap();
             assert_eq!(r.replacement, "gpt-6-sol");
         }

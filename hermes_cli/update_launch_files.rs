@@ -1,6 +1,9 @@
 //! Refresh only service definitions owned by the checkout being updated.
 //! All profile paths are passed explicitly to avoid changing AMATERAS_HOME.
-use std::{collections::BTreeSet, path::{Path, PathBuf}};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 
 pub const FOLLOWUP_STEP: &str = "launch_files";
 pub const RETRY: &str = "Retry with amateras update or amateras gateway restart";
@@ -51,7 +54,9 @@ fn refresh(host: &mut impl LaunchHost, kind: Kind, home: &Path) -> Result<(), St
 }
 
 pub fn refresh_launch_files(host: &mut impl LaunchHost, platform: &str, systemd: bool) {
-    let Some(kind) = refresher(platform, systemd) else { return };
+    let Some(kind) = refresher(platform, systemd) else {
+        return;
+    };
     let fleet = match host.fleet() {
         Ok(fleet) => fleet,
         Err(error) => {
@@ -109,7 +114,11 @@ mod tests {
         }
         fn refresh_if_needed(&mut self, kind: Kind, _: &Path) -> Result<(), String> {
             self.calls.push(kind);
-            if kind == Kind::SystemdUser { Err("busy".into()) } else { Ok(()) }
+            if kind == Kind::SystemdUser {
+                Err("busy".into())
+            } else {
+                Ok(())
+            }
         }
         fn skipped(&mut self, _: Kind, _: &Path, _: &Path) {
             self.skipped += 1;

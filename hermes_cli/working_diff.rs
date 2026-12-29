@@ -8,14 +8,18 @@ use std::time::Duration;
 
 pub const VALID_MODES: &[&str] = &["working", "staged", "all"];
 const LIMIT: usize = 50;
-const REFUSED: &str = "git could not be run safely for this repository (git filter discovery failed).";
+const REFUSED: &str =
+    "git could not be run safely for this repository (git filter discovery failed).";
 
 pub enum WorkspaceGit {
     Missing,
     Refused,
     /// Absolute executable with noninteractive environment. The authorizing host must
     /// disable repository filter commands, hooks, fsmonitor, pagers and credentials.
-    Approved { executable: String, env: BTreeMap<String, String> },
+    Approved {
+        executable: String,
+        env: BTreeMap<String, String>,
+    },
 }
 
 fn failure(error: &str) -> Value {
@@ -31,7 +35,9 @@ pub fn collect_working_diff(
     collect(mode, paths, |args, timeout| {
         let (git, mut env) = match authorize(cwd, args) {
             WorkspaceGit::Missing => return Ok((127, String::new())),
-            WorkspaceGit::Approved { executable, env } if Path::new(&executable).is_absolute() => (executable, env),
+            WorkspaceGit::Approved { executable, env } if Path::new(&executable).is_absolute() => {
+                (executable, env)
+            }
             _ => return Ok((-1, String::new())),
         };
         env.insert("GIT_TERMINAL_PROMPT".into(), "0".into());
@@ -39,7 +45,13 @@ pub fn collect_working_diff(
         env.insert("GIT_NO_LAZY_FETCH".into(), "1".into());
         let mut argv = vec!["-c", "core.quotePath=false", "-c", "core.fsmonitor=false"];
         argv.extend_from_slice(args);
-        let result = run_git(&argv, Some(cwd), Some(&env), Duration::from_secs(timeout), Some(&git))?;
+        let result = run_git(
+            &argv,
+            Some(cwd),
+            Some(&env),
+            Duration::from_secs(timeout),
+            Some(&git),
+        )?;
         Ok((result.status.code().unwrap_or(128), result.stdout))
     })
 }
@@ -50,7 +62,10 @@ fn collect(
     mut run: impl FnMut(&[&str], u64) -> io::Result<(i32, String)>,
 ) -> Value {
     if !VALID_MODES.contains(&mode) {
-        return failure(&format!("Unknown mode '{mode}'. Use: {}", VALID_MODES.join(", ")));
+        return failure(&format!(
+            "Unknown mode '{mode}'. Use: {}",
+            VALID_MODES.join(", ")
+        ));
     }
     match run(&["rev-parse", "--is-inside-work-tree"], 5) {
         Ok((0, _)) => {}
@@ -88,8 +103,11 @@ fn collect(
     if mode != "staged" && paths.is_empty() {
         match run(&["ls-files", "--others", "--exclude-standard", "-z"], 15) {
             Ok((0, out)) => {
-                untracked = out.split('\0').filter(|s| !s.trim().is_empty())
-                    .map(str::to_owned).collect();
+                untracked = out
+                    .split('\0')
+                    .filter(|s| !s.trim().is_empty())
+                    .map(str::to_owned)
+                    .collect();
             }
             Ok((-1, _)) => return failure(REFUSED),
             Ok(_) => {}
@@ -98,10 +116,21 @@ fn collect(
         }
         let null = if cfg!(windows) { "NUL" } else { "/dev/null" };
         for rel in untracked.iter().take(LIMIT) {
-            if !Path::new(rel).components().all(|c| matches!(c, Component::Normal(_))) {
+            if !Path::new(rel)
+                .components()
+                .all(|c| matches!(c, Component::Normal(_)))
+            {
                 return failure(REFUSED);
             }
-            let args = ["diff", "--no-ext-diff", "--no-textconv", "--no-index", "--", null, rel.as_str()];
+            let args = [
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--no-index",
+                "--",
+                null,
+                rel.as_str(),
+            ];
             match run(&args, 15) {
                 Ok((-1, _)) => return failure(REFUSED),
                 Ok((_, out)) if !out.trim().is_empty() => {
@@ -112,7 +141,10 @@ fn collect(
             }
         }
         if untracked.len() > LIMIT {
-            diff.push_str(&format!("\n... ({} more untracked files not shown)", untracked.len() - LIMIT));
+            diff.push_str(&format!(
+                "\n... ({} more untracked files not shown)",
+                untracked.len() - LIMIT
+            ));
         }
     }
     let diff = diff.trim();
@@ -129,7 +161,8 @@ mod tests {
 
     #[test]
     fn refuses_before_launch_and_keeps_literal_path() {
-        let missing = collect_working_diff(Path::new("."), "working", &[], |_, _| WorkspaceGit::Refused);
+        let missing =
+            collect_working_diff(Path::new("."), "working", &[], |_, _| WorkspaceGit::Refused);
         assert_eq!(missing["error"], REFUSED);
         let result = collect("staged", &["--a b"], |args, _| {
             if args[0] != "rev-parse" {
@@ -156,6 +189,9 @@ mod tests {
         });
         assert_eq!(count, 50);
         assert!(result["diff"].as_str().unwrap().starts_with("+data\n"));
-        assert!(result["diff"].as_str().unwrap().ends_with("(1 more untracked files not shown)"));
+        assert!(result["diff"]
+            .as_str()
+            .unwrap()
+            .ends_with("(1 more untracked files not shown)"));
     }
 }

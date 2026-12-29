@@ -34,8 +34,8 @@ mod tests {
 
     #[test]
     fn explicit_segment_survives_routing() {
-        let w = data_training_warning(" meta/muse-Contributor-v2 ", Some(" custom "), None)
-            .unwrap();
+        let w =
+            data_training_warning(" meta/muse-Contributor-v2 ", Some(" custom "), None).unwrap();
         assert_eq!(w.provider, "custom");
         assert_eq!(w.model, "meta/muse-Contributor-v2");
         assert!(data_training_warning("muse-contributor", None, None).is_some());

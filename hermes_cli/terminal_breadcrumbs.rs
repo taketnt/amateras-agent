@@ -10,13 +10,26 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const STALE: f64 = 30.0 * 86400.0;
 const IDS: &[&str] = &[
-    "ZELLIJ_PANE_ID", "TMUX_PANE", "KITTY_WINDOW_ID",
-    "WEZTERM_PANE", "TERM_SESSION_ID", "WT_SESSION",
+    "ZELLIJ_PANE_ID",
+    "TMUX_PANE",
+    "KITTY_WINDOW_ID",
+    "WEZTERM_PANE",
+    "TERM_SESSION_ID",
+    "WT_SESSION",
 ];
 
 fn sanitize(raw: &str) -> String {
-    raw.trim().trim_matches('/').chars().take(120)
-        .map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '-' })
+    raw.trim()
+        .trim_matches('/')
+        .chars()
+        .take(120)
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "._-".contains(c) {
+                c
+            } else {
+                '-'
+            }
+        })
         .collect()
 }
 
@@ -25,7 +38,8 @@ pub fn terminal_id(tty: Option<&str>, env: impl Fn(&str) -> Option<String>) -> O
         return Some(format!("tty-{}", sanitize(name)));
     }
     IDS.iter().find_map(|key| {
-        env(key).filter(|s| !s.is_empty())
+        env(key)
+            .filter(|s| !s.is_empty())
             .map(|s| format!("{}-{}", key.to_ascii_lowercase(), sanitize(&s)))
     })
 }
@@ -56,18 +70,32 @@ fn tty_device(fd: usize) -> Option<PathBuf> {
 }
 
 pub fn get_terminal_id() -> Option<String> {
-    let tty = [std::io::stdin().is_terminal(), std::io::stdout().is_terminal()]
-        .into_iter().enumerate().filter(|(_, yes)| *yes)
-        .find_map(|(fd, _)| tty_device(fd));
-    terminal_id(tty.as_deref().and_then(Path::to_str), |key| std::env::var(key).ok())
+    let tty = [
+        std::io::stdin().is_terminal(),
+        std::io::stdout().is_terminal(),
+    ]
+    .into_iter()
+    .enumerate()
+    .filter(|(_, yes)| *yes)
+    .find_map(|(fd, _)| tty_device(fd));
+    terminal_id(tty.as_deref().and_then(Path::to_str), |key| {
+        std::env::var(key).ok()
+    })
 }
 
 pub fn is_enabled(config: &Value) -> bool {
-    config["session"]["terminal_continue"].as_bool().unwrap_or(true)
+    config["session"]["terminal_continue"]
+        .as_bool()
+        .unwrap_or(true)
 }
 
 fn now() -> Option<f64> {
-    Some(SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs_f64())
+    Some(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .ok()?
+            .as_secs_f64(),
+    )
 }
 
 fn path() -> Option<PathBuf> {
@@ -80,11 +108,21 @@ pub fn write_breadcrumb(session_id: &str, cwd: Option<&Path>, config: &Value) {
     if session_id.is_empty() || !is_enabled(config) {
         return;
     }
-    let (Some(dest), Some(ts)) = (path(), now()) else { return };
-    let Some(cwd) = cwd.filter(|p| !p.as_os_str().is_empty()).map(Path::to_owned)
-        .or_else(|| std::env::current_dir().ok()) else { return };
+    let (Some(dest), Some(ts)) = (path(), now()) else {
+        return;
+    };
+    let Some(cwd) = cwd
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_owned)
+        .or_else(|| std::env::current_dir().ok())
+    else {
+        return;
+    };
     let data = json!({"session_id":session_id,"cwd":cwd.to_string_lossy(),"ts":ts});
-    let opts = WriteOptions { mode: Some(0o600), ..Default::default() };
+    let opts = WriteOptions {
+        mode: Some(0o600),
+        ..Default::default()
+    };
     if atomic_json_write_with(&dest, &data, &opts, false, false).is_ok() {
         if let Some(dir) = dest.parent() {
             unlink_files_older_than(dir, "*", STALE, Some(ts));
@@ -95,7 +133,8 @@ pub fn write_breadcrumb(session_id: &str, cwd: Option<&Path>, config: &Value) {
 fn parse(raw: &str, ts: f64) -> Option<Value> {
     let data: Value = serde_json::from_str(raw.trim_start_matches('\u{feff}')).ok()?;
     if data["session_id"].as_str()?.trim().is_empty()
-        || data["ts"].as_f64().is_some_and(|stamp| ts - stamp > STALE) {
+        || data["ts"].as_f64().is_some_and(|stamp| ts - stamp > STALE)
+    {
         return None;
     }
     Some(data)
@@ -115,7 +154,14 @@ pub fn resolve_breadcrumb_session(
     }
     let id = SessionId(read_breadcrumb()?["session_id"].as_str()?.trim().to_owned());
     sessions.get(id.clone()).ok()??;
-    Some(lineage.tip(id.clone()).ok().filter(|v| !v.0.is_empty()).unwrap_or(id).0)
+    Some(
+        lineage
+            .tip(id.clone())
+            .ok()
+            .filter(|v| !v.0.is_empty())
+            .unwrap_or(id)
+            .0,
+    )
 }
 
 #[cfg(test)]
@@ -124,8 +170,14 @@ mod tests {
 
     #[test]
     fn terminal_order_and_bounds() {
-        assert_eq!(terminal_id(Some("/dev/pts/3"), |_| Some("x".into())).as_deref(), Some("tty-dev-pts-3"));
-        assert_eq!(terminal_id(None, |k| (k == "TMUX_PANE").then(|| "%2".into())).as_deref(), Some("tmux_pane--2"));
+        assert_eq!(
+            terminal_id(Some("/dev/pts/3"), |_| Some("x".into())).as_deref(),
+            Some("tty-dev-pts-3")
+        );
+        assert_eq!(
+            terminal_id(None, |k| (k == "TMUX_PANE").then(|| "%2".into())).as_deref(),
+            Some("tmux_pane--2")
+        );
         assert!(terminal_id(None, |_| None).is_none());
         assert_eq!(sanitize(&"あ".repeat(200)).len(), 120);
     }

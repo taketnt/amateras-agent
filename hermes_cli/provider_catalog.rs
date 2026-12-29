@@ -57,10 +57,25 @@ fn split_env_vars(vars: Vec<String>) -> (Vec<String>, String) {
 const CANONICAL: &[(&str, &str, &str, &str)] = &[
     ("openrouter", "OpenRouter", "API aggregator", "api_key"),
     ("anthropic", "Anthropic", "Claude models", "api_key"),
-    ("openai-codex", "ChatGPT or Codex", "Codex with ChatGPT sign-in", "oauth_external"),
-    ("vertex", "Google Vertex AI", "Google Cloud service account or ADC", "vertex"),
+    (
+        "openai-codex",
+        "ChatGPT or Codex",
+        "Codex with ChatGPT sign-in",
+        "oauth_external",
+    ),
+    (
+        "vertex",
+        "Google Vertex AI",
+        "Google Cloud service account or ADC",
+        "vertex",
+    ),
     ("bedrock", "AWS Bedrock", "AWS IAM or API key", "aws_sdk"),
-    ("azure-foundry", "Azure Foundry", "Azure AI deployment", "api_key"),
+    (
+        "azure-foundry",
+        "Azure Foundry",
+        "Azure AI deployment",
+        "api_key",
+    ),
     ("custom", "Custom", "Custom endpoint", "api_key"),
 ];
 
@@ -89,10 +104,16 @@ pub fn provider_catalog(
         let (keys, base) = if declared.is_empty() {
             split_env_vars(names(profile, "env_vars"))
         } else {
-            (declared, text(cfg, "base_url_env_var").unwrap_or_default().to_owned())
+            (
+                declared,
+                text(cfg, "base_url_env_var").unwrap_or_default().to_owned(),
+            )
         };
         let signup = text(profile, "signup_url")
-            .or_else(|| keys.first().and_then(|k| text(&optional_env[k.as_str()], "url")))
+            .or_else(|| {
+                keys.first()
+                    .and_then(|k| text(&optional_env[k.as_str()], "url"))
+            })
             .unwrap_or_default();
         result.push(ProviderDescriptor {
             slug: slug.into(),
@@ -126,7 +147,8 @@ mod tests {
         let mut registry = Registry::new();
         let p = ProviderProfile::from_mapping(&json!({
             "name":"anthropic", "display_name":"Claude", "env_vars":["X", "A_URL", "B_URL"]
-        })).unwrap();
+        }))
+        .unwrap();
         registry.register_provider(p).unwrap();
         let auth = json!({"anthropic":{"auth_type":"external_process","api_key_env_vars":["KEY"]}});
         let env = json!({"KEY":{"url":"https://example.org"}});
@@ -139,7 +161,8 @@ mod tests {
         assert_eq!(a.api_key_env_vars, ["KEY"]);
         assert_eq!(a.signup_url, "https://example.org");
         assert_eq!(map["bedrock"].tab, "keys");
-        let fallback = provider_catalog_by_slug(provider_catalog(&registry, &Value::Null, &env, |_| true));
+        let fallback =
+            provider_catalog_by_slug(provider_catalog(&registry, &Value::Null, &env, |_| true));
         assert_eq!(fallback["anthropic"].api_key_env_vars, ["X"]);
         assert_eq!(fallback["anthropic"].base_url_env_var, "A_URL");
     }

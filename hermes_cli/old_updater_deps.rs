@@ -53,10 +53,7 @@ pub fn _write_update_incomplete_marker(stop: Stop) -> ! {
 }
 
 pub fn _path_uid(stop: Stop) -> ! {
-    stop(
-        "hermes_cli.old_updater_deps._path_uid",
-        StopReason::Reload,
-    )
+    stop("hermes_cli.old_updater_deps._path_uid", StopReason::Reload)
 }
 
 pub fn _leftover_pausable_gateway_pids(stop: Stop) -> ! {

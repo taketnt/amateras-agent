@@ -15,17 +15,30 @@ pub fn discover(home: &Path, temp: &Path, exported: Option<&str>) -> Option<Path
         return Some(PathBuf::from(value));
     }
     let marker = fs::read_to_string(home.join(MARKER_NAME)).ok()?;
-    let pid = marker.trim_start_matches('\u{feff}').lines().next()?.trim().parse::<u32>().ok()?;
+    let pid = marker
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .next()?
+        .trim()
+        .parse::<u32>()
+        .ok()?;
     let candidate = temp.join(format!("amateras-update-status.{pid}"));
     (pid != 0 && candidate.is_file()).then_some(candidate)
 }
 
 pub fn status_file(home: &Path) -> Option<PathBuf> {
-    discover(home, &env::temp_dir(), env::var(STATUS_FILE_ENV).ok().as_deref())
+    discover(
+        home,
+        &env::temp_dir(),
+        env::var(STATUS_FILE_ENV).ok().as_deref(),
+    )
 }
 
 fn publish(path: &Path, message: &str) -> io::Result<()> {
-    if !path.parent().is_some_and(|p| p.as_os_str().is_empty() || p.is_dir()) {
+    if !path
+        .parent()
+        .is_some_and(|p| p.as_os_str().is_empty() || p.is_dir())
+    {
         return Err(io::ErrorKind::NotFound.into());
     }
     let options = WriteOptions {
@@ -49,9 +62,10 @@ pub fn publish_stage(home: &Path, message: &str) {
 }
 
 fn ui_present_in_log(log: &str) -> bool {
-    log.lines().rev().take(40).any(|line| {
-        line.contains("app window") || line.contains("status panel pid=")
-    })
+    log.lines()
+        .rev()
+        .take(40)
+        .any(|line| line.contains("app window") || line.contains("status panel pid="))
 }
 
 /// Only the installer may start a panel. Pass its inherited environment,
@@ -65,9 +79,16 @@ pub fn ensure_panel(
     if !cfg!(target_os = "macos") || inherited.get(UI_SPAWNED_ENV).is_some_and(|s| !s.is_empty()) {
         return false;
     }
-    let temp = inherited.get("TMPDIR").filter(|s| !s.is_empty())
-        .map(PathBuf::from).unwrap_or_else(env::temp_dir);
-    let Some(status) = discover(home, &temp, inherited.get(STATUS_FILE_ENV).map(String::as_str)) else {
+    let temp = inherited
+        .get("TMPDIR")
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(env::temp_dir);
+    let Some(status) = discover(
+        home,
+        &temp,
+        inherited.get(STATUS_FILE_ENV).map(String::as_str),
+    ) else {
         return false;
     };
     let panel = root.join("scripts/desktop-update/update-panel.js");
@@ -76,7 +97,9 @@ pub fn ensure_panel(
     }
     let log = home.join("logs/desktop-update-handoff.log");
     if log.is_file() {
-        let Ok(bytes) = fs::read(log) else { return false };
+        let Ok(bytes) = fs::read(log) else {
+            return false;
+        };
         let text = String::from_utf8_lossy(&bytes);
         let start = text.char_indices().rev().nth(7999).map_or(0, |(i, _)| i);
         if ui_present_in_log(&text[start..]) {
@@ -97,7 +120,10 @@ mod tests {
     #[test]
     fn only_recent_renderer_activity_suppresses_the_panel() {
         assert!(ui_present_in_log("shim: status panel pid=231"));
-        assert!(!ui_present_in_log(&format!("app window\n{}", "line\n".repeat(40))));
+        assert!(!ui_present_in_log(&format!(
+            "app window\n{}",
+            "line\n".repeat(40)
+        )));
     }
 
     #[test]
@@ -109,7 +135,10 @@ mod tests {
         let path = dir.join("amateras-update-status.42");
         fs::write(&path, "")?;
         assert_eq!(discover(&dir, &dir, None), Some(path.clone()));
-        assert_eq!(discover(&dir, &dir, Some(" override ")), Some(PathBuf::from("override")));
+        assert_eq!(
+            discover(&dir, &dir, Some(" override ")),
+            Some(PathBuf::from("override"))
+        );
         publish(&path, "準備中")?;
         let doc: serde_json::Value = serde_json::from_slice(&fs::read(path)?)?;
         assert_eq!(doc, json!({"status":"running","message":"準備中"}));

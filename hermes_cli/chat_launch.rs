@@ -26,11 +26,20 @@ pub fn short_resume_id(db: &Connection, id: &str) -> String {
 }
 
 fn count(value: &Value) -> u64 {
-    value.as_u64().or_else(|| value.as_str()?.parse().ok()).unwrap_or_default()
+    value
+        .as_u64()
+        .or_else(|| value.as_str()?.parse().ok())
+        .unwrap_or_default()
 }
 
 fn branch_tokens(db: &Connection, id: &str, mut row: Value) -> rusqlite::Result<[u128; 5]> {
-    let keys = ["input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "reasoning_tokens"];
+    let keys = [
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "reasoning_tokens",
+    ];
     let mut totals = [0u128; 5];
     let mut seen = HashSet::from([id.to_owned()]);
     loop {
@@ -57,7 +66,11 @@ fn clean(text: &str) -> String {
 }
 
 fn argument(text: &str) -> String {
-    if !text.is_empty() && text.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.:".contains(&b)) {
+    if !text.is_empty()
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.:".contains(&b))
+    {
         text.to_owned()
     } else {
         format!("'{}'", clean(text).replace('\'', "'\\''"))
@@ -97,7 +110,10 @@ pub fn print_exit_summary(
     if let Some(notice) = unsaved.filter(|s| !s.is_empty()) {
         print(&format!("\n{}", clean(notice)));
     } else {
-        print(&format!("\nResume this session\n  {command} --resume {}{flag}", argument(&id)));
+        print(&format!(
+            "\nResume this session\n  {command} --resume {}{flag}",
+            argument(&id)
+        ));
         if !title.is_empty() {
             let quoted = if title.contains(['"', '$', '\u{60}', '\\']) {
                 argument(&title)
@@ -114,7 +130,9 @@ pub fn print_exit_summary(
     print(&format!("Messages:       {messages}"));
     let cache = read + written;
     let total = input + output + cache + reasoning;
-    print(&format!("Tokens:         {total} (in {input}, out {output}, cache {cache}, reasoning {reasoning})"));
+    print(&format!(
+        "Tokens:         {total} (in {input}, out {output}, cache {cache}, reasoning {reasoning})"
+    ));
 }
 
 #[cfg(test)]
@@ -128,24 +146,32 @@ mod tests {
         let id = "local-0000000000000000abc";
         db.execute("INSERT INTO sessions VALUES (?,0)", [id])?;
         assert_eq!(short_resume_id(&db, id), &id[..22]);
-        db.execute("INSERT INTO sessions VALUES (?,0)", ["local-0000000000000000def"])?;
+        db.execute(
+            "INSERT INTO sessions VALUES (?,0)",
+            ["local-0000000000000000def"],
+        )?;
         assert_eq!(short_resume_id(&db, id), id);
         Ok(())
     }
 
     #[test]
-    fn counts_branch_ancestors_once_and_suppresses_unsaved_resume_commands() -> rusqlite::Result<()> {
+    fn counts_branch_ancestors_once_and_suppresses_unsaved_resume_commands() -> rusqlite::Result<()>
+    {
         let db = Connection::open_in_memory()?;
-        db.execute_batch(r#"
+        db.execute_batch(
+            r#"
             CREATE TABLE system_prompts(hash TEXT, prompt TEXT);
             CREATE TABLE sessions(id TEXT, title TEXT, system_prompt TEXT, system_prompt_hash TEXT,
                 tool_names TEXT, model_config TEXT, row_count INTEGER, input_tokens INTEGER);
             INSERT INTO sessions VALUES
                 ('a','question',NULL,NULL,NULL,'{"_branched_from":"b"}',2,10),
                 ('b','prior',NULL,NULL,NULL,'{"_branched_from":"a"}',1,5);
-        "#)?;
+        "#,
+        )?;
         let mut text = String::new();
-        print_exit_summary(&db, "a", "amateras", "dev", Some("not saved"), |line| text.push_str(line));
+        print_exit_summary(&db, "a", "amateras", "dev", Some("not saved"), |line| {
+            text.push_str(line)
+        });
         assert!(text.contains("not saved") && !text.contains("--resume"));
         assert!(text.contains("15 (in 15"));
         assert!(text.contains("Messages:       2"));

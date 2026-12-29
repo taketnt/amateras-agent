@@ -1,6 +1,9 @@
 //! Filter image and video generation-only models from parsed chat catalogs.
 use serde_json::Value;
-use std::{collections::HashSet, sync::{LazyLock, RwLock}};
+use std::{
+    collections::HashSet,
+    sync::{LazyLock, RwLock},
+};
 
 static SEEN: LazyLock<RwLock<HashSet<String>>> = LazyLock::new(RwLock::default);
 
@@ -16,7 +19,8 @@ pub fn model_id_is_generation(model_id: &str) -> bool {
     let separator = |c: char| matches!(c, '/' | '_' | '.' | '-');
     // "image" and "video" are already separator-bounded tokens in text-to-image
     // and video-generation. Only stable-diffusion requires a literal hyphen.
-    key.split(separator).any(|s| matches!(s, "image" | "video" | "sdxl" | "flux"))
+    key.split(separator)
+        .any(|s| matches!(s, "image" | "video" | "sdxl" | "flux"))
         || key.match_indices("stable-diffusion").any(|(i, token)| {
             key[..i].chars().next_back().is_none_or(separator)
                 && key[i + token.len()..].chars().next().is_none_or(separator)
@@ -25,14 +29,27 @@ pub fn model_id_is_generation(model_id: &str) -> bool {
 
 fn generation_type(value: &Value) -> bool {
     matches!(
-        value.as_str().unwrap_or_default().trim().to_ascii_lowercase().as_str(),
-        "image" | "image_generation" | "image-generation" | "image-gen"
-        | "video" | "video_generation" | "video-generation" | "video-gen"
+        value
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase()
+            .as_str(),
+        "image"
+            | "image_generation"
+            | "image-generation"
+            | "image-gen"
+            | "video"
+            | "video_generation"
+            | "video-generation"
+            | "video-gen"
     )
 }
 
 fn tagged(value: &Value) -> bool {
-    value.as_array().is_some_and(|tags| tags.iter().any(generation_type))
+    value
+        .as_array()
+        .is_some_and(|tags| tags.iter().any(generation_type))
 }
 
 pub fn catalog_item_is_generation(item: &Value) -> bool {
@@ -41,14 +58,27 @@ pub fn catalog_item_is_generation(item: &Value) -> bool {
     }
     let caps = &item["capabilities"];
     if item["id"].as_str().is_some_and(model_id_is_generation)
-        || generation_type(&item["type"]) || generation_type(&caps["type"])
-        || tagged(&item["tags"]) || tagged(&caps["tags"]) || tagged(&item["metadata"]["tags"])
+        || generation_type(&item["type"])
+        || generation_type(&caps["type"])
+        || tagged(&item["tags"])
+        || tagged(&caps["tags"])
+        || tagged(&item["metadata"]["tags"])
     {
         return true;
     }
     let mut generation = false;
-    for output in item["architecture"]["output_modalities"].as_array().into_iter().flatten() {
-        match output.as_str().unwrap_or_default().trim().to_ascii_lowercase().as_str() {
+    for output in item["architecture"]["output_modalities"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        match output
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase()
+            .as_str()
+        {
             "text" | "chat" => return false,
             "image" | "video" => generation = true,
             _ => (),
@@ -69,7 +99,10 @@ pub fn note_catalog_item(item: &Value) -> bool {
 
 pub fn is_known_non_chat_model(model_id: &str) -> bool {
     model_id_is_generation(model_id)
-        || SEEN.read().unwrap_or_else(|e| e.into_inner()).contains(&model_id.trim().to_lowercase())
+        || SEEN
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(&model_id.trim().to_lowercase())
 }
 
 pub fn without_generation_models(mut models: Vec<String>) -> Vec<String> {
@@ -78,10 +111,15 @@ pub fn without_generation_models(mut models: Vec<String>) -> Vec<String> {
 }
 
 pub fn chat_catalog_ids(items: &Value) -> Vec<String> {
-    items.as_array().into_iter().flatten().filter_map(|item| {
-        let id = item.get("id")?.as_str()?;
-        (!note_catalog_item(item)).then(|| id.to_owned())
-    }).collect()
+    items
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| {
+            let id = item.get("id")?.as_str()?;
+            (!note_catalog_item(item)).then(|| id.to_owned())
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -91,10 +129,23 @@ mod tests {
 
     #[test]
     fn generation_names_are_separator_bounded() {
-        for id in ["org/FLUX.1", "text_to_image", "a-stable-diffusion-xl", "sdxl", "video-gen"] {
+        for id in [
+            "org/FLUX.1",
+            "text_to_image",
+            "a-stable-diffusion-xl",
+            "sdxl",
+            "video-gen",
+        ] {
             assert!(model_id_is_generation(id));
         }
-        for id in ["influx", "vision", "vl", "stable.diffusion", "imageable", "videochat"] {
+        for id in [
+            "influx",
+            "vision",
+            "vl",
+            "stable.diffusion",
+            "imageable",
+            "videochat",
+        ] {
             assert!(!model_id_is_generation(id));
         }
     }
@@ -107,7 +158,7 @@ mod tests {
             {"id":"unknown","capabilities":{"tags":"image"}},
             {"id":"catalog-test-only-two","architecture":{"output_modalities":["video"]}}
         ]);
-        assert_eq!(chat_catalog_ids(&items), ["mixed","unknown"]);
+        assert_eq!(chat_catalog_ids(&items), ["mixed", "unknown"]);
         assert!(is_known_non_chat_model(" CATALOG-TEST-ONLY "));
     }
 }

@@ -10,7 +10,12 @@ static CACHE: LazyLock<Mutex<HashMap<PathBuf, (Instant, String)>>> =
 
 fn read(path: &Path) -> Option<String> {
     let data = std::fs::read(path).ok()?;
-    Some(String::from_utf8_lossy(&data).trim_start_matches('\u{feff}').trim().to_owned())
+    Some(
+        String::from_utf8_lossy(&data)
+            .trim_start_matches('\u{feff}')
+            .trim()
+            .to_owned(),
+    )
 }
 
 pub fn resolve_git_dir(start: &Path) -> Option<PathBuf> {
@@ -21,7 +26,10 @@ pub fn resolve_git_dir(start: &Path) -> Option<PathBuf> {
         }
         if dir.is_file() {
             let pointer = read(&dir)?;
-            let resolved = parent.join(pointer.strip_prefix("gitdir:")?.trim()).canonicalize().ok()?;
+            let resolved = parent
+                .join(pointer.strip_prefix("gitdir:")?.trim())
+                .canonicalize()
+                .ok()?;
             return resolved.is_dir().then_some(resolved);
         }
     }
@@ -31,7 +39,9 @@ pub fn resolve_git_dir(start: &Path) -> Option<PathBuf> {
 fn label(head: &str) -> String {
     if let Some(reference) = head.strip_prefix("ref:") {
         let name = reference.trim();
-        name.strip_prefix("refs/heads/").unwrap_or_else(|| name.rsplit('/').next().unwrap_or("")).to_owned()
+        name.strip_prefix("refs/heads/")
+            .unwrap_or_else(|| name.rsplit('/').next().unwrap_or(""))
+            .to_owned()
     } else if head.is_empty() {
         String::new()
     } else {
@@ -40,7 +50,11 @@ fn label(head: &str) -> String {
 }
 
 pub fn current_git_branch(cwd: Option<&Path>) -> String {
-    let Ok(base) = cwd.filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).canonicalize() else {
+    let Ok(base) = cwd
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+        .canonicalize()
+    else {
         return String::new();
     };
     let now = Instant::now();

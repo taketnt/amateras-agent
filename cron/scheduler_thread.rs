@@ -1,7 +1,11 @@
 //! Restart a failed ticker only when no shutdown was requested.
 use std::{
-    io, panic::{catch_unwind, AssertUnwindSafe},
-    sync::{Arc, atomic::{AtomicBool, Ordering}},
+    io,
+    panic::{catch_unwind, AssertUnwindSafe},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
@@ -17,7 +21,11 @@ pub struct SupervisedTickerThread {
 }
 
 impl SupervisedTickerThread {
-    pub fn new(target: impl Fn() + Send + Sync + 'static, stop: Arc<AtomicBool>, name: &str) -> Self {
+    pub fn new(
+        target: impl Fn() + Send + Sync + 'static,
+        stop: Arc<AtomicBool>,
+        name: &str,
+    ) -> Self {
         Self {
             target: Arc::new(target),
             stop,
@@ -32,20 +40,27 @@ impl SupervisedTickerThread {
     fn spawn(&mut self) -> io::Result<()> {
         let target = self.target.clone();
         let crashed = self.crashed.clone();
-        self.handle = Some(thread::Builder::new().name(self.name.clone()).spawn(move || {
-            crashed.store(false, Ordering::Release);
-            if let Err(cause) = catch_unwind(AssertUnwindSafe(|| target())) {
-                crashed.store(true, Ordering::Release);
-                std::panic::resume_unwind(cause);
-            }
-        })?);
+        self.handle = Some(
+            thread::Builder::new()
+                .name(self.name.clone())
+                .spawn(move || {
+                    crashed.store(false, Ordering::Release);
+                    if let Err(cause) = catch_unwind(AssertUnwindSafe(|| target())) {
+                        crashed.store(true, Ordering::Release);
+                        std::panic::resume_unwind(cause);
+                    }
+                })?,
+        );
         self.started = true;
         Ok(())
     }
 
     pub fn start(&mut self) -> io::Result<()> {
         if self.started {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, "ticker already started"));
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "ticker already started",
+            ));
         }
         self.spawn()
     }
@@ -72,7 +87,10 @@ impl SupervisedTickerThread {
     }
 
     pub fn restart_if_dead(&mut self) -> io::Result<bool> {
-        if self.stop.load(Ordering::Acquire) || self.is_alive() || !self.crashed.load(Ordering::Acquire) {
+        if self.stop.load(Ordering::Acquire)
+            || self.is_alive()
+            || !self.crashed.load(Ordering::Acquire)
+        {
             return Ok(false);
         }
         self.join(None);

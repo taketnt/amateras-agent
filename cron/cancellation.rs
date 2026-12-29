@@ -1,10 +1,10 @@
 use super::executions::{Execution, Ledger};
 use serde_json::{json, Value};
 use std::{
-    sync::OnceLock,
     fs::{self, OpenOptions},
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::OnceLock,
     time::Duration,
 };
 const DEFAULT_REASON: &str = "cancelled on request (amateras cron cancel)";
@@ -58,7 +58,9 @@ pub fn request_cancel(home: &Path, id: &str, reason: Option<&str>) -> io::Result
     fs::create_dir_all(dir)?;
     if let Ok(entries) = dir.read_dir() {
         for e in entries.flatten() {
-            if e.path().extension().is_some_and(|v| v == "cancel" || v == "tmp")
+            if e.path()
+                .extension()
+                .is_some_and(|v| v == "cancel" || v == "tmp")
                 && e.metadata()
                     .and_then(|m| m.modified())
                     .ok()
@@ -178,7 +180,9 @@ pub struct CombinedCancelEvent<'a> {
 
 impl<'a> CombinedCancelEvent<'a> {
     pub fn new(events: &[Option<&'a dyn CancelEvent>]) -> Self {
-        Self { events: events.iter().flatten().copied().collect() }
+        Self {
+            events: events.iter().flatten().copied().collect(),
+        }
     }
 }
 
@@ -195,12 +199,18 @@ impl CancelEvent for CombinedCancelEvent<'_> {
     }
 
     fn reason(&self) -> Option<&str> {
-        self.events.iter().find(|event| event.is_set()).and_then(|event| event.reason())
+        self.events
+            .iter()
+            .find(|event| event.is_set())
+            .and_then(|event| event.reason())
     }
 }
 
 pub fn cancel_reason(event: &dyn CancelEvent) -> &str {
-    event.reason().filter(|s| !s.is_empty()).unwrap_or("cron fire ownership was lost")
+    event
+        .reason()
+        .filter(|s| !s.is_empty())
+        .unwrap_or("cron fire ownership was lost")
 }
 
 /// A cancelled retry must not consume another repeat slot. Owner comparison
@@ -218,13 +228,23 @@ pub fn finish_cancelled_run(
     if !request.is_set() {
         return Err("missing operator cancellation marker".into());
     }
-    let Some(row) = ledger.get_execution(request.id).map_err(|e| e.to_string())? else {
+    let Some(row) = ledger
+        .get_execution(request.id)
+        .map_err(|e| e.to_string())?
+    else {
         return Err("missing execution".into());
     };
-    if row.job_id != id || job["execution_id"].as_str().is_some_and(|key| key != request.id) {
+    if row.job_id != id
+        || job["execution_id"]
+            .as_str()
+            .is_some_and(|key| key != request.id)
+    {
         return Err("cancellation execution identity mismatch".into());
     }
-    if !ledger.touch_execution_progress(request.id).map_err(|e| e.to_string())? {
+    if !ledger
+        .touch_execution_progress(request.id)
+        .map_err(|e| e.to_string())?
+    {
         return Ok(());
     }
     let reason = request.reason();
@@ -246,7 +266,8 @@ pub fn finish_cancelled_run(
         };
         store.mark_job_run(&outcome, &fields)?;
     }
-    ledger.finish_execution(request.id, false, Some(reason), None, true)
+    ledger
+        .finish_execution(request.id, false, Some(reason), None, true)
         .map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -340,7 +361,10 @@ mod tests {
     impl Profile {
         fn new() -> Self {
             use std::hash::{BuildHasher, RandomState};
-            let path = std::env::temp_dir().join(format!("amateras-cancel-{:x}", RandomState::new().hash_one(0)));
+            let path = std::env::temp_dir().join(format!(
+                "amateras-cancel-{:x}",
+                RandomState::new().hash_one(0)
+            ));
             fs::create_dir(&path).unwrap();
             Self(path)
         }
@@ -373,11 +397,19 @@ mod tests {
 
     #[test]
     fn cancelled_error_tears_down_and_books_without_failure_or_retry_count() {
-        use crate::cron::{job_definition::JobStore, jobs::CronStore, scheduler_bookkeeping::LocalHost};
+        use crate::cron::{
+            job_definition::JobStore, jobs::CronStore, scheduler_bookkeeping::LocalHost,
+        };
         let home = Profile::new();
         let store = CronStore::open(&home.0).unwrap();
-        let host = LocalHost { store: &store, config: &Value::Null, backend: &() };
-        let mut job = store.create_job(&json!({"prompt":"retry","schedule":"in 1h"})).unwrap();
+        let host = LocalHost {
+            store: &store,
+            config: &Value::Null,
+            backend: &(),
+        };
+        let mut job = store
+            .create_job(&json!({"prompt":"retry","schedule":"in 1h"}))
+            .unwrap();
         let id = job["id"].as_str().unwrap().to_owned();
         job["fire_claim"] = json!({"by":"owner"});
         job["failure_streak"] = json!(3);
@@ -396,8 +428,13 @@ mod tests {
                 Err::<(), String>("interrupted".into())
             },
             || cleaned += 1,
-            &host, &mut ledger, &job, &request, Some("owner"),
-        ).unwrap();
+            &host,
+            &mut ledger,
+            &job,
+            &request,
+            Some("owner"),
+        )
+        .unwrap();
         assert!(result.is_none());
         assert_eq!(cleaned, 1);
         let stored = store.get_job(&id).unwrap().unwrap();
@@ -405,17 +442,28 @@ mod tests {
         assert_eq!(stored["failure_streak"], 3);
         assert_eq!(stored["repeat"]["completed"], 0);
         assert!(stored["fire_claim"].is_null());
-        assert_eq!(ledger.get_execution(&key).unwrap().unwrap().status, "cancelled");
+        assert_eq!(
+            ledger.get_execution(&key).unwrap().unwrap().status,
+            "cancelled"
+        );
     }
 
     #[test]
     fn old_owner_does_not_cancel_the_new_fire_or_revive_a_removed_job() {
-        use crate::cron::{job_definition::JobStore, jobs::CronStore, scheduler_bookkeeping::LocalHost};
+        use crate::cron::{
+            job_definition::JobStore, jobs::CronStore, scheduler_bookkeeping::LocalHost,
+        };
         let home = Profile::new();
         let store = CronStore::open(&home.0).unwrap();
-        let host = LocalHost { store: &store, config: &Value::Null, backend: &() };
+        let host = LocalHost {
+            store: &store,
+            config: &Value::Null,
+            backend: &(),
+        };
         let mut ledger = Ledger::open(&home.0).unwrap();
-        let mut job = store.create_job(&json!({"prompt":"original","schedule":"in 1h"})).unwrap();
+        let mut job = store
+            .create_job(&json!({"prompt":"original","schedule":"in 1h"}))
+            .unwrap();
         let id = job["id"].as_str().unwrap().to_owned();
         job["fire_claim"] = json!({"by":"new"});
         store.save_jobs(&[job.clone()]).unwrap();
@@ -429,7 +477,10 @@ mod tests {
             assert!(finish_cancelled_run(&host, &mut ledger, &job, &request, Some("old")).is_err());
             request_cancel(&home.0, &key, None).unwrap();
             finish_cancelled_run(&host, &mut ledger, &job, &request, Some("old")).unwrap();
-            assert_eq!(ledger.get_execution(&key).unwrap().unwrap().status, "cancelled");
+            assert_eq!(
+                ledger.get_execution(&key).unwrap().unwrap().status,
+                "cancelled"
+            );
             let stored = store.get_job(&id).unwrap();
             if removed {
                 assert!(stored.is_none());

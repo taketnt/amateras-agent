@@ -253,7 +253,9 @@ impl DeliveryQueue {
                 .collect::<Result<Vec<_>>>()?;
             for (id, raw, for_failure, owner, pid, start) in rows {
                 if let Some(selected) = job {
-                    if decode(&raw)?["id"] != selected { continue; }
+                    if decode(&raw)?["id"] != selected {
+                        continue;
+                    }
                 }
                 let same = owner == self.process_id;
                 if if same {
@@ -275,7 +277,9 @@ impl DeliveryQueue {
 events.push(DeliveryEvent{job:decode(&raw)?,status:status(&tx,&id)?.ok_or(rusqlite::Error::QueryReturnedNoRows)?,for_failure})}
             }
         }
-        if job.is_none() { prune(&tx, MAX_TERMINAL_DELIVERIES)?; }
+        if job.is_none() {
+            prune(&tx, MAX_TERMINAL_DELIVERIES)?;
+        }
         tx.commit()?;
         Ok(events)
     }

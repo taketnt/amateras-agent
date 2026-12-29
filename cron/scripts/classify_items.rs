@@ -6,7 +6,9 @@ pub fn load_items(input: &str) -> Result<Vec<Value>, String> {
     if text.is_empty() {
         return Ok(Vec::new());
     }
-    match serde_json::from_str::<Value>(text).map_err(|e| format!("classify_items: input is not valid JSON: {e}"))? {
+    match serde_json::from_str::<Value>(text)
+        .map_err(|e| format!("classify_items: input is not valid JSON: {e}"))?
+    {
         Value::Array(items) => Ok(items.into_iter().filter(Value::is_object).collect()),
         Value::Object(mut map) => {
             if map.get("items").is_some_and(Value::is_array) {
@@ -21,19 +23,24 @@ pub fn load_items(input: &str) -> Result<Vec<Value>, String> {
 }
 
 fn field(item: &Value, keys: &[&str]) -> Option<String> {
-    keys.iter().map(|k| &item[*k]).find(|v| super::super::jobs_normalize::truthy(v))
+    keys.iter()
+        .map(|k| &item[*k])
+        .find(|v| super::super::jobs_normalize::truthy(v))
         .map(super::super::jobs_normalize::value_text)
 }
 
 pub fn item_id(item: &Value, index: usize) -> String {
-    field(item, &["id", "guid", "message_id", "url", "link"]).unwrap_or_else(|| format!("item-{index}"))
+    field(item, &["id", "guid", "message_id", "url", "link"])
+        .unwrap_or_else(|| format!("item-{index}"))
 }
 
 pub fn build_prompt(items: &[Value], criteria: &str) -> String {
     let mut prompt = format!("USER IMPORTANCE CRITERIA:\n{criteria}\n\nITEMS:");
     for (i, item) in items.iter().enumerate() {
         let mut view = json!({});
-        for key in ["title","subject","summary","text","body","from","sender","url"] {
+        for key in [
+            "title", "subject", "summary", "text", "body", "from", "sender", "url",
+        ] {
             if let Some(v) = item.get(key) {
                 view[key] = v.clone();
             }
@@ -52,11 +59,16 @@ pub fn parse_scores(content: &str, count: usize) -> HashMap<usize, Value> {
         let range = text.find('[')?..=text.rfind(']')?;
         serde_json::from_str(text.get(range)?).ok()
     });
-    let Some(Value::Array(entries)) = parsed else { return HashMap::new() };
-    entries.into_iter().filter_map(|row| {
-        let i = usize::try_from(row["index"].as_u64()?).ok()?;
-        (i < count).then_some((i, row))
-    }).collect()
+    let Some(Value::Array(entries)) = parsed else {
+        return HashMap::new();
+    };
+    entries
+        .into_iter()
+        .filter_map(|row| {
+            let i = usize::try_from(row["index"].as_u64()?).ok()?;
+            (i < count).then_some((i, row))
+        })
+        .collect()
 }
 
 pub fn classify(
@@ -75,15 +87,17 @@ pub fn classify(
     let mut rows = Vec::new();
     for (i, item) in items.iter().enumerate() {
         let Some(row) = scores.get(&i) else { continue };
-        let Some(n) = row["score"].as_i64().filter(|n| *n >= threshold) else { continue };
+        let Some(n) = row["score"].as_i64().filter(|n| *n >= threshold) else {
+            continue;
+        };
         let id = item_id(item, i);
         let reason = row["reason"].as_str().unwrap_or_default();
         if as_json {
             rows.push(json!({"id":id,"score":n,"reason":reason,"item":item}));
         } else {
-            let title = field(item, &["title","subject","summary"]).unwrap_or(id);
+            let title = field(item, &["title", "subject", "summary"]).unwrap_or(id);
             let mut block = format!("## [{n}/10] {title}");
-            if let Some(url) = field(item, &["url","link"]) {
+            if let Some(url) = field(item, &["url", "link"]) {
                 block.push_str(&format!("\n{url}"));
             }
             if !reason.is_empty() {
@@ -108,7 +122,8 @@ mod tests {
         let items = load_items(r#"[{"title":"A"},{"id":"B"}]"#).unwrap();
         let result = classify(&items, "urgent", 7, false, |_| {
             Ok("scores: [{\"index\":1,\"score\":7},{\"index\":0,\"score\":6}]".into())
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(result, "## [7/10] B");
     }
 }

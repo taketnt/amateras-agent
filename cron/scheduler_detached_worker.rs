@@ -39,7 +39,9 @@ where
     true
 }
 
-pub fn reap_terminal_worker_in_background(mut child: Child) -> JoinHandle<std::io::Result<std::process::ExitStatus>> {
+pub fn reap_terminal_worker_in_background(
+    mut child: Child,
+) -> JoinHandle<std::io::Result<std::process::ExitStatus>> {
     thread::spawn(move || child.wait())
 }
 
@@ -53,8 +55,11 @@ mod tests {
         let mut worker = Some(thread::spawn(move || wait.recv().unwrap()));
         let (tx, rx) = channel();
         let done = tx.clone();
-        assert!(defer_teardown_to_running_worker(&mut worker,
-            &mut Some(move || tx.send(1).unwrap()), &mut Some(move || done.send(2).unwrap())));
+        assert!(defer_teardown_to_running_worker(
+            &mut worker,
+            &mut Some(move || tx.send(1).unwrap()),
+            &mut Some(move || done.send(2).unwrap())
+        ));
         assert!(rx.try_recv().is_err());
         release.send(()).unwrap();
         assert_eq!(rx.into_iter().collect::<Vec<_>>(), vec![1, 2]);

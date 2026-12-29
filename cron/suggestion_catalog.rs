@@ -1,10 +1,11 @@
 //! Catalog entries remain inert until explicitly seeded and accepted.
-use super::suggestions::{Suggestion,SuggestionStore};
+use super::suggestions::{Suggestion, SuggestionStore};
 use serde_json::Value;
-use std::{io,sync::LazyLock};
+use std::{io, sync::LazyLock};
 
-pub type CatalogEntry=Value;
-pub static CATALOG:LazyLock<Vec<CatalogEntry>>=LazyLock::new(||serde_json::from_str(r###"
+pub type CatalogEntry = Value;
+pub static CATALOG: LazyLock<Vec<CatalogEntry>> = LazyLock::new(|| {
+    serde_json::from_str(r###"
 [
   {
     "key": "catalog:daily-briefing",
@@ -51,29 +52,40 @@ pub static CATALOG:LazyLock<Vec<CatalogEntry>>=LazyLock::new(||serde_json::from_
     }
   }
 ]
-"###).expect("valid built-in suggestion catalog"));
+"###).expect("valid built-in suggestion catalog")
+});
 
-pub fn seed_catalog_suggestions(store:&SuggestionStore,keys:&[String])->io::Result<Vec<Value>>{
-    let mut created=Vec::new();
-    for entry in CATALOG.iter(){
-        let key=entry["key"].as_str().expect("catalog key");
-        if !keys.is_empty()&&!keys.iter().any(|k|k==key){continue}
-        if let Some(record)=store.add_suggestion(Suggestion{
-            title:entry["title"].as_str().expect("catalog title"),
-            description:entry["description"].as_str().expect("catalog description"),
-            source:"catalog",job_spec:entry["job_spec"].clone(),dedup_key:key,requested:true,
-        })?{created.push(record)}
+pub fn seed_catalog_suggestions(
+    store: &SuggestionStore,
+    keys: &[String],
+) -> io::Result<Vec<Value>> {
+    let mut created = Vec::new();
+    for entry in CATALOG.iter() {
+        let key = entry["key"].as_str().expect("catalog key");
+        if !keys.is_empty() && !keys.iter().any(|k| k == key) {
+            continue;
+        }
+        if let Some(record) = store.add_suggestion(Suggestion {
+            title: entry["title"].as_str().expect("catalog title"),
+            description: entry["description"].as_str().expect("catalog description"),
+            source: "catalog",
+            job_spec: entry["job_spec"].clone(),
+            dedup_key: key,
+            requested: true,
+        })? {
+            created.push(record)
+        }
     }
     Ok(created)
 }
 #[cfg(test)]
-mod tests{
+mod tests {
     use super::*;
     #[test]
-    fn catalog_has_four_local_inert_templates(){
-        assert_eq!(CATALOG.len(),4);
-        for entry in CATALOG.iter(){
-            assert_eq!(entry["job_spec"]["deliver"],"origin");
+    fn catalog_has_four_local_inert_templates() {
+        assert_eq!(CATALOG.len(), 4);
+        for entry in CATALOG.iter() {
+            assert_eq!(entry["job_spec"]["deliver"], "origin");
             assert!(entry["job_spec"].get("script").is_none());
         }
     }

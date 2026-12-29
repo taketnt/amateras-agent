@@ -4,8 +4,16 @@ use std::path::Path;
 
 pub const BINARY_SNIFF_BYTES: usize = 4096;
 const BINARY_MAGICS: &[&[u8]] = &[
-    b"\x7fELF", b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe",
-    b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"MZ", b"!<arch>", b"\x1f\x8b", b"PK\x03\x04",
+    b"\x7fELF",
+    b"\xfe\xed\xfa\xce",
+    b"\xfe\xed\xfa\xcf",
+    b"\xce\xfa\xed\xfe",
+    b"\xcf\xfa\xed\xfe",
+    b"\xca\xfe\xba\xbe",
+    b"MZ",
+    b"!<arch>",
+    b"\x1f\x8b",
+    b"PK\x03\x04",
 ];
 
 pub fn has_binary_magic(data: &[u8]) -> bool {
@@ -67,7 +75,10 @@ pub fn read_script(path: &Path, byte_limit: usize) -> Vec<u8> {
         }
     }
     let mut data = Vec::new();
-    if (&mut file).take(BINARY_SNIFF_BYTES as u64).read_to_end(&mut data).is_err()
+    if (&mut file)
+        .take(BINARY_SNIFF_BYTES as u64)
+        .read_to_end(&mut data)
+        .is_err()
         || has_binary_magic(&data)
     {
         return b"S".to_vec();
@@ -75,7 +86,11 @@ pub fn read_script(path: &Path, byte_limit: usize) -> Vec<u8> {
     if actual.len() > byte_limit as u64 || data.len() > byte_limit {
         return b"Usize".to_vec();
     }
-    if file.take((byte_limit - data.len()).saturating_add(1) as u64).read_to_end(&mut data).is_err() {
+    if file
+        .take((byte_limit - data.len()).saturating_add(1) as u64)
+        .read_to_end(&mut data)
+        .is_err()
+    {
         return b"S".to_vec();
     }
     if data.len() > byte_limit {
@@ -99,7 +114,10 @@ mod tests {
         fs::write(&file, b"#!\0ok").unwrap();
         assert_eq!(read_script(&file, 5), b"T#!ok");
         assert_eq!(read_script(&file, 4), b"Usize");
-        assert_eq!(read_script(&dir.join("Library/CloudStorage/remote"), 10), b"Ucloud");
+        assert_eq!(
+            read_script(&dir.join("Library/CloudStorage/remote"), 10),
+            b"Ucloud"
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -162,7 +162,9 @@ pub fn finish_completed_run(
         run.job["last_delivery_queued"] = Value::Null;
     }
     let mut fields = mark_fields(run, execution_id, fire_owner);
-    if !run.should_deliver { fields["clear_delivery_queue"] = true.into(); }
+    if !run.should_deliver {
+        fields["clear_delivery_queue"] = true.into();
+    }
     let marked = store.self_removal_delivery_allowed(&id) || store.mark_job_run(run, &fields)?;
     if fire_owner.is_some() && !marked {
         store.finish_execution(
@@ -362,7 +364,10 @@ pub struct LocalHost<'a, T> {
 impl<T> LocalHost<'_, T> {
     pub fn home(&self) -> &std::path::Path {
         use super::job_definition::JobStore;
-        self.store.cron_dir().parent().expect("CronStore always opens <home>/cron")
+        self.store
+            .cron_dir()
+            .parent()
+            .expect("CronStore always opens <home>/cron")
     }
 
     /// Only change the current job under its write lock, never publish the
@@ -393,8 +398,13 @@ impl<T> LocalHost<'_, T> {
         let ledger = super::executions::Ledger::open(self.home())?;
         self.edit_current_job(job_id, |job| {
             super::delivery_outcome::settle_queued_delivery(
-                &queue, &ledger, job, execution_id, None,
-            ).map_err(|e| e.to_string())?;
+                &queue,
+                &ledger,
+                job,
+                execution_id,
+                None,
+            )
+            .map_err(|e| e.to_string())?;
             Ok(())
         })
     }
@@ -407,7 +417,8 @@ impl<T> LocalHost<'_, T> {
         let mut db = Incidents::open(self.home())?;
         match status {
             "delivered" if !truthy(&job["_bot_chat_delivery_receipts"]) => {
-                db.resolve_delivery_incidents(id).map_err(|e| e.to_string())?;
+                db.resolve_delivery_incidents(id)
+                    .map_err(|e| e.to_string())?;
             }
             "failed" | "unknown" => {
                 let target = super::scheduler_delivery::delivery_lane_value(job, false);
@@ -420,7 +431,10 @@ impl<T> LocalHost<'_, T> {
         Ok(())
     }
 
-    pub fn settle_delivery_event(&self, event: &super::delivery_queue::DeliveryEvent) -> Result<(), String> {
+    pub fn settle_delivery_event(
+        &self,
+        event: &super::delivery_queue::DeliveryEvent,
+    ) -> Result<(), String> {
         let job_id = event.job["id"].as_str().ok_or("missing job id")?;
         let id = &event.status.execution_id;
         if !event.status.terminal() {
@@ -429,11 +443,19 @@ impl<T> LocalHost<'_, T> {
         use super::job_definition::JobStore;
         let _guard = self.store.lock_jobs(Some(job_id))?;
         let ledger = super::executions::Ledger::open(self.home())?;
-        let Some(row) = ledger.get_execution(id).map_err(|e| e.to_string())? else { return Ok(()) };
-        if row.job_id != job_id { return Ok(()); }
+        let Some(row) = ledger.get_execution(id).map_err(|e| e.to_string())? else {
+            return Ok(());
+        };
+        if row.job_id != job_id {
+            return Ok(());
+        }
         self.settle_delivery(job_id, id)?;
-        let latest = ledger.latest_executions(&[job_id]).map_err(|e| e.to_string())?;
-        if !latest.get(job_id).is_some_and(|row| row.id == *id) { return Ok(()); }
+        let latest = ledger
+            .latest_executions(&[job_id])
+            .map_err(|e| e.to_string())?;
+        if !latest.get(job_id).is_some_and(|row| row.id == *id) {
+            return Ok(());
+        }
         if !event.for_failure {
             self.record_output_delivery(&event.job, &event.status.status)?;
         } else if event.status.status == "delivered" {
@@ -445,8 +467,13 @@ impl<T> LocalHost<'_, T> {
 
 impl<T> Bookkeeping for LocalHost<'_, T> {
     fn update_job(&self, id: &str, fields: &Value) -> Result<(), String> {
-        let updates = fields.as_object().ok_or("expected delivery bookkeeping fields")?;
-        if !updates.keys().all(|key| matches!(key.as_str(), "last_delivery_error" | "last_delivery_queued")) {
+        let updates = fields
+            .as_object()
+            .ok_or("expected delivery bookkeeping fields")?;
+        if !updates
+            .keys()
+            .all(|key| matches!(key.as_str(), "last_delivery_error" | "last_delivery_queued"))
+        {
             return Err("invalid delivery bookkeeping field".into());
         }
         self.edit_current_job(id, |job| {
@@ -465,7 +492,10 @@ impl<T> Bookkeeping for LocalHost<'_, T> {
     fn mark_job_run(&self, outcome: &RunOutcome, fields: &Value) -> Result<bool, String> {
         self.store.mark_job_run(
             outcome.job["id"].as_str().ok_or("missing job id")?,
-            outcome.success, outcome.error.as_deref(), fields, self.config,
+            outcome.success,
+            outcome.error.as_deref(),
+            fields,
+            self.config,
         )
     }
 
@@ -473,7 +503,12 @@ impl<T> Bookkeeping for LocalHost<'_, T> {
         super::scheduler_delivery::delivery_lane_value(job, for_failure)
     }
 
-    fn record_delivery_result(&self, outcome: &RunOutcome, _execution_id: &str, _direct: bool) -> Result<(), String> {
+    fn record_delivery_result(
+        &self,
+        outcome: &RunOutcome,
+        _execution_id: &str,
+        _direct: bool,
+    ) -> Result<(), String> {
         if outcome.success {
             let lane = self.normalized_delivery_lane(&outcome.job, false);
             self.record_output_delivery(&outcome.job, classify_delivery_outcome(outcome, &lane))?;
@@ -483,7 +518,9 @@ impl<T> Bookkeeping for LocalHost<'_, T> {
 
     fn settled_outcome(&self, execution_id: &str) -> Option<String> {
         let queue = super::delivery_queue::DeliveryQueue::open(self.home()).ok()?;
-        super::delivery_outcome::settled_outcome(&queue, execution_id, None).ok()?.map(|row| row.status)
+        super::delivery_outcome::settled_outcome(&queue, execution_id, None)
+            .ok()?
+            .map(|row| row.status)
     }
 
     fn mark_incident_alerted(&self, id: Option<&str>) {
@@ -505,17 +542,23 @@ impl<T> Bookkeeping for LocalHost<'_, T> {
         use super::executions::{Ledger, FIRER_FINISHED_STATES};
         let mut ledger = Ledger::open(self.home())?;
         let Some(job_id) = recover_job else {
-            let row = ledger.finish_execution(id, success, error, delivery, false)
+            let row = ledger
+                .finish_execution(id, success, error, delivery, false)
                 .map_err(|e| e.to_string())?;
             return Ok(row.is_some());
         };
-        if ledger.recover_receipted_execution(id, job_id, success, error, delivery)
-            .map_err(|e| e.to_string())?.is_some() {
+        if ledger
+            .recover_receipted_execution(id, job_id, success, error, delivery)
+            .map_err(|e| e.to_string())?
+            .is_some()
+        {
             return Ok(true);
         }
         // A live firer retains its journal. Legacy calls may have no ledger row.
         let row = ledger.get_execution(id).map_err(|e| e.to_string())?;
-        Ok(row.is_none_or(|r| r.job_id == job_id && FIRER_FINISHED_STATES.contains(&r.status.as_str())))
+        Ok(row.is_none_or(|r| {
+            r.job_id == job_id && FIRER_FINISHED_STATES.contains(&r.status.as_str())
+        }))
     }
 
     fn settle_quietly(&self, job_id: &str, execution_id: &str) {
@@ -542,12 +585,19 @@ mod local_host_tests {
         jobs::CronStore,
         scheduler_authority::journal_path,
     };
-    use std::{fs, hash::{BuildHasher, RandomState}, path::PathBuf};
+    use std::{
+        fs,
+        hash::{BuildHasher, RandomState},
+        path::PathBuf,
+    };
 
     struct Profile(PathBuf);
     impl Profile {
         fn new() -> Self {
-            let path = std::env::temp_dir().join(format!("amateras-bookkeeping-{:x}", RandomState::new().hash_one(1)));
+            let path = std::env::temp_dir().join(format!(
+                "amateras-bookkeeping-{:x}",
+                RandomState::new().hash_one(1)
+            ));
             fs::create_dir(&path).unwrap();
             Self(path)
         }
@@ -562,8 +612,14 @@ mod local_host_tests {
     fn delivery_queue_settles_job_and_ledger_after_completion() {
         let profile = Profile::new();
         let store = CronStore::open(&profile.0).unwrap();
-        let host = LocalHost { store: &store, config: &Value::Null, backend: &() };
-        let mut job = store.create_job(&json!({"prompt":"test", "schedule":"in 1h"})).unwrap();
+        let host = LocalHost {
+            store: &store,
+            config: &Value::Null,
+            backend: &(),
+        };
+        let mut job = store
+            .create_job(&json!({"prompt":"test", "schedule":"in 1h"}))
+            .unwrap();
         let id = job["id"].as_str().unwrap().to_owned();
         assert!(store.claim_dispatch(&id).unwrap());
         let mut ledger = Ledger::open(host.home()).unwrap();
@@ -572,13 +628,21 @@ mod local_host_tests {
         let mut queue = DeliveryQueue::open(host.home()).unwrap();
         queue.enqueue(&key, &job, "sample", false).unwrap();
         job["last_delivery_queued"] = json!({"canonical":{"execution_id":key,"status":"pending"}});
-        let mut run = RunOutcome { job, success: true, should_deliver: true, ..RunOutcome::default() };
+        let mut run = RunOutcome {
+            job,
+            success: true,
+            should_deliver: true,
+            ..RunOutcome::default()
+        };
         let path = journal_path(host.home(), &id, &key);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "{}").unwrap();
         assert!(finish_completed_run(&host, &mut run, None, &key, false, false).unwrap());
         assert!(!path.exists());
-        assert_eq!(store.get_job(&id).unwrap().unwrap()["last_status"], "delivery_queued");
+        assert_eq!(
+            store.get_job(&id).unwrap().unwrap()["last_status"],
+            "delivery_queued"
+        );
         let claim = queue.claim_next(Some(&key)).unwrap().unwrap();
         assert!(queue.finish(&claim, None, false).unwrap());
         let event = DeliveryEvent {
@@ -588,7 +652,15 @@ mod local_host_tests {
         };
         host.settle_delivery_event(&event).unwrap();
         assert_eq!(host.settled_outcome(&key).as_deref(), Some("delivered"));
-        assert_eq!(ledger.get_execution(&key).unwrap().unwrap().delivery_outcome.as_deref(), Some("delivered"));
+        assert_eq!(
+            ledger
+                .get_execution(&key)
+                .unwrap()
+                .unwrap()
+                .delivery_outcome
+                .as_deref(),
+            Some("delivered")
+        );
         assert_eq!(store.get_job(&id).unwrap().unwrap()["last_status"], "ok");
 
         // Late duplicate success must not close a newer delivery incident.
@@ -604,8 +676,14 @@ mod local_host_tests {
     fn recovery_keeps_a_live_owners_journal() {
         let profile = Profile::new();
         let store = CronStore::open(&profile.0).unwrap();
-        let host = LocalHost { store: &store, config: &Value::Null, backend: &() };
-        let job = store.create_job(&json!({"prompt":"run", "schedule":"in 1h"})).unwrap();
+        let host = LocalHost {
+            store: &store,
+            config: &Value::Null,
+            backend: &(),
+        };
+        let job = store
+            .create_job(&json!({"prompt":"run", "schedule":"in 1h"}))
+            .unwrap();
         let id = job["id"].as_str().unwrap().to_owned();
         let mut ledger = Ledger::open(host.home()).unwrap();
         let key = ledger.create_execution(&id, "direct", None).unwrap().id;
@@ -613,25 +691,43 @@ mod local_host_tests {
         let path = journal_path(host.home(), &id, &key);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "{}").unwrap();
-        let mut run = RunOutcome { job, success: true, ..RunOutcome::default() };
+        let mut run = RunOutcome {
+            job,
+            success: true,
+            ..RunOutcome::default()
+        };
         assert!(!finish_completed_run(&host, &mut run, None, &key, true, false).unwrap());
         assert!(path.exists());
-        assert!(host.finish_execution(&key, true, None, Some("suppressed"), None).unwrap());
+        assert!(host
+            .finish_execution(&key, true, None, Some("suppressed"), None)
+            .unwrap());
         assert!(finish_completed_run(&host, &mut run, None, &key, true, false).unwrap());
         assert!(!path.exists());
-        assert_eq!(store.get_job(&id).unwrap().unwrap()["repeat"]["completed"], 1);
+        assert_eq!(
+            store.get_job(&id).unwrap().unwrap()["repeat"]["completed"],
+            1
+        );
     }
 
     #[test]
     fn output_delivery_incidents_do_not_overwrite_job_settings() {
         let profile = Profile::new();
         let store = CronStore::open(&profile.0).unwrap();
-        let host = LocalHost { store: &store, config: &Value::Null, backend: &() };
-        let mut run = RunOutcome {
-            job: json!({"id":"job","deliver":"origin"}), success: true, should_deliver: true,
-            delivery_error: Some("delivery failed".into()), ..RunOutcome::default()
+        let host = LocalHost {
+            store: &store,
+            config: &Value::Null,
+            backend: &(),
         };
-        assert!(host.update_job("job", &json!({"prompt":"replace"})).is_err());
+        let mut run = RunOutcome {
+            job: json!({"id":"job","deliver":"origin"}),
+            success: true,
+            should_deliver: true,
+            delivery_error: Some("delivery failed".into()),
+            ..RunOutcome::default()
+        };
+        assert!(host
+            .update_job("job", &json!({"prompt":"replace"}))
+            .is_err());
         host.record_delivery_result(&run, "exec", false).unwrap();
         let db = Incidents::open(host.home()).unwrap();
         let rows = db.list_incidents(Some("detected")).unwrap();

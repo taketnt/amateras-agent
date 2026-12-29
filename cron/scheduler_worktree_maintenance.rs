@@ -18,7 +18,9 @@ impl Drop for SweepSlot {
 
 pub fn claim_sweep_slot(wait: Option<Duration>) -> Option<SweepSlot> {
     let wait = wait.unwrap_or(Duration::from_secs(SWEEP_WAIT_SECONDS));
-    let (mut busy, _) = FREE.wait_timeout_while(BUSY.lock().unwrap(), wait, |held| *held).unwrap();
+    let (mut busy, _) = FREE
+        .wait_timeout_while(BUSY.lock().unwrap(), wait, |held| *held)
+        .unwrap();
     if *busy {
         return None;
     }
@@ -26,17 +28,26 @@ pub fn claim_sweep_slot(wait: Option<Duration>) -> Option<SweepSlot> {
     Some(SweepSlot(()))
 }
 
-pub fn claim_due_worktree_repos(repos: impl IntoIterator<Item = PathBuf>, interval: Duration) -> Vec<PathBuf> {
+pub fn claim_due_worktree_repos(
+    repos: impl IntoIterator<Item = PathBuf>,
+    interval: Duration,
+) -> Vec<PathBuf> {
     let now = Instant::now();
     let mut last = LAST.lock().unwrap();
-    repos.into_iter().filter(|repo| {
-        let key = repo.canonicalize().unwrap_or_else(|_| repo.clone());
-        if last.get(&key).is_some_and(|stamp| now.saturating_duration_since(*stamp) < interval) {
-            return false;
-        }
-        last.insert(key, now);
-        true
-    }).collect()
+    repos
+        .into_iter()
+        .filter(|repo| {
+            let key = repo.canonicalize().unwrap_or_else(|_| repo.clone());
+            if last
+                .get(&key)
+                .is_some_and(|stamp| now.saturating_duration_since(*stamp) < interval)
+            {
+                return false;
+            }
+            last.insert(key, now);
+            true
+        })
+        .collect()
 }
 
 pub fn run_sweep<E>(
@@ -45,7 +56,9 @@ pub fn run_sweep<E>(
     wait: Option<Duration>,
     mut prune: impl FnMut(PathBuf) -> Result<(), E>,
 ) {
-    let Some(_slot) = claim_sweep_slot(wait) else { return };
+    let Some(_slot) = claim_sweep_slot(wait) else {
+        return;
+    };
     if let Ok(repos) = discover() {
         for repo in claim_due_worktree_repos(repos, interval) {
             let _ = prune(repo);
@@ -62,8 +75,15 @@ mod tests {
         assert!(claim_sweep_slot(Some(Duration::ZERO)).is_none());
         drop(guard);
         let mut seen = Vec::new();
-        run_sweep(|| Ok(vec!["a".into(), "a".into(), "b".into()]), Duration::from_secs(60), None,
-            |p| { seen.push(p); Err(()) });
+        run_sweep(
+            || Ok(vec!["a".into(), "a".into(), "b".into()]),
+            Duration::from_secs(60),
+            None,
+            |p| {
+                seen.push(p);
+                Err(())
+            },
+        );
         assert_eq!(seen.len(), 2);
         assert!(claim_sweep_slot(Some(Duration::ZERO)).is_some());
     }

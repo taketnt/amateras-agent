@@ -1,6 +1,6 @@
+use super::jobs_time::{now_epoch, utc_iso};
 use super::prompt_scan::scan_cron_skill_assembled;
-use super::jobs_time::{utc_iso, now_epoch};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 pub const MAX_DIFF_CHARS: usize = 4000;
@@ -34,16 +34,29 @@ fn range(start: usize, len: usize) -> String {
 pub fn build_monitor_diff(old: &str, new: &str) -> String {
     let a: Vec<_> = old.lines().collect();
     let b: Vec<_> = new.lines().collect();
-    if a == b { return String::new() }
-    let prefix = a.iter().zip(&b).take_while(|(x,y)| x == y).count();
-    let suffix = a[prefix..].iter().rev().zip(b[prefix..].iter().rev())
-        .take_while(|(x,y)| x == y).count();
+    if a == b {
+        return String::new();
+    }
+    let prefix = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let suffix = a[prefix..]
+        .iter()
+        .rev()
+        .zip(b[prefix..].iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
     let start = prefix.saturating_sub(3);
     let tail = suffix.min(3);
     let left = a.len() - suffix;
     let right = b.len() - suffix;
-    let mut lines = vec!["--- previous".to_string(), "+++ current".to_string(),
-        format!("@@ -{} +{} @@", range(start, left + tail - start), range(start, right + tail - start))];
+    let mut lines = vec![
+        "--- previous".to_string(),
+        "+++ current".to_string(),
+        format!(
+            "@@ -{} +{} @@",
+            range(start, left + tail - start),
+            range(start, right + tail - start)
+        ),
+    ];
     lines.extend(a[start..prefix].iter().map(|s| format!(" {s}")));
     lines.extend(a[prefix..left].iter().map(|s| format!("-{s}")));
     lines.extend(b[prefix..right].iter().map(|s| format!("+{s}")));
@@ -80,14 +93,28 @@ fn block(diff: Option<&str>, output: &str) -> String {
 /// No transport is selected implicitly. Hosts must revalidate redirects and
 /// enforce the byte and timeout limits before returning any network response.
 pub trait MonitorSource {
-    fn run_script(&self, name: &str, workdir: Option<&str>, interpreter: Option<&str>) -> Result<String, String>;
-    fn fetch_safe_url(&self, url: &str, limit: usize, redirects: usize, timeout_seconds: u64) -> Result<Vec<u8>, String>;
+    fn run_script(
+        &self,
+        name: &str,
+        workdir: Option<&str>,
+        interpreter: Option<&str>,
+    ) -> Result<String, String>;
+    fn fetch_safe_url(
+        &self,
+        url: &str,
+        limit: usize,
+        redirects: usize,
+        timeout_seconds: u64,
+    ) -> Result<Vec<u8>, String>;
     fn last_output(&self, job_id: &str) -> Option<String>;
     fn save_full_text(&self, safe_text: &str) -> String;
 }
 
 /// Observations do not advance the baseline until the scheduler admits them.
-pub fn check_monitor(job: &Value, source: &impl MonitorSource) -> Result<Option<Observation>, String> {
+pub fn check_monitor(
+    job: &Value,
+    source: &impl MonitorSource,
+) -> Result<Option<Observation>, String> {
     let output = if let Some(name) = field(job, "monitor_script") {
         source.run_script(name, field(job, "workdir"), field(job, "interpreter"))?
     } else if let Some(url) = field(job, "monitor_url") {
@@ -95,17 +122,24 @@ pub fn check_monitor(job: &Value, source: &impl MonitorSource) -> Result<Option<
         if !lower.starts_with("http://") && !lower.starts_with("https://") {
             return Err(format!("monitor_url must be http(s): {url:?}"));
         }
-        let mut bytes = source.fetch_safe_url(url, MAX_URL_BYTES, MAX_URL_REDIRECTS, URL_TIMEOUT_SECONDS)?;
+        let mut bytes =
+            source.fetch_safe_url(url, MAX_URL_BYTES, MAX_URL_REDIRECTS, URL_TIMEOUT_SECONDS)?;
         bytes.truncate(MAX_URL_BYTES);
         String::from_utf8_lossy(&bytes).into_owned()
     } else {
         return Err("monitor job has neither monitor_script nor monitor_url".into());
     };
     let hash = hash_monitor_output(&output);
-    let baseline = job["monitor_state"]["last_output_hash"].as_str().map(str::to_owned);
-    if baseline.as_ref() == Some(&hash) { return Ok(None) }
+    let baseline = job["monitor_state"]["last_output_hash"]
+        .as_str()
+        .map(str::to_owned);
+    if baseline.as_ref() == Some(&hash) {
+        return Ok(None);
+    }
     let diff = baseline.as_ref().map(|_| {
-        let last = source.last_output(job["id"].as_str().unwrap_or_default()).unwrap_or_default();
+        let last = source
+            .last_output(job["id"].as_str().unwrap_or_default())
+            .unwrap_or_default();
         build_monitor_diff(last.trim_start_matches('\u{feff}'), &output)
     });
     let mut context_block = block(diff.as_deref(), &output);
@@ -116,15 +150,25 @@ pub fn check_monitor(job: &Value, source: &impl MonitorSource) -> Result<Option<
             Err(_) => "the rest was withheld by the prompt-injection scan".to_owned(),
         };
         let short = diff.as_ref().map(|s| clipped(s, MAX_DIFF_CHARS, "diff"));
-        context_block = block(short.as_deref(), &clipped(&output, MAX_OUTPUT_CHARS, "output"));
+        context_block = block(
+            short.as_deref(),
+            &clipped(&output, MAX_OUTPUT_CHARS, "output"),
+        );
         context_block.push_str(&format!("\n\n[cut from {size} chars; {rest}]"));
     }
-    Ok(Some(Observation { hash, baseline, output, context_block }))
+    Ok(Some(Observation {
+        hash,
+        baseline,
+        output,
+        context_block,
+    }))
 }
 
 /// Call while holding the jobs lock. Never publish a stale snapshot.
 pub fn commit_staged_monitor_state(
-    job: &mut Value, staged: &Observation, owner: Option<&str>,
+    job: &mut Value,
+    staged: &Observation,
+    owner: Option<&str>,
     publish: impl FnOnce(&str) -> std::io::Result<()>,
 ) -> bool {
     if !job.is_object()
@@ -135,7 +179,8 @@ pub fn commit_staged_monitor_state(
         return false;
     }
     let _ = publish(&staged.output);
-    job["monitor_state"] = json!({"last_output_hash":staged.hash,"last_changed_at":utc_iso(now_epoch())});
+    job["monitor_state"] =
+        json!({"last_output_hash":staged.hash,"last_changed_at":utc_iso(now_epoch())});
     true
 }
 
@@ -144,11 +189,34 @@ mod tests {
     use super::*;
     #[test]
     fn diff_and_commit_fence() {
-        assert_eq!(build_monitor_diff("", "a"), "--- previous\n+++ current\n@@ -0,0 +1 @@\n+a");
+        assert_eq!(
+            build_monitor_diff("", "a"),
+            "--- previous\n+++ current\n@@ -0,0 +1 @@\n+a"
+        );
         let mut job = json!({"fire_claim":{"by":"new"}});
-        let staged = Observation { hash:hash_monitor_output("a"), output:"a".into(), baseline:None, context_block:String::new() };
-        assert!(!commit_staged_monitor_state(&mut job, &staged, Some("old"), |_| panic!()));
-        assert!(commit_staged_monitor_state(&mut job, &staged, Some("new"), |_| Ok(())));
-        assert!(!commit_staged_monitor_state(&mut job, &staged, None, |_| panic!()));
+        let staged = Observation {
+            hash: hash_monitor_output("a"),
+            output: "a".into(),
+            baseline: None,
+            context_block: String::new(),
+        };
+        assert!(!commit_staged_monitor_state(
+            &mut job,
+            &staged,
+            Some("old"),
+            |_| panic!()
+        ));
+        assert!(commit_staged_monitor_state(
+            &mut job,
+            &staged,
+            Some("new"),
+            |_| Ok(())
+        ));
+        assert!(!commit_staged_monitor_state(
+            &mut job,
+            &staged,
+            None,
+            |_| panic!()
+        ));
     }
 }

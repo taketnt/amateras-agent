@@ -7,7 +7,11 @@ pub type WorkerEnv = HashMap<OsString, OsString>;
 
 fn entries(env: &WorkerEnv) -> Vec<PathBuf> {
     env.get(std::ffi::OsStr::new("PYTHONPATH"))
-        .map(|p| split_paths(p).filter(|s| !s.as_os_str().is_empty()).collect())
+        .map(|p| {
+            split_paths(p)
+                .filter(|s| !s.as_os_str().is_empty())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -17,7 +21,11 @@ pub fn pin_amateras_tree_on_pythonpath(
     installed: Option<&Path>,
     dependencies: Option<&Path>,
 ) -> Result<(), JoinPathsError> {
-    if installed.is_some_and(|p| p == root || p.canonicalize().is_ok_and(|a| root.canonicalize().ok().as_ref() == Some(&a))) {
+    if installed.is_some_and(|p| {
+        p == root
+            || p.canonicalize()
+                .is_ok_and(|a| root.canonicalize().ok().as_ref() == Some(&a))
+    }) {
         return Ok(());
     }
     let mut seen = HashSet::new();
@@ -34,7 +42,10 @@ pub fn anchor_pythonpath(env: &mut WorkerEnv, cwd: &Path) -> Result<(), JoinPath
     if paths.is_empty() {
         env.remove(std::ffi::OsStr::new("PYTHONPATH"));
     } else {
-        env.insert("PYTHONPATH".into(), join_paths(paths.iter().map(|p| cwd.join(p)))?);
+        env.insert(
+            "PYTHONPATH".into(),
+            join_paths(paths.iter().map(|p| cwd.join(p)))?,
+        );
     }
     Ok(())
 }

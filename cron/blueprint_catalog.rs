@@ -1,13 +1,23 @@
 //! Local automation templates. Rendering a spec does not install a skill or run a job.
-use serde_json::{json,Value};
+use super::jobs_normalize::{truthy, value_text};
+use serde_json::{json, Value};
 use std::sync::LazyLock;
-use super::jobs_normalize::{truthy,value_text};
 
-pub type AutomationBlueprint=Value;
-pub type BlueprintSlot=Value;
-pub const WEEKDAY_PRESETS:[(&str,&str);3]=[("everyday","*"),("weekdays","1-5"),("weekends","0,6")];
-const DAYS:[&str;7]=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
-pub static CATALOG:LazyLock<Vec<AutomationBlueprint>>=LazyLock::new(||serde_json::from_str(r###"
+pub type AutomationBlueprint = Value;
+pub type BlueprintSlot = Value;
+pub const WEEKDAY_PRESETS: [(&str, &str); 3] =
+    [("everyday", "*"), ("weekdays", "1-5"), ("weekends", "0,6")];
+const DAYS: [&str; 7] = [
+    "sunday",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+];
+pub static CATALOG: LazyLock<Vec<AutomationBlueprint>> = LazyLock::new(|| {
+    serde_json::from_str(r###"
 [
   {
     "key": "morning-brief",
@@ -1078,118 +1088,178 @@ pub static CATALOG:LazyLock<Vec<AutomationBlueprint>>=LazyLock::new(||serde_json
     "skills": []
   }
 ]
-"###).expect("valid built-in automation catalog"));
+"###).expect("valid built-in automation catalog")
+});
 
-pub fn list_blueprints(plugins:&[AutomationBlueprint])->Vec<AutomationBlueprint>{
+pub fn list_blueprints(plugins: &[AutomationBlueprint]) -> Vec<AutomationBlueprint> {
     CATALOG.iter().chain(plugins).cloned().collect()
 }
-pub fn get_blueprint<'a>(key:&str,plugins:&'a [AutomationBlueprint])->Option<&'a AutomationBlueprint>{
-    CATALOG.iter().find(|b|b["key"]==key).or_else(||plugins.iter().find(|b|key.contains(':')&&b["key"]==key))
+pub fn get_blueprint<'a>(
+    key: &str,
+    plugins: &'a [AutomationBlueprint],
+) -> Option<&'a AutomationBlueprint> {
+    CATALOG.iter().find(|b| b["key"] == key).or_else(|| {
+        plugins
+            .iter()
+            .find(|b| key.contains(':') && b["key"] == key)
+    })
 }
 
-fn slots(bp:&Value)->&[Value]{
-    bp["slots"].as_array().map(Vec::as_slice).unwrap_or_default()
+fn slots(bp: &Value) -> &[Value] {
+    bp["slots"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
 }
 
-pub fn blueprint_form_schema(bp:&Value)->Value{
+pub fn blueprint_form_schema(bp: &Value) -> Value {
     json!({"key":bp["key"],"title":bp["title"],"description":bp["description"],
         "category":bp["category"],"tags":bp["tags"],"fields":slots(bp)})
 }
 
-pub fn blueprint_slash_command(bp:&Value,values:&Value)->String{
-    let mut parts=vec![format!("/blueprint {}",value_text(&bp["key"]))];
-    for s in slots(bp){
-        let name=s["name"].as_str().unwrap_or_default();
-        let v=values.get(name).unwrap_or(&s["default"]);
-        let mut text=if v.is_null(){String::new()}else{value_text(v)};
-        if text.is_empty()&&s["optional"]==true{continue}
-        if s["type"]=="text"||text.contains(' '){
-            text=format!("\"{}\"",text.replace('"',"\\\""));
+pub fn blueprint_slash_command(bp: &Value, values: &Value) -> String {
+    let mut parts = vec![format!("/blueprint {}", value_text(&bp["key"]))];
+    for s in slots(bp) {
+        let name = s["name"].as_str().unwrap_or_default();
+        let v = values.get(name).unwrap_or(&s["default"]);
+        let mut text = if v.is_null() {
+            String::new()
+        } else {
+            value_text(v)
+        };
+        if text.is_empty() && s["optional"] == true {
+            continue;
+        }
+        if s["type"] == "text" || text.contains(' ') {
+            text = format!("\"{}\"", text.replace('"', "\\\""));
         }
         parts.push(format!("{name}={text}"));
     }
     parts.join(" ")
 }
 
-fn encode(value:&str,query:bool)->String{
+fn encode(value: &str, query: bool) -> String {
     use std::fmt::Write;
-    let mut result=String::new();
-    for b in value.bytes(){
-        if b.is_ascii_alphanumeric()||b"-._~".contains(&b)||(!query&&b==b'/'){
+    let mut result = String::new();
+    for b in value.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) || (!query && b == b'/') {
             result.push(b as char);
-        }else if query&&b==b' '{
+        } else if query && b == b' ' {
             result.push('+');
-        }else{
-            write!(result,"%{b:02X}").unwrap();
+        } else {
+            write!(result, "%{b:02X}").unwrap();
         }
     }
     result
 }
-pub fn blueprint_deeplink(bp:&Value,values:&Value)->String{
-    let mut url=format!("amateras://blueprint/{}",encode(&value_text(&bp["key"]),false));
-    let mut sep='?';
-    for slot in slots(bp){
-        let name=slot["name"].as_str().unwrap_or_default();
-        let v=values.get(name).unwrap_or(&slot["default"]);
-        if v.is_null()||v==""{continue}
+pub fn blueprint_deeplink(bp: &Value, values: &Value) -> String {
+    let mut url = format!(
+        "amateras://blueprint/{}",
+        encode(&value_text(&bp["key"]), false)
+    );
+    let mut sep = '?';
+    for slot in slots(bp) {
+        let name = slot["name"].as_str().unwrap_or_default();
+        let v = values.get(name).unwrap_or(&slot["default"]);
+        if v.is_null() || v == "" {
+            continue;
+        }
         url.push(sep);
-        sep='&';
-        url.push_str(&encode(name,true));
+        sep = '&';
+        url.push_str(&encode(name, true));
         url.push('=');
-        url.push_str(&encode(&value_text(v),true));
+        url.push_str(&encode(&value_text(v), true));
     }
     url
 }
 
-fn humanize_schedule(bp:&Value)->String{
-    let sched=bp["schedule_template"].as_str().unwrap_or_default();
-    let default=|names:&[&str]|slots(bp).iter().find(|s|names.contains(&s["name"].as_str().unwrap_or("")))
-        .and_then(|s|s["default"].as_str()).filter(|v|!v.is_empty());
-    if let Some(mins)=sched.strip_prefix("*/"){
-        let every=default(&["interval_min"]).unwrap_or_else(||mins.split_whitespace().next().unwrap_or(""));
+fn humanize_schedule(bp: &Value) -> String {
+    let sched = bp["schedule_template"].as_str().unwrap_or_default();
+    let default = |names: &[&str]| {
+        slots(bp)
+            .iter()
+            .find(|s| names.contains(&s["name"].as_str().unwrap_or("")))
+            .and_then(|s| s["default"].as_str())
+            .filter(|v| !v.is_empty())
+    };
+    if let Some(mins) = sched.strip_prefix("*/") {
+        let every = default(&["interval_min"])
+            .unwrap_or_else(|| mins.split_whitespace().next().unwrap_or(""));
         return format!("every {every} minutes");
     }
-    let weekdays=sched.contains("* * 1-5");
-    if sched.contains("{interval_hours}"){
-        let scope=if weekdays{"weekdays, "}else{""};
-        let n=default(&["interval_hours"]).unwrap_or("1");
-        return if n=="1"{format!("{scope}every hour")}else{format!("{scope}every {n} hours")};
+    let weekdays = sched.contains("* * 1-5");
+    if sched.contains("{interval_hours}") {
+        let scope = if weekdays { "weekdays, " } else { "" };
+        let n = default(&["interval_hours"]).unwrap_or("1");
+        return if n == "1" {
+            format!("{scope}every hour")
+        } else {
+            format!("{scope}every {n} hours")
+        };
     }
-    let when=slots(bp).iter().find(|s|s["type"]=="time").and_then(|s|s["default"].as_str());
-    let Some(time)=when else{return if weekdays{"every weekday"}else{"on a schedule"}.into()};
-    if weekdays{return format!("weekdays at {time}")}
-    if sched.contains("{dow}"){
-        let scope=default(&["day","recurrence"]).unwrap_or("");
-        return format!("{scope} at {time}").trim().into()
+    let when = slots(bp)
+        .iter()
+        .find(|s| s["type"] == "time")
+        .and_then(|s| s["default"].as_str());
+    let Some(time) = when else {
+        return if weekdays {
+            "every weekday"
+        } else {
+            "on a schedule"
+        }
+        .into();
+    };
+    if weekdays {
+        return format!("weekdays at {time}");
+    }
+    if sched.contains("{dow}") {
+        let scope = default(&["day", "recurrence"]).unwrap_or("");
+        return format!("{scope} at {time}").trim().into();
     }
     format!("daily at {time}")
 }
-pub fn blueprint_catalog_entry(bp:&Value)->Value{
-    let mut entry=blueprint_form_schema(bp);
-    let plugin=truthy(&bp["plugin"]);
-    entry["source"]=if plugin{"plugin"}else{"builtin"}.into();
-    entry["plugin"]=if plugin{bp["plugin"].clone()}else{Value::Null};
-    entry["schedule"]=bp["schedule_template"].clone();
-    entry["scheduleHuman"]=humanize_schedule(bp).into();
-    entry["command"]=blueprint_slash_command(bp,&Value::Null).into();
-    entry["appUrl"]=blueprint_deeplink(bp,&Value::Null).into();
+pub fn blueprint_catalog_entry(bp: &Value) -> Value {
+    let mut entry = blueprint_form_schema(bp);
+    let plugin = truthy(&bp["plugin"]);
+    entry["source"] = if plugin { "plugin" } else { "builtin" }.into();
+    entry["plugin"] = if plugin {
+        bp["plugin"].clone()
+    } else {
+        Value::Null
+    };
+    entry["schedule"] = bp["schedule_template"].clone();
+    entry["scheduleHuman"] = humanize_schedule(bp).into();
+    entry["command"] = blueprint_slash_command(bp, &Value::Null).into();
+    entry["appUrl"] = blueprint_deeplink(bp, &Value::Null).into();
     entry
 }
 
 /// Expand plain placeholders once, without evaluating field expressions.
-pub(super) fn render(template:&str,mut resolve:impl FnMut(&str)->Result<String,String>)->Result<String,String>{
-    let mut out=String::new();
-    let mut it=template.chars().peekable();
-    while let Some(c)=it.next(){
-        if matches!(c,'{'|'}')&&it.peek()==Some(&c){it.next();out.push(c);continue}
-        if c=='}'{return Err("unmatched closing brace".into())}
-        if c!='{'{out.push(c);continue}
-        let mut name=String::new();
-        loop{
-            match it.next(){
-                Some('}')=>break,
-                Some(ch)=>name.push(ch),
-                None=>return Err("unterminated placeholder".into()),
+pub(super) fn render(
+    template: &str,
+    mut resolve: impl FnMut(&str) -> Result<String, String>,
+) -> Result<String, String> {
+    let mut out = String::new();
+    let mut it = template.chars().peekable();
+    while let Some(c) = it.next() {
+        if matches!(c, '{' | '}') && it.peek() == Some(&c) {
+            it.next();
+            out.push(c);
+            continue;
+        }
+        if c == '}' {
+            return Err("unmatched closing brace".into());
+        }
+        if c != '{' {
+            out.push(c);
+            continue;
+        }
+        let mut name = String::new();
+        loop {
+            match it.next() {
+                Some('}') => break,
+                Some(ch) => name.push(ch),
+                None => return Err("unterminated placeholder".into()),
             }
         }
         out.push_str(&resolve(&name)?);
@@ -1197,80 +1267,131 @@ pub(super) fn render(template:&str,mut resolve:impl FnMut(&str)->Result<String,S
     Ok(out)
 }
 
-fn resolve_schedule(bp:&Value,values:&Value)->Result<String,String>{
-    if truthy(&values["schedule"]){return Ok(value_text(&values["schedule"]))}
-    render(bp["schedule_template"].as_str().unwrap_or_default(),|name|{
-        match name{
-            "hour"|"minute"=>{
-                let t=values["time"].as_str().ok_or("a time is required")?.trim();
-                let (h,m)=t.split_once(':').ok_or("invalid time")?;
-                let parse=|s:&str,max:u8|s.parse::<u8>().ok().filter(|v|*v<=max&&s.bytes().all(|b|b.is_ascii_digit()));
-                let (Some(hour),Some(minute))=(parse(h,23),parse(m,59)) else{return Err("invalid time".into())};
-                if h.len()>2||m.len()!=2{return Err("invalid time".into())}
-                Ok(if name=="hour"{hour}else{minute}.to_string())
-            }
-            "dow"=>{
-                if let Some(preset)=values.get("recurrence"){
-                    return WEEKDAY_PRESETS.iter().find(|(k,_)|k.eq_ignore_ascii_case(&value_text(preset))).map(|p|p.1.into()).ok_or_else(||"unknown recurrence".into())
+fn resolve_schedule(bp: &Value, values: &Value) -> Result<String, String> {
+    if truthy(&values["schedule"]) {
+        return Ok(value_text(&values["schedule"]));
+    }
+    render(
+        bp["schedule_template"].as_str().unwrap_or_default(),
+        |name| match name {
+            "hour" | "minute" => {
+                let t = values["time"].as_str().ok_or("a time is required")?.trim();
+                let (h, m) = t.split_once(':').ok_or("invalid time")?;
+                let parse = |s: &str, max: u8| {
+                    s.parse::<u8>()
+                        .ok()
+                        .filter(|v| *v <= max && s.bytes().all(|b| b.is_ascii_digit()))
+                };
+                let (Some(hour), Some(minute)) = (parse(h, 23), parse(m, 59)) else {
+                    return Err("invalid time".into());
+                };
+                if h.len() > 2 || m.len() != 2 {
+                    return Err("invalid time".into());
                 }
-                if let Some(day)=values.get("day"){
-                    return DAYS.iter().position(|d|d.eq_ignore_ascii_case(&value_text(day))).map(|i|i.to_string()).ok_or_else(||"unknown day".into())
+                Ok(if name == "hour" { hour } else { minute }.to_string())
+            }
+            "dow" => {
+                if let Some(preset) = values.get("recurrence") {
+                    return WEEKDAY_PRESETS
+                        .iter()
+                        .find(|(k, _)| k.eq_ignore_ascii_case(&value_text(preset)))
+                        .map(|p| p.1.into())
+                        .ok_or_else(|| "unknown recurrence".into());
+                }
+                if let Some(day) = values.get("day") {
+                    return DAYS
+                        .iter()
+                        .position(|d| d.eq_ignore_ascii_case(&value_text(day)))
+                        .map(|i| i.to_string())
+                        .ok_or_else(|| "unknown day".into());
                 }
                 Ok("*".into())
             }
-            "interval_min"=>{
-                let raw=value_text(&values[name]);
-                let raw=raw.trim();
-                if !raw.bytes().all(|b|b.is_ascii_digit())||raw.trim_start_matches('0').is_empty(){return Err("invalid interval".into())}
+            "interval_min" => {
+                let raw = value_text(&values[name]);
+                let raw = raw.trim();
+                if !raw.bytes().all(|b| b.is_ascii_digit())
+                    || raw.trim_start_matches('0').is_empty()
+                {
+                    return Err("invalid interval".into());
+                }
                 Ok(raw.into())
             }
-            _=>values.get(name).map(value_text).ok_or_else(||format!("missing schedule value {name}")),
-        }
-    })
+            _ => values
+                .get(name)
+                .map(value_text)
+                .ok_or_else(|| format!("missing schedule value {name}")),
+        },
+    )
 }
 
-pub fn fill_blueprint(bp:&Value,values:&Value,origin:Option<&Value>)->Result<Value,String>{
-    let supplied=values.as_object().ok_or("slot values must be a mapping")?;
-    if let Some(key)=supplied.keys().find(|k|!slots(bp).iter().any(|s|s["name"].as_str()==Some(k.as_str()))){
-        return Err(format!("unknown slot: {key}"))
+pub fn fill_blueprint(bp: &Value, values: &Value, origin: Option<&Value>) -> Result<Value, String> {
+    let supplied = values.as_object().ok_or("slot values must be a mapping")?;
+    if let Some(key) = supplied.keys().find(|k| {
+        !slots(bp)
+            .iter()
+            .any(|s| s["name"].as_str() == Some(k.as_str()))
+    }) {
+        return Err(format!("unknown slot: {key}"));
     }
-    let mut resolved=json!({});
-    for s in slots(bp){
-        let name=s["name"].as_str().ok_or("missing slot name")?;
-        let v=supplied.get(name).unwrap_or(&s["default"]);
-        if v.is_null()||v==""{
-            if s["optional"]==true{continue}
-            return Err(format!("missing required value: {name}"))
+    let mut resolved = json!({});
+    for s in slots(bp) {
+        let name = s["name"].as_str().ok_or("missing slot name")?;
+        let v = supplied.get(name).unwrap_or(&s["default"]);
+        if v.is_null() || v == "" {
+            if s["optional"] == true {
+                continue;
+            }
+            return Err(format!("missing required value: {name}"));
         }
-        if s["type"]=="enum"&&s["strict"]!=false&&s["options"].as_array().is_some_and(|opts|!opts.is_empty()&&!opts.iter().any(|o|value_text(o)==value_text(v))){
-            return Err(format!("invalid value for {name}"))
+        if s["type"] == "enum"
+            && s["strict"] != false
+            && s["options"].as_array().is_some_and(|opts| {
+                !opts.is_empty() && !opts.iter().any(|o| value_text(o) == value_text(v))
+            })
+        {
+            return Err(format!("invalid value for {name}"));
         }
-        resolved[name]=v.clone();
+        resolved[name] = v.clone();
     }
-    let schedule=resolve_schedule(bp,&resolved)?;
-    let prompt=render(bp["prompt_template"].as_str().ok_or("missing prompt")?,|k|resolved.get(k).map(value_text).ok_or_else(||format!("missing prompt value {k}")))?;
-    let mut spec=json!({"name":bp["title"],"schedule":schedule,"prompt":prompt,
+    let schedule = resolve_schedule(bp, &resolved)?;
+    let prompt = render(
+        bp["prompt_template"].as_str().ok_or("missing prompt")?,
+        |k| {
+            resolved
+                .get(k)
+                .map(value_text)
+                .ok_or_else(|| format!("missing prompt value {k}"))
+        },
+    )?;
+    let mut spec = json!({"name":bp["title"],"schedule":schedule,"prompt":prompt,
         "deliver":resolved.get("deliver").unwrap_or(&bp["deliver_default"])});
-    if truthy(&bp["skills"]){spec["skills"]=bp["skills"].clone()}
-    if let Some(source)=origin{spec["origin"]=source.clone()}
+    if truthy(&bp["skills"]) {
+        spec["skills"] = bp["skills"].clone()
+    }
+    if let Some(source) = origin {
+        spec["origin"] = source.clone()
+    }
     Ok(spec)
 }
-pub fn blueprint_prefill(bp:&Value)->Option<Value>{fill_blueprint(bp,&json!({}),None).ok()}
+pub fn blueprint_prefill(bp: &Value) -> Option<Value> {
+    fill_blueprint(bp, &json!({}), None).ok()
+}
 
 #[cfg(test)]
-mod tests{
+mod tests {
     use super::*;
     #[test]
-    fn render_does_not_expand_user_input(){
-        let bp=get_blueprint("custom-reminder",&[]).unwrap();
-        let values=json!({"time":"9:03","recurrence":"weekdays","what":"{time} & tea"});
-        let spec=fill_blueprint(bp,&values,None).unwrap();
-        assert_eq!(spec["schedule"],"3 9 * * 1-5");
+    fn render_does_not_expand_user_input() {
+        let bp = get_blueprint("custom-reminder", &[]).unwrap();
+        let values = json!({"time":"9:03","recurrence":"weekdays","what":"{time} & tea"});
+        let spec = fill_blueprint(bp, &values, None).unwrap();
+        assert_eq!(spec["schedule"], "3 9 * * 1-5");
         assert!(spec["prompt"].as_str().unwrap().contains("{time} & tea"));
-        assert!(blueprint_deeplink(bp,&values).contains("%7Btime%7D+%26+tea"));
-        assert!(fill_blueprint(bp,&json!({"time":"24:00"}),None).is_err());
-        assert!(fill_blueprint(bp,&json!({"command":"unknown"}),None).is_err());
-        assert_eq!(CATALOG.len(),16);
-        assert!(CATALOG.iter().all(|b|!truthy(&b["skills"])));
+        assert!(blueprint_deeplink(bp, &values).contains("%7Btime%7D+%26+tea"));
+        assert!(fill_blueprint(bp, &json!({"time":"24:00"}), None).is_err());
+        assert!(fill_blueprint(bp, &json!({"command":"unknown"}), None).is_err());
+        assert_eq!(CATALOG.len(), 16);
+        assert!(CATALOG.iter().all(|b| !truthy(&b["skills"])));
     }
 }

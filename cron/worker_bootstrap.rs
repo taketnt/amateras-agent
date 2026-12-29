@@ -9,13 +9,19 @@ pub fn worker_bootstrap<E>(
     project: &Path,
     activate: impl FnOnce(&Path) -> Result<(), E>,
 ) -> Result<(), E> {
-    if env.get(OsStr::new(WORKER_MARKER)).is_some_and(|v| !v.is_empty()) {
+    if env
+        .get(OsStr::new(WORKER_MARKER))
+        .is_some_and(|v| !v.is_empty())
+    {
         activate(project)?;
     }
     Ok(())
 }
 
-pub fn finish_worker_boot<E>(env: &mut WorkerEnv, initialize: impl FnOnce() -> Result<(), E>) -> Result<(), E> {
+pub fn finish_worker_boot<E>(
+    env: &mut WorkerEnv,
+    initialize: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
     initialize()?;
     env.remove(OsStr::new(WORKER_MARKER));
     Ok(())

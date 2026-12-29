@@ -567,13 +567,19 @@ mod tests {
     fn failed_submission_only_closes_the_matching_unstarted_attempt() {
         let mut l = ledger();
         let id = l.create_execution("j", "scheduler", None).unwrap().id;
-        assert!(!l.settle_unstarted_execution(&id, "other", "mismatch").unwrap());
-        assert!(l.settle_unstarted_execution(&id, "j", "submit failed").unwrap());
+        assert!(!l
+            .settle_unstarted_execution(&id, "other", "mismatch")
+            .unwrap());
+        assert!(l
+            .settle_unstarted_execution(&id, "j", "submit failed")
+            .unwrap());
         assert!(!l.settle_unstarted_execution(&id, "j", "duplicate").unwrap());
         assert_eq!(l.get_execution(&id).unwrap().unwrap().status, "failed");
         let id = l.create_execution("j", "scheduler", None).unwrap().id;
         l.mark_execution_running(&id).unwrap().unwrap();
-        assert!(!l.settle_unstarted_execution(&id, "j", "late rejection").unwrap());
+        assert!(!l
+            .settle_unstarted_execution(&id, "j", "late rejection")
+            .unwrap());
         assert_eq!(l.get_execution(&id).unwrap().unwrap().status, "running");
     }
     #[test]

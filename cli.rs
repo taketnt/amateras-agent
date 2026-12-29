@@ -2,7 +2,9 @@
 use amateras_agent::agent::session_persistence::Session;
 use amateras_agent::amateras_constants::state_db;
 use amateras_agent::{native::stdio::Stdio, Agent};
+use amateras_agent::hermes_cli::main::{finish_cli_session, resolve_resume};
 use serde_json::json;
+use std::io::IsTerminal;
 
 fn open_session(id: &str, create: bool) -> Result<Session, String> {
     let path = state_db(create)?;
@@ -28,8 +30,41 @@ use patch::run;
 #[cfg(not(feature = "extended"))]
 use run_original as run;
 
+fn selected_chat(flag: &str, args: &[String]) -> Result<(), String> {
+    let continuing = matches!(flag, "-c" | "--continue");
+    let (names, prompt) = match args.split_last() {
+        Some((prompt, before)) if before.last().is_some_and(|s| matches!(s.as_str(), "-q" | "--query")) => {
+            (&before[..before.len() - 1], Some(prompt))
+        }
+        _ => (args, None),
+    };
+    if names.iter().any(|arg| arg.starts_with('-')) || (!continuing && names.is_empty()) {
+        return Err("expected --resume ID or --continue [TITLE] followed by optional -q PROMPT".into());
+    }
+    let name = (!names.is_empty()).then(|| names.join(" "));
+    let id = resolve_resume(name.as_deref(), continuing)?;
+    let mut session = open_session(&id, false)?;
+    if let Some(prompt) = prompt {
+        let answer = session.turn(prompt, &mut Stdio, 12)?;
+        println!("{}", json!({"answer":answer}));
+        drop(session);
+        finish_cli_session(&id, std::io::stderr().is_terminal());
+    } else {
+        println!("{}", json!({"session_id":id,"status":session.status()}));
+    }
+    Ok(())
+}
+
 fn run_original(args: &[String]) -> Result<(), String> {
     match args {
+        [flag, tail @ ..] if matches!(flag.as_str(), "--resume" | "-r" | "--continue" | "-c") => {
+            selected_chat(flag, tail)?;
+        }
+        [cmd, flag, tail @ ..] if cmd == "chat"
+            && matches!(flag.as_str(), "--resume" | "-r" | "--continue" | "-c") =>
+        {
+            selected_chat(flag, tail)?;
+        }
         [cmd, rest @ ..]
             if rest
                 .last()
@@ -97,10 +132,12 @@ fn run_original(args: &[String]) -> Result<(), String> {
                 1,
             )?;
             println!("{}", json!({"answer":answer}));
+            finish_cli_session(session_id, std::io::stderr().is_terminal());
         }
         [cmd, flag, id, prompt] if cmd == "chat" && flag == "--session" => {
             let answer = open_session(id, true)?.turn(prompt, &mut Stdio, 12)?;
             println!("{}", json!({"answer":answer}));
+            finish_cli_session(id, std::io::stderr().is_terminal());
         }
         [cmd, id] if cmd == "status" => {
             println!("{}", open_session(id, false)?.status());
@@ -137,6 +174,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
         [cmd, id] if cmd == "resume" => {
             let answer = open_session(id, false)?.resume(&mut Stdio)?;
             println!("{}", json!({"answer":answer}));
+            finish_cli_session(id, std::io::stderr().is_terminal());
         }
         [cmd, prompt] if cmd == "chat" => {
             let answer = Agent::default().turn(prompt, &mut Stdio, 12)?;
@@ -151,6 +189,8 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras status ID");
             println!("amateras gateway PORT");
             println!("amateras slack manifest [--write [PATH]]");
+            println!("amateras --resume ID|latest [-q PROMPT]");
+            println!("amateras --continue [ID|TITLE] [-q PROMPT]");
             println!("amateras resume ID");
             println!("amateras stop ID");
             println!("amateras approvals <test|suggest> [options]");

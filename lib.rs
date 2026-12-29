@@ -371,29 +371,29 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
-pub mod host_attach;
-pub mod host_rendezvous;
-pub mod hud_tab_turn;
-pub mod local_desktop_ui;
-pub mod local_viewer_events;
-pub mod plugin_keyless_inject;
-pub mod session_policy_credentials;
-pub mod session_secret_prompt;
-pub mod session_sudo_prompt;
-pub mod session_tui_config;
-pub mod session_tui_ops;
-pub mod session_tui_reads;
-pub mod session_tui_side;
-pub mod session_vault_code_card;
-pub mod session_vault_prompt;
-pub mod user_device_bridge;
-pub mod status_report {
-pub mod payload;
-pub mod public;
-pub mod reporter;
-pub mod target;
-pub mod transport;
- }
+    pub mod host_attach;
+    pub mod host_rendezvous;
+    pub mod hud_tab_turn;
+    pub mod local_desktop_ui;
+    pub mod local_viewer_events;
+    pub mod plugin_keyless_inject;
+    pub mod session_policy_credentials;
+    pub mod session_secret_prompt;
+    pub mod session_sudo_prompt;
+    pub mod session_tui_config;
+    pub mod session_tui_ops;
+    pub mod session_tui_reads;
+    pub mod session_tui_side;
+    pub mod session_vault_code_card;
+    pub mod session_vault_prompt;
+    pub mod user_device_bridge;
+    pub mod status_report {
+        pub mod payload;
+        pub mod public;
+        pub mod reporter;
+        pub mod target;
+        pub mod transport;
+    }
     pub mod control_socket;
     pub mod restart_launch;
     pub mod restart_watcher_env;

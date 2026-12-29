@@ -1263,6 +1263,16 @@ pub mod plugins {
 }
 pub mod hermes_cli {
     pub mod local_runtime {
+        pub mod binaries;
+        pub mod bootstrap;
+        pub mod catalog;
+        pub mod estimator;
+        pub mod gguf;
+        pub mod hardware;
+        pub mod hf_browse;
+        pub mod presets;
+        pub mod sideload;
+        pub mod supervisor;
         pub mod capabilities;
         pub mod context_policy;
         pub mod detect;

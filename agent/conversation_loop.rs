@@ -49,7 +49,9 @@ pub(crate) fn run_durable(
         match msg["finish_reason"].as_str() {
             Some("error" | "error_finish") => return Err("provider returned an error".into()),
             Some("content_filter") => return Err("provider filtered this response".into()),
-            Some("length" | "incomplete") if !msg["tool_calls"].as_array().is_none_or(Vec::is_empty) => {
+            Some("length" | "incomplete")
+                if !msg["tool_calls"].as_array().is_none_or(Vec::is_empty) =>
+            {
                 return Err("incomplete tool call batch".into())
             }
             _ => {}
@@ -62,7 +64,9 @@ pub(crate) fn run_durable(
         if calls.is_empty() {
             use super::repetition_guard::{is_runaway_repetition, STOP_PATH_MIN_CHARS};
             let raw = msg["content"].as_str().ok_or("missing assistant content")?;
-            let text = super::think_scrubber::strip_think_blocks(raw).trim().to_owned();
+            let text = super::think_scrubber::strip_think_blocks(raw)
+                .trim()
+                .to_owned();
             if text.chars().count() >= STOP_PATH_MIN_CHARS && is_runaway_repetition(&text) {
                 return Err("runaway repetition in model response".into());
             }
@@ -77,7 +81,10 @@ pub(crate) fn run_durable(
             if id.is_empty()
                 || !ids.insert(id)
                 || c["type"] != "function"
-                || !c["function"]["name"].is_string()
+                || !c["function"]["name"].as_str().is_some_and(|s| !s.trim().is_empty())
+                || !c["function"]["arguments"].as_str().is_some_and(|raw| {
+                    serde_json::from_str::<Value>(raw).is_ok_and(|args| args.is_object())
+                })
             {
                 return Err("invalid tool call batch".into());
             }

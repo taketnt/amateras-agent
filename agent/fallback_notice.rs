@@ -2,7 +2,7 @@
 use super::error_classifier::FailoverReason;
 pub const FALLBACK_STATUS_KIND: &str = "fallback";
 
-pub fn fallback_reason_text(reason:Option<FailoverReason>) -> String {
+pub fn fallback_reason_text(reason: Option<FailoverReason>) -> String {
     use FailoverReason::*;
     match reason {
         Some(Auth) => "authentication failed".into(),
@@ -30,53 +30,88 @@ pub fn fallback_reason_text(reason:Option<FailoverReason>) -> String {
         Some(OauthLongContextBetaForbidden) => "OAuth long-context beta unavailable".into(),
         Some(LlamaCppGrammarPattern) => "grammar pattern rejected".into(),
         Some(Unknown) => "provider failure".into(),
-        Some(r) => r.as_str().replace('_'," "),
+        Some(r) => r.as_str().replace('_', " "),
         None => "provider failure".into(),
     }
 }
 
 #[derive(Default)]
 pub struct FallbackNotice {
-    trigger: Option<(Option<FailoverReason>,String)>,
+    trigger: Option<(Option<FailoverReason>, String)>,
     hidden: Option<String>,
 }
 
 impl FallbackNotice {
     /// Scrub known credentials first, then apply the host's general redaction policy before storing.
-    pub fn record_fallback_trigger(&mut self, reason: Option<FailoverReason>, error:&str,
-        secrets:&[&str], redact:impl FnOnce(&str)->String) {
+    pub fn record_fallback_trigger(
+        &mut self,
+        reason: Option<FailoverReason>,
+        error: &str,
+        secrets: &[&str],
+        redact: impl FnOnce(&str) -> String,
+    ) {
         let mut safe = error.to_owned();
-        let mut keys: Vec<_> = secrets.iter().copied().filter(|key| !key.is_empty()).collect();
+        let mut keys: Vec<_> = secrets
+            .iter()
+            .copied()
+            .filter(|key| !key.is_empty())
+            .collect();
         keys.sort_by_key(|key| std::cmp::Reverse(key.len()));
-        for key in keys { safe = safe.replace(key,"[REDACTED]"); }
-        self.trigger = Some((reason,redact(&safe)));
+        for key in keys {
+            safe = safe.replace(key, "[REDACTED]");
+        }
+        self.trigger = Some((reason, redact(&safe)));
     }
 
-    pub fn fallback_trigger_text(&mut self, reason:Option<FailoverReason>) -> String {
+    pub fn fallback_trigger_text(&mut self, reason: Option<FailoverReason>) -> String {
         let label = fallback_reason_text(reason);
-        let Some((key,text)) = self.trigger.take() else { return label };
-        if key != reason || reason.is_none() { return label; }
+        let Some((key, text)) = self.trigger.take() else {
+            return label;
+        };
+        if key != reason || reason.is_none() {
+            return label;
+        }
         let mut detail = text.split_whitespace().collect::<Vec<_>>().join(" ");
-        if detail.is_empty() { return label; }
-        if detail.chars().count()>200 {
-            detail = format!("{}…",detail.chars().take(199).collect::<String>().trim_end());
+        if detail.is_empty() {
+            return label;
+        }
+        if detail.chars().count() > 200 {
+            detail = format!(
+                "{}…",
+                detail.chars().take(199).collect::<String>().trim_end()
+            );
         }
         format!("{label}: {detail}")
     }
 
-    pub fn announce_fallback_switch(&mut self, notice:String, hidden:bool)->Option<String> {
+    pub fn announce_fallback_switch(&mut self, notice: String, hidden: bool) -> Option<String> {
         self.hidden = None;
-        if hidden { self.hidden = Some(notice); None } else { Some(notice) }
+        if hidden {
+            self.hidden = Some(notice);
+            None
+        } else {
+            Some(notice)
+        }
     }
 
-    pub fn surface_hidden_fallback(&mut self, hidden:bool, active:bool)->Option<String> {
-        if hidden { return None; }
+    pub fn surface_hidden_fallback(&mut self, hidden: bool, active: bool) -> Option<String> {
+        if hidden {
+            return None;
+        }
         self.hidden.take().filter(|_| active)
     }
 
-    pub fn announce_primary_restored(&mut self, model:&str, provider:&str, previous_model:&str,
-        previous_provider:&str, hidden:bool)->Option<String> {
-        if self.hidden.take().is_some() || hidden { return None; }
+    pub fn announce_primary_restored(
+        &mut self,
+        model: &str,
+        provider: &str,
+        previous_model: &str,
+        previous_provider: &str,
+        hidden: bool,
+    ) -> Option<String> {
+        if self.hidden.take().is_some() || hidden {
+            return None;
+        }
         Some(format!("✅ Primary model restored: {model} via {provider}; fallback {previous_model} via {previous_provider} is no longer active."))
     }
 }

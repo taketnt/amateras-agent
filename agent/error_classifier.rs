@@ -1,9 +1,10 @@
 //! Structured provider failures. Classification never contacts a provider.
 use super::error_classifier_missing_model::names_missing_model;
-use serde_json::{json,Value};
-pub const CODEX_ACCOUNT_MODEL_ENTITLEMENT_MARKER:&str = "model is not supported when using codex with a chatgpt account";
+use serde_json::{json, Value};
+pub const CODEX_ACCOUNT_MODEL_ENTITLEMENT_MARKER: &str =
+    "model is not supported when using codex with a chatgpt account";
 
-#[derive(Debug,Clone,Copy,PartialEq,Eq,Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FailoverReason {
     Auth,
     AuthPermanent,
@@ -40,7 +41,7 @@ pub enum FailoverReason {
     Unknown,
 }
 impl FailoverReason {
-    pub fn as_str(self)->&'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Auth => "auth",
             Self::AuthPermanent => "auth_permanent",
@@ -80,8 +81,9 @@ impl FailoverReason {
 }
 
 use FailoverReason::*;
-pub const TRANSIENT_REASONS:&[FailoverReason] = &[Timeout,Overloaded,ServerError];
-pub const POLICY_REFUSAL_REASONS:&[FailoverReason] = &[DataPolicyDenied,ContentPolicyBlocked,GuardrailBlocked];
+pub const TRANSIENT_REASONS: &[FailoverReason] = &[Timeout, Overloaded, ServerError];
+pub const POLICY_REFUSAL_REASONS: &[FailoverReason] =
+    &[DataPolicyDenied, ContentPolicyBlocked, GuardrailBlocked];
 
 #[derive(Clone, Debug)]
 pub struct ClassifiedError {
@@ -97,8 +99,12 @@ pub struct ClassifiedError {
     pub should_fallback: bool,
 }
 impl ClassifiedError {
-    pub fn is_auth(&self)->bool {matches!(self.reason,Auth|AuthPermanent)}
-    pub fn billing_unverified(&self)->bool {self.error_context["billing_unverified"]==true}
+    pub fn is_auth(&self) -> bool {
+        matches!(self.reason, Auth | AuthPermanent)
+    }
+    pub fn billing_unverified(&self) -> bool {
+        self.error_context["billing_unverified"] == true
+    }
 }
 
 const BILLING_PATTERNS: &[&str] = &[
@@ -268,10 +274,8 @@ const MEMORY_CEILING_PATTERNS: &[&str] = &[
     "prefill safety cap",
     "metal_cap",
 ];
-const CONTEXT_OVERFLOW_ERROR_CODES: &[&str] = &[
-    "context_length_exceeded",
-    "context_window_exceeded",
-];
+const CONTEXT_OVERFLOW_ERROR_CODES: &[&str] =
+    &["context_length_exceeded", "context_window_exceeded"];
 const MEMORY_CEILING_ERROR_CODES: &[&str] = &[
     "prefill_memory_exceeded",
     "prefill_memory_aborted",
@@ -363,12 +367,7 @@ const REQUEST_VALIDATION_PATTERNS: &[&str] = &[
     "unknown_parameter",
     "unsupported_parameter",
 ];
-const PARAM_REJECTION_WORDS: &[&str] = &[
-    "not supported",
-    "unsupported",
-    "unknown",
-    "unrecognized",
-];
+const PARAM_REJECTION_WORDS: &[&str] = &["not supported", "unsupported", "unknown", "unrecognized"];
 const THINKING_MUTATION_WORDS: &[&str] = &[
     "signature",
     "cannot be modified",
@@ -379,9 +378,7 @@ const PROVIDER_POLICY_BLOCKED_PATTERNS: &[&str] = &[
     "no endpoints available matching your data policy",
     "no endpoints found matching your data policy",
 ];
-const ACCOUNT_POLICY_BLOCK_PATTERNS: &[&str] = &[
-    "blocked for a previous policy violation",
-];
+const ACCOUNT_POLICY_BLOCK_PATTERNS: &[&str] = &["blocked for a previous policy violation"];
 const CONTENT_POLICY_BLOCKED_PATTERNS: &[&str] = &[
     "flagged for possible cybersecurity risk",
     "trusted access for cyber",
@@ -397,9 +394,7 @@ const CONTENT_POLICY_BLOCKED_PATTERNS: &[&str] = &[
     "data may contain inappropriate content",
     "data_inspection_failed",
 ];
-const PROMPT_INJECTION_GUARDRAIL_PATTERNS: &[&str] = &[
-    "prompt injection patterns detected",
-];
+const PROMPT_INJECTION_GUARDRAIL_PATTERNS: &[&str] = &["prompt injection patterns detected"];
 const AUTH_PATTERNS: &[&str] = &[
     "invalid api key",
     "invalid_api_key",
@@ -446,12 +441,7 @@ const CONNECTION_MESSAGE_PATTERNS: &[&str] = &[
     "failed to fetch",
     "upstream connect error",
 ];
-const TRANSPORT_TYPE_MARKERS: &[&str] = &[
-    "Connection",
-    "Timeout",
-    "DNS",
-    "SSL",
-];
+const TRANSPORT_TYPE_MARKERS: &[&str] = &["Connection", "Timeout", "DNS", "SSL"];
 const SERVER_DISCONNECT_PATTERNS: &[&str] = &[
     "server disconnected",
     "peer closed connection",
@@ -504,9 +494,7 @@ const UPSTREAM_BLOCKED_PATTERNS: &[&str] = &[
     "unable to load site",
     "cloudflare ray id",
 ];
-const REGION_BLOCKED_CODES: &[&str] = &[
-    "unsupported_country_region_territory",
-];
+const REGION_BLOCKED_CODES: &[&str] = &["unsupported_country_region_territory"];
 const REGION_BLOCKED_PATTERNS: &[&str] = &[
     "unsupported_country_region_territory",
     "country, region, or territory not supported",
@@ -525,10 +513,7 @@ const REASONING_REQUIRED_MARKERS: &[&str] = &[
     "always enabled",
     "cannot be turned off",
 ];
-const REASONING_LEVEL_REJECTION_MARKERS: &[&str] = &[
-    "must be one of",
-    "invalid value for",
-];
+const REASONING_LEVEL_REJECTION_MARKERS: &[&str] = &["must be one of", "invalid value for"];
 const REASONING_CONFLICT_MARKERS: &[&str] = &[
     "conflicting values",
     "both provided",
@@ -568,55 +553,85 @@ const AUTH_400: &[&str] = &[
     "no connected db",
     "no api key passed in",
 ];
-fn has(text:&str, patterns:&[&str])->bool { patterns.iter().any(|p| text.contains(*p)) }
-fn text<'a>(v:&'a Value,k:&str)->&'a str {v[k].as_str().unwrap_or_default()}
-fn number(v:&Value)->Option<f64> {
-    v.as_f64().or_else(|| v.as_str()?.trim().parse().ok()).filter(|v| v.is_finite() && *v>0.0)
+fn has(text: &str, patterns: &[&str]) -> bool {
+    patterns.iter().any(|p| text.contains(*p))
 }
-fn wall(m:&str)->bool {
-    has(m,BILLING_PATTERNS) || has(m,QUOTA_WINDOW_PATTERNS) || has(m,LONG_QUOTA_WINDOW_PATTERNS)
-        || has(m,ACCOUNT_WALL_PATTERNS)
+fn text<'a>(v: &'a Value, k: &str) -> &'a str {
+    v[k].as_str().unwrap_or_default()
 }
-pub fn names_quota_exhaustion(text:&str)->bool {
+fn number(v: &Value) -> Option<f64> {
+    v.as_f64()
+        .or_else(|| v.as_str()?.trim().parse().ok())
+        .filter(|v| v.is_finite() && *v > 0.0)
+}
+fn wall(m: &str) -> bool {
+    has(m, BILLING_PATTERNS)
+        || has(m, QUOTA_WINDOW_PATTERNS)
+        || has(m, LONG_QUOTA_WINDOW_PATTERNS)
+        || has(m, ACCOUNT_WALL_PATTERNS)
+}
+pub fn names_quota_exhaustion(text: &str) -> bool {
     let m = text.to_lowercase();
-    !has(&m,OVERLOADED_PATTERNS) && (m.contains("usage_limit_reached") || wall(&m)
-        || (has(&m,USAGE_LIMIT_PATTERNS) && !has(&m,RATE_LIMIT_PATTERNS)))
+    !has(&m, OVERLOADED_PATTERNS)
+        && (m.contains("usage_limit_reached")
+            || wall(&m)
+            || (has(&m, USAGE_LIMIT_PATTERNS) && !has(&m, RATE_LIMIT_PATTERNS)))
 }
-pub fn is_workspace_reasoning_rejection(text:&str)->bool {
-    has(&text.to_lowercase(), &["reasoning_effort_not_allowed","reasoning level isn't available for the selected model in your workspace"])
+pub fn is_workspace_reasoning_rejection(text: &str) -> bool {
+    has(
+        &text.to_lowercase(),
+        &[
+            "reasoning_effort_not_allowed",
+            "reasoning level isn't available for the selected model in your workspace",
+        ],
+    )
 }
-fn near_reasoning(text:&str,markers:&[&str])->bool {
+fn near_reasoning(text: &str, markers: &[&str]) -> bool {
     let lower = text.to_lowercase();
-    lower.match_indices("reasoning").any(|(i,_)| {
+    lower.match_indices("reasoning").any(|(i, _)| {
         let before = lower[..i].chars().count();
-        let near = lower.chars().skip(before.saturating_sub(48)).take(before.min(48)+115).collect::<String>();
-        has(&near,markers)
+        let near = lower
+            .chars()
+            .skip(before.saturating_sub(48))
+            .take(before.min(48) + 115)
+            .collect::<String>();
+        has(&near, markers)
     })
 }
-pub fn is_reasoning_level_rejection(text:&str)->bool {near_reasoning(text,REASONING_LEVEL_REJECTION_MARKERS)}
-pub fn is_reasoning_required_rejection(text:&str)->bool {
-    is_reasoning_level_rejection(text)||near_reasoning(text,REASONING_REQUIRED_MARKERS)
+pub fn is_reasoning_level_rejection(text: &str) -> bool {
+    near_reasoning(text, REASONING_LEVEL_REJECTION_MARKERS)
 }
-pub fn is_reasoning_field_rejection(text:&str)->bool {
-    near_reasoning(text,PARAM_REJECTION_WORDS)||near_reasoning(text,REASONING_CONFLICT_MARKERS)
+pub fn is_reasoning_required_rejection(text: &str) -> bool {
+    is_reasoning_level_rejection(text) || near_reasoning(text, REASONING_REQUIRED_MARKERS)
+}
+pub fn is_reasoning_field_rejection(text: &str) -> bool {
+    near_reasoning(text, PARAM_REJECTION_WORDS) || near_reasoning(text, REASONING_CONFLICT_MARKERS)
 }
 
-fn reset_at(e:&Value, body:&Value, now:f64)->Option<f64> {
-    for p in [e,body,&body["error"]] {
-        for k in ["reset_at","resets_at","retry_after","resets_in_seconds"] {
+fn reset_at(e: &Value, body: &Value, now: f64) -> Option<f64> {
+    for p in [e, body, &body["error"]] {
+        for k in ["reset_at", "resets_at", "retry_after", "resets_in_seconds"] {
             if let Some(n) = number(&p[k]) {
-                if k=="retry_after" || k=="resets_in_seconds" { return Some(now+n); }
-                let n = if n>1e12 {n/1000.0} else {n};
-                if n>now {return Some(n);}
+                if k == "retry_after" || k == "resets_in_seconds" {
+                    return Some(now + n);
+                }
+                let n = if n > 1e12 { n / 1000.0 } else { n };
+                if n > now {
+                    return Some(n);
+                }
             }
         }
     }
-    for p in [&e["headers"],&e["response"]["headers"]] {
+    for p in [&e["headers"], &e["response"]["headers"]] {
         if let Some(entries) = p.as_object() {
-            for (key,v) in entries {
+            for (key, v) in entries {
                 if let Some(n) = number(v) {
-                    if key.eq_ignore_ascii_case("retry-after") {return Some(now+n);}
-                    if key.eq_ignore_ascii_case("x-ratelimit-reset") {return Some(if n>now {n} else {now+n});}
+                    if key.eq_ignore_ascii_case("retry-after") {
+                        return Some(now + n);
+                    }
+                    if key.eq_ignore_ascii_case("x-ratelimit-reset") {
+                        return Some(if n > now { n } else { now + n });
+                    }
                 }
             }
         }
@@ -626,140 +641,290 @@ fn reset_at(e:&Value, body:&Value, now:f64)->Option<f64> {
 
 /// The host supplies an exception envelope with message, body, status_code, headers, type
 /// and optional session sizing evidence. The clock argument is Unix seconds.
-pub fn classify_api_error(e:&Value,provider:&str,model:&str,now:f64)->ClassifiedError {
-    let body = if e["body"].is_object() {&e["body"]} else if e["response"]["body"].is_object() {&e["response"]["body"]} else {e};
-    let inner = if body["error"].is_object() {&body["error"]} else {body};
-    let status = [&e["status_code"],&e["response"]["status_code"],&body["status_code"],&inner["code"],&body["code"]]
-        .into_iter().find_map(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()).filter(|n| (100..600).contains(n))).map(|n| n as u16);
-    let code = [text(inner,"code"),text(body,"code"),text(inner,"type"),text(inner,"status")]
-        .into_iter().find(|s| !s.is_empty()).unwrap_or("").to_lowercase();
+pub fn classify_api_error(e: &Value, provider: &str, model: &str, now: f64) -> ClassifiedError {
+    let body = if e["body"].is_object() {
+        &e["body"]
+    } else if e["response"]["body"].is_object() {
+        &e["response"]["body"]
+    } else {
+        e
+    };
+    let inner = if body["error"].is_object() {
+        &body["error"]
+    } else {
+        body
+    };
+    let status = [
+        &e["status_code"],
+        &e["response"]["status_code"],
+        &body["status_code"],
+        &inner["code"],
+        &body["code"],
+    ]
+    .into_iter()
+    .find_map(|v| {
+        v.as_u64()
+            .or_else(|| v.as_str()?.parse().ok())
+            .filter(|n| (100..600).contains(n))
+    })
+    .map(|n| n as u16);
+    let code = [
+        text(inner, "code"),
+        text(body, "code"),
+        text(inner, "type"),
+        text(inner, "status"),
+    ]
+    .into_iter()
+    .find(|s| !s.is_empty())
+    .unwrap_or("")
+    .to_lowercase();
     let code = code.as_str();
-    let raw = e.as_str().unwrap_or_else(|| text(e,"message"));
-    let message = [text(inner,"message"),text(body,"detail"),text(body,"error"),raw]
-        .into_iter().find(|s|!s.is_empty()).unwrap_or("").to_owned();
-    let m = format!("{} {} {} {} {}",raw,message,code,text(inner,"detail"),text(&inner["metadata"],"raw")).to_lowercase();
+    let raw = e.as_str().unwrap_or_else(|| text(e, "message"));
+    let message = [
+        text(inner, "message"),
+        text(body, "detail"),
+        text(body, "error"),
+        raw,
+    ]
+    .into_iter()
+    .find(|s| !s.is_empty())
+    .unwrap_or("")
+    .to_owned();
+    let m = format!(
+        "{} {} {} {} {}",
+        raw,
+        message,
+        code,
+        text(inner, "detail"),
+        text(&inner["metadata"], "raw")
+    )
+    .to_lowercase();
     let m = m.as_str();
     let p = provider.trim().to_lowercase();
     let status_num = status.unwrap_or_default();
-    let reset = reset_at(e,body,now);
-    let transient = reset.is_some() || has(m,USAGE_LIMIT_TRANSIENT_SIGNALS);
-    let capacity = has(m,MEMORY_CEILING_PATTERNS)||MEMORY_CEILING_ERROR_CODES.contains(&code);
-    let context = has(m,CONTEXT_OVERFLOW_PATTERNS)||has(m,TGI_OVERFLOW_PATTERNS)
-        || CONTEXT_OVERFLOW_ERROR_CODES.contains(&code)||code=="max_tokens_exceeded";
-    let policy = has(m,PROVIDER_POLICY_BLOCKED_PATTERNS);
-    let unavailable = names_missing_model(m)||matches!(code,"model_not_available"|"invalid_model");
+    let reset = reset_at(e, body, now);
+    let transient = reset.is_some() || has(m, USAGE_LIMIT_TRANSIENT_SIGNALS);
+    let capacity = has(m, MEMORY_CEILING_PATTERNS) || MEMORY_CEILING_ERROR_CODES.contains(&code);
+    let context = has(m, CONTEXT_OVERFLOW_PATTERNS)
+        || has(m, TGI_OVERFLOW_PATTERNS)
+        || CONTEXT_OVERFLOW_ERROR_CODES.contains(&code)
+        || code == "max_tokens_exceeded";
+    let policy = has(m, PROVIDER_POLICY_BLOCKED_PATTERNS);
+    let unavailable =
+        names_missing_model(m) || matches!(code, "model_not_available" | "invalid_model");
     let billing = BILLING_ERROR_CODES.contains(&code);
-    let rate = has(m,RATE_LIMIT_PATTERNS);
-    let overloaded = has(m,OVERLOADED_PATTERNS);
-    let payload = has(m,PAYLOAD_TOO_LARGE_PATTERNS) && !m.contains("tokens") ||
-        (m.contains("request") && has(m,&[" bytes"," mb"," mib"]) && has(m,&["too large","exceed","too big"]));
-    let malformed = has(m,MALFORMED_TOOL_ARGS_PATTERNS);
-    let validation = has(m,REQUEST_VALIDATION_PATTERNS) || matches!(code,"unknown_parameter"|"unsupported_parameter");
-    let image = if has(m,IMAGE_TOO_LARGE_PATTERNS) {Some(ImageTooLarge)}
-        else if has(m,IMAGE_CORRUPT_PATTERNS) {Some(ImageCorrupt)}
-        else if has(m,MULTIMODAL_TOOL_CONTENT_PATTERNS) {Some(MultimodalToolContentUnsupported)} else {None};
-    let upstream = text(inner,"message").trim().eq_ignore_ascii_case("provider returned error")
-        && (p=="openrouter" || inner["metadata"].get("raw").is_some() || inner["metadata"].get("provider_name").is_some());
-    let large = |frac:f64,tokens:u64,count:u64| {
-        let size=e["approx_tokens"].as_u64().unwrap_or(0);
-        let window=e["context_window"].as_u64().unwrap_or(0);
-        (window>0 && size as f64 >= frac*window as f64) || size>=tokens || e["num_messages"].as_u64().unwrap_or(0)>=count
+    let rate = has(m, RATE_LIMIT_PATTERNS);
+    let overloaded = has(m, OVERLOADED_PATTERNS);
+    let payload = has(m, PAYLOAD_TOO_LARGE_PATTERNS) && !m.contains("tokens")
+        || (m.contains("request")
+            && has(m, &[" bytes", " mb", " mib"])
+            && has(m, &["too large", "exceed", "too big"]));
+    let malformed = has(m, MALFORMED_TOOL_ARGS_PATTERNS);
+    let validation = has(m, REQUEST_VALIDATION_PATTERNS)
+        || matches!(code, "unknown_parameter" | "unsupported_parameter");
+    let image = if has(m, IMAGE_TOO_LARGE_PATTERNS) {
+        Some(ImageTooLarge)
+    } else if has(m, IMAGE_CORRUPT_PATTERNS) {
+        Some(ImageCorrupt)
+    } else if has(m, MULTIMODAL_TOOL_CONTENT_PATTERNS) {
+        Some(MultimodalToolContentUnsupported)
+    } else {
+        None
+    };
+    let upstream = text(inner, "message")
+        .trim()
+        .eq_ignore_ascii_case("provider returned error")
+        && (p == "openrouter"
+            || inner["metadata"].get("raw").is_some()
+            || inner["metadata"].get("provider_name").is_some());
+    let large = |frac: f64, tokens: u64, count: u64| {
+        let size = e["approx_tokens"].as_u64().unwrap_or(0);
+        let window = e["context_window"].as_u64().unwrap_or(0);
+        (window > 0 && size as f64 >= frac * window as f64)
+            || size >= tokens
+            || e["num_messages"].as_u64().unwrap_or(0) >= count
     };
     let reason = match status_num {
-        _ if code=="data_policy_denied"=>DataPolicyDenied,
-        _ if has(m,CONTENT_POLICY_BLOCKED_PATTERNS) || e["prompt_blocked"]==true=>ContentPolicyBlocked,
-        _ if has(m,PROMPT_INJECTION_GUARDRAIL_PATTERNS)=>GuardrailBlocked,
-        _ if has(m,ACCOUNT_POLICY_BLOCK_PATTERNS)=>ProviderPolicyBlocked,
-        400 if m.contains("thinking_signature_invalid")=>InvalidEncryptedContent,
-        400 if m.contains("thinking") && has(m,THINKING_MUTATION_WORDS)=>ThinkingSignature,
-        429 if m.contains("extra usage") && m.contains("long context")=>LongContextTier,
-        400 if m.contains("long context beta") && m.contains("not yet available")=>OauthLongContextBetaForbidden,
-        400 if has(m,&["error parsing grammar","json-schema-to-grammar","unable to generate parser"]) && !m.contains("no user query found")=>LlamaCppGrammarPattern,
-        400|422 if image.is_some()=>image.unwrap_or(FormatError),
-        400 if m.contains(CODEX_ACCOUNT_MODEL_ENTITLEMENT_MARKER)=>ModelEntitlement,
-        400 if has(m,&["invalid_encrypted_content","could not decrypt the provided encrypted_content","conflicting authenticated continuation identities","encrypted content could not be decrypted"]) || m.contains("encrypted content for item") && m.contains("could not be verified")=>InvalidEncryptedContent,
-        400|403 if is_workspace_reasoning_rejection(m)=>ReasoningConfiguration,
-        400 if is_reasoning_level_rejection(m)||is_reasoning_field_rejection(m)||m.contains("reasoning is mandatory")=>ReasoningMandatory,
-        400 if malformed=>FormatError,
-        400 if has(m,ROLE_ALTERNATION_PATTERNS)=>RoleAlternation,
-        400 if payload=>PayloadTooLarge,
-        400 if has(m,AUTH_400) && !upstream=>Auth,
-        400 if (validation && code!="invalid_request_error") || has(m,INVALID_MESSAGE_BODY_PATTERNS)||code=="invalid_request_body"=>FormatError,
-        400 if has(m,ROUTE_MODEL_REJECTION_PATTERNS) && m.contains("account")=>ModelEntitlement,
-        400|500|502|503|529 if capacity=>Overloaded,
-        500|502 if validation=>FormatError,
-        400|500|502|503|529 if context=>ContextOverflow,
-        400|404 if policy=>ProviderPolicyBlocked,
-        400|404 if unavailable=>ModelNotFound,
-        400 if rate=>RateLimit,
-        400 if has(m,BILLING_PATTERNS)=>Billing,
-        400 if message.chars().count()<30 && large(0.4,80000,80)=>ContextOverflow,
-        401 if has(m,CONNECT_REFUSAL_PATTERNS)=>Timeout,
-        401 if has(m,CREDENTIAL_VERDICT_WORDS)=>Auth,
-        401 if m.contains("too many concurrent requests")=>Overloaded,
-        401=>Auth,
-        402 if has(m,USAGE_LIMIT_PATTERNS)&&has(m,USAGE_LIMIT_TRANSIENT_SIGNALS)=>RateLimit,
-        402=>Billing,
-        403 if has(m,REGION_BLOCKED_PATTERNS)||REGION_BLOCKED_CODES.contains(&code)=>RegionBlocked,
-        403 if matches!(code,"permission_error"|"permission_denied")=>ProviderPolicyBlocked,
-        403|404 if billing||wall(m)=>Billing,
-        403 if has(m,UPSTREAM_BLOCKED_PATTERNS)=>UpstreamBlocked,
-        403 if code=="upstream_unavailable"=>Overloaded,
-        403 if reset.is_some()=>RateLimit,
-        403=>Auth,
-        404=>Unknown,
-        408=>Timeout,
-        413 if payload=>PayloadTooLarge,
-        413 if has(m,&["token","(tpm)"])=>ContextOverflow,
-        413 if rate=>RateLimit,
-        413=>PayloadTooLarge,
-        422 if has(m,TGI_OVERFLOW_PATTERNS)=>ContextOverflow,
-        429 if billing=>Billing,
-        429 if overloaded=>Overloaded,
-        429 if upstream=>UpstreamRateLimit,
-        429 if !transient && (has(m,LONG_QUOTA_WINDOW_PATTERNS)||names_quota_exhaustion(m)&&!rate)=>Billing,
-        429=>RateLimit,
-        400..=499=>FormatError,
-        503|529=>Overloaded,
-        500..=599=>ServerError,
-        _ if billing=>Billing,
-        _ if matches!(code,"resource_exhausted"|"rate_limit_exceeded"|"throttled"|"rate_limit_error")=>RateLimit,
-        _ if code=="invalid_encrypted_content"=>InvalidEncryptedContent,
-        _ if matches!(code,"api_error"|"server_error"|"internal")=>ServerError,
-        _ if capacity||code=="unavailable"=>Overloaded,
-        _ if payload=>PayloadTooLarge,
-        _ if has(m,ROLE_ALTERNATION_PATTERNS)=>RoleAlternation,
-        _ if has(m,STREAM_RENDER_ERROR_PATTERNS)=>FormatError,
-        _ if image.is_some()=>image.unwrap_or(Unknown),
-        _ if overloaded=>Overloaded,
-        _ if names_quota_exhaustion(m) && !transient=>Billing,
-        _ if rate || has(m,USAGE_LIMIT_PATTERNS)=>RateLimit,
-        _ if has(m,EMPTY_PROVIDER_RESPONSE_PATTERNS)=>ServerError,
-        _ if context=>ContextOverflow,
-        _ if has(m,AUTH_PATTERNS)=>Auth,
-        _ if policy=>ProviderPolicyBlocked,
-        _ if unavailable=>ModelNotFound,
-        _ if has(m,SSL_CERT_VERIFY_PATTERNS)=>SslCertVerification,
-        _ if has(m,SERVER_DISCONNECT_PATTERNS) && large(0.6,120000,200) && e["reasoning_model"]!=true=>ContextOverflow,
-        _ if has(m,TIMEOUT_MESSAGE_PATTERNS)||has(m,CONNECTION_MESSAGE_PATTERNS)||has(m,SSL_TRANSIENT_PATTERNS)
-            ||has(m,PREMATURE_CLOSE_PATTERNS)||has(m,SERVER_DISCONNECT_PATTERNS)||has(text(e,"type"),TRANSPORT_TYPE_MARKERS)
-            ||code=="deadline_exceeded"=>Timeout,
-        _=>Unknown,
+        _ if code == "data_policy_denied" => DataPolicyDenied,
+        _ if has(m, CONTENT_POLICY_BLOCKED_PATTERNS) || e["prompt_blocked"] == true => {
+            ContentPolicyBlocked
+        }
+        _ if has(m, PROMPT_INJECTION_GUARDRAIL_PATTERNS) => GuardrailBlocked,
+        _ if has(m, ACCOUNT_POLICY_BLOCK_PATTERNS) => ProviderPolicyBlocked,
+        400 if m.contains("thinking_signature_invalid") => InvalidEncryptedContent,
+        400 if m.contains("thinking") && has(m, THINKING_MUTATION_WORDS) => ThinkingSignature,
+        429 if m.contains("extra usage") && m.contains("long context") => LongContextTier,
+        400 if m.contains("long context beta") && m.contains("not yet available") => {
+            OauthLongContextBetaForbidden
+        }
+        400 if has(
+            m,
+            &[
+                "error parsing grammar",
+                "json-schema-to-grammar",
+                "unable to generate parser",
+            ],
+        ) && !m.contains("no user query found") =>
+        {
+            LlamaCppGrammarPattern
+        }
+        400 | 422 if image.is_some() => image.unwrap_or(FormatError),
+        400 if m.contains(CODEX_ACCOUNT_MODEL_ENTITLEMENT_MARKER) => ModelEntitlement,
+        400 if has(
+            m,
+            &[
+                "invalid_encrypted_content",
+                "could not decrypt the provided encrypted_content",
+                "conflicting authenticated continuation identities",
+                "encrypted content could not be decrypted",
+            ],
+        ) || m.contains("encrypted content for item")
+            && m.contains("could not be verified") =>
+        {
+            InvalidEncryptedContent
+        }
+        400 | 403 if is_workspace_reasoning_rejection(m) => ReasoningConfiguration,
+        400 if is_reasoning_level_rejection(m)
+            || is_reasoning_field_rejection(m)
+            || m.contains("reasoning is mandatory") =>
+        {
+            ReasoningMandatory
+        }
+        400 if malformed => FormatError,
+        400 if has(m, ROLE_ALTERNATION_PATTERNS) => RoleAlternation,
+        400 if payload => PayloadTooLarge,
+        400 if has(m, AUTH_400) && !upstream => Auth,
+        400 if (validation && code != "invalid_request_error")
+            || has(m, INVALID_MESSAGE_BODY_PATTERNS)
+            || code == "invalid_request_body" =>
+        {
+            FormatError
+        }
+        400 if has(m, ROUTE_MODEL_REJECTION_PATTERNS) && m.contains("account") => ModelEntitlement,
+        400 | 500 | 502 | 503 | 529 if capacity => Overloaded,
+        500 | 502 if validation => FormatError,
+        400 | 500 | 502 | 503 | 529 if context => ContextOverflow,
+        400 | 404 if policy => ProviderPolicyBlocked,
+        400 | 404 if unavailable => ModelNotFound,
+        400 if rate => RateLimit,
+        400 if has(m, BILLING_PATTERNS) => Billing,
+        400 if message.chars().count() < 30 && large(0.4, 80000, 80) => ContextOverflow,
+        401 if has(m, CONNECT_REFUSAL_PATTERNS) => Timeout,
+        401 if has(m, CREDENTIAL_VERDICT_WORDS) => Auth,
+        401 if m.contains("too many concurrent requests") => Overloaded,
+        401 => Auth,
+        402 if has(m, USAGE_LIMIT_PATTERNS) && has(m, USAGE_LIMIT_TRANSIENT_SIGNALS) => RateLimit,
+        402 => Billing,
+        403 if has(m, REGION_BLOCKED_PATTERNS) || REGION_BLOCKED_CODES.contains(&code) => {
+            RegionBlocked
+        }
+        403 if matches!(code, "permission_error" | "permission_denied") => ProviderPolicyBlocked,
+        403 | 404 if billing || wall(m) => Billing,
+        403 if has(m, UPSTREAM_BLOCKED_PATTERNS) => UpstreamBlocked,
+        403 if code == "upstream_unavailable" => Overloaded,
+        403 if reset.is_some() => RateLimit,
+        403 => Auth,
+        404 => Unknown,
+        408 => Timeout,
+        413 if payload => PayloadTooLarge,
+        413 if has(m, &["token", "(tpm)"]) => ContextOverflow,
+        413 if rate => RateLimit,
+        413 => PayloadTooLarge,
+        422 if has(m, TGI_OVERFLOW_PATTERNS) => ContextOverflow,
+        429 if billing => Billing,
+        429 if overloaded => Overloaded,
+        429 if upstream => UpstreamRateLimit,
+        429 if !transient
+            && (has(m, LONG_QUOTA_WINDOW_PATTERNS) || names_quota_exhaustion(m) && !rate) =>
+        {
+            Billing
+        }
+        429 => RateLimit,
+        400..=499 => FormatError,
+        503 | 529 => Overloaded,
+        500..=599 => ServerError,
+        _ if billing => Billing,
+        _ if matches!(
+            code,
+            "resource_exhausted" | "rate_limit_exceeded" | "throttled" | "rate_limit_error"
+        ) =>
+        {
+            RateLimit
+        }
+        _ if code == "invalid_encrypted_content" => InvalidEncryptedContent,
+        _ if matches!(code, "api_error" | "server_error" | "internal") => ServerError,
+        _ if capacity || code == "unavailable" => Overloaded,
+        _ if payload => PayloadTooLarge,
+        _ if has(m, ROLE_ALTERNATION_PATTERNS) => RoleAlternation,
+        _ if has(m, STREAM_RENDER_ERROR_PATTERNS) => FormatError,
+        _ if image.is_some() => image.unwrap_or(Unknown),
+        _ if overloaded => Overloaded,
+        _ if names_quota_exhaustion(m) && !transient => Billing,
+        _ if rate || has(m, USAGE_LIMIT_PATTERNS) => RateLimit,
+        _ if has(m, EMPTY_PROVIDER_RESPONSE_PATTERNS) => ServerError,
+        _ if context => ContextOverflow,
+        _ if has(m, AUTH_PATTERNS) => Auth,
+        _ if policy => ProviderPolicyBlocked,
+        _ if unavailable => ModelNotFound,
+        _ if has(m, SSL_CERT_VERIFY_PATTERNS) => SslCertVerification,
+        _ if has(m, SERVER_DISCONNECT_PATTERNS)
+            && large(0.6, 120000, 200)
+            && e["reasoning_model"] != true =>
+        {
+            ContextOverflow
+        }
+        _ if has(m, TIMEOUT_MESSAGE_PATTERNS)
+            || has(m, CONNECTION_MESSAGE_PATTERNS)
+            || has(m, SSL_TRANSIENT_PATTERNS)
+            || has(m, PREMATURE_CLOSE_PATTERNS)
+            || has(m, SERVER_DISCONNECT_PATTERNS)
+            || has(text(e, "type"), TRANSPORT_TYPE_MARKERS)
+            || code == "deadline_exceeded" =>
+        {
+            Timeout
+        }
+        _ => Unknown,
     };
-    let abort = matches!(reason,Auth|AuthPermanent|Billing|ModelNotFound|ModelEntitlement|UpstreamBlocked|RegionBlocked
-        |FormatError|RoleAlternation|SslCertVerification|ContentPolicyBlocked|ProviderPolicyBlocked|GuardrailBlocked);
+    let abort = matches!(
+        reason,
+        Auth | AuthPermanent
+            | Billing
+            | ModelNotFound
+            | ModelEntitlement
+            | UpstreamBlocked
+            | RegionBlocked
+            | FormatError
+            | RoleAlternation
+            | SslCertVerification
+            | ContentPolicyBlocked
+            | ProviderPolicyBlocked
+            | GuardrailBlocked
+    );
     let mut ctx = json!({"reason":reason.as_str(),"code":code,"status_code":status});
-    if reason==RateLimit {if let Some(at)=reset {ctx["reset_at"]=json!(at);}}
-    if reason==UpstreamRateLimit {ctx["upstream_provider"]=inner["metadata"]["provider_name"].clone();}
-    if reason==Billing && m.contains("out of extra usage") {
-        ctx["billing_unverified"]=json!(true);
-        ctx["possible_content_filter"]=json!(true);
+    if reason == RateLimit {
+        if let Some(at) = reset {
+            ctx["reset_at"] = json!(at);
+        }
+    }
+    if reason == UpstreamRateLimit {
+        ctx["upstream_provider"] = inner["metadata"]["provider_name"].clone();
+    }
+    if reason == Billing && m.contains("out of extra usage") {
+        ctx["billing_unverified"] = json!(true);
+        ctx["possible_content_filter"] = json!(true);
     }
     ClassifiedError {
-        reason,status_code:status,provider:p,model:model.into(),message,error_context:ctx,
-        retryable: !abort && !matches!(reason,DataPolicyDenied|ReasoningConfiguration),
-        should_compress:matches!(reason,ContextOverflow|PayloadTooLarge|LongContextTier),
-        should_rotate_credential:matches!(reason,Billing|RateLimit|ModelEntitlement) || reason==Auth && status_num!=403,
-        should_fallback:(abort || matches!(reason,RateLimit|UpstreamRateLimit)) && !(reason==FormatError && malformed),
+        reason,
+        status_code: status,
+        provider: p,
+        model: model.into(),
+        message,
+        error_context: ctx,
+        retryable: !abort && !matches!(reason, DataPolicyDenied | ReasoningConfiguration),
+        should_compress: matches!(reason, ContextOverflow | PayloadTooLarge | LongContextTier),
+        should_rotate_credential: matches!(reason, Billing | RateLimit | ModelEntitlement)
+            || reason == Auth && status_num != 403,
+        should_fallback: (abort || matches!(reason, RateLimit | UpstreamRateLimit))
+            && !(reason == FormatError && malformed),
     }
 }

@@ -1439,6 +1439,22 @@ pub mod hermes_cli {
     pub mod web_server_idle_proof;
     pub mod web_server_owner_exit;
     pub mod web_server_skew_exit;
+    pub mod auth_store_paths;
+    pub mod auth_store_read;
+    pub mod browser_credential;
+    pub mod browser_runtime;
+    pub mod cli_browser_gateway;
+    pub mod credential_presence;
+    pub mod gateway_connections_ssh_nomux;
+    pub mod install_identity;
+    pub mod macos_signing;
+    pub mod managed_uv;
+    pub mod setup_hidden_env;
+    pub mod source_stamp;
+    pub mod web_read_coalescing;
+    pub mod web_server_file_response;
+    pub mod web_server_remote_media;
+    pub mod web_server_session_token;
     pub mod plugins_settings {
         pub mod cli;
         pub mod fields;

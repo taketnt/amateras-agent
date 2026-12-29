@@ -1,6 +1,53 @@
 #![forbid(unsafe_code)]
 #[path = "hermes_constants.rs"]
 pub mod amateras_constants;
+pub mod acp_adapter {
+    pub mod __main__;
+    pub mod auth;
+    pub mod catalog;
+    pub mod content;
+    pub mod edit_approval;
+    pub mod elicitation;
+    pub mod entry;
+    pub mod events;
+    pub mod gateway_commands;
+    pub mod gateway_media;
+    pub mod gateway_reply;
+    pub mod gateway_server;
+    pub mod gateway_session_meta;
+    pub mod history;
+    pub mod model_catalog;
+    pub mod modes;
+    pub mod permissions;
+    pub mod provenance;
+    pub mod session;
+    pub mod tools;
+}
+pub mod hermes_sdk {
+    pub mod actions;
+    pub mod commands;
+    pub mod context;
+    pub mod gemini;
+    pub mod hooks;
+    pub mod ids;
+    pub mod invocation;
+    pub mod jobs;
+    pub mod memory;
+    pub mod messaging;
+    pub mod middleware;
+    pub mod models;
+    pub mod platform;
+    pub mod plugin;
+    pub mod projection;
+    pub mod providers;
+    pub mod services;
+    pub mod snapshots;
+    pub mod surface;
+    pub mod terminal;
+    pub mod testing;
+    pub mod tools;
+}
+pub use hermes_sdk as amateras_sdk;
 pub mod run_agent;
 pub mod session_keys;
 pub mod session_retention;
@@ -24,28 +71,158 @@ pub mod persistence {
             pub mod coordination;
         }
         pub mod _schema_ddl;
+        pub mod _holder;
+        pub mod _registry;
+        pub mod _schema;
+        pub mod gateway {
+            pub mod _delivery_ledger;
+            pub mod _hosted_rooms_common;
+            pub mod _hosted_rooms_legacy_import;
+            pub mod _hosted_rooms_schema;
+            pub mod _hosted_store;
+            pub mod _hosted_work;
+            pub mod _local_lineage;
+            pub mod _routes;
+            pub mod hosted_room_attachments;
+            pub mod hosted_room_driver;
+            pub mod hosted_room_peers;
+            pub mod hosted_room_policy;
+            pub mod hosted_room_replicas;
+            pub mod hosted_rooms;
+            pub mod routing;
+        }
+        pub mod admin {
+            pub mod _backup;
+            pub mod _base;
+            pub mod _doctor;
+            pub mod _lost_and_found;
+            pub mod _maintenance;
+            pub mod _reconcile;
+            pub mod _recovery;
+            pub mod _schema_history;
+            pub mod profile_repair;
+            pub mod store;
+        }
+        pub mod _dashboard_procs;
+        pub mod long_read;
+        pub mod services;
+        pub mod authority {
+            pub mod _admission_media;
+            pub mod _admission_owner;
+            pub mod _admission_store;
+            pub mod _binding_api;
+            pub mod _binding_history;
+            pub mod _local;
+            pub mod _local_migration;
+            pub mod _mutation;
+            pub mod _mutation_publish;
+            pub mod _queue_hold;
+            pub mod _runtime;
+            pub mod _runtime_ends;
+            pub mod _runtime_guards;
+            pub mod _runtime_picks;
+            pub mod _runtime_retirement;
+            pub mod admissions;
+            pub mod bindings;
+            pub mod runtime;
+            pub mod state_compat;
+            pub mod subagents;
+        }
         pub mod workers {
             pub mod _compression;
+            pub mod _context;
+            pub mod _executions;
+            pub mod _gateway;
+            pub mod _lifecycle;
             pub mod _receipt;
+            pub mod _runtime_workers;
+            pub mod executions;
         }
         pub mod __init__;
         pub mod _backend;
         pub use __init__::*;
         pub mod _state {
+            pub mod common;
+            pub mod darwinfds;
+            pub mod dbfile;
+            pub mod errors;
+            pub mod guard;
+            pub mod health;
+            pub mod holders;
             pub mod keys;
+            pub mod lockguard;
+            pub mod lockowners;
+            pub mod packed_rows;
+            pub mod readpool;
+            pub mod repair;
+            pub mod write;
         }
         pub mod housekeeping {
+            pub mod _portability;
+            pub mod _retirement;
             pub mod _settled_results;
             pub(crate) mod maintenance;
             pub mod profile_identity;
             pub mod state_meta;
         }
         pub mod conversation {
+            pub mod _errors;
+            pub mod lineage;
+            pub mod search;
+            pub mod usage;
+            pub mod usage_analytics;
             pub mod _store {
                 pub mod compression;
                 pub mod messages;
+                pub mod api_content;
+                pub mod compaction_display;
+                pub mod core;
+                pub mod coverage;
+                pub mod detached_results;
+                pub mod display_reconcile;
+                pub mod display_writes;
+                pub mod gateway;
+                pub mod identity;
+                pub mod legacy_display;
+                pub mod legacy_refusal;
+                pub mod lineage_tail;
+                pub mod local;
+                pub mod local_lineage;
+                pub mod local_migration;
+                pub mod media;
+                pub mod messages_sql;
+                pub mod model_config;
+                pub mod mutation_transcript;
+                pub mod portability;
+                pub mod prompt_refresh;
+                pub mod prompt_refs;
+                pub mod prune_rewrite;
+                pub mod rare_rows;
+                pub mod removed_copies;
+                pub mod replayed_user;
+                pub mod reply_delivery;
+                pub mod reply_hold_rows;
                 pub mod retirement;
+                pub mod rewind;
+                pub mod rules;
+                pub mod search;
+                pub mod session_list;
+                pub mod sessions;
+                pub mod sql_common;
+                pub mod stored_reads;
                 pub mod terminal;
+                pub mod timeline;
+                pub mod titles;
+                pub mod todo;
+                pub mod tool_preview;
+                pub mod transcript_paging;
+                pub mod transcript_repair;
+                pub mod turn_clock;
+                pub mod uid_carry;
+                pub mod uid_projection;
+                pub mod usage;
+                pub mod worker_lifecycle;
+                pub mod write_guards;
             }
             pub mod messages;
             pub mod sessions;
@@ -378,6 +555,13 @@ pub mod agent {
     pub mod turn_scripted_prelude;
     pub mod turn_usage;
     pub mod usage_pricing;
+    pub mod context_references;
+    pub mod gemini_model_family;
+    pub mod gemini_urls;
+    pub mod persisted_turn_receipt;
+    pub mod reasoning_effort;
+    pub mod reply_quote;
+    pub mod session_worktrees;
     pub mod checkpoints {
         pub mod candidates;
         pub mod file_versions;
@@ -470,8 +654,75 @@ pub mod utils {
     pub mod url_safety;
     pub mod urls;
 }
+pub mod bots {
+    pub mod delivery_status;
+    pub mod dm_chain;
+    pub mod dm_coordination;
+    pub mod dm_delivery;
+    pub mod dm_outcome;
+    pub mod failure_reasons;
+    pub mod live_delivery;
+    pub mod relay;
+    pub mod roster_probe;
+}
 pub mod tools {
 
+    pub mod ansi_strip;
+    pub mod approval;
+    pub mod approval_context;
+    pub mod approval_notify_lease;
+    pub mod approval_wrappers;
+    pub mod approval_yolo;
+    pub mod arg_coercion;
+    pub mod arg_validation;
+    pub mod bot_delivery_status;
+    pub mod bot_failure_reasons;
+    pub mod bot_live_delivery;
+    pub mod bot_mode_dm;
+    pub mod bot_mode_dm_chain;
+    pub mod bot_mode_dm_coordination;
+    pub mod bot_mode_dm_outcome;
+    pub mod bot_mode_probe;
+    pub mod bot_relay;
+    pub mod mcp_elicitation_form;
+    pub mod mcp_oauth;
+    pub mod mcp_tool_discovery;
+    pub mod process_registry;
+    pub mod process_registry_access;
+    pub mod process_registry_awaiting;
+    pub mod process_registry_handoff;
+    pub mod process_registry_stdin;
+    pub mod process_registry_wait_policy;
+    pub mod registry;
+    pub mod schema_sanitizer;
+    pub mod schemas;
+    pub mod toolsets;
+    pub mod web_result_cache;
+    pub mod web_tools;
+    pub mod web_tools_extract;
+    pub mod web_tools_truncate;
+    pub mod website_policy;
+    pub mod mcp {
+        pub mod auth {
+            pub mod coordinator;
+            pub mod flows;
+            pub mod storage;
+        }
+        pub mod call_failures;
+        pub mod connection;
+        pub mod elicitation;
+        pub mod errors;
+        pub mod events;
+        pub mod handlers;
+        pub mod lost_reply;
+        pub mod manager;
+        pub mod models;
+        pub mod policy;
+        pub mod runtime;
+        pub mod schema;
+        pub mod structured_output;
+        pub mod transport;
+    }
     pub mod calls;
     pub mod mcp_tool_agent;
     pub mod todo_tool;
@@ -525,16 +776,492 @@ pub mod session_rules {
 }
 
 pub mod gateway {
+    pub mod action_handoff;
+    pub mod streaming_tts_consumer;
+    pub mod relay {
+        pub mod __init__;
+        pub mod adapter;
+        pub mod adapter_auth;
+        pub mod adapter_inbound_media;
+        pub mod adapter_routing;
+        pub mod auth;
+        pub mod descriptor;
+        pub mod egress;
+        pub mod http_diagnostics;
+        pub mod inbound_admission;
+        pub mod link;
+        pub mod media;
+        pub mod obligation_replay;
+        pub mod prompt_resolvers;
+        pub mod redial_backoff;
+        pub mod transport;
+        pub mod ws_transport;
+    }
+    pub mod pool_claim {
+        pub mod apply;
+        pub mod http;
+    }
+    pub mod host_attach;
+    pub mod host_rendezvous;
+    pub mod hud_tab_turn;
+    pub mod local_desktop_ui;
+    pub mod local_viewer_events;
+    pub mod plugin_keyless_inject;
+    pub mod session_policy_credentials;
+    pub mod session_secret_prompt;
+    pub mod session_sudo_prompt;
+    pub mod session_tui_config;
+    pub mod session_tui_ops;
+    pub mod session_tui_reads;
+    pub mod session_tui_side;
+    pub mod session_vault_code_card;
+    pub mod session_vault_prompt;
+    pub mod user_device_bridge;
+    pub mod status_report {
+        pub mod payload;
+        pub mod public;
+        pub mod reporter;
+        pub mod target;
+        pub mod transport;
+    }
+    pub mod control_socket;
+    pub mod restart_launch;
+    pub mod restart_watcher_env;
+    pub mod room_link_listener;
+    pub mod runtime_bootstrap;
+    pub mod runtime_bootstrap_windows;
+    pub mod runtime_ownership;
+    pub mod scale_to_zero;
+    pub mod session;
+    pub mod session_llm_oneshot;
+    pub mod session_managed_worker;
+    pub mod session_onboarding;
+    pub mod session_shell;
+    pub mod shutdown_forensics;
+    pub mod status_inline_source;
+    pub mod status_launcher;
+    pub mod status_scoped_locks;
+    pub mod status_taskkill;
+    pub mod stop_processes;
+    pub mod stuck_loop_counts;
+    pub mod systemd_notify;
+    pub mod systemd_scope;
+    pub mod systemd_stop_mark;
+    pub mod wake;
+    pub mod webhook_targets;
+    pub mod windows_proactor_accept;
+    pub mod listener {
+        pub mod accept;
+        pub mod control;
+        pub mod owner;
+    }
+    pub mod outbound {
+        pub mod send;
+        pub mod senders;
+        pub mod targets;
+    }
+
+    pub mod active_lease_io;
+    pub mod authz_mixin;
+    pub mod bridged_env;
+    pub mod cgroup_cleanup;
+    pub mod channel_directory;
+    pub mod code_skew;
+    pub mod config;
+    pub mod config_env;
+    pub mod config_loader;
+    pub mod control_dispatch;
+    pub mod control_resolve;
+    pub mod dead_targets;
+    pub mod delivery;
+    pub mod delivery_ledger;
+    pub mod dependency_generation_exit;
+    pub mod display_config;
+    pub mod drain_control;
+    pub mod hooks;
+    pub mod host_topology;
+    pub mod kanban_watchers;
+    pub mod kanban_watchers_common;
+    pub mod kanban_watchers_dispatcher;
+    pub mod kanban_watchers_notifier;
+    pub mod lifecycle_ledger;
+    pub mod media_fetch;
+    pub mod media_policy;
+    pub mod media_repair;
+    pub mod memory_status;
+    pub mod mirror;
+    pub mod owner_identity;
+    pub mod pairing;
+    pub mod parked_route_refusal;
+    pub mod plugin_cards;
+    pub mod plugin_command_choice;
+    pub mod plugin_messages;
+    pub mod profile_routing;
+    pub mod profile_scope_prefetch;
+    pub mod readiness;
+    pub mod reply_delivery;
+    pub mod response_filters;
+    pub mod restart;
+    pub mod restart_ack;
+    pub mod restart_when_idle;
+    pub mod rich_sent_store;
+    pub mod run;
+    pub mod run_active_work_verb;
+    pub mod run_adapters;
+    pub mod run_adapters_recovery;
+    pub mod run_agent_cache;
+    pub mod run_api;
+    pub mod run_auto_resume;
+    pub mod run_background;
+    pub mod run_bootstrap;
+    pub mod run_busy;
+    pub mod run_catalog_recovery;
+    pub mod run_common;
+    pub mod run_compression_hold;
+    pub mod run_config_loaders;
+    pub mod run_delivery_queue_watch;
+    pub mod run_exit_backstop;
+    pub mod run_goals;
+    pub mod run_heartbeat_acceptance;
+    pub mod run_heartbeat_restore;
+    pub mod run_housekeeping_disk;
+    pub mod run_idle_exit;
+    pub mod run_idle_gates;
+    pub mod run_inbound;
+    pub mod run_inbound_consumer;
+    pub mod run_inbound_hooks;
+    pub mod run_inbound_media;
+    pub mod run_inbound_moa;
+    pub mod run_inbound_native_media;
+    pub mod run_inbound_reaped;
+    pub mod run_inbound_transcription;
+    pub mod run_inbound_unauthorized;
+    pub mod run_loop_acceptance;
+    pub mod run_mcp_startup;
+    pub mod run_media_append;
+    pub mod run_notifications;
+    pub mod run_notifications_ledger;
+    pub mod run_notifications_ownership;
+    pub mod run_notifications_restart;
+    pub mod run_notifications_update;
+    pub mod run_platform_reconcile;
+    pub mod run_plugin_injection;
+    pub mod run_plugin_platforms;
+    pub mod run_plugin_rewire;
+    pub mod run_profile_home;
+    pub mod run_profile_reconcile;
+    pub mod run_profile_scope;
+    pub mod run_restored_delivery;
+    pub mod run_resume_evidence;
+    pub mod run_runtime;
+    pub mod run_runtime_init;
+    pub mod run_runtime_listener;
+    pub mod run_sessions_only;
+    pub mod run_shutdown;
+    pub mod run_shutdown_session_end;
+    pub mod run_startup;
+    pub mod run_startup_liveness;
+    pub mod run_status_filter;
+    pub mod run_turn;
+    pub mod run_turn_bubble_cleanup;
+    pub mod run_turn_context_overflow;
+    pub mod run_turn_deferred_followup;
+    pub mod run_turn_final_reconcile;
+    pub mod run_turn_followup_ack;
+    pub mod run_turn_hygiene;
+    pub mod run_turn_persistence;
+    pub mod run_turn_prepare;
+    pub mod run_turn_progress;
+    pub mod run_turn_runner;
+    pub mod run_turn_runner_approval_settle;
+    pub mod run_turn_runner_approval_text;
+    pub mod run_turn_runner_approval_transport;
+    pub mod run_turn_runner_clarify_delivery;
+    pub mod run_turn_setup_guard;
+    pub mod run_voice;
+    pub mod run_watchers;
+    pub mod run_watchers_idle;
+    pub mod runtime_contract;
+    pub mod runtime_downgrade_exit;
+    pub mod runtime_footer;
+    pub mod session_authority;
+    pub mod shutdown_flush;
+    pub mod shutdown_watchdog;
+    pub mod slash_commands;
+    pub mod slash_commands_branch_thread;
+    pub mod slash_commands_goals;
+    pub mod slash_commands_model;
+    pub mod slash_commands_session;
+    pub mod slash_commands_status;
+    pub mod status;
+    pub mod status_lock_dir;
+    pub mod status_phrases;
+    pub mod status_pid_records;
+    pub mod status_served;
+    pub mod stream_consumer;
+    pub mod stream_consumer_ceiling;
+    pub mod stream_consumer_directives;
+    pub mod stream_consumer_fallback;
+    pub mod stream_consumer_fences;
+    pub mod stream_consumer_redact;
+    pub mod stream_consumer_think;
+    pub mod stream_consumer_transport;
+    pub mod turn_context;
+    pub mod turn_executor;
+    pub mod turn_lease;
+    pub mod turn_setup_io;
+    pub mod turn_thread_reset;
+    pub mod warning_notifications;
+    pub mod webapp_listener;
+    pub mod session_backfills {
+        pub mod legacy_rows;
+    }
+    pub mod agent_cache_pressure;
     pub mod approval_actor;
+    pub mod bot_loop_guard;
+    pub mod bot_peer_notices;
+    pub mod chat_mute;
+    pub mod cron_fire;
+    pub mod cron_store_notices;
+    pub mod cwd_placeholder;
+    pub mod disk_status;
+    pub mod handoff_target;
+    pub mod hosted_room_attachments;
+    pub mod hosted_room_context;
+    pub mod hosted_room_discussion;
+    pub mod hosted_room_driver;
+    pub mod hosted_room_execution_policy;
+    pub mod hosted_room_lead;
+    pub mod hosted_room_links;
+    pub mod hosted_room_peer;
+    pub mod hosted_room_policy_checkpoint;
+    pub mod hosted_room_replicas;
+    pub mod hosted_room_router;
+    pub mod hosted_room_task_input;
+    pub mod hosted_rooms;
+    pub mod hosted_rooms_common;
+    pub mod hosted_rooms_gateway_import;
+    pub mod inbound_reply_context;
+    pub mod message_timestamps;
+    pub mod platform_activation;
+    pub mod platform_adapter;
+    pub mod platform_env;
+    pub mod platform_registry;
+    pub mod restart_loop_guard;
+    pub mod restart_notice;
+    pub mod run_shutdown_home_notice;
     pub mod session_a2a;
+    pub mod session_acp_lifecycle;
+    pub mod session_active_list;
+    pub mod session_ancillary;
+    pub mod session_api;
+    pub mod session_api_media;
+    pub mod session_api_turn;
+    pub mod session_approval_mode;
+    pub mod session_authorities;
+    pub mod session_automation;
+    pub mod session_bot;
+    pub mod session_bot_cancel;
+    pub mod session_bot_mailbox;
+    pub mod session_bot_outcome;
+    pub mod session_bot_state;
+    pub mod session_busy_controls;
+    pub mod session_claim_return;
+    pub mod session_clarify_batch;
+    pub mod session_clarify_lock;
+    pub mod session_cli_turn;
+    pub mod session_client;
+    pub mod session_cold_review;
+    pub mod session_command_sink;
+    pub mod session_commands;
+    pub mod session_complete_path;
+    pub mod session_completion_notes;
+    pub mod session_config;
+    pub mod session_connections;
+    pub mod session_context;
+    pub mod session_context_refs;
+    pub mod session_contract;
+    pub mod session_control_actions;
+    pub mod session_controls;
+    pub mod session_cron;
+    pub mod session_cron_commands;
+    pub mod session_db_recovery;
+    pub mod session_deferred_pick;
+    pub mod session_detached;
+    pub mod session_detached_workers;
+    pub mod session_discovery;
+    pub mod session_display;
+    pub mod session_dm_threads;
+    pub mod session_envelope;
+    pub mod session_events;
+    pub mod session_execution;
+    pub mod session_file_versions;
+    pub mod session_finite;
+    pub mod session_group_controls;
+    pub mod session_group_peers;
+    pub mod session_handoff;
+    pub mod session_hello;
+    pub mod session_history_mount;
+    pub mod session_hosted_attachments;
+    pub mod session_hosted_controls;
+    pub mod session_hosted_member_homes;
+    pub mod session_hosted_members;
+    pub mod session_hosted_rpc;
+    pub mod session_hosted_service;
+    pub mod session_hosted_transport;
     pub mod session_identity;
+    pub mod session_images;
+    pub mod session_inbox;
+    pub mod session_info_reads;
+    pub mod session_info_route;
+    pub mod session_ingress;
+    pub mod session_ingress_burst;
+    pub mod session_ingress_context;
+    pub mod session_ingress_live_turn;
+    pub mod session_ingress_media;
+    pub mod session_input_cancel;
+    pub mod session_kanban;
+    pub mod session_lifecycle;
+    pub mod session_listing;
+    pub mod session_live_listing;
+    pub mod session_local;
+    pub mod session_local_adoption;
+    pub mod session_local_close;
+    pub mod session_local_editor;
+    pub mod session_local_inventory;
+    pub mod session_local_mcp;
+    pub mod session_local_migration;
+    pub mod session_local_recovery;
+    pub mod session_local_route;
+    pub mod session_local_startup;
+    pub mod session_local_title;
+    pub mod session_managed_worker_log;
+    pub mod session_messaging_compress;
+    pub mod session_messaging_picks;
+    pub mod session_moa_turn;
+    pub mod session_mutation_compress;
+    pub mod session_mutation_model;
+    pub mod session_mutation_policy;
+    pub mod session_mutations;
+    pub mod session_native_recovery_routes;
+    pub mod session_open;
+    pub mod session_operator;
+    pub mod session_pending_controls;
+    pub mod session_persistence;
+    pub mod session_picker_fields;
+    pub mod session_plugin_rpc;
+    pub mod session_policy;
+    pub mod session_policy_refresh;
+    pub mod session_presence;
+    pub mod session_private_reply;
+    pub mod session_producer_lifecycle;
+    pub mod session_prompt_history;
+    pub mod session_prompt_hooks;
+    pub mod session_prompt_ledger;
+    pub mod session_prompt_pin;
+    pub mod session_prompt_restore;
+    pub mod session_prompt_suggestion;
+    pub mod session_provider_auth;
+    pub mod session_prune;
+    pub mod session_queue_batch;
+    pub mod session_queue_hold;
+    pub mod session_queued_controls;
+    pub mod session_reactions;
+    pub mod session_readiness;
+    pub mod session_recovery;
+    pub mod session_refine;
+    pub mod session_results;
+    pub mod session_retirement;
+    pub mod session_retry_admission;
     pub mod session_route_identity;
+    pub mod session_route_recovery;
+    pub mod session_routing_state;
+    pub mod session_runtime_workers;
+    pub mod session_server_requests;
+    pub mod session_setting_commands;
+    pub mod session_settlement_recovery;
+    pub mod session_setup;
+    pub mod session_skin;
+    pub mod session_stall;
+    pub mod session_state;
+    pub mod session_stored_reads;
+    pub mod session_surface;
+    pub mod session_teammate_waits;
+    pub mod session_terminal_cwd;
+    pub mod session_tool_events;
+    pub mod session_transcript;
+    pub mod session_transcript_rows;
+    pub mod session_transcript_subagent;
+    pub mod session_unattended_unknown;
+    pub mod session_usage;
+    pub mod session_viewer_automation;
+    pub mod session_viewer_close;
+    pub mod session_worker;
+    pub mod session_worker_child;
+    pub mod session_worker_construct;
+    pub mod session_worker_delegation;
+    pub mod session_worker_reservation;
+    pub mod session_worker_spawn;
+    pub mod session_worktrees;
     pub mod slash_access;
     pub mod platforms {
+        pub mod _http_client_limits;
+        pub mod _shared;
+        pub mod access_policy_mixin;
         pub mod api_server;
+        pub mod api_server_authority_runs;
+        pub mod api_server_bot_chat;
+        pub mod api_server_config_guard;
+        pub mod api_server_cron_jobs;
+        pub mod api_server_drain;
+        pub mod api_server_fire_startup;
+        pub mod api_server_media_parts;
+        pub mod api_server_memory_sessions;
+        pub mod api_server_openai_routes;
+        pub mod api_server_profile_prefix;
+        pub mod api_server_request_options;
+        pub mod api_server_response_admissions;
+        pub mod api_server_response_identity;
+        pub mod api_server_response_store;
+        pub mod api_server_room_dispatch;
+        pub mod api_server_room_grants;
+        pub mod api_server_room_link;
+        pub mod api_server_run_busy;
         mod api_server_run_idempotency;
         pub mod api_server_runs;
+        pub mod api_server_store;
+        pub mod api_server_turn_boundary;
+        pub mod base;
+        pub mod base_auto_tts;
+        pub mod base_chunking;
+        pub mod base_delivery_ledger;
+        pub mod base_exec_approval;
+        pub mod base_image_sniff;
+        pub mod base_kanban_media;
+        pub mod base_log_safety;
+        pub mod base_media_flags;
+        pub mod base_post_delivery;
+        pub mod base_session_command;
+        pub mod base_streaming_tts;
+        pub mod docker_media_paths;
+        pub mod event;
+        pub mod helpers;
+        pub mod media_cache;
+        pub mod msgraph_webhook;
+        pub mod plugin;
+        pub mod plugin_send;
         pub mod send_targets;
+        pub mod session_model;
+        pub mod shared_ingress;
+        pub mod tcp_site;
+        pub mod webhook;
+        pub mod webhook_batch;
+        pub mod webhook_coalesce;
+        pub mod webhook_delivery;
+        pub mod webhook_filters;
+        pub mod webhook_ingress;
+        pub mod webhook_mcp_events;
+        pub mod webhook_replay;
     }
 }
 #[path = "claude-subscription-directsdk/directsdk.rs"]
@@ -621,12 +1348,139 @@ pub mod cron {
 }
 
 pub mod approval {
+    pub mod detection {
+        pub mod ansi_c;
+        pub mod applescript;
+        pub mod config_set;
+        pub mod deny_projection;
+        pub mod env_split;
+        pub mod fetch_exec;
+        pub mod git_options;
+        pub mod grep_spans;
+        pub mod hermes_store;
+        pub mod home_fold;
+        pub mod output_options;
+        pub mod parser_budget;
+        pub mod patterns;
+        pub mod pipe_launchers;
+        pub mod quoted_args;
+        pub mod quoted_newlines;
+        pub mod remote_power;
+        pub mod remote_vcs;
+        pub mod self_repo_guard;
+        pub mod shell_heredoc;
+        pub mod shell_tokens;
+        pub mod sudo_stdin;
+        pub mod variation_selectors;
+        pub mod windows_hardline;
+        pub mod wmic;
+        pub mod wrappers;
+    }
+    pub mod allowlist_file;
+    pub mod boundary;
+    pub mod clarify_batch;
+    pub mod clarify_gateway;
+    pub mod context;
+    pub mod expired_rules;
+    pub mod floors;
     pub mod gate;
     pub(crate) mod gateway_wait;
+    pub mod human_input_hooks;
+    pub mod human_wait;
+    pub mod notify_lease;
+    pub mod preapproved;
+    pub mod prompt;
+    pub mod provenance;
+    pub mod schedule_card;
+    pub mod slash_confirm;
+    pub mod smart;
+    pub mod threat_patterns;
     pub mod tool_policy;
+    pub mod write_approval;
+    pub mod yolo;
 }
 
+pub mod providers {
+    pub mod __init__;
+    pub mod base;
+    pub mod model;
+    pub mod plugin_reload;
+    pub use __init__::*;
+}
+#[path = "hermes_state_loop_guard.rs"]
+pub mod amateras_state_loop_guard;
+pub mod storage_errors;
+pub mod storage_limits;
+pub mod storage_space;
 pub mod plugins {
+    pub mod context_engine {
+        pub mod __init__;
+    }
+    pub mod cron_providers {
+        pub mod __init__;
+    }
+    pub mod delegation {
+        pub mod default {
+            pub mod __init__;
+        }
+    }
+    #[path = "disk-cleanup"]
+    pub mod disk_cleanup {
+        pub mod __init__;
+        #[allow(clippy::module_inception)]
+        // Preserve disk-cleanup/disk_cleanup.py as one source unit.
+        pub mod disk_cleanup;
+    }
+    pub mod kanban {
+        pub mod dashboard {
+            pub mod plugin_api;
+        }
+    }
+    pub mod memory {
+        pub mod __init__;
+        pub mod config_schema;
+        pub mod query_rewrite;
+    }
+    pub mod secret_store {
+        pub mod __init__;
+    }
+    pub mod __init__;
+    pub mod plugin_loader;
+    pub mod plugin_storage;
+    pub mod plugin_utils;
+    pub mod web {
+        pub mod _common;
+        pub mod exa {
+            pub mod __init__;
+            pub mod provider;
+        }
+    }
+    #[path = "model-providers"]
+    pub mod model_providers {
+        pub mod anthropic {
+            pub mod __init__;
+        }
+        #[path = "azure-foundry"]
+        pub mod azure_foundry {
+            pub mod __init__;
+        }
+        pub mod bedrock {
+            pub mod __init__;
+        }
+        pub mod custom {
+            pub mod __init__;
+        }
+        #[path = "openai-codex"]
+        pub mod openai_codex {
+            pub mod __init__;
+        }
+        pub mod openrouter {
+            pub mod __init__;
+        }
+        pub mod vertex {
+            pub mod __init__;
+        }
+    }
     pub mod platforms {
         pub mod a2a {
             pub mod __init__;
@@ -674,6 +1528,7 @@ pub mod plugins {
 }
 pub mod hermes_cli {
     pub mod partial_compress;
+    pub mod reasoning_persistent;
     pub mod subcommands {
         pub mod slack;
     }
@@ -681,4 +1536,59 @@ pub mod hermes_cli {
     pub mod commands_platforms;
     pub mod route_identity;
     pub mod slack_cli;
+}
+
+pub mod terminal_backends {
+    pub mod backends;
+    pub mod config;
+    pub mod conformance;
+    pub mod credential_files;
+    pub mod daytona;
+    pub mod device;
+    pub mod docker;
+    pub mod docker_egress;
+    pub mod docker_mount_guard;
+    pub mod docker_ownership;
+    pub mod env_passthrough;
+    pub mod environment;
+    pub mod environment_foreground;
+    pub mod environment_output;
+    pub mod environment_processes;
+    pub mod environment_session_env;
+    pub mod environment_wait;
+    pub mod fd_wait;
+    pub mod file_sync;
+    pub mod hosted_scope;
+    pub mod lifecycle;
+    pub mod local;
+    pub mod local_env_policy;
+    pub mod local_pythonpath;
+    pub mod local_secret_handoff;
+    pub mod macos_open;
+    pub mod managed_modal;
+    pub mod modal;
+    pub mod path_utils;
+    pub mod plugin;
+    pub mod plugin_secret_env;
+    pub mod process_registry;
+    pub mod process_registry_checkpoint;
+    pub mod process_registry_env_log;
+    pub mod process_registry_env_scope;
+    pub mod process_registry_output_log;
+    pub mod process_registry_ownership;
+    pub mod process_registry_results;
+    pub mod process_registry_termination;
+    pub mod process_registry_wait;
+    pub mod process_registry_wsl;
+    pub mod pty_query_responder;
+    pub mod remote_common;
+    pub mod ssh;
+    pub mod streams;
+    pub mod sudo;
+    pub mod sudo_askpass;
+    pub mod sudo_password_note;
+    pub mod teardown_scope;
+    pub mod terminal_scope;
+    pub mod vercel_sandbox;
+    pub mod workspace_paths;
 }

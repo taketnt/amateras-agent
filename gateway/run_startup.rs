@@ -1,0 +1,53 @@
+//! Buffer messages while the gateway restores persisted sessions.
+use super::run_common::ShutdownState;
+use serde_json::Value;
+use std::collections::{HashSet, VecDeque};
+#[derive(Default)]
+pub struct Startup {
+    pub parked_platforms: HashSet<String>,
+    restore_queue: VecDeque<Value>,
+}
+#[derive(Default)]
+pub struct Replay {
+    pub delivered: usize,
+    pub unavailable: usize,
+    pub failed: usize,
+}
+impl Startup {
+    pub fn serving_state(&self) -> &'static str {
+        if self.parked_platforms.is_empty() {
+            "running"
+        } else {
+            "degraded"
+        }
+    }
+    pub fn queue_startup_restore_event(&mut self, event: Value) {
+        self.restore_queue.push_back(event)
+    }
+    pub fn drain_startup_restore_queue<E>(
+        &mut self,
+        mut state: impl FnMut() -> ShutdownState,
+        mut handle: impl FnMut(Value) -> Result<bool, E>,
+    ) -> Replay {
+        let mut result = Replay::default();
+        while !state().startup_should_abort() {
+            let Some(mut event) = self.restore_queue.pop_front() else {
+                break;
+            };
+            if !event.is_object() {
+                result.failed += 1;
+                continue;
+            }
+            event["_amateras_startup_restore_replay"] = Value::Bool(true);
+            match handle(event) {
+                Ok(true) => result.delivered += 1,
+                Ok(false) => result.unavailable += 1,
+                Err(_) => result.failed += 1,
+            }
+        }
+        result
+    }
+    pub fn remaining(&self) -> usize {
+        self.restore_queue.len()
+    }
+}

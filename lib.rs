@@ -342,6 +342,17 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod agent_cache_pressure;
+pub mod cron_fire;
+pub mod cron_store_notices;
+pub mod disk_status;
+pub mod platform_activation;
+pub mod platform_adapter;
+pub mod platform_env;
+pub mod platform_registry;
+pub mod restart_loop_guard;
+pub mod restart_notice;
+pub mod run_shutdown_home_notice;
     pub mod approval_actor;
     pub mod bot_loop_guard;
     pub mod bot_peer_notices;
@@ -370,6 +381,14 @@ pub mod gateway {
     pub mod session_route_identity;
     pub mod slash_access;
     pub mod platforms {
+pub mod _http_client_limits;
+pub mod base_chunking;
+pub mod base_delivery_ledger;
+pub mod base_exec_approval;
+pub mod base_image_sniff;
+pub mod base_log_safety;
+pub mod base_media_flags;
+pub mod base_post_delivery;
         pub mod api_server;
         pub mod api_server_authority_runs;
         pub mod api_server_bot_chat;

@@ -84,6 +84,40 @@ pub mod persistence {
     }
 }
 pub mod agent {
+    pub mod agent_init;
+    pub mod agent_init_fallback;
+    pub mod agent_init_memory_provider;
+    pub mod agent_init_ollama;
+    pub mod agent_init_params;
+    pub mod agent_init_plugin_deps;
+    pub mod agent_init_session;
+    pub mod auxiliary_async_rebuild;
+    pub mod auxiliary_client_registry;
+    pub mod auxiliary_codex_response;
+    pub mod auxiliary_custom_credentials;
+    pub mod auxiliary_fallback_recovery;
+    pub mod auxiliary_health;
+    pub mod auxiliary_hooks;
+    pub mod auxiliary_key_rotation;
+    pub mod auxiliary_local_runtime;
+    pub mod auxiliary_managed_local;
+    pub mod auxiliary_openai_url;
+    pub mod auxiliary_plugin_oauth;
+    pub mod auxiliary_profile_gates;
+    pub mod auxiliary_reasoning_floor;
+    pub mod auxiliary_stream_recovery;
+    pub mod auxiliary_stream_watchdog;
+    pub mod auxiliary_structured_output;
+    pub mod auxiliary_task_config;
+    pub mod auxiliary_unavailable;
+    pub mod auxiliary_wire;
+    pub mod model_metadata_auth;
+    pub mod model_metadata_cache;
+    pub mod model_metadata_http;
+    pub mod model_metadata_llamacpp;
+    pub mod model_metadata_memo_bounds;
+    pub mod model_metadata_memo_keys;
+    pub mod model_metadata_token_memo;
     pub mod activity_tracking;
     pub mod agent_runtime_helpers;
     pub mod agent_runtime_helpers_dead_connections;

@@ -19,6 +19,7 @@ pub const BUILTINS: &[(&str, Parser)] = &[
     ("status", super::status::parse),
     ("pause", super::pause::parse),
     ("resume", super::pause::parse),
+    ("checkpoints", super::checkpoints::parse),
     ("cron", super::cron::parse),
     ("webhook", super::webhook::parse),
     ("peer", super::peer::parse),

@@ -1634,6 +1634,7 @@ pub mod plugins {
 pub mod hermes_cli {
     pub mod subcommands {
         pub mod _registry;
+        pub mod checkpoints;
         pub mod _shared;
         pub mod acp;
         pub mod approvals;
@@ -1791,6 +1792,10 @@ pub mod hermes_cli {
     pub mod cli_abandoned_turn;
     pub mod cli_auto_maintenance;
     pub mod cli_backtrack_browse;
+    pub mod checkpoints;
+    pub mod cron;
+    pub mod pairing;
+    pub mod version_info;
     pub mod cli_backup_command;
     pub mod cli_browser_gateway;
     pub mod cli_chat_error_copy;

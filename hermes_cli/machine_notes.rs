@@ -1,4 +1,5 @@
 //! Local SSH annotations. The host supplies the connection registry's shared lock.
+use super::machine_facts::{normalize_description, normalize_facts};
 use crate::utils::files::{atomic_json_write_with, WriteOptions};
 use serde_json::{json, Map, Value};
 use std::{
@@ -44,47 +45,6 @@ fn read_doc(path: &Path) -> io::Result<(Map<String, Value>, Option<Vec<u8>>)> {
     Ok((machines, None))
 }
 
-fn clean(v: &Value, max: usize) -> String {
-    v.as_str()
-        .unwrap_or_default()
-        .split(|c: char| c.is_whitespace() || c.is_ascii_control())
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(max)
-        .collect::<String>()
-        .trim()
-        .to_owned()
-}
-
-fn facts(raw: &Value) -> Map<String, Value> {
-    let mut out = Map::new();
-    for key in ["os", "arch", "hostname", "username", "home", "cpu"] {
-        let text = clean(&raw[key], 128);
-        if !text.is_empty() {
-            out.insert(key.into(), Value::String(text));
-        }
-    }
-    for key in ["cores", "memory_gb"] {
-        if let Some(n @ 1..=2147483647) = raw[key].as_u64() {
-            out.insert(key.into(), json!(n));
-        }
-    }
-    if let Some(gpus) = raw["gpus"].as_array() {
-        let names: Vec<_> = gpus
-            .iter()
-            .take(16)
-            .map(|v| clean(v, 128))
-            .filter(|s| !s.is_empty())
-            .collect();
-        if !names.is_empty() {
-            out.insert("gpus".into(), json!(names));
-        }
-    }
-    out
-}
-
 pub fn with_notes(rows: &[Value], root: &Path) -> Vec<Value> {
     let (notes, _) = read_doc(&root.join(NOTES_NAME)).unwrap_or_default();
     let mut result = rows.to_vec();
@@ -95,12 +55,12 @@ pub fn with_notes(rows: &[Value], root: &Path) -> Vec<Value> {
         let Some(note) = row["id"].as_str().and_then(|id| notes.get(id)) else {
             continue;
         };
-        let description = clean(&note["description"], 200);
+        let description = normalize_description(&note["description"]);
         if !description.is_empty() {
             row["description"] = Value::String(description);
         }
         if note["target"].as_str() == Some(ssh_target(row).as_str()) {
-            let known = facts(&note["facts"]);
+            let known = normalize_facts(&note["facts"]);
             if !known.is_empty() {
                 row["facts"] = Value::Object(known);
             }
@@ -138,8 +98,8 @@ pub fn update_note<G: Lease>(
     let mut note = if replace { Map::new() } else { before.clone() };
     for (key, value) in fields {
         let value = match key.as_str() {
-            "description" => Value::String(clean(value, 200)),
-            "facts" => Value::Object(facts(value)),
+            "description" => Value::String(normalize_description(value)),
+            "facts" => Value::Object(normalize_facts(value)),
             "target" => Value::String(value.as_str().unwrap_or_default().to_owned()),
             _ => {
                 return Err(io::Error::new(

@@ -371,6 +371,30 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod streaming_tts_consumer;
+pub mod relay {
+pub mod __init__;
+pub mod adapter;
+pub mod adapter_auth;
+pub mod adapter_inbound_media;
+pub mod adapter_routing;
+pub mod auth;
+pub mod descriptor;
+pub mod egress;
+pub mod http_diagnostics;
+pub mod inbound_admission;
+pub mod link;
+pub mod media;
+pub mod obligation_replay;
+pub mod prompt_resolvers;
+pub mod redial_backoff;
+pub mod transport;
+pub mod ws_transport;
+ }
+pub mod pool_claim {
+pub mod apply;
+pub mod http;
+ }
     pub mod host_attach;
     pub mod host_rendezvous;
     pub mod hud_tab_turn;

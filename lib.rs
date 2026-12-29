@@ -1146,6 +1146,8 @@ pub mod providers {
 pub mod amateras_state_loop_guard;
 pub mod storage_errors;
 pub mod storage_limits;
+pub mod sqlite_support;
+pub mod storage_user_copy;
 pub mod storage_space;
 pub mod plugins {
     pub mod context_engine {
@@ -1322,6 +1324,21 @@ pub mod hermes_cli {
     pub mod gateway_migrate_backends_timeouts;
     pub mod gateway_replay_gap;
     pub mod gateway_start_refusal;
+    pub mod config_backups;
+    pub mod config_strict_read;
+    pub mod config_worker_save;
+    pub mod disk_full;
+    pub mod fs_utils;
+    pub mod gateway_runtime_multiplex;
+    pub mod gateway_runtime_progress;
+    pub mod gateway_status_notes;
+    pub mod input_sanitize;
+    pub mod main_query_file;
+    pub mod model_search;
+    pub mod runtime_paths;
+    pub mod sizefmt;
+    pub mod sqlite_util;
+    pub mod toolset_scope;
     pub mod plugins_settings {
         pub mod cli;
         pub mod fields;

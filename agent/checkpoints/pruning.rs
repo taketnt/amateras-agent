@@ -62,9 +62,7 @@ pub fn store_lock(base: &Path) -> io::Result<StoreLock> {
     match opts.open(&path) {
         Ok(_) => (),
         Err(e)
-            if e.kind() == io::ErrorKind::AlreadyExists && path.symlink_metadata()?.is_file() =>
-        {
-        }
+            if e.kind() == io::ErrorKind::AlreadyExists && path.symlink_metadata()?.is_file() => {}
         Err(e) => return Err(e),
     }
     let db = Connection::open_with_flags(

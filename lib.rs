@@ -594,7 +594,51 @@ pub mod approval {
     pub mod yolo;
 }
 
+pub mod providers {
+    pub mod __init__;
+    pub mod base;
+    pub mod model;
+    pub mod plugin_reload;
+    pub use __init__::*;
+}
 pub mod plugins {
+    pub mod __init__;
+    pub mod plugin_loader;
+    pub mod plugin_storage;
+    pub mod plugin_utils;
+    pub mod web {
+        pub mod _common;
+        pub mod exa {
+            pub mod __init__;
+            pub mod provider;
+        }
+    }
+    #[path = "model-providers"]
+    pub mod model_providers {
+        pub mod anthropic {
+            pub mod __init__;
+        }
+        #[path = "azure-foundry"]
+        pub mod azure_foundry {
+            pub mod __init__;
+        }
+        pub mod bedrock {
+            pub mod __init__;
+        }
+        pub mod custom {
+            pub mod __init__;
+        }
+        #[path = "openai-codex"]
+        pub mod openai_codex {
+            pub mod __init__;
+        }
+        pub mod openrouter {
+            pub mod __init__;
+        }
+        pub mod vertex {
+            pub mod __init__;
+        }
+    }
     pub mod platforms {
         pub mod a2a {
             pub mod __init__;

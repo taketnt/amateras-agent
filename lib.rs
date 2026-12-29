@@ -84,30 +84,30 @@ pub mod persistence {
     }
 }
 pub mod agent {
-pub mod bedrock_adapter;
-pub mod bedrock_service_tiers;
-pub mod codex_headers;
-pub mod codex_persistent_turn;
-pub mod codex_responses_adapter;
-pub mod codex_runtime;
-pub mod codex_runtime_history_seed;
-pub mod codex_service_tiers;
-pub mod transports {
-pub use __init__::*;
-pub mod __init__;
-pub mod anthropic;
-pub mod base;
-pub mod bedrock;
-pub mod chat_completions;
-pub mod codex;
-pub mod codex_app_server;
-pub mod codex_app_server_session;
-pub mod codex_event_projector;
-#[path = "hermes_tools_mcp_server.rs"]
-pub mod amateras_tools_mcp_server;
-pub mod types;
-pub mod video_read;
-}
+    pub mod bedrock_adapter;
+    pub mod bedrock_service_tiers;
+    pub mod codex_headers;
+    pub mod codex_persistent_turn;
+    pub mod codex_responses_adapter;
+    pub mod codex_runtime;
+    pub mod codex_runtime_history_seed;
+    pub mod codex_service_tiers;
+    pub mod transports {
+        pub use __init__::*;
+        pub mod __init__;
+        #[path = "hermes_tools_mcp_server.rs"]
+        pub mod amateras_tools_mcp_server;
+        pub mod anthropic;
+        pub mod base;
+        pub mod bedrock;
+        pub mod chat_completions;
+        pub mod codex;
+        pub mod codex_app_server;
+        pub mod codex_app_server_session;
+        pub mod codex_event_projector;
+        pub mod types;
+        pub mod video_read;
+    }
     pub mod delegation_backends;
     pub mod delegation_context;
     pub mod delegation_provider;
@@ -340,7 +340,6 @@ pub mod utils {
     pub mod urls;
 }
 pub mod tools {
-
 
     pub mod calls;
     pub mod mcp_tool_agent;

@@ -215,7 +215,7 @@ pub mod persistence {
 }
 pub mod agent {
     pub mod context_references;
-pub mod persisted_turn_receipt;
+    pub mod persisted_turn_receipt;
     pub mod reply_quote;
     pub mod session_worktrees;
     pub mod checkpoints {
@@ -371,27 +371,6 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
-pub mod restart_when_idle;
-pub mod run_idle_exit;
-pub mod run_idle_gates;
-pub mod run_shutdown_session_end;
-pub mod run_turn;
-pub mod run_turn_bubble_cleanup;
-pub mod run_turn_context_overflow;
-pub mod run_turn_deferred_followup;
-pub mod run_turn_final_reconcile;
-pub mod run_turn_followup_ack;
-pub mod run_turn_persistence;
-pub mod run_turn_runner;
-pub mod run_turn_runner_approval_settle;
-pub mod run_turn_runner_approval_text;
-pub mod run_turn_runner_approval_transport;
-pub mod run_turn_runner_clarify_delivery;
-pub mod run_turn_setup_guard;
-pub mod run_watchers_idle;
-pub mod runtime_contract;
-pub mod runtime_footer;
-pub mod shutdown_flush;
     pub mod active_lease_io;
     pub mod code_skew;
     pub mod control_dispatch;
@@ -406,9 +385,30 @@ pub mod shutdown_flush;
     pub mod response_filters;
     pub mod restart;
     pub mod restart_ack;
+    pub mod restart_when_idle;
     pub mod rich_sent_store;
+    pub mod run_idle_exit;
+    pub mod run_idle_gates;
+    pub mod run_shutdown_session_end;
+    pub mod run_turn;
+    pub mod run_turn_bubble_cleanup;
+    pub mod run_turn_context_overflow;
+    pub mod run_turn_deferred_followup;
+    pub mod run_turn_final_reconcile;
+    pub mod run_turn_followup_ack;
+    pub mod run_turn_persistence;
+    pub mod run_turn_runner;
+    pub mod run_turn_runner_approval_settle;
+    pub mod run_turn_runner_approval_text;
+    pub mod run_turn_runner_approval_transport;
+    pub mod run_turn_runner_clarify_delivery;
+    pub mod run_turn_setup_guard;
+    pub mod run_watchers_idle;
+    pub mod runtime_contract;
     pub mod runtime_downgrade_exit;
+    pub mod runtime_footer;
     pub mod session_authority;
+    pub mod shutdown_flush;
     pub mod status_lock_dir;
     pub mod stream_consumer;
     pub mod stream_consumer_ceiling;

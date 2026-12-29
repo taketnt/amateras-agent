@@ -36,7 +36,11 @@ pub fn publish_progress(
     name: &str,
     public_preview: &str,
     meta: &Value,
-    DisplayOptions { current, show_summary, classic }: DisplayOptions,
+    DisplayOptions {
+        current,
+        show_summary,
+        classic,
+    }: DisplayOptions,
     descendant: impl Fn(&str) -> bool,
 ) -> Option<Value> {
     if event == "subagent.text" {

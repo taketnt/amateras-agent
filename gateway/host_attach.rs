@@ -87,9 +87,7 @@ pub fn host_gateway(
                 }
             }
         }
-        if profiles.is_empty()
-            && info["served_profiles"].as_array().is_none_or(Vec::is_empty)
-        {
+        if profiles.is_empty() && info["served_profiles"].as_array().is_none_or(Vec::is_empty) {
             profiles.push(info["profile"].as_str().unwrap_or("default").into());
         }
     }
@@ -145,7 +143,12 @@ pub fn decide(
     self_pid: u32,
     owner: Option<&HostGateway>,
     peers: &[HostGateway],
-    AttachOptions { standalone, replace, waited, rescanned }: AttachOptions,
+    AttachOptions {
+        standalone,
+        replace,
+        waited,
+        rescanned,
+    }: AttachOptions,
 ) -> HostAttachDecision {
     use HostAttachDecision::*;
     if !ours.is_absolute() {

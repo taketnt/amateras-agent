@@ -1,0 +1,54 @@
+use super::config_issues::ConfigIssue;
+use std::collections::BTreeSet;
+
+pub struct BundledPlatform {
+    pub name: String,
+    pub manifest_name: String,
+    pub required: Vec<String>,
+}
+
+/// Accept validation results from the runtime without reading or printing credentials.
+pub fn config_check_diagnostics(
+    mut toolset_issues: Vec<String>,
+    voice_issues: &[ConfigIssue],
+    disabled: &BTreeSet<String>,
+    platforms: &[BundledPlatform],
+    configured: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    for issue in voice_issues {
+        toolset_issues.push(format!("{}. {}.", issue.message, issue.hint));
+    }
+    for plugin in platforms {
+        let key = format!("platforms/{}", plugin.name);
+        if (disabled.contains(&key) || disabled.contains(&plugin.manifest_name))
+            && !plugin.required.is_empty()
+            && plugin.required.iter().all(|name| configured(name))
+        {
+            toolset_issues.push(format!(
+                "platform plugin '{key}' is disabled while its required credentials are configured. Run `amateras plugins enable {key}` if you want it active."
+            ));
+        }
+    }
+    toolset_issues
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hermes_cli::config_issues::issue;
+
+    #[test]
+    fn credentials_must_all_be_present() {
+        let mut voice = Vec::new();
+        issue(&mut voice, "warning", "invalid voice", "check settings");
+        let plugins = [BundledPlatform {
+            name: "slack".into(),
+            manifest_name: "slack".into(),
+            required: vec!["A".into(), "B".into()],
+        }];
+        let disabled = BTreeSet::from(["slack".into()]);
+        let check = |b| config_check_diagnostics(vec![], &voice, &disabled, &plugins, |k| k == "A" || b);
+        assert_eq!(check(false), ["invalid voice. check settings."]);
+        assert!(check(true)[1].contains("amateras plugins enable platforms/slack"));
+    }
+}

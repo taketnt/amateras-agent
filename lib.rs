@@ -1295,6 +1295,14 @@ pub mod hermes_cli {
     pub mod plugins_provenance;
     pub mod plugins_revision;
     pub mod plugins_session_env;
+    pub mod config_backend_selection;
+    pub mod config_check_diagnostics;
+    pub mod config_defaults_auxiliary;
+    pub mod config_issues;
+    pub mod config_key_notices;
+    pub mod config_language;
+    pub mod config_secret_display;
+    pub mod config_turn_limit;
     pub mod plugins_settings {
         pub mod cli;
         pub mod fields;

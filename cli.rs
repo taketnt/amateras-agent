@@ -30,6 +30,16 @@ use run_original as run;
 
 fn run_original(args: &[String]) -> Result<(), String> {
     match args {
+        [cmd, rest @ ..] if rest.last().is_some_and(|s|matches!(s.as_str(),"-h"|"--help"))
+            && amateras_agent::hermes_cli::subcommands::_registry::parser(cmd).is_some() =>
+        {
+            use amateras_agent::hermes_cli::subcommands::{_registry, _shared::Parsed};
+            let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+            match _registry::parse(&words)? {
+                Parsed::Help(text) => println!("{text}"),
+                Parsed::Args(_) => return Err("help flag was part of the command arguments".into()),
+            }
+        }
         [cmd, rest @ ..] if matches!(cmd.as_str(), "kanban" | "project" | "projects" | "approvals") => {
             let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
             let result = if cmd == "approvals" {
@@ -144,6 +154,14 @@ fn run_original(args: &[String]) -> Result<(), String> {
         }
         [cmd] if cmd == "--version" => {
             println!("amateras {} (original)", env!("CARGO_PKG_VERSION"))
+        }
+        [cmd, ..] if amateras_agent::hermes_cli::subcommands::_registry::parser(cmd).is_some() => {
+            use amateras_agent::hermes_cli::subcommands::{_registry, _shared::Parsed};
+            let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+            match _registry::parse(&words)? {
+                Parsed::Help(text) => println!("{text}"),
+                Parsed::Args(_) => return Err(format!("{cmd} requires a registered execution handler")),
+            }
         }
         _ => return Err("usage: amateras chat PROMPT".into()),
     }

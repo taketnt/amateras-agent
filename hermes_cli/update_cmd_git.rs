@@ -233,7 +233,7 @@ mod tests {
             "git@github.com:taketnt/amateras-agent.git"
         ));
         assert!(!is_amateras_origin(
-            "https://github.com/taketnt/amateras-agent-dev"
+            "https://github.com/taketnt/amateras-agent-fork"
         ));
         assert!(!is_amateras_origin(
             "https://other.invalid/taketnt/amateras-agent"

@@ -277,16 +277,16 @@ impl Spool {
 }
 
 // Resolve pending messages against the profile that owned the route at the time of shutdown.
-use crate::persistence::conversation::messages::{MessageRepository,NewMessage};
-pub trait RecoveryTarget{
+use crate::persistence::conversation::messages::{MessageRepository, NewMessage};
+pub trait RecoveryTarget {
     type Store: MessageRepository;
-    fn store(&self,session:&str)->Option<&Self::Store>;
-    fn source_key(&self,source:&Value)->Option<String>;
-    fn resolve(&self,key:&str,not_after:Option<f64>)->io::Result<Option<String>>;
-    fn rejected(&self,error:&<Self::Store as MessageRepository>::Error)->bool;
+    fn store(&self, session: &str) -> Option<&Self::Store>;
+    fn source_key(&self, source: &Value) -> Option<String>;
+    fn resolve(&self, key: &str, not_after: Option<f64>) -> io::Result<Option<String>>;
+    fn rejected(&self, error: &<Self::Store as MessageRepository>::Error) -> bool;
 }
-impl Spool{
-    pub fn recover_gateway_pending(&mut self,target:&impl RecoveryTarget)->io::Result<Report>{
+impl Spool {
+    pub fn recover_gateway_pending(&mut self, target: &impl RecoveryTarget) -> io::Result<Report> {
         self.recover_pending_spool(None,|_,key,row|{
             let (sid,fields)=if row.get("session_key").is_some(){
                 let ts=row["ts"].as_f64();

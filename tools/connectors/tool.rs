@@ -46,7 +46,11 @@ pub fn manage_connections<H: TransportHost>(
     manager: &MCPManager<H>,
     request: ConnectionView<'_>,
 ) -> Result<Value, &'static str> {
-    let ConnectionView { servers, hosted, visible_count }=request;
+    let ConnectionView {
+        servers,
+        hosted,
+        visible_count,
+    } = request;
     if !args.is_object() || connection_surface() == SIDE {
         return Err("connection management unavailable");
     }

@@ -42,7 +42,12 @@ pub fn read_connector<H: TransportHost>(
     request: ReadRequest<'_>,
     authorized_read: impl FnOnce(&str, &str, &Value) -> bool,
 ) -> Result<Value, &'static str> {
-    let ReadRequest { connector, tool, args, deadline }=request;
+    let ReadRequest {
+        connector,
+        tool,
+        args,
+        deadline,
+    } = request;
     if Instant::now() >= deadline {
         return Err("TIMEOUT");
     }

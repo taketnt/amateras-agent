@@ -258,7 +258,7 @@ impl<H: TransportHost> MCPManager<H> {
         tool: &str,
         args: &Value,
     ) -> Result<Value, String> {
-        self.call_tool_until(policy,ctx,tool,args,None)
+        self.call_tool_until(policy, ctx, tool, args, None)
     }
 
     pub fn call_tool_until(

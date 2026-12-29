@@ -72,7 +72,13 @@ pub fn find_or_start_operation(
     request: AccountRequest<'_>,
     now: f64,
 ) -> Result<AccountOperationStart, &'static str> {
-    let AccountRequest { id, names, action, alias, repair_id }=request;
+    let AccountRequest {
+        id,
+        names,
+        action,
+        alias,
+        repair_id,
+    } = request;
     if names.is_empty()
         || accounts.profile().trim().is_empty()
         || !matches!(action, "connect" | "reconnect" | "rename")

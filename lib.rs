@@ -31,6 +31,23 @@ pub mod hermes_cli {
     pub mod partial_compress;
 }
 pub mod agent {
+    pub mod agent_init_compression_notice;
+    pub mod compaction_display;
+    pub mod compaction_events;
+    pub mod compression_marker;
+    pub mod context_breakdown;
+    pub mod context_compressor_prune;
+    pub mod context_default_record;
+    pub mod conversation_compression_image_shrink;
+    pub mod manual_compression_feedback;
+    pub mod native_compaction;
+    pub mod output_budget_timeout;
+    pub mod relay_compaction;
+    pub mod replay_cleanup;
+    pub mod turn_context_compaction;
+    pub mod turn_preflight;
+    pub mod turn_preflight_gate;
+    pub mod turn_proactive_prune;
     pub mod compression_automation;
     pub mod compression_lock_attestation;
     pub mod context_compressor;
@@ -53,12 +70,32 @@ pub mod agent {
     pub mod session_activity;
     pub mod usage_anchor;
     pub mod compaction {
+        pub mod agent_init_compression_notice;
+        pub mod compaction_display;
+        pub mod compaction_events;
+        pub mod compression_automation;
+        pub mod context_breakdown;
+        pub mod context_compressor_handoff_drive;
+        pub mod conversation_compression_image_shrink;
+        pub mod conversation_compression_timeout;
+        pub mod manual_compression_feedback;
+        pub mod media;
+        pub mod native_compaction;
+        pub mod relay_compaction;
+        pub mod replay_cleanup;
+        pub mod stubs;
+        pub mod turn_context_compaction;
+        pub mod turn_preflight;
+        pub mod ui {
+            pub mod display;
+        }
         pub mod attempt;
         pub mod conversation_compression_reply_anchor;
         pub mod prepared_compaction;
         pub mod summary_input;
         pub mod transcript_anchors;
         pub mod turn {
+            pub mod preflight_flow;
             pub mod runtime_bridge;
         }
         pub mod _engine_bindings;

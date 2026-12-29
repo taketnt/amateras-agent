@@ -84,17 +84,19 @@ pub(crate) fn run_durable(
                 || c["function"]["name"]
                     .as_str()
                     .is_none_or(|s| s.trim().is_empty())
-                || !c["function"]["arguments"].as_str().is_some_and(|raw| {
-                    serde_json::from_str::<Value>(raw).is_ok_and(|args| args.is_object())
-                })
             {
                 return Err("invalid tool call batch".into());
             }
         }
+        let invalid = super::turn_response_check::invalid_batch_arguments(calls);
         agent.history.push(msg.clone());
         save(agent, "calling")?;
         for c in calls {
-            let result = handle_function_call(agent, &c["function"]);
+            let result = if invalid {
+                json!({"error":"invalid tool call arguments in batch","executed":false})
+            } else {
+                handle_function_call(agent, &c["function"])
+            };
             agent
                 .history
                 .push(json!({"role":"tool","tool_call_id":coalesce_tool_call_id(c),"content":result.to_string()}));

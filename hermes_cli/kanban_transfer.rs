@@ -378,7 +378,7 @@ mod tests{
         let db=Connection::open_in_memory()?;
         db.execute_batch(super::super::kanban_db::SCHEMA_SQL)?;
         db.execute_batch("INSERT INTO tasks(id,title,status,created_at,session_id) VALUES('t','task','running',1,'private');
-            INSERT INTO kanban_notify_subs(task_id,platform,chat_id) VALUES('t','slack','private');")?;
+            INSERT INTO kanban_notify_subs(task_id,platform,chat_id,created_at) VALUES('t','slack','private',1);")?;
         scrub(&db)?;
         assert!(db.query_row("SELECT status='ready' AND session_id IS NULL AND NOT EXISTS(SELECT 1 FROM kanban_notify_subs) FROM tasks",[],|r|r.get::<_,bool>(0))?);
         Ok(())

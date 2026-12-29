@@ -42,7 +42,8 @@ fn recovery(running:bool)->Vec<DiagnosticAction>{
     if running{a.push(action("reclaim","Reclaim task",json!({}),false));}
     a.push(action("reassign","Reassign to different profile",json!({"reclaim_first":running}),false));a
 }
-fn diag(kind:&'static str,severity:&'static str,title:impl Into<String>,detail:impl Into<String>,actions:Vec<DiagnosticAction>,first_seen_at:i64,last_seen_at:i64,count:i64,data:Value)->Diagnostic{
+fn diag(kind:&'static str,severity:&'static str,title:impl Into<String>,detail:impl Into<String>,actions:Vec<DiagnosticAction>,span:(i64,i64,i64),data:Value)->Diagnostic{
+    let (first_seen_at,last_seen_at,count)=span;
     Diagnostic{kind,severity,title:title.into(),detail:detail.into(),actions,first_seen_at,last_seen_at,count,run_id:None,data}
 }
 fn s(v:&Value)->&str{v.as_str().unwrap_or_default()}
@@ -75,7 +76,7 @@ fn explicit(v:&Value)->bool{
 pub fn triage_aux_status(cfg:&Value)->Option<Value>{
     if cfg["triage_aux_status"].is_object(){return Some(cfg["triage_aux_status"].clone());}
     let aux=&cfg["auxiliary"];let k=&cfg["kanban"];let m=&cfg["model"];
-    if !aux.is_object()&&!k.as_object().is_some_and(|x|!x.is_empty())&&cfg.get("model").is_none(){return None;}
+    if !aux.is_object()&&k.as_object().is_none_or(|x|x.is_empty())&&cfg.get("model").is_none(){return None;}
     let visible=if m.is_object(){!s(&m["provider"]).trim().is_empty()&&["default","model","name"].iter().find_map(|&x|truth(&m[x]).then(||!s(&m[x]).trim().is_empty())).unwrap_or(false)}
         else{!s(m).trim().is_empty()};
     Some(json!({"auto_decompose":k.get("auto_decompose").is_none_or(truth),"decomposer_explicit":explicit(&aux["kanban_decomposer"]),
@@ -108,7 +109,7 @@ fn triage(id:&str,now:i64,cfg:&Value)->Option<Diagnostic>{
     let mut actions=vec![cli(&format!("Configure {primary}"),&format!("amateras config set {primary}.provider auto"),true)];
     if !truth(&x[other]){actions.push(cli(&format!("Or configure fallback {fallback}"),&format!("amateras config set {fallback}.provider auto"),false));}
     if !auto{let cmd=format!("amateras kanban specify {id}");actions.push(cli(&format!("Specify manually: {cmd}"),&cmd,false));}
-    Some(diag("triage_aux_unavailable","warning",format!("Triage {desc} has no usable model"),format!("This task is still in triage and no working auxiliary model is visible to the dispatcher. {detail_path} The default slot uses `provider: auto` which falls back to the main model, but no main model is configured either. Configure the slot directly or set a main model so the auto fallback can take over."),actions,now,now,1,
+    Some(diag("triage_aux_unavailable","warning",format!("Triage {desc} has no usable model"),format!("This task is still in triage and no working auxiliary model is visible to the dispatcher. {detail_path} The default slot uses `provider: auto` which falls back to the main model, but no main model is configured either. Configure the slot directly or set a main model so the auto fallback can take over."),actions,(now,now,1),
         json!({"task_id":id,"auto_decompose":auto,"primary_slot":primary,"main_model_visible":false})))
 }
 fn phantom(events:&[Value],running:bool,cards:bool)->Option<Diagnostic>{
@@ -124,7 +125,7 @@ fn phantom(events:&[Value],running:bool,cards:bool)->Option<Diagnostic>{
     for e in &hits{for id in array(&payload(e)[key]){if !ids.contains(id){ids.push(id.clone());}}}
     let mut actions=recovery(running);
     if cards{actions.insert(0,action("comment","Add a comment explaining what to do",json!({}),false));}
-    Some(diag(kind,severity,title,detail,actions,first,last,hits.len() as i64,json!({(out):ids})))
+    Some(diag(kind,severity,title,detail,actions,(first,last,hits.len() as i64),json!({(out):ids})))
 }
 
 fn snippet(v:&Value)->(String,String){
@@ -165,7 +166,7 @@ fn failures(task:&Value,events:&[Value],runs:&[Value],now:i64,cfg:&Value,out:&mu
             (format!("Agent {label} x{count} (no error recorded)"),format!("This task has failed {count} times in a row (most recent: {label}) but no error text was captured. Check the suggested command or the worker log."))
         };
         let severity=if count>=threshold.saturating_mul(2){"critical"}else{"error"};
-        out.push(diag("repeated_failures",severity,title,detail,actions,now,now,count,
+        out.push(diag("repeated_failures",severity,title,detail,actions,(now,now,count),
             json!({"consecutive_failures":count,"most_recent_outcome":outcome,"last_error":err,"failure_threshold":threshold,"failure_limit":limit})));
     }
     if num(&task["consecutive_failures"]).unwrap_or(0)>=threshold{return;}
@@ -186,7 +187,7 @@ fn failures(task:&Value,events:&[Value],runs:&[Value],now:i64,cfg:&Value,out:&mu
         (format!("Agent crashed {count}x: {head}"),format!("The last {count} runs ended with outcome=crashed. Full last error:\n\n{body}"))
     };
     let severity=if count>=threshold.saturating_mul(2){"critical"}else{"error"};
-    out.push(diag("repeated_crashes",severity,title,detail,actions,now,now,count,json!({"consecutive_crashes":count,"last_error":err})));
+    out.push(diag("repeated_crashes",severity,title,detail,actions,(now,now,count),json!({"consecutive_crashes":count,"last_error":err})));
 }
 fn graph_rule(task:&Value,events:&[Value],now:i64,g:&Value)->Option<Diagnostic>{
     let id=s(&task["id"]);
@@ -204,15 +205,15 @@ fn graph_rule(task:&Value,events:&[Value],now:i64,g:&Value)->Option<Diagnostic>{
         }
         let t=or(ts(block),now);
         return Some(diag("review_dependency_deadlock","error",format!("Review handoff blocks {} dependent task(s)",ids.len()),"This implementation is sticky-blocked for review while its downstream task(s) require the implementation to be done or archived before they can run. Complete the finished phase, unlink the incorrect dependency, or migrate this workflow to the first-class review lifecycle.",
-            a,t,t,ids.len() as i64,json!({"blocked_parent_id":id,"waiting_child_ids":ids,"block_reason":reason})));
+            a,(t,t,ids.len() as i64),json!({"blocked_parent_id":id,"waiting_child_ids":ids,"block_reason":reason})));
     }
     if task["status"]!="running"{return None;}
     let parents:Vec<_>=array(&g["parents"]).iter().filter(|x|truth(&x["id"])&&!matches!(s(&x["status"]),"done"|"archived"))
         .map(|x|json!({"id":x["id"],"status":x["status"]})).collect();
     let parent=s(&parents.first()?["id"]);
     let actions=vec![cli("Unlink the parent that should not gate this run",&format!("amateras kanban unlink {parent} {id}"),false)];
-    Some(diag("running_with_open_parents","warning",format!("Running while {} parent(s) are not done",parents.len()),"This card is running concurrently with a parent it declares a dependency on, so the parent's work is not serialised ahead of it and completion will be refused until every parent is done or archived. Finish the parent, or unlink the edge if it was never meant to gate this run.",actions,
-        or(num(&task["started_at"]).unwrap_or(0),now),now,parents.len() as i64,json!({"open_parents":parents})))
+    Some(diag("running_with_open_parents","warning",format!("Running while {} parent(s) are not done",parents.len()),"This card is running concurrently with a parent it declares a dependency on, so the parent's work is not serialised ahead of it and completion will be refused until every parent is done or archived. Finish the parent, or unlink the edge if it was never meant to gate this run.",actions,(
+        or(num(&task["started_at"]).unwrap_or(0),now),now,parents.len() as i64),json!({"open_parents":parents})))
 }
 fn stale(task:&Value,events:&[Value],now:i64,cfg:&Value,host:&dyn RecoveryHost)->Option<Diagnostic>{
     let grace=float(&cfg["stale_running_grace_seconds"],3600.);
@@ -238,7 +239,7 @@ fn stale(task:&Value,events:&[Value],now:i64,cfg:&Value,host:&dyn RecoveryHost)-
     let id=s(&task["id"]);let age_str=age(secs);
     let a=vec![action("reclaim","Reclaim the dead claim",json!({}),true),cli("Reclaim from the CLI",&format!("amateras kanban reclaim {id}"),false)];
     Some(diag("stale_running",level(secs,grace),format!("Running {age_str} past its expired claim with no live worker"),format!("Nothing is executing this card and nothing has reclaimed it: the claim expired {age_str} ago, no heartbeat arrived inside the last hour, and no pid recorded for the run ({pid_list}) is alive. The dispatcher declines a reclaim when the run's owner receipt never resolved, so the card can hold its profile's worker slot indefinitely while every card queued behind it stays deferred. Check the card's log, then reclaim it."),
-        a,expires,expires,1,json!({"claim_expires":expires,"expired_seconds":secs,"recorded_pids":pids,"last_heartbeat_at":hb,"grace_seconds":grace as i64})))
+        a,(expires,expires,1),json!({"claim_expires":expires,"expired_seconds":secs,"recorded_pids":pids,"last_heartbeat_at":hb,"grace_seconds":grace as i64})))
 }
 fn timed(task:&Value,events:&[Value],now:i64,cfg:&Value,out:&mut Vec<Diagnostic>){
     let id=s(&task["id"]);
@@ -248,7 +249,7 @@ fn timed(task:&Value,events:&[Value],now:i64,cfg:&Value,out:&mut Vec<Diagnostic>
         if t!=0&&h>=float(&cfg["blocked_stale_hours"],24.)&&latest(events,&["commented","unblocked"])<=t{
             let hours=h as i64;
             out.push(diag("stuck_in_blocked","warning",format!("Task has been blocked for {hours}h"),format!("This task transitioned to blocked {hours}h ago and has had no comments or unblock attempts since. Blocked tasks are waiting for human input — check the block reason and either unblock with feedback or answer with a comment."),
-                vec![action("comment","Add a comment / unblock the task",json!({}),true)],t,t,1,
+                vec![action("comment","Add a comment / unblock the task",json!({}),true)],(t,t,1),
                 json!({"blocked_at":t,"age_hours":format!("{h:.1}").parse::<f64>().unwrap_or(h)})));
         }
     }
@@ -257,7 +258,14 @@ fn timed(task:&Value,events:&[Value],now:i64,cfg:&Value,out:&mut Vec<Diagnostic>
     for ev in events{
         let t=ts(ev);if (t as f64)<now as f64-window{continue;}
         match s(&ev["kind"]){
-            "blocked"=>{if first==0{first=t;}if unblocked{cycles+=1;last=t;unblocked=false;}},
+            "blocked" => {
+                if first == 0 { first = t; }
+                if unblocked {
+                    cycles += 1;
+                    last = t;
+                    unblocked = false;
+                }
+            }
             "unblocked"=>unblocked=true,_=>{}
         }
     }
@@ -265,7 +273,7 @@ fn timed(task:&Value,events:&[Value],now:i64,cfg:&Value,out:&mut Vec<Diagnostic>
         let mut actions=Vec::new();
         if !id.is_empty(){let cmd=format!("amateras kanban events {id}");actions.push(cli(&format!("Check block reasons: {cmd}"),&cmd,true));}
         out.push(diag("block_unblock_cycling","warning",format!("Task block→unblock cycled {cycles}x in {}h",(window/3600.) as i64),
-            format!("This task has been blocked {cycles} times after being unblocked, suggesting the unblock is not addressing the root cause and the worker keeps hitting the same wall. Review the block reasons in the event history; a different intervention (reassign, change scope, archive) may be needed."),actions,or(first,now),or(last,now),cycles,json!({"cycles":cycles,"window_seconds":window as i64})));
+            format!("This task has been blocked {cycles} times after being unblocked, suggesting the unblock is not addressing the root cause and the worker keeps hitting the same wall. Review the block reasons in the event history; a different intervention (reassign, change scope, archive) may be needed."),actions,(or(first,now),or(last,now),cycles),json!({"cycles":cycles,"window_seconds":window as i64})));
     }
     let assignee=s(&task["assignee"]);
     if task["status"]!="ready"||truth(&task["claim_lock"])||assignee.trim().is_empty(){return;}
@@ -276,7 +284,7 @@ fn timed(task:&Value,events:&[Value],now:i64,cfg:&Value,out:&mut Vec<Diagnostic>
     let actions=vec![action("reassign","Reassign to a different worker",json!({"current_assignee":assignee}),false),
         cli("Check dispatcher status","amateras kanban diagnostics",false)];
     out.push(diag("stranded_in_ready",level(secs,threshold),format!("Ready for {age_str} with no worker"),format!("This task has been ready for {age_str} but nothing has claimed it. Common causes: assignee '{assignee}' is misspelled, the profile was deleted, or the external worker pool for this lane is down. Confirm the assignee is correct and that a worker is actually polling for it."),
-        actions,t,t,1,json!({"ready_since":t,"age_seconds":secs,"assignee":assignee,"threshold_seconds":threshold as i64})));
+        actions,(t,t,1),json!({"ready_since":t,"age_seconds":secs,"assignee":assignee,"threshold_seconds":threshold as i64})));
 }
 pub fn compute_task_diagnostics(task:&Value,events:&[Value],runs:&[Value],now:Option<i64>,config:Option<&Value>,graph:Option<&Value>)->Vec<Diagnostic>{
     compute_with_host(task,events,runs,now,config,graph,None)

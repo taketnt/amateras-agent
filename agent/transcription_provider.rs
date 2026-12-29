@@ -17,11 +17,25 @@ pub fn transcription_result(provider: &str, result: Result<String, String>) -> V
 
 pub trait TranscriptionProvider: CatalogProviderBase {
     /// The caller has already validated the audio file and selected this backend.
-    fn transcribe(&self, file_path: &Path, model: Option<&str>, language: Option<&str>, extra: &Value) -> Value;
-    fn streaming_capable(&self) -> bool { false }
-    fn open_stream_session(&self, _language: Option<&str>, _prompt: Option<&str>)
-        -> Result<Box<dyn TranscriptionStreamSession>, String> {
-        Err(format!("{} does not support live streaming transcription", self.name()))
+    fn transcribe(
+        &self,
+        file_path: &Path,
+        model: Option<&str>,
+        language: Option<&str>,
+        extra: &Value,
+    ) -> Value;
+    fn streaming_capable(&self) -> bool {
+        false
+    }
+    fn open_stream_session(
+        &self,
+        _language: Option<&str>,
+        _prompt: Option<&str>,
+    ) -> Result<Box<dyn TranscriptionStreamSession>, String> {
+        Err(format!(
+            "{} does not support live streaming transcription",
+            self.name()
+        ))
     }
 }
 
@@ -29,5 +43,7 @@ pub trait TranscriptionStreamSession: Send {
     /// One feeder, 16 kHz mono little-endian signed 16-bit PCM.
     fn push_audio(&mut self, chunk: &[u8]);
     fn finalize(self: Box<Self>) -> Value;
-    fn partial_transcript(&self) -> &str { "" }
+    fn partial_transcript(&self) -> &str {
+        ""
+    }
 }

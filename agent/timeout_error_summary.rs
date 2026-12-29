@@ -1,5 +1,8 @@
-#[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum TimeoutPhase { Connect, Read }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimeoutPhase {
+    Connect,
+    Read,
+}
 
 /// Explicit cause type names, outermost first. Unrelated exception context is excluded.
 pub fn timeout_phase(causes: &[&str]) -> Option<TimeoutPhase> {
@@ -8,8 +11,9 @@ pub fn timeout_phase(causes: &[&str]) -> Option<TimeoutPhase> {
         match name {
             "ConnectTimeout" | "ConnectTimeoutError" => return Some(TimeoutPhase::Connect),
             "PoolTimeout" | "WriteTimeout" => return None,
-            "ReadTimeout" | "TimeoutException" | "ReadTimeoutError" | "APITimeoutError" =>
-                phase = Some(TimeoutPhase::Read),
+            "ReadTimeout" | "TimeoutException" | "ReadTimeoutError" | "APITimeoutError" => {
+                phase = Some(TimeoutPhase::Read)
+            }
             _ => break,
         }
     }
@@ -29,10 +33,18 @@ mod tests {
     use super::*;
     #[test]
     fn transport_causes_override_only_their_wrapper() {
-        assert_eq!(timeout_phase(&["APITimeoutError","ConnectTimeout"]),Some(TimeoutPhase::Connect));
-        assert_eq!(timeout_phase(&["ReadTimeout","PoolTimeout"]),None);
-        assert_eq!(timeout_phase(&["HTTPError","ReadTimeout"]),None);
-        assert_eq!(timeout_phase(&["APITimeoutError","Unknown","ConnectTimeout"]),Some(TimeoutPhase::Read));
-        assert!(summarize_timeout_error(&["ReadTimeoutError"],Some("  ")).unwrap().contains("providers.<provider>."));
+        assert_eq!(
+            timeout_phase(&["APITimeoutError", "ConnectTimeout"]),
+            Some(TimeoutPhase::Connect)
+        );
+        assert_eq!(timeout_phase(&["ReadTimeout", "PoolTimeout"]), None);
+        assert_eq!(timeout_phase(&["HTTPError", "ReadTimeout"]), None);
+        assert_eq!(
+            timeout_phase(&["APITimeoutError", "Unknown", "ConnectTimeout"]),
+            Some(TimeoutPhase::Read)
+        );
+        assert!(summarize_timeout_error(&["ReadTimeoutError"], Some("  "))
+            .unwrap()
+            .contains("providers.<provider>."));
     }
 }

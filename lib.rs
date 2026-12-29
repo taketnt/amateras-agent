@@ -1269,11 +1269,20 @@ pub mod hermes_cli {
         pub mod rotation;
     }
     pub mod subcommands {
+        pub mod approvals;
         pub mod slack;
     }
     pub mod commands;
     pub mod commands_platforms;
     pub mod goal_command;
+pub mod approval_mode;
+pub mod approval_transport;
+pub mod approvals_suggest;
+pub mod approvals_test;
+pub mod mcp_config;
+pub mod mcp_picker;
+pub mod mcp_security;
+pub mod mcp_startup;
 pub mod projects_cmd;
 pub mod projects_db;
 pub mod kanban;

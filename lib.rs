@@ -395,34 +395,34 @@ pub mod cron {
 }
 
 pub mod approval {
-pub mod detection {
-pub mod ansi_c;
-pub mod applescript;
-pub mod config_set;
-pub mod deny_projection;
-pub mod env_split;
-pub mod fetch_exec;
-pub mod git_options;
-pub mod grep_spans;
-pub mod hermes_store;
-pub mod home_fold;
-pub mod output_options;
-pub mod parser_budget;
-pub mod patterns;
-pub mod pipe_launchers;
-pub mod quoted_args;
-pub mod quoted_newlines;
-pub mod remote_power;
-pub mod remote_vcs;
-pub mod self_repo_guard;
-pub mod shell_heredoc;
-pub mod shell_tokens;
-pub mod sudo_stdin;
-pub mod variation_selectors;
-pub mod windows_hardline;
-pub mod wmic;
-pub mod wrappers;
-}
+    pub mod detection {
+        pub mod ansi_c;
+        pub mod applescript;
+        pub mod config_set;
+        pub mod deny_projection;
+        pub mod env_split;
+        pub mod fetch_exec;
+        pub mod git_options;
+        pub mod grep_spans;
+        pub mod hermes_store;
+        pub mod home_fold;
+        pub mod output_options;
+        pub mod parser_budget;
+        pub mod patterns;
+        pub mod pipe_launchers;
+        pub mod quoted_args;
+        pub mod quoted_newlines;
+        pub mod remote_power;
+        pub mod remote_vcs;
+        pub mod self_repo_guard;
+        pub mod shell_heredoc;
+        pub mod shell_tokens;
+        pub mod sudo_stdin;
+        pub mod variation_selectors;
+        pub mod windows_hardline;
+        pub mod wmic;
+        pub mod wrappers;
+    }
     pub mod allowlist_file;
     pub mod boundary;
     pub mod clarify_batch;

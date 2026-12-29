@@ -210,12 +210,14 @@ impl ScopedGate {
         if ctx.session_key != self.session || name.is_empty() || !args.is_object() {
             return Err("invalid approval scope or invocation");
         }
-        let mut minimum=Decision::Allow;
+        let mut minimum = Decision::Allow;
         if let Some(cmd) = args.get("command") {
             floors::check_command(cmd.as_str().ok_or("unverifiable command")?, &self.approvals)?;
-            if matches!(name,"terminal"|"shell"|"execute_command"){
-minimum=super::detection::patterns::classify(cmd.as_str().ok_or("unverifiable command")?);
-}
+            if matches!(name, "terminal" | "shell" | "execute_command") {
+                minimum = super::detection::patterns::classify(
+                    cmd.as_str().ok_or("unverifiable command")?,
+                );
+            }
         } else if matches!(name, "terminal" | "shell" | "execute_command") {
             return Err("missing command");
         }
@@ -245,7 +247,7 @@ minimum=super::detection::patterns::classify(cmd.as_str().ok_or("unverifiable co
                 if ctx.no_user_can_answer() {
                     return Err("human approval unavailable");
                 }
-                self.gate.authorize_with_minimum(name,args,minimum)
+                self.gate.authorize_with_minimum(name, args, minimum)
             }
         }
     }

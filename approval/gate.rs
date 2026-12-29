@@ -106,9 +106,14 @@ impl Gate {
         if name.is_empty() || !args.is_object() {
             return Err("invalid invocation");
         }
-        self.authorize_with_minimum(name,args,Decision::Allow)
+        self.authorize_with_minimum(name, args, Decision::Allow)
     }
-    pub(crate) fn authorize_with_minimum(&mut self,name:&str,args:&Value,minimum:Decision)->Result<(),&'static str>{
+    pub(crate) fn authorize_with_minimum(
+        &mut self,
+        name: &str,
+        args: &Value,
+        minimum: Decision,
+    ) -> Result<(), &'static str> {
         match self.policy.evaluate(name, args).max(minimum) {
             Decision::Allow => return Ok(()),
             Decision::Deny => return Err("tool denied by policy"),

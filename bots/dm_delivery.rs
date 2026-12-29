@@ -1,71 +1,146 @@
 //! Resolve a sender-scoped destination before accepting any message.
-use super::{roster_probe::{Roster,valid_name},relay::{resolve_remote_target,delivery_turn_author},live_delivery};
-use crate::gateway::{session_bot::{DeliveryAuthority,Actor},session_bot_mailbox::{BotResult,Mailbox}};
-use serde_json::{json,Value};
+use super::{
+    live_delivery,
+    relay::{delivery_turn_author, resolve_remote_target},
+    roster_probe::{valid_name, Roster},
+};
+use crate::gateway::{
+    session_bot::{Actor, DeliveryAuthority},
+    session_bot_mailbox::{BotResult, Mailbox},
+};
+use serde_json::{json, Value};
 
-pub const MESSAGE_MAX_CHARS:usize=100_000;
-pub const REPLY_COMPLETION_CHARS:usize=MESSAGE_MAX_CHARS+2000;
-pub const LIVE_WAIT_SECONDS:u64=300;
-pub const LIVE_WAIT_MAX_SECONDS:u64=1800;
+pub const MESSAGE_MAX_CHARS: usize = 100_000;
+pub const REPLY_COMPLETION_CHARS: usize = MESSAGE_MAX_CHARS + 2000;
+pub const LIVE_WAIT_SECONDS: u64 = 300;
+pub const LIVE_WAIT_MAX_SECONDS: u64 = 1800;
 
-pub struct Sender<'a>{
-    pub me:&'a str,pub roster:&'a Roster,pub turn_author:Option<&'a str>,
+pub struct Sender<'a> {
+    pub me: &'a str,
+    pub roster: &'a Roster,
+    pub turn_author: Option<&'a str>,
 }
-#[derive(Clone,PartialEq,Eq,Debug)]
-pub enum Destination{
-    Local(String),Peer{peer:String,profile:String},Relay{connection:String,profile:String},
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Destination {
+    Local(String),
+    Peer { peer: String, profile: String },
+    Relay { connection: String, profile: String },
 }
-impl Destination{
-    pub fn key(&self)->String{match self{
-        Self::Local(name)=>format!("bot:{name}"),
-        Self::Peer{peer,profile}=>format!("peer:{peer}/{profile}").to_ascii_lowercase(),
-        Self::Relay{connection,profile}=>format!("bot:{connection}/{profile}"),
-    }}
-}
-impl Sender<'_>{
-    pub fn resolve_local_name(&self,target:&str)->Option<String>{
-        let claims=self.roster.local_claims(target);
-        if claims.len()==1{claims.into_iter().next()}else{None}
+impl Destination {
+    pub fn key(&self) -> String {
+        match self {
+            Self::Local(name) => format!("bot:{name}"),
+            Self::Peer { peer, profile } => format!("peer:{peer}/{profile}").to_ascii_lowercase(),
+            Self::Relay {
+                connection,
+                profile,
+            } => format!("bot:{connection}/{profile}"),
+        }
     }
-    pub fn resolve(&self,target:&str)->BotResult<Destination>{
-        if !valid_name(self.me)||!self.roster.profiles.contains_key(self.me){return Err("permission_denied")}
-        let name=target.trim().trim_start_matches('@');
-        if name.is_empty(){return Err("invalid_target")}
-        let claims=self.roster.local_claims(name);
-        let (peer,profile)=name.split_once('/').unwrap_or((name,"default"));
-        let peer=peer.to_ascii_lowercase();
-        let dest=if name.contains('/')||self.roster.peers.contains(&peer){
-            if !valid_name(&peer)||!valid_name(profile)||!self.roster.peers.contains(&peer){return Err("unknown_peer")}
-            if !name.contains('/')&&claims.iter().any(|n|n!=self.me){return Err("ambiguous_target")}
-            Destination::Peer{peer,profile:profile.into()}
-        }else if !name.contains('@')&&claims.len()>1{return Err("ambiguous_target")}
-        else if !name.contains('@')&&claims.len()==1&&!claims.contains(self.me){
+}
+impl Sender<'_> {
+    pub fn resolve_local_name(&self, target: &str) -> Option<String> {
+        let claims = self.roster.local_claims(target);
+        if claims.len() == 1 {
+            claims.into_iter().next()
+        } else {
+            None
+        }
+    }
+    pub fn resolve(&self, target: &str) -> BotResult<Destination> {
+        if !valid_name(self.me) || !self.roster.profiles.contains_key(self.me) {
+            return Err("permission_denied");
+        }
+        let name = target.trim().trim_start_matches('@');
+        if name.is_empty() {
+            return Err("invalid_target");
+        }
+        let claims = self.roster.local_claims(name);
+        let (peer, profile) = name.split_once('/').unwrap_or((name, "default"));
+        let peer = peer.to_ascii_lowercase();
+        let dest = if name.contains('/') || self.roster.peers.contains(&peer) {
+            if !valid_name(&peer) || !valid_name(profile) || !self.roster.peers.contains(&peer) {
+                return Err("unknown_peer");
+            }
+            if !name.contains('/') && claims.iter().any(|n| n != self.me) {
+                return Err("ambiguous_target");
+            }
+            Destination::Peer {
+                peer,
+                profile: profile.into(),
+            }
+        } else if !name.contains('@') && claims.len() > 1 {
+            return Err("ambiguous_target");
+        } else if !name.contains('@') && claims.len() == 1 && !claims.contains(self.me) {
             Destination::Local(claims.into_iter().next().ok_or("not_found")?)
-        }else if let Some(r)=resolve_remote_target(name,&self.roster.remote)?{
-            let connection=r["connection_id"].as_str().filter(|s|valid_name(s)).ok_or("invalid_target")?;
-            let profile=r["profile"].as_str().filter(|s|valid_name(s)).ok_or("invalid_target")?;
-            if r["online"]==false{return Err("runtime_offline")}
-            Destination::Relay{connection:connection.into(),profile:profile.into()}
-        }else if claims.contains(self.me){return Err("self_delivery")}
-        else{return Err("not_found")};
-        if self.turn_author==Some(dest.key().as_str()){return Err("reply_in_current_turn")}
+        } else if let Some(r) = resolve_remote_target(name, &self.roster.remote)? {
+            let connection = r["connection_id"]
+                .as_str()
+                .filter(|s| valid_name(s))
+                .ok_or("invalid_target")?;
+            let profile = r["profile"]
+                .as_str()
+                .filter(|s| valid_name(s))
+                .ok_or("invalid_target")?;
+            if r["online"] == false {
+                return Err("runtime_offline");
+            }
+            Destination::Relay {
+                connection: connection.into(),
+                profile: profile.into(),
+            }
+        } else if claims.contains(self.me) {
+            return Err("self_delivery");
+        } else {
+            return Err("not_found");
+        };
+        if self.turn_author == Some(dest.key().as_str()) {
+            return Err("reply_in_current_turn");
+        }
         Ok(dest)
     }
 }
-pub struct Dispatch{
-    pub destination:Destination,pub author:Value,pub message:String,pub expects_reply:bool,
+pub struct Dispatch {
+    pub destination: Destination,
+    pub author: Value,
+    pub message: String,
+    pub expects_reply: bool,
 }
-pub fn dispatch(sender:&Sender<'_>,target:&str,message:&str,expects_reply:bool)->BotResult<Dispatch>{
-    if message.trim().is_empty()||message.chars().count()>MESSAGE_MAX_CHARS{return Err("invalid_message")}
-    let destination=sender.resolve(target)?;
-    let author=delivery_turn_author(sender.me,sender.roster.handle(sender.me),None).ok_or("invalid_author")?;
-    Ok(Dispatch{destination,author,message:message.into(),expects_reply})
+pub fn dispatch(
+    sender: &Sender<'_>,
+    target: &str,
+    message: &str,
+    expects_reply: bool,
+) -> BotResult<Dispatch> {
+    if message.trim().is_empty() || message.chars().count() > MESSAGE_MAX_CHARS {
+        return Err("invalid_message");
+    }
+    let destination = sender.resolve(target)?;
+    let author = delivery_turn_author(sender.me, sender.roster.handle(sender.me), None)
+        .ok_or("invalid_author")?;
+    Ok(Dispatch {
+        destination,
+        author,
+        message: message.into(),
+        expects_reply,
+    })
 }
 /// Execute a previously authorized local send against a pinned active session.
-pub fn deliver_local(plan:&Dispatch,id:&str,store:&Mailbox<'_>,host:&mut dyn DeliveryAuthority,actor:&Actor<'_>,now:f64)->BotResult<Value>{
-    let Destination::Local(profile)=&plan.destination else{return Err("not_local")};
-    if profile!=actor.profile{return Err("profile_mismatch")}
-    let pin=live_delivery::find_canonical_live_owner(store,host,actor)?;
-    let params=json!({"id":id,"profile":profile,"session_id":pin["session_id"],"message":plan.message,"author":plan.author});
-    live_delivery::deliver_to_live_owner(store,host,actor,&params,now)
+pub fn deliver_local(
+    plan: &Dispatch,
+    id: &str,
+    store: &Mailbox<'_>,
+    host: &mut dyn DeliveryAuthority,
+    actor: &Actor<'_>,
+    now: f64,
+) -> BotResult<Value> {
+    let Destination::Local(profile) = &plan.destination else {
+        return Err("not_local");
+    };
+    if profile != actor.profile {
+        return Err("profile_mismatch");
+    }
+    let pin = live_delivery::find_canonical_live_owner(store, host, actor)?;
+    let params = json!({"id":id,"profile":profile,"session_id":pin["session_id"],"message":plan.message,"author":plan.author});
+    live_delivery::deliver_to_live_owner(store, host, actor, &params, now)
 }

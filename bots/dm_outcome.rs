@@ -1,6 +1,12 @@
 use serde_json::Value;
-pub fn outcome_line(to:&str,entry:&Value)->String{
-    let why=entry["error"].as_str().filter(|s|!s.is_empty()).or_else(||entry["detail"].as_str()).unwrap_or("").trim().trim_end_matches('.');
+pub fn outcome_line(to: &str, entry: &Value) -> String {
+    let why = entry["error"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .or_else(|| entry["detail"].as_str())
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches('.');
     match entry["status"].as_str().unwrap_or(""){
         "settled" if entry["reply"].as_str().is_some_and(|s|!s.is_empty())=>format!("{to} answered."),
         "settled"=>format!("{to} finished its turn without replying."),
@@ -20,7 +26,19 @@ pub fn outcome_line(to:&str,entry:&Value)->String{
         }
     }
 }
-pub fn combined_summary(entries:&[Value])->String{
-    let mut lines:Vec<_>=entries.iter().map(|e|outcome_line(e["to"].as_str().filter(|s|!s.is_empty()).unwrap_or("a teammate"),e)).collect();
-    lines.sort_by_key(|s|s.contains(" never answered"));lines.join(" ")
+pub fn combined_summary(entries: &[Value]) -> String {
+    let mut lines: Vec<_> = entries
+        .iter()
+        .map(|e| {
+            outcome_line(
+                e["to"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("a teammate"),
+                e,
+            )
+        })
+        .collect();
+    lines.sort_by_key(|s| s.contains(" never answered"));
+    lines.join(" ")
 }

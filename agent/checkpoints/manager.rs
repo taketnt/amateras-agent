@@ -162,6 +162,119 @@ pub fn list_projects(store: &Path) -> io::Result<Vec<Map<String, Value>>> {
     Ok(result)
 }
 
+pub struct CheckpointManager<'a> {
+    pub base: &'a Path,
+    pub git: &'a dyn super::pruning::Git,
+    pub max_snapshots: usize,
+}
+
+fn parse_shortstat(stats: &str, entry: &mut Value) {
+    for part in stats.split(',') {
+        let mut words = part.split_whitespace();
+        let Some(count) = words.next().and_then(|s| s.parse::<u64>().ok()) else {
+            continue;
+        };
+        let key = match words.next() {
+            Some("file" | "files") => "files_changed",
+            Some("insertion(+)" | "insertions(+)") => "insertions",
+            Some("deletion(-)" | "deletions(-)") => "deletions",
+            _ => continue,
+        };
+        entry[key] = count.into();
+    }
+}
+
+impl CheckpointManager<'_> {
+    pub fn list_checkpoints(&self, working_dir: &Path) -> io::Result<Vec<Value>> {
+        let store = store_path(self.base);
+        if !store_has_head(&store) || self.max_snapshots == 0 {
+            return Ok(vec![]);
+        }
+        let cwd = normalize_path(working_dir)?;
+        let reference = ref_name(&project_hash(&cwd)?);
+        let run = |args: &[&str]| {
+            self.git
+                .run(Some(&store), &cwd, args, &[], super::pruning::GIT_TIMEOUT)
+        };
+        let Ok(bytes) = run(&[
+            "log",
+            &reference,
+            "--format=%H|%h|%aI|%s",
+            "-n",
+            &self.max_snapshots.to_string(),
+        ]) else {
+            return Ok(vec![]);
+        };
+        let mut rows = Vec::new();
+        for line in String::from_utf8_lossy(&bytes).lines().take(self.max_snapshots) {
+            let parts: Vec<_> = line.splitn(4, '|').collect();
+            if parts.len() != 4 || validate_commit_hash(parts[0]).is_err() {
+                continue;
+            }
+            let mut item = serde_json::json!({
+                "hash":parts[0], "short_hash":parts[1], "timestamp":parts[2], "reason":parts[3],
+                "files_changed":0, "insertions":0, "deletions":0,
+            });
+            let parent = format!("{}~1", parts[0]);
+            if let Ok(stat) = run(&["diff", "--shortstat", &parent, parts[0]]) {
+                parse_shortstat(&String::from_utf8_lossy(&stat), &mut item);
+            }
+            rows.push(item);
+        }
+        Ok(rows)
+    }
+
+    pub fn list_all_checkpoints(&self) -> io::Result<Vec<Value>> {
+        let store = store_path(self.base);
+        let mut rows = Vec::new();
+        if !store_has_head(&store) {
+            return Ok(rows);
+        }
+        for meta in list_projects(&store)? {
+            let Some(dir) = meta.get("workdir").and_then(Value::as_str).filter(|p| !p.is_empty()) else {
+                continue;
+            };
+            for mut item in self.list_checkpoints(Path::new(dir))? {
+                item["workdir"] = dir.into();
+                rows.push(item);
+            }
+        }
+        rows.sort_by(|a, b| b["timestamp"].as_str().cmp(&a["timestamp"].as_str()));
+        Ok(rows)
+    }
+
+    pub fn get_working_dir_for_path(&self, path: &Path, home: &Path) -> io::Result<PathBuf> {
+        let path = normalize_path(path)?;
+        let candidate = if path.is_dir() {
+            path.as_path()
+        } else {
+            path.parent().ok_or(io::ErrorKind::InvalidInput)?
+        };
+        let projects = list_projects(&store_path(self.base))?;
+        let owner = projects
+            .iter()
+            .filter_map(|m| m.get("workdir")?.as_str().map(Path::new))
+            .filter(|d| d.is_absolute() && candidate.starts_with(d))
+            .max_by_key(|d| d.components().count());
+        if let Some(dir) = owner {
+            return Ok(dir.to_owned());
+        }
+        let markers = [
+            ".git", "pyproject.toml", "package.json", "Cargo.toml", "go.mod", "Makefile", "pom.xml", ".hg", "Gemfile",
+        ];
+        let home = normalize_path(home)?;
+        for dir in candidate.ancestors() {
+            if home.starts_with(dir) || dir.parent().is_none() {
+                break;
+            }
+            if markers.iter().any(|m| dir.join(m).exists()) {
+                return Ok(dir.to_owned());
+            }
+        }
+        Ok(candidate.to_owned())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,6 +305,39 @@ mod tests {
             gitlink_paths("100644 blob a\tfile\x00160000 commit b\tlib dir\0"),
             ["lib dir"]
         );
+    }
+
+    #[test]
+    fn list_history_preserves_reason_and_handles_initial_commit() {
+        struct Fixture;
+        impl super::super::pruning::Git for Fixture {
+            fn run(&self,_store:Option<&Path>,_cwd:&Path,args:&[&str],_env:&[(&str,&str)],_timeout:u64)->io::Result<Vec<u8>> {
+                match args[0] {
+                    "log"=>Ok(b"aabbccdd|aabb|2025-03-05|first | note\n11223344|1122|2025-03-03|initial".to_vec()),
+                    "diff" if args[3]=="aabbccdd"=>Ok(b" 2 files changed, 3 insertions(+), 1 deletion(-)".to_vec()),
+                    _=>Err(io::ErrorKind::NotFound.into()),
+                }
+            }
+        }
+        let tmp=std::env::temp_dir().join(format!("aa-history-{}",std::process::id()));
+        let root=tmp.join("project");
+        let base=tmp.join("checkpoints");
+        let store=store_path(&base);
+        fs::create_dir(&tmp).unwrap();
+        fs::create_dir_all(store.join("projects")).unwrap();
+        fs::create_dir_all(root.join("nested")).unwrap();
+        fs::write(store.join("HEAD"),"").unwrap();
+        fs::write(store.join("projects/id.json"),serde_json::json!({"workdir":root}).to_string()).unwrap();
+        let manager=CheckpointManager{base:&base,git:&Fixture,max_snapshots:5};
+        let rows=manager.list_all_checkpoints().unwrap();
+        assert_eq!(rows.len(),2);
+        assert_eq!(rows[0]["reason"],"first | note");
+        assert_eq!(rows[0]["files_changed"],2);
+        assert_eq!(rows[0]["insertions"],3);
+        assert_eq!(rows[0]["deletions"],1);
+        assert_eq!(rows[1]["files_changed"],0);
+        assert_eq!(manager.get_working_dir_for_path(&root.join("nested/item"),&tmp).unwrap(),root);
+        fs::remove_dir_all(tmp).unwrap();
     }
 
     #[cfg(unix)]

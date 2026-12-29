@@ -371,6 +371,29 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
+pub mod run_api;
+pub mod run_auto_resume;
+pub mod run_common;
+pub mod run_compression_hold;
+pub mod run_config_loaders;
+pub mod run_delivery_queue_watch;
+pub mod run_inbound;
+pub mod run_inbound_consumer;
+pub mod run_inbound_hooks;
+pub mod run_profile_home;
+pub mod run_profile_reconcile;
+pub mod run_profile_scope;
+pub mod run_restored_delivery;
+pub mod run_resume_evidence;
+pub mod run_runtime_listener;
+pub mod run_sessions_only;
+pub mod run_shutdown;
+pub mod run_startup;
+pub mod run_startup_liveness;
+pub mod run_turn_hygiene;
+pub mod run_turn_prepare;
+pub mod shutdown_watchdog;
+pub mod webapp_listener;
     pub mod active_lease_io;
     pub mod authz_mixin;
     pub mod bridged_env;

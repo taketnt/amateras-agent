@@ -1,0 +1,39 @@
+//! Gateway listener address selection for a separately hosted Web client.
+use std::net::{IpAddr,Ipv4Addr,Ipv6Addr,SocketAddr};
+use serde_json::Value;
+pub const DEFAULT_HOST:IpAddr=IpAddr::V4(Ipv4Addr::LOCALHOST);
+pub const DEFAULT_PORT:u16=9120;
+pub fn configured_port(v:&Value)->Option<u16>{
+let n=match v{
+Value::String(s) if s.bytes().all(|c|c.is_ascii_digit())=>s.trim_start_matches('0').parse().ok()?,
+_=>u16::try_from(v.as_u64()?).ok()?};
+(n!=0).then_some(n)
+}
+pub fn specific_address(ip:IpAddr)->bool{
+if ip.is_loopback()||ip.is_unspecified()||ip.is_multicast(){return false}
+match ip{
+IpAddr::V4(addr)=>matches!(addr.octets()[0],1..=223),
+IpAddr::V6(addr)=>addr.to_ipv4_mapped().is_none()&&!addr.is_unicast_link_local()&&matches!(addr.segments()[0],0x2000..=0x3fff|0xfc00..=0xfdff)
+}
+}
+pub fn loopback_companion(host:IpAddr)->Option<IpAddr>{
+specific_address(host).then_some(if host.is_ipv6(){IpAddr::V6(Ipv6Addr::LOCALHOST)}else{DEFAULT_HOST})
+}
+pub fn dial_host(host:IpAddr)->IpAddr{
+if host.is_loopback(){host}else if host.is_ipv6(){IpAddr::V6(Ipv6Addr::LOCALHOST)}else{DEFAULT_HOST}
+}
+pub fn dial_origin(host:IpAddr,port:u16)->String{format!("http://{}",SocketAddr::new(dial_host(host),port))}
+pub fn bind_origin(host:IpAddr,port:u16)->Option<String>{specific_address(host).then(||format!("http://{}",SocketAddr::new(host,port)))}
+pub fn configured_address(block:&Value)->Result<SocketAddr,&'static str>{
+let ip=match block.get("host"){
+None=>DEFAULT_HOST,
+Some(value)=>{
+let raw=value.as_str().ok_or("invalid webapp.host")?.trim();
+if raw.eq_ignore_ascii_case("localhost"){DEFAULT_HOST}
+else if let Some(addr)=raw.strip_prefix('[').and_then(|v|v.strip_suffix(']')){IpAddr::V6(addr.parse().map_err(|_|"invalid IPv6 host")?)}
+else{raw.parse().map_err(|_|"invalid webapp.host")?}
+}};
+if !(ip.is_loopback()||ip.is_unspecified()||specific_address(ip)){return Err("unsupported listener address")}
+let port=match block.get("port"){None=>DEFAULT_PORT,Some(v)=>configured_port(v).ok_or("invalid webapp.port")?};
+Ok(SocketAddr::new(ip,port))
+}

@@ -1,0 +1,67 @@
+//! Startup admission is rechecked against the exact interrupted conversation.
+use super::{delivery_ledger::{DeliveryLedger,ledger_enabled},restart_loop_guard::{check_and_record,GuardConfig}};
+use crate::cron::jobs_time::parse_aware;
+use serde_json::{Value,json};
+use std::{collections::HashSet,path::Path};
+
+pub const AUTO_RESUME_REASONS:[&str;3]=["restart_timeout","shutdown_timeout","restart_interrupted"];
+
+fn pending(e:&Value)->bool{e["resume_pending"]==true && e["suspended"]!=true}
+fn owed(config:&Value,ledger:Option<&DeliveryLedger<'_>>)->Option<HashSet<String>>{
+    if ledger_enabled(config){ledger?.pending_resume_sessions().ok()}else{Some(HashSet::new())}
+}
+pub fn boot_owes_a_message(config:&Value,ledger:Option<&DeliveryLedger<'_>>,entries:Option<&[Value]>,
+    restart_pending:bool,restore_queue_len:usize,db_failed:bool)->bool{
+    restart_pending || restore_queue_len>0 || db_failed || owed(config,ledger).is_none_or(|s|!s.is_empty())
+        || entries.is_none_or(|items|items.iter().any(pending))
+}
+#[derive(Default)]
+pub struct BootGuard{tripped:Option<bool>}
+impl BootGuard{
+    /// Bind one instance to one boot and profile.
+    pub fn resume_pending_candidates<'a>(&mut self,entries:&'a [Value],platform:Option<&str>,
+        config:&Value,ledger:Option<&DeliveryLedger<'_>>,home:&Path,now:f64,guard:GuardConfig)->Option<Vec<&'a Value>>{
+        let owed=owed(config,ledger)?;
+        let candidates:Vec<_>=entries.iter().filter(|e|{
+            let origin=&e["origin"];
+            pending(e) && origin.is_object() && origin["platform"]!="relay"
+                && e["resume_reason"].as_str().is_some_and(|r|AUTO_RESUME_REASONS.contains(&r))
+                && platform.is_none_or(|p|origin["platform"]==p)
+                && e["session_key"].as_str().is_some_and(|k|!k.is_empty() && !owed.contains(k))
+        }).collect();
+        if !candidates.is_empty() && *self.tripped.get_or_insert_with(||check_and_record(home,now,guard).unwrap_or(true)){return None;}
+        Some(candidates)
+    }
+}
+fn timestamp(e:&Value)->&Value{
+    let marked=&e["last_resume_marked_at"];
+    if marked.is_null() || marked=="" || marked==0{&e["updated_at"]}else{marked}
+}
+pub fn resume_interruption_token(e:&Value)->Value{
+    let created=&e["created_at"];
+    let conversation=if created.is_null() || created==""{&e["session_id"]}else{created};
+    json!([conversation,timestamp(e)])
+}
+pub fn resumable(entry:&Value,live:Option<&Value>,recheck:bool,window:f64,now:f64,
+    holds_admission:impl FnOnce(&str)->bool,running:impl FnOnce(&str)->bool,
+    resolve:impl FnOnce(&Value)->Option<Value>)->Option<Value>{
+    let sid=entry["session_id"].as_str().filter(|s|!s.is_empty())?;
+    let key=entry["session_key"].as_str().filter(|s|!s.is_empty())?;
+    if recheck{
+        let current=live?;
+        if current["session_id"]!=sid || !pending(current) || resume_interruption_token(current)!=resume_interruption_token(entry){return None;}
+    }
+    let stamp=timestamp(entry);
+    let ts=stamp.as_f64().or_else(||parse_aware(stamp.as_str()?));
+    if !pending(entry) || holds_admission(sid) || (window>0. && ts.is_some_and(|t|now-t>window)) || running(key){return None;}
+    resolve(entry)
+}
+pub fn startup_resume_superseded(meta:&Value,entry:Option<&Value>,admitted:bool,
+    authorized_human_waiting:bool,pending_slot:bool,started_at:Option<f64>)->bool{
+    let token=&meta["resume_interruption"];
+    if token.is_null(){return false;}
+    let Some(e)=entry else{return true};
+    admitted || authorized_human_waiting || !pending_slot || !pending(e) || resume_interruption_token(e)!=*token
+        || (!meta["resume_session_id"].is_null() && meta["resume_session_id"]!=e["session_id"])
+        || (!meta["resume_claim_ts"].is_null() && (started_at.is_none() || meta["resume_claim_ts"].as_f64()!=started_at))
+}

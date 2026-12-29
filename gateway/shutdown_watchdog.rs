@@ -1,0 +1,38 @@
+//! Deadline-based liveness probes. The runtime owns diagnostics and exit policy.
+use std::{io,sync::mpsc::{self,Sender,RecvTimeoutError},thread::{self,JoinHandle},time::{Duration,Instant}};
+pub const DEFAULT_LOOP_FLOOR_TIMER_INTERVAL_S:u64=5;
+pub const DEFAULT_LOOP_WATCHDOG_INTERVAL_S:u64=30;
+pub const DEFAULT_LOOP_WATCHDOG_TIMEOUT_S:u64=10;
+pub const DEFAULT_LOOP_WATCHDOG_MAX_STRIKES:u32=3;
+pub struct Watchdog{cancel:Sender<()>,thread:JoinHandle<()>}
+impl Watchdog{
+pub fn is_alive(&self)->bool{!self.thread.is_finished()}
+pub fn stop(&self){let _=self.cancel.send(());}
+}
+impl Drop for Watchdog{fn drop(&mut self){self.stop()}}
+#[derive(Clone,Copy)]
+pub struct ProbeConfig{pub interval:Duration,pub timeout:Duration,pub strikes:u32}
+pub fn start_loop_liveness_watchdog(config:ProbeConfig,mut schedule:impl FnMut(Sender<()>)->bool+Send+'static,on_stall:impl FnOnce(u32)+Send+'static)->io::Result<Watchdog>{
+if config.interval.is_zero()||config.timeout.is_zero()||config.strikes==0{return Err(io::Error::new(io::ErrorKind::InvalidInput,"invalid watchdog limits"))}
+let (cancel,rx)=mpsc::channel();
+let thread=thread::Builder::new().name("gateway-loop-liveness-watchdog".into()).spawn(move||{
+let mut strikes=0;
+while matches!(rx.recv_timeout(config.interval),Err(RecvTimeoutError::Timeout)){
+let (ack,probe)=mpsc::channel();
+let hold=ack.clone();
+if !schedule(ack){return}
+let start=Instant::now();
+let success=loop{
+if rx.try_recv().is_ok(){return}
+let left=config.timeout.saturating_sub(start.elapsed());
+if left.is_zero(){break probe.try_recv().is_ok()}
+if probe.recv_timeout(left.min(Duration::from_millis(50))).is_ok(){break true}
+};
+drop(hold);
+if success{strikes=0;continue}
+strikes+=1;
+if strikes>=config.strikes{if rx.try_recv().is_err(){on_stall(strikes)}return}
+}
+})?;
+Ok(Watchdog{cancel,thread})
+}

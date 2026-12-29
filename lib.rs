@@ -1273,7 +1273,7 @@ pub mod hermes_cli {
     }
     pub mod commands;
     pub mod commands_platforms;
-pub mod goal_command;
+    pub mod goal_command;
     pub mod route_identity;
     pub mod session_filters;
     pub mod session_listing;

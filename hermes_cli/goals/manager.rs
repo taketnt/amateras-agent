@@ -243,31 +243,61 @@ impl GoalManager {
         self.state["goal"] = json!(text.trim());
         Ok(())
     }
-    pub fn clear(&mut self){self.state["status"]=json!("cleared");}
-    pub fn stop_waiting(&mut self){clear_wait(&mut self.state);}
-    pub fn wait_on(&mut self,now:f64,pid:u32,reason:&str,alive:impl FnOnce(u32)->bool)->Result<()>{
-        if self.state["status"]!="active"||!now.is_finite()||pid==0||!alive(pid){return Err("requires active goal and live process")}
+    pub fn clear(&mut self) {
+        self.state["status"] = json!("cleared");
+    }
+    pub fn stop_waiting(&mut self) {
         clear_wait(&mut self.state);
-        self.state["waiting_on_pid"]=json!(pid);
-        self.state["waiting_since"]=json!(now);
-        self.state["waiting_reason"]=if reason.trim().is_empty(){Value::Null}else{json!(reason.trim())};
+    }
+    pub fn wait_on(
+        &mut self,
+        now: f64,
+        pid: u32,
+        reason: &str,
+        alive: impl FnOnce(u32) -> bool,
+    ) -> Result<()> {
+        if self.state["status"] != "active" || !now.is_finite() || pid == 0 || !alive(pid) {
+            return Err("requires active goal and live process");
+        }
+        clear_wait(&mut self.state);
+        self.state["waiting_on_pid"] = json!(pid);
+        self.state["waiting_since"] = json!(now);
+        self.state["waiting_reason"] = if reason.trim().is_empty() {
+            Value::Null
+        } else {
+            json!(reason.trim())
+        };
         Ok(())
     }
-    pub fn add_subgoal(&mut self,text:&str)->Result<()>{
-        let text=text.trim();
-        if text.is_empty(){return Err("subgoal text is empty")}
-        self.state["subgoals"].as_array_mut().ok_or("missing subgoals")?.push(json!(text));Ok(())
-    }
-    pub fn remove_subgoal(&mut self,index:usize)->Result<()>{
-        let items=self.state["subgoals"].as_array_mut().ok_or("missing subgoals")?;
-        if index==0||index>items.len(){return Err("index out of range")}
-        let item=items.remove(index-1);
-        if let (Some(e),Some(text))=(self.state["evidence"].as_object_mut(),item.as_str()){e.remove(text);}
-        self.state["criteria_initialized"]=json!(true);
+    pub fn add_subgoal(&mut self, text: &str) -> Result<()> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err("subgoal text is empty");
+        }
+        self.state["subgoals"]
+            .as_array_mut()
+            .ok_or("missing subgoals")?
+            .push(json!(text));
         Ok(())
     }
-    pub fn clear_subgoals(&mut self){
-        self.state["subgoals"]=json!([]);self.state["evidence"]=json!({});self.state["criteria_initialized"]=json!(true);
+    pub fn remove_subgoal(&mut self, index: usize) -> Result<()> {
+        let items = self.state["subgoals"]
+            .as_array_mut()
+            .ok_or("missing subgoals")?;
+        if index == 0 || index > items.len() {
+            return Err("index out of range");
+        }
+        let item = items.remove(index - 1);
+        if let (Some(e), Some(text)) = (self.state["evidence"].as_object_mut(), item.as_str()) {
+            e.remove(text);
+        }
+        self.state["criteria_initialized"] = json!(true);
+        Ok(())
+    }
+    pub fn clear_subgoals(&mut self) {
+        self.state["subgoals"] = json!([]);
+        self.state["evidence"] = json!({});
+        self.state["criteria_initialized"] = json!(true);
     }
     pub fn pause(&mut self, reason: &str) {
         pause(&mut self.state, reason)

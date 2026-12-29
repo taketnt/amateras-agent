@@ -78,6 +78,32 @@ fn run_original(args: &[String]) -> Result<(), String> {
         [cmd, port] if cmd == "gateway" => amateras_agent::gateway::platforms::api_server::serve(
             port.parse().map_err(|_| "invalid port")?,
         )?,
+        [cmd, rest @ ..]
+            if matches!(cmd.as_str(), "bundles" | "completion" | "skin" | "skills" | "verify") =>
+        {
+            use amateras_agent::hermes_cli::{bundles, completion, skills_hub, skin_cmd, verify_cmd};
+            let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
+            let response = match cmd.as_str() {
+                "bundles" => bundles::run(&words),
+                "completion" => completion::run(&words),
+                "skin" => skin_cmd::run(&words),
+                "skills" => skills_hub::run(&words),
+                "verify" => verify_cmd::run(&words),
+                _ => unreachable!(),
+            };
+            match response {
+                Ok(out) => {
+                    print!("{out}");
+                    if !out.is_empty() && !out.ends_with('\n') {
+                        println!();
+                    }
+                }
+                Err((code, message)) => {
+                    eprintln!("{message}");
+                    std::process::exit(code);
+                }
+            }
+        }
         [cmd, flag, id, prompt]
             if cmd == "chat" && flag == "--provider" && id == amateras_agent::directsdk::ID =>
         {
@@ -156,6 +182,11 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras approvals <test|suggest> [options]");
             println!("amateras project <action> [options]");
             println!("amateras kanban [--board SLUG] <action>");
+            println!("amateras completion [bash|zsh|fish]");
+            println!("amateras skin [list|use|set]");
+            println!("amateras skills <list|search|browse|inspect|config>");
+            println!("amateras bundles <list|show|create|delete|reload>");
+            println!("amateras verify [PATH] --detect-only [--save] [--json]");
             println!("amateras archive DAYS [--apply]");
             println!("amateras unarchive ID");
             println!("amateras pin ID\namateras unpin ID");

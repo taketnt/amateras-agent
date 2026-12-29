@@ -1,0 +1,41 @@
+//! Fold account state supplied by an authorized host. No portal, guest account, or link creation.
+use super::{
+    contract::{Actor, TargetState},
+    operation::ConnectionOperation,
+};
+pub fn apply_read(
+    operation: &mut ConnectionOperation,
+    name: &str,
+    alias: Option<&str>,
+    repair: Option<&str>,
+    attempt: Option<&str>,
+    status: &str,
+    reason: Option<&str>,
+) -> Result<bool, &'static str> {
+    if operation.settled() {
+        return Ok(false);
+    }
+    let target = operation.target(name).ok_or("unknown_target")?;
+    if target.kind != "connector"
+        || target.alias.as_deref() != alias
+        || target.repair_id.as_deref() != repair
+        || target.attempt.as_deref() != attempt
+        || !matches!(
+            target.state(),
+            TargetState::Pending | TargetState::Initiated
+        )
+    {
+        return Ok(false);
+    }
+    let (to, actor) = match status {
+        "active" => (TargetState::Connected, Actor::BackendWatcher),
+        "failed" | "inactive" | "revoked" => (TargetState::Failed, Actor::BackendWatcher),
+        "expired" => (TargetState::Expired, Actor::Clock),
+        _ => return Ok(false),
+    };
+    if target.state() == TargetState::Pending && to != TargetState::Failed {
+        operation.transition(name, TargetState::Initiated, Actor::BackendWatcher, None)?;
+    }
+    operation.transition(name, to, actor, reason)?;
+    Ok(true)
+}

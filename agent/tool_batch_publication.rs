@@ -5,141 +5,241 @@ use std::collections::BTreeMap;
 
 /// Host-prepared result. The row has already been budgeted, redacted and wrapped.
 pub struct Slot {
-    pub row:Value,
-    pub display:Value,
-    pub facts:Value,
-    pub duration:f64,
-    pub observation:Option<Value>,
-    pub subdir_hints:String,
-    pub notices:String,
-    pub blocked:bool,
-    pub risk:Option<Value>,
+    pub row: Value,
+    pub display: Value,
+    pub facts: Value,
+    pub duration: f64,
+    pub observation: Option<Value>,
+    pub subdir_hints: String,
+    pub notices: String,
+    pub blocked: bool,
+    pub risk: Option<Value>,
 }
 pub trait PublicationHost {
     /// Create an interrupted, timed-out, or refused result from the host's admission records.
-    fn unfinished(&mut self,index:usize,refused:bool)->Slot;
-    fn tag_turn_row(&mut self,row:&mut Value,turn_token:&str);
+    fn unfinished(&mut self, index: usize, refused: bool) -> Slot;
+    fn tag_turn_row(&mut self, row: &mut Value, turn_token: &str);
     /// Flush the visible prefix and held rows atomically. Mark persisted rows in place.
-    fn flush(&mut self,messages:&mut [Value],ahead:&mut [(usize,&mut Value)])->bool;
+    fn flush(&mut self, messages: &mut [Value], ahead: &mut [(usize, &mut Value)]) -> bool;
     /// Observe in call order. Return rebuilt content after spilling, hints and notices.
-    fn observe(&mut self,index:usize,slot:&Slot)->Result<Option<Value>,&'static str>;
-    fn sync_rewritten(&mut self,row:&Value,before:&Value)->bool;
-    fn release_replaced(&mut self,row:&Value,before:&Value);
-    fn emit_complete(&mut self,index:usize,display:&Value,risk:Option<&Value>,blocked:bool);
+    fn observe(&mut self, index: usize, slot: &Slot) -> Result<Option<Value>, &'static str>;
+    fn sync_rewritten(&mut self, row: &Value, before: &Value) -> bool;
+    fn release_replaced(&mut self, row: &Value, before: &Value);
+    fn emit_complete(&mut self, index: usize, display: &Value, risk: Option<&Value>, blocked: bool);
     fn abandon_gate(&mut self);
-    fn print_console(&mut self,index:usize,duration:f64,display:&Value);
-    fn restore_running_label(&mut self){}
+    fn print_console(&mut self, index: usize, duration: f64, display: &Value);
+    fn restore_running_label(&mut self) {}
 }
 
-pub struct ConcurrentBatchLanding{
-    turn_token:String,
-    total:usize,
-    next:usize,
-    admitting:bool,
-    ahead:BTreeMap<usize,Slot>,
-    console:BTreeMap<usize,(f64,Value)>,
-    failed:bool,
-    finished:bool,
+pub struct ConcurrentBatchLanding {
+    turn_token: String,
+    total: usize,
+    next: usize,
+    admitting: bool,
+    ahead: BTreeMap<usize, Slot>,
+    console: BTreeMap<usize, (f64, Value)>,
+    failed: bool,
+    finished: bool,
 }
-impl ConcurrentBatchLanding{
-    pub fn new(total:usize,turn_token:String)->Self{
-        Self{turn_token,total,next:0,admitting:true,ahead:BTreeMap::new(),console:BTreeMap::new(),failed:false,finished:false}
+impl ConcurrentBatchLanding {
+    pub fn new(total: usize, turn_token: String) -> Self {
+        Self {
+            turn_token,
+            total,
+            next: 0,
+            admitting: true,
+            ahead: BTreeMap::new(),
+            console: BTreeMap::new(),
+            failed: false,
+            finished: false,
+        }
     }
-    pub fn next_slot(&self)->usize{self.next}
-    pub fn failed(&self)->bool{self.failed}
-    fn refuse(&mut self,host:&mut impl PublicationHost){
-        if !self.failed{self.failed=true;host.abandon_gate();}
+    pub fn next_slot(&self) -> usize {
+        self.next
     }
-    fn join(host:&mut impl PublicationHost,index:usize,slot:&mut Slot)->bool{
-        if slot.observation.is_none(){return true;}
-        let content=match host.observe(index,slot){
-            Ok(Some(content))=>content,
-            Ok(None)=>return true,
-            Err(_)=>return false,
+    pub fn failed(&self) -> bool {
+        self.failed
+    }
+    fn refuse(&mut self, host: &mut impl PublicationHost) {
+        if !self.failed {
+            self.failed = true;
+            host.abandon_gate();
+        }
+    }
+    fn join(host: &mut impl PublicationHost, index: usize, slot: &mut Slot) -> bool {
+        if slot.observation.is_none() {
+            return true;
+        }
+        let content = match host.observe(index, slot) {
+            Ok(Some(content)) => content,
+            Ok(None) => return true,
+            Err(_) => return false,
         };
-        if slot.row["content"]==content{return true;}
-        let before=std::mem::replace(&mut slot.row["content"],content);
-        if slot.row["_db_persisted"]==true&&!host.sync_rewritten(&slot.row,&before){
-            slot.row["content"]=before;
-        }else{host.release_replaced(&slot.row,&before);}
+        if slot.row["content"] == content {
+            return true;
+        }
+        let before = std::mem::replace(&mut slot.row["content"], content);
+        if slot.row["_db_persisted"] == true && !host.sync_rewritten(&slot.row, &before) {
+            slot.row["content"] = before;
+        } else {
+            host.release_replaced(&slot.row, &before);
+        }
         true
     }
-    fn drain(&mut self,host:&mut impl PublicationHost,messages:&mut Vec<Value>){
-        while !self.failed&&!self.admitting{
-            let Some(slot)=self.ahead.get_mut(&self.next) else{break};
-            if !Self::join(host,self.next,slot){self.refuse(host);break;}
-            if let Some(slot)=self.ahead.remove(&self.next){messages.push(slot.row);}
-            self.next+=1;
+    fn drain(&mut self, host: &mut impl PublicationHost, messages: &mut Vec<Value>) {
+        while !self.failed && !self.admitting {
+            let Some(slot) = self.ahead.get_mut(&self.next) else {
+                break;
+            };
+            if !Self::join(host, self.next, slot) {
+                self.refuse(host);
+                break;
+            }
+            if let Some(slot) = self.ahead.remove(&self.next) {
+                messages.push(slot.row);
+            }
+            self.next += 1;
         }
     }
-    fn commit(&mut self,host:&mut impl PublicationHost,messages:&mut Vec<Value>,index:usize,mut slot:Slot){
-        if index>=self.total||index<self.next||self.ahead.contains_key(&index){return;}
-        host.tag_turn_row(&mut slot.row,&self.turn_token);
-        if slot.blocked&&slot.row.is_object(){slot.row["effect_disposition"]=Value::String("none".into());}
-        if self.failed||!slot.row.is_object(){
-            self.ahead.insert(index,slot);
+    fn commit(
+        &mut self,
+        host: &mut impl PublicationHost,
+        messages: &mut Vec<Value>,
+        index: usize,
+        mut slot: Slot,
+    ) {
+        if index >= self.total || index < self.next || self.ahead.contains_key(&index) {
+            return;
+        }
+        host.tag_turn_row(&mut slot.row, &self.turn_token);
+        if slot.blocked && slot.row.is_object() {
+            slot.row["effect_disposition"] = Value::String("none".into());
+        }
+        if self.failed || !slot.row.is_object() {
+            self.ahead.insert(index, slot);
             self.refuse(host);
             return;
         }
-        let ready=!self.admitting&&index==self.next;
-        if ready&&!Self::join(host,index,&mut slot){
-            self.ahead.insert(index,slot);
+        let ready = !self.admitting && index == self.next;
+        if ready && !Self::join(host, index, &mut slot) {
+            self.ahead.insert(index, slot);
             self.refuse(host);
             return;
         }
-        let display=slot.display.take();
-        let duration=slot.duration;
-        let blocked=slot.blocked;
-        let risk=slot.risk.take();
-        if ready{messages.push(slot.row);self.next+=1;}
-        else{self.ahead.insert(index,slot);}
-        let mut held:Vec<_>=self.ahead.iter_mut().map(|(&i,s)|(i,&mut s.row)).collect();
-        if !host.flush(messages,&mut held){self.refuse(host);return;}
-        if ready{self.drain(host,messages);}
-        if self.failed{return;}
-        host.emit_complete(index,&display,risk.as_ref(),blocked);
-        self.console.insert(index,(duration,display));
+        let display = slot.display.take();
+        let duration = slot.duration;
+        let blocked = slot.blocked;
+        let risk = slot.risk.take();
+        if ready {
+            messages.push(slot.row);
+            self.next += 1;
+        } else {
+            self.ahead.insert(index, slot);
+        }
+        let mut held: Vec<_> = self
+            .ahead
+            .iter_mut()
+            .map(|(&i, s)| (i, &mut s.row))
+            .collect();
+        if !host.flush(messages, &mut held) {
+            self.refuse(host);
+            return;
+        }
+        if ready {
+            self.drain(host, messages);
+        }
+        if self.failed {
+            return;
+        }
+        host.emit_complete(index, &display, risk.as_ref(), blocked);
+        self.console.insert(index, (duration, display));
     }
     /// The coordinator passes the same outcome slots on each poll. Consumed slots
     /// remain accounted for by the visible prefix or durable ahead map.
-    pub fn on_progress(&mut self,host:&mut impl PublicationHost,messages:&mut Vec<Value>,
-        admitted:&[bool],results:&mut [Option<Slot>]){
-        if self.failed||self.finished{return;}
-        if results.len()!=self.total{self.refuse(host);return;}
-        if self.admitting&&(0..self.total).all(|i|i<self.next||self.ahead.contains_key(&i)
-            ||admitted.get(i)==Some(&true)||results[i].is_some()){
-            self.admitting=false;
-            self.drain(host,messages);
+    pub fn on_progress(
+        &mut self,
+        host: &mut impl PublicationHost,
+        messages: &mut Vec<Value>,
+        admitted: &[bool],
+        results: &mut [Option<Slot>],
+    ) {
+        if self.failed || self.finished {
+            return;
         }
-        for (i,outcome) in results.iter_mut().enumerate(){
-            if self.failed{break;}
-            if let Some(slot)=outcome.take(){self.commit(host,messages,i,slot);}
+        if results.len() != self.total {
+            self.refuse(host);
+            return;
         }
-        if !self.failed&&self.next<self.total{host.restore_running_label();}
+        if self.admitting
+            && (0..self.total).all(|i| {
+                i < self.next
+                    || self.ahead.contains_key(&i)
+                    || admitted.get(i) == Some(&true)
+                    || results[i].is_some()
+            })
+        {
+            self.admitting = false;
+            self.drain(host, messages);
+        }
+        for (i, outcome) in results.iter_mut().enumerate() {
+            if self.failed {
+                break;
+            }
+            if let Some(slot) = outcome.take() {
+                self.commit(host, messages, i, slot);
+            }
+        }
+        if !self.failed && self.next < self.total {
+            host.restore_running_label();
+        }
     }
     /// Call after admissions close. Preserve even failed writes in memory for the
     /// turn-end retry. Never repeat an observation or a console emission.
-    pub fn finish(&mut self,host:&mut impl PublicationHost,messages:&mut Vec<Value>,results:&mut [Option<Slot>])->bool{
-        if self.finished{return !self.failed;}
-        if results.len()!=self.total{self.refuse(host);}
-        self.admitting=false;
-        self.drain(host,messages);
-        for index in 0..self.total{
-            if index<self.next||self.ahead.contains_key(&index){continue;}
-            let slot=results.get_mut(index).and_then(Option::take).unwrap_or_else(||host.unfinished(index,self.failed));
-            self.commit(host,messages,index,slot);
+    pub fn finish(
+        &mut self,
+        host: &mut impl PublicationHost,
+        messages: &mut Vec<Value>,
+        results: &mut [Option<Slot>],
+    ) -> bool {
+        if self.finished {
+            return !self.failed;
         }
-        if self.failed{
-            for (_,slot) in std::mem::take(&mut self.ahead){messages.push(slot.row);}
-            self.next=self.total;
+        if results.len() != self.total {
+            self.refuse(host);
         }
-        for (index,(duration,display)) in std::mem::take(&mut self.console){
-            host.print_console(index,duration,&display);
+        self.admitting = false;
+        self.drain(host, messages);
+        for index in 0..self.total {
+            if index < self.next || self.ahead.contains_key(&index) {
+                continue;
+            }
+            let slot = results
+                .get_mut(index)
+                .and_then(Option::take)
+                .unwrap_or_else(|| host.unfinished(index, self.failed));
+            self.commit(host, messages, index, slot);
         }
-        self.finished=true;
+        if self.failed {
+            for (_, slot) in std::mem::take(&mut self.ahead) {
+                messages.push(slot.row);
+            }
+            self.next = self.total;
+        }
+        for (index, (duration, display)) in std::mem::take(&mut self.console) {
+            host.print_console(index, duration, &display);
+        }
+        self.finished = true;
         !self.failed
     }
-    pub fn abandon(&mut self,host:&mut impl PublicationHost,messages:&mut Vec<Value>,results:&mut [Option<Slot>]){
-        if !self.finished{self.refuse(host);self.finish(host,messages,results);}
+    pub fn abandon(
+        &mut self,
+        host: &mut impl PublicationHost,
+        messages: &mut Vec<Value>,
+        results: &mut [Option<Slot>],
+    ) {
+        if !self.finished {
+            self.refuse(host);
+            self.finish(host, messages, results);
+        }
     }
 }

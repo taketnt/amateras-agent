@@ -18,7 +18,8 @@ impl Provider for Stdio {
     }
 }
 fn exchange(history: &[Value], tools: &[Value]) -> Result<Value, String> {
-    let history=crate::agent::tool_history_as_text::tool_history_for_request(history,tools,None);
+    let history =
+        crate::agent::tool_history_as_text::tool_history_for_request(history, tools, None);
     let request = json!({"messages":history,"tools":tools});
     let mut out = io::stdout().lock();
     writeln!(out, "{request}")

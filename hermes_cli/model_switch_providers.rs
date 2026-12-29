@@ -1,0 +1,113 @@
+//! Picker projection from supplied local metadata. No credential discovery.
+use super::{model_retirement::model_retirement, model_switch::{declared_model_ids, entry_models_discovered, models_config_is_allowlist}, providers::canonical_provider};
+use crate::providers::ADOPTED_PROVIDERS;
+use serde_json::Value;
+use std::collections::{BTreeMap,BTreeSet};
+
+pub fn approved_provider(raw: &str) -> Option<&'static str> {
+    canonical_provider(raw).filter(|name| ADOPTED_PROVIDERS.contains(name))
+}
+
+pub fn discovered_catalog_stale(entry: &Value, model_ids: &[String]) -> bool {
+    match &entry["models"] {
+        Value::Object(m) => entry_models_discovered(entry)
+            && (m.get("__discovered_model_catalog__").is_some_and(|v| v==true)
+                || m.keys().ne(model_ids.iter())),
+        Value::Array(a) => !a.iter().any(Value::is_object)
+            && a.iter().map(Value::as_str).ne(model_ids.iter().map(|s|Some(s.as_str()))),
+        _ => true,
+    }
+}
+
+pub fn cap_models(ids: &mut Vec<String>, max_models: Option<usize>, slug: &str) {
+    if let Some(limit) = max_models {
+        if limit == 0 || slug != "openrouter" {
+            ids.truncate(limit);
+        }
+    }
+}
+
+pub fn user_alias_table(config: &Value, reserved: &[&str]) -> BTreeMap<String,String> {
+    let mut out = BTreeMap::new();
+    for (nested, aliases) in [(false,&config["model_aliases"]),(true,&config["model"]["aliases"])] {
+        for (name,entry) in aliases.as_object().into_iter().flatten() {
+            let key = name.trim().to_ascii_lowercase();
+            if key.is_empty() || nested && reserved.contains(&key.as_str()) { continue; }
+            let model = if nested && entry.is_string() { entry } else { &entry["model"] };
+            if let Some(id) = model.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                out.entry(key).or_insert_with(||id.to_owned());
+            }
+        }
+    }
+    out
+}
+
+#[derive(Debug, PartialEq)]
+pub struct PickerRow {
+    pub slug: &'static str,
+    pub is_current: bool,
+    pub models: Vec<String>,
+    pub total_models: usize,
+    pub has_explicit_models: bool,
+}
+
+/// The host supplies only approved, already available provider names and model IDs.
+pub fn list_picker_providers(
+    config: &Value, available: &BTreeMap<String, Vec<String>>, max_models: Option<usize>,
+) -> Vec<PickerRow> {
+    let current = config["model"]["provider"].as_str().and_then(approved_provider);
+    let mut rows = Vec::new();
+    let mut seen = BTreeSet::new();
+    for (key,catalog) in available {
+        let Some(slug) = approved_provider(key) else { continue };
+        if !seen.insert(slug) { continue; }
+        let entry = &config["providers"][slug];
+        if entry["enabled"] == false || entry["disabled"] == true { continue; }
+        let is_current = current==Some(slug);
+        let explicit = models_config_is_allowlist(&entry["models"],entry_models_discovered(entry));
+        let mut models = declared_model_ids(&entry["models"]);
+        if !explicit {
+            if is_current {
+                if let Some(active) = config["model"]["default"].as_str().filter(|s| !s.is_empty()) {
+                    models.insert(0,active.to_owned());
+                }
+            }
+            models.extend(catalog.iter().cloned());
+        }
+        for chain in models.clone() {
+            if chain.contains(',') {
+                models.extend(chain.split(',').map(str::trim).map(str::to_owned));
+            }
+        }
+        let mut unique = BTreeSet::new();
+        models.retain(|m| !m.trim().is_empty() && !m.chars().any(char::is_control)
+            && unique.insert(m.to_ascii_lowercase()) && model_retirement(slug,m).is_none());
+        let total_models = models.len();
+        cap_models(&mut models,max_models,slug);
+        rows.push(PickerRow{slug,is_current,models,total_models,has_explicit_models:explicit});
+    }
+    rows.sort_by_key(|row| !row.is_current);
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn aliases_are_model_ids_only() {
+        let cfg=json!({"model_aliases":{"X":{"model":"first","headers":{"x":"ignore"}}},
+            "model":{"aliases":{"x":"second","y":"skip"}}});
+        assert_eq!(user_alias_table(&cfg,&["y"]), BTreeMap::from([("x".into(),"first".into())]));
+    }
+
+    #[test]
+    fn respect_user_catalog_and_disable() {
+        let cfg=json!({"providers":{"anthropic":{"models":["a","A"]},"custom":{"enabled":false}}});
+        let available=BTreeMap::from([("anthropic".into(),vec!["b".into()]),("custom".into(),vec![]),("unknown".into(),vec![])]);
+        let rows=list_picker_providers(&cfg,&available,None);
+        assert_eq!(rows.len(),1);
+        assert_eq!(rows[0].models,["a"]);
+    }
+}

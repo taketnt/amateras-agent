@@ -1,0 +1,104 @@
+//! Catalog selection from static rows, the local manifest and explicit configuration.
+use super::{
+    chat_catalog::{is_known_non_chat_model, without_generation_models},
+    model_catalog::block_ids,
+    model_search::model_alias_canonical,
+    model_switch_providers::{list_picker_providers, PickerRow},
+    models_catalog_static::models_for,
+    providers::canonical_provider,
+};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub fn parse_model_input(raw: &str, current: &str, custom_ids: &[String]) -> (String, String) {
+    let text = raw.trim();
+    if let Some((prefix, tail)) = text.split_once(':') {
+        let tail = tail.trim();
+        if let Some(provider) = canonical_provider(prefix).filter(|_| !tail.is_empty()) {
+            if prefix.trim().eq_ignore_ascii_case("custom") {
+                let lower = text.to_ascii_lowercase();
+                let found = custom_ids.iter().filter(|s| s.to_ascii_lowercase().starts_with("custom:"))
+                    .filter(|s| lower.starts_with(&format!("{}:",s.to_ascii_lowercase())))
+                    .max_by_key(|s| s.len());
+                if let Some(id) = found {
+                    return (id.clone(), text[id.len()+1..].trim().to_owned());
+                }
+            }
+            return (provider.to_owned(),tail.to_owned());
+        }
+    }
+    (current.to_owned(),text.to_owned())
+}
+
+pub fn merge_unique(mut primary: Vec<String>, secondary: Vec<String>) -> Vec<String> {
+    let mut seen: BTreeSet<_> = primary.iter().map(|s| model_alias_canonical(s)).collect();
+    for id in secondary {
+        if seen.insert(model_alias_canonical(&id)) {
+            primary.push(id);
+        }
+    }
+    primary
+}
+
+pub fn anthropic_next_cursor(page: &Value, seen: &mut BTreeSet<String>) -> Option<String> {
+    if page["has_more"] != true {
+        return None;
+    }
+    let cursor = page["last_id"].as_str().filter(|s| !s.is_empty())?;
+    seen.insert(cursor.to_owned()).then(|| cursor.to_owned())
+}
+
+pub fn static_catalog(provider: &str) -> Vec<String> {
+    canonical_provider(provider).map(models_for).unwrap_or_default()
+}
+
+pub fn provider_model_ids(provider: &str, manifest: &Value) -> Vec<String> {
+    let curated = block_ids(manifest,provider).into_iter().map(|(id,_)| id.to_owned()).collect();
+    without_generation_models(merge_unique(curated,static_catalog(provider)))
+}
+
+pub fn picker_rows(config: &Value, manifest: &Value) -> Vec<PickerRow> {
+    let available: BTreeMap<String, Vec<String>> = crate::providers::ADOPTED_PROVIDERS.iter()
+        .map(|&p| (p.to_owned(),provider_model_ids(p,manifest))).collect();
+    let mut rows = list_picker_providers(config,&available,None);
+    for row in &mut rows {
+        row.models.retain(|id| !is_known_non_chat_model(id) && valid_model_id(id));
+        row.total_models = row.models.len();
+    }
+    rows
+}
+
+pub fn valid_model_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 512 && !id.contains("://")
+        && !id.contains(['?','#','@','\\',','])
+        && !id.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn longest_custom_id_wins_and_colons_survive() {
+        let ids = ["custom:lab".into(),"custom:lab:local".into()];
+        assert_eq!(parse_model_input("custom:lab:local:q:8","custom",&ids),
+            ("custom:lab:local".into(),"q:8".into()));
+        assert_eq!(parse_model_input("q:8","custom",&ids),("custom".into(),"q:8".into()));
+    }
+
+    #[test]
+    fn cursor_repeats_stop_pagination() {
+        let page = json!({"has_more":true,"last_id":"a"});
+        let mut seen = BTreeSet::new();
+        assert_eq!(anthropic_next_cursor(&page,&mut seen).as_deref(),Some("a"));
+        assert_eq!(anthropic_next_cursor(&page,&mut seen),None);
+    }
+
+    #[test]
+    fn catalog_order_and_normalized_duplicates() {
+        assert_eq!(merge_unique(vec!["First".into()],vec!["first".into(),"Second".into()]),
+            vec!["First","Second"]);
+        assert!(static_catalog("openai").is_empty());
+    }
+}

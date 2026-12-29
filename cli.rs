@@ -113,6 +113,11 @@ fn run_original(args: &[String]) -> Result<(), String> {
                 }
             }
         }
+        [cmd, ..] if cmd == "model" => {
+            let home = amateras_agent::amateras_constants::get_amateras_home()?;
+            let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+            amateras_agent::hermes_cli::model_setup_flows::model_command(&home, &words)?;
+        }
         [cmd, rest @ ..] if cmd == "slack" => {
             amateras_agent::hermes_cli::subcommands::slack::run(rest)?
         }
@@ -211,6 +216,12 @@ fn run_original(args: &[String]) -> Result<(), String> {
             )?;
             println!("{}", json!({"id":id,"pinned":pinned}));
         }
+        [cmd, ..] if cmd == "config" => {
+            let home = amateras_agent::amateras_constants::get_amateras_home()?;
+            let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+            let result = amateras_agent::hermes_cli::config::config_command(&home, &words)?;
+            println!("{result}");
+        }
         [cmd, id] if cmd == "unarchive" => {
             amateras_agent::session_retention::unarchive_session(&state_db(false)?, id)?;
             println!("{}", json!({"restored":id}));
@@ -246,6 +257,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras checkpoints [status|list|prune|clear|clear-legacy] [options]");
             println!("amateras status ID");
             println!("amateras gateway PORT");
+            println!("amateras model");
             println!("amateras slack manifest [--write [PATH]]");
             println!("amateras --resume ID|latest [-q PROMPT]");
             println!("amateras --continue [ID|TITLE] [-q PROMPT]");
@@ -259,6 +271,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras skills <list|search|browse|inspect|config>");
             println!("amateras bundles <list|show|create|delete|reload>");
             println!("amateras verify [PATH] --detect-only [--save] [--json]");
+            println!("amateras config [show|get|set|unset|check|path|env-path]");
             println!("amateras archive DAYS [--apply]");
             println!("amateras unarchive ID");
             println!("amateras pin ID\namateras unpin ID");

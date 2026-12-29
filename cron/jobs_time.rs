@@ -364,6 +364,65 @@ pub fn utc_iso(epoch: f64) -> String {
     iso
 }
 
+
+fn schedule_zone(name:Option<&str>)->Option<Zone>{
+    if let Some(name)=name{return zone(name);}
+    Some(std::env::var("TZ").ok().and_then(|s|zone(&s))
+        .or_else(||fs::read("/etc/localtime").ok().and_then(|bytes|Zone::from_tzif(&bytes)))
+        .unwrap_or_else(||Zone{initial:0,changes:Vec::new()}))
+}
+
+fn offset_iso(wall:f64,offset:i64)->Option<String>{
+    let stamp=utc_iso(wall);
+    let date=stamp.strip_suffix("+00:00")?;
+    let sign=if offset<0{'-'}else{'+'};
+    let offset=offset.abs();
+    let mut out=format!("{date}{sign}{:02}:{:02}",offset/3600,offset/60%60);
+    if offset%60!=0{out.push_str(&format!(":{:02}",offset%60));}
+    Some(out)
+}
+
+pub(super) fn schedule_timestamp(input:&str,name:Option<&str>)->Option<String>{
+    let (wall,offset)=iso_parts(input)?;
+    let offset=match offset{
+        Some(n)=>n as i64,
+        None=>schedule_zone(name)?.local_offset(wall.floor() as i64) as i64
+    };
+    offset_iso(wall,offset)
+}
+
+pub(super) fn schedule_wall(epoch:f64,name:Option<&str>)->Option<f64>{
+    let z=schedule_zone(name)?;
+    let i=z.changes.partition_point(|&(at,_)|(at as f64)<=epoch);
+    let offset=if i==0{z.initial}else{z.changes[i-1].1};
+    let wall=epoch+f64::from(offset);
+    (!utc_iso(wall).is_empty()).then_some(wall)
+}
+
+pub(super) fn schedule_instant_iso(epoch:f64,name:Option<&str>)->Option<String>{
+    let wall=schedule_wall(epoch,name)?;
+    offset_iso(wall,(wall-epoch).round() as i64)
+}
+
+// A fall-back wall time may denote two instants. Prefer fold 0 unless it
+// has already passed, then select fold 1 only within the repeated hour.
+pub(super) fn schedule_candidate(wall:f64,after:f64,name:Option<&str>)->Option<String>{
+    let z=schedule_zone(name)?;
+    let mut offset=z.local_offset(wall.floor() as i64);
+    if wall-f64::from(offset)<=after{
+        let mut previous=z.initial;
+        for &(at,next) in &z.changes{
+            if next<previous && wall>=at as f64+f64::from(next) && wall<at as f64+f64::from(previous){
+                offset=next;
+                break;
+            }
+            previous=next;
+        }
+    }
+    if wall-f64::from(offset)<=after{return None;}
+    offset_iso(wall,i64::from(offset))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

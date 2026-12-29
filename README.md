@@ -211,7 +211,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [コマンドライン](cli.rs) | [`cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cli.py) | 1.0.6 | 一部対応 | 両版で会話・復旧・固定・手動整理、拡張版で `profile`、`step`、`check-write`、環境変数による自動整理を提供。対話シェルやセットアップ機能は未対応 |
 | [操作別ポリシー](approval/tool_policy.rs) | [approval/tool_policy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/approval/tool_policy.py) | 1.0.6 | 一部対応 | 最終引数による判定。複雑なglobや宛先文字列の分解は未対応 |
 | [承認者の判定](gateway/approval_actor.rs) | [gateway/approval_actor.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/approval_actor.py) | 1.0.6 | 一部対応 | 依頼者・指定承認者・管理者の照合。会話の範囲を確認。ボタンやリアクションの受信は未対応 |
-| [cron/__init__](cron/__init__.rs) | [cron/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/__init__.py) | 1.0.6 | 一部対応 | 定期実行の公開API。ジョブ編集とファイル保存は未接続 |
+| [cron/__init__](cron/__init__.rs) | [cron/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/__init__.py) | 1.0.6 | 一部対応 | 定期実行の公開API。CronStoreでプロファイル単位にジョブを保存 |
 | [cron/blueprint_catalog](cron/blueprint_catalog.rs) | [cron/blueprint_catalog.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/blueprint_catalog.py) | 1.0.6 | 一部対応 | 定期処理のテンプレート16件と入力値を検査。上流スキルの自動割当は行わない |
 | [cron/blueprint_plugins](cron/blueprint_plugins.rs) | [cron/blueprint_plugins.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/blueprint_plugins.py) | 1.0.6 | 一部対応 | 明示登録されたテンプレートを解決。プラグイン探索は未対応 |
 | [cron/bot_chat_legacy](cron/bot_chat_legacy.rs) | [cron/bot_chat_legacy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/bot_chat_legacy.py) | 1.0.6 | 一部対応 | 既存配信記録の結果判定、再試行、受領確認。ライブ転送と保存は未接続 |
@@ -228,14 +228,14 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [cron/inbox](cron/inbox.rs) | [cron/inbox.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/inbox.py) | 1.0.6 | 一部対応 | 受信セッションと実行IDを照合。保存先は呼び出し側で指定 |
 | [cron/incidents](cron/incidents.rs) | [cron/incidents.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/incidents.py) | 1.0.6 | 一部対応 | 障害の集約、再通知・復旧と配信失敗をSQLiteに記録。常駐処理は未接続 |
 | [cron/job_args](cron/job_args.rs) | [cron/job_args.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/job_args.py) | 1.0.6 | 一部対応 | ジョブの引数検証と更新値の組み立て。設定の読み出しは呼び出し側で指定 |
-| [cron/job_definition](cron/job_definition.rs) | [cron/job_definition.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/job_definition.py) | 1.0.6 | 一部対応 | 一時停止した下書きの重複判定と定義変更。排他制御と保存先、JSON正規化は外部から指定 |
-| [cron/jobs](cron/jobs.rs) | [cron/jobs.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs.py) | 1.0.6 | 一部対応 | 一時停止、実行可能状態、表示用状態と終端状態の判定。作成・保存と予定計算は未対応 |
+| [cron/job_definition](cron/job_definition.rs) | [cron/job_definition.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/job_definition.py) | 1.0.6 | 一部対応 | 一時停止した下書きの重複判定と定義変更。CronStoreの排他保存に対応。JSON正規化は外部指定 |
+| [cron/jobs](cron/jobs.rs) | [cron/jobs.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs.py) | 1.0.6 | 一部対応 | ジョブ作成・編集・休止・再開・即時実行・削除、予定計算、JSON保存、実行結果と出力管理。特殊cron式・全件の期限走査は未対応 |
 | [cron/jobs_error_text](cron/jobs_error_text.rs) | [cron/jobs_error_text.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_error_text.py) | 1.0.6 | 一部対応 | 保存前のエラー秘匿と文字数制限。秘匿処理の未登録時は本文を保存しない |
 | [cron/jobs_invariants](cron/jobs_invariants.rs) | [cron/jobs_invariants.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_invariants.py) | 1.0.6 | 一部対応 | ジョブ状態の整合性検査。保存処理との接続は未対応 |
 | [cron/jobs_model_pin](cron/jobs_model_pin.rs) | [cron/jobs_model_pin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_model_pin.py) | 1.0.6 | 一部対応 | モデル固定設定を処理。プロバイダー解決は呼び出し側で指定 |
 | [cron/jobs_normalize](cron/jobs_normalize.rs) | [cron/jobs_normalize.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_normalize.py) | 1.0.6 | 一部対応 | ジョブ入力と参照元の正規化。上位の設定処理は未接続 |
 | [cron/jobs_oneshot_diagnostics](cron/jobs_oneshot_diagnostics.rs) | [cron/jobs_oneshot_diagnostics.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_oneshot_diagnostics.py) | 1.0.6 | 一部対応 | 単発ジョブの診断。履歴の照合に必要な情報は呼び出し側から供給 |
-| [cron/jobs_time](cron/jobs_time.rs) | [cron/jobs_time.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_time.py) | 1.0.6 | 一部対応 | 猶予時間、実行時刻の分散、IANA時刻変換。OSのTZif明示遷移に限定 |
+| [cron/jobs_time](cron/jobs_time.rs) | [cron/jobs_time.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_time.py) | 1.0.6 | 一部対応 | 猶予時間、実行時刻の分散、IANA時刻変換と夏時間終了時の重複時刻。OSのTZif明示遷移に限定 |
 | [cron/jobs_tristate](cron/jobs_tristate.rs) | [cron/jobs_tristate.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/jobs_tristate.py) | 1.0.6 | 対応 | 遅延分の実行と応答整形の設定で真・偽・継承を区別 |
 | [cron/lifecycle_guard](cron/lifecycle_guard.rs) | [cron/lifecycle_guard.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/lifecycle_guard.py) | 1.0.6 | 一部対応 | Gateway停止・再起動の事前検査。ローカルの単純なコマンドが対象で、シェル全構文の検査は未対応 |
 | [cron/missed_runs](cron/missed_runs.rs) | [cron/missed_runs.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/missed_runs.py) | 1.0.6 | 一部対応 | 未実行分の繰り越しと履歴更新。次回予定の計算と排他保存は外部から指定 |
@@ -246,7 +246,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [cron/prompt_scan](cron/prompt_scan.rs) | [cron/prompt_scan.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/prompt_scan.py) | 1.0.6 | 一部対応 | 定期処理の指示文と不可視文字の検査。上流の一部パターンは未対応 |
 | [cron/quota_hold](cron/quota_hold.rs) | [cron/quota_hold.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/quota_hold.py) | 1.0.6 | 一部対応 | 利用制限の待機時間抽出、通知と復帰判定。認証エラー分類と次回予定の計算は外部から指定 |
 | [cron/routine_offer](cron/routine_offer.rs) | [cron/routine_offer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/routine_offer.py) | 1.0.6 | 一部対応 | 定期処理の提案生成。自動推論は行わない |
-| [cron/scheduler](cron/scheduler.rs) | [cron/scheduler.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler.py) | 1.0.6 | 一部対応 | ホーム別の同時実行管理、実行権の解放、失敗通知と再起動待ち判定。常駐処理・モデル実行は未接続 |
+| [cron/scheduler](cron/scheduler.rs) | [cron/scheduler.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler.py) | 1.0.6 | 一部対応 | 登録・取消・実行権の照合、監視結果の確定、配信と完了処理。実行ホストと常駐処理は未接続 |
 | [cron/scheduler_adoption](cron/scheduler_adoption.rs) | [cron/scheduler_adoption.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_adoption.py) | 1.0.6 | 対応 | SQLite競合時の待機と再試行、ワーカー終了時の引き継ぎ確認 |
 | [cron/scheduler_authority](cron/scheduler_authority.rs) | [cron/scheduler_authority.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_authority.py) | 1.0.6 | 一部対応 | 要求IDと受理記録、実行先・再起動判定。Gateway送信は未接続 |
 | [cron/scheduler_bookkeeping](cron/scheduler_bookkeeping.rs) | [cron/scheduler_bookkeeping.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/scheduler_bookkeeping.py) | 1.0.6 | 一部対応 | 結果と配信状態の判定、終了処理。セッション保存先は呼び出し側で指定 |
@@ -310,6 +310,30 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [設定ホーム](hermes_constants.rs) | [`hermes_constants.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_constants.py) | 1.0.6 | 一部対応 | 両版とも `AMATERAS_HOME`、既定は `~/.amateras`。旧設定は参照しない |
 
 履歴の整合性判定と並べ直しはRustライブラリから利用できます。`order_tool_results_by_call(&mut messages)` は履歴をその場で更新し、修復したグループ数を返します。モデルに渡す履歴は必要な場合だけ並べ直します。SQLiteの記録順は変えず、再開可否は保存時の履歴で判定します。欠落した結果の補完やツールの再実行は行いません。[テスト例](tests/session_rules.rs)で対象範囲を確認できます。
+
+### 定期ジョブの保存（Rust API）
+
+`cron::CronStore::open(home)` は指定したプロファイルの `cron/jobs.json` を読み書きします。作成時に `paused` を指定すると、実行予定を確定せずに保存できます。ジョブ名が重複した場合はIDで指定します。
+
+```rust
+use amateras_agent::cron::CronStore;
+use serde_json::json;
+
+fn save_report(home: &std::path::Path) -> Result<String, String> {
+    let store = CronStore::open(home)?;
+    let job = store.create_job(&json!({
+        "name": "週次レポート",
+        "schedule": "0 9 * * MON",
+        "timezone": "Asia/Tokyo",
+        "prompt": "今週の作業を要約する",
+        "paused": true,
+        "deliver": "local"
+    }))?;
+    Ok(job["id"].as_str().ok_or("missing job ID")?.to_owned())
+}
+```
+
+保存処理はプロファイル内のSQLiteロックを使用します。同じJSONファイルを外部ツールから同時に編集しないでください。常駐スケジューラーの起動や外部サービスへの接続は行いません。
 
 ### 未対応・保留・対象外
 

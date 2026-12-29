@@ -3,6 +3,7 @@ use super::{
     anthropic_message_convert::assistant_replay_carrier,
     anthropic_thinking_policy::anthropic_thinking_route,
 };
+pub type PatchFn<'a> = dyn FnMut(&str, Value) + 'a;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -112,7 +113,7 @@ impl SessionReplay {
         &mut self,
         messages: &mut [Value],
         clear_usage_anchor: impl FnOnce(),
-        patch: Option<&mut dyn FnMut(&str, Value)>,
+        patch: Option<&mut PatchFn<'_>>,
     ) -> usize {
         clear_usage_anchor();
         let mut current = Rejected::new();

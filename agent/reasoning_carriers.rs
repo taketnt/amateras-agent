@@ -1,5 +1,6 @@
 //! Preserve provider-declared assistant metadata without leaking it to incompatible routes.
 use super::reasoning_promotion::is_signed_thinking_block;
+pub type ReplayFn<'a> = dyn FnMut(&CarrierMap) -> Result<CarrierMap, String> + 'a;
 use serde_json::{json, Map, Value};
 
 pub const CARRIER_TYPE: &str = "amateras.native_assistant";
@@ -125,7 +126,7 @@ pub fn replay_message_parts(message: &mut Value) -> (String, String) {
     let calls = message["tool_calls"]
         .as_array()
         .is_some_and(|a| a.iter().any(|v| v.is_object()));
-    if refusal && !calls && !content.as_str().is_some_and(|s| !s.trim().is_empty()) {
+    if refusal && !calls && content.as_str().is_none_or(|s| s.trim().is_empty()) {
         return (String::new(), reason);
     }
     if reason.is_empty() {
@@ -212,7 +213,7 @@ pub fn shape_wire_carriers(
     keys: &CarrierKeys,
     gemini: bool,
     keep_fn_sig: bool,
-    mut replay: Option<&mut dyn FnMut(&CarrierMap) -> Result<CarrierMap, String>>,
+    mut replay: Option<&mut ReplayFn<'_>>,
 ) -> Vec<Value> {
     let mut out = messages.to_vec();
     let mut updates = Vec::new();

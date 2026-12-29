@@ -1,9 +1,10 @@
 use serde_json::Value;
 
+type VerbCounts = Vec<(&'static str, &'static str, usize)>;
 pub const SUMMARY_PREFIX: &str = "⋯";
 #[derive(Default, Clone, Debug)]
 pub struct TurnTally {
-    verbs: Vec<(&'static str, Vec<(&'static str, &'static str, usize)>)>,
+    verbs: Vec<(&'static str, VerbCounts)>,
     pub other_tools: usize,
     pub lines_added: usize,
     pub lines_removed: usize,

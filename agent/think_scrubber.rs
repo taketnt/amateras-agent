@@ -127,7 +127,7 @@ impl StreamingThinkScrubber {
                     })
                     .min();
                 if let Some((i, start, j, end)) =
-                    paired.filter(|p| open.map_or(true, |o| p.0 <= o.0))
+                    paired.filter(|p| open.is_none_or(|o| p.0 <= o.0))
                 {
                     self.emit(&mut out, &s[..i]);
                     self.last_hidden.push_str(&s[start..j]);

@@ -77,9 +77,7 @@ pub fn validate_tool_calls(calls: &[Value]) -> Result<(), String> {
         if id.is_empty()
             || !ids.insert(id)
             || c["type"] != "function"
-            || !c["function"]["name"]
-                .as_str()
-                .is_some_and(|s| !s.trim().is_empty())
+            || c["function"]["name"].as_str().is_none_or(|s| s.trim().is_empty())
             || !c["function"]["arguments"]
                 .as_str()
                 .is_some_and(|s| serde_json::from_str::<Value>(s).is_ok_and(|v| v.is_object()))

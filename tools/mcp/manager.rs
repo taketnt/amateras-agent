@@ -258,6 +258,17 @@ impl<H: TransportHost> MCPManager<H> {
         tool: &str,
         args: &Value,
     ) -> Result<Value, String> {
+        self.call_tool_until(policy,ctx,tool,args,None)
+    }
+
+    pub fn call_tool_until(
+        &mut self,
+        policy: &mut McpPolicy,
+        ctx: &ApprovalContext,
+        tool: &str,
+        args: &Value,
+        deadline: Option<Instant>,
+    ) -> Result<Value, String> {
         let entry = self.bound(policy)?;
         if !entry.ready() {
             return Err("MCP server not connected".into());
@@ -298,6 +309,17 @@ impl<H: TransportHost> MCPManager<H> {
                 return Err(call_failure(TransportFailure::Forbidden));
             }
             let wire = json!({"name":raw,"arguments":args});
+            // Recompute after approval, including any time spent waiting for the operator.
+            let timeout = match deadline {
+                Some(end) => {
+                    let left = end.saturating_duration_since(Instant::now());
+                    if left.is_zero() {
+                        return Err(call_failure(TransportFailure::NotDispatched));
+                    }
+                    timeout.min(left)
+                }
+                None => timeout,
+            };
             session.rpc(method, &wire, timeout).map_err(|f| {
                 if !matches!(
                     f,

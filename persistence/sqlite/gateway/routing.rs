@@ -1,15 +1,31 @@
-use super::{_routes as routes,_local_lineage as handoff};
-use crate::{cron::jobs_time::now_epoch,persistence::{gateway::routing::*,conversation::sessions::{SessionRecord,TitleSource,SessionLineageKind},
-    core::{identity::SessionId,errors::PersistenceError,artifacts::SessionArtifacts},
-    sqlite::conversation::_store::{sessions::{get_session,parse_model_config},sql_common::{ensure_store_schema,resume_lineage_ids,sql_session_last_active}}}};
-use rusqlite::{params,Connection,OptionalExtension,TransactionBehavior,Transaction};
-use serde_json::{Value,json};
-use std::{collections::{BTreeMap,BTreeSet,HashSet},sync::Mutex};
+use super::{_local_lineage as handoff, _routes as routes};
+use crate::{
+    cron::jobs_time::now_epoch,
+    persistence::{
+        conversation::sessions::{SessionLineageKind, SessionRecord, TitleSource},
+        core::{artifacts::SessionArtifacts, errors::PersistenceError, identity::SessionId},
+        gateway::routing::*,
+        sqlite::conversation::_store::{
+            sessions::{get_session, parse_model_config},
+            sql_common::{ensure_store_schema, resume_lineage_ids, sql_session_last_active},
+        },
+    },
+};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashSet},
+    sync::Mutex,
+};
 
-pub fn ensure_routing_schema(db:&Connection)->rusqlite::Result<()> {
+pub fn ensure_routing_schema(db: &Connection) -> rusqlite::Result<()> {
     ensure_store_schema(db)?;
-    for col in ["transport_profile","handoff_state"] {
-        if !db.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('sessions') WHERE name=?)",[col],|r|r.get::<_,bool>(0))? {
+    for col in ["transport_profile", "handoff_state"] {
+        if !db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('sessions') WHERE name=?)",
+            [col],
+            |r| r.get::<_, bool>(0),
+        )? {
             db.execute_batch(&format!("ALTER TABLE sessions ADD COLUMN {col} TEXT"))?;
         }
     }
@@ -17,15 +33,22 @@ pub fn ensure_routing_schema(db:&Connection)->rusqlite::Result<()> {
         entry_json TEXT NOT NULL,updated_at REAL NOT NULL,PRIMARY KEY(scope,session_key));
         CREATE INDEX IF NOT EXISTS idx_session_keys ON sessions(session_key,source);")
 }
-pub(super) fn err(e:rusqlite::Error)->PersistenceError {PersistenceError::PermanentStoreError(e.to_string())}
-fn record(v:&Value)->SessionRecord {
-    let string=|k:&str|v[k].as_str().map(str::to_owned);
-    let integer=|k:&str|v[k].as_i64().unwrap_or_default();
-    let cfg=parse_model_config(&v["model_config"]);
-    let kind=if !cfg["_reset_from"].is_null(){SessionLineageKind::Reset}
-        else if !cfg["_branched_from"].is_null(){SessionLineageKind::Branch}
-        else if !cfg["_delegate_from"].is_null(){SessionLineageKind::Delegate}
-        else {SessionLineageKind::None};
+pub(super) fn err(e: rusqlite::Error) -> PersistenceError {
+    PersistenceError::PermanentStoreError(e.to_string())
+}
+fn record(v: &Value) -> SessionRecord {
+    let string = |k: &str| v[k].as_str().map(str::to_owned);
+    let integer = |k: &str| v[k].as_i64().unwrap_or_default();
+    let cfg = parse_model_config(&v["model_config"]);
+    let kind = if !cfg["_reset_from"].is_null() {
+        SessionLineageKind::Reset
+    } else if !cfg["_branched_from"].is_null() {
+        SessionLineageKind::Branch
+    } else if !cfg["_delegate_from"].is_null() {
+        SessionLineageKind::Delegate
+    } else {
+        SessionLineageKind::None
+    };
     SessionRecord {
         session_id: SessionId(string("id").unwrap_or_default()),
         source: string("source").unwrap_or_default(),
@@ -36,10 +59,15 @@ fn record(v:&Value)->SessionRecord {
         chat_type: string("chat_type"),
         thread_id: string("thread_id"),
         display_name: string("display_name"),
-        origin: string("origin_json").and_then(|s|serde_json::from_str(&s).ok()),
-        expiry_finalized: integer("expiry_finalized")!=0 || v["expiry_finalized"]==true,
+        origin: string("origin_json").and_then(|s| serde_json::from_str(&s).ok()),
+        expiry_finalized: integer("expiry_finalized") != 0 || v["expiry_finalized"] == true,
         model: string("model"),
-        model_config: cfg.as_object().into_iter().flatten().map(|(k,v)|(k.clone(),v.clone())).collect(),
+        model_config: cfg
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect(),
         system_prompt: string("system_prompt"),
         system_prompt_hash: string("system_prompt_hash"),
         parent_session_id: string("parent_session_id").map(SessionId),
@@ -62,7 +90,12 @@ fn record(v:&Value)->SessionRecord {
         git_repo_root: string("git_repo_root"),
         git_metadata_generation: integer("git_metadata_generation"),
         title: string("title"),
-        title_source: match v["title_source"].as_str(){Some("llm")=>Some(TitleSource::Llm),Some("derived")=>Some(TitleSource::Derived),Some("user")=>Some(TitleSource::User),_=>None},
+        title_source: match v["title_source"].as_str() {
+            Some("llm") => Some(TitleSource::Llm),
+            Some("derived") => Some(TitleSource::Derived),
+            Some("user") => Some(TitleSource::User),
+            _ => None,
+        },
         last_activity_at: v["last_activity_at"].as_f64(),
         last_activity_description: string("last_activity_description"),
         last_activity_provenance: string("last_activity_provenance"),
@@ -78,17 +111,19 @@ fn record(v:&Value)->SessionRecord {
         profile_name: string("profile_name"),
         transport_profile: string("transport_profile"),
         rewind_count: integer("rewind_count"),
-        archived: integer("archived")!=0 || v["archived"]==true,
-        auto_archived: integer("archived")==2,
-        pinned: integer("pinned")!=0 || v["pinned"]==true,
-        hidden: integer("hidden")!=0 || v["hidden"]==true,
+        archived: integer("archived") != 0 || v["archived"] == true,
+        auto_archived: integer("archived") == 2,
+        pinned: integer("pinned") != 0 || v["pinned"] == true,
+        hidden: integer("hidden") != 0 || v["hidden"] == true,
         last_read_at: v["last_read_at"].as_f64(),
-        tool_pin: string("tool_names").and_then(|s|serde_json::from_str(&s).ok()),
+        tool_pin: string("tool_names").and_then(|s| serde_json::from_str(&s).ok()),
         transcript_revision: integer("revision"),
         runtime_revision: integer("runtime_revision"),
         runtime_generation: integer("runtime_generation"),
         lineage_origin_id: string("lineage_origin_id").map(SessionId),
-        model_config_corrupt: v["model_config"].as_str().is_some_and(|s|!s.is_empty() && serde_json::from_str::<Object>(s).is_err()),
+        model_config_corrupt: v["model_config"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty() && serde_json::from_str::<Object>(s).is_err()),
         model_config_json: string("model_config"),
         origin_json: string("origin_json"),
         tool_names: string("tool_names"),
@@ -98,25 +133,50 @@ fn record(v:&Value)->SessionRecord {
         turn_started_at: v["turn_started_at"].as_f64(),
     }
 }
-pub struct SQLiteRoutingRepository {db:Mutex<Connection>,profile:String}
+pub struct SQLiteRoutingRepository {
+    db: Mutex<Connection>,
+    profile: String,
+}
 impl SQLiteRoutingRepository {
-    pub fn new(db:Connection,profile:String)->RoutingResult<Self>{
+    pub fn new(db: Connection, profile: String) -> RoutingResult<Self> {
         ensure_routing_schema(&db).map_err(err)?;
-        Ok(Self{db:Mutex::new(db),profile})
+        Ok(Self {
+            db: Mutex::new(db),
+            profile,
+        })
     }
-    fn with<T>(&self,write:bool,f:impl FnOnce(&Transaction<'_>)->rusqlite::Result<T>)->RoutingResult<T>{
-        let mut db=self.db.lock().map_err(|_|PersistenceError::StoreUnavailable("routing lock poisoned".into()))?;
-        let tx=db.transaction_with_behavior(if write {TransactionBehavior::Immediate}else{TransactionBehavior::Deferred}).map_err(err)?;
-        let result=f(&tx).map_err(err)?;
+    fn with<T>(
+        &self,
+        write: bool,
+        f: impl FnOnce(&Transaction<'_>) -> rusqlite::Result<T>,
+    ) -> RoutingResult<T> {
+        let mut db = self
+            .db
+            .lock()
+            .map_err(|_| PersistenceError::StoreUnavailable("routing lock poisoned".into()))?;
+        let tx = db
+            .transaction_with_behavior(if write {
+                TransactionBehavior::Immediate
+            } else {
+                TransactionBehavior::Deferred
+            })
+            .map_err(err)?;
+        let result = f(&tx).map_err(err)?;
         tx.commit().map_err(err)?;
         Ok(result)
     }
 }
 impl RoutingRepository for SQLiteRoutingRepository {
-    fn upsert_routing_entry(&self,key:&str,entry:&str,scope:&str)->RoutingResult<()>{
-        self.with(true,|tx|routes::upsert(tx,scope,key,entry,now_epoch()).map(|_|()))
+    fn upsert_routing_entry(&self, key: &str, entry: &str, scope: &str) -> RoutingResult<()> {
+        self.with(true, |tx| {
+            routes::upsert(tx, scope, key, entry, now_epoch()).map(|_| ())
+        })
     }
-    fn replace_routing_entries(&self,entries:&BTreeMap<String,String>,scope:&str)->RoutingResult<BTreeSet<String>>{
+    fn replace_routing_entries(
+        &self,
+        entries: &BTreeMap<String, String>,
+        scope: &str,
+    ) -> RoutingResult<BTreeSet<String>> {
         self.with(true,|tx|{
             let mut skipped=BTreeSet::new();
             let mut keep=Vec::new();
@@ -130,11 +190,20 @@ impl RoutingRepository for SQLiteRoutingRepository {
             Ok(skipped)
         })
     }
-    fn fence_retired_routes(&self,ids:&[String],ns:&str,expiring:&[String])->RoutingResult<()>{
-        self.with(true,|tx|routes::fence_shared_routes(tx,ns,ids,expiring,now_epoch()))
+    fn fence_retired_routes(
+        &self,
+        ids: &[String],
+        ns: &str,
+        expiring: &[String],
+    ) -> RoutingResult<()> {
+        self.with(true, |tx| {
+            routes::fence_shared_routes(tx, ns, ids, expiring, now_epoch())
+        })
     }
-    fn record_session_peer(&self,p:RecordSessionPeerRequest<'_>)->RoutingResult<()>{
-        if p.session_id.is_empty() || p.session_key.is_none_or(str::is_empty){return Ok(());}
+    fn record_session_peer(&self, p: RecordSessionPeerRequest<'_>) -> RoutingResult<()> {
+        if p.session_id.is_empty() || p.session_key.is_none_or(str::is_empty) {
+            return Ok(());
+        }
         self.with(true,|tx|{
             let ids=if p.include_compression_ancestors {resume_lineage_ids(tx,p.session_id)?} else {
                 tx.execute(r#"INSERT INTO sessions(id,revision,phase,row_count,todos,source,created_source,profile_name,started_at)
@@ -155,29 +224,42 @@ impl RoutingRepository for SQLiteRoutingRepository {
             Ok(())
         })
     }
-    fn sweep_routing_entries_for_sessions(&self,ids:&[String])->RoutingResult<i64>{
-        let ids:HashSet<_>=ids.iter().map(String::as_str).collect();
-        self.with(true,|tx|routes::sweep(tx,|_,id|ids.contains(id)))
+    fn sweep_routing_entries_for_sessions(&self, ids: &[String]) -> RoutingResult<i64> {
+        let ids: HashSet<_> = ids.iter().map(String::as_str).collect();
+        self.with(true, |tx| routes::sweep(tx, |_, id| ids.contains(id)))
     }
-    fn route_retired(&self,key:&str,entry:&str)->RoutingResult<bool>{
-        self.with(false,|tx|routes::route_retired(tx,key,entry,now_epoch()))
+    fn route_retired(&self, key: &str, entry: &str) -> RoutingResult<bool> {
+        self.with(false, |tx| {
+            routes::route_retired(tx, key, entry, now_epoch())
+        })
     }
-    fn load_routing_entries(&self,scope:&str)->RoutingResult<BTreeMap<String,String>>{
-        self.with(false,|tx|{
-            let mut stmt=tx.prepare("SELECT session_key,entry_json FROM gateway_routing WHERE scope=?")?;
-            let rows=stmt.query_map([scope],|r|Ok((r.get(0)?,r.get(1)?)))?;
+    fn load_routing_entries(&self, scope: &str) -> RoutingResult<BTreeMap<String, String>> {
+        self.with(false, |tx| {
+            let mut stmt =
+                tx.prepare("SELECT session_key,entry_json FROM gateway_routing WHERE scope=?")?;
+            let rows = stmt.query_map([scope], |r| Ok((r.get(0)?, r.get(1)?)))?;
             rows.collect()
         })
     }
-    fn routing_entry_for_session(&self,id:&str)->RoutingResult<Option<Object>>{
+    fn routing_entry_for_session(&self, id: &str) -> RoutingResult<Option<Object>> {
         self.with(false,|tx|{
             let raw:Option<String>=tx.query_row("SELECT entry_json FROM gateway_routing WHERE
                 CASE WHEN json_valid(entry_json) THEN json_extract(entry_json,'$.session_id')=? END LIMIT 1",[id],|r|r.get(0)).optional()?;
             Ok(raw.and_then(|s|serde_json::from_str(&s).ok()))
         })
     }
-    fn latest_session_for_peer(&self,source:&str,user:Option<&str>,key:Option<&str>,chat:Option<&str>,kind:Option<&str>,thread:Option<&str>)->RoutingResult<Option<RecoveredPeerSession>>{
-        let Some(key)=key.filter(|s|!s.is_empty()) else {return Ok(None);};
+    fn latest_session_for_peer(
+        &self,
+        source: &str,
+        user: Option<&str>,
+        key: Option<&str>,
+        chat: Option<&str>,
+        kind: Option<&str>,
+        thread: Option<&str>,
+    ) -> RoutingResult<Option<RecoveredPeerSession>> {
+        let Some(key) = key.filter(|s| !s.is_empty()) else {
+            return Ok(None);
+        };
         self.with(false,|tx|{
             for by_key in [true,false] {
                 if !by_key && (chat.is_none() || kind.is_none()){break;}
@@ -203,8 +285,16 @@ impl RoutingRepository for SQLiteRoutingRepository {
             Ok(None)
         })
     }
-    fn session_for_origin(&self,platform:&str,chat:&str,thread:Option<&str>,user:Option<&str>)->RoutingResult<Option<String>>{
-        if platform.is_empty() || chat.is_empty(){return Ok(None);}
+    fn session_for_origin(
+        &self,
+        platform: &str,
+        chat: &str,
+        thread: Option<&str>,
+        user: Option<&str>,
+    ) -> RoutingResult<Option<String>> {
+        if platform.is_empty() || chat.is_empty() {
+            return Ok(None);
+        }
         self.with(false,|tx|{
             let mut q=tx.prepare("SELECT id,COALESCE(user_id,'') FROM sessions WHERE source=?1 COLLATE NOCASE AND session_key IS NOT NULL
                 AND chat_id=?2 AND ended_at IS NULL AND (?3 IS NULL OR COALESCE(thread_id,'')=?3) ORDER BY started_at DESC")?;
@@ -216,8 +306,10 @@ impl RoutingRepository for SQLiteRoutingRepository {
             Ok(rows.into_iter().next().map(|r|r.0))
         })
     }
-    fn adopt_orphan(&self,orphan:&str,donor:&str)->RoutingResult<bool>{
-        if orphan.is_empty() || donor.is_empty() || orphan==donor {return Ok(false);}
+    fn adopt_orphan(&self, orphan: &str, donor: &str) -> RoutingResult<bool> {
+        if orphan.is_empty() || donor.is_empty() || orphan == donor {
+            return Ok(false);
+        }
         self.with(true,|tx|{
             let changed=tx.execute("UPDATE sessions AS o SET (session_key,chat_id,chat_type,thread_id,user_id,origin_json,display_name,parent_session_id)=
                 (SELECT d.session_key,COALESCE(o.chat_id,d.chat_id),COALESCE(o.chat_type,d.chat_type),COALESCE(o.thread_id,d.thread_id),
@@ -232,7 +324,7 @@ impl RoutingRepository for SQLiteRoutingRepository {
             Ok(true)
         })
     }
-    fn orphaned_sessions(&self,max_gap:Option<f64>)->RoutingResult<Vec<OrphanReport>>{
+    fn orphaned_sessions(&self, max_gap: Option<f64>) -> RoutingResult<Vec<OrphanReport>> {
         self.with(false,|tx|{
             let gap=max_gap.unwrap_or(ORPHAN_ADOPTION_MAX_GAP_S);
             let mut q=tx.prepare(&format!("SELECT o.id,o.source,o.started_at,{},o.parent_session_id,o.user_id,o.profile_name,
@@ -269,8 +361,10 @@ impl RoutingRepository for SQLiteRoutingRepository {
             Ok(reports)
         })
     }
-    fn never_active_keyed_sessions(&self,days:f64)->RoutingResult<Vec<NeverActiveSession>>{
-        if !days.is_finite() || days<0. {return Err(err(rusqlite::Error::InvalidQuery));}
+    fn never_active_keyed_sessions(&self, days: f64) -> RoutingResult<Vec<NeverActiveSession>> {
+        if !days.is_finite() || days < 0. {
+            return Err(err(rusqlite::Error::InvalidQuery));
+        }
         self.with(false,|tx|{
             let mut q=tx.prepare("SELECT id,session_key,source,chat_id,chat_type,user_id,started_at FROM sessions s
                 WHERE session_key IS NOT NULL AND ended_at IS NULL AND title IS NULL AND last_activity_at IS NULL AND last_active IS NULL
@@ -281,9 +375,24 @@ impl RoutingRepository for SQLiteRoutingRepository {
             rows.collect()
         })
     }
-    fn prune_never_active(&self,days:f64,_artifacts:Option<&SessionArtifacts>,_media_root:&str)->RoutingResult<NeverActivePrune>{
-        let rows=self.never_active_keyed_sessions(days)?;
-        if !rows.is_empty(){return Err(PersistenceError::CapabilityUnsupported("guarded session deletion".into()));}
-        Ok(NeverActivePrune{sessions_deleted:0,routing_entries_deleted:0,sessions_skipped:0,deleted_ids:vec![],removed_ids:vec![]})
+    fn prune_never_active(
+        &self,
+        days: f64,
+        _artifacts: Option<&SessionArtifacts>,
+        _media_root: &str,
+    ) -> RoutingResult<NeverActivePrune> {
+        let rows = self.never_active_keyed_sessions(days)?;
+        if !rows.is_empty() {
+            return Err(PersistenceError::CapabilityUnsupported(
+                "guarded session deletion".into(),
+            ));
+        }
+        Ok(NeverActivePrune {
+            sessions_deleted: 0,
+            routing_entries_deleted: 0,
+            sessions_skipped: 0,
+            deleted_ids: vec![],
+            removed_ids: vec![],
+        })
     }
 }

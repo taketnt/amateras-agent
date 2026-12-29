@@ -20,27 +20,27 @@ pub mod persistence {
         pub mod routing;
     }
     pub mod sqlite {
-pub mod gateway {
-pub mod _delivery_ledger;
-pub mod _local_lineage;
-pub mod _routes;
-pub mod routing;
-}
-pub mod admin {
-pub mod _backup;
-pub mod _base;
-pub mod _doctor;
-pub mod _lost_and_found;
-pub mod _maintenance;
-pub mod _reconcile;
-pub mod _recovery;
-pub mod _schema_history;
-pub mod profile_repair;
-pub mod store;
-}
-pub mod _dashboard_procs;
-pub mod long_read;
-pub mod services;
+        pub mod gateway {
+            pub mod _delivery_ledger;
+            pub mod _local_lineage;
+            pub mod _routes;
+            pub mod routing;
+        }
+        pub mod admin {
+            pub mod _backup;
+            pub mod _base;
+            pub mod _doctor;
+            pub mod _lost_and_found;
+            pub mod _maintenance;
+            pub mod _reconcile;
+            pub mod _recovery;
+            pub mod _schema_history;
+            pub mod profile_repair;
+            pub mod store;
+        }
+        pub mod _dashboard_procs;
+        pub mod long_read;
+        pub mod services;
         pub mod authority {
             pub mod _admission_media;
             pub mod _admission_owner;
@@ -77,23 +77,23 @@ pub mod services;
         pub mod _backend;
         pub use __init__::*;
         pub mod _state {
-pub mod common;
-pub mod darwinfds;
-pub mod dbfile;
-pub mod errors;
-pub mod guard;
-pub mod health;
-pub mod holders;
-pub mod lockguard;
-pub mod lockowners;
-pub mod packed_rows;
-pub mod readpool;
-pub mod repair;
-pub mod write;
+            pub mod common;
+            pub mod darwinfds;
+            pub mod dbfile;
+            pub mod errors;
+            pub mod guard;
+            pub mod health;
+            pub mod holders;
             pub mod keys;
+            pub mod lockguard;
+            pub mod lockowners;
+            pub mod packed_rows;
+            pub mod readpool;
+            pub mod repair;
+            pub mod write;
         }
         pub mod housekeeping {
-pub mod _retirement;
+            pub mod _retirement;
             pub mod _settled_results;
             pub(crate) mod maintenance;
             pub mod profile_identity;

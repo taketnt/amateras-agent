@@ -202,7 +202,9 @@ impl SQLiteStore<'_> {
         }
         f(slot.as_mut().expect("opened connection"))
     }
-pub fn health(&self)->super::services::SQLiteStorageHealth{super::services::SQLiteStorageHealth(self.store_path().to_owned())}
+    pub fn health(&self) -> super::services::SQLiteStorageHealth {
+        super::services::SQLiteStorageHealth(self.store_path().to_owned())
+    }
     pub fn plan_rewind(
         &self,
         sid: &str,

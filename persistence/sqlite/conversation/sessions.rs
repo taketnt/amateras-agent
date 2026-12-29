@@ -190,8 +190,8 @@ pub(crate) fn connect(path: &Path, create: bool) -> Result<Connection, String> {
     super::super::authority::admissions::ensure_admission_schema(&tx).map_err(err)?;
     super::super::authority::bindings::ensure_binding_schema(&tx).map_err(err)?;
     super::super::authority::runtime::ensure_runtime_schema(&tx).map_err(err)?;
-super::super::gateway::routing::ensure_routing_schema(&tx).map_err(err)?;
-super::super::gateway::_delivery_ledger::ensure_obligations_table(&tx).map_err(err)?;
+    super::super::gateway::routing::ensure_routing_schema(&tx).map_err(err)?;
+    super::super::gateway::_delivery_ledger::ensure_obligations_table(&tx).map_err(err)?;
     super::lineage::ensure_lineage_schema(&tx).map_err(err)?;
     super::_store::usage::ensure_usage_schema(&tx).map_err(err)?;
     super::_store::search::ensure_search_schema(&tx).map_err(err)?;

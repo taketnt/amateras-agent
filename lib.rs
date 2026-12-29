@@ -40,11 +40,6 @@ pub mod agent {
         pub mod workspace;
         pub use __init__::Services;
     }
-    pub mod completion_notices {
-        pub mod awaiting;
-        pub mod offload;
-        pub mod rendering;
-    }
     pub mod conversation_loop;
     pub mod deadline;
     pub mod empty_response_guard;

@@ -202,9 +202,6 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 
 | 機能 | 移植元 | 元バージョン | 対応状況 | 対応範囲・差分 |
 |---|---|---|---|---|
-| [completion_notices/awaiting](agent/completion_notices/awaiting.rs) | [`agent/completion_notices/awaiting.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/completion_notices/awaiting.py) | 1.0.6 | 一部対応 | 完了待ちイベントの保持と解放 |
-| [completion_notices/offload](agent/completion_notices/offload.rs) | [`agent/completion_notices/offload.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/completion_notices/offload.py) | 1.0.6 | 一部対応 | 通知のバックグラウンド実行 |
-| [completion_notices/rendering](agent/completion_notices/rendering.rs) | [`agent/completion_notices/rendering.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/completion_notices/rendering.py) | 1.0.6 | 一部対応 | 完了・監視通知の集約と表示 |
 | [deadline](agent/deadline.rs) | [`agent/deadline.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/deadline.py) | 1.0.6 | 一部対応 | 期限管理と処理の中止 |
 | [empty_response_guard](agent/empty_response_guard.rs) | [`agent/empty_response_guard.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/empty_response_guard.py) | 1.0.6 | 一部対応 | 空応答の続行判定 |
 | [lsp/__init__](agent/lsp/__init__.rs) | [`agent/lsp/__init__.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/__init__.py) | 1.0.6 | 一部対応 | プロファイル別サービス管理 |

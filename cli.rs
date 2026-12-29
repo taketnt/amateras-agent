@@ -46,11 +46,17 @@ fn run_original(args: &[String]) -> Result<(), String> {
         [cmd, rest @ ..]
             if matches!(
                 cmd.as_str(),
-                "kanban" | "project" | "projects" | "approvals"
+                "kanban" | "project" | "projects" | "approvals" | "cron" | "pairing" | "checkpoints"
             ) =>
         {
             let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
-            let result = if cmd == "approvals" {
+            let result = if cmd == "cron" {
+                amateras_agent::hermes_cli::cron::run(&words)
+            } else if cmd == "pairing" {
+                amateras_agent::hermes_cli::pairing::run(&words)
+            } else if cmd == "checkpoints" {
+                amateras_agent::hermes_cli::checkpoints::run(&words)
+            } else if cmd == "approvals" {
                 amateras_agent::hermes_cli::subcommands::approvals::run(&words)
             } else if cmd == "kanban" {
                 amateras_agent::hermes_cli::kanban::run(&words)
@@ -148,6 +154,9 @@ fn run_original(args: &[String]) -> Result<(), String> {
                 "amateras chat --provider {} [--session ID] PROMPT",
                 amateras_agent::directsdk::ID
             );
+            println!("amateras cron [action] [options]");
+            println!("amateras pairing <list|approve|revoke|clear-pending>");
+            println!("amateras checkpoints [status|list|prune|clear|clear-legacy] [options]");
             println!("amateras status ID");
             println!("amateras gateway PORT");
             println!("amateras slack manifest [--write [PATH]]");
@@ -161,7 +170,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras pin ID\namateras unpin ID");
         }
         [cmd] if cmd == "--version" => {
-            println!("amateras {} (original)", env!("CARGO_PKG_VERSION"))
+            println!("amateras {} (original)", amateras_agent::hermes_cli::version_info::get_version_info(false).display_version())
         }
         [cmd, ..] if amateras_agent::hermes_cli::subcommands::_registry::parser(cmd).is_some() => {
             use amateras_agent::hermes_cli::subcommands::{_registry, _shared::Parsed};

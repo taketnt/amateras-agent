@@ -14,7 +14,7 @@ RustとCargo、システムのSQLite 3開発用ライブラリが必要です。
 
 | ビルド | Cargoオプション | CLI | タスク一覧の置換時にオブジェクト以外の項目がある場合 |
 |---|---|---|---|
-| 原版（original） | `--no-default-features` | `gateway`、`chat`、`status`、`resume`、`stop`、`archive`、`unarchive`、`pin`、`unpin` | 上流に合わせて該当項目を `(invalid item)` に置換 |
+| 原版（original） | `--no-default-features` | `gateway`、`chat`、`status`、`resume`、`stop`、`archive`、`unarchive`、`pin`、`unpin`、`cron`、`pairing`、`checkpoints` | 上流に合わせて該当項目を `(invalid item)` に置換 |
 | 拡張版（extended） | `--features extended` | 原版の全機能、`profile`、`step`、`check-write` | 更新全体を拒否し、変更前の状態を保持 |
 
 次のコマンドで出力先を分けると、両版を同時に保持できます。
@@ -111,6 +111,21 @@ amateras gateway 8080
 3. 回答を受け付けるとHTTP 200と `resolved: 1` が返ります。ツール実行結果は別途処理されます。回答済み・期限切れ・別要求のIDは409、IDの欠落や無効な選択は400です。120秒以内に回答がない場合はその操作を拒否します。拒否後もモデルが回答を返せるため、Runの完了は操作の成功を保証しません。
 
 永続記憶は既定で無効です。有効時は `AMATERAS_HOME` 内の `tool_approvals.db` にダイジェストを保存し、同じBearerキー・ツール・引数の組で再利用します。明示的な `deny` が優先されます。`AMATERAS_REMEMBER_APPROVALS=0` で再起動すると既存の承認も参照しません。保存した承認の個別取消APIは未対応です。
+
+## ローカルのジョブ・ペアリング・チェックポイントを確認する
+
+原版と拡張版で同じコマンドを使えます。対象は現在のプロファイルです。
+
+```sh
+amateras cron list --all
+amateras cron history
+amateras pairing list
+amateras checkpoints status --limit 10
+```
+
+- `cron` でジョブの作成、編集、一時停止、再開、削除と履歴確認ができます。CLIからの即時実行、外部配信先やURL監視の設定は未対応です。
+- `pairing approve <platform> <request-id>` で保留中の申請を承認できます。一覧には承認コードを表示しません。`pairing revoke <platform> <user_id>` でアクセスを取り消せます。
+- `checkpoints prune` は保存期間と使用量に基づいて履歴を整理します。`clear` は履歴全体、`clear-legacy` は旧形式のアーカイブを削除します。削除前に対象を確認してください。`--force` を付けると確認を省略します。
 
 ## セッションを保存する
 
@@ -1289,7 +1304,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tui_gateway/side_attachments](tui_gateway/side_attachments.rs) | [tui_gateway/side_attachments.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/side_attachments.py) | 1.0.6 | 一部対応 | 添付の形式と登録済みファイルの検査。モデルへの入力組み立ては未対応 |
 | [tui_gateway/hosted_room_lease_keeper](tui_gateway/hosted_room_lease_keeper.rs) | [tui_gateway/hosted_room_lease_keeper.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/hosted_room_lease_keeper.py) | 1.0.6 | 一部対応 | 待機中のリース更新。部屋の保存層は呼び出し側 |
 | [tui_gateway/git_probe](tui_gateway/git_probe.rs) | [tui_gateway/git_probe.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/git_probe.py) | 1.0.6 | 一部対応 | リポジトリ根の調査とキャッシュ。safe.directory の引き継ぎと子プロセス群の停止は未対応 |
-| [コマンドライン](cli.rs) | [`cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cli.py) | 1.0.6 | 一部対応 | 両版で会話・復旧・固定・手動整理、拡張版で `profile`、`step`、`check-write`、環境変数による自動整理を提供。対話シェルやセットアップ機能は未対応 |
+| [コマンドライン](cli.rs) | [`cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cli.py) | 1.0.6 | 一部対応 | 両版で会話・復旧・固定・手動整理・cron・ペアリング・チェックポイント管理、拡張版で `profile`、`step`、`check-write`、環境変数による自動整理を提供。対話シェルやセットアップ機能は未対応 |
 | [操作別ポリシー](approval/tool_policy.rs) | [approval/tool_policy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/approval/tool_policy.py) | 1.0.6 | 一部対応 | 最終引数による判定。複雑なglobや宛先文字列の分解は未対応 |
 | [承認者の判定](gateway/approval_actor.rs) | [gateway/approval_actor.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/approval_actor.py) | 1.0.6 | 一部対応 | 依頼者・指定承認者・管理者の照合。会話の範囲を確認。ボタンやリアクションの受信は未対応 |
 | [cron/__init__](cron/__init__.rs) | [cron/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/cron/__init__.py) | 1.0.6 | 一部対応 | 定期実行の公開API。CronStoreでの保存とLocalRuntimeでの期限走査・単回実行 |
@@ -2011,6 +2026,11 @@ fn run_report(
 | [hermes_cli/toolset_scope](hermes_cli/toolset_scope.rs) | [hermes_cli/toolset_scope.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/toolset_scope.py) | 1.0.6 | 一部対応 | 除外プラットフォーム専用ツールを拒否 |
 | [sqlite_support](sqlite_support.rs) | [sqlite_support.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/sqlite_support.py) | 1.0.6 | 一部対応 | DB初期化、列の重複追加抑止、同期設定とバージョン判定。WAL方針は呼出側 |
 | [storage_user_copy](storage_user_copy.rs) | [storage_user_copy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/storage_user_copy.py) | 1.0.6 | 一部対応 | 領域不足・未保存の応答案内と領域再確認。その他の障害分類は一部未対応 |
+| [hermes_cli/checkpoints](hermes_cli/checkpoints.rs) | [hermes_cli/checkpoints.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/checkpoints.py) | 1.0.6 | 一部対応 | 履歴の確認、整理、全削除、旧アーカイブ削除をCLIに接続。Gitの探索は標準配置に限定 |
+| [hermes_cli/cron](hermes_cli/cron.rs) | [hermes_cli/cron.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cron.py) | 1.0.6 | 一部対応 | SQLiteとCLIを接続しジョブ管理・履歴・障害記録・メモを提供。即時実行・外部配信は未対応 |
+| [hermes_cli/pairing](hermes_cli/pairing.rs) | [hermes_cli/pairing.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/pairing.py) | 1.0.6 | 一部対応 | 採用5種の申請一覧、承認、取消、保留解除をCLIとSQLiteに接続。承認コードは一覧に非表示 |
+| [hermes_cli/subcommands/checkpoints](hermes_cli/subcommands/checkpoints.rs) | [hermes_cli/subcommands/checkpoints.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/checkpoints.py) | 1.0.6 | 一部対応 | 共通レジストリからチェックポイントの引数解析とヘルプに接続。対話確認は実行側で処理 |
+| [hermes_cli/version_info](hermes_cli/version_info.rs) | [hermes_cli/version_info.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/version_info.py) | 1.0.6 | 一部対応 | 実行ファイルと同じディレクトリのinstall-stamp.jsonから版を解決。未設定時はCargoの版を使用。Git履歴からの判定は未対応 |
 | [hermes_cli/cli_backup_command](hermes_cli/cli_backup_command.rs) | [hermes_cli/cli_backup_command.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_backup_command.py) | 1.0.6 | 一部対応 | バックアップコマンドの引数正規化。実行はホスト側 |
 | [hermes_cli/cli_commands_worktree](hermes_cli/cli_commands_worktree.rs) | [hermes_cli/cli_commands_worktree.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_commands_worktree.py) | 1.0.6 | 一部対応 | 作業ツリー移動失敗時の状態復旧。Git操作はホスト側 |
 | [hermes_cli/cli_reload_command](hermes_cli/cli_reload_command.rs) | [hermes_cli/cli_reload_command.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_reload_command.py) | 1.0.6 | 一部対応 | 再読込とMCP操作の確認経路。実行はホスト側 |
@@ -2266,7 +2286,7 @@ fn run_report(
 | [hermes_cli/subcommands/config](hermes_cli/subcommands/config.rs) | [hermes_cli/subcommands/config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/config.py) | 1.0.6 | 一部対応 | config の9操作、7引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/connectors](hermes_cli/subcommands/connectors.rs) | [hermes_cli/subcommands/connectors.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/connectors.py) | 1.0.6 | 一部対応 | connectors・connector-transfer の8操作、17引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/console](hermes_cli/subcommands/console.rs) | [hermes_cli/subcommands/console.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/console.py) | 1.0.6 | 一部対応 | console の構文とヘルプ。ハンドラーの接続は別途必要。 |
-| [hermes_cli/subcommands/cron](hermes_cli/subcommands/cron.rs) | [hermes_cli/subcommands/cron.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/cron.py) | 1.0.6 | 一部対応 | cron の14操作、79引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
+| [hermes_cli/subcommands/cron](hermes_cli/subcommands/cron.rs) | [hermes_cli/subcommands/cron.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/cron.py) | 1.0.6 | 一部対応 | cron の14操作、79引数の構文とヘルプ。ローカル管理は接続済み。即時実行は未対応。 |
 | [hermes_cli/subcommands/debug](hermes_cli/subcommands/debug.rs) | [hermes_cli/subcommands/debug.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/debug.py) | 1.0.6 | 一部対応 | debug の2操作、6引数の構文とヘルプ。Nous送信を除外。 |
 | [hermes_cli/subcommands/doctor](hermes_cli/subcommands/doctor.rs) | [hermes_cli/subcommands/doctor.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/doctor.py) | 1.0.6 | 一部対応 | doctor の3引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/dump](hermes_cli/subcommands/dump.rs) | [hermes_cli/subcommands/dump.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/dump.py) | 1.0.6 | 一部対応 | dump の1引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
@@ -2284,7 +2304,7 @@ fn run_report(
 | [hermes_cli/subcommands/moa](hermes_cli/subcommands/moa.rs) | [hermes_cli/subcommands/moa.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/moa.py) | 1.0.6 | 一部対応 | moa の3操作、2引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/model](hermes_cli/subcommands/model.rs) | [hermes_cli/subcommands/model.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/model.py) | 1.0.6 | 一部対応 | model の7引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/monitoring](hermes_cli/subcommands/monitoring.rs) | [hermes_cli/subcommands/monitoring.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/monitoring.py) | 1.0.6 | 一部対応 | monitoring の1操作、構文とヘルプ。ハンドラーの接続は別途必要。 |
-| [hermes_cli/subcommands/pairing](hermes_cli/subcommands/pairing.rs) | [hermes_cli/subcommands/pairing.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/pairing.py) | 1.0.6 | 一部対応 | pairing の4操作、4引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
+| [hermes_cli/subcommands/pairing](hermes_cli/subcommands/pairing.rs) | [hermes_cli/subcommands/pairing.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/pairing.py) | 1.0.6 | 一部対応 | pairing の4操作、4引数の構文とヘルプ。採用5種のローカル管理に接続。 |
 | [hermes_cli/subcommands/pause](hermes_cli/subcommands/pause.rs) | [hermes_cli/subcommands/pause.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/pause.py) | 1.0.6 | 一部対応 | pause・resume の1引数の構文とヘルプ。ハンドラーの接続は別途必要。 |
 | [hermes_cli/subcommands/peer](hermes_cli/subcommands/peer.rs) | [hermes_cli/subcommands/peer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/peer.py) | 1.0.6 | 一部対応 | peer の7操作、18引数の構文とヘルプ。実通信は未接続。 |
 | [hermes_cli/subcommands/plugins](hermes_cli/subcommands/plugins.rs) | [hermes_cli/subcommands/plugins.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/plugins.py) | 1.0.6 | 一部対応 | plugins の20操作、49引数の構文とヘルプ。ハンドラーの接続は別途必要。 |

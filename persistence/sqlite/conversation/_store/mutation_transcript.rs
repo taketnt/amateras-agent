@@ -1,31 +1,58 @@
 //! Retain rewound rows for audit. Session row_count is the physical append offset.
-use super::{write_guards::write_guards_reject,uid_carry::snapshot_display_links,compaction_display::rewind_repaired_replies,uid_projection::{stored_rows,id,active},todo::get_latest_todo_result};
-use rusqlite::{params,Transaction,Result,Error::InvalidQuery};
-use serde_json::{json,Value};
+use super::{
+    compaction_display::rewind_repaired_replies,
+    todo::get_latest_todo_result,
+    uid_carry::snapshot_display_links,
+    uid_projection::{active, id, stored_rows},
+    write_guards::write_guards_reject,
+};
+use rusqlite::{params, Error::InvalidQuery, Result, Transaction};
+use serde_json::{json, Value};
 
-pub fn rewind_in_transaction(tx:&Transaction<'_>,sid:&str,target:i64,expected_ids:&[i64],expected_content:&Value,revision:i64)->Result<Vec<i64>>{
-    if target<=0||write_guards_reject(tx,sid,false)?{return Err(InvalidQuery);}
+pub fn rewind_in_transaction(
+    tx: &Transaction<'_>,
+    sid: &str,
+    target: i64,
+    expected_ids: &[i64],
+    expected_content: &Value,
+    revision: i64,
+) -> Result<Vec<i64>> {
+    if target <= 0 || write_guards_reject(tx, sid, false)? {
+        return Err(InvalidQuery);
+    }
     let busy:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM session_admissions WHERE target_session_id=?1 AND status IN ('started','unknown')) OR EXISTS(SELECT 1 FROM worker_executions WHERE session_id=?1 AND status IN ('registered','running','unknown'))",[sid],|r|r.get(0))?;
-    if busy{return Err(InvalidQuery);}
-    let rows=stored_rows(tx,sid)?;
-    let ids:Vec<_>=rows.iter().filter(|r|active(r)).filter_map(id).collect();
-    if ids!=expected_ids{return Err(InvalidQuery);}
-    let start=ids.iter().position(|v|*v==target).ok_or(InvalidQuery)?;
-    let row=rows.iter().find(|r|id(r)==Some(target)).ok_or(InvalidQuery)?;
-    if row["role"]!="user"||&row["content"]!=expected_content{return Err(InvalidQuery);}
-    let links=snapshot_display_links(tx,sid)?;
-    rewind_repaired_replies(tx,sid,target)?;
+    if busy {
+        return Err(InvalidQuery);
+    }
+    let rows = stored_rows(tx, sid)?;
+    let ids: Vec<_> = rows.iter().filter(|r| active(r)).filter_map(id).collect();
+    if ids != expected_ids {
+        return Err(InvalidQuery);
+    }
+    let start = ids.iter().position(|v| *v == target).ok_or(InvalidQuery)?;
+    let row = rows
+        .iter()
+        .find(|r| id(r) == Some(target))
+        .ok_or(InvalidQuery)?;
+    if row["role"] != "user" || &row["content"] != expected_content {
+        return Err(InvalidQuery);
+    }
+    let links = snapshot_display_links(tx, sid)?;
+    rewind_repaired_replies(tx, sid, target)?;
     let mut update=tx.prepare("UPDATE messages SET body=json_set(body,'$.active',0,'$.compacted',0) WHERE session_id=?1 AND rowid=?2 AND coalesce(json_extract(body,'$.active'),1)=1")?;
-    for rid in &ids[start..]{
-        if update.execute(params![sid,rid])?!=1{return Err(InvalidQuery);}
-        for earlier in links.get(rid).into_iter().flatten(){
+    for rid in &ids[start..] {
+        if update.execute(params![sid, rid])? != 1 {
+            return Err(InvalidQuery);
+        }
+        for earlier in links.get(rid).into_iter().flatten() {
             tx.execute("UPDATE messages SET body=json_set(body,'$.compacted',0) WHERE session_id=?1 AND rowid=?2 AND json_extract(body,'$.display_kind')='steer' AND json_extract(body,'$.display_order')=?3",params![sid,earlier,rid])?;
         }
     }
 
-    let todos=get_latest_todo_result(tx,sid,None)?.unwrap_or_else(||json!({"revision":0,"todos":[]}).to_string());
-    let state:Value=serde_json::from_str(&todos).map_err(|_|InvalidQuery)?;
-    crate::todo::TodoStore::restore(&state).map_err(|_|InvalidQuery)?;
+    let todos = get_latest_todo_result(tx, sid, None)?
+        .unwrap_or_else(|| json!({"revision":0,"todos":[]}).to_string());
+    let state: Value = serde_json::from_str(&todos).map_err(|_| InvalidQuery)?;
+    crate::todo::TodoStore::restore(&state).map_err(|_| InvalidQuery)?;
     if tx.execute("UPDATE sessions SET revision=revision+1,rewind_count=rewind_count+1,phase=?1,todos=?2,updated_at=CAST(strftime('%s','now') AS INTEGER) WHERE id=?3 AND revision=?4 AND archived=0 AND row_count=?5",params![if start==0{"new"}else{"complete"},todos,sid,revision,rows.len()])?!=1{return Err(InvalidQuery);}
     Ok(ids[start..].to_vec())
 }

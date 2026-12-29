@@ -22,7 +22,7 @@ fn todo_name(name: &Value) -> bool {
 fn paired(calls: &Value, id: &str) -> bool {
     decoded(calls).as_array().is_some_and(|list| {
         list.iter().any(|call| {
-            if call["id"] != id {
+            if crate::session_rules::turns::coalesce_tool_call_id(call) != id {
                 return false;
             }
             let f = &call["function"];
@@ -82,7 +82,7 @@ pub fn get_latest_todo_result(
         let ids = resume_lineage_ids(conn, sid)?;
         let mut removed = HashMap::<String, i64>::new();
         let mut query=conn.prepare("SELECT rowid,body FROM messages WHERE session_id=?1
-            AND json_extract(body,'$.role')='tool' AND json_extract(body,'$.tool_name') IN ('todo','todo_list')
+            AND json_extract(body,'$.role')='tool' AND coalesce(json_extract(body,'$.tool_name'),'todo_list') IN ('todo','todo_list')
             AND COALESCE(json_extract(body,'$.active'),1)=0 AND COALESCE(json_extract(body,'$.compacted'),0)=0")?;
         for id in &ids {
             let mut rows = query.query([id])?;
@@ -100,7 +100,7 @@ pub fn get_latest_todo_result(
             }
         }
         let mut candidates=conn.prepare("SELECT rowid,seq,body FROM messages WHERE session_id=?1
-            AND json_extract(body,'$.role')='tool' AND json_extract(body,'$.tool_name') IN ('todo','todo_list')
+            AND json_extract(body,'$.role')='tool' AND coalesce(json_extract(body,'$.tool_name'),'todo_list') IN ('todo','todo_list')
             AND (COALESCE(json_extract(body,'$.active'),1)=1 OR json_extract(body,'$.compacted')=1)
             AND length(json_extract(body,'$.content'))<=?2 ORDER BY seq DESC")?;
         let mut previous = conn.prepare(

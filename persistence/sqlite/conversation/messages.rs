@@ -47,15 +47,16 @@ pub(super) fn read_resume(
         })
         .map_err(|e| e.to_string())?;
     let mut result = vec![];
-    for (expected,row) in rows.enumerate() {
+    for (expected, row) in rows.enumerate() {
         let (seq, text) = row.map_err(|e| e.to_string())?;
         let value: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-        if seq != expected
-            || !matches!(value["role"].as_str(), Some("user" | "assistant" | "tool"))
+        if seq != expected || !matches!(value["role"].as_str(), Some("user" | "assistant" | "tool"))
         {
             return Err("invalid stored transcript".into());
         }
-        if super::_store::uid_projection::active(&value){result.push(value);}
+        if super::_store::uid_projection::active(&value) {
+            result.push(value);
+        }
     }
     if result.len() != live {
         return Err("incomplete transcript".into());

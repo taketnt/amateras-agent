@@ -1,7 +1,7 @@
 use super::{
     sql_common::{in_one_read, resume_lineage_ids},
     tool_preview::{read_plain_rows_with_preview, Page},
-    uid_projection::{active, id, resolve_uid_rows, stored_rows},
+    uid_projection::{id, stored_rows},
 };
 use crate::persistence::{
     conversation::messages::{TranscriptCursor, TranscriptRead, TranscriptView},
@@ -109,17 +109,42 @@ pub fn get_messages_page(
                 next_cursor: None,
             });
         }
-        if read.tool_preview_chars.is_none() && (read.view==TranscriptView::Display||ids.len()>1&&read.view==TranscriptView::Active){
-            let set=super::lineage_tail::lineage_rows(db,&ids,read.view==TranscriptView::Display)?;
-            let before=read.before_cursor.as_ref().map(|c|(c.position,c.durable_id.0));
-            let (slice,has_more)=super::lineage_tail::slice_lineage_rows(&set,limit,read.offset as usize,read.latest,before);
-            let next_cursor=if read.latest&&has_more{
-                let first=slice.first().and_then(id).ok_or(InvalidQuery)?;
-                let pos=set.sort_positions.get(&first).copied().unwrap_or(first);
-                let durable=set.first_ids.get(&first).copied().unwrap_or(first);
-                Some(TranscriptCursor::for_lineage(pos,MessageId(durable),read.view,&ids[0]).map_err(|_|InvalidQuery)?)
-            }else{None};
-            return Ok(TranscriptPage{rows:slice.to_vec(),has_more,next_cursor});
+        if read.view == TranscriptView::Display || ids.len() > 1 && read.view == TranscriptView::Active
+        {
+            let set =
+                super::lineage_tail::lineage_rows(db, &ids, read.view == TranscriptView::Display)?;
+            let before = read
+                .before_cursor
+                .as_ref()
+                .map(|c| (c.position, c.durable_id.0));
+            let (slice, has_more) = super::lineage_tail::slice_lineage_rows(
+                &set,
+                limit,
+                read.offset as usize,
+                read.latest,
+                before,
+            );
+            let next_cursor = if read.latest && has_more {
+                let first = slice.first().and_then(id).ok_or(InvalidQuery)?;
+                let pos = set.sort_positions.get(&first).copied().unwrap_or(first);
+                let durable = set.first_ids.get(&first).copied().unwrap_or(first);
+                Some(
+                    TranscriptCursor::for_lineage(pos, MessageId(durable), read.view, &ids[0])
+                        .map_err(|_| InvalidQuery)?,
+                )
+            } else {
+                None
+            };
+            let mut rows=slice.to_vec();
+            if let Some(chars)=read.tool_preview_chars {
+                let extra=read.extra_whole_tool_names.iter().cloned().collect::<Vec<_>>();
+                super::legacy_display::apply_preview(db,&mut rows,Some(chars as usize),&extra)?;
+            }
+            return Ok(TranscriptPage {
+                rows,
+                has_more,
+                next_cursor,
+            });
         }
         let probe = limit.map(|n| n.saturating_add(1));
         let mut rows = if ids.len() == 1 && read.view != TranscriptView::Display {
@@ -127,17 +152,7 @@ pub fn get_messages_page(
         } else {
             let mut all = vec![];
             for sid in &ids {
-                let mut segment = if read.view == TranscriptView::Display {
-                    resolve_uid_rows(db, sid)?
-                } else {
-                    stored_rows(db, sid)?
-                };
-                if read.view == TranscriptView::Active {
-                    segment.retain(active);
-                }
-                if read.view == TranscriptView::Display {
-                    segment.sort_by_key(|r| r["display_order"].as_i64().or_else(|| id(r)));
-                }
+                let mut segment=stored_rows(db,sid)?;
                 if let Some(chars) = read.tool_preview_chars {
                     let selected = segment.iter().filter_map(id).collect::<Vec<_>>();
                     let extra = read

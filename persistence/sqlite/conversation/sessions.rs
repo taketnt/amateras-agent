@@ -65,8 +65,8 @@ impl Store {
                 db,
                 id: id.into(),
                 revision,
-                saved:history.len(),
-                physical:saved,
+                saved: history.len(),
+                physical: saved,
                 phase,
             },
             Agent {
@@ -92,7 +92,7 @@ impl Store {
         }
         append_batch(&tx, &self.id, self.physical, rows)?;
         tx.commit().map_err(err)?;
-        self.physical+=rows.len();
+        self.physical += rows.len();
         self.saved = agent.history.len();
         self.revision += 1;
         self.phase = phase.into();

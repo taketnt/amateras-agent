@@ -172,7 +172,7 @@ impl EngineAdapter for ContextEngineAdapter<'_> {
 
 /// Standalone estimate for uncalibrated routes. A host with provider-specific
 /// audio and reasoning accounting supplies its own counter via with_counter.
-pub(super) fn rough_tokens(messages: &[Value], image_cost: usize) -> usize {
+pub(crate) fn rough_tokens(messages: &[Value], image_cost: usize) -> usize {
     fn image(part: &Value) -> bool {
         matches!(
             part["type"].as_str(),

@@ -16,6 +16,7 @@ pub mod persistence {
         }
         pub mod conversation {
             pub mod _store {
+                pub mod messages;
                 pub mod compression;
             }
             pub mod messages;
@@ -30,6 +31,10 @@ pub mod hermes_cli {
     pub mod partial_compress;
 }
 pub mod agent {
+    pub mod conversation_compression_reply_anchor;
+    pub mod conversation_compression;
+    pub mod context_compressor_window;
+    pub mod context_compressor_tail;
     pub mod compression_automation;
     pub mod compression_lock_attestation;
     pub mod context_compressor;
@@ -47,6 +52,10 @@ pub mod agent {
     pub mod session_activity;
     pub mod usage_anchor;
     pub mod compaction {
+        pub mod transcript_anchors;
+        pub mod summary_input;
+        pub mod conversation_compression_reply_anchor;
+        pub mod attempt;
         pub mod turn {
             pub mod runtime_bridge;
         }

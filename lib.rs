@@ -84,6 +84,33 @@ pub mod persistence {
     }
 }
 pub mod agent {
+pub mod memory_caller_scope;
+pub mod memory_context;
+pub mod memory_cron_retention;
+pub mod memory_delta;
+pub mod memory_manager;
+pub mod memory_manager_tools;
+pub mod memory_provider;
+pub mod plugin_session_fork;
+pub mod prompt_cache_clock;
+pub mod prompt_cache_routes;
+pub mod prompt_cache_scope;
+pub mod prompt_caching;
+pub mod runtime_session_child;
+pub mod runtime_session_lifecycle;
+pub mod runtime_session_store;
+pub mod session_client_env;
+pub mod session_source;
+pub mod prompt_cache_lifecycle {
+pub mod divergence;
+pub mod economics;
+pub mod edge;
+pub mod in_flight;
+pub mod miss;
+pub mod replay;
+pub mod tier;
+pub mod warmer;
+}
     pub mod activity_tracking;
     pub mod agent_init;
     pub mod agent_init_fallback;
@@ -256,6 +283,7 @@ pub mod utils {
     pub mod urls;
 }
 pub mod tools {
+pub mod mcp_tool_agent;
     pub mod calls;
     pub mod todo_tool;
 }

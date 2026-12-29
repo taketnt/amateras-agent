@@ -75,7 +75,9 @@ impl ConfigStore {
     }
 
     pub fn active() -> Result<Self, String> {
-        Ok(Self::for_home(&crate::amateras_constants::get_amateras_home()?))
+        Ok(Self::for_home(
+            &crate::amateras_constants::get_amateras_home()?,
+        ))
     }
 
     pub fn config_path(&self) -> &Path {
@@ -89,7 +91,11 @@ impl ConfigStore {
     ) -> Result<ConfigRead, String> {
         match require_readable_strict_config(&self.strict, &self.path, &parse) {
             Ok(value) => {
-                let origin = if value == json!({}) { ReadOrigin::Empty } else { ReadOrigin::Loaded };
+                let origin = if value == json!({}) {
+                    ReadOrigin::Empty
+                } else {
+                    ReadOrigin::Loaded
+                };
                 Ok(ConfigRead { value, origin })
             }
             Err(e) if policy == OnReadError::Raise => Err(e),
@@ -99,7 +105,10 @@ impl ConfigStore {
                 } else {
                     json!({})
                 };
-                Ok(ConfigRead { value, origin: ReadOrigin::Failed(e) })
+                Ok(ConfigRead {
+                    value,
+                    origin: ReadOrigin::Failed(e),
+                })
             }
         }
     }
@@ -124,7 +133,9 @@ impl ConfigStore {
             fail_closed: policy == OnReadError::Raise,
             ..Default::default()
         };
-        let mut value = self.effective.load_user_config_effective(opts, env, parse)?;
+        let mut value = self
+            .effective
+            .load_user_config_effective(opts, env, parse)?;
         let origin = match self.effective.recovery {
             Some(reason) => ReadOrigin::Failed(reason.into()),
             None if self.effective.empty_read => ReadOrigin::Empty,
@@ -152,8 +163,13 @@ mod tests {
     #[test]
     fn legacy_turn_limit_preserves_explicit_nested_value() {
         let user = json!({"max_turns":5, "agent":{"max_turns":2}});
-        assert_eq!(merge_user_config(&json!({}), user), json!({"agent":{"max_turns":2}}));
-        assert_eq!(merge_user_config(&json!({}), json!({"max_turns":5,"agent":false})),
-                   json!({"agent":{"max_turns":5}}));
+        assert_eq!(
+            merge_user_config(&json!({}), user),
+            json!({"agent":{"max_turns":2}})
+        );
+        assert_eq!(
+            merge_user_config(&json!({}), json!({"max_turns":5,"agent":false})),
+            json!({"agent":{"max_turns":5}})
+        );
     }
 }

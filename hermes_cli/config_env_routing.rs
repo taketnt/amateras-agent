@@ -72,14 +72,24 @@ const CORE: &[&str] = &[
     "TEAMS_DELIVERY_MODE",
     "TEAMS_SERVICE_URL",
     "TEAMS_TEAM_ID",
-    "SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "LINE_CHANNEL_SECRET", "LINE_CHANNEL_ACCESS_TOKEN",
-    "TEAMS_APP_ID", "TEAMS_APP_PASSWORD", "ANTHROPIC_API_KEY", "EXA_API_KEY", "OPENROUTER_API_KEY",
-    "AMATERAS_MODEL_API_KEY", "AMATERAS_DELEGATION_API_KEY",
+    "SLACK_BOT_TOKEN",
+    "SLACK_APP_TOKEN",
+    "LINE_CHANNEL_SECRET",
+    "LINE_CHANNEL_ACCESS_TOKEN",
+    "TEAMS_APP_ID",
+    "TEAMS_APP_PASSWORD",
+    "ANTHROPIC_API_KEY",
+    "EXA_API_KEY",
+    "OPENROUTER_API_KEY",
+    "AMATERAS_MODEL_API_KEY",
+    "AMATERAS_DELEGATION_API_KEY",
 ];
 
 pub fn valid_name(key: &str) -> bool {
     let mut bytes = key.bytes();
-    bytes.next().is_some_and(|c| c.is_ascii_alphabetic() || c == b'_')
+    bytes
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == b'_')
         && bytes.all(|c| c.is_ascii_alphanumeric() || c == b'_')
 }
 
@@ -100,7 +110,11 @@ impl Routing {
         let mut names = BTreeSet::new();
         for section in ["requires_env", "optional_env"] {
             for entry in manifest[section].as_array().into_iter().flatten() {
-                if let Some(name) = entry.as_str().or_else(|| entry["name"].as_str()).filter(|s| valid_name(s)) {
+                if let Some(name) = entry
+                    .as_str()
+                    .or_else(|| entry["name"].as_str())
+                    .filter(|s| valid_name(s))
+                {
                     names.insert(name.to_ascii_uppercase());
                 }
             }
@@ -113,32 +127,55 @@ impl Routing {
     }
 
     pub fn is_registered_env_name(&self, name: &str) -> bool {
-        CORE.contains(&name) || self.declared.contains(name) || is_setup_hidden_env(name)
+        CORE.contains(&name)
+            || self.declared.contains(name)
+            || is_setup_hidden_env(name)
             || self.plugins.values().any(|names| names.contains(name))
     }
 
     pub fn is_env_owned_elsewhere(&self, name: &str, own: Option<&str>) -> bool {
         let name = name.trim().to_ascii_uppercase();
-        let base = name.rsplit_once('_').filter(|(_, n)| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
+        let base = name
+            .rsplit_once('_')
+            .filter(|(_, n)| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
             .map_or(name.as_str(), |(k, _)| k);
         let prefix = format!("{}_", name.split('_').next().unwrap_or(""));
-        let matches = |s: &str| s == name || s == base || (is_setup_hidden_env(&name) && s.starts_with(&prefix));
-        name.starts_with("AMATERAS_") || CORE.iter().any(|s| matches(s)) || self.declared.iter().any(|s| matches(s))
-            || self.plugins.iter().any(|(owner, names)| Some(owner.as_str()) != own && names.iter().any(|s| matches(s)))
+        let matches = |s: &str| {
+            s == name || s == base || (is_setup_hidden_env(&name) && s.starts_with(&prefix))
+        };
+        name.starts_with("AMATERAS_")
+            || CORE.iter().any(|s| matches(s))
+            || self.declared.iter().any(|s| matches(s))
+            || self.plugins.iter().any(|(owner, names)| {
+                Some(owner.as_str()) != own && names.iter().any(|s| matches(s))
+            })
     }
 
     pub fn is_env_setting_key(&self, key: &str) -> bool {
-        valid_name(key) && ((key.as_bytes()[0].is_ascii_uppercase() && key == key.to_ascii_uppercase())
-            || self.is_registered_env_name(&key.to_ascii_uppercase()))
+        valid_name(key)
+            && ((key.as_bytes()[0].is_ascii_uppercase() && key == key.to_ascii_uppercase())
+                || self.is_registered_env_name(&key.to_ascii_uppercase()))
     }
 
-    pub fn read_env_setting<'a>(&self, key: &str, env: &'a Environment, config: &'a Value) -> Option<&'a str> {
-        if !self.is_env_setting_key(key) { return None; }
-        env.get(&key.to_ascii_uppercase()).map(String::as_str).or_else(|| config[key].as_str())
+    pub fn read_env_setting<'a>(
+        &self,
+        key: &str,
+        env: &'a Environment,
+        config: &'a Value,
+    ) -> Option<&'a str> {
+        if !self.is_env_setting_key(key) {
+            return None;
+        }
+        env.get(&key.to_ascii_uppercase())
+            .map(String::as_str)
+            .or_else(|| config[key].as_str())
     }
 
     pub fn edit_setting(
-        &self, key: &str, value: Option<&str>, config: &mut Value,
+        &self,
+        key: &str,
+        value: Option<&str>,
+        config: &mut Value,
         persist: impl FnOnce(&str, Option<&str>, &Value) -> Result<bool, String>,
     ) -> Result<bool, String> {
         let name = key.to_ascii_uppercase();
@@ -148,7 +185,9 @@ impl Routing {
         let mut next = config.clone();
         let fields = next.as_object_mut().ok_or("config must be a mapping")?;
         let stale = fields.remove(key).is_some() | fields.remove(&name).is_some();
-        let normalized = value.map(|v| super::config_credential_values::normalize_env_value_for_write(&name, v)).transpose()?;
+        let normalized = value
+            .map(|v| super::config_credential_values::normalize_env_value_for_write(&name, v))
+            .transpose()?;
         let changed = persist(&name, normalized.as_deref(), &next)?;
         *config = next;
         Ok(changed || stale)
@@ -167,7 +206,9 @@ mod tests {
         assert!(!r.is_env_owned_elsewhere("local_test", Some("a")));
         assert!(!r.is_env_setting_key("model.api_key"));
         let mut doc = json!({"LOCAL_TEST":"old"});
-        assert!(r.edit_setting("local_test", None, &mut doc, |_,_,_| Err("denied".into())).is_err());
+        assert!(r
+            .edit_setting("local_test", None, &mut doc, |_, _, _| Err("denied".into()))
+            .is_err());
         assert_eq!(doc["LOCAL_TEST"], "old");
     }
 }

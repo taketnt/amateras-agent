@@ -17,11 +17,15 @@ pub trait ActionHost {
 }
 
 pub fn turn_message_thread<'a>(
-    context: &'a SessionContext, platform: &str, chat: &str, message: &str,
+    context: &'a SessionContext,
+    platform: &str,
+    chat: &str,
+    message: &str,
 ) -> &'a str {
     if context.bound_session_env("AMATERAS_SESSION_MESSAGE_ID") == message
         && context.bound_session_env("AMATERAS_SESSION_CHAT_ID") == chat
-        && context.bound_session_env("AMATERAS_SESSION_PLATFORM") == platform.trim().to_ascii_lowercase()
+        && context.bound_session_env("AMATERAS_SESSION_PLATFORM")
+            == platform.trim().to_ascii_lowercase()
     {
         context.bound_session_env("AMATERAS_SESSION_THREAD_ID")
     } else {
@@ -39,23 +43,31 @@ impl<H: ActionHost> PlatformActions<'_, H> {
     fn run(&self, verb: &str, platform: &str, chat: &str, target: &str, text: &str) -> Value {
         let name = platform.trim().to_ascii_lowercase();
         let gate = || -> Result<(), &'static str> {
-            if self.plugin_id.trim().is_empty() || !self.host.capability_granted(self.plugin_id, CAPABILITY_ID) {
+            if self.plugin_id.trim().is_empty()
+                || !self.host.capability_granted(self.plugin_id, CAPABILITY_ID)
+            {
                 return Err("capability_not_granted");
             }
-            if [chat,target,text].iter().any(|v| v.trim().is_empty()) {
+            if [chat, target, text].iter().any(|v| v.trim().is_empty()) {
                 return Err("invalid_argument");
             }
             let registry = self.host.registry().ok_or("gateway_unavailable")?;
             if !adopted(&name) {
                 return Err("unknown_platform");
             }
-            let profile = self.host.active_profile().filter(|s| !s.is_empty()).ok_or("adapter_not_registered")?;
+            let profile = self
+                .host
+                .active_profile()
+                .filter(|s| !s.is_empty())
+                .ok_or("adapter_not_registered")?;
             let thread = if verb == "add_reaction" {
                 turn_message_thread(self.context, &name, chat, target)
             } else {
                 target
             };
-            if registry.get(Some(profile), &name).is_none() || !self.host.target_allowed(&name, profile, chat, thread) {
+            if registry.get(Some(profile), &name).is_none()
+                || !self.host.target_allowed(&name, profile, chat, thread)
+            {
                 return Err("adapter_not_registered");
             }
             if !self.host.connected(&name, profile) {
@@ -64,7 +76,12 @@ impl<H: ActionHost> PlatformActions<'_, H> {
             Ok(())
         };
         let error = gate().err().unwrap_or("unsupported_platform_action");
-        self.host.audit(self.plugin_id, verb, if adopted(&name) { &name } else { "unknown" }, error);
+        self.host.audit(
+            self.plugin_id,
+            verb,
+            if adopted(&name) { &name } else { "unknown" },
+            error,
+        );
         json!({"ok":false,"error":error})
     }
 
@@ -84,9 +101,11 @@ mod tests {
     #[test]
     fn turn_route_includes_the_message_and_chat() {
         let mut context = SessionContext::default();
-        context.set_session_vars(&json!({"platform":"slack","chat_id":"c","message_id":"m","thread_id":"t"}));
-        assert_eq!(turn_message_thread(&context,"Slack","c","m"), "t");
-        assert_eq!(turn_message_thread(&context,"slack","c","other"), "");
-        assert_eq!(turn_message_thread(&context,"teams","c","m"), "");
+        context.set_session_vars(
+            &json!({"platform":"slack","chat_id":"c","message_id":"m","thread_id":"t"}),
+        );
+        assert_eq!(turn_message_thread(&context, "Slack", "c", "m"), "t");
+        assert_eq!(turn_message_thread(&context, "slack", "c", "other"), "");
+        assert_eq!(turn_message_thread(&context, "teams", "c", "m"), "");
     }
 }

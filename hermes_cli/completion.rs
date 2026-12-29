@@ -6,18 +6,27 @@ type Tree = BTreeMap<String, BTreeMap<String, String>>;
 const PROFILE_ACTIONS: &[&str] = &["use", "delete", "show", "alias", "rename", "export"];
 
 fn clean(text: &str) -> String {
-    text.chars().filter(|c| c.is_alphanumeric() || " -_./,".contains(*c)).take(60).collect()
+    text.chars()
+        .filter(|c| c.is_alphanumeric() || " -_./,".contains(*c))
+        .take(60)
+        .collect()
 }
 
 fn atom(s: &str) -> bool {
-    !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
 }
 
 fn walk(tree: &mut Tree, path: &str) -> String {
     let mut argv: Vec<_> = path.split_whitespace().collect();
-    if argv.len() > 12 { return String::new(); }
+    if argv.len() > 12 {
+        return String::new();
+    }
     argv.push("--help");
-    let Ok(Parsed::Help(help)) = _registry::parse(&argv) else { return String::new() };
+    let Ok(Parsed::Help(help)) = _registry::parse(&argv) else {
+        return String::new();
+    };
     let mut lines = help.lines();
     let usage = lines.next().unwrap_or("");
     let mut entries = BTreeMap::new();
@@ -43,7 +52,9 @@ fn walk(tree: &mut Tree, path: &str) -> String {
         }
     }
     if path == "completion" {
-        for shell in ["bash", "zsh", "fish"] { entries.insert(shell.into(), String::new()); }
+        for shell in ["bash", "zsh", "fish"] {
+            entries.insert(shell.into(), String::new());
+        }
     }
     tree.insert(path.to_owned(), entries);
     description
@@ -57,7 +68,7 @@ fn registry() -> Tree {
             top.insert(name.into(), walk(&mut tree, name));
         }
     }
-    for flag in ["-p","--profile","-h","--help","-V","--version"] {
+    for flag in ["-p", "--profile", "-h", "--help", "-V", "--version"] {
         top.insert(flag.to_owned(), String::new());
     }
     tree.insert(String::new(), top);
@@ -65,11 +76,13 @@ fn registry() -> Tree {
 }
 
 fn profile_path(path: &str) -> bool {
-    path.strip_prefix("profile ").is_some_and(|s| PROFILE_ACTIONS.contains(&s))
+    path.strip_prefix("profile ")
+        .is_some_and(|s| PROFILE_ACTIONS.contains(&s))
 }
 
 pub fn generate_bash() -> String {
-    let mut out = String::from(r#"# Amateras bash completion
+    let mut out = String::from(
+        r#"# Amateras bash completion
 _amateras_completion() {
     local cur="${COMP_WORDS[COMP_CWORD]}" prev="${COMP_WORDS[COMP_CWORD-1]}"
     local route='' root="${AMATERAS_HOME:-$HOME/.amateras}" word i item dir names=0
@@ -84,11 +97,14 @@ _amateras_completion() {
         route="${route:+$route }$word"
     done
     case "$route" in
-"#);
+"#,
+    );
     for (path, entries) in registry() {
         let words = entries.keys().cloned().collect::<Vec<_>>().join(" ");
         let profiles = if profile_path(&path) { "; names=1" } else { "" };
-        out.push_str(&format!("        '{path}') candidates=({words}){profiles} ;;\n"));
+        out.push_str(&format!(
+            "        '{path}') candidates=({words}){profiles} ;;\n"
+        ));
     }
     out.push_str(r#"    esac
     if [[ "$prev" == -p || "$prev" == --profile ]]; then
@@ -114,7 +130,8 @@ complete -F _amateras_completion amateras
 }
 
 pub fn generate_zsh() -> String {
-    let mut out = String::from(r#"#compdef amateras
+    let mut out = String::from(
+        r#"#compdef amateras
 _amateras() {
     local route='' root="${AMATERAS_HOME:-$HOME/.amateras}" word dir item
     local -a candidates
@@ -128,11 +145,18 @@ _amateras() {
         route="${route:+$route }$word"
     done
     case "$route" in
-"#);
+"#,
+    );
     for (path, entries) in registry() {
-        let words = entries.iter().map(|(name, help)| format!("'{name}:{help}'")).collect::<Vec<_>>().join(" ");
+        let words = entries
+            .iter()
+            .map(|(name, help)| format!("'{name}:{help}'"))
+            .collect::<Vec<_>>()
+            .join(" ");
         let profiles = if profile_path(&path) { "; names=1" } else { "" };
-        out.push_str(&format!("        '{path}') candidates=({words}){profiles} ;;\n"));
+        out.push_str(&format!(
+            "        '{path}') candidates=({words}){profiles} ;;\n"
+        ));
     }
     out.push_str(r#"    esac
     if [[ "$words[CURRENT-1]" == -p || "$words[CURRENT-1]" == --profile ]]; then
@@ -154,7 +178,8 @@ compdef _amateras amateras
 }
 
 pub fn generate_fish() -> String {
-    let mut out = String::from(r#"# Amateras fish completion
+    let mut out = String::from(
+        r#"# Amateras fish completion
 function __amateras_profiles
     set -l root "$HOME/.amateras"
     if set -q AMATERAS_HOME; and test -n "$AMATERAS_HOME"
@@ -194,12 +219,17 @@ function __amateras_candidates
         set key (string join ' ' -- $route)
     end
     switch "$key"
-"#);
+"#,
+    );
     for (path, entries) in registry() {
         out.push_str(&format!("        case '{path}'\n"));
-        if profile_path(&path) { out.push_str("            __amateras_profiles\n"); }
+        if profile_path(&path) {
+            out.push_str("            __amateras_profiles\n");
+        }
         for (name, help) in entries {
-            out.push_str(&format!("            printf '%s\\t%s\\n' '{name}' '{help}'\n"));
+            out.push_str(&format!(
+                "            printf '%s\\t%s\\n' '{name}' '{help}'\n"
+            ));
         }
     }
     out.push_str("    end\nend\ncomplete -c amateras -f -a '(__amateras_candidates)'\n");
@@ -207,7 +237,9 @@ function __amateras_candidates
 }
 
 pub fn run(words: &[&str]) -> Result<String, (i32, String)> {
-    let argv: Vec<_> = std::iter::once("completion").chain(words.iter().copied()).collect();
+    let argv: Vec<_> = std::iter::once("completion")
+        .chain(words.iter().copied())
+        .collect();
     match completion::parse(&argv).map_err(|err| (2, err))? {
         Parsed::Help(help) => Ok(help),
         Parsed::Args(args) => match args["shell"].as_str() {
@@ -228,7 +260,10 @@ mod tests {
         let tree = registry();
         assert!(tree[""].contains_key("cron"));
         assert!(tree["cron"].contains_key("create"));
-        assert!(tree["cron create"].contains_key("--schedule") || tree["cron create"].contains_key("--paused"));
+        assert!(
+            tree["cron create"].contains_key("--schedule")
+                || tree["cron create"].contains_key("--paused")
+        );
         assert!(!tree["cron"].contains_key("add"));
     }
 

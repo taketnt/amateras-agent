@@ -5,12 +5,16 @@ use std::collections::BTreeSet;
 pub fn canonical_provider(raw: &str) -> Option<&'static str> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "anthropic" | "claude" | "claude-code" | "claude-oauth" => Some("anthropic"),
-        "openai-codex" | "codex" | "openai_codex" | "chatgpt" | "chatgpt-codex" => Some("openai-codex"),
+        "openai-codex" | "codex" | "openai_codex" | "chatgpt" | "chatgpt-codex" => {
+            Some("openai-codex")
+        }
         "azure-foundry" | "azure" | "azure-ai-foundry" | "azure-ai" => Some("azure-foundry"),
         "aws" | "aws-bedrock" | "amazon-bedrock" | "amazon" | "bedrock" => Some("bedrock"),
         "vertex" | "google-vertex" | "vertex-ai" | "gcp-vertex" | "vertexai" => Some("vertex"),
         "openrouter" | "or" => Some("openrouter"),
-        "custom" | "ollama" | "local" | "vllm" | "llamacpp" | "llama.cpp" | "llama-cpp" => Some("custom"),
+        "custom" | "ollama" | "local" | "vllm" | "llamacpp" | "llama.cpp" | "llama-cpp" => {
+            Some("custom")
+        }
         _ => None,
     }
 }
@@ -42,20 +46,31 @@ pub fn get_label(raw: &str) -> Option<&'static str> {
 }
 
 pub fn is_aggregator(raw: &str) -> bool {
-    canonical_provider(raw) == Some("openrouter") || raw.trim().to_ascii_lowercase().starts_with("custom:")
+    canonical_provider(raw) == Some("openrouter")
+        || raw.trim().to_ascii_lowercase().starts_with("custom:")
 }
 
 pub fn custom_provider_slug(display_name: &str, key: &str) -> String {
-    let id = if key.trim().is_empty() { display_name } else { key };
+    let id = if key.trim().is_empty() {
+        display_name
+    } else {
+        key
+    };
     let normalized = id.trim().to_lowercase().replace(' ', "-");
-    if normalized.starts_with("custom:") { normalized } else { format!("custom:{normalized}") }
+    if normalized.starts_with("custom:") {
+        normalized
+    } else {
+        format!("custom:{normalized}")
+    }
 }
 
 pub fn custom_provider_aliases(display_name: &str, key: &str) -> BTreeSet<String> {
     let mut result = BTreeSet::new();
     for value in [display_name, key] {
         let raw = value.trim().to_lowercase();
-        if raw.is_empty() { continue; }
+        if raw.is_empty() {
+            continue;
+        }
         let norm = raw.replace(' ', "-");
         result.insert(raw);
         result.insert(custom_provider_slug(&norm, ""));
@@ -90,6 +105,9 @@ mod tests {
         let aliases = custom_provider_aliases("My Model", "custom:mine");
         assert!(aliases.contains("custom:my-model"));
         assert!(aliases.contains("mine"));
-        assert_eq!(custom_provider_slug("ignored", "custom:mine"), "custom:mine");
+        assert_eq!(
+            custom_provider_slug("ignored", "custom:mine"),
+            "custom:mine"
+        );
     }
 }

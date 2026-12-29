@@ -1,5 +1,8 @@
 use super::profiles::{get_profile_dir, valid_id};
-use std::{fs, path::{Path, PathBuf}};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProfileState {
@@ -23,15 +26,25 @@ impl HomeLayout {
     }
 
     pub fn for_home(home: PathBuf) -> Self {
-        let root = home.parent()
+        let root = home
+            .parent()
             .filter(|p| p.ends_with("profiles"))
-            .filter(|_| home.file_name().and_then(|s| s.to_str()).is_some_and(valid_id))
-            .and_then(Path::parent).unwrap_or(&home).to_owned();
+            .filter(|_| {
+                home.file_name()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(valid_id)
+            })
+            .and_then(Path::parent)
+            .unwrap_or(&home)
+            .to_owned();
         Self { home, root }
     }
 
     pub fn for_profile(root: &Path, name: &str) -> Result<Self, String> {
-        Ok(Self { home: get_profile_dir(root, name)?, root: root.to_owned() })
+        Ok(Self {
+            home: get_profile_dir(root, name)?,
+            root: root.to_owned(),
+        })
     }
 
     pub fn home(&self) -> &Path {
@@ -157,15 +170,25 @@ impl HomeLayout {
         if !exists {
             return if retired { Retired } else { Absent };
         }
-        let identity = ["config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db"]
-            .iter().any(|s| {
-                let path = self.home.join(s);
-                path.is_file() || path.is_symlink()
-            });
+        let identity = [
+            "config.yaml",
+            ".env",
+            "SOUL.md",
+            "profile.yaml",
+            "auth.json",
+            "state.db",
+        ]
+        .iter()
+        .any(|s| {
+            let path = self.home.join(s);
+            path.is_file() || path.is_symlink()
+        });
         match (retired, identity) {
             (false, true) => Live,
             (false, false) => Shell,
-            (true, false) if fs::read_to_string(marker).is_ok_and(|s| s.trim() == "deleted") => RetiredShell,
+            (true, false) if fs::read_to_string(marker).is_ok_and(|s| s.trim() == "deleted") => {
+                RetiredShell
+            }
             _ => DeleteIncomplete,
         }
     }
@@ -174,6 +197,14 @@ impl HomeLayout {
 #[test]
 fn explicit_default_has_no_parent_profile() {
     let root = Path::new("a/profiles/nested");
-    assert_eq!(HomeLayout::for_profile(root, "default").unwrap().profile_name(), None);
-    assert_eq!(HomeLayout::for_profile(root, "Ada").unwrap().profile_name(), Some("ada"));
+    assert_eq!(
+        HomeLayout::for_profile(root, "default")
+            .unwrap()
+            .profile_name(),
+        None
+    );
+    assert_eq!(
+        HomeLayout::for_profile(root, "Ada").unwrap().profile_name(),
+        Some("ada")
+    );
 }

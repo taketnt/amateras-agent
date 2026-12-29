@@ -35,8 +35,13 @@ fn extract(cfg: &Value) -> Option<Value> {
 
 fn display(row: &Value) -> String {
     let endpoint = crate::providers::base::hostname(field(row, "base_url"))
-        .map(|s| format!("  [{s}]")).unwrap_or_default();
-    format!("{}  (via {}){endpoint}", field(row, "model"), field(row, "provider"))
+        .map(|s| format!("  [{s}]"))
+        .unwrap_or_default();
+    format!(
+        "{}  (via {}){endpoint}",
+        field(row, "model"),
+        field(row, "provider")
+    )
 }
 
 fn same(a: &Value, b: &Value) -> bool {
@@ -48,7 +53,10 @@ fn same(a: &Value, b: &Value) -> bool {
 fn list(cfg: &Value, status: &str) -> Value {
     let (rows, dropped) = declarations(cfg);
     let labels: Vec<_> = rows.iter().map(display).collect();
-    let primary = extract(&cfg["model"]).and_then(|v| route(&v).ok()).as_ref().map(display);
+    let primary = extract(&cfg["model"])
+        .and_then(|v| route(&v).ok())
+        .as_ref()
+        .map(display);
     json!({"status":status,"primary":primary,"chain":labels,"dropped_entries":dropped})
 }
 
@@ -77,11 +85,17 @@ pub fn cmd_fallback(
     let labels: Vec<_> = chain.iter().map(display).collect();
     let status = match command {
         "add" => {
-            let Some(selection) = host.pick_local()? else { return Ok(list(&config, "cancelled")) };
-            let Some(row) = extract(&selection) else { return Ok(list(&config, "cancelled")) };
+            let Some(selection) = host.pick_local()? else {
+                return Ok(list(&config, "cancelled"));
+            };
+            let Some(row) = extract(&selection) else {
+                return Ok(list(&config, "cancelled"));
+            };
             let clean = route(&row)?;
             if extract(&config["model"]).is_some_and(|primary| same(&primary, &clean))
-                || config["model"].as_str().is_some_and(|s| s.trim().eq_ignore_ascii_case(field(&clean, "model")))
+                || config["model"]
+                    .as_str()
+                    .is_some_and(|s| s.trim().eq_ignore_ascii_case(field(&clean, "model")))
             {
                 return Ok(list(&config, "primary"));
             }
@@ -111,7 +125,10 @@ pub fn cmd_fallback(
         return Err("Configuration or authorization changed during selection".into());
     }
     config["fallback_providers"] = Value::Array(chain);
-    config.as_object_mut().expect("checked configuration").remove("fallback_model");
+    config
+        .as_object_mut()
+        .expect("checked configuration")
+        .remove("fallback_model");
     host.save_config(&config)?;
     Ok(list(&config, status))
 }
@@ -122,35 +139,64 @@ mod tests {
 
     struct Host(Value);
     impl SetupHost for Host {
-        fn load_config(&self) -> Result<Value, String> { Ok(self.0.clone()) }
+        fn load_config(&self) -> Result<Value, String> {
+            Ok(self.0.clone())
+        }
         fn save_config(&mut self, cfg: &Value) -> Result<(), String> {
             self.0 = cfg.clone();
             Ok(())
         }
-        fn deactivate_provider(&mut self) -> Result<(), String> { panic!("primary changed") }
+        fn deactivate_provider(&mut self) -> Result<(), String> {
+            panic!("primary changed")
+        }
     }
     impl DiagnosticHost for Host {
-        fn credentials_ready(&self, _: &Value) -> Option<bool> { None }
+        fn credentials_ready(&self, _: &Value) -> Option<bool> {
+            None
+        }
     }
     impl FallbackHost for Host {
         fn pick_local(&mut self) -> Result<Option<Value>, String> {
-            Ok(Some(json!({"provider":"custom","default":"m","api_key":"hidden"})))
+            Ok(Some(
+                json!({"provider":"custom","default":"m","api_key":"hidden"}),
+            ))
         }
-        fn select_removal(&mut self, _: &[String]) -> Option<usize> { Some(0) }
-        fn confirm_clear(&mut self, _: &[String]) -> bool { false }
-        fn authorize_edit(&self) -> bool { true }
+        fn select_removal(&mut self, _: &[String]) -> Option<usize> {
+            Some(0)
+        }
+        fn confirm_clear(&mut self, _: &[String]) -> bool {
+            false
+        }
+        fn authorize_edit(&self) -> bool {
+            true
+        }
     }
 
     #[test]
     fn local_edit_preserves_primary_and_cancels_clear() {
         let mut host = Host(json!({"model":{"provider":"custom","default":"primary"},
             "fallback_model":{"provider":"anthropic","model":"old"}}));
-        assert_eq!(cmd_fallback(&mut host,"add",false).unwrap()["status"], "added");
+        assert_eq!(
+            cmd_fallback(&mut host, "add", false).unwrap()["status"],
+            "added"
+        );
         assert!(host.0.get("fallback_model").is_none());
         assert!(!host.0.to_string().contains("hidden"));
-        assert_eq!(cmd_fallback(&mut host,"add",false).unwrap()["status"], "duplicate");
-        assert_eq!(cmd_fallback(&mut host,"clear",false).unwrap()["status"], "cancelled");
-        assert_eq!(cmd_fallback(&mut host,"rm",false).unwrap()["chain"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            cmd_fallback(&mut host, "add", false).unwrap()["status"],
+            "duplicate"
+        );
+        assert_eq!(
+            cmd_fallback(&mut host, "clear", false).unwrap()["status"],
+            "cancelled"
+        );
+        assert_eq!(
+            cmd_fallback(&mut host, "rm", false).unwrap()["chain"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
         assert_eq!(host.0["model"]["default"], "primary");
     }
 }

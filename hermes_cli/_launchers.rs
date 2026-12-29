@@ -1,37 +1,59 @@
 //! Native launcher selection scoped to a caller-selected installation.
-use std::{ffi::OsString, fs, path::{Path, PathBuf}};
+use std::{
+    ffi::OsString,
+    fs,
+    path::{Path, PathBuf},
+};
 
 pub const WINDOWS_BIN_LAUNCHERS: &[&str] = &["amateras", "amateras-acp"];
 
 pub fn merge_user_path(existing: &str, entry: &str) -> Option<String> {
     let wanted = entry.trim_end_matches(['/', '\\']);
-    if wanted.is_empty() || entry.contains(';') || entry.chars().any(char::is_control) { return None; }
-    let parts: Vec<_> = existing.split(';').filter(|s| !s.is_empty()).collect();
-    if parts.iter().any(|s| s.trim_end_matches(['/', '\\']).eq_ignore_ascii_case(wanted)) {
+    if wanted.is_empty() || entry.contains(';') || entry.chars().any(char::is_control) {
         return None;
     }
-    Some(std::iter::once(entry).chain(parts).collect::<Vec<_>>().join(";"))
+    let parts: Vec<_> = existing.split(';').filter(|s| !s.is_empty()).collect();
+    if parts
+        .iter()
+        .any(|s| s.trim_end_matches(['/', '\\']).eq_ignore_ascii_case(wanted))
+    {
+        return None;
+    }
+    Some(
+        std::iter::once(entry)
+            .chain(parts)
+            .collect::<Vec<_>>()
+            .join(";"),
+    )
 }
 
 pub fn native_binary(root: &Path, candidate: &Path) -> Option<PathBuf> {
     let root = root.canonicalize().ok()?;
     let path = candidate.canonicalize().ok()?;
-    if !path.starts_with(&root) || path == root || path.file_name()? != format!("amateras{}", std::env::consts::EXE_SUFFIX).as_str() {
+    if !path.starts_with(&root)
+        || path == root
+        || path.file_name()? != format!("amateras{}", std::env::consts::EXE_SUFFIX).as_str()
+    {
         return None;
     }
     let meta = fs::metadata(&path).ok()?;
-    if !meta.is_file() { return None; }
+    if !meta.is_file() {
+        return None;
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if meta.permissions().mode() & 0o111 == 0 { return None; }
+        if meta.permissions().mode() & 0o111 == 0 {
+            return None;
+        }
     }
     Some(path)
 }
 
 pub fn resolve_installation_binary(root: &Path) -> Option<PathBuf> {
     let name = format!("amateras{}", std::env::consts::EXE_SUFFIX);
-    [".amateras/bin", "bin", "", "target/release"].iter()
+    [".amateras/bin", "bin", "", "target/release"]
+        .iter()
         .find_map(|dir| native_binary(root, &root.join(dir).join(&name)))
 }
 
@@ -45,7 +67,9 @@ pub struct Launch {
 
 impl Launch {
     pub fn argv(&self) -> Vec<OsString> {
-        std::iter::once(self.binary.as_os_str().to_owned()).chain(self.args.iter().cloned()).collect()
+        std::iter::once(self.binary.as_os_str().to_owned())
+            .chain(self.args.iter().cloned())
+            .collect()
     }
 
     pub fn revalidate(&self) -> Result<(), &'static str> {
@@ -59,7 +83,12 @@ impl Launch {
     }
 }
 
-pub fn runtime_command(root: &Path, binary: &Path, args: &[OsString], home: Option<&Path>) -> Result<Launch, &'static str> {
+pub fn runtime_command(
+    root: &Path,
+    binary: &Path,
+    args: &[OsString],
+    home: Option<&Path>,
+) -> Result<Launch, &'static str> {
     let command = Launch {
         binary: native_binary(root, binary).ok_or("unverified native launcher")?,
         cwd: root.canonicalize().map_err(|_| "invalid installation")?,
@@ -70,7 +99,11 @@ pub fn runtime_command(root: &Path, binary: &Path, args: &[OsString], home: Opti
     Ok(command)
 }
 
-pub fn installation_command(root: &Path, args: &[OsString], home: Option<&Path>) -> Result<Launch, &'static str> {
+pub fn installation_command(
+    root: &Path,
+    args: &[OsString],
+    home: Option<&Path>,
+) -> Result<Launch, &'static str> {
     let binary = resolve_installation_binary(root).ok_or("no local launcher")?;
     runtime_command(root, &binary, args, home)
 }

@@ -4,23 +4,36 @@ use serde_json::Value;
 use std::fmt::Write;
 
 pub fn escape_html(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-        .replace('"', "&quot;").replace('\'', "&#39;")
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
 }
 
 fn content_text(content: &Value) -> String {
-    let Some(parts) = content.as_array() else { return plain(content) };
-    parts.iter().filter_map(|part| match part["type"].as_str() {
-        Some("text") => Some(plain(&part["text"])),
-        Some("image_url") => Some("[Image Attachment]".into()),
-        _ if !part.is_object() => Some(plain(part)),
-        _ => None,
-    }).collect::<Vec<_>>().join("\n")
+    let Some(parts) = content.as_array() else {
+        return plain(content);
+    };
+    parts
+        .iter()
+        .filter_map(|part| match part["type"].as_str() {
+            Some("text") => Some(plain(&part["text"])),
+            Some("image_url") => Some("[Image Attachment]".into()),
+            _ if !part.is_object() => Some(plain(part)),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn fold(out: &mut String, title: &str, body: &str) {
-    let _ = write!(out, "<details><summary>{}</summary><pre>{}</pre></details>",
-        escape_html(title), escape_html(body));
+    let _ = write!(
+        out,
+        "<details><summary>{}</summary><pre>{}</pre></details>",
+        escape_html(title),
+        escape_html(body)
+    );
 }
 
 fn messages_html(out: &mut String, session: &Value) {
@@ -29,21 +42,37 @@ fn messages_html(out: &mut String, session: &Value) {
         if role == "session_meta" {
             continue;
         }
-        let class: String = role.to_ascii_lowercase().chars().map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c,'-'|'_') { c } else { '-' }
-        }).collect();
-        let _ = write!(out, "<article class=\"message-{class}\"><header>{} <time>{}</time></header>",
-            escape_html(role), escape_html(&iso(&row["timestamp"], true)));
+        let class: String = role
+            .to_ascii_lowercase()
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || matches!(c, '-' | '_') {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        let _ = write!(
+            out,
+            "<article class=\"message-{class}\"><header>{} <time>{}</time></header>",
+            escape_html(role),
+            escape_html(&iso(&row["timestamp"], true))
+        );
         for call in row["tool_calls"].as_array().into_iter().flatten() {
             let function = &call["function"];
             let name = first(function, &["name"], "unknown");
-            fold(out, &format!("Tool Call: {name}"), &first(function, &["arguments"], "{}"));
+            fold(
+                out,
+                &format!("Tool Call: {name}"),
+                &first(function, &["arguments"], "{}"),
+            );
         }
         let body = content_text(&row["content"]);
         if !body.is_empty() {
             let _ = write!(out, "<pre>{}</pre>", escape_html(&body));
         }
-        let reasoning = first(row, &["reasoning","reasoning_content"], "");
+        let reasoning = first(row, &["reasoning", "reasoning_content"], "");
         if !reasoning.is_empty() {
             fold(out, "Reasoning", &reasoning);
         }
@@ -76,24 +105,34 @@ pub fn generate_multi_session_html_export(sessions: &[Value]) -> String {
     if sessions.len() > 1 {
         out.push_str("<nav><strong>Amateras History</strong>");
         for (index, session) in sessions.iter().enumerate() {
-            let mut title = first(session, &["title","preview"], "Untitled Session");
+            let mut title = first(session, &["title", "preview"], "Untitled Session");
             if title.chars().count() > 50 {
                 title = title.chars().take(47).collect::<String>() + "...";
             }
-            let id = first(session, &["id","session_id"], "N/A");
-            let _ = write!(out, "<a href=\"#session-{index}\">{}<small>{} · {}</small></a>",
-                escape_html(&title), escape_html(&id.chars().take(8).collect::<String>()),
-                escape_html(&iso(&session["started_at"],true)));
+            let id = first(session, &["id", "session_id"], "N/A");
+            let _ = write!(
+                out,
+                "<a href=\"#session-{index}\">{}<small>{} · {}</small></a>",
+                escape_html(&title),
+                escape_html(&id.chars().take(8).collect::<String>()),
+                escape_html(&iso(&session["started_at"], true))
+            );
         }
         out.push_str("</nav>");
     }
     out.push_str("<main>");
     for (index, session) in sessions.iter().enumerate() {
-        let title = first(session, &["title","preview"], "Untitled Session");
-        let id = first(session, &["id","session_id"], "N/A");
-        let _ = write!(out,"<section id=\"session-{index}\"><h1>{}</h1><small>{} · {} · {} · {}</small>",
-            escape_html(&title), escape_html(&id), escape_html(&plain(&session["source"])),
-            escape_html(&plain(&session["model"])), escape_html(&iso(&session["started_at"],true)));
+        let title = first(session, &["title", "preview"], "Untitled Session");
+        let id = first(session, &["id", "session_id"], "N/A");
+        let _ = write!(
+            out,
+            "<section id=\"session-{index}\"><h1>{}</h1><small>{} · {} · {} · {}</small>",
+            escape_html(&title),
+            escape_html(&id),
+            escape_html(&plain(&session["source"])),
+            escape_html(&plain(&session["model"])),
+            escape_html(&iso(&session["started_at"], true))
+        );
         if let Some(prompt) = session["system_prompt"].as_str().filter(|s| !s.is_empty()) {
             fold(&mut out, "System prompt", prompt);
         }
@@ -128,7 +167,7 @@ mod tests {
 
     #[test]
     fn sidebar_links_use_ordinals() {
-        let html = generate_multi_session_html_export(&[json!({"id":"#x"}),json!({"id":"#x"})]);
+        let html = generate_multi_session_html_export(&[json!({"id":"#x"}), json!({"id":"#x"})]);
         assert!(html.contains("href=\"#session-1\""));
         assert!(html.contains("id=\"session-0\""));
     }

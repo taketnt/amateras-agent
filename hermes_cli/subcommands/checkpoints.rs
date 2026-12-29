@@ -8,7 +8,8 @@ pub fn parse(words: &[&str]) -> ParseResult {
 #[test]
 fn registry_routes_checkpoint_actions() {
     use super::{_registry, _shared::Parsed};
-    let Parsed::Args(args) = _registry::parse(&["checkpoints", "status", "--limit", "3"]).unwrap() else {
+    let Parsed::Args(args) = _registry::parse(&["checkpoints", "status", "--limit", "3"]).unwrap()
+    else {
         panic!("expected arguments");
     };
     assert_eq!(args["limit"], 3);

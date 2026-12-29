@@ -19,12 +19,19 @@ pub struct Queue {
     inputs: Vec<(String, String, u64)>,
 }
 
-fn id(row: &Value) -> &str { row["admission_id"].as_str().unwrap_or_default() }
-fn sequence(row: &Value) -> i64 { row["sequence"].as_i64().unwrap_or(0) }
+fn id(row: &Value) -> &str {
+    row["admission_id"].as_str().unwrap_or_default()
+}
+fn sequence(row: &Value) -> i64 {
+    row["sequence"].as_i64().unwrap_or(0)
+}
 
 impl Queue {
     pub fn new(session: &str) -> Self {
-        Self { session: session.into(), ..Self::default() }
+        Self {
+            session: session.into(),
+            ..Self::default()
+        }
     }
 
     pub fn publish(&mut self, rows: &[Value], running: bool) {
@@ -35,24 +42,36 @@ impl Queue {
 
     fn remember(&mut self, receipt: &Value, text: &str) -> Result<String, Failure> {
         let admission = id(receipt);
-        if admission.is_empty() { return Err(Failure::Disconnected); }
+        if admission.is_empty() {
+            return Err(Failure::Disconnected);
+        }
         if !self.inputs.iter().any(|(k, _, _)| k == admission) {
             self.inputs.push((admission.into(), text.into(), self.seq));
         }
         Ok(admission.into())
     }
 
-    pub fn submit_queued<T: Transport>(&mut self, c: &mut GatewayClient<T>, text: &str) -> Result<String, Failure> {
+    pub fn submit_queued<T: Transport>(
+        &mut self,
+        c: &mut GatewayClient<T>,
+        text: &str,
+    ) -> Result<String, Failure> {
         let submission = c.transport.request_id();
-        if self.session.is_empty() || submission.is_empty() || !self.own.insert(submission.clone()) {
+        if self.session.is_empty() || submission.is_empty() || !self.own.insert(submission.clone())
+        {
             return Err(Failure::NotSent);
         }
-        let params = json!({"session_id":self.session,"submission_id":submission,"text":text,"queued":true});
+        let params =
+            json!({"session_id":self.session,"submission_id":submission,"text":text,"queued":true});
         let result = match c.call("prompt.submit", params.clone(), None) {
             Err(Failure::Timeout | Failure::Disconnected) => {
                 // Reauthorization is required even when only recovering a lost receipt.
                 c.call("prompt.submit", params, None).map_err(|e| {
-                    if e == Failure::NotSent { Failure::Disconnected } else { e }
+                    if e == Failure::NotSent {
+                        Failure::Disconnected
+                    } else {
+                        e
+                    }
                 })
             }
             result => result,
@@ -61,57 +80,115 @@ impl Queue {
     }
 
     fn fresh(&self) -> impl Iterator<Item = &(String, String, u64)> {
-        self.inputs.iter().filter(|(k,_,seq)| *seq >= self.seq && !self.pending.iter().any(|r| id(r) == k))
+        self.inputs
+            .iter()
+            .filter(|(k, _, seq)| *seq >= self.seq && !self.pending.iter().any(|r| id(r) == k))
     }
 
     pub fn published_queue(&self) -> Vec<&str> {
-        self.pending.iter().filter(|r| r["status"] == "queued")
+        self.pending
+            .iter()
+            .filter(|r| r["status"] == "queued")
             .map(|r| r["text"].as_str().unwrap_or(""))
-            .chain(self.fresh().map(|(_,text,_)| text.as_str())).collect()
+            .chain(self.fresh().map(|(_, text, _)| text.as_str()))
+            .collect()
     }
 
     pub fn queued_rows<T: Transport>(&mut self, c: &mut GatewayClient<T>) -> Vec<(String, String)> {
-        let mut rows: Vec<_> = self.pending.iter()
+        let mut rows: Vec<_> = self
+            .pending
+            .iter()
             .filter(|r| r["status"] == "queued" && !id(r).is_empty())
-            .map(|r| (sequence(r), id(r).to_owned(), r["text"].as_str().unwrap_or("").to_owned())).collect();
-        for (k,text,_) in &self.inputs {
-            let receipt = c.call("prompt.receipt", json!({"session_id":self.session,"admission_id":k}), None);
-            if receipt.is_err() && rows.iter().any(|r| &r.1 == k) { continue; }
+            .map(|r| {
+                (
+                    sequence(r),
+                    id(r).to_owned(),
+                    r["text"].as_str().unwrap_or("").to_owned(),
+                )
+            })
+            .collect();
+        for (k, text, _) in &self.inputs {
+            let receipt = c.call(
+                "prompt.receipt",
+                json!({"session_id":self.session,"admission_id":k}),
+                None,
+            );
+            if receipt.is_err() && rows.iter().any(|r| &r.1 == k) {
+                continue;
+            }
             rows.retain(|r| &r.1 != k);
             match receipt {
-                Ok(r) if r["status"] == "queued" => rows.push((sequence(&r), k.clone(), text.clone())),
-                Ok(_) => { self.missed.insert(k.clone()); }
-                Err(_) => rows.push((1_i64 << 62,k.clone(),text.clone())),
+                Ok(r) if r["status"] == "queued" => {
+                    rows.push((sequence(&r), k.clone(), text.clone()))
+                }
+                Ok(_) => {
+                    self.missed.insert(k.clone());
+                }
+                Err(_) => rows.push((1_i64 << 62, k.clone(), text.clone())),
             }
         }
         rows.sort_by_key(|r| r.0);
-        rows.into_iter().map(|(_,k,s)| (k,s)).collect()
+        rows.into_iter().map(|(_, k, s)| (k, s)).collect()
     }
 
     fn own_head(&self) -> Option<&str> {
-        if self.pending.iter().any(|r| r["status"] == "unknown") { return None; }
-        let head = self.pending.iter().filter(|r| r["status"] == "queued" && !id(r).is_empty())
-            .min_by_key(|r| sequence(r)).map(id).or_else(|| self.fresh().next().map(|r| r.0.as_str()))?;
+        if self.pending.iter().any(|r| r["status"] == "unknown") {
+            return None;
+        }
+        let head = self
+            .pending
+            .iter()
+            .filter(|r| r["status"] == "queued" && !id(r).is_empty())
+            .min_by_key(|r| sequence(r))
+            .map(id)
+            .or_else(|| self.fresh().next().map(|r| r.0.as_str()))?;
         (self.inputs.iter().any(|r| r.0 == head) && !self.adopted.contains(head)).then_some(head)
     }
 
-    pub fn cancel<T: Transport>(&mut self, c: &mut GatewayClient<T>, admission: &str) -> Result<&'static str, Failure> {
-        let r = c.call("prompt.cancel",json!({"session_id":self.session,"admission_id":admission}),None)?;
+    pub fn cancel<T: Transport>(
+        &mut self,
+        c: &mut GatewayClient<T>,
+        admission: &str,
+    ) -> Result<&'static str, Failure> {
+        let r = c.call(
+            "prompt.cancel",
+            json!({"session_id":self.session,"admission_id":admission}),
+            None,
+        )?;
         if r["status"] == "terminal" && r["outcome"] == "cancelled" {
             self.inputs.retain(|r| r.0 != admission);
             self.missed.remove(admission);
             return Ok("cancelled");
         }
         self.missed.insert(admission.into());
-        Ok(if r["status"] == "started" || r["outcome"] == "interrupted" { "stopped" } else { "started" })
+        Ok(
+            if r["status"] == "started" || r["outcome"] == "interrupted" {
+                "stopped"
+            } else {
+                "started"
+            },
+        )
     }
 
-    pub fn replace<T: Transport>(&mut self, c: &mut GatewayClient<T>, admission: &str, text: &str) -> Result<String, Failure> {
+    pub fn replace<T: Transport>(
+        &mut self,
+        c: &mut GatewayClient<T>,
+        admission: &str,
+        text: &str,
+    ) -> Result<String, Failure> {
         let submission = c.transport.request_id();
-        if submission.is_empty() || !self.own.insert(submission.clone()) { return Err(Failure::NotSent); }
-        let r = c.call("prompt.replace_queued",json!({"session_id":self.session,"admission_id":admission,
-            "submission_id":submission,"text":text}),None)?;
-        if id(&r).is_empty() { return Err(Failure::Disconnected); }
+        if submission.is_empty() || !self.own.insert(submission.clone()) {
+            return Err(Failure::NotSent);
+        }
+        let r = c.call(
+            "prompt.replace_queued",
+            json!({"session_id":self.session,"admission_id":admission,
+            "submission_id":submission,"text":text}),
+            None,
+        )?;
+        if id(&r).is_empty() {
+            return Err(Failure::Disconnected);
+        }
         self.inputs.retain(|r| r.0 != admission);
         self.remember(&r, text)
     }
@@ -126,18 +203,30 @@ pub struct OwnQueueHold {
 
 impl OwnQueueHold {
     pub fn begin(q: &Queue, now: Instant, typed_while_idle: bool) -> Option<Self> {
-        if !typed_while_idle { return None; }
-        Some(Self { admission:q.own_head()?.into(), seq:q.seq, idle_left:u8::from(q.running),
-            deadline:now + Duration::from_secs(OWN_QUEUE_HOLD_S) })
+        if !typed_while_idle {
+            return None;
+        }
+        Some(Self {
+            admission: q.own_head()?.into(),
+            seq: q.seq,
+            idle_left: u8::from(q.running),
+            deadline: now + Duration::from_secs(OWN_QUEUE_HOLD_S),
+        })
     }
 
     pub fn done(&mut self, q: &Queue, now: Instant, taken: Option<&str>) -> bool {
-        if taken == Some(self.admission.as_str()) || now >= self.deadline { return true; }
-        if q.own_head() != Some(self.admission.as_str()) { return !q.adopted.contains(&self.admission); }
+        if taken == Some(self.admission.as_str()) || now >= self.deadline {
+            return true;
+        }
+        if q.own_head() != Some(self.admission.as_str()) {
+            return !q.adopted.contains(&self.admission);
+        }
         if q.seq != self.seq {
             self.seq = q.seq;
             if !q.running {
-                if self.idle_left == 0 { return true; }
+                if self.idle_left == 0 {
+                    return true;
+                }
                 self.idle_left -= 1;
             }
         }

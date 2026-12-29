@@ -8,7 +8,7 @@ use std::{fs, path::Path};
 
 pub fn resolve_prefill_messages_file(config: &Value, env: &EnvRefs<'_>) -> String {
     let override_path = env.lookup("AMATERAS_PREFILL_MESSAGES_FILE");
-    [
+    let file = [
         override_path.as_deref(),
         config["prefill_messages_file"].as_str(),
         config["agent"]["prefill_messages_file"].as_str(),
@@ -18,7 +18,8 @@ pub fn resolve_prefill_messages_file(config: &Value, env: &EnvRefs<'_>) -> Strin
     .map(str::trim)
     .find(|path| !path.is_empty())
     .unwrap_or_default()
-    .to_owned()
+    .to_owned();
+    file
 }
 
 pub fn load_prefill_messages(file: &str, profile: &Path, home: Option<&Path>) -> Vec<Value> {
@@ -75,7 +76,12 @@ pub fn load_cli_config(
     parse: impl Fn(&str) -> Result<Value, String>,
 ) -> Result<ConfigRead, String> {
     let mut read = store.read(
-        ConfigLayer::Effective, OnReadError::Recover, defaults, managed, env, parse,
+        ConfigLayer::Effective,
+        OnReadError::Recover,
+        defaults,
+        managed,
+        env,
+        parse,
     )?;
     let mut config = merge_user_config(defaults, read.value.clone());
     apply_cli_defaults(&mut config, &read.value);
@@ -85,16 +91,20 @@ pub fn load_cli_config(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::config_env_refs::Environment;
+    use super::*;
 
     #[test]
     fn explicit_false_and_null_survive_cli_defaults() {
-        let user = json!({"model":"chat","display":{"streaming":false,"cli_refresh_interval":null}});
+        let user =
+            json!({"model":"chat","display":{"streaming":false,"cli_refresh_interval":null}});
         let mut value = merge_user_config(&json!({"terminal":{}}), user.clone());
         apply_cli_defaults(&mut value, &user);
         assert_eq!(value["display"], user["display"]);
-        assert_eq!(value["model"], json!({"default":"chat","provider":"auto","base_url":""}));
+        assert_eq!(
+            value["model"],
+            json!({"default":"chat","provider":"auto","base_url":""})
+        );
         assert_eq!(value["terminal"]["lifetime_seconds"], 300);
     }
 
@@ -103,10 +113,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("amateras-prefill-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         fs::write(dir.join("input.json"), "\u{feff}[{\"role\":\"user\"}]").unwrap();
-        let vars = Environment::from([("AMATERAS_PREFILL_MESSAGES_FILE".into(), " input.json ".into())]);
+        let vars = Environment::from([(
+            "AMATERAS_PREFILL_MESSAGES_FILE".into(),
+            " input.json ".into(),
+        )]);
         let config = json!({"prefill_messages_file":"missing"});
         let file = resolve_prefill_messages_file(&config, &EnvRefs::refs_read_from(&vars));
-        assert_eq!(load_prefill_messages(&file, &dir, None), vec![json!({"role":"user"})]);
+        assert_eq!(
+            load_prefill_messages(&file, &dir, None),
+            vec![json!({"role":"user"})]
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 }

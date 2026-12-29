@@ -32,18 +32,27 @@ pub fn agent_browser_env(
     dotenv: &BTreeMap<String, String>,
     launch_env: Option<&BTreeMap<String, String>>,
 ) -> BTreeMap<String, String> {
-    KEYS.iter().filter_map(|&(name,_)| {
-        let value = dotenv.get(name).filter(|s| !s.is_empty())
-            .or_else(|| launch_env.and_then(|e| e.get(name)))?.trim();
-        (!value.is_empty()).then(|| (name.to_owned(),value.to_owned()))
-    }).collect()
+    KEYS.iter()
+        .filter_map(|&(name, _)| {
+            let value = dotenv
+                .get(name)
+                .filter(|s| !s.is_empty())
+                .or_else(|| launch_env.and_then(|e| e.get(name)))?
+                .trim();
+            (!value.is_empty()).then(|| (name.to_owned(), value.to_owned()))
+        })
+        .collect()
 }
 
 fn decided(key: &str, value: &Value) -> bool {
-    let word = value.as_str().unwrap_or_default().trim().to_ascii_lowercase();
+    let word = value
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
     match key {
         "engine" => !matches!(word.as_str(), "" | "auto"),
-        "headed" => value == true || value == 1 || matches!(word.as_str(),"true" | "1" | "yes"),
+        "headed" => value == true || value == 1 || matches!(word.as_str(), "true" | "1" | "yes"),
         _ => !value.is_null() && value != "" && !value.as_array().is_some_and(Vec::is_empty),
     }
 }
@@ -62,13 +71,19 @@ fn convert(input: &BrowserInputs, key: &str, value: &str) -> Option<Value> {
     let word = value.to_ascii_lowercase();
     match key {
         "chromium_args" => {
-            let args: Vec<_> = value.split([',','\n']).map(str::trim).filter(|a| !a.is_empty()).collect();
+            let args: Vec<_> = value
+                .split([',', '\n'])
+                .map(str::trim)
+                .filter(|a| !a.is_empty())
+                .collect();
             (!args.is_empty()).then(|| json!(args))
         }
-        "headed" => matches!(word.as_str(), "yes" | "1" | "on" | "true").then_some(Value::Bool(true)),
-        "engine" => matches!(word.as_str(),"auto"|"chrome"|"lightpanda").then(|| json!(word)),
+        "headed" => {
+            matches!(word.as_str(), "yes" | "1" | "on" | "true").then_some(Value::Bool(true))
+        }
+        "engine" => matches!(word.as_str(), "auto" | "chrome" | "lightpanda").then(|| json!(word)),
         "executable_path" => {
-            let path = absolute(input,value)?.canonicalize().ok()?;
+            let path = absolute(input, value)?.canonicalize().ok()?;
             for root in &input.package_stores {
                 if path.starts_with(root.canonicalize().ok()?) {
                     return None;
@@ -89,14 +104,19 @@ pub fn move_agent_browser_env(browser: &mut Value, inputs: &BrowserInputs) -> Ch
     if !browser.is_object() {
         return changes;
     }
-    for &(name,key) in KEYS {
-        if inputs.preserve.contains(key) || decided(key,&browser[key]) {
+    for &(name, key) in KEYS {
+        if inputs.preserve.contains(key) || decided(key, &browser[key]) {
             continue;
         }
-        let Some(raw) = inputs.env.get(name).map(|s| s.trim()).filter(|s| !s.is_empty()) else {
+        let Some(raw) = inputs
+            .env
+            .get(name)
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+        else {
             continue;
         };
-        if let Some(value) = convert(inputs,key,raw) {
+        if let Some(value) = convert(inputs, key, raw) {
             changes.pinned_profile |= key == "user_data_dir" && value != raw;
             browser[key] = value;
             changes.moved.push(format!("{name} → browser.{key}"));
@@ -107,7 +127,9 @@ pub fn move_agent_browser_env(browser: &mut Value, inputs: &BrowserInputs) -> Ch
 
 pub fn agent_browser_env_pending(config: &Value, inputs: &BrowserInputs) -> bool {
     let mut browser = config.get("browser").cloned().unwrap_or_else(|| json!({}));
-    !move_agent_browser_env(&mut browser, inputs).moved.is_empty()
+    !move_agent_browser_env(&mut browser, inputs)
+        .moved
+        .is_empty()
 }
 
 pub fn migrate_to_52(config: &mut Value, inputs: &BrowserInputs) -> Result<Changes, &'static str> {
@@ -121,9 +143,12 @@ pub fn migrate_to_52(config: &mut Value, inputs: &BrowserInputs) -> Result<Chang
     let fields = browser.as_object_mut().ok_or("invalid browser section")?;
     let old = fields.remove("backend");
     let extension = fields.remove("extension_control");
-    let mut changes = move_agent_browser_env(&mut browser,inputs);
+    let mut changes = move_agent_browser_env(&mut browser, inputs);
     if let Some(value) = old {
-        changes.was_disabled = value == false || value.as_str().is_some_and(|s| s.trim().eq_ignore_ascii_case("off"));
+        changes.was_disabled = value == false
+            || value
+                .as_str()
+                .is_some_and(|s| s.trim().eq_ignore_ascii_case("off"));
         changes.removed.push("browser.backend".into());
     }
     if extension.is_some() {
@@ -143,19 +168,23 @@ mod tests {
     fn respects_explicit_choices() {
         let mut doc = json!({"browser":{"backend":"off","engine":"chrome"}});
         let mut input = BrowserInputs::default();
-        input.env.insert("AGENT_BROWSER_ENGINE".into(),"lightpanda".into());
-        input.env.insert("AGENT_BROWSER_ARGS".into(),"a,b\n c".into());
-        let changes = migrate_to_52(&mut doc,&input).unwrap();
+        input
+            .env
+            .insert("AGENT_BROWSER_ENGINE".into(), "lightpanda".into());
+        input
+            .env
+            .insert("AGENT_BROWSER_ARGS".into(), "a,b\n c".into());
+        let changes = migrate_to_52(&mut doc, &input).unwrap();
         assert!(changes.was_disabled);
-        assert_eq!(doc["browser"]["engine"],"chrome");
-        assert_eq!(doc["browser"]["chromium_args"],json!(["a","b","c"]));
-        assert!(!agent_browser_env_pending(&doc,&input));
+        assert_eq!(doc["browser"]["engine"], "chrome");
+        assert_eq!(doc["browser"]["chromium_args"], json!(["a", "b", "c"]));
+        assert!(!agent_browser_env_pending(&doc, &input));
     }
 
     #[test]
     fn launch_values_are_opt_in() {
-        let launch = BTreeMap::from([("AGENT_BROWSER_ENGINE".into(),"chrome".into())]);
-        assert!(agent_browser_env(&BTreeMap::new(),None).is_empty());
-        assert_eq!(agent_browser_env(&BTreeMap::new(),Some(&launch)),launch);
+        let launch = BTreeMap::from([("AGENT_BROWSER_ENGINE".into(), "chrome".into())]);
+        assert!(agent_browser_env(&BTreeMap::new(), None).is_empty());
+        assert_eq!(agent_browser_env(&BTreeMap::new(), Some(&launch)), launch);
     }
 }

@@ -10,7 +10,12 @@ pub struct Verdict {
 }
 
 fn verdict(accepted: bool, recognized: bool, message: Option<&'static str>) -> Verdict {
-    Verdict { accepted, persist: accepted, recognized, message }
+    Verdict {
+        accepted,
+        persist: accepted,
+        recognized,
+        message,
+    }
 }
 
 fn reject(reason: &'static str) -> Verdict {
@@ -21,27 +26,45 @@ pub fn provider_allows_model_whitespace(provider: &str, base_url: Option<&str>) 
     if provider == "custom" || provider.starts_with("custom:") {
         return true;
     }
-    let Some(host) = base_url.and_then(hostname) else { return false };
+    let Some(host) = base_url.and_then(hostname) else {
+        return false;
+    };
     if let Ok(ip) = host.parse::<std::net::IpAddr>() {
-        return ip.is_loopback() || ip.is_unspecified()
+        return ip.is_loopback()
+            || ip.is_unspecified()
             || matches!(ip, std::net::IpAddr::V4(v4) if v4.is_private());
     }
-    !host.contains('.') || [".localhost", ".local", ".lan", ".internal", ".home", ".localdomain"]
-        .iter().any(|suffix| host.ends_with(*suffix))
+    !host.contains('.')
+        || [
+            ".localhost",
+            ".local",
+            ".lan",
+            ".internal",
+            ".home",
+            ".localdomain",
+        ]
+        .iter()
+        .any(|suffix| host.ends_with(*suffix))
 }
 
-pub fn offered_model_ids<'a>(
-    ids: &'a [String], provider: &str, url: Option<&str>,
-) -> Vec<&'a str> {
+pub fn offered_model_ids<'a>(ids: &'a [String], provider: &str, url: Option<&str>) -> Vec<&'a str> {
     let spaces = provider_allows_model_whitespace(provider, url);
-    ids.iter().map(|s| s.trim()).filter(|id| {
-        !id.is_empty() && !id.chars().any(char::is_control)
-            && (spaces || !id.chars().any(char::is_whitespace))
-    }).collect()
+    ids.iter()
+        .map(|s| s.trim())
+        .filter(|id| {
+            !id.is_empty()
+                && !id.chars().any(char::is_control)
+                && (spaces || !id.chars().any(char::is_whitespace))
+        })
+        .collect()
 }
 
 pub fn validate_requested_model(
-    input: &str, provider: &str, url: Option<&str>, catalog: &[String], authoritative: bool,
+    input: &str,
+    provider: &str,
+    url: Option<&str>,
+    catalog: &[String],
+    authoritative: bool,
 ) -> Verdict {
     let name = input.trim();
     if !ADOPTED_PROVIDERS.contains(&provider) {
@@ -59,7 +82,11 @@ pub fn validate_requested_model(
     let mut lookup = name;
     if openrouter {
         if let Some((base, slug)) = name.split_once("@preset/") {
-            if slug.is_empty() || !slug.bytes().all(|b| b.is_ascii_alphanumeric() || b"._~-".contains(&b)) {
+            if slug.is_empty()
+                || !slug
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._~-".contains(&b))
+            {
                 return reject("Invalid OpenRouter preset");
             }
             if base.is_empty() {
@@ -68,16 +95,24 @@ pub fn validate_requested_model(
             lookup = base;
         }
     }
-    let matches = |id: &str| catalog.iter().any(|s| {
-        if authoritative { s == id } else { s.eq_ignore_ascii_case(id) }
-    });
+    let matches = |id: &str| {
+        catalog.iter().any(|s| {
+            if authoritative {
+                s == id
+            } else {
+                s.eq_ignore_ascii_case(id)
+            }
+        })
+    };
     if matches(lookup) {
         return verdict(true, true, None);
     }
     if openrouter {
         if let Some((base, suffix)) = lookup.rsplit_once(':') {
-            if matches!(suffix.to_ascii_lowercase().as_str(), "nitro" | "floor" | "exacto" | "online")
-                && matches(base)
+            if matches!(
+                suffix.to_ascii_lowercase().as_str(),
+                "nitro" | "floor" | "exacto" | "online"
+            ) && matches(base)
             {
                 return verdict(true, true, None);
             }
@@ -88,7 +123,11 @@ pub fn validate_requested_model(
         if lower.ends_with("-900k") && !catalog.is_empty() {
             return reject("Large-context model must be listed in the selected catalog");
         }
-        if !catalog.is_empty() && !["gpt-", "codex-", "o1", "o3", "o4"].iter().any(|p| lower.starts_with(*p)) {
+        if !catalog.is_empty()
+            && !["gpt-", "codex-", "o1", "o3", "o4"]
+                .iter()
+                .any(|p| lower.starts_with(*p))
+        {
             return reject("Model does not match the selected Codex family");
         }
     }
@@ -104,7 +143,8 @@ mod tests {
 
     #[test]
     fn presets_variants_and_authoritative_listing() {
-        let check = |name| validate_requested_model(name, "openrouter", None, &["org/m".into()], true);
+        let check =
+            |name| validate_requested_model(name, "openrouter", None, &["org/m".into()], true);
         assert!(check("org/m:nitro@preset/my_1").recognized);
         assert!(!check("org/m:unknown").accepted);
         assert!(!check("@preset/a@preset/b").persist);

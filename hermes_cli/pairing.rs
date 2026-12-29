@@ -26,7 +26,9 @@ fn available(platform: &str) -> bool {
 fn printable(value: &str) -> String {
     value
         .chars()
-        .filter(|c| !c.is_control() && !matches!(*c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
+        .filter(|c| {
+            !c.is_control() && !matches!(*c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        })
         .collect()
 }
 
@@ -117,7 +119,11 @@ fn approve_failed(platform: &str, now: i64, until: Option<i64>) -> (i32, String)
 }
 
 fn dispatch(store: &mut PairingStore, args: &Value, now: i64, path: Option<&Path>) -> Output {
-    let platform = args["platform"].as_str().unwrap_or_default().trim().to_ascii_lowercase();
+    let platform = args["platform"]
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
     let p = platform.as_str();
     match args["pairing_action"].as_str() {
         Some("list") => cmd_list(store, now),
@@ -132,7 +138,9 @@ fn dispatch(store: &mut PairingStore, args: &Value, now: i64, path: Option<&Path
                 Ok(format!("Cleared {count} pending pairing request(s)."))
             }
         }
-        Some("approve" | "revoke") if !available(p) => Err((2, "Unsupported pairing platform.".into())),
+        Some("approve" | "revoke") if !available(p) => {
+            Err((2, "Unsupported pairing platform.".into()))
+        }
         Some("approve") => {
             let code = args["code"].as_str().unwrap_or_default().trim();
             if code.is_empty() {
@@ -153,18 +161,29 @@ fn dispatch(store: &mut PairingStore, args: &Value, now: i64, path: Option<&Path
             };
             let uid = field(&row, "user_id");
             let name = field(&row, "user_name");
-            let display = if name.is_empty() { uid } else { format!("{name} ({uid})") };
+            let display = if name.is_empty() {
+                uid
+            } else {
+                format!("{name} ({uid})")
+            };
             Ok(format!("Approved! User {display} on {p} can now use the bot.\nThey'll be recognized automatically on their next message."))
         }
         Some("revoke") => {
             let id = args["user_id"].as_str().unwrap_or_default();
-            if id.trim().is_empty() || id.trim() != id || id == "*" || id.chars().any(char::is_control) {
+            if id.trim().is_empty()
+                || id.trim() != id
+                || id == "*"
+                || id.chars().any(char::is_control)
+            {
                 return Err((2, "Invalid user ID.".into()));
             }
             if store.revoke(p, id).map_err(store_error)? {
                 Ok(format!("Revoked access for user {} on {p}.", printable(id)))
             } else {
-                Err((1, format!("User {} not found in approved list for {p}.", printable(id))))
+                Err((
+                    1,
+                    format!("User {} not found in approved list for {p}.", printable(id)),
+                ))
             }
         }
         _ => Ok(USAGE.into()),
@@ -201,8 +220,11 @@ fn run_at(args: &Value, home: &Path, now: i64) -> Output {
     let path = home.join("platforms/pairing/pairing.sqlite3");
     if !path.try_exists().map_err(|_| invalid())? {
         // No persistent request can exist. Do not create a profile on an empty lookup.
-        let mut empty = PairingStore::new(Connection::open_in_memory().map_err(store_error)?, "default")
-            .map_err(store_error)?;
+        let mut empty = PairingStore::new(
+            Connection::open_in_memory().map_err(store_error)?,
+            "default",
+        )
+        .map_err(store_error)?;
         return dispatch(&mut empty, args, now, None);
     }
     let root = home.canonicalize().map_err(|_| invalid())?;
@@ -211,7 +233,8 @@ fn run_at(args: &Value, home: &Path, now: i64) -> Output {
         return Err(invalid());
     }
     let profile = served_profile_name(&root);
-    let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(store_error)?;
+    let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .map_err(store_error)?;
     let mut store = PairingStore::new(db, profile).map_err(store_error)?;
     dispatch(&mut store, args, now, Some(&path))
 }
@@ -221,17 +244,22 @@ mod tests {
     use super::*;
 
     fn invoke(store: &mut PairingStore, words: &[&str], now: i64) -> Output {
-        let Parsed::Args(args) = parse(words)? else { panic!() };
+        let Parsed::Args(args) = parse(words)? else {
+            panic!()
+        };
         dispatch(store, &args, now, None)
     }
 
     #[test]
     fn lifecycle_by_request_id_and_code() {
         let mut store = PairingStore::new(Connection::open_in_memory().unwrap(), "demo").unwrap();
-        let code = store.generate_code_with("slack", "U1", "A\nB", 10, |b| {
-            b.fill(2);
-            Ok(())
-        }).unwrap().unwrap();
+        let code = store
+            .generate_code_with("slack", "U1", "A\nB", 10, |b| {
+                b.fill(2);
+                Ok(())
+            })
+            .unwrap()
+            .unwrap();
         let list = invoke(&mut store, &["list"], 70).unwrap();
         assert!(list.contains("0202020202020202") && list.contains("1m ago"));
         assert!(!list.contains(&code) && !list.contains("A\nB"));
@@ -239,10 +267,13 @@ mod tests {
         assert!(store.is_approved("slack", "U1").unwrap());
         invoke(&mut store, &["revoke", "slack", "U1"], 72).unwrap();
         assert!(!store.is_approved("slack", "U1").unwrap());
-        let code = store.generate_code_with("line", "U2", "", 73, |b| {
-            b.fill(3);
-            Ok(())
-        }).unwrap().unwrap();
+        let code = store
+            .generate_code_with("line", "U2", "", 73, |b| {
+                b.fill(3);
+                Ok(())
+            })
+            .unwrap()
+            .unwrap();
         invoke(&mut store, &["approve", "line", &code.to_lowercase()], 74).unwrap();
         assert!(store.is_approved("line", "U2").unwrap());
     }
@@ -250,26 +281,34 @@ mod tests {
     #[test]
     fn wrong_platform_and_expiry_do_not_grant_access() {
         let mut store = PairingStore::new(Connection::open_in_memory().unwrap(), "p").unwrap();
-        let code = store.generate_code_with("teams", "u", "name", 100, |b| {
-            b.fill(4);
-            Ok(())
-        }).unwrap().unwrap();
+        let code = store
+            .generate_code_with("teams", "u", "name", 100, |b| {
+                b.fill(4);
+                Ok(())
+            })
+            .unwrap()
+            .unwrap();
         let e = invoke(&mut store, &["approve", "api_server", &code], 101).unwrap_err();
         assert_eq!(e.0, 2);
         let e = invoke(&mut store, &["approve", "teams", &code], 3701).unwrap_err();
         assert!(!e.1.contains(&code));
         assert!(!store.is_approved("teams", "u").unwrap());
-        assert!(approve_failed("teams", 100, Some(160)).1.contains("~1 minute"));
+        assert!(approve_failed("teams", 100, Some(160))
+            .1
+            .contains("~1 minute"));
     }
 
     #[test]
     fn clear_pending_preserves_approved_users() {
         let mut store = PairingStore::new(Connection::open_in_memory().unwrap(), "p").unwrap();
         for (i, p) in ["a2a", "google_chat"].into_iter().enumerate() {
-            store.generate_code_with(p, "u", "", 1, |b| {
-                b.fill(i as u8);
-                Ok(())
-            }).unwrap().unwrap();
+            store
+                .generate_code_with(p, "u", "", 1, |b| {
+                    b.fill(i as u8);
+                    Ok(())
+                })
+                .unwrap()
+                .unwrap();
         }
         invoke(&mut store, &["approve", "a2a", "0000000000000000"], 2).unwrap();
         let clear = invoke(&mut store, &["clear-pending"], 3).unwrap();

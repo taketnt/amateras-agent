@@ -93,17 +93,36 @@ fn continue_uses_saved_history_and_never_creates_a_missing_name() {
     };
     let answer = b"{\"role\":\"assistant\",\"content\":\"done\"}\n";
     let created = invoke(&["chat", "--session", "review", "first"], answer);
-    assert!(created.status.success(), "{}", String::from_utf8_lossy(&created.stderr));
-    for args in [&["--resume", "review"][..], &["-c"][..], &["-r", "latest"][..]] {
+    assert!(
+        created.status.success(),
+        "{}",
+        String::from_utf8_lossy(&created.stderr)
+    );
+    for args in [
+        &["--resume", "review"][..],
+        &["-c"][..],
+        &["-r", "latest"][..],
+    ] {
         let selected = invoke(args, b"");
-        assert!(selected.status.success(), "{}", String::from_utf8_lossy(&selected.stderr));
+        assert!(
+            selected.status.success(),
+            "{}",
+            String::from_utf8_lossy(&selected.stderr)
+        );
         let state: serde_json::Value = serde_json::from_slice(&selected.stdout).unwrap();
         assert_eq!(state["session_id"], "review");
         assert_eq!(state["status"]["rows"], 2);
     }
     let continued = invoke(&["chat", "-c", "-q", "second"], answer);
-    assert!(continued.status.success(), "{}", String::from_utf8_lossy(&continued.stderr));
-    let lines = std::str::from_utf8(&continued.stdout).unwrap().lines().collect::<Vec<_>>();
+    assert!(
+        continued.status.success(),
+        "{}",
+        String::from_utf8_lossy(&continued.stderr)
+    );
+    let lines = std::str::from_utf8(&continued.stdout)
+        .unwrap()
+        .lines()
+        .collect::<Vec<_>>();
     assert_eq!(lines.len(), 2);
     let sent: serde_json::Value = serde_json::from_str(lines[0]).unwrap();
     assert_eq!(sent["messages"][0]["content"], "first");

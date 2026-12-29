@@ -22,12 +22,22 @@ pub struct AzureCurrent {
 }
 
 fn azure_endpoint(url: &str) -> bool {
-    url.starts_with("https://") && valid_endpoint(url) && hostname(url).is_some_and(|host| {
-        [".openai.azure.com", ".services.ai.azure.com", ".cognitiveservices.azure.com",
-         ".openai.azure.us", ".cognitiveservices.azure.us", ".openai.azure.cn",
-         ".cognitiveservices.azure.cn", ".models.ai.azure.com"]
-            .iter().any(|suffix| host.ends_with(*suffix))
-    })
+    url.starts_with("https://")
+        && valid_endpoint(url)
+        && hostname(url).is_some_and(|host| {
+            [
+                ".openai.azure.com",
+                ".services.ai.azure.com",
+                ".cognitiveservices.azure.com",
+                ".openai.azure.us",
+                ".cognitiveservices.azure.us",
+                ".openai.azure.cn",
+                ".cognitiveservices.azure.cn",
+                ".models.ai.azure.com",
+            ]
+            .iter()
+            .any(|suffix| host.ends_with(*suffix))
+        })
 }
 
 pub fn azure_current(config: &Value) -> AzureCurrent {
@@ -38,26 +48,43 @@ pub fn azure_current(config: &Value) -> AzureCurrent {
     let url = field(model, "base_url");
     let scope = field(&model["entra"], "scope");
     AzureCurrent {
-        base_url: if azure_endpoint(url) { url.into() } else { String::new() },
+        base_url: if azure_endpoint(url) {
+            url.into()
+        } else {
+            String::new()
+        },
         auth: if field(model, "auth_mode").eq_ignore_ascii_case("entra_id") {
             AzureAuth::EntraId
         } else {
             AzureAuth::ApiKey
         },
         api_mode: field(model, "api_mode").into(),
-        scope: if valid_scope(scope) { scope.into() } else { String::new() },
+        scope: if valid_scope(scope) {
+            scope.into()
+        } else {
+            String::new()
+        },
     }
 }
 
 fn valid_scope(scope: &str) -> bool {
-    scope.is_empty() || (scope.ends_with("/.default") && scope.starts_with("https://")
-        && valid_endpoint(scope) && hostname(scope).is_some_and(|name| {
-            name.ends_with(".azure.com") || name.ends_with(".azure.us") || name.ends_with(".azure.cn")
-        }))
+    scope.is_empty()
+        || (scope.ends_with("/.default")
+            && scope.starts_with("https://")
+            && valid_endpoint(scope)
+            && hostname(scope).is_some_and(|name| {
+                name.ends_with(".azure.com")
+                    || name.ends_with(".azure.us")
+                    || name.ends_with(".azure.cn")
+            }))
 }
 
 pub fn azure_mode_label(mode: &str) -> &'static str {
-    if mode == "chat_completions" { "OpenAI-style" } else { "Anthropic-style" }
+    if mode == "chat_completions" {
+        "OpenAI-style"
+    } else {
+        "Anthropic-style"
+    }
 }
 
 pub fn azure_pick_model(models: &[String], current: &str, answer: Option<&str>) -> Option<String> {
@@ -65,12 +92,24 @@ pub fn azure_pick_model(models: &[String], current: &str, answer: Option<&str>) 
     if models.is_empty() {
         return pick_model_or_prompt(&[], input, current);
     }
-    let default = if current.is_empty() { models[0].as_str() } else { current };
+    let default = if current.is_empty() {
+        models[0].as_str()
+    } else {
+        current
+    };
     pick_model_or_prompt(&models[..models.len().min(30)], input, default)
 }
 
-pub fn azure_detect_transport(detected: &str, current: &str, choice: Option<&str>) -> Option<&'static str> {
-    let selected = if detected.is_empty() { choice?.trim() } else { detected };
+pub fn azure_detect_transport(
+    detected: &str,
+    current: &str,
+    choice: Option<&str>,
+) -> Option<&'static str> {
+    let selected = if detected.is_empty() {
+        choice?.trim()
+    } else {
+        detected
+    };
     match selected {
         "1" | "chat_completions" => Some("chat_completions"),
         "2" | "anthropic_messages" => Some("anthropic_messages"),
@@ -100,7 +139,8 @@ pub fn model_flow_azure_foundry(
     if !azure_endpoint(url) {
         return Err("Expected an Azure Foundry HTTPS endpoint".into());
     }
-    let mode = azure_detect_transport(choice.transport, "", None).ok_or("Missing Azure transport")?;
+    let mode =
+        azure_detect_transport(choice.transport, "", None).ok_or("Missing Azure transport")?;
     let entra = choice.auth == AzureAuth::EntraId;
     if !(choice.credentials_ready || (entra && choice.save_entra_unverified)) {
         return Err("Local authentication is not ready".into());
@@ -109,32 +149,43 @@ pub fn model_flow_azure_foundry(
     if entra && !valid_scope(scope) {
         return Err("Invalid Entra scope".into());
     }
-    finish_model(host, choice.deployment, "azure-foundry", Some(url), Some(mode), |cfg| {
-        let model = &mut cfg["model"];
-        model["auth_mode"] = if entra { "entra_id" } else { "api_key" }.into();
-        if entra && !scope.is_empty() {
-            model["entra"] = json!({"scope":scope});
-        }
-        if let Some(tokens) = choice.context_length.filter(|n| *n > 0) {
-            model["context_length"] = tokens.into();
-        }
-        Ok(())
-    })
+    finish_model(
+        host,
+        choice.deployment,
+        "azure-foundry",
+        Some(url),
+        Some(mode),
+        |cfg| {
+            let model = &mut cfg["model"];
+            model["auth_mode"] = if entra { "entra_id" } else { "api_key" }.into();
+            if entra && !scope.is_empty() {
+                model["entra"] = json!({"scope":scope});
+            }
+            if let Some(tokens) = choice.context_length.filter(|n| *n > 0) {
+                model["context_length"] = tokens.into();
+            }
+            Ok(())
+        },
+    )
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::model_setup_flows_common::tests::Host;
+    use super::*;
 
     #[test]
     fn azure_selection_keeps_scope_only() {
         let mut host = Host(json!({"model":{"provider":"custom","api_key":"old"}}), 0);
         let mut choice = AzureSelection {
-            endpoint:"https://demo.openai.azure.com/openai/v1", deployment:"m",
-            transport:"chat_completions", auth:AzureAuth::EntraId,
-            scope:"https://ai.azure.com/.default", credentials_ready:false,
-            save_entra_unverified:false, context_length:Some(32000),
+            endpoint: "https://demo.openai.azure.com/openai/v1",
+            deployment: "m",
+            transport: "chat_completions",
+            auth: AzureAuth::EntraId,
+            scope: "https://ai.azure.com/.default",
+            credentials_ready: false,
+            save_entra_unverified: false,
+            context_length: Some(32000),
         };
         assert!(model_flow_azure_foundry(&mut host, &choice).is_err());
         choice.save_entra_unverified = true;
@@ -147,8 +198,14 @@ mod tests {
     #[test]
     fn picker_caps_numbered_results() {
         let rows: Vec<_> = (1..=31).map(|n| format!("m{n}")).collect();
-        assert_eq!(azure_pick_model(&rows,"",Some("30")).as_deref(),Some("m30"));
-        assert_eq!(azure_pick_model(&rows,"",Some("31")).as_deref(),Some("31"));
-        assert!(azure_pick_model(&rows,"m",None).is_none());
+        assert_eq!(
+            azure_pick_model(&rows, "", Some("30")).as_deref(),
+            Some("m30")
+        );
+        assert_eq!(
+            azure_pick_model(&rows, "", Some("31")).as_deref(),
+            Some("31")
+        );
+        assert!(azure_pick_model(&rows, "m", None).is_none());
     }
 }

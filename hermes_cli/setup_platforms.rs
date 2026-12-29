@@ -25,17 +25,23 @@ pub fn parse_port(raw: &str) -> Option<u16> {
 
 pub fn is_progress(status: &str) -> bool {
     let status = status.trim().to_lowercase();
-    !status.is_empty() && status != "not configured" && !status.starts_with("partially")
+    !status.is_empty()
+        && status != "not configured"
+        && !status.starts_with("partially")
         && !status.starts_with("plugin disabled")
 }
 
 pub fn missing_home_channels(present: &BTreeSet<String>) -> Vec<String> {
-    PLATFORMS.into_iter().filter_map(|name| {
-        let cred = EnvCred::bundled(name)?;
-        let configured = cred.credentials_present(present)
-            || (name == "slack" && present.contains("SLACK_BOT_TOKEN"));
-        (configured && cred.home.as_ref().is_some_and(|key| !present.contains(key))).then(|| name.to_owned())
-    }).collect()
+    PLATFORMS
+        .into_iter()
+        .filter_map(|name| {
+            let cred = EnvCred::bundled(name)?;
+            let configured = cred.credentials_present(present)
+                || (name == "slack" && present.contains("SLACK_BOT_TOKEN"));
+            (configured && cred.home.as_ref().is_some_and(|key| !present.contains(key)))
+                .then(|| name.to_owned())
+        })
+        .collect()
 }
 
 /// The input map is restricted to non-secret delivery settings. No token
@@ -107,18 +113,34 @@ pub fn setup_gateway(
     if !config.is_object() {
         return Err("Invalid gateway configuration".into());
     }
-    let mut choices: Vec<_> = get_all_platforms(registry,scope).into_iter().map(|info| Choice {
-        status:ui.status(&info.name), platform:info.name, label:info.label, catalog:false,
-    }).collect();
+    let mut choices: Vec<_> = get_all_platforms(registry, scope)
+        .into_iter()
+        .map(|info| Choice {
+            status: ui.status(&info.name),
+            platform: info.name,
+            label: info.label,
+            catalog: false,
+        })
+        .collect();
     for row in catalog {
-        if adopted(&row.name) && row.blocked.is_empty() && !choices.iter().any(|c| c.platform == row.name) {
+        if adopted(&row.name)
+            && row.blocked.is_empty()
+            && !choices.iter().any(|c| c.platform == row.name)
+        {
             choices.push(Choice {
-                status:ui.status(&row.name), platform:row.name.clone(), label:row.title.clone(), catalog:true,
+                status: ui.status(&row.name),
+                platform: row.name.clone(),
+                label: row.title.clone(),
+                catalog: true,
             });
         }
     }
-    let defaults: Vec<_> = choices.iter().enumerate().filter_map(|(i,c)| (c.status == "configured").then_some(i)).collect();
-    let selected = ui.choose(&choices,&defaults).unwrap_or_default();
+    let defaults: Vec<_> = choices
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| (c.status == "configured").then_some(i))
+        .collect();
+    let selected = ui.choose(&choices, &defaults).unwrap_or_default();
     if selected.iter().any(|&i| i >= choices.len()) {
         return Err("Invalid platform selection".into());
     }
@@ -138,8 +160,11 @@ pub fn setup_gateway(
         }
         result?;
     }
-    let configured: Vec<_> = PLATFORMS.into_iter().filter(|name| is_progress(&ui.status(name)))
-        .map(str::to_owned).collect();
+    let configured: Vec<_> = PLATFORMS
+        .into_iter()
+        .filter(|name| is_progress(&ui.status(name)))
+        .map(str::to_owned)
+        .collect();
     let service = if !ui.service_running() {
         ServicePlan::CheckInstallation
     } else if configured.is_empty() {
@@ -149,8 +174,16 @@ pub fn setup_gateway(
     } else {
         ServicePlan::OfferRestart
     };
-    let missing = if configured.is_empty() { Vec::new() } else { missing_home_channels(&ui.present_names()) };
-    Ok(SetupResult { configured, missing_home_channels:missing, service })
+    let missing = if configured.is_empty() {
+        Vec::new()
+    } else {
+        missing_home_channels(&ui.present_names())
+    };
+    Ok(SetupResult {
+        configured,
+        missing_home_channels: missing,
+        service,
+    })
 }
 
 #[cfg(test)]
@@ -159,11 +192,14 @@ mod tests {
 
     #[test]
     fn delivery_only_copies_public_settings() {
-        let env = PublicEnv::from([("SLACK_HOME_CHANNEL".into()," c ".into()),("SLACK_BOT_TOKEN".into(),"hidden".into())]);
-        let next = delivery_proposal(&json!({}),"slack",&env).unwrap();
-        assert_eq!(next["platforms"]["slack"]["home_channel"]["chat_id"],"c");
+        let env = PublicEnv::from([
+            ("SLACK_HOME_CHANNEL".into(), " c ".into()),
+            ("SLACK_BOT_TOKEN".into(), "hidden".into()),
+        ]);
+        let next = delivery_proposal(&json!({}), "slack", &env).unwrap();
+        assert_eq!(next["platforms"]["slack"]["home_channel"]["chat_id"], "c");
         assert!(!next.to_string().contains("hidden"));
-        assert!(delivery_proposal(&json!({}),"api_server",&env).is_none());
+        assert!(delivery_proposal(&json!({}), "api_server", &env).is_none());
     }
 
     #[test]
@@ -171,7 +207,7 @@ mod tests {
         assert!(!is_progress("Partially configured"));
         assert!(!is_progress("Plugin disabled by user"));
         assert!(is_progress("configured"));
-        assert_eq!(parse_port("65536"),None);
-        assert_eq!(normalize_allowlist("A, B").as_deref(),Some("A,B"));
+        assert_eq!(parse_port("65536"), None);
+        assert_eq!(normalize_allowlist("A, B").as_deref(), Some("A,B"));
     }
 }

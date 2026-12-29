@@ -39,7 +39,10 @@ fn identities(configs: &[&Path]) -> io::Result<BTreeSet<PathBuf>> {
     let mut paths = BTreeSet::new();
     for config in configs {
         let name = config.file_name().ok_or(io::ErrorKind::InvalidInput)?;
-        let parent = config.parent().ok_or(io::ErrorKind::InvalidInput)?.canonicalize()?;
+        let parent = config
+            .parent()
+            .ok_or(io::ErrorKind::InvalidInput)?
+            .canonicalize()?;
         let entry = parent.join(name);
         let mut suffix = entry.as_os_str().to_owned();
         suffix.push(".lock");
@@ -72,8 +75,17 @@ mod tests {
     #[test]
     fn new_and_legacy_lease_locations() {
         let p = Path::new("root/pm-runtime/generations/abc");
-        assert_eq!(lease_dirs(p), vec![PathBuf::from("root/leases/pm-runtime/abc"), p.join(".leases")]);
-        assert_eq!(lease_dirs(Path::new("root/environments/a"))[0], Path::new("root/leases/environments/a"));
+        assert_eq!(
+            lease_dirs(p),
+            vec![
+                PathBuf::from("root/leases/pm-runtime/abc"),
+                p.join(".leases")
+            ]
+        );
+        assert_eq!(
+            lease_dirs(Path::new("root/environments/a"))[0],
+            Path::new("root/leases/environments/a")
+        );
         assert_eq!(lease_dirs(Path::new("other/g")).len(), 1);
     }
 

@@ -16,12 +16,29 @@ pub fn service_definition_homes(definition: &str) -> Vec<String> {
         homes.push(raw.trim().trim_matches('\'').to_owned());
     }
     for tail in definition.split("<key>AMATERAS_HOME</key>").skip(1) {
-        if let Some((value,_)) = tail.trim_start().strip_prefix("<string>").and_then(|s| s.split_once("</string>")) {
-            homes.push(value.trim().replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"").replace("&apos;","'").replace("&amp;","&"));
+        if let Some((value, _)) = tail
+            .trim_start()
+            .strip_prefix("<string>")
+            .and_then(|s| s.split_once("</string>"))
+        {
+            homes.push(
+                value
+                    .trim()
+                    .replace("&lt;", "<")
+                    .replace("&gt;", ">")
+                    .replace("&quot;", "\"")
+                    .replace("&apos;", "'")
+                    .replace("&amp;", "&"),
+            );
         }
     }
     for tail in definition.split("Item(\"AMATERAS_HOME\")").skip(1) {
-        if let Some(value) = tail.trim_start().strip_prefix('=').and_then(|s| s.trim_start().strip_prefix('"')).and_then(|s|s.split_once('"')) {
+        if let Some(value) = tail
+            .trim_start()
+            .strip_prefix('=')
+            .and_then(|s| s.trim_start().strip_prefix('"'))
+            .and_then(|s| s.split_once('"'))
+        {
             homes.push(value.0.trim().to_owned());
         }
     }
@@ -34,8 +51,10 @@ pub fn service_definition_launchers(definition: &str) -> Vec<String> {
         let path = s.to_ascii_lowercase();
         let drive = matches!(path.as_bytes(), [b'a'..=b'z', b':', b'/' | b'\\', ..]);
         if (path.starts_with('/') || path.starts_with("\\\\") || drive)
-            && !path.contains(['\n','\r']) && (path.ends_with(".vbs") || path.ends_with(".cmd"))
-            && !out.iter().any(|item| item == s) {
+            && !path.contains(['\n', '\r'])
+            && (path.ends_with(".vbs") || path.ends_with(".cmd"))
+            && !out.iter().any(|item| item == s)
+        {
             out.push(s.to_owned());
         }
     }
@@ -46,8 +65,10 @@ pub fn pinned_home(definition: &str) -> Option<PathBuf> {
     let homes = service_definition_homes(definition);
     let first = homes.first()?;
     if definition.matches("AMATERAS_HOME").count() != homes.len()
-        || homes.iter().any(|s| s != first) || !Path::new(first).is_absolute()
-        || first.chars().any(char::is_control) {
+        || homes.iter().any(|s| s != first)
+        || !Path::new(first).is_absolute()
+        || first.chars().any(char::is_control)
+    {
         return None;
     }
     Some(PathBuf::from(first))
@@ -61,31 +82,45 @@ fn resolved(path: &Path) -> Option<PathBuf> {
 }
 
 pub fn definition_belongs_to_home(existing: Option<&str>, home: &Path) -> bool {
-    let Some(target) = resolved(home) else { return false };
+    let Some(target) = resolved(home) else {
+        return false;
+    };
     match existing {
         None => true,
-        Some(text) => pinned_home(text).and_then(|p|resolved(&p)).is_some_and(|p|p==target),
+        Some(text) => pinned_home(text)
+            .and_then(|p| resolved(&p))
+            .is_some_and(|p| p == target),
     }
 }
 
 pub fn temp_home_in_service_definition(definition: &str) -> Option<String> {
     let temp = std::env::temp_dir();
-    let roots = [temp.as_path(), Path::new("/tmp"), Path::new("/var/tmp"),
-        Path::new("/private/tmp"), Path::new("/private/var/tmp")];
+    let roots = [
+        temp.as_path(),
+        Path::new("/tmp"),
+        Path::new("/var/tmp"),
+        Path::new("/private/tmp"),
+        Path::new("/private/var/tmp"),
+    ];
     service_definition_homes(definition).into_iter().find(|s| {
         let raw = Path::new(s);
         let canonical = raw.canonicalize().unwrap_or_else(|_| raw.to_owned());
-        roots.iter().any(|root| raw.starts_with(root) || canonical.starts_with(root)
-            || root.canonicalize().is_ok_and(|p| canonical.starts_with(p)))
+        roots.iter().any(|root| {
+            raw.starts_with(root)
+                || canonical.starts_with(root)
+                || root.canonicalize().is_ok_and(|p| canonical.starts_with(p))
+        })
     })
 }
 
 pub fn refuse_service_write<'a>(
-    definition: &str, scope: &Scope, observe: impl FnOnce(&Scope) -> Activation<'a>,
+    definition: &str,
+    scope: &Scope,
+    observe: impl FnOnce(&Scope) -> Activation<'a>,
 ) -> bool {
     !definition_belongs_to_home(Some(definition), &scope.home)
         || temp_home_in_service_definition(definition).is_some()
-        || definition_launcher_failure(definition,scope,observe).is_some()
+        || definition_launcher_failure(definition, scope, observe).is_some()
 }
 
 #[derive(Clone, Debug)]
@@ -97,8 +132,11 @@ pub struct UnitAccount {
 
 impl UnitAccount {
     pub fn foreign_account(&self, caller_uid: u32) -> Option<String> {
-        if self.dynamic || self.uid.is_none() || self.user.chars().any(char::is_control)
-            || (self.user.is_empty() && self.uid != Some(0)) {
+        if self.dynamic
+            || self.uid.is_none()
+            || self.user.chars().any(char::is_control)
+            || (self.user.is_empty() && self.uid != Some(0))
+        {
             Some(UNKNOWN_ACCOUNT.into())
         } else if self.uid == Some(caller_uid) {
             None
@@ -121,20 +159,26 @@ pub struct ServiceOperation {
 impl ServiceOperation {
     pub fn new(home: &Path, caller_uid: u32) -> Result<Self, &'static str> {
         Ok(Self {
-            caller_uid, own_home: resolved(home).ok_or("unresolved service home")?,
-            accounts:BTreeMap::new(), homes:BTreeMap::new(), noted:BTreeSet::new(),
+            caller_uid,
+            own_home: resolved(home).ok_or("unresolved service home")?,
+            accounts: BTreeMap::new(),
+            homes: BTreeMap::new(),
+            noted: BTreeSet::new(),
         })
     }
 
     pub fn note_system_unit_home(
-        &mut self, name: &str, home: &Path, query: impl FnOnce() -> UnitAccount,
+        &mut self,
+        name: &str,
+        home: &Path,
+        query: impl FnOnce() -> UnitAccount,
     ) -> Result<(), &'static str> {
         let target = resolved(home).ok_or("unknown service home")?;
         let account = self.accounts.entry(name.into()).or_insert_with(query);
         let mut foreign = account.foreign_account(self.caller_uid);
-        let keys = [home.to_owned(),target.clone()];
+        let keys = [home.to_owned(), target.clone()];
         for key in &keys {
-            if let Some((prior,owner)) = self.homes.get(key) {
+            if let Some((prior, owner)) = self.homes.get(key) {
                 if *prior != target {
                     foreign = Some(UNKNOWN_ACCOUNT.to_owned());
                 } else if owner.is_some() {
@@ -143,29 +187,36 @@ impl ServiceOperation {
             }
         }
         for key in keys {
-            self.homes.insert(key,(target.clone(),foreign.clone()));
+            self.homes.insert(key, (target.clone(), foreign.clone()));
         }
         Ok(())
     }
 
     pub fn foreign_service_home_account(&self, home: &Path) -> Option<&str> {
-        if home.components().any(|c| matches!(c,Component::ParentDir)) {
+        if home.components().any(|c| matches!(c, Component::ParentDir)) {
             return Some(UNKNOWN_ACCOUNT);
         }
-        let Some(target) = resolved(home) else { return Some(UNKNOWN_ACCOUNT) };
+        let Some(target) = resolved(home) else {
+            return Some(UNKNOWN_ACCOUNT);
+        };
         let mut known = false;
-        for key in [home,target.as_path()] {
-            if let Some((expected,owner)) = self.homes.get(key) {
+        for key in [home, target.as_path()] {
+            if let Some((expected, owner)) = self.homes.get(key) {
                 known = true;
-                if *expected != target { return Some(UNKNOWN_ACCOUNT); }
-                if let Some(user) = owner { return Some(user); }
+                if *expected != target {
+                    return Some(UNKNOWN_ACCOUNT);
+                }
+                if let Some(user) = owner {
+                    return Some(user);
+                }
             }
         }
         (!known && target != self.own_home).then_some(UNKNOWN_ACCOUNT)
     }
 
     pub fn reads_local_config_only(&self, home: &Path, uid: Option<u32>) -> bool {
-        self.foreign_service_home_account(home).is_some() || uid.is_some_and(|u|u!=self.caller_uid)
+        self.foreign_service_home_account(home).is_some()
+            || uid.is_some_and(|u| u != self.caller_uid)
     }
 }
 
@@ -176,18 +227,27 @@ mod tests {
     #[test]
     fn parse_definitions_and_reject_ambiguity() {
         let s = "Environment=\"AMATERAS_HOME=/tmp/a\"\n<key>AMATERAS_HOME</key>\n<string>/tmp/b</string>";
-        assert_eq!(service_definition_homes(s),["/tmp/a","/tmp/b"]);
+        assert_eq!(service_definition_homes(s), ["/tmp/a", "/tmp/b"]);
         assert!(pinned_home(s).is_none());
         assert!(temp_home_in_service_definition(s).is_some());
-        assert_eq!(service_definition_launchers(r#""C:\a.CMD" "C:\a.CMD""#),[r"C:\a.CMD"]);
+        assert_eq!(
+            service_definition_launchers(r#""C:\a.CMD" "C:\a.CMD""#),
+            [r"C:\a.CMD"]
+        );
     }
 
     #[test]
     fn account_query_is_per_unit_and_cannot_relax_ownership() {
         let home = std::env::temp_dir();
-        let mut op = ServiceOperation::new(&home,100).unwrap();
-        op.note_system_unit_home("a",&home,||UnitAccount {user:"worker".into(),uid:Some(101),dynamic:false}).unwrap();
-        op.note_system_unit_home("a",&home,||panic!("cached")).unwrap();
-        assert_eq!(op.foreign_service_home_account(&home),Some("worker"));
+        let mut op = ServiceOperation::new(&home, 100).unwrap();
+        op.note_system_unit_home("a", &home, || UnitAccount {
+            user: "worker".into(),
+            uid: Some(101),
+            dynamic: false,
+        })
+        .unwrap();
+        op.note_system_unit_home("a", &home, || panic!("cached"))
+            .unwrap();
+        assert_eq!(op.foreign_service_home_account(&home), Some("worker"));
     }
 }

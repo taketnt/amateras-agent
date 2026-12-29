@@ -1,7 +1,6 @@
 //! Explicit pause protocol. Hosts own authorization, supervisor access and durable journals.
 use super::{
-    update_cmd_fleet::gateway_drain_budget,
-    update_cmd_force_stop::force_stop_one,
+    update_cmd_fleet::gateway_drain_budget, update_cmd_force_stop::force_stop_one,
     update_cmd_pause_gate::Token,
 };
 use std::{collections::BTreeSet, time::Duration};
@@ -11,8 +10,9 @@ pub const READY_TIMEOUT_S: u64 = 30;
 
 pub fn inside(cgroup: Option<&str>, unit: Option<&str>) -> bool {
     match (cgroup, unit) {
-        (Some(path), Some(parent)) if !path.is_empty() && !parent.is_empty() =>
-            path == parent || path.starts_with(&format!("{}/", parent.trim_end_matches('/'))),
+        (Some(path), Some(parent)) if !path.is_empty() && !parent.is_empty() => {
+            path == parent || path.starts_with(&format!("{}/", parent.trim_end_matches('/')))
+        }
         _ => false,
     }
 }
@@ -68,9 +68,17 @@ pub trait Host {
 }
 
 pub(super) fn checked(host: &mut impl Host, target: &Target, action: Action) -> Result<(), String> {
-    let expected = if action == Action::Resume { Observation::Gone } else { Observation::Same };
-    if target.pid <= 1 || target.birth == 0 || target.profile.trim().is_empty()
-        || !host.authorized(target, action) || host.observe(target) != expected {
+    let expected = if action == Action::Resume {
+        Observation::Gone
+    } else {
+        Observation::Same
+    };
+    if target.pid <= 1
+        || target.birth == 0
+        || target.profile.trim().is_empty()
+        || !host.authorized(target, action)
+        || host.observe(target) != expected
+    {
         return Err("gateway ownership or authorization changed".into());
     }
     host.dispatch(target, action)
@@ -79,13 +87,18 @@ pub(super) fn checked(host: &mut impl Host, target: &Target, action: Action) -> 
 pub struct Pause {
     pub gate: Token,
     force: bool,
-    records: Vec<(Target,State)>,
+    records: Vec<(Target, State)>,
 }
 
 pub fn arm_pause(id: &str, no_gateway_restart: bool, force: bool) -> Option<Pause> {
-    if no_gateway_restart || id.trim().is_empty() { return None; }
+    if no_gateway_restart || id.trim().is_empty() {
+        return None;
+    }
     Some(Pause {
-        gate: Token { pause_id: id.into(), ..Token::default() },
+        gate: Token {
+            pause_id: id.into(),
+            ..Token::default()
+        },
         force,
         records: Vec::new(),
     })
@@ -93,41 +106,66 @@ pub fn arm_pause(id: &str, no_gateway_restart: bool, force: bool) -> Option<Paus
 
 impl Pause {
     pub fn gateways_paused(&self) -> bool {
-        !self.records.is_empty() && self.records.iter().all(|(_, state)| *state == State::Paused)
+        !self.records.is_empty()
+            && self
+                .records
+                .iter()
+                .all(|(_, state)| *state == State::Paused)
     }
 
-    pub fn left_pending(&self) -> impl Iterator<Item=&Target> {
+    pub fn left_pending(&self) -> impl Iterator<Item = &Target> {
         self.records.iter().filter_map(|(target, state)| {
             (!matches!(state, State::Ready | State::Cancelled)).then_some(target)
         })
     }
 
     pub fn pause_at_commit_point(
-        &mut self, targets: &[Target], drain_seconds: Option<f64>, host: &mut impl Host,
+        &mut self,
+        targets: &[Target],
+        drain_seconds: Option<f64>,
+        host: &mut impl Host,
     ) -> Result<(), String> {
-        let requested = if self.force { Action::ForcePause } else { Action::Drain };
+        let requested = if self.force {
+            Action::ForcePause
+        } else {
+            Action::Drain
+        };
         let mut seen = BTreeSet::new();
         let mut homes = BTreeSet::new();
         if !self.records.is_empty() || self.gate.pause_id.is_empty() {
             return Err("pause already attempted or missing identity".into());
         }
         for t in targets {
-            if t.pid <= 1 || t.birth == 0 || t.profile.trim().is_empty()
-                || !seen.insert(t.pid) || !homes.insert(t.profile.as_str())
-                || !host.authorized(t, requested) || host.observe(t) != Observation::Same {
+            if t.pid <= 1
+                || t.birth == 0
+                || t.profile.trim().is_empty()
+                || !seen.insert(t.pid)
+                || !homes.insert(t.profile.as_str())
+                || !host.authorized(t, requested)
+                || host.observe(t) != Observation::Same
+            {
                 return Err("unverified or conflicting gateway target".into());
             }
         }
         for t in targets {
             if let Err(e) = self.stop_one(t, drain_seconds, host) {
                 let failures = self.resume_paused_set(host);
-                return Err(if failures.is_empty() { e } else { format!("{e}; recovery pending") });
+                return Err(if failures.is_empty() {
+                    e
+                } else {
+                    format!("{e}; recovery pending")
+                });
             }
         }
         Ok(())
     }
 
-    fn stop_one(&mut self, t: &Target, seconds: Option<f64>, host: &mut impl Host) -> Result<(), String> {
+    fn stop_one(
+        &mut self,
+        t: &Target,
+        seconds: Option<f64>,
+        host: &mut impl Host,
+    ) -> Result<(), String> {
         host.checkpoint(&self.gate.pause_id, t, State::StopSent)?;
         self.records.push((t.clone(), State::StopSent));
         let result = if self.force {
@@ -135,7 +173,11 @@ impl Pause {
         } else {
             checked(host, t, Action::Drain).and_then(|_| {
                 match host.wait(t, gateway_drain_budget(seconds)) {
-                    Observation::Gone if host.stop_job_settled(t, Duration::from_secs(STOP_TIMEOUT_S)) => Ok(()),
+                    Observation::Gone
+                        if host.stop_job_settled(t, Duration::from_secs(STOP_TIMEOUT_S)) =>
+                    {
+                        Ok(())
+                    }
                     Observation::Same => {
                         if checked(host, t, Action::CancelDrain).is_ok() {
                             host.checkpoint(&self.gate.pause_id, t, State::Cancelled)?;
@@ -148,7 +190,11 @@ impl Pause {
             })
         };
         if self.records.last().unwrap().1 != State::Cancelled {
-            let state = if result.is_ok() { State::Paused } else { State::Pending };
+            let state = if result.is_ok() {
+                State::Paused
+            } else {
+                State::Pending
+            };
             self.records.last_mut().unwrap().1 = state;
             host.checkpoint(&self.gate.pause_id, t, state)?;
         }
@@ -158,7 +204,9 @@ impl Pause {
     pub fn resume_paused_set(&mut self, host: &mut impl Host) -> Vec<String> {
         let mut failures = vec![];
         for (target, state) in self.records.iter_mut().rev() {
-            if matches!(*state, State::Ready | State::Cancelled) { continue; }
+            if matches!(*state, State::Ready | State::Cancelled) {
+                continue;
+            }
             let result = (|| -> Result<(), String> {
                 if *state == State::Paused {
                     if host.observe(target) != Observation::Gone {
@@ -168,14 +216,18 @@ impl Pause {
                     *state = State::ResumeSent;
                     checked(host, target, Action::Resume)?;
                 }
-                if *state != State::ResumeSent || !host.ready(target, Duration::from_secs(READY_TIMEOUT_S)) {
+                if *state != State::ResumeSent
+                    || !host.ready(target, Duration::from_secs(READY_TIMEOUT_S))
+                {
                     return Err("unconfirmed recovery".into());
                 }
                 host.checkpoint(&self.gate.pause_id, target, State::Ready)?;
                 *state = State::Ready;
                 Ok(())
             })();
-            if result.is_err() { failures.push(target.profile.clone()); }
+            if result.is_err() {
+                failures.push(target.profile.clone());
+            }
         }
         failures
     }

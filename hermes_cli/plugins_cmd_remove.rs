@@ -4,18 +4,34 @@ use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
 fn identifiers(v: &Value) -> Result<BTreeSet<&str>, &'static str> {
-    v.as_array().ok_or("ownership inventory required")?.iter().map(|v| {
-        v.as_str().filter(|s| !s.is_empty() && s.len() <= 128 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-            && !matches!(*s, "." | "..")).ok_or("invalid ownership key")
-    }).collect()
+    v.as_array()
+        .ok_or("ownership inventory required")?
+        .iter()
+        .map(|v| {
+            v.as_str()
+                .filter(|s| {
+                    !s.is_empty()
+                        && s.len() <= 128
+                        && s.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+                        && !matches!(*s, "." | "..")
+                })
+                .ok_or("invalid ownership key")
+        })
+        .collect()
 }
 
 pub fn removal_plan(snapshot: &Value, args: &Value) -> Result<Value, &'static str> {
     let generation = snapshot_generation(snapshot)?;
     let name = plugin_name(args)?;
     let row = &snapshot["installed"][name];
-    if !matches!(row["class"].as_str(), Some("user" | "git" | "catalog" | "manual" | "link"))
-        || row["owned"] != true || row["running"] != false || row["ownership_complete"] != true {
+    if !matches!(
+        row["class"].as_str(),
+        Some("user" | "git" | "catalog" | "manual" | "link")
+    ) || row["owned"] != true
+        || row["running"] != false
+        || row["ownership_complete"] != true
+    {
         return Err("cannot remove unowned, active, or unverified plugin");
     }
     let linked = row["class"] == "link";
@@ -25,20 +41,26 @@ pub fn removal_plan(snapshot: &Value, args: &Value) -> Result<Value, &'static st
     aliases.retain(|k| !remaining.contains(k));
     let mut servers = BTreeSet::new();
     if !linked {
-        let owners = snapshot["mcp_owners"].as_object().ok_or("missing MCP owners")?;
+        let owners = snapshot["mcp_owners"]
+            .as_object()
+            .ok_or("missing MCP owners")?;
         for (server, owner) in owners {
             if owner.as_str().is_some_and(|id| aliases.contains(id)) {
                 servers.insert(server.as_str());
             }
         }
         for key in identifiers(&row["portable_servers"])? {
-            if !owners.contains_key(key) { servers.insert(key); }
+            if !owners.contains_key(key) {
+                servers.insert(key);
+            }
         }
     }
     let exclusive = !linked && row["toolset_shared"] == false;
-    Ok(json!({"action":"remove","generation":generation,"name":name,
+    Ok(
+        json!({"action":"remove","generation":generation,"name":name,
         "link_only":linked,"forget_aliases":aliases,"forget_mcp_servers":servers,
-        "forget_grants":!linked,"disable_exclusive_toolset":exclusive,"preserve_shared_settings":true}))
+        "forget_grants":!linked,"disable_exclusive_toolset":exclusive,"preserve_shared_settings":true}),
+    )
 }
 
 pub fn cmd_remove(host: &mut dyn PluginHost, args: &Value) -> Result<Value, &'static str> {
@@ -62,6 +84,10 @@ mod tests {
 
     #[test]
     fn force_does_not_override_ownership() {
-        assert!(removal_plan(&json!({"generation":1,"installed":{}}), &json!({"name":"exa","force":true})).is_err());
+        assert!(removal_plan(
+            &json!({"generation":1,"installed":{}}),
+            &json!({"name":"exa","force":true})
+        )
+        .is_err());
     }
 }

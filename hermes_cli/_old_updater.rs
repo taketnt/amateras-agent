@@ -1,5 +1,8 @@
 //! Historical update handoff. Explicit state replaces interpreter stack inspection.
-use super::{_update_takeover::Completion, update_serve_resume::{resume, ResumeHost}};
+use super::{
+    _update_takeover::Completion,
+    update_serve_resume::{resume, ResumeHost},
+};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -13,11 +16,19 @@ pub struct HistoricalUpdate {
 
 impl HistoricalUpdate {
     pub fn stop_for_relaunch(
-        &mut self, incomplete: bool, run: impl FnOnce() -> Result<Completion, String>,
+        &mut self,
+        incomplete: bool,
+        run: impl FnOnce() -> Result<Completion, String>,
     ) -> Result<i32, String> {
-        if incomplete { return Ok(1); }
-        if let Some(code) = self.result { return Ok(code); }
-        if !self.active { return Err("retired hook outside an active update".into()); }
+        if incomplete {
+            return Ok(1);
+        }
+        if let Some(code) = self.result {
+            return Ok(code);
+        }
+        if !self.active {
+            return Err("retired hook outside an active update".into());
+        }
         self.result = Some(1);
         let done = run()?;
         if done.resume_handled {
@@ -25,20 +36,30 @@ impl HistoricalUpdate {
                 token["resume_needed"] = Value::Bool(false);
             }
         }
-        if done.receipt_handled { self.receipt = None; }
+        if done.receipt_handled {
+            self.receipt = None;
+        }
         self.result = Some(done.code);
         Ok(done.code)
     }
 }
 
 pub fn relaunch_stopped_serves(
-    root: &Path, home: &Path, token: &mut Value, host: &mut impl ResumeHost,
+    root: &Path,
+    home: &Path,
+    token: &mut Value,
+    host: &mut impl ResumeHost,
 ) -> Result<(), String> {
-    if token["pending"] != true { return Ok(()); }
+    if token["pending"] != true {
+        return Ok(());
+    }
     if !root.is_absolute() || !home.is_absolute() || !token["entries"].is_array() {
         return Err("incomplete local recovery identity".into());
     }
-    if !resume(&json!({"root":root,"home":home,"stopped_serves":token}), host)? {
+    if !resume(
+        &json!({"root":root,"home":home,"stopped_serves":token}),
+        host,
+    )? {
         return Err("serve recovery remains pending".into());
     }
     token["pending"] = Value::Bool(false);
@@ -54,7 +75,11 @@ mod tests {
         old.active = true;
         old.resumes.push(json!({"resume_needed":true}));
         old.receipt = Some(json!({}));
-        let done = Completion { receipt_handled:true, finish_owed:true, ..Default::default() };
+        let done = Completion {
+            receipt_handled: true,
+            finish_owed: true,
+            ..Default::default()
+        };
         assert_eq!(old.stop_for_relaunch(false, || Ok(done)), Ok(0));
         assert!(old.receipt.is_none());
         assert_eq!(old.resumes[0]["resume_needed"], true);

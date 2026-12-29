@@ -5,23 +5,45 @@ use serde_json::{json, Value};
 
 pub fn version_is_newer(latest: &str, current: &str) -> Option<bool> {
     fn components(s: &str) -> Option<Vec<u64>> {
-        let mut parts: Vec<u64> = s.trim().trim_start_matches('v').split('.').map(|p| {
-            if p.is_empty() || !p.bytes().all(|c| c.is_ascii_digit()) { None } else { p.parse().ok() }
-        }).collect::<Option<_>>()?;
-        while parts.last() == Some(&0) { parts.pop(); }
+        let mut parts: Vec<u64> = s
+            .trim()
+            .trim_start_matches('v')
+            .split('.')
+            .map(|p| {
+                if p.is_empty() || !p.bytes().all(|c| c.is_ascii_digit()) {
+                    None
+                } else {
+                    p.parse().ok()
+                }
+            })
+            .collect::<Option<_>>()?;
+        while parts.last() == Some(&0) {
+            parts.pop();
+        }
         Some(parts)
     }
     Some(components(latest)? > components(current)?)
 }
 
-pub fn parse_feed_yml(text: &str, decode: impl FnOnce(&str) -> Option<Value>) -> Result<Value, &'static str> {
-    if text.len() > 1024 * 1024 { return Err("feed too large"); }
-    let raw = decode(text).filter(Value::is_object).ok_or("invalid feed")?;
-    let version = raw["version"].as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or("missing feed version")?;
+pub fn parse_feed_yml(
+    text: &str,
+    decode: impl FnOnce(&str) -> Option<Value>,
+) -> Result<Value, &'static str> {
+    if text.len() > 1024 * 1024 {
+        return Err("feed too large");
+    }
+    let raw = decode(text)
+        .filter(Value::is_object)
+        .ok_or("invalid feed")?;
+    let version = raw["version"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or("missing feed version")?;
     let mut out = json!({"version":version});
     for key in ["min_hermes", "notes_url"] {
         if let Some(s) = raw[key].as_str().map(str::trim).filter(|s| !s.is_empty()) {
-            if key != "notes_url" || (s.starts_with("https://") && !s.contains(['@','?','#'])) {
+            if key != "notes_url" || (s.starts_with("https://") && !s.contains(['@', '?', '#'])) {
                 out[key] = json!(s);
             }
         }
@@ -55,14 +77,25 @@ pub fn check_local_provenance(name: &str, row: &Value, staged: &Value) -> Value 
         result["needs_fixing"] = json!("update source changed; review local provenance");
     } else if row["revoked"] != false || staged["revoked"] == true {
         result["needs_fixing"] = json!("source withdrawn or not verified");
-    } else if staged["local"] != true || staged["verified"] != true || latest.is_none() || current.is_none() {
+    } else if staged["local"] != true
+        || staged["verified"] != true
+        || latest.is_none()
+        || current.is_none()
+    {
         result["reason"] = json!("verified local revision unavailable");
     } else {
         let source = super::plugins_cmd_git::canonical_source(
-            staged["repo"].as_str().unwrap_or(""), staged["subdir"].as_str());
-        if source.as_ref().map_or(true, |s| row["source"] != s.as_str()) || staged["class"] != class
-            || staged["manifest"]["name"] != name || staged["revoked"] != false
-            || (class == "catalog" && staged["catalog_pin"].as_str() != latest.as_deref()) {
+            staged["repo"].as_str().unwrap_or(""),
+            staged["subdir"].as_str(),
+        );
+        if source
+            .as_ref()
+            .map_or(true, |s| row["source"] != s.as_str())
+            || staged["class"] != class
+            || staged["manifest"]["name"] != name
+            || staged["revoked"] != false
+            || (class == "catalog" && staged["catalog_pin"].as_str() != latest.as_deref())
+        {
             result["needs_fixing"] = json!("source or catalog pin mismatch");
         } else {
             result["latest"] = json!(latest);
@@ -78,7 +111,10 @@ pub fn check_local_provenance(name: &str, row: &Value, staged: &Value) -> Value 
 
 pub fn run_checks(snapshot: &Value) -> Result<Vec<Value>, &'static str> {
     snapshot_generation(snapshot)?;
-    let mut rows: Vec<_> = snapshot["installed"].as_object().into_iter().flatten()
+    let mut rows: Vec<_> = snapshot["installed"]
+        .as_object()
+        .into_iter()
+        .flatten()
         .filter(|(name, _)| adopted(name))
         .map(|(name, row)| check_local_provenance(name, row, &snapshot["staged"][name.as_str()]))
         .collect();
@@ -97,17 +133,20 @@ mod tests {
     #[test]
     fn pinned_plugin_and_drift() {
         let mut row = json!({"class":"git","pinned":true,"update_url":"private"});
-        assert_eq!(check_local_provenance("exa",&row,&Value::Null)["update_available"], false);
+        assert_eq!(
+            check_local_provenance("exa", &row, &Value::Null)["update_available"],
+            false
+        );
         row["pinned"] = json!(false);
-        let result = check_local_provenance("exa",&row,&Value::Null);
+        let result = check_local_provenance("exa", &row, &Value::Null);
         assert!(!result["needs_fixing"].is_null());
         assert!(!result.to_string().contains("private"));
     }
 
     #[test]
     fn unknown_version_does_not_force_upgrade() {
-        assert_eq!(version_is_newer("1.0.0","1"), Some(false));
-        assert_eq!(version_is_newer("1.10","1.9"), Some(true));
-        assert_eq!(version_is_newer("dev","1.0"), None);
+        assert_eq!(version_is_newer("1.0.0", "1"), Some(false));
+        assert_eq!(version_is_newer("1.10", "1.9"), Some(true));
+        assert_eq!(version_is_newer("dev", "1.0"), None);
     }
 }

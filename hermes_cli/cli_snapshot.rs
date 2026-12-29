@@ -1,5 +1,7 @@
 //! Offline restore with an explicit local maintenance handoff.
-use crate::{amateras_constants::get_amateras_home, persistence::sqlite::_registry::close_all_under};
+use crate::{
+    amateras_constants::get_amateras_home, persistence::sqlite::_registry::close_all_under,
+};
 use serde_json::Value;
 use std::path::Path;
 use std::time::Duration;
@@ -17,7 +19,10 @@ pub enum ResultKind {
     InvalidNumber(usize),
     NotFound(String),
     Incomplete(String),
-    Restored { id: String, restart_recommended: bool },
+    Restored {
+        id: String,
+        restart_recommended: bool,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -59,16 +64,23 @@ pub trait SnapshotHost {
 }
 
 fn history(snapshot: &Value) -> Vec<Value> {
-    snapshot["messages"].as_array().into_iter().flatten().filter_map(|row| {
-        if !matches!(row.get("archived"), None | Some(Value::Null) | Some(Value::Bool(false)))
-            && row["archived"].as_i64() != Some(0)
-        {
-            return None;
-        }
-        let mut message = row.as_object()?.clone();
-        message.remove("row_id");
-        Some(Value::Object(message))
-    }).collect()
+    snapshot["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            if !matches!(
+                row.get("archived"),
+                None | Some(Value::Null) | Some(Value::Bool(false))
+            ) && row["archived"].as_i64() != Some(0)
+            {
+                return None;
+            }
+            let mut message = row.as_object()?.clone();
+            message.remove("row_id");
+            Some(Value::Object(message))
+        })
+        .collect()
 }
 
 fn rejoin(host: &mut impl SnapshotHost) -> Result<(), String> {
@@ -76,8 +88,10 @@ fn rejoin(host: &mut impl SnapshotHost) -> Result<(), String> {
         Some(snapshot) => snapshot,
         None => host.owner_create_without_route_or_cwd()?,
     };
-    let id = snapshot["stored_session_id"].as_str()
-        .filter(|id| !id.trim().is_empty()).ok_or("Missing restored session ID")?;
+    let id = snapshot["stored_session_id"]
+        .as_str()
+        .filter(|id| !id.trim().is_empty())
+        .ok_or("Missing restored session ID")?;
     host.bind(id, history(&snapshot))
 }
 
@@ -145,10 +159,15 @@ pub fn restore_snapshot_command(
     } else {
         raw.to_owned()
     };
-    if matches!(id.as_str(), "" | "." | "..") || id.contains(['/', '\\', ':']) || id.chars().any(char::is_control) {
+    if matches!(id.as_str(), "" | "." | "..")
+        || id.contains(['/', '\\', ':'])
+        || id.chars().any(char::is_control)
+    {
         return Err("Invalid snapshot identifier".into());
     }
-    let home = get_amateras_home()?.canonicalize().map_err(|_| "Profile home unavailable")?;
+    let home = get_amateras_home()?
+        .canonicalize()
+        .map_err(|_| "Profile home unavailable")?;
     if !host.validated_target(&home, &id)? {
         return Ok(if host.list(1_000_000)?.contains(&id) {
             ResultKind::Incomplete(id)
@@ -169,7 +188,10 @@ pub fn restore_snapshot_command(
         host.restore_offline(&home, &id)?
     };
     Ok(if restored {
-        ResultKind::Restored { id, restart_recommended: mode != Mode::LocalChat }
+        ResultKind::Restored {
+            id,
+            restart_recommended: mode != Mode::LocalChat,
+        }
     } else if host.list(1_000_000)?.contains(&id) {
         ResultKind::Incomplete(id)
     } else {

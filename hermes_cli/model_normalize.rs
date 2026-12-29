@@ -52,16 +52,24 @@ pub fn normalize_model_for_provider(input: &str, provider: &str) -> String {
     let name = input.trim();
     let provider = canonical(provider);
     match provider.as_str() {
-        "openrouter" if !name.contains('/') => detect_vendor(name)
-            .map_or_else(|| name.to_owned(), |vendor| format!("{vendor}/{name}")),
+        "openrouter" if !name.contains('/') => {
+            detect_vendor(name).map_or_else(|| name.to_owned(), |vendor| format!("{vendor}/{name}"))
+        }
         "anthropic" => {
             let bare = strip_matching(name, &provider);
-            if bare.contains('/') { bare.to_owned() } else { bare.replace('.', "-") }
+            if bare.contains('/') {
+                bare.to_owned()
+            } else {
+                bare.replace('.', "-")
+            }
         }
         "openai-codex" => {
             let bare = strip_matching(name, &provider);
             if bare == name {
-                name.strip_prefix("openai/").or_else(|| name.strip_prefix("openai:")).unwrap_or(name).to_owned()
+                name.strip_prefix("openai/")
+                    .or_else(|| name.strip_prefix("openai:"))
+                    .unwrap_or(name)
+                    .to_owned()
             } else {
                 bare.to_owned()
             }

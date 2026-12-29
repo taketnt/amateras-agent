@@ -50,7 +50,12 @@ pub fn fix_configuration(
     Ok(fixed)
 }
 
-pub fn ack_advisory(id: &str, known: &[&str], authorized: bool, save: impl FnOnce(&str) -> bool) -> i32 {
+pub fn ack_advisory(
+    id: &str,
+    known: &[&str],
+    authorized: bool,
+    save: impl FnOnce(&str) -> bool,
+) -> i32 {
     if id.is_empty() || !known.contains(&id) {
         return 2;
     }
@@ -106,9 +111,18 @@ pub fn run_doctor(input: DoctorInput, probes: Option<&dyn ProbeHost>) -> Outcome
     } else {
         report.check_info("Connectivity checks skipped");
     }
-    finding.merge(maybe_run_live_checks(&mut report, &input.config, input.live, probes));
+    finding.merge(maybe_run_live_checks(
+        &mut report,
+        &input.config,
+        input.live,
+        probes,
+    ));
     let exit_code = print_summary(&mut report, &finding);
-    Outcome { report, finding, exit_code }
+    Outcome {
+        report,
+        finding,
+        exit_code,
+    }
 }
 
 #[cfg(test)]
@@ -118,7 +132,10 @@ mod tests {
 
     #[test]
     fn unavailable_or_failed_commit_never_changes_snapshot() {
-        let mut input = DoctorInput { config: json!({"provider":"custom"}), ..Default::default() };
+        let mut input = DoctorInput {
+            config: json!({"provider":"custom"}),
+            ..Default::default()
+        };
         assert!(fix_configuration(&mut input, false, |_, _| panic!()).is_err());
         assert!(fix_configuration(&mut input, true, |_, _| false).is_err());
         assert_eq!(input.config["provider"], "custom");
@@ -127,10 +144,17 @@ mod tests {
 
     #[test]
     fn offline_and_advisory_exit_codes() {
-        let input = DoctorInput { config: json!({}), ..Default::default() };
+        let input = DoctorInput {
+            config: json!({}),
+            ..Default::default()
+        };
         let outcome = run_doctor(input, None);
         assert_eq!(outcome.exit_code, 0);
-        assert!(outcome.report.lines.iter().any(|s| s.contains("Connectivity checks skipped")));
+        assert!(outcome
+            .report
+            .lines
+            .iter()
+            .any(|s| s.contains("Connectivity checks skipped")));
         assert_eq!(ack_advisory("unknown", &[], true, |_| panic!()), 2);
         assert_eq!(ack_advisory("id", &["id"], false, |_| panic!()), 1);
         assert_eq!(ack_advisory("id", &["id"], true, |_| true), 0);

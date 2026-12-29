@@ -2,15 +2,31 @@
 use super::{
     gateway_runtime_attach::GatewayDiscovery,
     profile_describer::{describe_profile, needs_description},
-    profile_provision::{provision_profile, valid_name, ProfileCreateRequest, ProvisionHost, Source},
+    profile_provision::{
+        provision_profile, valid_name, ProfileCreateRequest, ProvisionHost, Source,
+    },
     profile_provision_gateway::{create_through_gateway, LocalGateway},
 };
 use serde_json::{json, Value};
 use std::path::Path;
 
 pub const PROFILE_ACTIONS: &[&str] = &[
-    "status", "list", "use", "create", "delete", "describe", "show", "alias", "rename",
-    "purge-identity", "migrate-identity", "export", "import", "install", "update", "info",
+    "status",
+    "list",
+    "use",
+    "create",
+    "delete",
+    "describe",
+    "show",
+    "alias",
+    "rename",
+    "purge-identity",
+    "migrate-identity",
+    "export",
+    "import",
+    "install",
+    "update",
+    "info",
 ];
 
 fn flag(args: &Value, key: &str) -> bool {
@@ -24,7 +40,11 @@ pub fn create_request(args: &Value) -> Result<ProfileCreateRequest, &'static str
         _ => return Err("invalid clone source"),
     };
     let req = ProfileCreateRequest {
-        name: args["profile_name"].as_str().unwrap_or("").trim().to_owned(),
+        name: args["profile_name"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .to_owned(),
         clone_config: flag(args, "clone") || clone_from.is_some(),
         clone_from,
         clone_all: flag(args, "clone_all"),
@@ -56,7 +76,11 @@ pub trait ProfileCommands: ProvisionHost + LocalGateway {
     fn local_action(&mut self, action: &str, args: &Value) -> Result<Value, &'static str>;
 }
 
-fn describe(host: &mut impl ProfileCommands, args: &Value, name: &str) -> Result<Value, &'static str> {
+fn describe(
+    host: &mut impl ProfileCommands,
+    args: &Value,
+    name: &str,
+) -> Result<Value, &'static str> {
     let all = flag(args, "all_missing");
     let auto = flag(args, "auto");
     let overwrite = flag(args, "overwrite");
@@ -66,19 +90,26 @@ fn describe(host: &mut impl ProfileCommands, args: &Value, name: &str) -> Result
     }
     let mut outcomes = Vec::new();
     for mut row in host.profiles() {
-        let Some(id) = row["name"].as_str().filter(|id| valid_name(id)).map(str::to_owned) else {
+        let Some(id) = row["name"]
+            .as_str()
+            .filter(|id| valid_name(id))
+            .map(str::to_owned)
+        else {
             continue;
         };
         if !all && name != id || all && !overwrite && !needs_description(&row) {
             continue;
         }
         if !auto && text.is_none() {
-            return Ok(json!({"name":id,"description":row["description"],"description_auto":row["description_auto"]}));
+            return Ok(
+                json!({"name":id,"description":row["description"],"description_auto":row["description_auto"]}),
+            );
         }
         let result = if let Some(value) = text {
             host.save_description(&id, value, false)
         } else {
-            host.supplied_description(&id).ok_or("no authorized response supplied")
+            host.supplied_description(&id)
+                .ok_or("no authorized response supplied")
                 .and_then(|raw| describe_profile(&mut row, &raw, overwrite))
                 .and_then(|description| host.save_description(&id, &description, true))
         };
@@ -101,7 +132,8 @@ pub fn cmd_profile(
     args: &Value,
 ) -> Result<Value, &'static str> {
     let action = args["profile_action"].as_str().unwrap_or("status");
-    if !args.is_object() || !PROFILE_ACTIONS.contains(&action) || !host.allow_command(action, args) {
+    if !args.is_object() || !PROFILE_ACTIONS.contains(&action) || !host.allow_command(action, args)
+    {
         return Err("unknown or unauthorized profile action");
     }
     let name = args["profile_name"].as_str().unwrap_or("");
@@ -116,7 +148,11 @@ pub fn cmd_profile(
         }
         "describe" => describe(host, args, name),
         "status" | "show" | "list" => {
-            let target = if action == "status" { source.launch } else { name };
+            let target = if action == "status" {
+                source.launch
+            } else {
+                name
+            };
             let rows: Vec<_> = host.profiles().into_iter().filter_map(|row| {
                 let id = row["name"].as_str()?;
                 let active = id == source.launch || (source.launch == "default" && row["is_default"] == true);
@@ -149,7 +185,10 @@ pub fn cmd_profile(
                 return Err("invalid profile name");
             }
             if matches!(action, "delete" | "purge-identity")
-                && (name.eq_ignore_ascii_case("default") || name.eq_ignore_ascii_case(source.launch) || !flag(args, "yes")) {
+                && (name.eq_ignore_ascii_case("default")
+                    || name.eq_ignore_ascii_case(source.launch)
+                    || !flag(args, "yes"))
+            {
                 return Err("cannot remove active, default, or unconfirmed profile");
             }
             host.local_action(action, args)
@@ -175,7 +214,9 @@ mod tests {
 
     #[test]
     fn clone_source_implies_config_clone() {
-        let request = create_request(&json!({"profile_name":"work","clone_from":"base","no_alias":true})).unwrap();
+        let request =
+            create_request(&json!({"profile_name":"work","clone_from":"base","no_alias":true}))
+                .unwrap();
         assert!(request.clone_config && !request.alias && !request.fresh());
     }
 }

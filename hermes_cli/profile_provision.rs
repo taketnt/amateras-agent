@@ -21,8 +21,11 @@ fn create_lock(name: &str) -> Result<Arc<Mutex<()>>, &'static str> {
 }
 
 pub fn valid_name(name: &str) -> bool {
-    (1..=64).contains(&name.len()) && name.as_bytes()[0].is_ascii_alphanumeric()
-        && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    (1..=64).contains(&name.len())
+        && name.as_bytes()[0].is_ascii_alphanumeric()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
 pub struct ProfileCreateRequest {
@@ -47,18 +50,28 @@ impl ProfileCreateRequest {
     }
 
     pub fn validate(&self) -> Result<(), &'static str> {
-        if !valid_name(&self.name) || self.name.eq_ignore_ascii_case("default")
-            || self.clone_from.as_deref().is_some_and(|n| !valid_name(n) || n.eq_ignore_ascii_case(&self.name)) {
+        if !valid_name(&self.name)
+            || self.name.eq_ignore_ascii_case("default")
+            || self
+                .clone_from
+                .as_deref()
+                .is_some_and(|n| !valid_name(n) || n.eq_ignore_ascii_case(&self.name))
+        {
             return Err("invalid profile name or source");
         }
         if self.clone_channels && self.fresh() {
             return Err("cloning channels requires a source");
         }
         if self.provider.is_empty() != self.model.is_empty()
-            || (!self.provider.is_empty() && !ADOPTED_PROVIDERS.contains(&self.provider.as_str())) {
+            || (!self.provider.is_empty() && !ADOPTED_PROVIDERS.contains(&self.provider.as_str()))
+        {
             return Err("unsupported provider or missing model");
         }
-        if self.keep_skills.iter().any(|s| s.split('/').any(|p| !valid_name(p))) {
+        if self
+            .keep_skills
+            .iter()
+            .any(|s| s.split('/').any(|p| !valid_name(p)))
+        {
             return Err("invalid skill selection");
         }
         Ok(())
@@ -77,13 +90,21 @@ impl ProfileCreateReceipt {
             }
             picked[key] = json!(s);
         }
-        for key in ["alias_path", "alias_collision", "memory_provider", "skills_synced", "served_now"] {
+        for key in [
+            "alias_path",
+            "alias_collision",
+            "memory_provider",
+            "skills_synced",
+            "served_now",
+        ] {
             let v = value.get(key)?;
-            if !v.is_null() && !match key {
-                "skills_synced" => v.is_u64(),
-                "served_now" => v.is_boolean(),
-                _ => v.is_string(),
-            } {
+            if !v.is_null()
+                && !match key {
+                    "skills_synced" => v.is_u64(),
+                    "served_now" => v.is_boolean(),
+                    _ => v.is_string(),
+                }
+            {
                 return None;
             }
             picked[key] = v.clone();
@@ -94,7 +115,12 @@ impl ProfileCreateReceipt {
             return None;
         }
         picked["mirrored"] = value["mirrored"].clone();
-        for key in ["warnings", "cloned_plugins", "channels_left_behind", "shared_channels"] {
+        for key in [
+            "warnings",
+            "cloned_plugins",
+            "channels_left_behind",
+            "shared_channels",
+        ] {
             let rows = value.get(key)?.as_array()?;
             if !rows.iter().all(Value::is_string) {
                 return None;
@@ -118,7 +144,10 @@ impl ProfileCreateReceipt {
                 self.0["alias_path"] = json!(path.map(|p| p.to_string_lossy().into_owned()));
                 self.0["alias_collision"] = json!(collision);
             }
-            Err(_) => self.0["warnings"].as_array_mut().expect("warnings").push(json!("alias wrapper failed")),
+            Err(_) => self.0["warnings"]
+                .as_array_mut()
+                .expect("warnings")
+                .push(json!("alias wrapper failed")),
         }
     }
 }
@@ -150,7 +179,9 @@ pub fn provision_profile(
         return Err("local creation not authorized");
     }
     let label = request.clone_from.as_deref().unwrap_or(source.launch);
-    if request.clone_channels && profile_channels::clone_channels_refusal(label, source.served, source.channel_ids) {
+    if request.clone_channels
+        && profile_channels::clone_channels_refusal(label, source.served, source.channel_ids)
+    {
         return Err("channel already served by another profile");
     }
     let lock = create_lock(&request.name)?;
@@ -159,18 +190,29 @@ pub fn provision_profile(
     let seed = profile_model_seed::launch_model_seed(source.config, str::to_owned);
     let inherited = request.model.is_empty();
     let (provider, model) = if inherited {
-        (seed["model"]["provider"].as_str().unwrap_or(""), seed["model"]["default"].as_str().unwrap_or(""))
+        (
+            seed["model"]["provider"].as_str().unwrap_or(""),
+            seed["model"]["default"].as_str().unwrap_or(""),
+        )
     } else {
         (request.provider.as_str(), request.model.as_str())
     };
     let mut config = json!({});
-    if ADOPTED_PROVIDERS.contains(&provider) && !model.is_empty() && host.model_available(provider, model) {
+    if ADOPTED_PROVIDERS.contains(&provider)
+        && !model.is_empty()
+        && host.model_available(provider, model)
+    {
         config["model"] = json!({"provider":provider,"default":model});
     } else if !inherited {
         return Err("model unavailable");
     }
     for item in &request.mcp_servers {
-        if !item["env"].is_null() || !item["args"].is_null() || item["url"].as_str().is_some_and(|url| url.contains(['@','?','#'])) {
+        if !item["env"].is_null()
+            || !item["args"].is_null()
+            || item["url"]
+                .as_str()
+                .is_some_and(|url| url.contains(['@', '?', '#']))
+        {
             return Err("local MCP configuration required");
         }
         let (name, mut entry) = web_server_mcp::normalize_mcp_server_create(item, |_| false)
@@ -181,9 +223,11 @@ pub fn provision_profile(
         entry["enabled"] = json!(false);
         config["mcp_servers"][name.as_str()] = entry;
     }
-    let disabled: Vec<_> = source.installed_skills.iter().filter(|s| {
-        !request.keep_skills.is_empty() && !request.keep_skills.contains(s)
-    }).collect();
+    let disabled: Vec<_> = source
+        .installed_skills
+        .iter()
+        .filter(|s| !request.keep_skills.is_empty() && !request.keep_skills.contains(s))
+        .collect();
     if !disabled.is_empty() {
         config["skills"] = json!({"disabled":disabled});
     }
@@ -192,7 +236,11 @@ pub fn provision_profile(
         "clone_all":request.clone_all,"clone_config":request.clone_config,
         "public_channel_settings_only":request.clone_channels,"sync_imports":request.sync_imports,
         "no_skills":request.no_skills,"share_auth":false,"mirror_credentials":false});
-    let left: &[&str] = if !request.fresh() && !request.clone_channels { source.channel_ids } else { &[] };
+    let left: &[&str] = if !request.fresh() && !request.clone_channels {
+        source.channel_ids
+    } else {
+        &[]
+    };
     let mut made = ProfileCreateReceipt::from_wire(&json!({
         "path":path.to_string_lossy(),"display_path":format!("~/.amateras/profiles/{}",request.name),
         "launch_label":source.launch,"source_label":label,"skills_synced":null,

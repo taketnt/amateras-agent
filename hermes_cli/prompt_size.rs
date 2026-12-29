@@ -8,9 +8,15 @@ fn size(text: &str) -> Value {
 // Match the spaces after commas and colons in the upstream JSON report.
 fn json_bytes(v: &Value) -> usize {
     match v {
-        Value::Array(a) => 2 + 2 * a.len().saturating_sub(1) + a.iter().map(json_bytes).sum::<usize>(),
-        Value::Object(m) => 2 + 2 * m.len().saturating_sub(1)
-            + m.iter().map(|(k, v)| serde_json::to_string(k).unwrap().len() + 2 + json_bytes(v)).sum::<usize>(),
+        Value::Array(a) => {
+            2 + 2 * a.len().saturating_sub(1) + a.iter().map(json_bytes).sum::<usize>()
+        }
+        Value::Object(m) => {
+            2 + 2 * m.len().saturating_sub(1)
+                + m.iter()
+                    .map(|(k, v)| serde_json::to_string(k).unwrap().len() + 2 + json_bytes(v))
+                    .sum::<usize>()
+        }
         _ => v.to_string().len(),
     }
 }
@@ -24,13 +30,20 @@ fn skill_block(text: &str) -> Option<&str> {
 pub fn skills_breakdown(block: &str, paths: &BTreeMap<String, PathBuf>) -> Vec<Value> {
     let mut rows = vec![];
     for line in block.lines() {
-        let compact = line.strip_prefix("  ").and_then(|s| s.rsplit_once(" [names only]: "))
+        let compact = line
+            .strip_prefix("  ")
+            .and_then(|s| s.rsplit_once(" [names only]: "))
             .filter(|(group, _)| !group.is_empty());
         let names: Vec<_> = if let Some((_, csv)) = compact {
-            csv.split(',').map(str::trim).filter(|n| !n.is_empty()).collect()
+            csv.split(',')
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .collect()
         } else if let Some(item) = line.trim_start().strip_prefix("- ") {
             let name = item.split(": ").next().unwrap_or_default().trim();
-            if name.is_empty() { continue; }
+            if name.is_empty() {
+                continue;
+            }
             vec![name]
         } else {
             continue;
@@ -47,8 +60,12 @@ pub fn skills_breakdown(block: &str, paths: &BTreeMap<String, PathBuf>) -> Vec<V
                 "skill_md_bytes":bytes,"path":path.map(|p| p.to_string_lossy()).unwrap_or_default()}));
         }
     }
-    rows.sort_by_key(|r| (std::cmp::Reverse(r["skill_md_bytes"].as_u64().unwrap_or(0)),
-        r["name"].as_str().unwrap_or_default().to_owned()));
+    rows.sort_by_key(|r| {
+        (
+            std::cmp::Reverse(r["skill_md_bytes"].as_u64().unwrap_or(0)),
+            r["name"].as_str().unwrap_or_default().to_owned(),
+        )
+    });
     rows
 }
 
@@ -65,15 +82,26 @@ pub struct Inspection<'a> {
 }
 
 pub fn compute_prompt_breakdown(
-    p: &Inspection<'_>, paths: &BTreeMap<String, PathBuf>, toolsets: &BTreeMap<String, String>,
+    p: &Inspection<'_>,
+    paths: &BTreeMap<String, PathBuf>,
+    toolsets: &BTreeMap<String, String>,
 ) -> Value {
-    let block = skill_block(p.volatile).or_else(|| skill_block(p.stable)).unwrap_or_default();
+    let block = skill_block(p.volatile)
+        .or_else(|| skill_block(p.stable))
+        .unwrap_or_default();
     let mut groups = BTreeMap::new();
     let mut total = 2 + 2 * p.tools.len().saturating_sub(1);
     for tool in p.tools {
-        let name = tool["function"]["name"].as_str().filter(|s| !s.is_empty())
-            .or_else(|| tool["name"].as_str()).unwrap_or_default();
-        let group = toolsets.get(name).map(String::as_str).filter(|s| !s.is_empty()).unwrap_or("(unknown)");
+        let name = tool["function"]["name"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .or_else(|| tool["name"].as_str())
+            .unwrap_or_default();
+        let group = toolsets
+            .get(name)
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("(unknown)");
         let row = groups.entry(group).or_insert((0usize, 0usize));
         let bytes = json_bytes(tool);
         row.0 += 1;
@@ -84,8 +112,12 @@ pub fn compute_prompt_breakdown(
     stats.sort_by_key(|(_, (_, bytes))| std::cmp::Reverse(*bytes));
     let by_group: Vec<_> = stats.into_iter().map(|(group, (count, bytes))|
         json!({"toolset":group,"tool_count":count,"json_bytes":bytes})).collect();
-    let parts = [("stable (identity/guidance/skills)", p.stable), ("context (AGENTS.md/cwd files)", p.context),
-        ("volatile (memory/profile/timestamp)", p.volatile)].map(|(name, s)| (name, s.chars().count(), s.len()));
+    let parts = [
+        ("stable (identity/guidance/skills)", p.stable),
+        ("context (AGENTS.md/cwd files)", p.context),
+        ("volatile (memory/profile/timestamp)", p.volatile),
+    ]
+    .map(|(name, s)| (name, s.chars().count(), s.len()));
     json!({"platform":p.platform,"model":p.model,"system_prompt":size(p.full),
         "skills_index":size(block),"memory":size(p.memory),"user_profile":size(p.user_profile),
         "tools":{"count":p.tools.len(),"json_bytes":total},"sections":parts,
@@ -97,6 +129,11 @@ fn shared_index_bytes_sum_to_utf8_row() {
     let line = "  local [names only]: 一, two";
     let rows = skills_breakdown(line, &BTreeMap::new());
     assert_eq!(rows.len(), 2);
-    assert_eq!(rows.iter().map(|r| r["index_line_bytes"].as_u64().unwrap()).sum::<u64>(), line.len() as u64);
+    assert_eq!(
+        rows.iter()
+            .map(|r| r["index_line_bytes"].as_u64().unwrap())
+            .sum::<u64>(),
+        line.len() as u64
+    );
     assert_eq!(json_bytes(&json!({"a":[1,2]})), r#"{"a": [1, 2]}"#.len());
 }

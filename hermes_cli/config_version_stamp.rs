@@ -3,7 +3,9 @@ use serde_json::Value;
 
 pub fn coerce_config_version(value: &Value) -> u64 {
     match value {
-        Value::Number(n) => n.as_u64().unwrap_or_else(|| n.as_f64().unwrap_or_default() as u64),
+        Value::Number(n) => n
+            .as_u64()
+            .unwrap_or_else(|| n.as_f64().unwrap_or_default() as u64),
         Value::String(s) => s.trim().parse().unwrap_or_default(),
         _ => 0,
     }
@@ -35,7 +37,9 @@ pub fn check_config_version(
 }
 
 pub fn lsp_reset_pending(config: &Value) -> bool {
-    config.get("_config_version").is_some_and(|stamp| coerce_config_version(stamp) < 60)
+    config
+        .get("_config_version")
+        .is_some_and(|stamp| coerce_config_version(stamp) < 60)
 }
 
 pub fn requires_lsp_migration(key: &str, value: &str) -> bool {
@@ -54,17 +58,26 @@ mod tests {
 
     #[test]
     fn absent_unstamped_invalid_and_future_are_distinct() {
-        assert_eq!(read_config_version_stamp(Ok(None), 60, true), Ok((Some(60), 60)));
+        assert_eq!(
+            read_config_version_stamp(Ok(None), 60, true),
+            Ok((Some(60), 60))
+        );
         for (doc, version) in [
             (json!({}), None),
             (json!({"_config_version":true}), Some(0)),
             (json!({"_config_version":-3}), Some(0)),
             (json!({"_config_version":" 71 "}), Some(71)),
         ] {
-            assert_eq!(read_config_version_stamp(Ok(Some(&doc)), 60, true), Ok((version, 60)));
+            assert_eq!(
+                read_config_version_stamp(Ok(Some(&doc)), 60, true),
+                Ok((version, 60))
+            );
         }
         assert!(check_config_version(Err("bad".into()), 60, true).is_err());
-        assert_eq!(check_config_version(Err("bad".into()), 60, false), Ok((60, 60)));
+        assert_eq!(
+            check_config_version(Err("bad".into()), 60, false),
+            Ok((60, 60))
+        );
         assert!(check_config_version(Ok(Some(&json!([]))), 60, true).is_err());
     }
 

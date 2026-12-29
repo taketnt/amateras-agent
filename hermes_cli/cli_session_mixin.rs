@@ -24,8 +24,16 @@ use serde_json::Value;
 pub use crate::agent::checkpoints::refs::resolve_checkpoint_ref;
 
 pub fn list_recent_sessions(db: &Connection, limit: usize) -> rusqlite::Result<Vec<Value>> {
-    list_sessions(db, &Listing { source: Some("cli"), all: false, pinned: false, limit })
-        .map(|(rows, _)| rows)
+    list_sessions(
+        db,
+        &Listing {
+            source: Some("cli"),
+            all: false,
+            pinned: false,
+            limit,
+        },
+    )
+    .map(|(rows, _)| rows)
 }
 
 pub fn new_session(
@@ -39,7 +47,8 @@ pub fn new_session(
         if let Some(a) = &mut agent {
             a.flush_messages(&cli.history)?;
         }
-        let warning = end_current_session(store, None, &cli.session_id, &cli.history, "new_session");
+        let warning =
+            end_current_session(store, None, &cli.session_id, &cli.history, "new_session");
         if warning.end_failed {
             return Err("previous session could not be finalized".into());
         }
@@ -47,14 +56,21 @@ pub fn new_session(
     sync_agent_to_session(agent, &sid, None, "new_session", &[]);
     *cli = Conversation {
         session_id: sid.clone(),
-        pending_title: title.map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned),
+        pending_title: title
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned),
         ..Conversation::default()
     };
     Ok(sid)
 }
 
 pub fn save_conversation(
-    store: &impl SessionMaintenance, sid: &str, fmt: &str, config: &Value, privacy: Privacy<'_>,
+    store: &impl SessionMaintenance,
+    sid: &str,
+    fmt: &str,
+    config: &Value,
+    privacy: Privacy<'_>,
 ) -> Result<String, String> {
     let raw = load_save_snapshot(store, &SessionId::from(sid), fmt, config)?
         .ok_or("session not found")?;
@@ -62,17 +78,22 @@ pub fn save_conversation(
         Privacy::Redact(redact) => redact_session_data(&raw, redact).map_err(|e| e.to_string())?,
         Privacy::ExplicitRaw => raw,
     };
-    render_session_for_save(&snapshot, fmt, |data| Ok(generate_html_export(data))).map_err(String::from)
+    render_session_for_save(&snapshot, fmt, |data| Ok(generate_html_export(data)))
+        .map_err(String::from)
 }
 
 pub fn undo_content_to_text(content: &Value) -> String {
     if let Some(s) = content.as_str() {
         return s.to_owned();
     }
-    content.as_array().into_iter().flatten()
+    content
+        .as_array()
+        .into_iter()
+        .flatten()
         .filter(|row| row["type"] == "text")
         .filter_map(|row| row["text"].as_str().filter(|s| !s.is_empty()))
-        .collect::<Vec<_>>().join("\n")
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[derive(Debug, PartialEq)]
@@ -83,19 +104,28 @@ pub struct Rewound {
 }
 
 fn rewind(
-    cli: &mut Conversation, db: &mut Connection, turns: usize,
-    retry: bool, agent: Option<&mut dyn Agent>,
+    cli: &mut Conversation,
+    db: &mut Connection,
+    turns: usize,
+    retry: bool,
+    agent: Option<&mut dyn Agent>,
 ) -> rusqlite::Result<Rewound> {
     let offset = isize::try_from(turns.max(1)).unwrap_or(isize::MAX);
     let plan = plan_user_turn_rewind(db, &cli.session_id, -offset, retry)?;
     let rows = stored_rows(db, &cli.session_id)?;
     let live: Vec<_> = rows.iter().filter(|row| active(row)).collect();
-    let cut = live.iter().position(|row| id(row) == Some(plan.target()))
+    let cut = live
+        .iter()
+        .position(|row| id(row) == Some(plan.target()))
         .ok_or(rusqlite::Error::InvalidQuery)?;
     // Prevent a stale or partially reloaded CLI from rewinding newer turns.
-    if live.len() != cli.history.len() || !live.iter().zip(&cli.history).all(|(a, b)| {
-        a["role"] == b["role"] && a["content"] == b["content"] && a["tool_calls"] == b["tool_calls"]
-    }) {
+    if live.len() != cli.history.len()
+        || !live.iter().zip(&cli.history).all(|(a, b)| {
+            a["role"] == b["role"]
+                && a["content"] == b["content"]
+                && a["tool_calls"] == b["tool_calls"]
+        })
+    {
         return Err(rusqlite::Error::InvalidQuery);
     }
     let outcome = rewind_user_turn(db, plan)?;
@@ -115,11 +145,20 @@ fn rewind(
     })
 }
 
-pub fn retry_last(cli: &mut Conversation, db: &mut Connection, agent: Option<&mut dyn Agent>) -> rusqlite::Result<String> {
+pub fn retry_last(
+    cli: &mut Conversation,
+    db: &mut Connection,
+    agent: Option<&mut dyn Agent>,
+) -> rusqlite::Result<String> {
     rewind(cli, db, 1, true, agent).map(|r| r.text)
 }
 
-pub fn undo_last(cli: &mut Conversation, db: &mut Connection, n: usize, agent: Option<&mut dyn Agent>) -> rusqlite::Result<Rewound> {
+pub fn undo_last(
+    cli: &mut Conversation,
+    db: &mut Connection,
+    n: usize,
+    agent: Option<&mut dyn Agent>,
+) -> rusqlite::Result<Rewound> {
     rewind(cli, db, n, false, agent)
 }
 

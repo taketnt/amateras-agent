@@ -12,7 +12,11 @@ pub trait ReviewHost {
     fn set_mode(&mut self, subsystem: &str, enabled: bool) -> Result<bool, String>;
     fn read_skill(&mut self, name: &str, file: &str) -> Result<Option<String>, String>;
     /// Resolve display aliases, categories and frontmatter names against the live queue.
-    fn destination_pending(&mut self, dest: &str, others: &[Value]) -> Result<Option<String>, String>;
+    fn destination_pending(
+        &mut self,
+        dest: &str,
+        others: &[Value],
+    ) -> Result<Option<String>, String>;
     /// Apply idempotently by record ID and check the pinned entry against the live store.
     fn apply(&mut self, subsystem: &str, record: &Value) -> Result<Value, String>;
 }
@@ -22,8 +26,11 @@ fn field<'a>(v: &'a Value, key: &str) -> &'a str {
 }
 
 fn operations(p: &Value) -> &[Value] {
-    p["operations"].as_array().filter(|ops| !ops.is_empty())
-        .map(Vec::as_slice).unwrap_or_else(|| std::slice::from_ref(p))
+    p["operations"]
+        .as_array()
+        .filter(|ops| !ops.is_empty())
+        .map(Vec::as_slice)
+        .unwrap_or_else(|| std::slice::from_ref(p))
 }
 
 fn destructive(p: &Value) -> impl Iterator<Item = (&str, &str)> {
@@ -39,32 +46,55 @@ fn destructive(p: &Value) -> impl Iterator<Item = (&str, &str)> {
 }
 
 fn pending(sub: &str, rows: &[Value]) -> String {
-    if rows.is_empty() { return format!("No pending {sub} writes."); }
+    if rows.is_empty() {
+        return format!("No pending {sub} writes.");
+    }
     let mut out = format!("Pending {sub} writes ({}):", rows.len());
     for r in rows {
-        let tag = if r["origin"] == "background_review" { " [auto]" } else { "" };
-        out.push_str(&format!("\n  {}{tag}  {}", field(r,"id"), field(r,"summary")));
+        let tag = if r["origin"] == "background_review" {
+            " [auto]"
+        } else {
+            ""
+        };
+        out.push_str(&format!(
+            "\n  {}{tag}  {}",
+            field(r, "id"),
+            field(r, "summary")
+        ));
         if sub == MEMORY {
             for (action, entry) in destructive(&r["payload"]) {
                 if entry.is_empty() {
-                    out.push_str("\n      unpinned legacy target — reject and recreate before approving");
+                    out.push_str(
+                        "\n      unpinned legacy target — reject and recreate before approving",
+                    );
                 } else {
                     out.push_str(&format!("\n      {action} entry: {entry}"));
                 }
             }
         }
     }
-    out.push_str(&format!("\n\nApply: /{sub} approve <id>   Reject: /{sub} reject <id>"));
-    if sub == SKILLS { out.push_str("\nReview full diff: /skills diff <id>"); }
+    out.push_str(&format!(
+        "\n\nApply: /{sub} approve <id>   Reject: /{sub} reject <id>"
+    ));
+    if sub == SKILLS {
+        out.push_str("\nReview full diff: /skills diff <id>");
+    }
     out
 }
 
 fn changed_entries<'a>(result: &'a Value, kind: &str) -> Vec<&'a str> {
     let mut out = vec![];
     let mut one = result.get(format!("{kind}_entry")).and_then(Value::as_str);
-    if one.is_none() && kind == "patched" { one = result["patched_entry_before"].as_str(); }
-    if let Some(s) = one.filter(|v| !v.is_empty()) { out.push(s); }
-    if let Some(map) = result.get(format!("{kind}_entries")).and_then(Value::as_object) {
+    if one.is_none() && kind == "patched" {
+        one = result["patched_entry_before"].as_str();
+    }
+    if let Some(s) = one.filter(|v| !v.is_empty()) {
+        out.push(s);
+    }
+    if let Some(map) = result
+        .get(format!("{kind}_entries"))
+        .and_then(Value::as_object)
+    {
         let mut items: Vec<_> = map.iter().collect();
         items.sort_by_key(|(k, _)| k.parse::<usize>().unwrap_or(usize::MAX));
         out.extend(items.into_iter().filter_map(|(_, v)| v.as_str()));
@@ -76,7 +106,13 @@ fn queue(home: &Path, sub: &str) -> Result<Vec<Value>, String> {
     wa::list_pending(home, sub).map_err(|e| e.to_string())
 }
 
-fn review_one(host: &mut impl ReviewHost, home: &Path, sub: &str, r: &Value, reject: bool) -> Result<Value, String> {
+fn review_one(
+    host: &mut impl ReviewHost,
+    home: &Path,
+    sub: &str,
+    r: &Value,
+    reject: bool,
+) -> Result<Value, String> {
     let id = field(r, "id");
     if !host.authorize(sub, if reject { "reject" } else { "approve" }, r) {
         return Err("authorization declined".into());
@@ -104,7 +140,9 @@ fn review_one(host: &mut impl ReviewHost, home: &Path, sub: &str, r: &Value, rej
             }
         }
         let result = host.apply(sub, r)?;
-        if result["success"] != true { return Err(field(&result, "error").to_owned()); }
+        if result["success"] != true {
+            return Err(field(&result, "error").to_owned());
+        }
         result
     };
     if !wa::discard_pending(home, sub, id).map_err(|e| e.to_string())? {
@@ -120,30 +158,44 @@ pub fn handle_pending_subcommand(
     args: &[&str],
     host: &mut impl ReviewHost,
 ) -> Result<Option<String>, String> {
-    if !matches!(sub, MEMORY | SKILLS) { return Ok(None); }
+    if !matches!(sub, MEMORY | SKILLS) {
+        return Ok(None);
+    }
     let state = || match wa::write_approval_enabled(config, sub) {
         Some(true) => "on",
         Some(false) => "off",
         None => "unset",
     };
     let Some(cmd) = args.first() else {
-        return Ok(Some(format!("{sub}.write_approval = {}\n\n{}", state(), pending(sub, &queue(home, sub)?))));
+        return Ok(Some(format!(
+            "{sub}.write_approval = {}\n\n{}",
+            state(),
+            pending(sub, &queue(home, sub)?)
+        )));
     };
     let command = cmd.to_ascii_lowercase();
     let target = args.get(1).copied();
     let reject = match command.as_str() {
         "pending" => return Ok(Some(pending(sub, &queue(home, sub)?))),
         "diff" if sub == SKILLS => {
-            let Some(id) = target else { return Ok(Some("Usage: /skills diff <id>".into())) };
+            let Some(id) = target else {
+                return Ok(Some("Usage: /skills diff <id>".into()));
+            };
             let Some(row) = wa::get_pending(home, sub, id) else {
                 return Ok(Some(format!("No pending skill write with id '{id}'.")));
             };
             let diff = wa::skill_pending_diff(&row, |name, file| host.read_skill(name, file))?;
-            return Ok(Some(format!("# Pending skill write {id}: {}\n\n{diff}", field(&row, "summary"))));
+            return Ok(Some(format!(
+                "# Pending skill write {id}: {}\n\n{diff}",
+                field(&row, "summary")
+            )));
         }
         "approval" | "mode" => {
             let Some(s) = target else {
-                return Ok(Some(format!("{sub}.write_approval = {}\nSet with: /{sub} approval <on|off>", state())));
+                return Ok(Some(format!(
+                    "{sub}.write_approval = {}\nSet with: /{sub} approval <on|off>",
+                    state()
+                )));
             };
             let enabled = match s.trim().to_ascii_lowercase().as_str() {
                 "on" | "true" | "yes" | "1" | "enable" | "enabled" => true,
@@ -151,7 +203,9 @@ pub fn handle_pending_subcommand(
                 _ => return Ok(Some(format!("Invalid value '{s}'. Use: on or off."))),
             };
             let _lease = host.acquire(home, sub)?;
-            if !host.authorize(sub, "mode", &json!({"enabled":enabled})) || !host.set_mode(sub, enabled)? {
+            if !host.authorize(sub, "mode", &json!({"enabled":enabled}))
+                || !host.set_mode(sub, enabled)?
+            {
                 return Ok(Some(format!("{sub}.write_approval was not changed.")));
             }
             let label = if enabled { "on" } else { "off" };
@@ -162,15 +216,21 @@ pub fn handle_pending_subcommand(
         _ => return Ok(None),
     };
     let Some(id) = target else {
-        return Ok(Some(format!("Usage: /{sub} approve|reject <id>  (or 'all')")));
+        return Ok(Some(format!(
+            "Usage: /{sub} approve|reject <id>  (or 'all')"
+        )));
     };
     let _lease = host.acquire(home, sub)?;
     let mut rows = queue(home, sub)?;
-    if rows.is_empty() && !reject { return Ok(Some(pending(sub, &rows))); }
+    if rows.is_empty() && !reject {
+        return Ok(Some(pending(sub, &rows)));
+    }
     let all = id.eq_ignore_ascii_case("all");
     if !all {
         rows.retain(|r| r["id"] == id);
-        if rows.is_empty() { return Ok(Some(format!("No pending {sub} write with id '{id}'."))); }
+        if rows.is_empty() {
+            return Ok(Some(format!("No pending {sub} write with id '{id}'.")));
+        }
     }
     let mut successes = 0;
     let mut failures = Vec::new();
@@ -182,9 +242,13 @@ pub fn handle_pending_subcommand(
             Ok(result) => {
                 successes += 1;
                 let warning = field(&result, "cron_warning");
-                if !warning.is_empty() { warnings.push(format!("{key}: {warning}")); }
+                if !warning.is_empty() {
+                    warnings.push(format!("{key}: {warning}"));
+                }
                 for (group, kind) in changes.iter_mut().zip(["replaced", "patched", "removed"]) {
-                    for text in changed_entries(&result, kind) { group.push(format!("  {key}: {text}")); }
+                    for text in changed_entries(&result, kind) {
+                        group.push(format!("  {key}: {text}"));
+                    }
                 }
             }
             Err(e) => failures.push(format!("  {key}: {e}")),
@@ -204,9 +268,15 @@ pub fn handle_pending_subcommand(
         "Patched entry (as it was before the edit):",
         "Removed entry (re-add anything you still need):",
     ]) {
-        if !group.is_empty() { out.push(label.into()); out.extend(group); }
+        if !group.is_empty() {
+            out.push(label.into());
+            out.extend(group);
+        }
     }
-    if !failures.is_empty() { out.push("Failed:".into()); out.extend(failures); }
+    if !failures.is_empty() {
+        out.push("Failed:".into());
+        out.extend(failures);
+    }
     Ok(Some(out.join("\n")))
 }
 
@@ -216,14 +286,20 @@ mod tests {
 
     #[test]
     fn batch_entries_are_ordered_numerically() {
-        let result = json!({"patched_entry_before":"first","patched_entries":{"10":"last","2":"second"}});
-        assert_eq!(changed_entries(&result, "patched"), ["first", "second", "last"]);
+        let result =
+            json!({"patched_entry_before":"first","patched_entries":{"10":"last","2":"second"}});
+        assert_eq!(
+            changed_entries(&result, "patched"),
+            ["first", "second", "last"]
+        );
     }
 
     #[test]
     fn memory_review_shows_full_target_and_missing_pins() {
-        let rows = [json!({"id":"12345678","origin":"background_review","payload":{"operations":[
-            {"action":"replace","matched_entry":"full text"},{"action":"remove"}]}})];
+        let rows = [
+            json!({"id":"12345678","origin":"background_review","payload":{"operations":[
+            {"action":"replace","matched_entry":"full text"},{"action":"remove"}]}}),
+        ];
         let text = pending(MEMORY, &rows);
         assert!(text.contains("[auto]") && text.contains("full text") && text.contains("unpinned"));
     }

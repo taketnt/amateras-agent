@@ -31,10 +31,18 @@ pub struct ProbeResult {
 }
 
 pub fn bedrock_is_configured_provider(cfg: &Value) -> bool {
-    let is_bedrock = |row: &Value| row["provider"].as_str().is_some_and(|s| s.trim().eq_ignore_ascii_case("bedrock"));
-    is_bedrock(&cfg["model"]) || ["fallback_providers", "fallback_model"].iter().any(|&k| {
-        is_bedrock(&cfg[k]) || cfg[k].as_array().is_some_and(|items| items.iter().any(is_bedrock))
-    })
+    let is_bedrock = |row: &Value| {
+        row["provider"]
+            .as_str()
+            .is_some_and(|s| s.trim().eq_ignore_ascii_case("bedrock"))
+    };
+    is_bedrock(&cfg["model"])
+        || ["fallback_providers", "fallback_model"].iter().any(|&k| {
+            is_bedrock(&cfg[k])
+                || cfg[k]
+                    .as_array()
+                    .is_some_and(|items| items.iter().any(is_bedrock))
+        })
 }
 
 pub fn build_probes(cfg: &Value) -> Vec<&'static str> {
@@ -48,14 +56,24 @@ pub fn build_probes(cfg: &Value) -> Vec<&'static str> {
 
 pub fn run_probes(cfg: &Value, host: &dyn ProbeHost) -> Vec<ProbeResult> {
     std::thread::scope(|scope| {
-        let tasks: Vec<_> = build_probes(cfg).into_iter().map(|target| {
-            let task = host.approved(target).then(|| scope.spawn(move || host.probe(target, Duration::from_secs(10))));
-            (target, task)
-        }).collect();
-        tasks.into_iter().map(|(target, task)| {
-            let outcome = task.map_or(Observation::NotAuthorized, |t| t.join().unwrap_or(Observation::Unavailable));
-            ProbeResult { target, outcome }
-        }).collect()
+        let tasks: Vec<_> = build_probes(cfg)
+            .into_iter()
+            .map(|target| {
+                let task = host
+                    .approved(target)
+                    .then(|| scope.spawn(move || host.probe(target, Duration::from_secs(10))));
+                (target, task)
+            })
+            .collect();
+        tasks
+            .into_iter()
+            .map(|(target, task)| {
+                let outcome = task.map_or(Observation::NotAuthorized, |t| {
+                    t.join().unwrap_or(Observation::Unavailable)
+                });
+                ProbeResult { target, outcome }
+            })
+            .collect()
     })
 }
 
@@ -109,19 +127,28 @@ mod tests {
 
     struct Deny;
     impl ProbeHost for Deny {
-        fn approved(&self, _: &str) -> bool { false }
-        fn probe(&self, _: &str, _: Duration) -> Observation { panic!("not permitted") }
+        fn approved(&self, _: &str) -> bool {
+            false
+        }
+        fn probe(&self, _: &str, _: Duration) -> Observation {
+            panic!("not permitted")
+        }
     }
 
     #[test]
     fn no_approval_means_no_probe() {
         let results = run_probes(&Value::Null, &Deny);
-        assert!(results.iter().all(|r| r.outcome == Observation::NotAuthorized));
+        assert!(results
+            .iter()
+            .all(|r| r.outcome == Observation::NotAuthorized));
     }
 
     #[test]
     fn bedrock_requires_explicit_configuration() {
         assert!(!build_probes(&json!({})).contains(&"bedrock"));
-        assert!(build_probes(&json!({"fallback_providers":[{"provider":"Bedrock"}]})).contains(&"bedrock"));
+        assert!(
+            build_probes(&json!({"fallback_providers":[{"provider":"Bedrock"}]}))
+                .contains(&"bedrock")
+        );
     }
 }

@@ -13,8 +13,14 @@ pub const EXIT_USAGE: i32 = 2;
 pub const EXIT_BLOCKED: i32 = 3;
 pub const EXIT_UNSUPPORTED: i32 = 6;
 pub const APPLY_STEPS: &[&str] = &[
-    "preflight", "manifest", "webapp_bundle", "write_config", "gateway_service",
-    "stop_old_backend", "start_gateway", "verify",
+    "preflight",
+    "manifest",
+    "webapp_bundle",
+    "write_config",
+    "gateway_service",
+    "stop_old_backend",
+    "start_gateway",
+    "verify",
 ];
 
 pub fn probe_host(bind: &str) -> &str {
@@ -26,13 +32,21 @@ pub fn probe_host(bind: &str) -> &str {
 }
 
 pub fn format_address(host: &str, port: u16) -> String {
-    if host.contains(':') { format!("[{host}]:{port}") } else { format!("{host}:{port}") }
+    if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    }
 }
 
-pub fn parse_address(text: &str) -> Option<(String,u16)> {
+pub fn parse_address(text: &str) -> Option<(String, u16)> {
     let (raw, number) = text.trim().rsplit_once(':')?;
-    let host = if let Some(tail) = raw.strip_prefix('[') { tail.strip_suffix(']')? } else { raw };
-    if host.is_empty() || host.contains(['[',']']) || !number.bytes().all(|b| b.is_ascii_digit()) {
+    let host = if let Some(tail) = raw.strip_prefix('[') {
+        tail.strip_suffix(']')?
+    } else {
+        raw
+    };
+    if host.is_empty() || host.contains(['[', ']']) || !number.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     let port: u16 = number.parse().ok()?;
@@ -40,9 +54,17 @@ pub fn parse_address(text: &str) -> Option<(String,u16)> {
 }
 
 pub fn provider_names(raw: &Value) -> Vec<String> {
-    let mut names: Vec<_> = raw.as_array().into_iter().flatten().filter_map(|p| {
-        p.as_str().or_else(|| p["name"].as_str()).filter(|s| !s.is_empty()).map(str::to_owned)
-    }).collect();
+    let mut names: Vec<_> = raw
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| {
+            p.as_str()
+                .or_else(|| p["name"].as_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+        })
+        .collect();
     names.sort();
     names
 }
@@ -52,13 +74,20 @@ pub fn idle_gateway(stray: &Value) -> bool {
 }
 
 pub fn relay_gateway_of(rec: &Value, stray: &Value) -> bool {
-    rec["pid"].as_u64().is_some_and(|pid| pid > 0) && stray["idle_exit"] == true
-        && stray["parent"] == rec["pid"] && rec["start_time"].as_f64().zip(stray["start_time"].as_f64())
+    rec["pid"].as_u64().is_some_and(|pid| pid > 0)
+        && stray["idle_exit"] == true
+        && stray["parent"] == rec["pid"]
+        && rec["start_time"]
+            .as_f64()
+            .zip(stray["start_time"].as_f64())
             .is_none_or(|(born, started)| started >= born)
 }
 
 fn note(plan: &mut Value, category: &str, text: &str) {
-    plan[category].as_array_mut().unwrap().push(Value::from(text));
+    plan[category]
+        .as_array_mut()
+        .unwrap()
+        .push(Value::from(text));
 }
 
 fn select(item: &Value, home: &str) -> bool {
@@ -66,21 +95,37 @@ fn select(item: &Value, home: &str) -> bool {
     if matches!(kind, "desktop-ssh" | "desktop-local") || item["this_home"] == false {
         return false;
     }
-    if item["home"].as_str().map_or(item["this_home"] != true, |s| s != home) {
+    if item["home"]
+        .as_str()
+        .map_or(item["this_home"] != true, |s| s != home)
+    {
         return false;
     }
-    item["running"] != false || !matches!(kind, "systemd" | "nix-systemd")
-        || matches!(item["state"].as_str(), None | Some("enabled" | "enabled-runtime" | "linked" | "linked-runtime"))
+    item["running"] != false
+        || !matches!(kind, "systemd" | "nix-systemd")
+        || matches!(
+            item["state"].as_str(),
+            None | Some("enabled" | "enabled-runtime" | "linked" | "linked-runtime")
+        )
 }
 
-fn runtime(item: &Value) -> Option<(String,String,u16)> {
+fn runtime(item: &Value) -> Option<(String, String, u16)> {
     if let Some(words) = item["argv"].as_array().filter(|a| !a.is_empty()) {
-        let args = words.iter().map(|s| s.as_str().map(str::to_owned)).collect::<Option<Vec<_>>>()?;
+        let args = words
+            .iter()
+            .map(|s| s.as_str().map(str::to_owned))
+            .collect::<Option<Vec<_>>>()?;
         return host_tools::backend_runtime(&args);
     }
     let mode = item["mode"].as_str()?;
-    if !matches!(mode, "serve" | "dashboard") { return None; }
-    Some((mode.into(), item["host"].as_str()?.into(), crate::gateway::webapp_listener::configured_port(&item["port"])?))
+    if !matches!(mode, "serve" | "dashboard") {
+        return None;
+    }
+    Some((
+        mode.into(),
+        item["host"].as_str()?.into(),
+        crate::gateway::webapp_listener::configured_port(&item["port"])?,
+    ))
 }
 
 pub fn build_plan(host: &Value, force_interrupt: bool) -> BackendPlan {
@@ -92,8 +137,17 @@ pub fn build_plan(host: &Value, force_interrupt: bool) -> BackendPlan {
         "blockers":[], "forceable_blockers":[], "takes_over":[], "unsupported":[], "notices":[],
         "steps":[], "nothing_to_do":false, "config_writes":{}
     });
-    if home.is_empty() || !host["items"].is_array() || host["config_problem"].as_str().is_some_and(|s| !s.is_empty()) {
-        note(&mut plan, "blockers", "Incomplete home, inventory or configuration.");
+    if home.is_empty()
+        || !host["items"].is_array()
+        || host["config_problem"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty())
+    {
+        note(
+            &mut plan,
+            "blockers",
+            "Incomplete home, inventory or configuration.",
+        );
         return plan;
     }
     if host["hidden_listener"] == true || host["inventory_complete"] == false {
@@ -103,13 +157,27 @@ pub fn build_plan(host: &Value, force_interrupt: bool) -> BackendPlan {
     for item in host["items"].as_array().unwrap() {
         if select(item, home) {
             candidates.push(item);
-        } else if item["running"] == true && item["home"].is_null() && item["this_home"].is_null()
-            && !matches!(item["supervisor"].as_str(), Some("desktop-ssh" | "desktop-local")) {
-            note(&mut plan, "blockers", "Active backend has unverifiable ownership.");
+        } else if item["running"] == true
+            && item["home"].is_null()
+            && item["this_home"].is_null()
+            && !matches!(
+                item["supervisor"].as_str(),
+                Some("desktop-ssh" | "desktop-local")
+            )
+        {
+            note(
+                &mut plan,
+                "blockers",
+                "Active backend has unverifiable ownership.",
+            );
         }
     }
     if candidates.len() > 1 {
-        note(&mut plan, "blockers", "Multiple backends could own this profile.");
+        note(
+            &mut plan,
+            "blockers",
+            "Multiple backends could own this profile.",
+        );
         return plan;
     }
     let Some(&item) = candidates.first() else {
@@ -117,9 +185,16 @@ pub fn build_plan(host: &Value, force_interrupt: bool) -> BackendPlan {
         plan["nothing_to_do"] = json!(idle);
         return plan;
     };
-    if host["runs_elsewhere"] == true || matches!(host["gateway_owner"].as_str(), Some("other" | "unknown"))
-        || host["inside_backend"] == true || host["managed"] == true {
-        note(&mut plan, "blockers", "Migration requires the local owner outside the managed service.");
+    if host["runs_elsewhere"] == true
+        || matches!(host["gateway_owner"].as_str(), Some("other" | "unknown"))
+        || host["inside_backend"] == true
+        || host["managed"] == true
+    {
+        note(
+            &mut plan,
+            "blockers",
+            "Migration requires the local owner outside the managed service.",
+        );
     }
     let kind = item["supervisor"].as_str().unwrap_or("");
     let supported = if host["os_family"] == "win32" {
@@ -127,7 +202,9 @@ pub fn build_plan(host: &Value, force_interrupt: bool) -> BackendPlan {
     } else {
         match kind {
             "manual" => true,
-            "systemd" | "launchd" => item["scope"] == "user" && item["unit"].as_str().is_some_and(|s| !s.is_empty()),
+            "systemd" | "launchd" => {
+                item["scope"] == "user" && item["unit"].as_str().is_some_and(|s| !s.is_empty())
+            }
             _ => false,
         }
     };
@@ -137,11 +214,19 @@ pub fn build_plan(host: &Value, force_interrupt: bool) -> BackendPlan {
         return plan;
     }
     let Some((mode, bind, port)) = runtime(item) else {
-        note(&mut plan, "blockers", "Missing or ambiguous backend address.");
+        note(
+            &mut plan,
+            "blockers",
+            "Missing or ambiguous backend address.",
+        );
         return plan;
     };
     let Ok(addr) = configured_address(&json!({"host":bind, "port":port})) else {
-        note(&mut plan, "blockers", "Cannot retain the original listener address.");
+        note(
+            &mut plan,
+            "blockers",
+            "Cannot retain the original listener address.",
+        );
         return plan;
     };
     let ip = addr.ip().to_string();
@@ -151,16 +236,35 @@ pub fn build_plan(host: &Value, force_interrupt: bool) -> BackendPlan {
         verify.push(other.to_string());
     }
     let active = item["running"].as_bool().unwrap_or(true);
-    if active && (item["pid"].as_u64().unwrap_or(0) == 0 || item["start_time"].as_f64().unwrap_or(0.0) <= 0.0) {
-        note(&mut plan, "blockers", "Missing process identity or start time.");
+    if active
+        && (item["pid"].as_u64().unwrap_or(0) == 0
+            || item["start_time"].as_f64().unwrap_or(0.0) <= 0.0)
+    {
+        note(
+            &mut plan,
+            "blockers",
+            "Missing process identity or start time.",
+        );
     }
     plan["old_backend"] = json!({
         "supervisor":kind,"report_supervisor":kind,"mode":mode,"unit":item["unit"],"scope":item["scope"],
         "unit_path":item["unit_path"],"pid":item["pid"],"start_time":item["start_time"],
         "unit_file_state":item["state"],"was_active":active,"argv":[]
     });
-    for key in ["kind","unit","scope","installed","enabled","active","pid","start_time"] {
-        if let Some(v) = host["gateway"].get(key).filter(|v| !v.is_array() && !v.is_object()) {
+    for key in [
+        "kind",
+        "unit",
+        "scope",
+        "installed",
+        "enabled",
+        "active",
+        "pid",
+        "start_time",
+    ] {
+        if let Some(v) = host["gateway"]
+            .get(key)
+            .filter(|v| !v.is_array() && !v.is_object())
+        {
             plan["gateway"][key] = v.clone();
         }
     }
@@ -170,19 +274,34 @@ pub fn build_plan(host: &Value, force_interrupt: bool) -> BackendPlan {
     plan["old_port"] = json!(port);
     plan["old_address"] = json!(format_address(&bind, port));
     plan["new_address"] = json!(format_address(&ip, port));
-    plan["dial"] = json!({"host":dial,"old_host":dial,"old_port":port,"new_port":port,"verify_hosts":verify});
+    plan["dial"] =
+        json!({"host":dial,"old_host":dial,"old_port":port,"new_port":port,"verify_hosts":verify});
     if host["public_url"].as_str().is_some_and(|s| !s.is_empty()) {
-        note(&mut plan, "blockers", "Public browser origins require independent review.");
+        note(
+            &mut plan,
+            "blockers",
+            "Public browser origins require independent review.",
+        );
     }
     if let Err(reason) = browser::plan_sign_in(&plan, host) {
         note(&mut plan, "blockers", reason);
     }
     if mode != "serve" {
-        note(&mut plan, "blockers", "Dashboard migration requires a separately provisioned Web application.");
+        note(
+            &mut plan,
+            "blockers",
+            "Dashboard migration requires a separately provisioned Web application.",
+        );
     }
-    let turns = if active { item["running_turns"].as_u64() } else { Some(0) };
+    let turns = if active {
+        item["running_turns"].as_u64()
+    } else {
+        Some(0)
+    };
     plan["running_turns"] = json!(turns);
-    if turns != Some(0) || (host["gateway"]["active"] == true && host["gateway"]["running_turns"] != 0) {
+    if turns != Some(0)
+        || (host["gateway"]["active"] == true && host["gateway"]["running_turns"] != 0)
+    {
         let msg = "Running or unknown turn activity may be interrupted.";
         if force_interrupt {
             note(&mut plan, "notices", msg);
@@ -193,8 +312,15 @@ pub fn build_plan(host: &Value, force_interrupt: bool) -> BackendPlan {
     }
     if exit_code(&plan) == EXIT_OK {
         plan["config_writes"] = json!({"webapp.enabled":true, "webapp.host":ip,"webapp.port":port});
-        plan["steps"] = Value::Array(APPLY_STEPS.iter().map(|&name| json!({"name":name,
-            "title":if name == "webapp_bundle" { "skip bundle for headless serve" } else { name }})).collect());
+        plan["steps"] = Value::Array(
+            APPLY_STEPS
+                .iter()
+                .map(|&name| {
+                    json!({"name":name,
+            "title":if name == "webapp_bundle" { "skip bundle for headless serve" } else { name }})
+                })
+                .collect(),
+        );
     }
     plan
 }
@@ -210,11 +336,22 @@ pub fn exit_code(plan: &Value) -> i32 {
 }
 
 pub fn format_plan(plan: &Value, dry_run: bool) -> Vec<String> {
-    let mut lines = vec![if dry_run { "Backend migration dry run" } else { "Backend migration" }.to_owned()];
-    if plan["nothing_to_do"] == true { lines.push("No matching backend.".into()); }
+    let mut lines = vec![if dry_run {
+        "Backend migration dry run"
+    } else {
+        "Backend migration"
+    }
+    .to_owned()];
+    if plan["nothing_to_do"] == true {
+        lines.push("No matching backend.".into());
+    }
     for category in ["blockers", "unsupported", "notices", "steps"] {
         for entry in plan[category].as_array().into_iter().flatten() {
-            if let Some(line) = entry.as_str().or_else(|| entry["instructions"].as_str()).or_else(|| entry["title"].as_str()) {
+            if let Some(line) = entry
+                .as_str()
+                .or_else(|| entry["instructions"].as_str())
+                .or_else(|| entry["title"].as_str())
+            {
                 lines.push(line.to_string());
             }
         }
@@ -227,7 +364,7 @@ mod tests {
     use super::*;
     #[test]
     fn address_and_activity() {
-        assert_eq!(parse_address("[::1]:9119"), Some(("::1".into(),9119)));
+        assert_eq!(parse_address("[::1]:9119"), Some(("::1".into(), 9119)));
         assert!(parse_address("localhost:0").is_none());
         let mut facts = json!({"home":"/local","items":[{"home":"/local","mode":"serve","host":"::",
             "port":9119,"supervisor":"manual","pid":1,"start_time":12,"running_turns":2}]});
@@ -239,7 +376,10 @@ mod tests {
     }
     #[test]
     fn desktop_is_untouched() {
-        let p = build_plan(&json!({"home":"/profile","items":[{"supervisor":"desktop-ssh","running":true}]}),false);
+        let p = build_plan(
+            &json!({"home":"/profile","items":[{"supervisor":"desktop-ssh","running":true}]}),
+            false,
+        );
         assert_eq!(p["nothing_to_do"], true);
     }
 }

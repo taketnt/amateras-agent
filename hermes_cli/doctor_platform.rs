@@ -63,8 +63,12 @@ pub struct PlatformFacts {
 pub fn check_platform(r: &mut Report, facts: &PlatformFacts) -> Finding {
     let mut f = Finding::default();
     if facts.outstanding_advisories > 0 {
-        r.check_warn("Outstanding security advisories", &facts.outstanding_advisories.to_string());
-        f.manual_issues.push("Review outstanding security advisories".into());
+        r.check_warn(
+            "Outstanding security advisories",
+            &facts.outstanding_advisories.to_string(),
+        );
+        f.manual_issues
+            .push("Review outstanding security advisories".into());
     }
     for (label, flag) in [
         ("CA certificates", facts.ca_certificates),
@@ -80,7 +84,11 @@ pub fn check_platform(r: &mut Report, facts: &PlatformFacts) -> Finding {
         match facts.host_gateway {
             Some(true) => r.check_ok("Host gateway", "active"),
             Some(false) if facts.gateway_slots > 0 => r.fail_and_issue(
-                "No host gateway", "profiles are not served", "Review the host gateway owner", &mut f.manual_issues),
+                "No host gateway",
+                "profiles are not served",
+                "Review the host gateway owner",
+                &mut f.manual_issues,
+            ),
             _ => r.check_info("No verified host gateway"),
         }
     } else if facts.systemd_user_service {
@@ -88,12 +96,14 @@ pub fn check_platform(r: &mut Report, facts: &PlatformFacts) -> Finding {
             Some(true) => r.check_ok("Systemd linger enabled", ""),
             Some(false) => {
                 r.check_warn("Systemd linger disabled", "gateway may stop after logout");
-                f.manual_issues.push("Review systemd linger for the gateway service".into());
+                f.manual_issues
+                    .push("Review systemd linger for the gateway service".into());
             }
             None => r.check_warn("Systemd linger", "not verified"),
         }
     }
-    let vulnerable = !facts.sqlite_version.is_empty() && is_sqlite_wal_reset_vulnerable(&facts.sqlite_version);
+    let vulnerable =
+        !facts.sqlite_version.is_empty() && is_sqlite_wal_reset_vulnerable(&facts.sqlite_version);
     let mut exposed = 0;
     for (index, db) in facts.databases.iter().enumerate() {
         let label = format!("Database {}", index + 1);
@@ -117,7 +127,8 @@ pub fn check_platform(r: &mut Report, facts: &PlatformFacts) -> Finding {
     }
     if exposed > 0 {
         r.check_warn("SQLite WAL reset exposure", &exposed.to_string());
-        f.manual_issues.push("Upgrade SQLite before using WAL databases".into());
+        f.manual_issues
+            .push("Upgrade SQLite before using WAL databases".into());
     }
     f
 }
@@ -142,7 +153,15 @@ mod tests {
 
     #[test]
     fn s6_does_not_require_linger() {
-        let facts = PlatformFacts { s6: true, systemd_user_service: true, linger: Some(false), ..Default::default() };
-        assert_eq!(check_platform(&mut Report::default(), &facts), Finding::default());
+        let facts = PlatformFacts {
+            s6: true,
+            systemd_user_service: true,
+            linger: Some(false),
+            ..Default::default()
+        };
+        assert_eq!(
+            check_platform(&mut Report::default(), &facts),
+            Finding::default()
+        );
     }
 }

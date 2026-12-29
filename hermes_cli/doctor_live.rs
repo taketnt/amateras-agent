@@ -8,8 +8,12 @@ pub const DEFAULT_PROBE_TIMEOUT: f64 = 10.0;
 
 pub fn live_probe_timeout(config: &Value) -> Duration {
     let timeout = &config["doctor"]["live_probe_timeout"];
-    let seconds = timeout.as_f64().or_else(|| timeout.as_str()?.trim().parse().ok())
-        .filter(|v| v.is_finite()).unwrap_or(DEFAULT_PROBE_TIMEOUT).max(1.0);
+    let seconds = timeout
+        .as_f64()
+        .or_else(|| timeout.as_str()?.trim().parse().ok())
+        .filter(|v| v.is_finite())
+        .unwrap_or(DEFAULT_PROBE_TIMEOUT)
+        .max(1.0);
     Duration::try_from_secs_f64(seconds).unwrap_or(Duration::from_secs(10))
 }
 
@@ -22,26 +26,41 @@ pub enum Status {
 }
 
 pub fn classify_http(code: u16) -> Status {
-    if (200..300).contains(&code) { Status::Pass } else { Status::Fail }
+    if (200..300).contains(&code) {
+        Status::Pass
+    } else {
+        Status::Fail
+    }
 }
 
 fn record(report: &mut Report, f: &mut Finding, name: &str, outcome: Observation) {
     use Observation::*;
     let (status, detail) = match outcome {
         Http(code) => {
-            let hint = if matches!(code, 401 | 403) { " check local authentication" } else { "" };
+            let hint = if matches!(code, 401 | 403) {
+                " check local authentication"
+            } else {
+                ""
+            };
             (classify_http(code), format!("HTTP {code}{hint}"))
         }
         Ready => (Status::Pass, String::new()),
         TimedOut => (Status::Fail, "timed out".into()),
         Unavailable => (Status::Fail, "backend unavailable".into()),
-        NotConfigured if matches!(name, "TTS" | "STT") => (Status::Warn, "missing configuration".into()),
+        NotConfigured if matches!(name, "TTS" | "STT") => {
+            (Status::Warn, "missing configuration".into())
+        }
         _ => (Status::Skip, "skipped".into()),
     };
     match status {
         Status::Pass => report.check_ok(name, &detail),
         Status::Warn => report.check_warn(name, &detail),
-        Status::Fail => report.fail_and_issue(name, &detail, &format!("Live probe failed: {name} {detail}"), &mut f.manual_issues),
+        Status::Fail => report.fail_and_issue(
+            name,
+            &detail,
+            &format!("Live probe failed: {name} {detail}"),
+            &mut f.manual_issues,
+        ),
         Status::Skip => report.check_info(&format!("{name} skipped")),
     }
 }
@@ -63,25 +82,44 @@ pub fn maybe_run_live_checks(
     };
     let timeout = live_probe_timeout(config);
     let probe = |name: &str| {
-        if host.approved(name) { host.probe(name, timeout) } else { Observation::NotAuthorized }
+        if host.approved(name) {
+            host.probe(name, timeout)
+        } else {
+            Observation::NotAuthorized
+        }
     };
     record(report, &mut f, "Browser", probe("browser"));
-    let mut servers: Vec<_> = config["mcp_servers"].as_object().into_iter().flatten().collect();
+    let mut servers: Vec<_> = config["mcp_servers"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .collect();
     servers.sort_by(|a, b| a.0.cmp(b.0));
     if servers.is_empty() {
         report.check_info("MCP skipped, no servers configured");
     }
     for (name, row) in servers {
-        if !row.is_object() || !crate::tools::mcp::policy::valid_identifier(name)
+        if !row.is_object()
+            || !crate::tools::mcp::policy::valid_identifier(name)
             || !crate::tools::mcp::models::mcp_server_enabled(row)
-            || !super::mcp_security::validate_mcp_server_entry(name, row).is_empty() {
+            || !super::mcp_security::validate_mcp_server_entry(name, row).is_empty()
+        {
             report.check_info("MCP entry skipped");
             continue;
         }
-        record(report, &mut f, &format!("MCP: {name}"), probe(&format!("mcp:{name}")));
+        record(
+            report,
+            &mut f,
+            &format!("MCP: {name}"),
+            probe(&format!("mcp:{name}")),
+        );
     }
     for (key, label) in [("tts", "TTS"), ("stt", "STT")] {
-        let provider = config[key]["provider"].as_str().unwrap_or("").trim().to_ascii_lowercase();
+        let provider = config[key]["provider"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
         let result = if provider == "elevenlabs" {
             probe(&format!("{key}:{provider}"))
         } else {
@@ -101,13 +139,19 @@ mod tests {
     fn http_and_timeout_boundaries() {
         assert_eq!(classify_http(299), Status::Pass);
         assert_eq!(classify_http(300), Status::Fail);
-        assert_eq!(live_probe_timeout(&json!({"doctor":{"live_probe_timeout":"-2"}})), Duration::from_secs(1));
+        assert_eq!(
+            live_probe_timeout(&json!({"doctor":{"live_probe_timeout":"-2"}})),
+            Duration::from_secs(1)
+        );
     }
 
     #[test]
     fn live_is_opt_in() {
         let mut r = Report::default();
-        assert_eq!(maybe_run_live_checks(&mut r, &Value::Null, false, None), Finding::default());
+        assert_eq!(
+            maybe_run_live_checks(&mut r, &Value::Null, false, None),
+            Finding::default()
+        );
         assert!(r.lines.is_empty());
     }
 }

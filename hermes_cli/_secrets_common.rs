@@ -4,19 +4,32 @@ use serde_json::{json, Value};
 
 pub fn console_safe(text: &str) -> String {
     let mut out = String::new();
-    for c in text.chars().filter(|c| !c.is_control() || matches!(*c, '\n' | '\t')) {
-        if c == '[' || c == '\\' { out.push('\\'); }
+    for c in text
+        .chars()
+        .filter(|c| !c.is_control() || matches!(*c, '\n' | '\t'))
+    {
+        if c == '[' || c == '\\' {
+            out.push('\\');
+        }
         out.push(c);
     }
     out
 }
 
 pub fn yn(value: bool) -> &'static str {
-    if value { "[green]yes[/green]" } else { "[dim]no[/dim]" }
+    if value {
+        "[green]yes[/green]"
+    } else {
+        "[dim]no[/dim]"
+    }
 }
 
 pub fn section_cfg(config: &Value, section: &str) -> Value {
-    config["secrets"][section].as_object().cloned().map(Value::Object).unwrap_or_else(|| json!({}))
+    config["secrets"][section]
+        .as_object()
+        .cloned()
+        .map(Value::Object)
+        .unwrap_or_else(|| json!({}))
 }
 
 pub fn cfg_str<'a>(cfg: &'a Value, key: &str) -> &'a str {
@@ -24,17 +37,27 @@ pub fn cfg_str<'a>(cfg: &'a Value, key: &str) -> &'a str {
 }
 
 pub fn require_enabled(cfg: &Value) -> Result<(), &'static str> {
-    if cfg["enabled"] == true { Ok(()) } else { Err("secret source is disabled") }
+    if cfg["enabled"] == true {
+        Ok(())
+    } else {
+        Err("secret source is disabled")
+    }
 }
 
 pub fn prompt_index(
-    count: usize, allow_empty: bool, mut read: impl FnMut() -> Option<String>,
+    count: usize,
+    allow_empty: bool,
+    mut read: impl FnMut() -> Option<String>,
 ) -> Option<usize> {
     while let Some(line) = read() {
         let raw = line.trim();
-        if allow_empty && raw.is_empty() { return Some(0); }
+        if allow_empty && raw.is_empty() {
+            return Some(0);
+        }
         if let Ok(i) = raw.parse::<usize>() {
-            if (1..=count).contains(&i) { return Some(i); }
+            if (1..=count).contains(&i) {
+                return Some(i);
+            }
         }
     }
     None
@@ -50,10 +73,15 @@ pub fn validate_local_input<'a>(key: &str, input: &'a str) -> Result<&'a str, St
 }
 
 pub fn disable_secret_source(
-    cfg: &mut Value, section: &str, save: impl FnOnce(&Value) -> Result<(), String>,
+    cfg: &mut Value,
+    section: &str,
+    save: impl FnOnce(&Value) -> Result<(), String>,
 ) -> Result<(), String> {
-    if !cfg.is_object() || section.is_empty() || (!cfg["secrets"].is_null() && !cfg["secrets"].is_object())
-        || (!cfg["secrets"][section].is_null() && !cfg["secrets"][section].is_object()) {
+    if !cfg.is_object()
+        || section.is_empty()
+        || (!cfg["secrets"].is_null() && !cfg["secrets"].is_object())
+        || (!cfg["secrets"][section].is_null() && !cfg["secrets"][section].is_object())
+    {
         return Err("expected a secret source mapping".into());
     }
     let mut next = cfg.clone();

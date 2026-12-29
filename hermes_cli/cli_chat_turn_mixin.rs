@@ -1,7 +1,9 @@
 //! Interactive turn staging and settlement. The caller owns inference and cancellation.
 use super::{
-    cli_abandoned_turn::{adopt_turn_state, defer_message, deliver_leftover_steer,
-        wait_for_abandoned_turn, AbandonedTurn, Conversation, TurnWorker},
+    cli_abandoned_turn::{
+        adopt_turn_state, defer_message, deliver_leftover_steer, wait_for_abandoned_turn,
+        AbandonedTurn, Conversation, TurnWorker,
+    },
     cli_stream_mixin::CliStream,
     turn_exit::{turn_exit_code, CredentialFlags},
 };
@@ -25,8 +27,10 @@ pub fn program_outcome(result: &Value) -> Option<ProgramOutcome> {
     }
     if result["failed"] == true {
         let error = result["error"].as_str().unwrap_or("");
-        let kept = result["partial"] == true && result["final_response"].as_str()
-            .is_some_and(|s| !s.trim().is_empty() && s.trim() != error.trim());
+        let kept = result["partial"] == true
+            && result["final_response"]
+                .as_str()
+                .is_some_and(|s| !s.trim().is_empty() && s.trim() != error.trim());
         if !kept {
             return Some(ProgramOutcome::Error(error.to_string()));
         }
@@ -35,9 +39,16 @@ pub fn program_outcome(result: &Value) -> Option<ProgramOutcome> {
 }
 
 pub fn media_path_notes(audio: &[String], video: &[String]) -> String {
-    audio.iter().map(|p| format!("[The user attached an audio file at: {p}]"))
-        .chain(video.iter().map(|p| format!("[The user attached a video at: {p}]")))
-        .collect::<Vec<_>>().join("\n")
+    audio
+        .iter()
+        .map(|p| format!("[The user attached an audio file at: {p}]"))
+        .chain(
+            video
+                .iter()
+                .map(|p| format!("[The user attached a video at: {p}]")),
+        )
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 pub struct TurnReport {
@@ -59,8 +70,15 @@ pub struct ChatTurn {
 
 impl ChatTurn {
     pub fn wait_or_defer<W: TurnWorker>(
-        &self, cli: &mut Conversation, pending: &mut Option<(AbandonedTurn, W)>,
-        owner: u64, config: &Value, timeout: Duration, text: String, images: &[Value], voice: bool,
+        &self,
+        cli: &mut Conversation,
+        pending: &mut Option<(AbandonedTurn, W)>,
+        owner: u64,
+        config: &Value,
+        timeout: Duration,
+        text: String,
+        images: &[Value],
+        voice: bool,
     ) -> Result<String, ()> {
         if self.staged.is_some() || !wait_for_abandoned_turn(cli, pending, owner, config, timeout) {
             defer_message(cli, text, images, voice);
@@ -69,9 +87,12 @@ impl ChatTurn {
         Ok(text)
     }
 
-    pub fn stage_user_message(&mut self, cli: &mut Conversation, content: Value, timestamp: f64)
-        -> Result<(), &'static str>
-    {
+    pub fn stage_user_message(
+        &mut self,
+        cli: &mut Conversation,
+        content: Value,
+        timestamp: f64,
+    ) -> Result<(), &'static str> {
         if self.staged.is_some() || cli.session_id.is_empty() || !timestamp.is_finite() {
             return Err("turn already active or missing session metadata");
         }
@@ -95,7 +116,11 @@ impl ChatTurn {
 
     pub fn cancel_before_dispatch(&mut self, cli: &mut Conversation) -> Result<(), &'static str> {
         self.check_owner(cli)?;
-        if self.staged.as_ref().is_some_and(|(_, i, _)| *i + 1 != cli.history.len()) {
+        if self
+            .staged
+            .as_ref()
+            .is_some_and(|(_, i, _)| *i + 1 != cli.history.len())
+        {
             return Err("history has advanced");
         }
         cli.history.pop();
@@ -104,11 +129,20 @@ impl ChatTurn {
     }
 
     pub fn settle(
-        &mut self, cli: &mut Conversation, result: &mut Value, live_session: Option<&str>,
-        interrupt: Option<&str>, config: &Value, paint: impl FnMut(&str),
+        &mut self,
+        cli: &mut Conversation,
+        result: &mut Value,
+        live_session: Option<&str>,
+        interrupt: Option<&str>,
+        config: &Value,
+        paint: impl FnMut(&str),
     ) -> Result<TurnReport, &'static str> {
         self.check_owner(cli)?;
-        if !result.is_object() || result.get("messages").is_some_and(|m| !m.is_null() && !m.is_array()) {
+        if !result.is_object()
+            || result
+                .get("messages")
+                .is_some_and(|m| !m.is_null() && !m.is_array())
+        {
             return Err("invalid turn result");
         }
         self.stream.stream_delta(None, paint);
@@ -118,21 +152,34 @@ impl ChatTurn {
         let response = strip_think_blocks(result["final_response"].as_str().unwrap_or_default());
         let interrupted = result["interrupted"] == true;
         let pending = if interrupted {
-            result["interrupt_message"].as_str().filter(|s| !s.is_empty()).or(interrupt)
+            result["interrupt_message"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .or(interrupt)
         } else {
             interrupt
-        }.filter(|s| !s.is_empty()).map(str::to_owned);
+        }
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
         let mut warning = result["storage_warning"].as_str().filter(|s| !s.is_empty());
-        if !matches!(&result["unsaved"], Value::Null | Value::Bool(false)) && result["unsaved"] != "" {
+        if !matches!(&result["unsaved"], Value::Null | Value::Bool(false))
+            && result["unsaved"] != ""
+        {
             self.unsaved = Some((cli.session_id.clone(), result["unsaved"].clone()));
             warning = warning.or_else(|| result["warning"].as_str());
         }
-        let warnings = [warning, result["steer_notice"].as_str()].into_iter()
-            .flatten().filter(|s| !s.is_empty()).map(str::to_owned).collect();
+        let warnings = [warning, result["steer_notice"].as_str()]
+            .into_iter()
+            .flatten()
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .collect();
         Ok(TurnReport {
-            outcome, warnings,
+            outcome,
+            warnings,
             show_interrupt_marker: interrupted && !response.is_empty() && pending.is_some(),
-            pending_message: pending, response,
+            pending_message: pending,
+            response,
             exit_code: turn_exit_code(result, false, CredentialFlags::default()),
             steer_preview: deliver_leftover_steer(cli, result),
         })
@@ -145,8 +192,12 @@ mod tests {
 
     #[test]
     fn partial_is_success_only_for_distinct_text() {
-        let mut result = json!({"failed":true,"partial":true,"error":"error","final_response":" error "});
-        assert_eq!(program_outcome(&result), Some(ProgramOutcome::Error("error".into())));
+        let mut result =
+            json!({"failed":true,"partial":true,"error":"error","final_response":" error "});
+        assert_eq!(
+            program_outcome(&result),
+            Some(ProgramOutcome::Error("error".into()))
+        );
         result["final_response"] = json!("kept");
         assert_eq!(program_outcome(&result), Some(ProgramOutcome::Done));
         result["interrupted"] = json!(true);
@@ -155,11 +206,24 @@ mod tests {
 
     #[test]
     fn late_completion_does_not_replace_a_new_session() {
-        let mut cli = Conversation { session_id: "one".into(), ..Default::default() };
+        let mut cli = Conversation {
+            session_id: "one".into(),
+            ..Default::default()
+        };
         let mut turn = ChatTurn::default();
-        turn.stage_user_message(&mut cli, json!("hello"), 1.0).unwrap();
+        turn.stage_user_message(&mut cli, json!("hello"), 1.0)
+            .unwrap();
         cli.session_id = "two".into();
-        assert!(turn.settle(&mut cli, &mut json!({"messages":[]}), None, None, &Value::Null, |_| {}).is_err());
+        assert!(turn
+            .settle(
+                &mut cli,
+                &mut json!({"messages":[]}),
+                None,
+                None,
+                &Value::Null,
+                |_| {}
+            )
+            .is_err());
         assert_eq!(cli.history.len(), 1);
     }
 }

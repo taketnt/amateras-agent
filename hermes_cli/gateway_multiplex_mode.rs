@@ -7,19 +7,25 @@ pub fn explicit_multiplex_flag(config: &Value, override_flag: Option<bool>) -> O
     override_flag.or_else(|| {
         let raw = if config["multiplex_profiles"].is_null() {
             &config["gateway"]["multiplex_profiles"]
-        } else { &config["multiplex_profiles"] };
+        } else {
+            &config["multiplex_profiles"]
+        };
         match raw {
             Value::Null => None,
             Value::String(s) => Some(parse_bool_token(s).unwrap_or(true)),
             Value::Array(a) => Some(!a.is_empty()),
             Value::Object(o) => Some(!o.is_empty()),
-            value => Some(parse_bool(value,false)),
+            value => Some(parse_bool(value, false)),
         }
     })
 }
 
 pub fn host_serves_named_profile(standalone: bool, explicit: Option<bool>) -> Option<bool> {
-    if standalone { Some(false) } else { explicit.filter(|v| *v) }
+    if standalone {
+        Some(false)
+    } else {
+        explicit.filter(|v| *v)
+    }
 }
 
 pub fn default_gateway_multiplexes(live: Option<&LiveDefault>, explicit: Option<bool>) -> bool {
@@ -35,22 +41,31 @@ pub struct MultiplexDecision {
 }
 
 pub fn resolve_multiplex_mode(
-    explicit: Option<bool>, standalone: bool,
+    explicit: Option<bool>,
+    standalone: bool,
     preflight: impl FnOnce() -> Result<Option<String>, String>,
 ) -> MultiplexDecision {
     let (enabled, source, reason) = if standalone {
-        (false,"guard","standalone profile".into())
+        (false, "guard", "standalone profile".into())
     } else if explicit == Some(true) {
-        (true,"config",String::new())
+        (true, "config", String::new())
     } else {
         match preflight() {
-            Err(e) => (false,"guard",format!("preflight failed ({e})")),
-            Ok(Some(reason)) if !reason.is_empty() => (false,"guard",reason),
-            _ if explicit == Some(false) => (true,"retired-opt-out","Use gateway.standalone for an independent profile".into()),
-            _ => (true,"default","gateway.multiplex_profiles unset".into()),
+            Err(e) => (false, "guard", format!("preflight failed ({e})")),
+            Ok(Some(reason)) if !reason.is_empty() => (false, "guard", reason),
+            _ if explicit == Some(false) => (
+                true,
+                "retired-opt-out",
+                "Use gateway.standalone for an independent profile".into(),
+            ),
+            _ => (true, "default", "gateway.multiplex_profiles unset".into()),
         }
     };
-    MultiplexDecision { enabled,source,reason }
+    MultiplexDecision {
+        enabled,
+        source,
+        reason,
+    }
 }
 
 #[cfg(test)]
@@ -60,18 +75,21 @@ mod tests {
 
     #[test]
     fn standalone_and_preflight_precede_retired_opt_out() {
-        assert!(!resolve_multiplex_mode(Some(true),true,|| panic!()).enabled);
-        assert!(!resolve_multiplex_mode(None,false,|| Err("unknown".into())).enabled);
-        assert_eq!(resolve_multiplex_mode(Some(false),false,|| Ok(None)).source,"retired-opt-out");
-        assert_eq!(host_serves_named_profile(false,Some(false)),None);
+        assert!(!resolve_multiplex_mode(Some(true), true, || panic!()).enabled);
+        assert!(!resolve_multiplex_mode(None, false, || Err("unknown".into())).enabled);
+        assert_eq!(
+            resolve_multiplex_mode(Some(false), false, || Ok(None)).source,
+            "retired-opt-out"
+        );
+        assert_eq!(host_serves_named_profile(false, Some(false)), None);
     }
 
     #[test]
     fn precedence_and_absence_are_distinct() {
         let config = json!({"multiplex_profiles":"off","gateway":{"multiplex_profiles":true}});
-        assert_eq!(explicit_multiplex_flag(&config,None),Some(false));
-        assert_eq!(explicit_multiplex_flag(&config,Some(true)),Some(true));
-        assert!(!default_gateway_multiplexes(None,None));
-        assert!(default_gateway_multiplexes(None,Some(false)));
+        assert_eq!(explicit_multiplex_flag(&config, None), Some(false));
+        assert_eq!(explicit_multiplex_flag(&config, Some(true)), Some(true));
+        assert!(!default_gateway_multiplexes(None, None));
+        assert!(default_gateway_multiplexes(None, Some(false)));
     }
 }

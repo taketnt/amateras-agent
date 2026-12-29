@@ -17,17 +17,19 @@ pub fn parse_model_input(raw: &str, current: &str, custom_ids: &[String]) -> (St
         if let Some(provider) = canonical_provider(prefix).filter(|_| !tail.is_empty()) {
             if prefix.trim().eq_ignore_ascii_case("custom") {
                 let lower = text.to_ascii_lowercase();
-                let found = custom_ids.iter().filter(|s| s.to_ascii_lowercase().starts_with("custom:"))
-                    .filter(|s| lower.starts_with(&format!("{}:",s.to_ascii_lowercase())))
+                let found = custom_ids
+                    .iter()
+                    .filter(|s| s.to_ascii_lowercase().starts_with("custom:"))
+                    .filter(|s| lower.starts_with(&format!("{}:", s.to_ascii_lowercase())))
                     .max_by_key(|s| s.len());
                 if let Some(id) = found {
-                    return (id.clone(), text[id.len()+1..].trim().to_owned());
+                    return (id.clone(), text[id.len() + 1..].trim().to_owned());
                 }
             }
-            return (provider.to_owned(),tail.to_owned());
+            return (provider.to_owned(), tail.to_owned());
         }
     }
-    (current.to_owned(),text.to_owned())
+    (current.to_owned(), text.to_owned())
 }
 
 pub fn merge_unique(mut primary: Vec<String>, secondary: Vec<String>) -> Vec<String> {
@@ -49,28 +51,38 @@ pub fn anthropic_next_cursor(page: &Value, seen: &mut BTreeSet<String>) -> Optio
 }
 
 pub fn static_catalog(provider: &str) -> Vec<String> {
-    canonical_provider(provider).map(models_for).unwrap_or_default()
+    canonical_provider(provider)
+        .map(models_for)
+        .unwrap_or_default()
 }
 
 pub fn provider_model_ids(provider: &str, manifest: &Value) -> Vec<String> {
-    let curated = block_ids(manifest,provider).into_iter().map(|(id,_)| id.to_owned()).collect();
-    without_generation_models(merge_unique(curated,static_catalog(provider)))
+    let curated = block_ids(manifest, provider)
+        .into_iter()
+        .map(|(id, _)| id.to_owned())
+        .collect();
+    without_generation_models(merge_unique(curated, static_catalog(provider)))
 }
 
 pub fn picker_rows(config: &Value, manifest: &Value) -> Vec<PickerRow> {
-    let available: BTreeMap<String, Vec<String>> = crate::providers::ADOPTED_PROVIDERS.iter()
-        .map(|&p| (p.to_owned(),provider_model_ids(p,manifest))).collect();
-    let mut rows = list_picker_providers(config,&available,None);
+    let available: BTreeMap<String, Vec<String>> = crate::providers::ADOPTED_PROVIDERS
+        .iter()
+        .map(|&p| (p.to_owned(), provider_model_ids(p, manifest)))
+        .collect();
+    let mut rows = list_picker_providers(config, &available, None);
     for row in &mut rows {
-        row.models.retain(|id| !is_known_non_chat_model(id) && valid_model_id(id));
+        row.models
+            .retain(|id| !is_known_non_chat_model(id) && valid_model_id(id));
         row.total_models = row.models.len();
     }
     rows
 }
 
 pub fn valid_model_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 512 && !id.contains("://")
-        && !id.contains(['?','#','@','\\',','])
+    !id.is_empty()
+        && id.len() <= 512
+        && !id.contains("://")
+        && !id.contains(['?', '#', '@', '\\', ','])
         && !id.chars().any(|c| c.is_control() || c.is_whitespace())
 }
 
@@ -81,24 +93,34 @@ mod tests {
 
     #[test]
     fn longest_custom_id_wins_and_colons_survive() {
-        let ids = ["custom:lab".into(),"custom:lab:local".into()];
-        assert_eq!(parse_model_input("custom:lab:local:q:8","custom",&ids),
-            ("custom:lab:local".into(),"q:8".into()));
-        assert_eq!(parse_model_input("q:8","custom",&ids),("custom".into(),"q:8".into()));
+        let ids = ["custom:lab".into(), "custom:lab:local".into()];
+        assert_eq!(
+            parse_model_input("custom:lab:local:q:8", "custom", &ids),
+            ("custom:lab:local".into(), "q:8".into())
+        );
+        assert_eq!(
+            parse_model_input("q:8", "custom", &ids),
+            ("custom".into(), "q:8".into())
+        );
     }
 
     #[test]
     fn cursor_repeats_stop_pagination() {
         let page = json!({"has_more":true,"last_id":"a"});
         let mut seen = BTreeSet::new();
-        assert_eq!(anthropic_next_cursor(&page,&mut seen).as_deref(),Some("a"));
-        assert_eq!(anthropic_next_cursor(&page,&mut seen),None);
+        assert_eq!(
+            anthropic_next_cursor(&page, &mut seen).as_deref(),
+            Some("a")
+        );
+        assert_eq!(anthropic_next_cursor(&page, &mut seen), None);
     }
 
     #[test]
     fn catalog_order_and_normalized_duplicates() {
-        assert_eq!(merge_unique(vec!["First".into()],vec!["first".into(),"Second".into()]),
-            vec!["First","Second"]);
+        assert_eq!(
+            merge_unique(vec!["First".into()], vec!["first".into(), "Second".into()]),
+            vec!["First", "Second"]
+        );
         assert!(static_catalog("openai").is_empty());
     }
 }

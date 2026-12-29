@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 use amateras_agent::agent::session_persistence::Session;
 use amateras_agent::amateras_constants::state_db;
-use amateras_agent::{native::stdio::Stdio, Agent};
 use amateras_agent::hermes_cli::main::{finish_cli_session, resolve_resume};
+use amateras_agent::{native::stdio::Stdio, Agent};
 use serde_json::json;
 use std::io::IsTerminal;
 
@@ -33,13 +33,19 @@ use run_original as run;
 fn selected_chat(flag: &str, args: &[String]) -> Result<(), String> {
     let continuing = matches!(flag, "-c" | "--continue");
     let (names, prompt) = match args.split_last() {
-        Some((prompt, before)) if before.last().is_some_and(|s| matches!(s.as_str(), "-q" | "--query")) => {
+        Some((prompt, before))
+            if before
+                .last()
+                .is_some_and(|s| matches!(s.as_str(), "-q" | "--query")) =>
+        {
             (&before[..before.len() - 1], Some(prompt))
         }
         _ => (args, None),
     };
     if names.iter().any(|arg| arg.starts_with('-')) || (!continuing && names.is_empty()) {
-        return Err("expected --resume ID or --continue [TITLE] followed by optional -q PROMPT".into());
+        return Err(
+            "expected --resume ID or --continue [TITLE] followed by optional -q PROMPT".into(),
+        );
     }
     let name = (!names.is_empty()).then(|| names.join(" "));
     let id = resolve_resume(name.as_deref(), continuing)?;
@@ -60,8 +66,9 @@ fn run_original(args: &[String]) -> Result<(), String> {
         [flag, tail @ ..] if matches!(flag.as_str(), "--resume" | "-r" | "--continue" | "-c") => {
             selected_chat(flag, tail)?;
         }
-        [cmd, flag, tail @ ..] if cmd == "chat"
-            && matches!(flag.as_str(), "--resume" | "-r" | "--continue" | "-c") =>
+        [cmd, flag, tail @ ..]
+            if cmd == "chat"
+                && matches!(flag.as_str(), "--resume" | "-r" | "--continue" | "-c") =>
         {
             selected_chat(flag, tail)?;
         }
@@ -81,7 +88,13 @@ fn run_original(args: &[String]) -> Result<(), String> {
         [cmd, rest @ ..]
             if matches!(
                 cmd.as_str(),
-                "kanban" | "project" | "projects" | "approvals" | "cron" | "pairing" | "checkpoints"
+                "kanban"
+                    | "project"
+                    | "projects"
+                    | "approvals"
+                    | "cron"
+                    | "pairing"
+                    | "checkpoints"
             ) =>
         {
             let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
@@ -125,9 +138,14 @@ fn run_original(args: &[String]) -> Result<(), String> {
             port.parse().map_err(|_| "invalid port")?,
         )?,
         [cmd, rest @ ..]
-            if matches!(cmd.as_str(), "bundles" | "completion" | "skin" | "skills" | "verify") =>
+            if matches!(
+                cmd.as_str(),
+                "bundles" | "completion" | "skin" | "skills" | "verify"
+            ) =>
         {
-            use amateras_agent::hermes_cli::{bundles, completion, skills_hub, skin_cmd, verify_cmd};
+            use amateras_agent::hermes_cli::{
+                bundles, completion, skills_hub, skin_cmd, verify_cmd,
+            };
             let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
             let response = match cmd.as_str() {
                 "bundles" => bundles::run(&words),
@@ -184,7 +202,9 @@ fn run_original(args: &[String]) -> Result<(), String> {
             let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
             let result = match cmd.as_str() {
                 "sessions" => sessions_cmd::run(&words),
-                "memory" => main_agent_cmds::run(&args.iter().map(String::as_str).collect::<Vec<_>>()),
+                "memory" => {
+                    main_agent_cmds::run(&args.iter().map(String::as_str).collect::<Vec<_>>())
+                }
                 _ => cli_single_query::run(&words),
             };
             match result {
@@ -263,7 +283,9 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras --continue [ID|TITLE] [-q PROMPT]");
             println!("amateras resume ID");
             println!("amateras update --plan | --check-state-compat (local only)");
-            println!("amateras update --check [--branch NAME | --channel stable|canary] (public GitHub)");
+            println!(
+                "amateras update --check [--branch NAME | --channel stable|canary] (public GitHub)"
+            );
             println!("amateras stop ID");
             println!("amateras approvals <test|suggest> [options]");
             println!("amateras project <action> [options]");
@@ -290,7 +312,10 @@ fn run_original(args: &[String]) -> Result<(), String> {
             }
         }
         [cmd] if cmd == "--version" => {
-            println!("amateras {} (original)", amateras_agent::hermes_cli::version_info::get_version_info(false).display_version())
+            println!(
+                "amateras {} (original)",
+                amateras_agent::hermes_cli::version_info::get_version_info(false).display_version()
+            )
         }
         [cmd, ..] if amateras_agent::hermes_cli::subcommands::_registry::parser(cmd).is_some() => {
             use amateras_agent::hermes_cli::subcommands::{_registry, _shared::Parsed};

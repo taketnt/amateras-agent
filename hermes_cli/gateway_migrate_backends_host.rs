@@ -6,8 +6,10 @@ pub const DETACHED_UNIT_PREFIX: &str = "amateras-backend-migration-";
 pub const HEALTH_TIMEOUT: u64 = 3;
 
 pub fn parse_show(text: &str) -> BTreeMap<String, String> {
-    text.lines().filter_map(|line| line.split_once('='))
-        .map(|(name, value)| (name.to_owned(), value.to_owned())).collect()
+    text.lines()
+        .filter_map(|line| line.split_once('='))
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect()
 }
 
 fn words(input: &str) -> Result<Vec<String>, &'static str> {
@@ -46,7 +48,9 @@ fn words(input: &str) -> Result<Vec<String>, &'static str> {
 }
 
 pub fn exec_start_argv(value: &str) -> Vec<String> {
-    let Some((_, tail)) = value.split_once("argv[]=") else { return vec![] };
+    let Some((_, tail)) = value.split_once("argv[]=") else {
+        return vec![];
+    };
     words(tail.split(" ;").next().unwrap_or("")).unwrap_or_default()
 }
 
@@ -62,7 +66,8 @@ pub fn unit_environment_names(text: &str) -> Result<Vec<String>, &'static str> {
                 return Err("unresolved service specifier");
             }
             if let Some((name, _)) = word.split_once('=') {
-                if name.is_empty() || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') {
+                if name.is_empty() || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+                {
                     return Err("invalid unit environment key");
                 }
                 if !names.iter().any(|n| n == name) {
@@ -89,11 +94,15 @@ pub fn backend_runtime(argv: &[String]) -> Option<(String, String, u16)> {
         }
         words.next()?
     };
-    if !matches!(mode, "dashboard" | "serve") { return None; }
+    if !matches!(mode, "dashboard" | "serve") {
+        return None;
+    }
     let mut host = "127.0.0.1";
     let mut port: u16 = 9119;
     while let Some(word) = words.next() {
-        let (key, inline) = word.split_once('=').map_or((word,None), |(k,v)| (k,Some(v)));
+        let (key, inline) = word
+            .split_once('=')
+            .map_or((word, None), |(k, v)| (k, Some(v)));
         match key {
             "--host" => host = inline.or_else(|| words.next())?,
             "--port" => port = inline.or_else(|| words.next())?.parse().ok()?,
@@ -102,15 +111,19 @@ pub fn backend_runtime(argv: &[String]) -> Option<(String, String, u16)> {
             _ => return None,
         }
     }
-    if port == 0 || host.is_empty() { return None; }
+    if port == 0 || host.is_empty() {
+        return None;
+    }
     Some((mode.into(), host.to_owned(), port))
 }
 
 pub fn identity_matches(before: &Value, now: &Value) -> bool {
-    before["pid"].as_u64().is_some_and(|id| id > 0) && before["pid"] == now["pid"]
+    before["pid"].as_u64().is_some_and(|id| id > 0)
+        && before["pid"] == now["pid"]
         && before["start_time"].as_f64().is_some_and(|t| t > 0.0)
         && before["start_time"] == now["start_time"]
-        && before["home"].is_string() && before["home"] == now["home"]
+        && before["home"].is_string()
+        && before["home"] == now["home"]
 }
 
 #[cfg(test)]
@@ -120,7 +133,10 @@ mod tests {
     fn unit_arguments_and_names() {
         let argv = exec_start_argv("x argv[]=amateras -p 'two words' serve --port=8000 ; other");
         assert_eq!(backend_runtime(&argv).unwrap().2, 8000);
-        assert_eq!(unit_environment_names("Environment='ABC=foo bar' A=%%").unwrap(), ["ABC", "A"]);
+        assert_eq!(
+            unit_environment_names("Environment='ABC=foo bar' A=%%").unwrap(),
+            ["ABC", "A"]
+        );
         assert!(unit_environment_names("Environment=ABC=%h").is_err());
     }
 }

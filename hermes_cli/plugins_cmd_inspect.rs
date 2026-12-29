@@ -15,30 +15,53 @@ pub struct LocalArtifacts {
 }
 
 fn manifest_name(data: &Value) -> Option<&str> {
-    data["name"].as_str().map(str::trim).filter(|s| !s.is_empty())
+    data["name"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
 }
 
 pub fn desktop_folder_name(repo: &str, subdir: &str) -> String {
-    subdir.split(['/', '\\']).rev().find(|s| !matches!(*s, "" | "." | "desktop"))
-        .unwrap_or_else(|| repo.trim_end_matches('/').rsplit('/').next().unwrap_or("").trim_end_matches(".git")).into()
+    subdir
+        .split(['/', '\\'])
+        .rev()
+        .find(|s| !matches!(*s, "" | "." | "desktop"))
+        .unwrap_or_else(|| {
+            repo.trim_end_matches('/')
+                .rsplit('/')
+                .next()
+                .unwrap_or("")
+                .trim_end_matches(".git")
+        })
+        .into()
 }
 
 pub fn detect_components(local: &LocalArtifacts, fallback: &str) -> Value {
     let has = |name: &str| local.files.contains(name);
     let yaml = has("plugin.yaml") || has("plugin.yml");
     let manifest = &local.yaml_manifest;
-    let payload = has("__init__.py") || has("__init__.rs") || has("dashboard/manifest.json")
-        || (local.locales_directory && (manifest["provides_locales"] == true || !strings(&manifest["provides_locales"]).is_empty()));
+    let payload = has("__init__.py")
+        || has("__init__.rs")
+        || has("dashboard/manifest.json")
+        || (local.locales_directory
+            && (manifest["provides_locales"] == true
+                || !strings(&manifest["provides_locales"]).is_empty()));
     let agent = (yaml && payload) || has("plugin.json");
     let desktop = has("plugin.js") || has("desktop/plugin.js");
     let name = agent.then(|| {
-        yaml.then(|| manifest_name(manifest)).flatten()
-            .or_else(|| has("plugin.json").then(|| manifest_name(&local.portable_manifest)).flatten())
+        yaml.then(|| manifest_name(manifest))
+            .flatten()
+            .or_else(|| {
+                has("plugin.json")
+                    .then(|| manifest_name(&local.portable_manifest))
+                    .flatten()
+            })
             .unwrap_or(fallback)
     });
     let mut result = json!({"agent":agent,"desktop":desktop,"agent_name":name});
     if agent && yaml && manifest.get("capabilities").is_some() {
-        result["capabilities"] = json!({"declared":true,"requested":strings(&manifest["capabilities"])});
+        result["capabilities"] =
+            json!({"declared":true,"requested":strings(&manifest["capabilities"])});
     }
     result
 }
@@ -58,7 +81,11 @@ pub fn inspect_plugin_source(
     if result["agent"] != true && result["desktop"] != true {
         return Err("no plugin artifacts");
     }
-    if result["agent"] == true && result["agent_name"].as_str().is_none_or(|id| id != name || !adopted(id)) {
+    if result["agent"] == true
+        && result["agent_name"]
+            .as_str()
+            .is_none_or(|id| id != name || !adopted(id))
+    {
         return Err("manifest identity mismatch");
     }
     result["ok"] = json!(true);
@@ -66,7 +93,10 @@ pub fn inspect_plugin_source(
     result["warnings"] = json!([]);
     result["insecure"] = json!(false);
     result["desktop_name"] = if result["desktop"] == true {
-        json!(desktop_folder_name(entry["repo"].as_str().unwrap_or(""), entry["subdir"].as_str().unwrap_or("")))
+        json!(desktop_folder_name(
+            entry["repo"].as_str().unwrap_or(""),
+            entry["subdir"].as_str().unwrap_or("")
+        ))
     } else {
         Value::Null
     };
@@ -91,7 +121,10 @@ mod tests {
 
     #[test]
     fn folder_fallback() {
-        assert_eq!(desktop_folder_name("https://github.com/org/repo.git", "desktop"), "repo");
+        assert_eq!(
+            desktop_folder_name("https://github.com/org/repo.git", "desktop"),
+            "repo"
+        );
         assert_eq!(desktop_folder_name("", "tool/desktop"), "tool");
     }
 }

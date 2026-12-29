@@ -5,20 +5,33 @@ use super::{
 };
 use serde_json::Value;
 use std::{
-    sync::{Arc, atomic::{AtomicUsize,Ordering}, mpsc},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc, Arc,
+    },
     time::Duration,
 };
 
 pub fn load_timeout(config: &Value) -> Duration {
     let raw = &config["plugins"]["load_timeout_seconds"];
-    let secs = raw.as_f64().or_else(|| raw.as_str()?.trim().parse().ok())
-        .filter(|n| n.is_finite() && *n >= 0.0).unwrap_or(10.0);
+    let secs = raw
+        .as_f64()
+        .or_else(|| raw.as_str()?.trim().parse().ok())
+        .filter(|n| n.is_finite() && *n >= 0.0)
+        .unwrap_or(10.0);
     Duration::from_secs_f64(secs.min(600.0))
 }
 
-pub fn verify_snapshot(report: &ValidationReport, scan: &ScanResult, fingerprint: [u8;32]) -> Result<(), String> {
-    if !report.ok() || report.checks.is_empty()
-        || should_allow_plugin_install(scan, false) != Some(true) || scan.fingerprint() != fingerprint {
+pub fn verify_snapshot(
+    report: &ValidationReport,
+    scan: &ScanResult,
+    fingerprint: [u8; 32],
+) -> Result<(), String> {
+    if !report.ok()
+        || report.checks.is_empty()
+        || should_allow_plugin_install(scan, false) != Some(true)
+        || scan.fingerprint() != fingerprint
+    {
         return Err("plugin snapshot not cleared for activation".into());
     }
     Ok(())
@@ -35,20 +48,29 @@ impl Drop for Slot {
 /// Workers only prepare return values. Commit after the deadline check on the
 /// caller's thread. A late result is dropped, never published into a live registry.
 pub fn run_with_load_deadline<T: Send + 'static>(
-    timeout: Duration, prepare: impl FnOnce() -> Result<T, String> + Send + 'static,
+    timeout: Duration,
+    prepare: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    if timeout.is_zero() { return prepare(); }
-    IN_FLIGHT.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < 8).then_some(n+1))
+    if timeout.is_zero() {
+        return prepare();
+    }
+    IN_FLIGHT
+        .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+            (n < 8).then_some(n + 1)
+        })
         .map_err(|_| "plugin loader capacity exhausted")?;
     let slot = Slot;
     let (tx, rx) = mpsc::sync_channel(1);
     let guard = Arc::new(LoadGuard::default());
     let worker = Arc::clone(&guard);
-    std::thread::Builder::new().name("plugin-load".into()).spawn(move || {
-        let _slot = slot;
-        let result = prepare();
-        let _ = worker.register("register_batch", || tx.send(result));
-    }).map_err(|e| e.to_string())?;
+    std::thread::Builder::new()
+        .name("plugin-load".into())
+        .spawn(move || {
+            let _slot = slot;
+            let result = prepare();
+            let _ = worker.register("register_batch", || tx.send(result));
+        })
+        .map_err(|e| e.to_string())?;
     match rx.recv_timeout(timeout) {
         Ok(result) => result,
         Err(e) => {
@@ -61,7 +83,13 @@ pub fn run_with_load_deadline<T: Send + 'static>(
 #[test]
 fn invalid_deadline_uses_default_and_zero_runs_inline() {
     use serde_json::json;
-    assert_eq!(load_timeout(&json!({"plugins":{"load_timeout_seconds":-1}})),Duration::from_secs(10));
-    assert_eq!(load_timeout(&json!({"plugins":{"load_timeout_seconds":"700"}})),Duration::from_secs(600));
-    assert_eq!(run_with_load_deadline(Duration::ZERO, || Ok(7)),Ok(7));
+    assert_eq!(
+        load_timeout(&json!({"plugins":{"load_timeout_seconds":-1}})),
+        Duration::from_secs(10)
+    );
+    assert_eq!(
+        load_timeout(&json!({"plugins":{"load_timeout_seconds":"700"}})),
+        Duration::from_secs(600)
+    );
+    assert_eq!(run_with_load_deadline(Duration::ZERO, || Ok(7)), Ok(7));
 }

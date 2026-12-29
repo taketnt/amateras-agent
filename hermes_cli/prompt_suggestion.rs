@@ -13,14 +13,23 @@ impl PromptSuggestionTrack {
         let id = payload["turn_id"].as_str().filter(|id| !id.is_empty());
         match kind {
             "message.start" => {
-                let next = Self { turn_id: id.map(str::to_owned), ..Self::default() };
+                let next = Self {
+                    turn_id: id.map(str::to_owned),
+                    ..Self::default()
+                };
                 let changed = *self != next;
                 *self = next;
                 changed
             }
             "message.complete" => !std::mem::replace(&mut self.turn_done, true),
-            "prompt.suggestion" if self.turn_done && id.is_some() && id == self.turn_id.as_deref() => {
-                let Some(text) = payload["text"].as_str().map(str::trim).filter(|s| !s.is_empty()) else {
+            "prompt.suggestion"
+                if self.turn_done && id.is_some() && id == self.turn_id.as_deref() =>
+            {
+                let Some(text) = payload["text"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                else {
                     return false;
                 };
                 let changed = self.dismissed || self.text.as_deref() != Some(text);
@@ -51,7 +60,9 @@ impl PromptSuggestionTrack {
         if completing {
             return false;
         }
-        let Some(text) = self.offered(draft, busy, blocked) else { return false };
+        let Some(text) = self.offered(draft, busy, blocked) else {
+            return false;
+        };
         draft.push_str(text);
         true
     }

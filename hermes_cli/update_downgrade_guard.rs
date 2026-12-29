@@ -21,7 +21,9 @@ pub fn saved_state_way_back(blockers: &[String]) -> &'static str {
 }
 
 pub fn defines_runtime<'a>(sources: impl IntoIterator<Item = &'a str>) -> bool {
-    sources.into_iter().any(|s| s.contains("CREATE TABLE IF NOT EXISTS session_admissions"))
+    sources
+        .into_iter()
+        .any(|s| s.contains("CREATE TABLE IF NOT EXISTS session_admissions"))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,7 +35,10 @@ pub enum Presence {
 
 pub fn local_presence(listing: Option<&str>) -> Presence {
     let mut lines = listing.unwrap_or_default().lines();
-    if lines.next().is_none_or(|line| line.is_empty() || line.starts_with('?')) {
+    if lines
+        .next()
+        .is_none_or(|line| line.is_empty() || line.starts_with('?'))
+    {
         Presence::Absent
     } else if lines.any(|line| line.starts_with('?')) {
         Presence::Partial
@@ -91,42 +96,65 @@ pub fn pre_runtime_snapshot(root: &Path) -> Option<String> {
     if root.is_symlink() {
         return None;
     }
-    let mut names: Vec<_> = root.read_dir().ok()?.flatten()
+    let mut names: Vec<_> = root
+        .read_dir()
+        .ok()?
+        .flatten()
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|s| !s.starts_with('.') && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)))
+        .filter(|s| {
+            !s.starts_with('.')
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        })
         .collect();
     names.sort_unstable();
     names.into_iter().rev().find(|name| {
         let db = root.join(name).join("state.db");
         regular(&db) == Ok(true)
-            && matches!(<SQLiteStoreAdmin as StoreAdmin>::has_runtime_ledger_table(&db), Ok(false))
+            && matches!(
+                <SQLiteStoreAdmin as StoreAdmin>::has_runtime_ledger_table(&db),
+                Ok(false)
+            )
     })
 }
 
 pub fn would_refuse(profiles: &[ProfileStore], target: TargetEvidence) -> Result<bool, String> {
     for profile in profiles {
         if has_ledger_rows(&profile.db)? {
-            return target_predates_runtime(target).ok_or_else(|| "Target runtime compatibility is unknown".into());
+            return target_predates_runtime(target)
+                .ok_or_else(|| "Target runtime compatibility is unknown".into());
         }
     }
     Ok(false)
 }
 
 pub fn downgrade_refusal(
-    profiles: &[ProfileStore], target: TargetEvidence, reference: &str,
+    profiles: &[ProfileStore],
+    target: TargetEvidence,
+    reference: &str,
 ) -> Result<Option<String>, String> {
     if !would_refuse(profiles, target)? {
         return Ok(None);
     }
-    let label: String = reference.chars().filter(|c| !c.is_control()).take(12).collect();
-    let mut lines = vec![format!("Refusing {label}. The selected release predates gateway session history.")];
+    let label: String = reference
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(12)
+        .collect();
+    let mut lines = vec![format!(
+        "Refusing {label}. The selected release predates gateway session history."
+    )];
     for profile in profiles {
         if !has_ledger_rows(&profile.db)? {
             continue;
         }
         let name = &profile.name;
-        if !name.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b)) || name.starts_with('-') {
+        if !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+            || name.starts_with('-')
+        {
             return Err("Invalid profile name".into());
         }
         let command = if name.is_empty() || name == "default" {
@@ -136,9 +164,14 @@ pub fn downgrade_refusal(
         };
         let hint = match pre_runtime_snapshot(&profile.snapshots) {
             Some(id) => format!("Use {command} and /backup snapshot restore {id}."),
-            None => format!("Restore a complete pre-update backup using {command} import <backup.zip>."),
+            None => {
+                format!("Restore a complete pre-update backup using {command} import <backup.zip>.")
+            }
         };
-        lines.push(format!("{} contains gateway history. {hint}", profile.db.display()));
+        lines.push(format!(
+            "{} contains gateway history. {hint}",
+            profile.db.display()
+        ));
     }
     lines.push("Newer sessions are absent from older backups.".into());
     Ok(Some(lines.join("\n")))
@@ -151,8 +184,10 @@ mod tests {
     #[test]
     fn missing_objects_are_not_evidence_of_an_older_schema() {
         let mut target = TargetEvidence {
-            presence: local_presence(Some("abc\n?def")), forward:false,
-            runtime_defined:Some(false), cached_predates_runtime:None,
+            presence: local_presence(Some("abc\n?def")),
+            forward: false,
+            runtime_defined: Some(false),
+            cached_predates_runtime: None,
         };
         assert_eq!(target_predates_runtime(target), None);
         target.forward = true;
@@ -165,7 +200,7 @@ mod tests {
 
     #[test]
     fn ledger_inspection_is_read_only() {
-        let root = std::env::temp_dir().join(format!("amateras-downgrade-{}",std::process::id()));
+        let root = std::env::temp_dir().join(format!("amateras-downgrade-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let db = root.join("state.db");
         assert_eq!(has_ledger_rows(&db), Ok(false));

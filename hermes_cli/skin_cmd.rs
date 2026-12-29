@@ -7,7 +7,9 @@ use std::{fs, io, path::Path, sync::Mutex};
 
 fn read(path: &Path) -> Result<Option<String>, String> {
     match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => fs::read_to_string(path).map(Some).map_err(|e| e.to_string()),
+        Ok(meta) if meta.is_file() => fs::read_to_string(path)
+            .map(Some)
+            .map_err(|e| e.to_string()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
         _ => Err("expected regular file, refusing symlink or directory".into()),
@@ -39,7 +41,9 @@ fn edit(raw: &str, section: &str, key: &str, value: &str) -> Result<String, Stri
     let indent = |i: usize| lines[i].len() - lines[i].trim_start_matches(' ').len();
     if let Some(i) = field {
         let spaces = indent(i);
-        if lines[i + 1..].iter().find(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
+        if lines[i + 1..]
+            .iter()
+            .find(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
             .is_some_and(|l| l.len() - l.trim_start().len() > spaces)
         {
             return Err("cannot replace nested field".into());
@@ -51,9 +55,12 @@ fn edit(raw: &str, section: &str, key: &str, value: &str) -> Result<String, Stri
             doc.data[section][key] = encoded;
             lines[i] = format!("{section}: {}", doc.data[section]);
         } else {
-            let spaces = doc.rows.iter()
+            let spaces = doc
+                .rows
+                .iter()
                 .find(|((group, name), _)| group == section && !name.is_empty())
-                .map(|(_, n)| indent(*n)).unwrap_or(2);
+                .map(|(_, n)| indent(*n))
+                .unwrap_or(2);
             lines.insert(i + 1, format!("{}{key}: {encoded}", " ".repeat(spaces)));
         }
     } else {
@@ -80,23 +87,40 @@ fn execute(home: &Path, args: &Value) -> Result<String, String> {
         write(&config, raw.as_deref(), &next)
     };
     match args["skin_command"].as_str().unwrap_or("list") {
-        "list" => Ok(list_skins(home).into_iter().map(|s| {
-            let mark = if s["name"] == active { "*" } else { " " };
-            let name = s["name"].as_str().unwrap_or("");
-            let origin = s["source"].as_str().unwrap_or("");
-            let description: String = s["description"].as_str().unwrap_or("")
-                .chars().filter(|c| !c.is_control()).collect();
-            format!("{mark} {name:<16} {origin:<8} {description}")
-        }).collect::<Vec<_>>().join("\n")),
+        "list" => Ok(list_skins(home)
+            .into_iter()
+            .map(|s| {
+                let mark = if s["name"] == active { "*" } else { " " };
+                let name = s["name"].as_str().unwrap_or("");
+                let origin = s["source"].as_str().unwrap_or("");
+                let description: String = s["description"]
+                    .as_str()
+                    .unwrap_or("")
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .collect();
+                format!("{mark} {name:<16} {origin:<8} {description}")
+            })
+            .collect::<Vec<_>>()
+            .join("\n")),
         "use" => {
-            let name = args["name"].as_str().filter(|s| valid_name(s)).ok_or("invalid skin name")?;
+            let name = args["name"]
+                .as_str()
+                .filter(|s| valid_name(s))
+                .ok_or("invalid skin name")?;
             activate(name)?;
             Ok(format!("✓ active skin → {name}"))
         }
         "set" => {
-            let key = args["key"].as_str().filter(|k| valid_name(k)).ok_or("invalid color key")?;
+            let key = args["key"]
+                .as_str()
+                .filter(|k| valid_name(k))
+                .ok_or("invalid color key")?;
             let value = args["value"].as_str().unwrap_or("");
-            if value.len() != 7 || !value.starts_with('#') || !value[1..].bytes().all(|b| b.is_ascii_hexdigit()) {
+            if value.len() != 7
+                || !value.starts_with('#')
+                || !value[1..].bytes().all(|b| b.is_ascii_hexdigit())
+            {
                 return Err("expected #rrggbb hex color".into());
             }
             let name = args["skin"].as_str().unwrap_or(active);
@@ -158,7 +182,8 @@ pub fn run(words: &[&str]) -> Result<String, (i32, String)> {
     match skin::parse(&argv).map_err(|e| (2, e))? {
         Parsed::Help(text) => Ok(text),
         Parsed::Args(args) => crate::amateras_constants::get_amateras_home()
-            .and_then(|home| execute(&home, &args)).map_err(|e| (1, e)),
+            .and_then(|home| execute(&home, &args))
+            .map_err(|e| (1, e)),
     }
 }
 
@@ -177,18 +202,25 @@ mod tests {
 
     #[test]
     fn fork_switch_and_preserve() {
-        let id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let id = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         let home = std::env::temp_dir().join(format!("skin-{}-{id}", std::process::id()));
         fs::create_dir(&home).unwrap();
         let command = |words: &[&str]| {
-            let Parsed::Args(args) = skin::parse(words).unwrap() else { panic!() };
+            let Parsed::Args(args) = skin::parse(words).unwrap() else {
+                panic!()
+            };
             execute(&home, &args)
         };
         assert!(command(&["skin", "set", "tool", "bad"]).is_err());
         command(&["skin", "use", "mono"]).unwrap();
         command(&["skin", "set", "tool", "#aabbcc"]).unwrap();
         command(&["skin", "set", "ui_label", "#123456"]).unwrap();
-        assert!(command(&["skin", "list"]).unwrap().contains("* mono-custom"));
+        assert!(command(&["skin", "list"])
+            .unwrap()
+            .contains("* mono-custom"));
         let skin = load_skin(&home, "mono-custom");
         assert_eq!(skin["colors"]["tool"], "#aabbcc");
         assert_eq!(skin["colors"]["ui_label"], "#123456");

@@ -6,7 +6,10 @@ use super::{
 };
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 #[derive(Clone, Copy, Default)]
 pub struct ReadOptions<'a> {
@@ -49,7 +52,11 @@ pub(super) fn merge(base: &mut Value, overlay: Value) {
 }
 
 fn effective(raw: &Value, managed: &Value, env: &EnvRefs<'_>) -> (Value, Snapshot) {
-    let mut raw = if raw.is_object() { raw.clone() } else { json!({}) };
+    let mut raw = if raw.is_object() {
+        raw.clone()
+    } else {
+        json!({})
+    };
     if raw.get("agent").is_some_and(|v| !v.is_object()) {
         raw["agent"] = json!({});
     }
@@ -71,7 +78,8 @@ fn effective(raw: &Value, managed: &Value, env: &EnvRefs<'_>) -> (Value, Snapsho
 }
 
 fn decode(bytes: &[u8], parse: &impl Fn(&str) -> Result<Value, String>) -> Result<Value, String> {
-    let text = std::str::from_utf8(bytes).map_err(|_| "Invalid configuration encoding")?
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| "Invalid configuration encoding")?
         .trim_start_matches('\u{feff}');
     if text.trim().is_empty() {
         Ok(Value::Null)
@@ -82,7 +90,13 @@ fn decode(bytes: &[u8], parse: &impl Fn(&str) -> Result<Value, String>) -> Resul
 
 impl EffectiveConfig {
     pub fn new(path: impl Into<PathBuf>) -> Self {
-        Self { path: path.into(), empty_read: true, cache: None, recovered: None, recovery: None }
+        Self {
+            path: path.into(),
+            empty_read: true,
+            cache: None,
+            recovered: None,
+            recovery: None,
+        }
     }
 
     fn read(&self) -> Result<Option<Vec<u8>>, String> {
@@ -151,19 +165,28 @@ impl EffectiveConfig {
                 }
                 return Ok(effective(&self.recover(&parse), managed, env).0);
             }
-            if !options.skip_cache_write && options.allow_disk_backup
+            if !options.skip_cache_write
+                && options.allow_disk_backup
                 && fs::read(&self.path).is_ok_and(|v| v == bytes)
             {
                 let _ = backup_config(&self.path, "good", DEFAULT_KEEP);
             }
-            if loaded.is_object() { loaded } else { json!({}) }
+            if loaded.is_object() {
+                loaded
+            } else {
+                json!({})
+            }
         };
         self.empty_read = raw == json!({});
         let (value, snapshot) = effective(&raw, managed, env);
         if !options.skip_cache_write {
             self.recovered = None;
             self.cache = Some(Cached {
-                digest, raw, overlay: managed.clone(), env: snapshot, value: value.clone(),
+                digest,
+                raw,
+                overlay: managed.clone(),
+                env: snapshot,
+                value: value.clone(),
             });
         }
         Ok(value)
@@ -214,8 +237,8 @@ pub fn load_root_config(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::config_env_refs::Environment;
+    use super::*;
 
     #[test]
     fn worker_snapshot_takes_precedence_and_observes_managed_values() {
@@ -223,9 +246,15 @@ mod tests {
         let raw = json!({"agent":false,"owner":"$\x7bNAME}"});
         let env = Environment::from([("NAME".into(), "local".into())]);
         let managed = json!({"agent":{"max_turns":5}});
-        let opts = ReadOptions { worker_snapshot:Some(&raw), managed:Some(&managed),
-            ignore_user:true, ..Default::default() };
-        let value = cache.load_user_config_effective(opts, &EnvRefs::refs_read_from(&env), |_| panic!()).unwrap();
+        let opts = ReadOptions {
+            worker_snapshot: Some(&raw),
+            managed: Some(&managed),
+            ignore_user: true,
+            ..Default::default()
+        };
+        let value = cache
+            .load_user_config_effective(opts, &EnvRefs::refs_read_from(&env), |_| panic!())
+            .unwrap();
         assert_eq!(value["agent"]["max_turns"], 5);
         assert_eq!(value["owner"], "local");
         assert!(cache.cache.is_none());
@@ -245,9 +274,15 @@ mod tests {
         cache.load_user_config_effective(ReadOptions::default(), &env, parse)?;
         fs::write(&path, "{").unwrap();
         assert_eq!(cache.load_user_config_raw_last_good(parse)["a"], 1);
-        let opts = ReadOptions { fail_closed: true, ..Default::default() };
+        let opts = ReadOptions {
+            fail_closed: true,
+            ..Default::default()
+        };
         assert!(cache.load_user_config_effective(opts, &env, parse).is_err());
-        assert_eq!(cache.load_user_config_effective(ReadOptions::default(), &env, parse)?["a"], 1);
+        assert_eq!(
+            cache.load_user_config_effective(ReadOptions::default(), &env, parse)?["a"],
+            1
+        );
         fs::remove_dir_all(dir).unwrap();
         Ok(())
     }

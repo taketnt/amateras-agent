@@ -622,8 +622,12 @@ fn builtins() -> &'static [Value] {
 }
 
 pub(super) fn valid_name(name: &str) -> bool {
-    !name.is_empty() && name.len() <= 240 && !name.starts_with('.')
-        && name.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.'))
+    !name.is_empty()
+        && name.len() <= 240
+        && !name.starts_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.'))
 }
 
 fn scalar(s: &str) -> Result<Value, String> {
@@ -666,7 +670,10 @@ pub(super) struct Document {
 
 pub(super) fn document(raw: &str, config: bool) -> Result<Document, String> {
     let raw = raw.trim_start_matches('\u{feff}');
-    let mut doc = Document { data: json!({}), ..Default::default() };
+    let mut doc = Document {
+        data: json!({}),
+        ..Default::default()
+    };
     if raw.trim_start().starts_with('{') {
         doc.data = serde_json::from_str(raw).map_err(|_| "invalid JSON mapping")?;
         doc.json = true;
@@ -684,7 +691,10 @@ pub(super) fn document(raw: &str, config: bool) -> Result<Document, String> {
         if spaces > 0 && ((config && section != "display") || (indent > 0 && spaces > indent)) {
             continue;
         }
-        let (k, val) = line.trim_start_matches(' ').split_once(':').ok_or("expected mapping")?;
+        let (k, val) = line
+            .trim_start_matches(' ')
+            .split_once(':')
+            .ok_or("expected mapping")?;
         let key = k.trim_end().trim_matches(['\'', '"']);
         if !valid_name(key) {
             return Err("unsupported YAML key".into());
@@ -694,7 +704,10 @@ pub(super) fn document(raw: &str, config: bool) -> Result<Document, String> {
             indent = 0;
             (section.clone(), String::new())
         } else {
-            if section.is_empty() || (indent > 0 && indent != spaces) || !doc.data[&section].is_object() {
+            if section.is_empty()
+                || (indent > 0 && indent != spaces)
+                || !doc.data[&section].is_object()
+            {
                 return Err("invalid nested mapping".into());
             }
             indent = spaces;
@@ -718,10 +731,21 @@ pub(super) fn document(raw: &str, config: bool) -> Result<Document, String> {
                 block.push(*row);
                 skip = j + 1;
             }
-            let width = block.iter().filter(|r| !r.trim().is_empty())
-                .map(|r| r.len() - r.trim_start_matches(' ').len()).min().unwrap_or(0);
-            let mut text = block.iter().map(|r| r.get(width..).unwrap_or(""))
-                .collect::<Vec<_>>().join(if val.trim().starts_with('>') { " " } else { "\n" });
+            let width = block
+                .iter()
+                .filter(|r| !r.trim().is_empty())
+                .map(|r| r.len() - r.trim_start_matches(' ').len())
+                .min()
+                .unwrap_or(0);
+            let mut text = block
+                .iter()
+                .map(|r| r.get(width..).unwrap_or(""))
+                .collect::<Vec<_>>()
+                .join(if val.trim().starts_with('>') {
+                    " "
+                } else {
+                    "\n"
+                });
             if !val.trim().ends_with('-') {
                 text.push('\n');
             }
@@ -756,7 +780,14 @@ pub fn build_skin_config(data: &Value) -> SkinConfig {
     for key in ["description", "banner_logo", "banner_hero"] {
         skin[key] = Value::from(data[key].as_str().unwrap_or(""));
     }
-    for key in ["colors", "spinner", "branding", "light_colors", "dark_colors", "tool_emojis"] {
+    for key in [
+        "colors",
+        "spinner",
+        "branding",
+        "light_colors",
+        "dark_colors",
+        "tool_emojis",
+    ] {
         let mut map = if matches!(key, "colors" | "spinner" | "branding") {
             base[key].as_object().cloned().unwrap_or_default()
         } else {
@@ -777,17 +808,29 @@ pub fn load_skin(home: &Path, name: &str) -> SkinConfig {
             return build_skin_config(&data);
         }
     }
-    build_skin_config(builtins().iter().find(|v| v["name"] == name).unwrap_or(&builtins()[0]))
+    build_skin_config(
+        builtins()
+            .iter()
+            .find(|v| v["name"] == name)
+            .unwrap_or(&builtins()[0]),
+    )
 }
 
 pub fn list_skins(home: &Path) -> Vec<Value> {
-    let entry = |v: &Value, source: &str| json!({
-        "name": v["name"], "description":v["description"].as_str().unwrap_or(""), "source":source
-    });
+    let entry = |v: &Value, source: &str| {
+        json!({
+            "name": v["name"], "description":v["description"].as_str().unwrap_or(""), "source":source
+        })
+    };
     let mut result: Vec<_> = builtins().iter().map(|v| entry(v, "builtin")).collect();
     let dir = home.join("skins");
     if !dir.is_symlink() {
-        let mut paths: Vec<_> = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+        let mut paths: Vec<_> = fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .collect();
         paths.sort();
         for path in paths {
             if path.extension().and_then(|e| e.to_str()) == Some("yaml") {
@@ -803,13 +846,20 @@ pub fn list_skins(home: &Path) -> Vec<Value> {
 }
 
 pub fn configured_skin_name(config: &Value) -> &str {
-    config["display"]["skin"].as_str().map(str::trim).filter(|s| !s.is_empty()).unwrap_or("default")
+    config["display"]["skin"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("default")
 }
 
 pub fn get_active_skin(home: &Path) -> SkinConfig {
     let path = home.join("config.yaml");
     let config = if !path.is_symlink() && path.is_file() {
-        fs::read_to_string(path).ok().and_then(|s| document(&s, true).ok()).map(|d| d.data)
+        fs::read_to_string(path)
+            .ok()
+            .and_then(|s| document(&s, true).ok())
+            .map(|d| d.data)
     } else {
         None
     };
@@ -817,16 +867,30 @@ pub fn get_active_skin(home: &Path) -> SkinConfig {
 }
 
 pub fn get_spinner_wings(skin: &Value) -> Vec<(String, String)> {
-    skin["spinner"]["wings"].as_array().into_iter().flatten()
+    skin["spinner"]["wings"]
+        .as_array()
+        .into_iter()
+        .flatten()
         .filter_map(|pair| match pair.as_array()?.as_slice() {
             [left, right] => Some((left.as_str()?.to_owned(), right.as_str()?.to_owned())),
             _ => None,
-        }).collect()
+        })
+        .collect()
 }
 
 pub fn get_active_prompt_symbol(skin: &Value, fallback: &str) -> String {
-    let symbol = skin["branding"]["prompt_symbol"].as_str().unwrap_or("").trim();
-    format!("{} ", if symbol.is_empty() { fallback.trim() } else { symbol })
+    let symbol = skin["branding"]["prompt_symbol"]
+        .as_str()
+        .unwrap_or("")
+        .trim();
+    format!(
+        "{} ",
+        if symbol.is_empty() {
+            fallback.trim()
+        } else {
+            symbol
+        }
+    )
 }
 
 const PALETTE: &[(&str, &str, &str)] = &[
@@ -852,7 +916,11 @@ const PALETTE: &[(&str, &str, &str)] = &[
     ("menu_bg", "completion_menu_bg", "#1a1a2e"),
     ("menu_current_bg", "completion_menu_current_bg", "#333355"),
     ("menu_meta_bg", "completion_menu_meta_bg", "@menu_bg"),
-    ("menu_meta_current_bg", "completion_menu_meta_current_bg", "@menu_current_bg"),
+    (
+        "menu_meta_current_bg",
+        "completion_menu_meta_current_bg",
+        "@menu_current_bg",
+    ),
 ];
 const STYLES: &[(&str, &str)] = &[
     ("input-area", ""),
@@ -867,17 +935,29 @@ const STYLES: &[(&str, &str)] = &[
     ("status-bar-good", "bg:{status_bg} {status_good} bold"),
     ("status-bar-warn", "bg:{status_bg} {status_warn} bold"),
     ("status-bar-bad", "bg:{status_bg} {status_bad} bold"),
-    ("status-bar-critical", "bg:{status_bg} {status_critical} bold"),
+    (
+        "status-bar-critical",
+        "bg:{status_bg} {status_critical} bold",
+    ),
     ("subagent-dock", "bg:{status_bg} {status_text}"),
-    ("subagent-dock.heading", "bg:{status_bg} {status_strong} bold"),
+    (
+        "subagent-dock.heading",
+        "bg:{status_bg} {status_strong} bold",
+    ),
     ("subagent-dock.selected", "bg:{menu_current_bg} {text} bold"),
     ("input-rule", "{input_rule}"),
     ("image-badge", "{label} bold"),
     ("completion-menu", "bg:{menu_bg} {text}"),
     ("completion-menu.completion", "bg:{menu_bg} {text}"),
-    ("completion-menu.completion.current", "bg:{menu_current_bg} {title}"),
+    (
+        "completion-menu.completion.current",
+        "bg:{menu_current_bg} {title}",
+    ),
     ("completion-menu.meta.completion", "bg:{menu_meta_bg} {dim}"),
-    ("completion-menu.meta.completion.current", "bg:{menu_meta_current_bg} {label}"),
+    (
+        "completion-menu.meta.completion.current",
+        "bg:{menu_meta_current_bg} {label}",
+    ),
     ("clarify-border", "{input_rule}"),
     ("clarify-title", "{title} bold"),
     ("clarify-question", "{text} bold"),
@@ -903,19 +983,33 @@ pub fn get_prompt_toolkit_style_overrides(skin: &Value) -> BTreeMap<String, Stri
     let colors = &skin["colors"];
     let mut palette: BTreeMap<&str, &str> = BTreeMap::new();
     for &(name, key, fallback) in PALETTE {
-        let default = fallback.strip_prefix('@').and_then(|k| palette.get(k).copied()).unwrap_or(fallback);
+        let default = fallback
+            .strip_prefix('@')
+            .and_then(|k| palette.get(k).copied())
+            .unwrap_or(fallback);
         palette.insert(name, colors[key].as_str().unwrap_or(default));
     }
-    palette.insert("badge_bg", colors["status_bar_strong"].as_str()
-        .or_else(|| colors["banner_title"].as_str()).unwrap_or("#FFD700"));
-    palette.insert("badge_fg", colors["status_bar_bg"].as_str().unwrap_or("#1a1a2e"));
-    STYLES.iter().map(|&(name, template)| {
-        let mut style = template.to_owned();
-        for (key, val) in &palette {
-            style = style.replace(&format!("{{{key}}}"), val);
-        }
-        (name.into(), style)
-    }).collect()
+    palette.insert(
+        "badge_bg",
+        colors["status_bar_strong"]
+            .as_str()
+            .or_else(|| colors["banner_title"].as_str())
+            .unwrap_or("#FFD700"),
+    );
+    palette.insert(
+        "badge_fg",
+        colors["status_bar_bg"].as_str().unwrap_or("#1a1a2e"),
+    );
+    STYLES
+        .iter()
+        .map(|&(name, template)| {
+            let mut style = template.to_owned();
+            for (key, val) in &palette {
+                style = style.replace(&format!("{{{key}}}"), val);
+            }
+            (name.into(), style)
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -936,7 +1030,10 @@ mod tests {
 
     #[test]
     fn malformed_display_and_duplicate_keys() {
-        assert_eq!(configured_skin_name(&json!({"display":{"skin":true}})), "default");
+        assert_eq!(
+            configured_skin_name(&json!({"display":{"skin":true}})),
+            "default"
+        );
         assert!(document("name: red\nname: blue", false).is_err());
     }
 }

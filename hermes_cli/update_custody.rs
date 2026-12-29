@@ -19,19 +19,52 @@ pub fn git_subcommand<'a>(args: &'a [&str]) -> Option<&'a str> {
 }
 
 pub fn is_local_mutator(args: &[&str]) -> bool {
-    matches!(git_subcommand(args), Some(
-        "add" | "am" | "apply" | "checkout" | "checkout-index" | "cherry-pick" |
-        "clean" | "commit" | "gc" | "merge" | "mv" | "pack-objects" | "read-tree" |
-        "rebase" | "reset" | "restore" | "revert" | "rm" | "stash" | "switch" |
-        "update-index" | "update-ref" | "symbolic-ref" | "tag" | "branch" | "worktree"
-    ))
+    matches!(
+        git_subcommand(args),
+        Some(
+            "add"
+                | "am"
+                | "apply"
+                | "checkout"
+                | "checkout-index"
+                | "cherry-pick"
+                | "clean"
+                | "commit"
+                | "gc"
+                | "merge"
+                | "mv"
+                | "pack-objects"
+                | "read-tree"
+                | "rebase"
+                | "reset"
+                | "restore"
+                | "revert"
+                | "rm"
+                | "stash"
+                | "switch"
+                | "update-index"
+                | "update-ref"
+                | "symbolic-ref"
+                | "tag"
+                | "branch"
+                | "worktree"
+        )
+    )
 }
 
 pub fn remove_git_location_env(allowed: &mut BTreeMap<String, String>) {
-    allowed.retain(|name, _| !matches!(name.to_ascii_uppercase().as_str(),
-        "GIT_DIR" | "GIT_WORK_TREE" | "GIT_COMMON_DIR" | "GIT_INDEX_FILE" |
-        "GIT_OBJECT_DIRECTORY" | "GIT_ALTERNATE_OBJECT_DIRECTORIES" | "GIT_NAMESPACE"
-    ));
+    allowed.retain(|name, _| {
+        !matches!(
+            name.to_ascii_uppercase().as_str(),
+            "GIT_DIR"
+                | "GIT_WORK_TREE"
+                | "GIT_COMMON_DIR"
+                | "GIT_INDEX_FILE"
+                | "GIT_OBJECT_DIRECTORY"
+                | "GIT_ALTERNATE_OBJECT_DIRECTORIES"
+                | "GIT_NAMESPACE"
+        )
+    });
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -43,7 +76,11 @@ pub struct ChildPlan {
 
 /// The caller supplies pre-authorized Git arguments, never shell text.
 pub fn plan_git(
-    args: &[&str], owner_watch: bool, can_inherit_lock: bool, receipt: &mut UpdateReceipt, at: &str,
+    args: &[&str],
+    owner_watch: bool,
+    can_inherit_lock: bool,
+    receipt: &mut UpdateReceipt,
+    at: &str,
 ) -> Result<ChildPlan, &'static str> {
     let local = is_local_mutator(args);
     let subcommand = git_subcommand(args);
@@ -59,7 +96,10 @@ pub fn plan_git(
     Ok(ChildPlan {
         arguments: arguments.into_iter().map(str::to_owned).collect(),
         inherit_checkout_lock: local,
-        needs_prefetch_check: matches!(subcommand, Some("checkout"|"merge"|"read-tree"|"reset"|"switch")),
+        needs_prefetch_check: matches!(
+            subcommand,
+            Some("checkout" | "merge" | "read-tree" | "reset" | "switch")
+        ),
     })
 }
 
@@ -71,19 +111,30 @@ mod tests {
     #[test]
     fn lookup_skips_global_values_and_never_leaks_command_text() {
         let mut run = UpdateReceipt::begin("one", "now", json!({})).unwrap();
-        let args = ["-C","private","-c","a=b","switch","branch"];
+        let args = ["-C", "private", "-c", "a=b", "switch", "branch"];
         assert_eq!(git_subcommand(&args), Some("switch"));
-        assert!(plan_git(&args,true,false,&mut run,"now").is_err());
+        assert!(plan_git(&args, true, false, &mut run, "now").is_err());
         assert!(!run.data().to_string().contains("private"));
-        assert!(plan_git(&args,true,true,&mut run,"now").unwrap().needs_prefetch_check);
-        assert!(!plan_git(&["status"],true,false,&mut run,"now").unwrap().inherit_checkout_lock);
+        assert!(
+            plan_git(&args, true, true, &mut run, "now")
+                .unwrap()
+                .needs_prefetch_check
+        );
+        assert!(
+            !plan_git(&["status"], true, false, &mut run, "now")
+                .unwrap()
+                .inherit_checkout_lock
+        );
     }
 
     #[test]
     fn locations_cannot_redirect_checkout() {
-        let mut env = BTreeMap::from([("GIT_WORK_TREE".into(),"other".into()),("PATH".into(),"bin".into())]);
+        let mut env = BTreeMap::from([
+            ("GIT_WORK_TREE".into(), "other".into()),
+            ("PATH".into(), "bin".into()),
+        ]);
         remove_git_location_env(&mut env);
-        assert_eq!(env.len(),1);
-        assert_eq!(env["PATH"],"bin");
+        assert_eq!(env.len(), 1);
+        assert_eq!(env["PATH"], "bin");
     }
 }

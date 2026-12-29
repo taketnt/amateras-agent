@@ -14,7 +14,12 @@ pub fn adopted(name: &str) -> bool {
     PLATFORMS.contains(&name) && core_ships_platform(name)
 }
 
-pub fn platform_label(registry: &PlatformRegistry, scope: Option<&str>, key: &str, default: &str) -> String {
+pub fn platform_label(
+    registry: &PlatformRegistry,
+    scope: Option<&str>,
+    key: &str,
+    default: &str,
+) -> String {
     if key == "slack" {
         return "💼 Slack".into();
     }
@@ -28,13 +33,15 @@ pub fn platform_label(registry: &PlatformRegistry, scope: Option<&str>, key: &st
 }
 
 pub fn get_all_platforms(registry: &PlatformRegistry, scope: Option<&str>) -> Vec<PlatformInfo> {
-    PLATFORMS.into_iter()
+    PLATFORMS
+        .into_iter()
         .filter(|name| *name == "slack" || registry.get(scope, name).is_some())
         .map(|name| PlatformInfo {
             name: name.into(),
             label: platform_label(registry, scope, name, name),
             default_toolset: format!("amateras-{}", name.replace('_', "-")),
-        }).collect()
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -48,7 +55,12 @@ mod tests {
         assert_eq!(entries.len(), 5);
         assert_eq!(entries[0].default_toolset, "amateras-slack");
         let groups = crate::tools::toolsets::Toolsets::builtin();
-        assert!(entries.iter().all(|p| groups.get_toolset(&p.default_toolset).is_some()));
-        assert_eq!(platform_label(&registry,None,"api_server","hidden"), "hidden");
+        assert!(entries
+            .iter()
+            .all(|p| groups.get_toolset(&p.default_toolset).is_some()));
+        assert_eq!(
+            platform_label(&registry, None, "api_server", "hidden"),
+            "hidden"
+        );
     }
 }

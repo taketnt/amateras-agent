@@ -33,7 +33,10 @@ pub fn target<'a>(
         }
         return Ok(Target::Origin(where_));
     }
-    key.or(bound).filter(|k| !k.is_empty()).map(Target::Session).ok_or("no_conversation")
+    key.or(bound)
+        .filter(|k| !k.is_empty())
+        .map(Target::Session)
+        .ok_or("no_conversation")
 }
 
 pub trait CardContext: CardSink {
@@ -60,24 +63,46 @@ pub fn post(
     generate_id: impl FnOnce() -> String,
 ) -> Value {
     if !super::plugin_catalog::adopted(request.plugin)
-        || !context.granted_in_own_home(request.home, request.plugin, CAPABILITY) {
+        || !context.granted_in_own_home(request.home, request.plugin, CAPABILITY)
+    {
         return error("consent_required");
     }
-    let selected = match target(request.session_key, request.origin, request.route.map(|r| r.session_key)) {
+    let selected = match target(
+        request.session_key,
+        request.origin,
+        request.route.map(|r| r.session_key),
+    ) {
         Ok(t) => t,
         Err(e) => return error(e),
     };
-    let Some(route) = request.route else { return error("gateway_unavailable") };
+    let Some(route) = request.route else {
+        return error("gateway_unavailable");
+    };
     let key = match selected {
         Target::Session(key) => key,
         Target::Origin(origin) if origin == route.source => route.session_key,
         Target::Origin(_) => return error("no_conversation"),
     };
-    let resolved = match resolve(key, Some(route), None, request.home, request.plugin, request.nonce, context) {
+    let resolved = match resolve(
+        key,
+        Some(route),
+        None,
+        request.home,
+        request.plugin,
+        request.nonce,
+        context,
+    ) {
         Ok(v) => v,
         Err(e) => return error(e),
     };
-    posts.post(&resolved, request.card, request.owner, repo, context, generate_id)
+    posts.post(
+        &resolved,
+        request.card,
+        request.owner,
+        repo,
+        context,
+        generate_id,
+    )
 }
 
 #[cfg(test)]
@@ -88,7 +113,10 @@ mod tests {
     fn target_is_unambiguous() {
         assert!(target(Some("s"), Some(&json!({})), None).is_err());
         assert!(target(None, Some(&json!(false)), Some("s")).is_err());
-        assert!(matches!(target(None, None, Some("s")), Ok(Target::Session("s"))));
+        assert!(matches!(
+            target(None, None, Some("s")),
+            Ok(Target::Session("s"))
+        ));
     }
 
     #[test]

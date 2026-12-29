@@ -14,7 +14,11 @@ pub enum Failure {
     NotSent,
     Disconnected,
     Timeout,
-    Refusal { reason: String, code: Option<i64>, data: Value },
+    Refusal {
+        reason: String,
+        code: Option<i64>,
+        data: Value,
+    },
 }
 
 impl Failure {
@@ -28,30 +32,56 @@ impl Failure {
     }
 
     pub fn unknown_method(&self) -> bool {
-        matches!(self, Self::Refusal { code: Some(-32601), .. }) || self.reason() == "unknown_method"
+        matches!(
+            self,
+            Self::Refusal {
+                code: Some(-32601),
+                ..
+            }
+        ) || self.reason() == "unknown_method"
     }
 }
 
 pub fn rpc_error(error: &Value) -> Failure {
     fn scalar(v: &Value) -> bool {
-        v.is_null() || v.is_boolean() || v.is_i64() || v.is_u64()
-            || v.as_str().is_some_and(|s| s.chars().count() <= 200 && !s.contains(char::is_control))
+        v.is_null()
+            || v.is_boolean()
+            || v.is_i64()
+            || v.is_u64()
+            || v.as_str()
+                .is_some_and(|s| s.chars().count() <= 200 && !s.contains(char::is_control))
     }
     let mut data = json!({});
     if let Some(fields) = error["data"].as_object() {
         for (k, v) in fields {
-            if data.as_object().unwrap().len() == 16 { break; }
-            if k.chars().count() <= 64 && !k.contains(char::is_control)
-                && (scalar(v) || v.as_array().is_some_and(|a| a.len() <= 16 && a.iter().all(scalar))) {
+            if data.as_object().unwrap().len() == 16 {
+                break;
+            }
+            if k.chars().count() <= 64
+                && !k.contains(char::is_control)
+                && (scalar(v)
+                    || v.as_array()
+                        .is_some_and(|a| a.len() <= 16 && a.iter().all(scalar)))
+            {
                 data[k] = v.clone();
             }
         }
     }
-    let reason = [error["message"].as_str(), data["reason"].as_str()].into_iter().flatten()
-        .find(|s| s.chars().count() <= 80 && s.chars().any(char::is_alphanumeric)
-            && s.chars().all(|c| c == '_' || c.is_alphanumeric()))
-        .unwrap_or("request_failed").to_owned();
-    Failure::Refusal { reason, code: error["code"].as_i64(), data }
+    let reason = [error["message"].as_str(), data["reason"].as_str()]
+        .into_iter()
+        .flatten()
+        .find(|s| {
+            s.chars().count() <= 80
+                && s.chars().any(char::is_alphanumeric)
+                && s.chars().all(|c| c == '_' || c.is_alphanumeric())
+        })
+        .unwrap_or("request_failed")
+        .to_owned();
+    Failure::Refusal {
+        reason,
+        code: error["code"].as_i64(),
+        data,
+    }
 }
 
 /// Host enforces a single deadline across all frames, pins the owner and session,
@@ -59,8 +89,12 @@ pub fn rpc_error(error: &Value) -> Failure {
 pub trait Transport {
     fn authorize(&self, method: &str, params: &Value) -> bool;
     fn request_id(&mut self) -> String;
-    fn exchange(&mut self, request: &Value, timeout: u64,
-        receive: &mut dyn FnMut(&[u8]) -> Result<bool, Failure>) -> Result<(), Failure>;
+    fn exchange(
+        &mut self,
+        request: &Value,
+        timeout: u64,
+        receive: &mut dyn FnMut(&[u8]) -> Result<bool, Failure>,
+    ) -> Result<(), Failure>;
 }
 
 /// Implementations pin a validated owner and advance the epoch on every replacement.
@@ -70,9 +104,13 @@ pub trait BoundTransport: Transport {
 
 impl<T: BoundTransport> super::gateway_agent::Authorized for GatewayClient<T> {
     fn permits(&self, method: &str, args: &Value) -> bool {
-        self.transport.owner_epoch() != 0 && !sensitive(args) && self.transport.authorize(method,args)
+        self.transport.owner_epoch() != 0
+            && !sensitive(args)
+            && self.transport.authorize(method, args)
     }
-    fn epoch(&self) -> u64 { self.transport.owner_epoch() }
+    fn epoch(&self) -> u64 {
+        self.transport.owner_epoch()
+    }
 }
 
 pub struct GatewayClient<T> {
@@ -87,11 +125,25 @@ pub struct GatewayClient<T> {
 fn sensitive(v: &Value) -> bool {
     match v {
         Value::Array(a) => a.iter().any(sensitive),
-        Value::Object(m) => m.iter().any(|(k,v)| {
+        Value::Object(m) => m.iter().any(|(k, v)| {
             let key = k.to_ascii_lowercase().replace(['-', '_'], "");
-            matches!(key.as_str(), "apikey" | "clientenv" | "env" | "headers" | "authorization"
-                | "cookie" | "password" | "credentials" | "token" | "accesstoken" | "secret"
-                | "refreshtoken" | "ticket" | "baseurl") || sensitive(v)
+            matches!(
+                key.as_str(),
+                "apikey"
+                    | "clientenv"
+                    | "env"
+                    | "headers"
+                    | "authorization"
+                    | "cookie"
+                    | "password"
+                    | "credentials"
+                    | "token"
+                    | "accesstoken"
+                    | "secret"
+                    | "refreshtoken"
+                    | "ticket"
+                    | "baseurl"
+            ) || sensitive(v)
         }),
         _ => false,
     }
@@ -99,8 +151,14 @@ fn sensitive(v: &Value) -> bool {
 
 impl<T: Transport> GatewayClient<T> {
     pub fn new(transport: T) -> Self {
-        Self { transport, sequence: 0, events: VecDeque::new(), bytes: 0,
-            reply_surface_supported: false, observe_computer_supported: false }
+        Self {
+            transport,
+            sequence: 0,
+            events: VecDeque::new(),
+            bytes: 0,
+            reply_surface_supported: false,
+            observe_computer_supported: false,
+        }
     }
 
     pub fn pop_event(&mut self) -> Option<Value> {
@@ -111,8 +169,10 @@ impl<T: Transport> GatewayClient<T> {
 
     pub fn receive_event(&mut self, frame: Value) -> Result<(), Failure> {
         let size = frame.to_string().len();
-        if size > DEFAULT_MAX_FRAME_BYTES || self.bytes + size > EVENT_OVERFLOW_BYTES
-            || self.events.len() >= EVENT_OVERFLOW_FRAMES {
+        if size > DEFAULT_MAX_FRAME_BYTES
+            || self.bytes + size > EVENT_OVERFLOW_BYTES
+            || self.events.len() >= EVENT_OVERFLOW_FRAMES
+        {
             return Err(Failure::Disconnected);
         }
         if frame["method"] == "event" && frame["params"]["type"] == "gateway.ready" {
@@ -125,36 +185,52 @@ impl<T: Transport> GatewayClient<T> {
         Ok(())
     }
 
-    pub fn call(&mut self, method: &str, params: Value, timeout: Option<u64>) -> Result<Value, Failure> {
+    pub fn call(
+        &mut self,
+        method: &str,
+        params: Value,
+        timeout: Option<u64>,
+    ) -> Result<Value, Failure> {
         if !params.is_object() || sensitive(&params) || !self.transport.authorize(method, &params) {
             return Err(Failure::NotSent);
         }
         self.sequence = self.sequence.checked_add(1).ok_or(Failure::NotSent)?;
         let id = self.sequence;
         let req = json!({"jsonrpc":"2.0","method":method,"params":params,"id":id});
-        if req.to_string().len() > DEFAULT_MAX_FRAME_BYTES { return Err(Failure::NotSent); }
+        if req.to_string().len() > DEFAULT_MAX_FRAME_BYTES {
+            return Err(Failure::NotSent);
+        }
         let mut answer = None;
         let mut held = Vec::new();
         let mut bytes = self.bytes;
         let available = EVENT_OVERFLOW_FRAMES - self.events.len();
-        let result = self.transport.exchange(&req, timeout.unwrap_or(DEFAULT_RPC_TIMEOUT), &mut |raw| {
-            if raw.len() > DEFAULT_MAX_FRAME_BYTES { return Err(Failure::Disconnected); }
-            let frame: Value = serde_json::from_slice(raw).map_err(|_| Failure::Disconnected)?;
-            if frame["id"] == id {
-                answer = Some(match frame.get("error") {
-                    Some(e) => Err(rpc_error(e)),
-                    None => Ok(frame.get("result").cloned().unwrap_or_else(|| json!({}))),
+        let result =
+            self.transport
+                .exchange(&req, timeout.unwrap_or(DEFAULT_RPC_TIMEOUT), &mut |raw| {
+                    if raw.len() > DEFAULT_MAX_FRAME_BYTES {
+                        return Err(Failure::Disconnected);
+                    }
+                    let frame: Value =
+                        serde_json::from_slice(raw).map_err(|_| Failure::Disconnected)?;
+                    if frame["id"] == id {
+                        answer = Some(match frame.get("error") {
+                            Some(e) => Err(rpc_error(e)),
+                            None => Ok(frame.get("result").cloned().unwrap_or_else(|| json!({}))),
+                        });
+                        return Ok(true);
+                    }
+                    if frame["method"].is_string() {
+                        bytes += raw.len();
+                        if bytes > EVENT_OVERFLOW_BYTES || held.len() >= available {
+                            return Err(Failure::Disconnected);
+                        }
+                        held.push(frame);
+                    }
+                    Ok(false)
                 });
-                return Ok(true);
-            }
-            if frame["method"].is_string() {
-                bytes += raw.len();
-                if bytes > EVENT_OVERFLOW_BYTES || held.len() >= available { return Err(Failure::Disconnected); }
-                held.push(frame);
-            }
-            Ok(false)
-        });
-        for event in held { self.receive_event(event)?; }
+        for event in held {
+            self.receive_event(event)?;
+        }
         result?;
         answer.unwrap_or(Err(Failure::Disconnected))
     }
@@ -162,19 +238,31 @@ impl<T: Transport> GatewayClient<T> {
 
 impl<T: Transport> gateway_mutations::Client for GatewayClient<T> {
     fn authorize(&self, session: &str, operation: &str) -> bool {
-        self.transport.authorize("session.mutate", &json!({"session_id":session,"operation":operation}))
+        self.transport.authorize(
+            "session.mutate",
+            &json!({"session_id":session,"operation":operation}),
+        )
     }
-    fn request_id(&mut self) -> String { self.transport.request_id() }
+    fn request_id(&mut self) -> String {
+        self.transport.request_id()
+    }
     fn rpc(&mut self, method: &str, params: &Value, timeout: Option<u64>) -> Result<Value, String> {
-        self.call(method, params.clone(), timeout).map_err(|e| e.reason().into())
+        self.call(method, params.clone(), timeout)
+            .map_err(|e| e.reason().into())
     }
 }
 
 impl<T: Transport> gateway_cli_commands::Connection for GatewayClient<T> {
-    fn call(&mut self, method: &str, args: Value) -> Result<Value, gateway_cli_commands::GatewayClientError> {
-        self.call(method, args, None).map_err(|e| gateway_cli_commands::GatewayClientError {
-            message: e.reason().into(), detail: None,
-        })
+    fn call(
+        &mut self,
+        method: &str,
+        args: Value,
+    ) -> Result<Value, gateway_cli_commands::GatewayClientError> {
+        self.call(method, args, None)
+            .map_err(|e| gateway_cli_commands::GatewayClientError {
+                message: e.reason().into(),
+                detail: None,
+            })
     }
 }
 

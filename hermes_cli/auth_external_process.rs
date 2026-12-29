@@ -1,21 +1,32 @@
 //! Resolve local launch metadata only. No process creation or inherited credentials.
 use crate::{
-    amateras_platform::resolver::{core::{locate_command, LookupContext}, known_dirs::user_local_bin},
+    amateras_platform::resolver::{
+        core::{locate_command, LookupContext},
+        known_dirs::user_local_bin,
+    },
     providers::{ExternalProcess, Registry},
 };
-use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+};
 
 pub fn external_process_command<'a>(
-    spec: &'a ExternalProcess, overrides: &'a BTreeMap<String, String>,
+    spec: &'a ExternalProcess,
+    overrides: &'a BTreeMap<String, String>,
 ) -> &'a str {
-    spec.command_env_vars.iter()
+    spec.command_env_vars
+        .iter()
         .filter_map(|name| overrides.get(name))
-        .map(|s| s.trim()).find(|s| !s.is_empty())
+        .map(|s| s.trim())
+        .find(|s| !s.is_empty())
         .unwrap_or(&spec.command)
 }
 
 pub fn resolve_external_process_command(
-    command: &str, ctx: &LookupContext, trusted: &impl Fn(&Path) -> bool,
+    command: &str,
+    ctx: &LookupContext,
+    trusted: &impl Fn(&Path) -> bool,
 ) -> Option<PathBuf> {
     if command.trim().is_empty() || command.chars().any(char::is_control) {
         return None;
@@ -32,11 +43,16 @@ pub fn resolve_external_process_command(
 /// Return the chosen path and whether a stale local override fell back to the
 /// same provider's verified default. The result never authorizes execution.
 pub fn external_process_command_and_path(
-    provider: &str, spec: &ExternalProcess, overrides: &BTreeMap<String, String>,
-    ctx: &LookupContext, trusted: impl Fn(&Path) -> bool,
+    provider: &str,
+    spec: &ExternalProcess,
+    overrides: &BTreeMap<String, String>,
+    ctx: &LookupContext,
+    trusted: impl Fn(&Path) -> bool,
 ) -> Option<(PathBuf, bool)> {
-    if !matches!(provider, "anthropic" | "openai-codex" | crate::directsdk::ID)
-        || spec.validate().is_err()
+    if !matches!(
+        provider,
+        "anthropic" | "openai-codex" | crate::directsdk::ID
+    ) || spec.validate().is_err()
     {
         return None;
     }
@@ -51,9 +67,13 @@ pub fn external_process_command_and_path(
 }
 
 pub fn missing_command_message(spec: &ExternalProcess, stale: bool) -> String {
-    let mut msg = String::from("Amateras could not find a verified provider command. Install the CLI");
-    if let Some(name) = spec.command_env_vars.first().filter(|n| !n.is_empty()
-        && n.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')) {
+    let mut msg =
+        String::from("Amateras could not find a verified provider command. Install the CLI");
+    if let Some(name) = spec
+        .command_env_vars
+        .first()
+        .filter(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'))
+    {
         if stale {
             msg.push_str(&format!(" or correct {name} in the active profile's .env"));
         } else {
@@ -71,7 +91,10 @@ pub fn external_process_launch_env_names(registry: &Registry) -> BTreeSet<String
         if row["auth_type"] != "external_process" {
             continue;
         }
-        for name in p.strings("process_command_env_vars").chain(row["process_args_env_var"].as_str()) {
+        for name in p
+            .strings("process_command_env_vars")
+            .chain(row["process_args_env_var"].as_str())
+        {
             if !name.is_empty() {
                 result.insert(name.to_ascii_uppercase());
             }
@@ -82,7 +105,12 @@ pub fn external_process_launch_env_names(registry: &Registry) -> BTreeSet<String
 
 pub fn env_writer_launch_denylist(registry: &Registry, legacy: &[String]) -> BTreeSet<String> {
     let mut names = external_process_launch_env_names(registry);
-    names.extend(legacy.iter().filter(|s| !s.is_empty()).map(|s| s.to_ascii_uppercase()));
+    names.extend(
+        legacy
+            .iter()
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_ascii_uppercase()),
+    );
     names
 }
 
@@ -97,9 +125,15 @@ mod tests {
             command_env_vars: vec!["COMMAND_A".into(), "COMMAND_B".into()],
             ..Default::default()
         };
-        let vars = BTreeMap::from([("COMMAND_A".into(), " ".into()), ("COMMAND_B".into(), " private/path ".into())]);
+        let vars = BTreeMap::from([
+            ("COMMAND_A".into(), " ".into()),
+            ("COMMAND_B".into(), " private/path ".into()),
+        ]);
         assert_eq!(external_process_command(&spec, &vars), "private/path");
         assert!(!missing_command_message(&spec, true).contains("private/path"));
-        assert!(env_writer_launch_denylist(&Registry::new(), &["legacy_cmd".into()]).contains("LEGACY_CMD"));
+        assert!(
+            env_writer_launch_denylist(&Registry::new(), &["legacy_cmd".into()])
+                .contains("LEGACY_CMD")
+        );
     }
 }

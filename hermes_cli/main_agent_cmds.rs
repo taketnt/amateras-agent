@@ -46,7 +46,8 @@ pub fn memory_reset(home: &Path, target: &str, confirmed: bool) -> Result<String
     for (name, _, sig) in plan {
         let path = dir.join(name);
         let meta = path.symlink_metadata().map_err(|e| e.to_string())?;
-        if !local_dir(home)? || !local_dir(&dir)? || !meta.is_file() || file_signature(&meta) != sig {
+        if !local_dir(home)? || !local_dir(&dir)? || !meta.is_file() || file_signature(&meta) != sig
+        {
             return Err(format!("memory target changed: {name}"));
         }
         fs::remove_file(path).map_err(|e| e.to_string())?;
@@ -60,9 +61,11 @@ pub fn run(words: &[&str]) -> Result<String, (i32, String)> {
     match memory::parse(words).map_err(|e| (2, e))? {
         Parsed::Help(text) => Ok(text),
         Parsed::Args(args) if args["memory_command"] == "reset" => {
-            let home = get_amateras_home().map_err(|e| (1,e))?;
-            let target = args["target"].as_str().ok_or((2,"missing target".into()))?;
-            memory_reset(&home, target, args["yes"] == true).map_err(|e| (1,e))
+            let home = get_amateras_home().map_err(|e| (1, e))?;
+            let target = args["target"]
+                .as_str()
+                .ok_or((2, "missing target".into()))?;
+            memory_reset(&home, target, args["yes"] == true).map_err(|e| (1, e))
         }
         _ => Err((2, "requires a configured memory host".into())),
     }
@@ -81,9 +84,15 @@ pub fn memory_off(config: &mut Value) -> Result<(), &'static str> {
 
 pub fn acp_flags(args: &Value) -> Vec<&'static str> {
     [
-        ("acp_version","--version"), ("check","--check"), ("setup","--setup"),
-        ("setup_browser","--setup-browser"), ("assume_yes","--yes"),
-    ].into_iter().filter_map(|(k,v)| (args[k] == true).then_some(v)).collect()
+        ("acp_version", "--version"),
+        ("check", "--check"),
+        ("setup", "--setup"),
+        ("setup_browser", "--setup-browser"),
+        ("assume_yes", "--yes"),
+    ]
+    .into_iter()
+    .filter_map(|(k, v)| (args[k] == true).then_some(v))
+    .collect()
 }
 
 pub fn monitoring_status(config: &Value, sdk_installed: bool) -> String {
@@ -94,21 +103,41 @@ pub fn monitoring_status(config: &Value, sdk_installed: bool) -> String {
     if health["enabled"] == true {
         out.push_str("Health export: enabled\n");
         for (label, flag, interval, default) in [
-            ("Metrics","metrics_enabled","export_interval_seconds",60),
-            ("Warning/error logs","warning_error_events_enabled","logs_export_interval_seconds",5),
+            ("Metrics", "metrics_enabled", "export_interval_seconds", 60),
+            (
+                "Warning/error logs",
+                "warning_error_events_enabled",
+                "logs_export_interval_seconds",
+                5,
+            ),
         ] {
             let state = if health[flag] == false { "off" } else { "on" };
             let secs = health[interval].as_u64().unwrap_or(default);
             out.push_str(&format!("{label}: {state} (interval {secs}s)\n"));
         }
-        let diagnostic = if health["diagnostic_events_enabled"] == false { "off" } else { "on" };
-        out.push_str(&format!("Diagnostic events: {diagnostic}\nContent safety: always on\n"));
+        let diagnostic = if health["diagnostic_events_enabled"] == false {
+            "off"
+        } else {
+            "on"
+        };
+        out.push_str(&format!(
+            "Diagnostic events: {diagnostic}\nContent safety: always on\n"
+        ));
     } else {
         out.push_str("Health export: disabled\n");
     }
-    let configured = otlp["enabled"] == true && otlp["endpoint"].as_str().is_some_and(|s| !s.is_empty());
-    out.push_str(if configured { "OTLP endpoint: configured\n" } else { "OTLP endpoint: not configured\n" });
-    out.push_str(if sdk_installed { "OTel SDK: installed\n" } else { "OTel SDK: not installed\n" });
+    let configured =
+        otlp["enabled"] == true && otlp["endpoint"].as_str().is_some_and(|s| !s.is_empty());
+    out.push_str(if configured {
+        "OTLP endpoint: configured\n"
+    } else {
+        "OTLP endpoint: not configured\n"
+    });
+    out.push_str(if sdk_installed {
+        "OTel SDK: installed\n"
+    } else {
+        "OTel SDK: not installed\n"
+    });
     out.push_str("Scope: gateway service health and redacted diagnostics only.");
     out
 }
@@ -155,16 +184,20 @@ mod tests {
 
     #[test]
     fn preview_and_selective_reset() {
-        let root = std::env::temp_dir().join(format!("amateras-mem-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let root = std::env::temp_dir().join(format!(
+            "amateras-mem-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
         fs::create_dir(&root).unwrap();
         let dir = root.join("memories");
         fs::create_dir(&dir).unwrap();
-        for name in ["MEMORY.md","USER.md"] {
+        for name in ["MEMORY.md", "USER.md"] {
             fs::write(dir.join(name), "data").unwrap();
         }
-        assert!(memory_reset(&root,"all",false).unwrap().contains("--yes"));
-        assert!(memory_reset(&root,"../data",true).is_err());
-        memory_reset(&root,"user",true).unwrap();
+        assert!(memory_reset(&root, "all", false).unwrap().contains("--yes"));
+        assert!(memory_reset(&root, "../data", true).is_err());
+        memory_reset(&root, "user", true).unwrap();
         assert!(dir.join("MEMORY.md").exists());
         assert!(!dir.join("USER.md").exists());
         fs::remove_file(dir.join("MEMORY.md")).unwrap();
@@ -177,9 +210,12 @@ mod tests {
         let mut cfg = json!({"memory":{"provider":"old","capacity":100},
             "monitoring":{"export":{"otlp":{"enabled":true,"endpoint":"hidden"}}}});
         memory_off(&mut cfg).unwrap();
-        assert_eq!(cfg["memory"]["capacity"],100);
-        assert_eq!(cfg["memory"]["provider"],"");
-        assert!(!monitoring_status(&cfg,false).contains("hidden"));
-        assert_eq!(acp_flags(&json!({"check":true,"assume_yes":true})),["--check","--yes"]);
+        assert_eq!(cfg["memory"]["capacity"], 100);
+        assert_eq!(cfg["memory"]["provider"], "");
+        assert!(!monitoring_status(&cfg, false).contains("hidden"));
+        assert_eq!(
+            acp_flags(&json!({"check":true,"assume_yes":true})),
+            ["--check", "--yes"]
+        );
     }
 }

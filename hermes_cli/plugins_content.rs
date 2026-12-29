@@ -28,11 +28,23 @@ pub struct Registration {
 }
 
 fn slug(name: &str) -> String {
-    let value: String = name.to_lowercase().chars().map(|c| {
-        if c.is_ascii_alphanumeric() || c == '_' { c } else { '-' }
-    }).collect();
+    let value: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
     let id = value.trim_matches(['-', '_']);
-    if id.is_empty() { "plugin".into() } else { id.into() }
+    if id.is_empty() {
+        "plugin".into()
+    } else {
+        id.into()
+    }
 }
 
 impl Content {
@@ -61,8 +73,14 @@ impl Content {
 
     fn record(&mut self, kind: &'static str, key: String, plugin: &str) -> Registration {
         self.sequence += 1;
-        self.registrations.insert((kind, key.clone()), self.sequence);
-        Registration { kind, key, plugin: plugin.into(), generation: self.sequence }
+        self.registrations
+            .insert((kind, key.clone()), self.sequence);
+        Registration {
+            kind,
+            key,
+            plugin: plugin.into(),
+            generation: self.sequence,
+        }
     }
 
     pub fn unregister(&mut self, registration: Registration) -> bool {
@@ -81,13 +99,22 @@ impl Content {
 
     /// The caller supplies the approved manifest and parser for this local file.
     pub fn register_skill(
-        &mut self, plugin: &Plugin<'_>, name: &str, path: &Path, description: &str,
-        frontmatter: Option<Value>, parse: impl FnOnce(&str) -> Result<Value, String>,
+        &mut self,
+        plugin: &Plugin<'_>,
+        name: &str,
+        path: &Path,
+        description: &str,
+        frontmatter: Option<Value>,
+        parse: impl FnOnce(&str) -> Result<Value, String>,
     ) -> Result<Registration, String> {
         if plugin.guard.abandoned() || plugin.name.is_empty() || plugin.id.is_empty() {
             return Err("inactive plugin".into());
         }
-        if name.is_empty() || !name.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_')) {
+        if name.is_empty()
+            || !name
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+        {
             return Err("invalid skill name".into());
         }
         if !path.is_file() {
@@ -104,11 +131,21 @@ impl Content {
             return Err("invalid skill frontmatter".into());
         }
         let description = if description.trim().is_empty() {
-            frontmatter["description"].as_str().unwrap_or_default().trim().chars().take(1024).collect::<String>()
+            frontmatter["description"]
+                .as_str()
+                .unwrap_or_default()
+                .trim()
+                .chars()
+                .take(1024)
+                .collect::<String>()
         } else {
             description.to_owned()
         };
-        let namespace = if plugin.portable { slug(plugin.name) } else { plugin.name.to_owned() };
+        let namespace = if plugin.portable {
+            slug(plugin.name)
+        } else {
+            plugin.name.to_owned()
+        };
         let qualified = format!("{namespace}:{name}");
         let path = path.to_str().ok_or("non-UTF-8 skill path")?;
         plugin.guard.register("register_skill", || {
@@ -125,7 +162,10 @@ impl Content {
     }
 
     pub fn register_automation_blueprint(
-        &mut self, plugin: &Plugin<'_>, key: &str, raw: &Value,
+        &mut self,
+        plugin: &Plugin<'_>,
+        key: &str,
+        raw: &Value,
         validate_schedule: impl FnOnce(&str) -> Result<(), String>,
     ) -> Option<Registration> {
         if plugin.guard.abandoned() || plugin.id.is_empty() {
@@ -159,9 +199,16 @@ mod tests {
     fn replaced_entry_survives_old_handle() {
         let mut registry = Content::default();
         let guard = LoadGuard::default();
-        let mut plugin = Plugin { id: "n", name: "example", portable: false, guard: &guard };
+        let mut plugin = Plugin {
+            id: "n",
+            name: "example",
+            portable: false,
+            guard: &guard,
+        };
         let path = Path::new(file!());
-        let mut add = |p: &Plugin<'_>| registry.register_skill(p, "doc", path, "", Some(json!({})), |_| unreachable!());
+        let mut add = |p: &Plugin<'_>| {
+            registry.register_skill(p, "doc", path, "", Some(json!({})), |_| unreachable!())
+        };
         let old = add(&plugin).unwrap();
         let latest = add(&plugin).unwrap();
         plugin.portable = true;

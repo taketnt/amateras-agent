@@ -20,35 +20,60 @@ struct Slot {
 
 #[derive(Default)]
 pub struct Monitor {
-    slots: BTreeMap<(PathBuf,String),Slot>,
-    notifications: VecDeque<(PathBuf,ProviderAuthHealth)>,
+    slots: BTreeMap<(PathBuf, String), Slot>,
+    notifications: VecDeque<(PathBuf, ProviderAuthHealth)>,
 }
 
 impl Monitor {
     pub fn revision(&self, home: &Path, provider: &str) -> u64 {
-        self.slots.get(&(home.into(),provider.trim().to_ascii_lowercase())).map_or(0,|s|s.rev)
+        self.slots
+            .get(&(home.into(), provider.trim().to_ascii_lowercase()))
+            .map_or(0, |s| s.rev)
     }
 
     pub fn snapshot_provider_auth_health(&self, home: &Path) -> Vec<ProviderAuthHealth> {
-        WATCHED_OAUTH_PROVIDERS.iter().filter_map(|&p| {
-            self.slots.get(&(home.into(),p.into()))?.health.as_ref()
-                .filter(|h| h.status != AuthHealthStatus::Absent).cloned()
-        }).collect()
+        WATCHED_OAUTH_PROVIDERS
+            .iter()
+            .filter_map(|&p| {
+                self.slots
+                    .get(&(home.into(), p.into()))?
+                    .health
+                    .as_ref()
+                    .filter(|h| h.status != AuthHealthStatus::Absent)
+                    .cloned()
+            })
+            .collect()
     }
 
     /// Input generation is the local store's opaque change counter, never token material.
-    pub fn publish(&mut self, home: &Path, health: ProviderAuthHealth, generation: u64,
-        expected_rev: Option<u64>, verified: bool) -> bool {
-        if !WATCHED_OAUTH_PROVIDERS.contains(&health.provider.as_str()) { return false; }
-        let slot = self.slots.entry((home.into(),health.provider.clone())).or_default();
+    pub fn publish(
+        &mut self,
+        home: &Path,
+        health: ProviderAuthHealth,
+        generation: u64,
+        expected_rev: Option<u64>,
+        verified: bool,
+    ) -> bool {
+        if !WATCHED_OAUTH_PROVIDERS.contains(&health.provider.as_str()) {
+            return false;
+        }
+        let slot = self
+            .slots
+            .entry((home.into(), health.provider.clone()))
+            .or_default();
         let rejected = health.reason == Some(StaleReason::ApiRejected401);
         let previous = slot.health.as_ref();
         let force = verified && health.status == AuthHealthStatus::Healthy;
-        if expected_rev.is_some_and(|rev| rev < slot.verified_rev ||
-            (rev != slot.rev && !rejected && slot.rejected_generation.is_some())) {
+        if expected_rev.is_some_and(|rev| {
+            rev < slot.verified_rev
+                || (rev != slot.rev && !rejected && slot.rejected_generation.is_some())
+        }) {
             return false;
         }
-        if !force && slot.rejected_generation == Some(generation) && health.status != AuthHealthStatus::Stale {
+        if !force
+            && slot.rejected_generation == Some(generation)
+            && health.status != AuthHealthStatus::Stale
+        {
             return false;
         }
         let same = previous.is_some_and(|h| h.status == health.status && h.reason == health.reason);
@@ -56,34 +81,58 @@ impl Monitor {
             slot.rev += 1;
             slot.rejected_generation = Some(generation);
         }
-        if same && !force { return false; }
-        if !rejected { slot.rev += 1; }
+        if same && !force {
+            return false;
+        }
+        if !rejected {
+            slot.rev += 1;
+        }
         if health.status == AuthHealthStatus::Healthy {
             slot.rejected_generation = None;
-            if force { slot.verified_rev = slot.rev; }
+            if force {
+                slot.verified_rev = slot.rev;
+            }
         }
         slot.health = Some(health.clone());
-        self.notifications.push_back((home.into(),health));
+        self.notifications.push_back((home.into(), health));
         true
     }
 
-    pub fn notify_failed_turn_result(&mut self, home: &Path, profile: &str, result: &Value,
-        generation: u64, now: f64) -> bool {
+    pub fn notify_failed_turn_result(
+        &mut self,
+        home: &Path,
+        profile: &str,
+        result: &Value,
+        generation: u64,
+        now: f64,
+    ) -> bool {
         let e = &result["error_surface"];
         if (result["failed"] != true && result["completed"] != false)
-            || e["layer"] != "auth" || e["auth_kind"] != "oauth" { return false; }
-        let Some(name) = e["provider"].as_str() else { return false };
-        let health = evaluate_provider_auth_health(name,profile,Grant::Healthy,Some(Verification::Rejected),now);
-        self.publish(home,health,generation,None,false)
+            || e["layer"] != "auth"
+            || e["auth_kind"] != "oauth"
+        {
+            return false;
+        }
+        let Some(name) = e["provider"].as_str() else {
+            return false;
+        };
+        let health = evaluate_provider_auth_health(
+            name,
+            profile,
+            Grant::Healthy,
+            Some(Verification::Rejected),
+            now,
+        );
+        self.publish(home, health, generation, None, false)
     }
 
-    pub fn next_notification(&mut self) -> Option<(PathBuf,ProviderAuthHealth)> {
+    pub fn next_notification(&mut self) -> Option<(PathBuf, ProviderAuthHealth)> {
         self.notifications.pop_front()
     }
 
     pub fn retire(&mut self, home: &Path) {
-        self.slots.retain(|(p,_),_|p.as_path()!=home);
-        self.notifications.retain(|(p,_)|p.as_path()!=home);
+        self.slots.retain(|(p, _), _| p.as_path() != home);
+        self.notifications.retain(|(p, _)| p.as_path() != home);
     }
 }
 
@@ -97,12 +146,21 @@ mod tests {
         let h = Path::new("one");
         let mut m = Monitor::default();
         let result = json!({"failed":true,"error_surface":{"layer":"auth","auth_kind":"oauth","provider":"anthropic"}});
-        assert!(m.notify_failed_turn_result(h,"one",&result,4,1.0));
-        let ok = evaluate_provider_auth_health("anthropic","one",Grant::Healthy,Some(Verification::Accepted),2.0);
-        assert!(!m.publish(h,ok.clone(),4,Some(0),true));
-        assert!(!m.publish(h,ok.clone(),4,Some(1),false));
-        assert!(m.publish(h,ok,4,Some(1),true));
+        assert!(m.notify_failed_turn_result(h, "one", &result, 4, 1.0));
+        let ok = evaluate_provider_auth_health(
+            "anthropic",
+            "one",
+            Grant::Healthy,
+            Some(Verification::Accepted),
+            2.0,
+        );
+        assert!(!m.publish(h, ok.clone(), 4, Some(0), true));
+        assert!(!m.publish(h, ok.clone(), 4, Some(1), false));
+        assert!(m.publish(h, ok, 4, Some(1), true));
         assert!(m.snapshot_provider_auth_health(Path::new("two")).is_empty());
-        assert_eq!(m.snapshot_provider_auth_health(h)[0].status,AuthHealthStatus::Healthy);
+        assert_eq!(
+            m.snapshot_provider_auth_health(h)[0].status,
+            AuthHealthStatus::Healthy
+        );
     }
 }

@@ -2,13 +2,19 @@
 use super::plugins_cmd_install::{plugin_name, publish, stage_proposal, PluginHost};
 use serde_json::{json, Value};
 
-pub(crate) fn update_one(host: &mut dyn PluginHost, args: &Value, checked: Option<&Value>) -> Result<Value, &'static str> {
+pub(crate) fn update_one(
+    host: &mut dyn PluginHost,
+    args: &Value,
+    checked: Option<&Value>,
+) -> Result<Value, &'static str> {
     let name = plugin_name(args)?;
     let snapshot = host.snapshot()?;
     let proposal = stage_proposal(&snapshot, args, true)?;
     if let Some(row) = checked {
-        if row["name"] != name || proposal["expected_revision"] != row["current"]
-            || proposal["revision"] != row["latest"] {
+        if row["name"] != name
+            || proposal["expected_revision"] != row["current"]
+            || proposal["revision"] != row["latest"]
+        {
             return Err("checked plugin revision changed");
         }
     }

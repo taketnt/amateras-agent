@@ -25,7 +25,11 @@ pub trait FinishHost {
 }
 
 pub fn finish_update(
-    run: &mut UpdateReceipt, plan: &UpdatePlan, gateway: bool, at: &str, host: &mut impl FinishHost,
+    run: &mut UpdateReceipt,
+    plan: &UpdatePlan,
+    gateway: bool,
+    at: &str,
+    host: &mut impl FinishHost,
 ) {
     let safe = match host.maintenance(run) {
         Ok(safe) => safe,
@@ -34,7 +38,11 @@ pub fn finish_update(
             false
         }
     };
-    let build = if run.owes(BUILD_FOLLOWUPS) { "failed" } else { "success" };
+    let build = if run.owes(BUILD_FOLLOWUPS) {
+        "failed"
+    } else {
+        "success"
+    };
     run.stage("build", build, at);
     if !run.owes(TAIL_FOLLOWUPS) {
         if let Err(reason) = host.write_source_stamp() {
@@ -54,7 +62,8 @@ pub fn finish_update(
     }
     match host.observe_fleet(plan, safe && !run.owes(TAIL_FOLLOWUPS)) {
         Ok(mut obs) => {
-            let result = verify_fleet_after_update(&mut obs.restart, plan, &obs.rows, &obs.main_pids);
+            let result =
+                verify_fleet_after_update(&mut obs.restart, plan, &obs.rows, &obs.main_pids);
             if let Some(reason) = result["follow_up"]["reason"].as_str() {
                 run.followup("gateway_restart", reason, at);
             }
@@ -72,12 +81,29 @@ mod tests {
     #[derive(Default)]
     struct Host(Vec<&'static str>);
     impl FinishHost for Host {
-        fn maintenance(&mut self, _: &mut UpdateReceipt) -> Result<bool, String> { Ok(true) }
-        fn write_source_stamp(&mut self) -> Result<(), String> { self.0.push("stamp"); Ok(()) }
-        fn clear_completion(&mut self) -> Result<(), String> { self.0.push("clear"); Ok(()) }
-        fn gateway_committed(&mut self) -> Result<(), String> { self.0.push("gateway"); Ok(()) }
-        fn refresh_launch_files(&mut self) -> Result<(), String> { Ok(()) }
-        fn observe_fleet(&mut self, _: &UpdatePlan, complete: bool) -> Result<Observations, String> {
+        fn maintenance(&mut self, _: &mut UpdateReceipt) -> Result<bool, String> {
+            Ok(true)
+        }
+        fn write_source_stamp(&mut self) -> Result<(), String> {
+            self.0.push("stamp");
+            Ok(())
+        }
+        fn clear_completion(&mut self) -> Result<(), String> {
+            self.0.push("clear");
+            Ok(())
+        }
+        fn gateway_committed(&mut self) -> Result<(), String> {
+            self.0.push("gateway");
+            Ok(())
+        }
+        fn refresh_launch_files(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+        fn observe_fleet(
+            &mut self,
+            _: &UpdatePlan,
+            complete: bool,
+        ) -> Result<Observations, String> {
             self.0.push(if complete { "complete" } else { "pending" });
             Err("unverified".into())
         }
@@ -85,21 +111,24 @@ mod tests {
 
     #[test]
     fn pending_migration_does_not_misreport_a_failed_build() {
-        let mut run = UpdateReceipt::begin("one","now",json!({})).unwrap();
-        run.followup("config_migration","retry","now");
+        let mut run = UpdateReceipt::begin("one", "now", json!({})).unwrap();
+        run.followup("config_migration", "retry", "now");
         let mut host = Host::default();
-        finish_update(&mut run,&UpdatePlan::default(),true,"later",&mut host);
-        assert_eq!(host.0,["gateway","pending"]);
-        assert_eq!(run.data()["stages"][0]["outcome"],"success");
+        finish_update(&mut run, &UpdatePlan::default(), true, "later", &mut host);
+        assert_eq!(host.0, ["gateway", "pending"]);
+        assert_eq!(run.data()["stages"][0]["outcome"], "success");
         assert!(run.owes(&["gateway_restart"]));
     }
 
     #[test]
     fn stamp_precedes_gateway_notification() {
-        let mut run = UpdateReceipt::begin("two","now",json!({})).unwrap();
+        let mut run = UpdateReceipt::begin("two", "now", json!({})).unwrap();
         let mut host = Host::default();
-        finish_update(&mut run,&UpdatePlan::default(),true,"later",&mut host);
-        assert_eq!(host.0,["stamp","clear","gateway","complete"]);
-        assert_eq!(run.finalize("success","end",json!({})).unwrap()["outcome"],"success");
+        finish_update(&mut run, &UpdatePlan::default(), true, "later", &mut host);
+        assert_eq!(host.0, ["stamp", "clear", "gateway", "complete"]);
+        assert_eq!(
+            run.finalize("success", "end", json!({})).unwrap()["outcome"],
+            "success"
+        );
     }
 }

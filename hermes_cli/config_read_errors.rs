@@ -9,7 +9,11 @@ pub enum ReadOrigin {
 }
 
 pub fn section_mapping(config: &Value, key: &str) -> Value {
-    config.get(key).filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({}))
+    config
+        .get(key)
+        .filter(|v| v.is_object())
+        .cloned()
+        .unwrap_or_else(|| json!({}))
 }
 
 pub fn lost_on_disk_paths(existing: &Value, proposed: &Value) -> Vec<String> {
@@ -73,7 +77,9 @@ mod tests {
     #[test]
     fn late_fields_are_protected_without_echoing_values() {
         let old = json!({"model":{"api_key":"sensitive"},"stream":false});
-        let err = ReadOrigin::Empty.check_save(&old, &json!({"model":{},"stream":0})).unwrap_err();
+        let err = ReadOrigin::Empty
+            .check_save(&old, &json!({"model":{},"stream":0}))
+            .unwrap_err();
         assert!(err.contains("model.api_key") && err.contains("stream"));
         assert!(!err.contains("sensitive"));
         assert!(ReadOrigin::Empty.check_save(&old, &old).is_ok());

@@ -1,6 +1,6 @@
 //! Read-only local inventory. A verdict alone never authorizes removal.
 use super::{
-    worktree_ops::{Tree, PROTECTED_BRANCHES, managed_path},
+    worktree_ops::{managed_path, Tree, PROTECTED_BRANCHES},
     worktree_retention::RetentionHost,
 };
 use serde_json::{json, Value};
@@ -22,15 +22,21 @@ pub fn classify_tree<'a>(root: &Path, t: &'a Tree) -> (&'static str, &'a str) {
     }
 }
 
-pub fn audit_worktrees(root: &Path, trees: &[Tree], now: f64, older_than: Option<f64>) -> Vec<Value> {
+pub fn audit_worktrees(
+    root: &Path,
+    trees: &[Tree],
+    now: f64,
+    older_than: Option<f64>,
+) -> Vec<Value> {
     let mut records = Vec::new();
     for t in trees.iter().filter(|t| managed_path(root, &t.path)) {
         let age = (now - t.mtime) / 86400.0;
-        let (verdict, reason) = if !age.is_finite() || older_than.is_some_and(|v| !v.is_finite() || age < v) {
-            ("keep", "younger than threshold")
-        } else {
-            classify_tree(root, t)
-        };
+        let (verdict, reason) =
+            if !age.is_finite() || older_than.is_some_and(|v| !v.is_finite() || age < v) {
+                ("keep", "younger than threshold")
+            } else {
+                classify_tree(root, t)
+            };
         records.push(json!({"name":t.name(),"path":t.path,"branch":t.branch,
             "age_days":age,"size_mb":t.size_mb,"verdict":verdict,"reason":reason,
             "untracked":t.untracked.iter().map(|p| &p.0).collect::<Vec<_>>()}));
@@ -40,12 +46,23 @@ pub fn audit_worktrees(root: &Path, trees: &[Tree], now: f64, older_than: Option
 }
 
 pub fn audit_external_trees(root: &Path, trees: &[Tree]) -> Vec<Value> {
-    trees.iter().filter(|t| t.path != root && !managed_path(root, &t.path))
-        .map(|t| json!({"path":t.path,"branch":t.branch,"locked":t.locked,
-            "prunable":false,"reason":"external worktree"})).collect()
+    trees
+        .iter()
+        .filter(|t| t.path != root && !managed_path(root, &t.path))
+        .map(|t| {
+            json!({"path":t.path,"branch":t.branch,"locked":t.locked,
+            "prunable":false,"reason":"external worktree"})
+        })
+        .collect()
 }
 
-pub fn classify_branch(name: &str, active: bool, merged: bool, ahead: Option<u64>, cherry: Option<&str>) -> (&'static str, &'static str) {
+pub fn classify_branch(
+    name: &str,
+    active: bool,
+    merged: bool,
+    ahead: Option<u64>,
+    cherry: Option<&str>,
+) -> (&'static str, &'static str) {
     if active || PROTECTED_BRANCHES.contains(&name) || name.is_empty() || name.starts_with('-') {
         return ("keep", "protected or checked out");
     }
@@ -61,15 +78,22 @@ pub fn classify_branch(name: &str, active: bool, merged: bool, ahead: Option<u64
     ("keep", "unique commits or unverified history")
 }
 
-pub fn audit_branches(host: &impl RetentionHost, root: &Path, base: &str) -> io::Result<Vec<Value>> {
+pub fn audit_branches(
+    host: &impl RetentionHost,
+    root: &Path,
+    base: &str,
+) -> io::Result<Vec<Value>> {
     if base.is_empty() || base.starts_with('-') || base.contains("..") {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let git = |args: &[&str]| host.git(root, args, &[], Duration::from_secs(30));
-    let names = git(&["branch","--format=%(refname:short)"])?;
-    let wt = git(&["worktree","list","--porcelain"])?;
-    let active: BTreeSet<_> = wt.lines().filter_map(|s| s.strip_prefix("branch refs/heads/")).collect();
-    let merged = git(&["branch","--merged",base,"--format=%(refname:short)"])?;
+    let names = git(&["branch", "--format=%(refname:short)"])?;
+    let wt = git(&["worktree", "list", "--porcelain"])?;
+    let active: BTreeSet<_> = wt
+        .lines()
+        .filter_map(|s| s.strip_prefix("branch refs/heads/"))
+        .collect();
+    let merged = git(&["branch", "--merged", base, "--format=%(refname:short)"])?;
     let integrated: BTreeSet<_> = merged.lines().collect();
     let mut out = Vec::new();
     for name in names.lines().filter(|s| !s.is_empty()) {
@@ -78,23 +102,36 @@ pub fn audit_branches(host: &impl RetentionHost, root: &Path, base: &str) -> io:
         let mut ahead = None;
         let mut cherry = None;
         if !live && !done && !name.starts_with('-') && !PROTECTED_BRANCHES.contains(&name) {
-            ahead = git(&["rev-list","--count",&format!("{base}..refs/heads/{name}"),"--"])
-                .ok().and_then(|s| s.trim().parse().ok());
-            if matches!(ahead,Some(1..=50)) {
-                cherry = git(&["cherry",base,&format!("refs/heads/{name}")]).ok();
+            ahead = git(&[
+                "rev-list",
+                "--count",
+                &format!("{base}..refs/heads/{name}"),
+                "--",
+            ])
+            .ok()
+            .and_then(|s| s.trim().parse().ok());
+            if matches!(ahead, Some(1..=50)) {
+                cherry = git(&["cherry", base, &format!("refs/heads/{name}")]).ok();
             }
         }
-        let (verdict,reason) = classify_branch(name,live,done,ahead,cherry.as_deref());
+        let (verdict, reason) = classify_branch(name, live, done, ahead, cherry.as_deref());
         out.push(json!({"branch":name,"verdict":verdict,"reason":reason}));
     }
     Ok(out)
 }
 
-pub fn worktrees_summary(root: &Path, trees: &[Tree], threshold: Option<usize>) -> (usize, Option<u64>) {
+pub fn worktrees_summary(
+    root: &Path,
+    trees: &[Tree],
+    threshold: Option<usize>,
+) -> (usize, Option<u64>) {
     let mut it = trees.iter().filter(|t| managed_path(root, &t.path));
     let count = it.clone().count();
-    let total = if threshold.is_some_and(|max| count >= max) { None }
-        else { it.try_fold(0u64, |s,t| s.checked_add(t.size_mb?)) };
+    let total = if threshold.is_some_and(|max| count >= max) {
+        None
+    } else {
+        it.try_fold(0u64, |s, t| s.checked_add(t.size_mb?))
+    };
     (count, total)
 }
 
@@ -104,10 +141,19 @@ mod tests {
 
     #[test]
     fn protect_live_and_unverified_branches() {
-        assert_eq!(classify_branch("main",false,true,None,None).0,"keep");
-        assert_eq!(classify_branch("topic",true,true,None,None).0,"keep");
-        assert_eq!(classify_branch("topic",false,false,Some(50),Some("- abc")).0,"delete");
-        assert_eq!(classify_branch("topic",false,false,Some(51),Some("- abc")).0,"keep");
-        assert_eq!(classify_branch("topic",false,false,Some(1),Some("")).0,"keep");
+        assert_eq!(classify_branch("main", false, true, None, None).0, "keep");
+        assert_eq!(classify_branch("topic", true, true, None, None).0, "keep");
+        assert_eq!(
+            classify_branch("topic", false, false, Some(50), Some("- abc")).0,
+            "delete"
+        );
+        assert_eq!(
+            classify_branch("topic", false, false, Some(51), Some("- abc")).0,
+            "keep"
+        );
+        assert_eq!(
+            classify_branch("topic", false, false, Some(1), Some("")).0,
+            "keep"
+        );
     }
 }

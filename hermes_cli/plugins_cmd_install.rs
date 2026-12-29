@@ -13,11 +13,25 @@ pub trait PluginHost: Publisher {
 
 pub fn adopted(name: &str) -> bool {
     crate::providers::ADOPTED_PROVIDERS.contains(&name)
-        || matches!(name, "slack" | "line" | "teams" | "a2a" | "google_chat" | "exa" | "disk-cleanup" | "kanban" | "security-guidance")
+        || matches!(
+            name,
+            "slack"
+                | "line"
+                | "teams"
+                | "a2a"
+                | "google_chat"
+                | "exa"
+                | "disk-cleanup"
+                | "kanban"
+                | "security-guidance"
+        )
 }
 
 pub fn plugin_name(args: &Value) -> Result<&str, &'static str> {
-    let id = args["name"].as_str().or_else(|| args["identifier"].as_str()).ok_or("plugin name required")?;
+    let id = args["name"]
+        .as_str()
+        .or_else(|| args["identifier"].as_str())
+        .ok_or("plugin name required")?;
     if !adopted(id) || args["identifier"].as_str().is_some_and(|s| s != id) {
         return Err("unsupported or ambiguous plugin");
     }
@@ -28,46 +42,78 @@ pub(crate) fn snapshot_generation(snapshot: &Value) -> Result<u64, &'static str>
     if !snapshot["installed"].is_object() {
         return Err("local inventory unavailable");
     }
-    snapshot["generation"].as_u64().ok_or("missing inventory generation")
+    snapshot["generation"]
+        .as_u64()
+        .ok_or("missing inventory generation")
 }
 
-pub(crate) fn publish(host: &mut dyn PluginHost, args: &Value, proposal: &Value) -> Result<Value, &'static str> {
+pub(crate) fn publish(
+    host: &mut dyn PluginHost,
+    args: &Value,
+    proposal: &Value,
+) -> Result<Value, &'static str> {
     if (proposal["action"] != "update" && args["yes"] != true) || !host.authorize(proposal) {
         return Err("explicit local approval required");
     }
-    host.publish_explicit(proposal).map_err(|_| "publication not confirmed; inspect local state before retrying")?;
-    Ok(json!({"ok":true,"name":proposal["name"],"action":proposal["action"],"revision":proposal["revision"]}))
+    host.publish_explicit(proposal)
+        .map_err(|_| "publication not confirmed; inspect local state before retrying")?;
+    Ok(
+        json!({"ok":true,"name":proposal["name"],"action":proposal["action"],"revision":proposal["revision"]}),
+    )
 }
 
 fn surface(manifest: &Value) -> Value {
     let mut output = json!({});
-    for key in ["capabilities","provides_tools","provides_hooks","requires_auth",
-        "requires_env","provides_middleware","provides_model_providers"] {
-        let labels: Vec<_> = manifest[key].as_array().into_iter().flatten()
-            .filter_map(|v| v.as_str().or_else(|| v["name"].as_str())).collect();
+    for key in [
+        "capabilities",
+        "provides_tools",
+        "provides_hooks",
+        "requires_auth",
+        "requires_env",
+        "provides_middleware",
+        "provides_model_providers",
+    ] {
+        let labels: Vec<_> = manifest[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str().or_else(|| v["name"].as_str()))
+            .collect();
         output[key] = json!(labels);
     }
     output
 }
 
-pub(crate) fn stage_proposal(snapshot: &Value, args: &Value, update: bool) -> Result<Value, &'static str> {
+pub(crate) fn stage_proposal(
+    snapshot: &Value,
+    args: &Value,
+    update: bool,
+) -> Result<Value, &'static str> {
     let generation = snapshot_generation(snapshot)?;
     let name = plugin_name(args)?;
     let old = &snapshot["installed"][name];
     let staged = &snapshot["staged"][name];
-    if !staged.is_object() || staged["manifest"]["name"] != name
-        || staged["verified"] != true || staged["compatible"] != true
-        || staged["revoked"] != false || staged["local"] != true {
+    if !staged.is_object()
+        || staged["manifest"]["name"] != name
+        || staged["verified"] != true
+        || staged["compatible"] != true
+        || staged["revoked"] != false
+        || staged["local"] != true
+    {
         return Err("no compatible verified local artifact");
     }
-    let digest = staged["digest"].as_str().filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+    let digest = staged["digest"]
+        .as_str()
+        .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
         .ok_or("missing verified artifact digest")?;
     let scan = staged["scan"].as_str().unwrap_or("");
     if !(scan == "clean" || (scan == "caution" && args["force"] == true)) {
         return Err("plugin scan blocked publication");
     }
     let repo = staged["repo"].as_str().ok_or("missing repository")?;
-    if repo.contains(['@', '?', '#']) { return Err("private repository data forbidden"); }
+    if repo.contains(['@', '?', '#']) {
+        return Err("private repository data forbidden");
+    }
     let source = canonical_source(repo, staged["subdir"].as_str())?;
     let revision = normalize_exact_revision(staged["revision"].as_str().unwrap_or(""))?;
     let pin = args.get("ref").filter(|v| !v.is_null());
@@ -80,10 +126,16 @@ pub(crate) fn stage_proposal(snapshot: &Value, args: &Value, update: bool) -> Re
         return Err("missing or pinned plugin");
     }
     if !old.is_null() {
-        if !update && args["force"] != true { return Err("plugin already installed"); }
+        if !update && args["force"] != true {
+            return Err("plugin already installed");
+        }
         if !matches!(old["class"].as_str(), Some("catalog" | "git"))
-            || old["source"] != source.as_str() || old["running"] != false || old["dirty"] != false
-            || old["revoked"] != false || old["manifest"]["update_url"] != old["update_url"] {
+            || old["source"] != source.as_str()
+            || old["running"] != false
+            || old["dirty"] != false
+            || old["revoked"] != false
+            || old["manifest"]["update_url"] != old["update_url"]
+        {
             return Err("unsafe replacement or provenance drift");
         }
         normalize_exact_revision(old["revision"].as_str().unwrap_or(""))?;
@@ -91,7 +143,8 @@ pub(crate) fn stage_proposal(snapshot: &Value, args: &Value, update: bool) -> Re
     let catalog = staged["class"] == "catalog";
     if !(catalog || staged["class"] == "git")
         || (catalog && staged["catalog_pin"] != revision.as_str())
-        || (update && old["class"] != staged["class"]) {
+        || (update && old["class"] != staged["class"])
+    {
         return Err("unverified catalog pin or source class change");
     }
     Ok(json!({
@@ -122,7 +175,10 @@ mod tests {
         let args = json!({"identifier":"exa","force":true});
         assert!(stage_proposal(&snapshot, &args, false).is_err());
         snapshot["staged"]["exa"]["scan"] = json!("clean");
-        assert_eq!(stage_proposal(&snapshot, &args, false).unwrap()["enable"], false);
+        assert_eq!(
+            stage_proposal(&snapshot, &args, false).unwrap()["enable"],
+            false
+        );
     }
 
     #[test]

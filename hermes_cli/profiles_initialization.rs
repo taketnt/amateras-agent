@@ -7,7 +7,10 @@ pub fn is_profile_staging(parts: &[&str]) -> bool {
 
 fn copy_path(dst: &mut Value, src: &Value, path: &[&str]) {
     let (key, parents) = path.split_last().unwrap();
-    let value = parents.iter().try_fold(src, |v, &k| v.get(k)).and_then(|v| v.get(*key));
+    let value = parents
+        .iter()
+        .try_fold(src, |v, &k| v.get(k))
+        .and_then(|v| v.get(*key));
     let mut cursor = dst;
     for &k in parents {
         if !cursor[k].is_object() {
@@ -20,7 +23,9 @@ fn copy_path(dst: &mut Value, src: &Value, path: &[&str]) {
     }
     match value {
         Some(v) => cursor[*key] = v.clone(),
-        None => { cursor.as_object_mut().unwrap().remove(*key); }
+        None => {
+            cursor.as_object_mut().unwrap().remove(*key);
+        }
     }
 }
 
@@ -39,15 +44,29 @@ pub fn reset_shared_consent(cfg: &mut Value, recipient: Option<&Value>) -> Resul
             ids.extend(entries.keys().cloned());
         }
     }
-    for key in ["hooks_auto_accept", "AMATERAS_ACCEPT_HOOKS", "command_allowlist"] {
+    for key in [
+        "hooks_auto_accept",
+        "AMATERAS_ACCEPT_HOOKS",
+        "command_allowlist",
+    ] {
         copy_path(cfg, local, &[key]);
     }
     for id in ids {
-        for key in ["granted_capabilities", "capabilities_consent", "allow_tool_override", "allow_platform_actions"] {
+        for key in [
+            "granted_capabilities",
+            "capabilities_consent",
+            "allow_tool_override",
+            "allow_platform_actions",
+        ] {
             copy_path(cfg, local, &["plugins", "entries", &id, key]);
         }
-        for key in ["allow_provider_override", "allow_model_override", "allow_agent_id_override",
-                    "allow_profile_override", "allow_task_override"] {
+        for key in [
+            "allow_provider_override",
+            "allow_model_override",
+            "allow_agent_id_override",
+            "allow_profile_override",
+            "allow_task_override",
+        ] {
             copy_path(cfg, local, &["plugins", "entries", &id, "llm", key]);
         }
     }
@@ -62,6 +81,12 @@ fn consent_is_bound_to_recipient() {
     let local = json!({"plugins":{"entries":{"b":{"allow_tool_override":true}}}});
     reset_shared_consent(&mut incoming, Some(&local)).unwrap();
     assert!(incoming.get("hooks_auto_accept").is_none());
-    assert_eq!(incoming["plugins"]["entries"]["a"], json!({"llm":{"model":"keep"}}));
-    assert_eq!(incoming["plugins"]["entries"]["b"]["allow_tool_override"], true);
+    assert_eq!(
+        incoming["plugins"]["entries"]["a"],
+        json!({"llm":{"model":"keep"}})
+    );
+    assert_eq!(
+        incoming["plugins"]["entries"]["b"]["allow_tool_override"],
+        true
+    );
 }

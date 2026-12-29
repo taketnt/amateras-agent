@@ -1,6 +1,6 @@
 //! Model identifiers from the pinned static catalog. An entry is a hint, not proof of access.
 use super::codex_models::get_codex_model_ids;
-use crate::providers::{Registry,ADOPTED_PROVIDERS};
+use crate::providers::{Registry, ADOPTED_PROVIDERS};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
@@ -130,7 +130,7 @@ pub fn models_for(provider: &str) -> Vec<String> {
         Some("bedrock") => BEDROCK_MODELS,
         Some("vertex") => VERTEX_MODELS,
         Some("openrouter") => OPENROUTER_MODELS,
-        Some("openai-codex") => return get_codex_model_ids(None,&Value::Null,None),
+        Some("openai-codex") => return get_codex_model_ids(None, &Value::Null, None),
         // Foundry deployment identifiers and custom endpoint models are profile-specific.
         _ => return Vec::new(),
     };
@@ -138,31 +138,61 @@ pub fn models_for(provider: &str) -> Vec<String> {
 }
 
 pub fn models_for_registry(provider: &str, registry: &Registry) -> Vec<String> {
-    let Some(slug) = canonical_provider(provider) else { return Vec::new() };
+    let Some(slug) = canonical_provider(provider) else {
+        return Vec::new();
+    };
     let ids = models_for(slug);
-    if !ids.is_empty() { return ids; }
-    let Some(profile) = registry.get_provider_profile(slug) else { return ids };
+    if !ids.is_empty() {
+        return ids;
+    }
+    let Some(profile) = registry.get_provider_profile(slug) else {
+        return ids;
+    };
     let mut seen = BTreeSet::new();
-    profile.strings("static_models").map(str::trim)
+    profile
+        .strings("static_models")
+        .map(str::trim)
         .filter(|s| !s.is_empty() && !s.chars().any(char::is_control) && seen.insert(*s))
-        .map(str::to_owned).collect()
+        .map(str::to_owned)
+        .collect()
 }
 
-pub fn listed_canonical_providers(registry: &Registry, configured: impl Fn(&str)->bool) -> Vec<&'static str> {
+pub fn listed_canonical_providers(
+    registry: &Registry,
+    configured: impl Fn(&str) -> bool,
+) -> Vec<&'static str> {
     let hidden = registry.unlisted_provider_names(configured);
-    ["openrouter","anthropic","openai-codex","vertex","bedrock","azure-foundry","custom"]
-        .into_iter().filter(|p| ADOPTED_PROVIDERS.contains(p) && !hidden.contains(*p)).collect()
+    [
+        "openrouter",
+        "anthropic",
+        "openai-codex",
+        "vertex",
+        "bedrock",
+        "azure-foundry",
+        "custom",
+    ]
+    .into_iter()
+    .filter(|p| ADOPTED_PROVIDERS.contains(p) && !hidden.contains(*p))
+    .collect()
 }
 
 pub fn provider_group_for_slug(provider: &str) -> &'static str {
-    if canonical_provider(provider)==Some("openai-codex") { "openai" } else { "" }
+    if canonical_provider(provider) == Some("openai-codex") {
+        "openai"
+    } else {
+        ""
+    }
 }
 
 /// No adopted family currently includes two distinct authentication routes.
 pub fn group_providers(slugs: &[&str]) -> Vec<Value> {
     let mut seen = BTreeSet::new();
-    slugs.iter().filter_map(|s| canonical_provider(s)).filter(|s| seen.insert(*s))
-        .map(|slug| json!({"kind":"single","slug":slug})).collect()
+    slugs
+        .iter()
+        .filter_map(|s| canonical_provider(s))
+        .filter(|s| seen.insert(*s))
+        .map(|slug| json!({"kind":"single","slug":slug}))
+        .collect()
 }
 
 #[cfg(test)]
@@ -171,19 +201,19 @@ mod tests {
 
     #[test]
     fn names_and_empty_deployments() {
-        assert_eq!(models_for("claude"),models_for("anthropic"));
-        assert_eq!(models_for("chatgpt").len(),10);
+        assert_eq!(models_for("claude"), models_for("anthropic"));
+        assert_eq!(models_for("chatgpt").len(), 10);
         assert!(models_for("azure-foundry").is_empty());
         assert!(models_for("custom").is_empty());
         assert!(models_for("unconfigured").is_empty());
-        assert_eq!(group_providers(&["claude","anthropic","aws"]).len(),2);
+        assert_eq!(group_providers(&["claude", "anthropic", "aws"]).len(), 2);
     }
 
     #[test]
     fn no_duplicate_or_empty_ids() {
         for provider in ADOPTED_PROVIDERS {
             let ids = models_for(provider);
-            assert_eq!(ids.iter().collect::<BTreeSet<_>>().len(),ids.len());
+            assert_eq!(ids.iter().collect::<BTreeSet<_>>().len(), ids.len());
             assert!(ids.iter().all(|id| !id.is_empty()));
         }
     }

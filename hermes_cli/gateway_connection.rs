@@ -8,13 +8,21 @@ pub const RESUME_GONE: [&str; 3] = ["not_found", "permission_denied", "profile_m
 const REMEMBERED_ROWS: usize = 256;
 
 pub fn lost_before(lost: Option<u64>, epoch: Option<u64>) -> bool {
-    lost.zip(epoch).is_some_and(|(a,b)| a < b)
+    lost.zip(epoch).is_some_and(|(a, b)| a < b)
 }
 
 pub fn usage_warm_until(usage: &Value) -> (bool, Option<f64>) {
-    let speaks = ["api_calls","calls","prompt_cache_warm_until","cache_warm_until"]
-        .iter().any(|k| usage.get(*k).is_some());
-    let until = usage.get("prompt_cache_warm_until").unwrap_or(&usage["cache_warm_until"]);
+    let speaks = [
+        "api_calls",
+        "calls",
+        "prompt_cache_warm_until",
+        "cache_warm_until",
+    ]
+    .iter()
+    .any(|k| usage.get(*k).is_some());
+    let until = usage
+        .get("prompt_cache_warm_until")
+        .unwrap_or(&usage["cache_warm_until"]);
     (speaks, until.as_f64())
 }
 
@@ -40,12 +48,20 @@ pub struct SessionState {
 
 impl SessionState {
     fn remember_pending(&mut self, v: &Value) {
-        let Some(rows) = v["pending"].as_array() else { return };
+        let Some(rows) = v["pending"].as_array() else {
+            return;
+        };
         self.pending.clone_from(rows);
         self.pending_seq += 1;
         for row in rows {
-            let Some(id) = row["admission_id"].as_str() else { continue };
-            if let Some(old) = self.admission_rows.iter_mut().find(|r| r["admission_id"] == id) {
+            let Some(id) = row["admission_id"].as_str() else {
+                continue;
+            };
+            if let Some(old) = self
+                .admission_rows
+                .iter_mut()
+                .find(|r| r["admission_id"] == id)
+            {
                 *old = row.clone();
             } else {
                 self.admission_rows.push_back(row.clone());
@@ -63,7 +79,11 @@ impl SessionState {
     }
 
     pub fn adopt_snapshot(&mut self, snapshot: &Value) {
-        self.info = snapshot.get("info").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({}));
+        self.info = snapshot
+            .get("info")
+            .filter(|v| v.is_object())
+            .cloned()
+            .unwrap_or_else(|| json!({}));
         if let (true, end) = usage_warm_until(&self.info["usage"]) {
             self.cache_warm_until = end;
         }
@@ -72,7 +92,9 @@ impl SessionState {
             ("subscription_id", &mut self.subscription_id),
             ("execution_generation", &mut self.execution_generation),
         ] {
-            if let Some(v) = snapshot.get(field) { *slot = v.clone(); }
+            if let Some(v) = snapshot.get(field) {
+                *slot = v.clone();
+            }
         }
         self.messages = snapshot["messages"].as_array().cloned().unwrap_or_default();
         if let Some(todo) = snapshot.get("todo_state") {
@@ -84,14 +106,19 @@ impl SessionState {
     }
 
     pub fn mark_own(&mut self, id: &str) {
-        if self.own_inputs.iter().any(|s| s == id) { return; }
+        if self.own_inputs.iter().any(|s| s == id) {
+            return;
+        }
         self.own_inputs.push_back(id.to_owned());
-        if self.own_inputs.len() > REMEMBERED_ROWS { self.own_inputs.pop_front(); }
+        if self.own_inputs.len() > REMEMBERED_ROWS {
+            self.own_inputs.pop_front();
+        }
     }
 
     pub fn runs_route(&self, model: &str, provider: &str) -> bool {
         let current = self.info["provider"].as_str().unwrap_or_default();
-        !model.is_empty() && self.info["model"] == model
+        !model.is_empty()
+            && self.info["model"] == model
             && (provider.is_empty() || current.is_empty() || current == provider)
     }
 
@@ -108,7 +135,9 @@ impl SessionState {
         match kind {
             "session.info" | "session.updated" if payload.is_object() => {
                 for (k, v) in payload.as_object().into_iter().flatten() {
-                    if k != "session_id" { self.info[k.as_str()] = v.clone(); }
+                    if k != "session_id" {
+                        self.info[k.as_str()] = v.clone();
+                    }
                 }
                 self.remember_pending(payload);
                 self.update_title();
@@ -144,14 +173,20 @@ pub struct GatewayConnection {
 
 impl GatewayConnection {
     pub fn state(&mut self, session: &str) -> &mut SessionState {
-        self.states.entry(session.to_owned()).or_insert_with(|| SessionState {
-            session_id:session.into(), info:json!({}), ..Default::default()
-        })
+        self.states
+            .entry(session.to_owned())
+            .or_insert_with(|| SessionState {
+                session_id: session.into(),
+                info: json!({}),
+                ..Default::default()
+            })
     }
 
     /// Bind one explicitly opened and authenticated socket generation.
     pub fn attach(&mut self) -> Option<u64> {
-        if self.closed || self.live { return None; }
+        if self.closed || self.live {
+            return None;
+        }
         self.epoch = self.epoch.checked_add(1)?;
         self.live = true;
         Some(self.epoch)
@@ -178,8 +213,12 @@ impl GatewayConnection {
     }
 
     pub fn check_call(&self, epoch: u64, method: &str) -> Result<(), &'static str> {
-        if !self.live || epoch != self.epoch { return Err("not sent"); }
-        if matches!(method,"image.attach_bytes"|"media.attach_bytes") && self.declared != Some(epoch) {
+        if !self.live || epoch != self.epoch {
+            return Err("not sent");
+        }
+        if matches!(method, "image.attach_bytes" | "media.attach_bytes")
+            && self.declared != Some(epoch)
+        {
             return Err("runtime.describe required on this connection");
         }
         Ok(())
@@ -187,7 +226,9 @@ impl GatewayConnection {
 
     /// True means the host should forward the event to the foreground viewer.
     pub fn route_event(&mut self, epoch: u64, frame: &Value) -> bool {
-        if !self.live || epoch != self.epoch { return false; }
+        if !self.live || epoch != self.epoch {
+            return false;
+        }
         let p = &frame["params"];
         if frame.get("method").is_some() && frame.get("id").is_some() {
             if let Some(queue) = p["owner"].as_str().and_then(|o| self.owned.get_mut(o)) {
@@ -199,13 +240,21 @@ impl GatewayConnection {
         let payload = &p["payload"];
         if SIDE_EVENTS.contains(&kind) {
             if let Some(id) = payload["task_id"].as_str().filter(|id| !id.is_empty()) {
-                self.side.entry(id.into()).or_default().push_back(payload.clone());
+                self.side
+                    .entry(id.into())
+                    .or_default()
+                    .push_back(payload.clone());
                 return false;
             }
         }
-        if kind == "skills.changed" { self.skills_rev += 1; }
-        if let Some(state) = p["session_id"].as_str().and_then(|id| self.states.get_mut(id)) {
-            state.apply_event(kind,payload);
+        if kind == "skills.changed" {
+            self.skills_rev += 1;
+        }
+        if let Some(state) = p["session_id"]
+            .as_str()
+            .and_then(|id| self.states.get_mut(id))
+        {
+            state.apply_event(kind, payload);
         }
         true
     }
@@ -218,13 +267,15 @@ mod tests {
     #[test]
     fn explicit_null_clears_plan_and_usage_delta_keeps_cache() {
         let mut state = SessionState::default();
-        state.adopt_snapshot(&json!({"info":{"usage":{"cache_warm_until":25}},"todo_state":{"todos":[]}}));
+        state.adopt_snapshot(
+            &json!({"info":{"usage":{"cache_warm_until":25}},"todo_state":{"todos":[]}}),
+        );
         state.adopt_snapshot(&json!({"info":{}}));
         assert!(state.todo_state.is_some());
         state.apply_usage(&json!({"tokens":1}));
-        assert_eq!(state.cache_warm_until,Some(25.0));
-        state.apply_event("session.usage",&json!({"usage":{"api_calls":1}}));
-        assert_eq!(state.cache_warm_until,None);
+        assert_eq!(state.cache_warm_until, Some(25.0));
+        state.apply_event("session.usage", &json!({"usage":{"api_calls":1}}));
+        assert_eq!(state.cache_warm_until, None);
         state.adopt_snapshot(&json!({"todo_state":null}));
         assert!(state.todo_state.is_none());
     }
@@ -233,12 +284,12 @@ mod tests {
     fn old_epoch_cannot_upload_or_route() {
         let mut conn = GatewayConnection::default();
         let first = conn.attach().unwrap();
-        conn.declare_attachments(first,true);
-        assert!(conn.check_call(first,"image.attach_bytes").is_ok());
+        conn.declare_attachments(first, true);
+        assert!(conn.check_call(first, "image.attach_bytes").is_ok());
         conn.disconnect(first);
         let second = conn.attach().unwrap();
-        assert!(!conn.route_event(first,&json!({})));
-        assert!(conn.check_call(second,"image.attach_bytes").is_err());
+        assert!(!conn.route_event(first, &json!({})));
+        assert!(conn.check_call(second, "image.attach_bytes").is_err());
         conn.close();
         assert!(conn.attach().is_none());
     }

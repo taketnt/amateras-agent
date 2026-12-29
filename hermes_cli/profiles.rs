@@ -1,5 +1,8 @@
 use super::home_layout::{HomeLayout, ProfileState};
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 pub fn normalize_profile_name(name: &str) -> Result<String, String> {
     let name = name.trim().to_lowercase();
@@ -11,8 +14,13 @@ pub fn normalize_profile_name(name: &str) -> Result<String, String> {
 
 pub fn valid_id(name: &str) -> bool {
     name.len() <= 64
-        && name.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
-        && name.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-'))
+        && name
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric)
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-'))
 }
 
 pub fn validate_profile_name(name: &str) -> Result<(), String> {
@@ -32,9 +40,8 @@ pub fn get_profile_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
 }
 
 pub fn profile_exists(root: &Path, name: &str) -> bool {
-    HomeLayout::for_profile(root, name).is_ok_and(|layout| {
-        layout.home() == root || layout.profile_state() == ProfileState::Live
-    })
+    HomeLayout::for_profile(root, name)
+        .is_ok_and(|layout| layout.home() == root || layout.profile_state() == ProfileState::Live)
 }
 
 pub fn list_profile_names(root: &Path) -> io::Result<Vec<String>> {
@@ -60,7 +67,10 @@ pub fn list_profile_names(root: &Path) -> io::Result<Vec<String>> {
 fn resolves_only_single_components() {
     let root = Path::new("root");
     assert_eq!(get_profile_dir(root, " Default ").unwrap(), root);
-    assert_eq!(get_profile_dir(root, " Ex-1 ").unwrap(), root.join("profiles/ex-1"));
+    assert_eq!(
+        get_profile_dir(root, " Ex-1 ").unwrap(),
+        root.join("profiles/ex-1")
+    );
     assert!(get_profile_dir(root, "../escape").is_err());
     assert!(!valid_id(&"x".repeat(65)));
     assert!(validate_profile_name("sudo").is_err());

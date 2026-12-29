@@ -4,7 +4,9 @@ use super::{
     model_data_policy_guard::DataTrainingWarning,
     model_setup::{persist_model_selection, SetupHost},
 };
-use crate::{agent::auxiliary_custom_credentials::valid_endpoint, providers::base::contains_secrets};
+use crate::{
+    agent::auxiliary_custom_credentials::valid_endpoint, providers::base::contains_secrets,
+};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -79,7 +81,15 @@ pub(super) fn finish_model(
         || field(&cfg["model"], "provider") != provider
         || field(&cfg["model"], "base_url") != url.unwrap_or_default();
     let section = cfg["model"].as_object_mut().ok_or("Invalid model")?;
-    for key in ["api_mode", "base_url", "auth_mode", "entra", "extra_headers", "key_cmd", "headers"] {
+    for key in [
+        "api_mode",
+        "base_url",
+        "auth_mode",
+        "entra",
+        "extra_headers",
+        "key_cmd",
+        "headers",
+    ] {
         section.remove(key);
     }
     if changed {
@@ -102,11 +112,20 @@ pub fn models_dev_merged(curated: &[String], catalog: &[String], live_first: boo
     }
     let canonical: BTreeMap<_, _> = catalog.iter().map(|id| (id.to_lowercase(), id)).collect();
     let mut seen = BTreeSet::new();
-    let (first, second) = if live_first { (catalog, curated) } else { (curated, catalog) };
-    first.iter().chain(second).filter_map(|id| {
-        let key = id.to_lowercase();
-        seen.insert(key.clone()).then(|| canonical.get(&key).copied().unwrap_or(id).clone())
-    }).collect()
+    let (first, second) = if live_first {
+        (catalog, curated)
+    } else {
+        (curated, catalog)
+    };
+    first
+        .iter()
+        .chain(second)
+        .filter_map(|id| {
+            let key = id.to_lowercase();
+            seen.insert(key.clone())
+                .then(|| canonical.get(&key).copied().unwrap_or(id).clone())
+        })
+        .collect()
 }
 
 pub fn pick_model_or_prompt(models: &[String], input: &str, default: &str) -> Option<String> {
@@ -116,7 +135,12 @@ pub fn pick_model_or_prompt(models: &[String], input: &str, default: &str) -> Op
         return None;
     }
     if !input.is_empty() {
-        if let Some(item) = input.parse::<usize>().ok().and_then(|n| n.checked_sub(1)).and_then(|n| models.get(n)) {
+        if let Some(item) = input
+            .parse::<usize>()
+            .ok()
+            .and_then(|n| n.checked_sub(1))
+            .and_then(|n| models.get(n))
+        {
             return Some(item.clone());
         }
     }
@@ -153,9 +177,15 @@ pub fn replaced_credential_ids(
         if !key.starts_with(prefix) || active.iter().any(|s| s.trim().eq_ignore_ascii_case(key)) {
             continue;
         }
-        let ids: Vec<_> = rows.as_array().into_iter().flatten()
+        let ids: Vec<_> = rows
+            .as_array()
+            .into_iter()
+            .flatten()
             .filter(|r| field(r, "source") == "model_config")
-            .map(|r| field(r, "id")).filter(|id| !id.is_empty()).map(str::to_owned).collect();
+            .map(|r| field(r, "id"))
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned)
+            .collect();
         if !ids.is_empty() {
             plan.insert(key.clone(), ids);
         }
@@ -170,25 +200,36 @@ pub(super) mod tests {
     pub struct Host(pub Value, pub usize);
 
     impl SetupHost for Host {
-        fn load_config(&self) -> Result<Value, String> { Ok(self.0.clone()) }
+        fn load_config(&self) -> Result<Value, String> {
+            Ok(self.0.clone())
+        }
         fn save_config(&mut self, cfg: &Value) -> Result<(), String> {
             self.0 = cfg.clone();
             self.1 += 1;
             Ok(())
         }
-        fn deactivate_provider(&mut self) -> Result<(), String> { Ok(()) }
+        fn deactivate_provider(&mut self) -> Result<(), String> {
+            Ok(())
+        }
     }
 
     #[test]
     fn merge_preserves_curated_order_and_canonical_spelling() {
-        assert_eq!(models_dev_merged(&["b".into(),"a".into()], &["A".into(),"c".into()], false),
-            vec!["b","A","c"]);
+        assert_eq!(
+            models_dev_merged(&["b".into(), "a".into()], &["A".into(), "c".into()], false),
+            vec!["b", "A", "c"]
+        );
     }
 
     #[test]
     fn failed_finish_never_commits_partial_config() {
         let mut host = Host(json!({"model":"old"}), 0);
-        assert!(finish_model(&mut host, "new", "custom", None, None, |_| Err("cancel".into())).is_err());
+        assert!(
+            finish_model(&mut host, "new", "custom", None, None, |_| Err(
+                "cancel".into()
+            ))
+            .is_err()
+        );
         assert_eq!(host.1, 0);
         assert_eq!(host.0["model"], "old");
     }

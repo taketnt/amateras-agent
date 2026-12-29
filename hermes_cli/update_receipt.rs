@@ -2,22 +2,36 @@
 use super::update_cmd_common::Receipt;
 use crate::utils::files::{atomic_json_write_with, WriteOptions};
 use serde_json::{json, Value};
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 pub const TAIL_FOLLOWUPS: &[&str] = &[
-    "dependencies", "launchers", "build", "maintenance", "profile_sync", "config_migration", "completion",
+    "dependencies",
+    "launchers",
+    "build",
+    "maintenance",
+    "profile_sync",
+    "config_migration",
+    "completion",
 ];
 pub const BUILD_FOLLOWUPS: &[&str] = &["launchers", "build", "completion"];
 
 pub fn is_update_receipt(row: &Value) -> bool {
-    row.is_object() && (row["kind"].is_null() || row["kind"] == "update")
+    row.is_object()
+        && (row["kind"].is_null() || row["kind"] == "update")
         && !["venv_rebuild", "feature_list", "refusal", "plugin_checks"]
-            .iter().any(|k| row.get(*k).is_some())
+            .iter()
+            .any(|k| row.get(*k).is_some())
 }
 
 fn valid_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 128
-        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 #[derive(Clone, Debug)]
@@ -27,22 +41,28 @@ pub struct UpdateReceipt {
 
 impl UpdateReceipt {
     pub fn begin(id: &str, at: &str, previous: Value) -> io::Result<Self> {
-        Self::resume(id, json!({
-            "schema":1,"kind":"update","update_id":id,"started_at":at,
-            "finished_at":null,"pid":std::process::id(),"outcome":"running",
-            "pre_update":previous,"post_update":{},"steps":[],"skips":[],
-            "gateway_restart":{},"fleet":[]
-        }))
+        Self::resume(
+            id,
+            json!({
+                "schema":1,"kind":"update","update_id":id,"started_at":at,
+                "finished_at":null,"pid":std::process::id(),"outcome":"running",
+                "pre_update":previous,"post_update":{},"steps":[],"skips":[],
+                "gateway_restart":{},"fleet":[]
+            }),
+        )
     }
 
     pub fn resume(id: &str, mut data: Value) -> io::Result<Self> {
-        if !valid_id(id) || !is_update_receipt(&data) || data["update_id"] != id
-            || data["outcome"] != "running" || !data["finished_at"].is_null()
+        if !valid_id(id)
+            || !is_update_receipt(&data)
+            || data["update_id"] != id
+            || data["outcome"] != "running"
+            || !data["finished_at"].is_null()
             || !data["started_at"].as_str().is_some_and(|s| !s.is_empty())
         {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        for key in ["steps","skips","followups","stages"] {
+        for key in ["steps", "skips", "followups", "stages"] {
             if data.get(key).is_some_and(|v| !v.is_array()) {
                 return Err(io::ErrorKind::InvalidData.into());
             }
@@ -55,7 +75,9 @@ impl UpdateReceipt {
         Ok(Self { data })
     }
 
-    pub fn data(&self) -> &Value { &self.data }
+    pub fn data(&self) -> &Value {
+        &self.data
+    }
 
     fn append(&mut self, key: &str, item: Value) {
         if self.data.get(key).is_none() {
@@ -67,7 +89,10 @@ impl UpdateReceipt {
     }
 
     pub fn step(&mut self, name: &str, ok: bool, detail: &str, at: &str) {
-        self.append("steps", json!({"name":name,"ok":ok,"detail":detail,"at":at}));
+        self.append(
+            "steps",
+            json!({"name":name,"ok":ok,"detail":detail,"at":at}),
+        );
     }
 
     pub fn skip(&mut self, name: &str, reason: &str, at: &str) {
@@ -83,9 +108,10 @@ impl UpdateReceipt {
     }
 
     pub fn owes(&self, names: &[&str]) -> bool {
-        self.data["followups"].as_array().is_some_and(|rows| rows.iter().any(|r|
-            r["step"].as_str().is_some_and(|step| names.contains(&step))
-        ))
+        self.data["followups"].as_array().is_some_and(|rows| {
+            rows.iter()
+                .any(|r| r["step"].as_str().is_some_and(|step| names.contains(&step)))
+        })
     }
 
     pub fn user_action(&mut self, step: &str, reason: &str) {
@@ -100,12 +126,19 @@ impl UpdateReceipt {
     }
 
     pub fn finalize(mut self, outcome: &str, at: &str, post: Value) -> io::Result<Value> {
-        if at.trim().is_empty() || !matches!(outcome,"success"|"failed"|"partial"|"interrupted"|"refused") {
+        if at.trim().is_empty()
+            || !matches!(
+                outcome,
+                "success" | "failed" | "partial" | "interrupted" | "refused"
+            )
+        {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         let status = if outcome == "success" && !self.data["user_action"].is_null() {
             "partial"
-        } else { outcome };
+        } else {
+            outcome
+        };
         self.data["outcome"] = json!(status);
         self.data["finished_at"] = json!(at);
         self.data["post_update"] = post;
@@ -123,15 +156,28 @@ impl Receipt for UpdateReceipt {
 }
 
 pub fn run_file(root: &Path, data: &Value) -> io::Result<PathBuf> {
-    let id = data["update_id"].as_str().filter(|s| valid_id(s)).ok_or(io::ErrorKind::InvalidData)?;
-    let pid = data["pid"].as_u64().filter(|p| *p != 0).ok_or(io::ErrorKind::InvalidData)?;
-    let stamp: String = data["started_at"].as_str().unwrap_or_default().chars()
-        .filter(char::is_ascii_digit).take(14).collect();
+    let id = data["update_id"]
+        .as_str()
+        .filter(|s| valid_id(s))
+        .ok_or(io::ErrorKind::InvalidData)?;
+    let pid = data["pid"]
+        .as_u64()
+        .filter(|p| *p != 0)
+        .ok_or(io::ErrorKind::InvalidData)?;
+    let stamp: String = data["started_at"]
+        .as_str()
+        .unwrap_or_default()
+        .chars()
+        .filter(char::is_ascii_digit)
+        .take(14)
+        .collect();
     if !is_update_receipt(data) || stamp.len() != 14 {
         return Err(io::ErrorKind::InvalidData.into());
     }
     let (day, time) = stamp.split_at(8);
-    Ok(root.join("logs/update_receipts").join(format!("update_{day}_{time}_{pid}_{id}.json")))
+    Ok(root
+        .join("logs/update_receipts")
+        .join(format!("update_{day}_{time}_{pid}_{id}.json")))
 }
 
 /// The root is the authorized installation home, independent of the active profile.
@@ -143,40 +189,67 @@ pub fn persist(root: &Path, data: &Value) -> io::Result<PathBuf> {
         Some("success" | "partial" | "interrupted" | "failed" | "refused") if finished => {}
         _ => return Err(io::ErrorKind::InvalidData.into()),
     }
-    if path.is_symlink() || root.join("logs").is_symlink() || root.join("logs/update_receipts").is_symlink() {
+    if path.is_symlink()
+        || root.join("logs").is_symlink()
+        || root.join("logs/update_receipts").is_symlink()
+    {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
     match fs::read(&path) {
         Ok(bytes) => {
             let old: Value = serde_json::from_slice(&bytes)?;
-            if old == *data { return Ok(path); }
-            if !is_update_receipt(&old) || old["update_id"] != data["update_id"]
-                || old["outcome"] != "running" || !old["finished_at"].is_null() {
+            if old == *data {
+                return Ok(path);
+            }
+            if !is_update_receipt(&old)
+                || old["update_id"] != data["update_id"]
+                || old["outcome"] != "running"
+                || !old["finished_at"].is_null()
+            {
                 return Err(io::ErrorKind::AlreadyExists.into());
             }
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
-    atomic_json_write_with(&path, data, &WriteOptions {
-        mode: Some(0o600), create_mode: Some(0o600), fsync_dir: true, ..Default::default()
-    }, false, true)?;
+    atomic_json_write_with(
+        &path,
+        data,
+        &WriteOptions {
+            mode: Some(0o600),
+            create_mode: Some(0o600),
+            fsync_dir: true,
+            ..Default::default()
+        },
+        false,
+        true,
+    )?;
     Ok(path)
 }
 
 /// Resolve a single run, never a shared latest pointer.
 pub fn read_run_record(root: &Path, id: &str) -> Option<(PathBuf, Value)> {
     let dir = root.join("logs/update_receipts");
-    if !valid_id(id) || root.join("logs").is_symlink() || dir.is_symlink() { return None; }
+    if !valid_id(id) || root.join("logs").is_symlink() || dir.is_symlink() {
+        return None;
+    }
     let suffix = format!("_{id}.json");
     for entry in fs::read_dir(dir).ok()?.flatten() {
         let path = entry.path();
         if !entry.file_type().is_ok_and(|kind| kind.is_file())
-            || !entry.file_name().to_str().is_some_and(|n| n.starts_with("update_") && n.ends_with(&suffix)) {
+            || !entry
+                .file_name()
+                .to_str()
+                .is_some_and(|n| n.starts_with("update_") && n.ends_with(&suffix))
+        {
             continue;
         }
-        let Ok(raw) = fs::read_to_string(&path) else { continue };
-        let Ok(row) = serde_json::from_str::<Value>(raw.trim_start_matches('\u{feff}')) else { continue };
+        let Ok(raw) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(row) = serde_json::from_str::<Value>(raw.trim_start_matches('\u{feff}')) else {
+            continue;
+        };
         if is_update_receipt(&row) && row["update_id"] == id {
             return Some((path, row));
         }
@@ -190,18 +263,19 @@ mod tests {
 
     #[test]
     fn terminal_archive_cannot_be_reopened() -> io::Result<()> {
-        let root = std::env::temp_dir().join(format!("amateras-update-receipt-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("amateras-update-receipt-{}", std::process::id()));
         fs::create_dir(&root)?;
-        let mut run = UpdateReceipt::begin("r1","2026-01-01T12:00:00Z",json!({}))?;
+        let mut run = UpdateReceipt::begin("r1", "2026-01-01T12:00:00Z", json!({}))?;
         super::super::update_cmd_common::record_stop(Some(&mut run), "paused", None);
         assert_eq!(run.data()["stop_class"], "paused");
-        let path = persist(&root,run.data())?;
+        let path = persist(&root, run.data())?;
         let stale = run.data().clone();
-        run.user_action("stash","apply   changes");
-        let done = run.finalize("success","later",json!({}))?;
-        assert_eq!(done["outcome"],"partial");
-        assert_eq!(persist(&root,&done)?,path);
-        assert!(persist(&root,&stale).is_err());
+        run.user_action("stash", "apply   changes");
+        let done = run.finalize("success", "later", json!({}))?;
+        assert_eq!(done["outcome"], "partial");
+        assert_eq!(persist(&root, &done)?, path);
+        assert!(persist(&root, &stale).is_err());
         assert_eq!(read_run_record(&root, "r1").unwrap().1, done);
         fs::remove_dir_all(root)
     }
@@ -209,8 +283,8 @@ mod tests {
     #[test]
     fn other_run_or_package_receipt_is_rejected() {
         assert!(!is_update_receipt(&json!({"plugin_checks":[]})));
-        assert!(UpdateReceipt::begin("../x","start",json!({})).is_err());
-        let run = UpdateReceipt::begin("safe","start",json!({})).unwrap();
-        assert!(UpdateReceipt::resume("other",run.data().clone()).is_err());
+        assert!(UpdateReceipt::begin("../x", "start", json!({})).is_err());
+        let run = UpdateReceipt::begin("safe", "start", json!({})).unwrap();
+        assert!(UpdateReceipt::resume("other", run.data().clone()).is_err());
     }
 }

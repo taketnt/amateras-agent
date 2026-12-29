@@ -33,12 +33,16 @@ pub fn update_identity(
 ) -> Result<(), Vec<String>> {
     let old = named(old).map_err(|e| vec![e])?;
     let new = new.map(named).transpose().map_err(|e| vec![e])?;
-    let layout = HomeLayout::for_profile(root, new.as_deref().unwrap_or(&old)).map_err(|e| vec![e])?;
+    let layout =
+        HomeLayout::for_profile(root, new.as_deref().unwrap_or(&old)).map_err(|e| vec![e])?;
     if new.is_some() {
         if !layout.home().is_dir() || new.as_ref() == Some(&old) {
             return Err(vec!["missing or unchanged destination profile".into()]);
         }
-    } else if !matches!(layout.profile_state(), ProfileState::Absent | ProfileState::Retired | ProfileState::RetiredShell) {
+    } else if !matches!(
+        layout.profile_state(),
+        ProfileState::Absent | ProfileState::Retired | ProfileState::RetiredShell
+    ) {
         return Err(vec!["profile deletion has not completed".into()]);
     }
     let mut errors = Vec::new();
@@ -57,14 +61,21 @@ pub fn update_identity(
         run(Target::ExistingStore(root));
         run(Target::ExistingStore(layout.home()));
     }
-    if errors.is_empty() { Ok(()) } else { Err(errors) }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
 }
 
 pub fn record_profile_rename(meta: &mut Value, old: &str) -> Result<(), String> {
     let old = named(old)?;
     let map = meta.as_object_mut().ok_or("invalid profile metadata")?;
-    let history = map.entry("previous_names").or_insert_with(|| json!([]))
-        .as_array_mut().ok_or("invalid previous names")?;
+    let history = map
+        .entry("previous_names")
+        .or_insert_with(|| json!([]))
+        .as_array_mut()
+        .ok_or("invalid previous names")?;
     if !history.iter().any(|v| v.as_str() == Some(old.as_str())) {
         history.push(Value::String(old));
     }

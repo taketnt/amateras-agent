@@ -4,13 +4,37 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub type Env = BTreeMap<String, String>;
 pub const KEYS: &[&str] = &[
-    "backend", "modal_mode", "degraded_mode", "cwd", "temp_dir", "timeout",
-    "lifetime_seconds", "docker_image", "modal_image", "daytona_image", "vercel_runtime",
-    "vercel_image", "ssh_host", "ssh_user", "ssh_port", "ssh_sync_files", "container_cpu",
-    "container_memory", "container_disk", "container_persistent", "docker_volumes",
-    "docker_mount_cwd_to_workspace", "docker_network", "docker_shm_size",
-    "docker_run_as_host_user", "docker_snap_compat", "docker_persist_across_processes",
-    "docker_shared_container_key", "docker_orphan_reaper", "sandbox_dir", "persistent_shell",
+    "backend",
+    "modal_mode",
+    "degraded_mode",
+    "cwd",
+    "temp_dir",
+    "timeout",
+    "lifetime_seconds",
+    "docker_image",
+    "modal_image",
+    "daytona_image",
+    "vercel_runtime",
+    "vercel_image",
+    "ssh_host",
+    "ssh_user",
+    "ssh_port",
+    "ssh_sync_files",
+    "container_cpu",
+    "container_memory",
+    "container_disk",
+    "container_persistent",
+    "docker_volumes",
+    "docker_mount_cwd_to_workspace",
+    "docker_network",
+    "docker_shm_size",
+    "docker_run_as_host_user",
+    "docker_snap_compat",
+    "docker_persist_across_processes",
+    "docker_shared_container_key",
+    "docker_orphan_reaper",
+    "sandbox_dir",
+    "persistent_shell",
     "home_mode",
 ];
 
@@ -46,7 +70,8 @@ pub fn terminal_env_value(v: &Value) -> String {
 }
 
 pub fn terminal_config_value_is_bridgeable(k: &str, v: &Value) -> bool {
-    !(v.is_null() || (k == "cwd" && matches!(v.as_str().map(str::trim), Some("." | "auto" | "cwd"))))
+    !(v.is_null()
+        || (k == "cwd" && matches!(v.as_str().map(str::trim), Some("." | "auto" | "cwd"))))
 }
 
 pub fn normalize_terminal_mapping(input: &Value) -> Value {
@@ -75,7 +100,12 @@ pub fn is_ssh_remote_tilde_cwd(backend: &str, cwd: &str) -> bool {
     backend.trim().eq_ignore_ascii_case("ssh") && (cwd == "~" || cwd.starts_with("~/"))
 }
 
-pub fn resolve_terminal_env(raw: &Value, defaults: &Value, env: &Env, override_env: bool) -> ResolvedTerminalEnv {
+pub fn resolve_terminal_env(
+    raw: &Value,
+    defaults: &Value,
+    env: &Env,
+    override_env: bool,
+) -> ResolvedTerminalEnv {
     let raw = normalize_terminal_mapping(raw);
     let defaults = normalize_terminal_mapping(defaults);
     let mut out = ResolvedTerminalEnv::default();
@@ -107,14 +137,23 @@ pub fn resolve_terminal_env(raw: &Value, defaults: &Value, env: &Env, override_e
         out.sources.insert(var, source);
     }
     out.docker_image_pinned = out.sources.get("TERMINAL_DOCKER_IMAGE") == Some(&"config")
-        || env.get("TERMINAL_DOCKER_IMAGE_PINNED")
+        || env
+            .get("TERMINAL_DOCKER_IMAGE_PINNED")
             .map_or_else(|| env.contains_key("TERMINAL_DOCKER_IMAGE"), |s| s == "1");
     out
 }
 
-pub fn apply_terminal_env(target: &mut Env, raw: &Value, defaults: &Value, override_env: bool) -> ResolvedTerminalEnv {
+pub fn apply_terminal_env(
+    target: &mut Env,
+    raw: &Value,
+    defaults: &Value,
+    override_env: bool,
+) -> ResolvedTerminalEnv {
     let out = resolve_terminal_env(raw, defaults, target, override_env);
-    target.insert("TERMINAL_DOCKER_IMAGE_PINNED".into(), u8::from(out.docker_image_pinned).to_string());
+    target.insert(
+        "TERMINAL_DOCKER_IMAGE_PINNED".into(),
+        u8::from(out.docker_image_pinned).to_string(),
+    );
     target.extend(out.values.clone());
     out
 }
@@ -126,7 +165,10 @@ mod tests {
 
     #[test]
     fn explicit_false_remote_home_and_fallbacks() {
-        let mut env = Env::from([("HOME".into(), "/local".into()), ("TERMINAL_ENV".into(), "".into())]);
+        let mut env = Env::from([
+            ("HOME".into(), "/local".into()),
+            ("TERMINAL_ENV".into(), "".into()),
+        ]);
         let cfg = json!({"env_type":"ssh","cwd":"~/p","container_persistent":false,"docker_image":"","docker_env":{"X":"secret"}});
         let r = resolve_terminal_env(&cfg, &Value::Null, &env, false);
         assert_eq!(r.values["TERMINAL_CWD"], "/local/p");

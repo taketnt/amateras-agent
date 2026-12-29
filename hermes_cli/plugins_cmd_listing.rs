@@ -22,7 +22,11 @@ pub fn entry_status(entry: &Value, selection: &Selection) -> &'static str {
     if !adopted(id) || selected(&selection.disabled) || entry["removed"] == true {
         "disabled"
     } else if selected(&selection.enabled) || selected(&selection.active) {
-        if entry["source"] != "entrypoint" && entry["manifest_error"].as_str().is_some_and(|s| !s.is_empty()) {
+        if entry["source"] != "entrypoint"
+            && entry["manifest_error"]
+                .as_str()
+                .is_some_and(|s| !s.is_empty())
+        {
             "invalid manifest"
         } else {
             "enabled"
@@ -40,24 +44,42 @@ fn render(entry: &Value, selection: &Selection, records: &[Provenance]) -> Optio
     };
     let status = entry_status(entry, selection);
     if ((selection.user || selection.no_bundled) && source == "bundled")
-        || (selection.enabled_only && status == "disabled") {
+        || (selection.enabled_only && status == "disabled")
+    {
         return None;
     }
-    let label = records.iter().find(|p| p.name == name && matches!(source, "git" | "user"))
-        .and_then(|p| p.row.as_ref()).and_then(|row| catalog_annotation(&row["catalog"]));
-    Some(json!({"name":name,"status":status,"version":entry["version"].as_str().unwrap_or(""),
+    let label = records
+        .iter()
+        .find(|p| p.name == name && matches!(source, "git" | "user"))
+        .and_then(|p| p.row.as_ref())
+        .and_then(|row| catalog_annotation(&row["catalog"]));
+    Some(
+        json!({"name":name,"status":status,"version":entry["version"].as_str().unwrap_or(""),
         "description":entry["description"].as_str().unwrap_or(""),"source":label.as_deref().unwrap_or(source),
-        "removed":entry["removed"] == true}))
+        "removed":entry["removed"] == true}),
+    )
 }
 
 pub fn cmd_list(entries: &[Value], selection: &Selection, records: &[Provenance]) -> Vec<Value> {
-    entries.iter().filter_map(|e| render(e, selection, records)).collect()
+    entries
+        .iter()
+        .filter_map(|e| render(e, selection, records))
+        .collect()
 }
 
-pub fn cmd_show(name: &str, entries: &[Value], selection: &Selection, records: &[Provenance]) -> Option<Value> {
-    let mut found = entries.iter().filter(|e| e["name"] == name || e["key"] == name);
+pub fn cmd_show(
+    name: &str,
+    entries: &[Value],
+    selection: &Selection,
+    records: &[Provenance],
+) -> Option<Value> {
+    let mut found = entries
+        .iter()
+        .filter(|e| e["name"] == name || e["key"] == name);
     let entry = found.next()?;
-    if found.next().is_some() { return None; }
+    if found.next().is_some() {
+        return None;
+    }
     let mut row = render(entry, selection, records)?;
     let manifest = &entry["manifest"];
     row["surface"] = json!(plugin_surface(manifest));
@@ -83,7 +105,10 @@ mod tests {
 
     #[test]
     fn excludes_unselected_and_private_fields() {
-        let entries = [json!({"name":"exa","source":"git","private":"never"}),json!({"name":"unknown","source":"user"})];
+        let entries = [
+            json!({"name":"exa","source":"git","private":"never"}),
+            json!({"name":"unknown","source":"user"}),
+        ];
         let list = cmd_list(&entries, &Selection::default(), &[]);
         assert_eq!(list.len(), 1);
         assert!(!list[0].to_string().contains("never"));

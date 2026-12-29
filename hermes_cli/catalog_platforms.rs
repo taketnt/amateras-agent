@@ -5,21 +5,35 @@ use super::{
 };
 use crate::gateway::run_catalog_recovery::{CatalogStart, RecoveryAction};
 use serde_json::Value;
-use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+};
 
 fn env_names(rows: &Value) -> BTreeSet<String> {
-    rows.as_array().into_iter().flatten().filter_map(|v| {
-        let name = v.as_str().unwrap_or_else(|| field(v,"name")).trim();
-        (!name.is_empty() && name.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_'))
+    rows.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| {
+            let name = v.as_str().unwrap_or_else(|| field(v, "name")).trim();
+            (!name.is_empty()
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_'))
             .then(|| name.to_owned())
-    }).collect()
+        })
+        .collect()
 }
 
 pub fn served_env(manifests: &[Value], disabled: &BTreeSet<String>) -> BTreeSet<String> {
-    manifests.iter().filter(|item| {
-        let name = field(item, "name");
-        adopted(name) && item["kind"] == "platform" && !disabled.contains(name)
-    }).flat_map(|item| env_names(&item["requires_env"])).collect()
+    manifests
+        .iter()
+        .filter(|item| {
+            let name = field(item, "name");
+            adopted(name) && item["kind"] == "platform" && !disabled.contains(name)
+        })
+        .flat_map(|item| env_names(&item["requires_env"]))
+        .collect()
 }
 
 #[derive(Default)]
@@ -37,28 +51,41 @@ pub struct Settings {
 
 pub fn pending_entries(settings: &Settings) -> Vec<&Value> {
     let mut seen = BTreeSet::new();
-    settings.entries.iter().filter(|entry| {
-        let name = field(entry,"name");
-        if !settings.availability.eligible(entry) || settings.owned.contains(name)
-            || settings.disabled.contains(name) || settings.recorded.contains(name)
-        {
-            return false;
-        }
-        let raw = &entry["capabilities"]["requires_env"];
-        let names = env_names(raw);
-        !names.is_empty() && raw.as_array().is_some_and(|list| list.len() == names.len())
-            && names.is_subset(&settings.present_env) && !names.is_subset(&settings.served_env)
-            && seen.insert(name.to_owned())
-    }).collect()
+    settings
+        .entries
+        .iter()
+        .filter(|entry| {
+            let name = field(entry, "name");
+            if !settings.availability.eligible(entry)
+                || settings.owned.contains(name)
+                || settings.disabled.contains(name)
+                || settings.recorded.contains(name)
+            {
+                return false;
+            }
+            let raw = &entry["capabilities"]["requires_env"];
+            let names = env_names(raw);
+            !names.is_empty()
+                && raw.as_array().is_some_and(|list| list.len() == names.len())
+                && names.is_subset(&settings.present_env)
+                && !names.is_subset(&settings.served_env)
+                && seen.insert(name.to_owned())
+        })
+        .collect()
 }
 
 pub fn install_due_on_disk(settings: &Settings) -> bool {
-    settings.availability.allow_lazy_installs && pending_entries(settings).iter()
-        .any(|entry| settings.defaults.contains(field(entry,"name")))
+    settings.availability.allow_lazy_installs
+        && pending_entries(settings)
+            .iter()
+            .any(|entry| settings.defaults.contains(field(entry, "name")))
 }
 
 pub fn startup_action(
-    start: &CatalogStart, home: &Path, recall_required: bool, settings: &Settings,
+    start: &CatalogStart,
+    home: &Path,
+    recall_required: bool,
+    settings: &Settings,
 ) -> RecoveryAction {
     start.recover_in(home, recall_required, install_due_on_disk(settings))
 }
@@ -81,7 +108,10 @@ impl Recovery {
     }
 
     pub fn recover_in(
-        &mut self, home: &Path, scope: Option<&str>, host: &mut impl RecoveryHost,
+        &mut self,
+        home: &Path,
+        scope: Option<&str>,
+        host: &mut impl RecoveryHost,
     ) -> Vec<String> {
         let mut installed = Vec::new();
         let mut seen = BTreeSet::new();
@@ -111,13 +141,19 @@ impl Recovery {
                     seen.remove(name);
                     break;
                 }
-                let result = install_catalog_platform(host, scope, name, &settings.entries, &settings.availability);
+                let result = install_catalog_platform(
+                    host,
+                    scope,
+                    name,
+                    &settings.entries,
+                    &settings.availability,
+                );
                 if result["ok"] == true {
                     if result["already_installed"] != true {
                         installed.push(name.to_owned());
                     }
                 } else {
-                    host.report(name, field(&result,"error"));
+                    host.report(name, field(&result, "error"));
                 }
             }
             let after = host.fingerprint();
@@ -139,8 +175,10 @@ mod tests {
     #[test]
     fn recovery_excludes_disabled_and_already_served_environment() {
         let mut settings = Settings::default();
-        settings.entries.push(json!({"name":"slack","category":"platform","tier":"official",
-            "capabilities":{"requires_env":["SLACK_BOT_TOKEN","SLACK_APP_TOKEN"]}}));
+        settings.entries.push(
+            json!({"name":"slack","category":"platform","tier":"official",
+            "capabilities":{"requires_env":["SLACK_BOT_TOKEN","SLACK_APP_TOKEN"]}}),
+        );
         settings.availability.compatible.insert("slack".into());
         settings.defaults.insert("slack".into());
         settings.availability.allow_lazy_installs = true;

@@ -16,14 +16,18 @@ pub fn unpruned_cache_hogs(home: &Path, min_bytes: u64) -> Vec<(String, u64)> {
     let mut hogs = Vec::new();
     for entry in std::fs::read_dir(cache).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if matches!(name.as_str(), "scratch" | "terminal") || !entry.file_type().is_ok_and(|t| t.is_dir()) {
+        if matches!(name.as_str(), "scratch" | "terminal")
+            || !entry.file_type().is_ok_and(|t| t.is_dir())
+        {
             continue;
         }
         let mut stack = vec![entry.path()];
         let mut bytes = 0_u64;
         while let Some(dir) = stack.pop() {
             for child in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-                let Ok(m) = child.path().symlink_metadata() else { continue };
+                let Ok(m) = child.path().symlink_metadata() else {
+                    continue;
+                };
                 if m.is_dir() {
                     stack.push(child.path());
                 } else if m.is_file() {
@@ -48,8 +52,10 @@ pub fn state_db_stats(db: &Connection) -> rusqlite::Result<Value> {
     let free = number("PRAGMA freelist_count")?;
     let messages = number("SELECT COUNT(*) FROM messages").ok();
     let sessions = number("SELECT COUNT(*) FROM sessions").ok();
-    Ok(json!({"logical_size_bytes":pages.saturating_mul(page_size),"page_count":pages,
-        "freelist_count":free,"messages":messages,"sessions":sessions,"journal_mode":journal}))
+    Ok(
+        json!({"logical_size_bytes":pages.saturating_mul(page_size),"page_count":pages,
+        "freelist_count":free,"messages":messages,"sessions":sessions,"journal_mode":journal}),
+    )
 }
 
 #[derive(Default)]
@@ -69,7 +75,12 @@ pub struct StateFacts {
 pub fn check_state(r: &mut Report, cfg: &Value, facts: &StateFacts) -> Finding {
     let mut f = Finding::default();
     if facts.free_bytes == Some(0) {
-        r.fail_and_issue("Profile disk full", "", "Free disk space before writing state", &mut f.manual_issues);
+        r.fail_and_issue(
+            "Profile disk full",
+            "",
+            "Free disk space before writing state",
+            &mut f.manual_issues,
+        );
     }
     if let Some(dirs) = &facts.directories {
         for name in ["cron", "sessions", "logs", "skills", "memories"] {
@@ -82,11 +93,18 @@ pub fn check_state(r: &mut Report, cfg: &Value, facts: &StateFacts) -> Finding {
         }
     }
     if facts.cache_hogs > 0 {
-        r.check_warn("Large unpruned cache directories", &facts.cache_hogs.to_string());
+        r.check_warn(
+            "Large unpruned cache directories",
+            &facts.cache_hogs.to_string(),
+        );
     }
     if facts.structural_damage {
-        r.fail_and_issue("Structural damage to state.db", "FTS rebuild cannot repair this",
-            "Stop the gateway and inspect recovery options offline", &mut f.manual_issues);
+        r.fail_and_issue(
+            "Structural damage to state.db",
+            "FTS rebuild cannot repair this",
+            "Stop the gateway and inspect recovery options offline",
+            &mut f.manual_issues,
+        );
     }
     let stats = &facts.stats;
     for key in ["page_count", "freelist_count", "messages", "sessions"] {
@@ -101,13 +119,18 @@ pub fn check_state(r: &mut Report, cfg: &Value, facts: &StateFacts) -> Finding {
         let size = format_bytes(&json!(bytes));
         if bytes > STATE_DB_SIZE_WARN_BYTES {
             r.check_warn("Large state.db", &size);
-            f.manual_issues.push("Review sessions.auto_prune and offline storage optimization".into());
+            f.manual_issues
+                .push("Review sessions.auto_prune and offline storage optimization".into());
         } else {
             r.check_info(&format!("state.db logical size {size}"));
         }
     }
     if stats["fts_rebuild_deferral"].is_object() {
-        let detail = if stats["fts_rebuild_deferral"]["futile"] == true { "repeatedly blocked" } else { "deferred" };
+        let detail = if stats["fts_rebuild_deferral"]["futile"] == true {
+            "repeatedly blocked"
+        } else {
+            "deferred"
+        };
         r.check_warn("FTS rebuild", detail);
     }
     if let Some(bytes) = stats["wal_size_bytes"].as_u64() {
@@ -123,18 +146,33 @@ pub fn check_state(r: &mut Report, cfg: &Value, facts: &StateFacts) -> Finding {
             r.check_info(&format!("WAL {}", format_bytes(&json!(bytes))));
         }
     }
-    for (label, healthy) in [("Cron store", facts.cron_healthy), ("Checkpoint store", facts.checkpoint_healthy)] {
+    for (label, healthy) in [
+        ("Cron store", facts.cron_healthy),
+        ("Checkpoint store", facts.checkpoint_healthy),
+    ] {
         if healthy == Some(false) {
-            r.fail_and_issue(label, "unavailable", &format!("Inspect {label}"), &mut f.manual_issues);
+            r.fail_and_issue(
+                label,
+                "unavailable",
+                &format!("Inspect {label}"),
+                &mut f.manual_issues,
+            );
         } else if healthy == Some(true) {
             r.check_ok(label, "");
         }
     }
-    if let (Some(on), Some(off)) = (cfg["plugins"]["enabled"].as_array(), cfg["plugins"]["disabled"].as_array()) {
-        let conflicts = on.iter().filter(|id| id.is_string() && off.contains(id)).count();
+    if let (Some(on), Some(off)) = (
+        cfg["plugins"]["enabled"].as_array(),
+        cfg["plugins"]["disabled"].as_array(),
+    ) {
+        let conflicts = on
+            .iter()
+            .filter(|id| id.is_string() && off.contains(id))
+            .count();
         if conflicts > 0 {
             r.check_warn("Plugins in both lists", "disabled takes precedence");
-            f.manual_issues.push(format!("Resolve {conflicts} conflicting plugin settings"));
+            f.manual_issues
+                .push(format!("Resolve {conflicts} conflicting plugin settings"));
         }
     }
     f
@@ -155,7 +193,10 @@ mod tests {
 
     #[test]
     fn large_wal_unknown_ownership_never_requests_automatic_repair() {
-        let facts = StateFacts { stats: json!({"wal_size_bytes":52428801}), ..Default::default() };
+        let facts = StateFacts {
+            stats: json!({"wal_size_bytes":52428801}),
+            ..Default::default()
+        };
         let f = check_state(&mut Report::default(), &Value::Null, &facts);
         assert_eq!(f.manual_issues.len(), 1);
         assert_eq!(f.fixed, 0);

@@ -50,7 +50,9 @@ fn snapshot(suffix: &str) -> bool {
     if suffix.is_empty() || suffix == "-latest" {
         return true;
     }
-    let Some(digits) = suffix.strip_prefix('-') else { return false };
+    let Some(digits) = suffix.strip_prefix('-') else {
+        return false;
+    };
     if !digits.is_ascii() || digits.len() < 4 || !digits[..4].bytes().all(|b| b.is_ascii_digit()) {
         return false;
     }
@@ -101,16 +103,23 @@ pub trait DiagnosticHost {
         false
     }
     /// One explicitly authorized request with retries disabled.
-    fn probe_once(&mut self, _route: &Value, _prompt: &str, _limit: usize, _timeout: Duration)
-        -> Result<Reply, Value>
-    {
+    fn probe_once(
+        &mut self,
+        _route: &Value,
+        _prompt: &str,
+        _limit: usize,
+        _timeout: Duration,
+    ) -> Result<Reply, Value> {
         Err(Value::Null)
     }
 }
 
 pub fn check_entry_static(entry: &Value, host: &impl DiagnosticHost) -> EntryCheck {
     let Ok(clean) = route(entry) else {
-        return EntryCheck { error_class: "config".into(), ..Default::default() };
+        return EntryCheck {
+            error_class: "config".into(),
+            ..Default::default()
+        };
     };
     let auth = host.credentials_ready(&clean);
     EntryCheck {
@@ -118,14 +127,21 @@ pub fn check_entry_static(entry: &Value, host: &impl DiagnosticHost) -> EntryChe
         model: field(&clean, "model").to_owned(),
         configured: auth.is_some(),
         auth_ready: auth == Some(true),
-        error_class: match auth { None => "config", Some(false) => "auth", Some(true) => "" }.into(),
+        error_class: match auth {
+            None => "config",
+            Some(false) => "auth",
+            Some(true) => "",
+        }
+        .into(),
         ..Default::default()
     }
 }
 
 fn text_content(content: &Value) -> bool {
     content.as_str().is_some_and(|s| !s.trim().is_empty())
-        || content.as_array().is_some_and(|items| items.iter().any(|v| !field(v, "text").is_empty()))
+        || content
+            .as_array()
+            .is_some_and(|items| items.iter().any(|v| !field(v, "text").is_empty()))
 }
 
 fn judge(entry: &Value, reply: &Reply) -> Result<(), String> {
@@ -139,29 +155,47 @@ fn judge(entry: &Value, reply: &Reply) -> Result<(), String> {
             let kind = error_class(&json!({"provider_error":e}), provider, model, 0.0);
             return Err(format!("live_{kind}"));
         }
-        if matches!(field(layer, "status").to_ascii_lowercase().as_str(), "failed" | "cancelled") {
+        if matches!(
+            field(layer, "status").to_ascii_lowercase().as_str(),
+            "failed" | "cancelled"
+        ) {
             return Err("live_response".into());
         }
     }
     let message = &first["message"];
-    let content = ["content","reasoning","reasoning_content"].iter().any(|k| text_content(&message[*k]));
-    let output = data["output"].as_array().is_some_and(|rows| rows.iter().any(|r| {
-        field(r, "type") == "message" && text_content(&r["content"])
-    }));
-    if reply.router_timeout || field(first, "finish_reason").eq_ignore_ascii_case("error")
+    let content = ["content", "reasoning", "reasoning_content"]
+        .iter()
+        .any(|k| text_content(&message[*k]));
+    let output = data["output"].as_array().is_some_and(|rows| {
+        rows.iter()
+            .any(|r| field(r, "type") == "message" && text_content(&r["content"]))
+    });
+    if reply.router_timeout
+        || field(first, "finish_reason").eq_ignore_ascii_case("error")
         || !(content || (first.is_null() && output))
     {
         return Err("live_response".into());
     }
     let local_or_azure = parse_endpoint(field(entry, "base_url")).is_some_and(|e| {
         let host = format!(".{}.", e.host);
-        loopback(&e.host) || [".openai.azure.", ".services.ai.azure.", ".cognitiveservices.azure."]
-            .iter().any(|label| host.contains(*label))
+        loopback(&e.host)
+            || [
+                ".openai.azure.",
+                ".services.ai.azure.",
+                ".cognitiveservices.azure.",
+            ]
+            .iter()
+            .any(|label| host.contains(*label))
     });
     let lowered = model.to_ascii_lowercase();
-    if reply.openai_compatible && !reply.local && !local_or_azure && provider != "azure-foundry"
-        && !lowered.starts_with("arn:") && !lowered.starts_with("openrouter/auto")
-        && !lowered.contains("@preset/") && !answered_by_requested_model(model, field(data, "model"))
+    if reply.openai_compatible
+        && !reply.local
+        && !local_or_azure
+        && provider != "azure-foundry"
+        && !lowered.starts_with("arn:")
+        && !lowered.starts_with("openrouter/auto")
+        && !lowered.contains("@preset/")
+        && !answered_by_requested_model(model, field(data, "model"))
     {
         return Err("model_mismatch".into());
     }
@@ -169,7 +203,10 @@ fn judge(entry: &Value, reply: &Reply) -> Result<(), String> {
 }
 
 pub fn run_checks(chain: &[Value], live: bool, host: &mut impl DiagnosticHost) -> Vec<EntryCheck> {
-    let mut checks: Vec<_> = chain.iter().map(|row| check_entry_static(row, host)).collect();
+    let mut checks: Vec<_> = chain
+        .iter()
+        .map(|row| check_entry_static(row, host))
+        .collect();
     if live {
         for (entry, result) in chain.iter().zip(&mut checks) {
             if !result.ready() {
@@ -182,11 +219,19 @@ pub fn run_checks(chain: &[Value], live: bool, host: &mut impl DiagnosticHost) -
                 continue;
             }
             let start = Instant::now();
-            let reply = host.probe_once(&clean, "Reply with exactly: OK", 512, Duration::from_secs(30));
+            let reply = host.probe_once(
+                &clean,
+                "Reply with exactly: OK",
+                512,
+                Duration::from_secs(30),
+            );
             result.latency_ms = Some(start.elapsed().as_millis());
             let verdict = match reply {
                 Ok(reply) => judge(&clean, &reply),
-                Err(e) => Err(format!("live_{}", error_class(&e, &result.provider, &result.model, 0.0))),
+                Err(e) => Err(format!(
+                    "live_{}",
+                    error_class(&e, &result.provider, &result.model, 0.0)
+                )),
             };
             result.inference_ready = Some(verdict.is_ok());
             if let Err(kind) = verdict {
@@ -214,7 +259,10 @@ mod tests {
 
     #[test]
     fn model_evidence_preserves_publisher_and_tag() {
-        assert!(answered_by_requested_model("a/m:free","projects/x/locations/y/publishers/a/models/m-2026-01-02"));
+        assert!(answered_by_requested_model(
+            "a/m:free",
+            "projects/x/locations/y/publishers/a/models/m-2026-01-02"
+        ));
         assert!(!answered_by_requested_model("a/m", "b/m"));
         assert!(!answered_by_requested_model("a/m", "m:free"));
         assert!(!answered_by_requested_model("a/m", "m-2026-1"));
@@ -224,10 +272,18 @@ mod tests {
     fn live_requires_explicit_per_route_approval() {
         struct Static;
         impl DiagnosticHost for Static {
-            fn credentials_ready(&self, _: &Value) -> Option<bool> { Some(true) }
+            fn credentials_ready(&self, _: &Value) -> Option<bool> {
+                Some(true)
+            }
         }
         let chain = [json!({"provider":"custom","model":"m"})];
-        assert_eq!(run_checks(&chain, false, &mut Static)[0].status(), "ready (static)");
-        assert_eq!(run_checks(&chain, true, &mut Static)[0].status(), "approval_required");
+        assert_eq!(
+            run_checks(&chain, false, &mut Static)[0].status(),
+            "ready (static)"
+        );
+        assert_eq!(
+            run_checks(&chain, true, &mut Static)[0].status(),
+            "approval_required"
+        );
     }
 }

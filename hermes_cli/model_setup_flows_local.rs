@@ -29,12 +29,26 @@ fn gb(v: &Value) -> String {
 }
 
 pub fn progress_line(view: &Value) -> String {
-    let mut line = format!("  {}", view["detail"].as_str().filter(|s| !s.is_empty()).unwrap_or("Starting"));
-    if !matches!(field(view, "phase"), "starting" | "installing-runtime" | "downloading-runtime" | "downloading") {
+    let mut line = format!(
+        "  {}",
+        view["detail"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Starting")
+    );
+    if !matches!(
+        field(view, "phase"),
+        "starting" | "installing-runtime" | "downloading-runtime" | "downloading"
+    ) {
         return line;
     }
     if number(&view["total_bytes"]) > 0.0 {
-        line.push_str(&format!("  {}%  {} / {}", number(&view["percent"]), gb(&view["done_bytes"]), gb(&view["total_bytes"])));
+        line.push_str(&format!(
+            "  {}%  {} / {}",
+            number(&view["percent"]),
+            gb(&view["done_bytes"]),
+            gb(&view["total_bytes"])
+        ));
     }
     let mb = number(&view["bytes_per_sec"]) / 1048576.0;
     if mb >= 1024.0 {
@@ -106,7 +120,10 @@ fn follow(host: &mut impl LocalSetupHost, action: Action<'_>) -> Result<Value, S
         }
         let line = progress_line(&view);
         let size = line.chars().count();
-        host.print(&format!("\r{line}{}", " ".repeat(width.saturating_sub(size))));
+        host.print(&format!(
+            "\r{line}{}",
+            " ".repeat(width.saturating_sub(size))
+        ));
         width = size;
         if host.wait_interrupted(POLL) {
             host.print("\n");
@@ -116,7 +133,9 @@ fn follow(host: &mut impl LocalSetupHost, action: Action<'_>) -> Result<Value, S
             for _ in 0..75 {
                 let state = host.view(&id)?;
                 match field(&state, "status") {
-                    "running" => { host.wait_interrupted(POLL); }
+                    "running" => {
+                        host.wait_interrupted(POLL);
+                    }
                     "done" => return Ok(state),
                     "paused" => return Err("Paused. Run amateras model to resume.".into()),
                     _ => return Err("Local setup failed".into()),
@@ -133,63 +152,130 @@ pub fn model_flow_local(
     status: &Value,
     catalog: &Value,
 ) -> Result<Option<String>, String> {
-    let installed = status["runtime_installed"].as_bool().ok_or("Unknown engine state")?;
+    let installed = status["runtime_installed"]
+        .as_bool()
+        .ok_or("Unknown engine state")?;
     let tag = field(status, "configured_tag");
     let gpu = field(hardware, "gpu_name");
     host.print(&format!(
         "  Machine:  {}{} {} memory · {} RAM\n",
-        if gpu.is_empty() { String::new() } else { format!("{gpu} · ") },
-        field(hardware, "vram_label"), if yes(hardware, "uma") { "unified" } else { "GPU" },
+        if gpu.is_empty() {
+            String::new()
+        } else {
+            format!("{gpu} · ")
+        },
+        field(hardware, "vram_label"),
+        if yes(hardware, "uma") {
+            "unified"
+        } else {
+            "GPU"
+        },
         gb(&hardware["ram_total_bytes"])
     ));
     if installed {
-        host.print(&format!("  Engine:   llama.cpp {} ({}){}\n", field(status, "tag"),
-            field(status, "runtime_backend"), if yes(status, "update_available") { "  (update available)" } else { "" }));
+        host.print(&format!(
+            "  Engine:   llama.cpp {} ({}){}\n",
+            field(status, "tag"),
+            field(status, "runtime_backend"),
+            if yes(status, "update_available") {
+                "  (update available)"
+            } else {
+                ""
+            }
+        ));
     } else {
-        host.print(&format!("  Engine:   not installed. Select a model to install llama.cpp {tag}\n"));
+        host.print(&format!(
+            "  Engine:   not installed. Select a model to install llama.cpp {tag}\n"
+        ));
     }
     let rows = catalog["models"].as_array().ok_or("Missing catalog")?;
     let mut options = Vec::new();
     let mut labels = Vec::new();
     for row in rows {
-        if !yes(row, "fits") || yes(row, "needs_engine") || is_known_non_chat_model(field(row, "model_id")) {
+        if !yes(row, "fits")
+            || yes(row, "needs_engine")
+            || is_known_non_chat_model(field(row, "model_id"))
+        {
             continue;
         }
         let downloaded = yes(row, "downloaded");
-        let target = if downloaded { field(row, "downloaded_model_id") } else { field(row, "id") };
-        let current = if downloaded { target } else { field(row, "model_id") };
-        options.push((target, current, field(row, "display_name"), downloaded, yes(row, "recommended")));
-        labels.push(format!("{}{} ({}{}) — {}", if yes(row, "recommended") { "★ " } else { "  " },
-            field(row, "display_name"), field(row, "size_label"), if downloaded { ", downloaded" } else { "" },
-            field(row, "fit_summary")));
+        let target = if downloaded {
+            field(row, "downloaded_model_id")
+        } else {
+            field(row, "id")
+        };
+        let current = if downloaded {
+            target
+        } else {
+            field(row, "model_id")
+        };
+        options.push((
+            target,
+            current,
+            field(row, "display_name"),
+            downloaded,
+            yes(row, "recommended"),
+        ));
+        labels.push(format!(
+            "{}{} ({}{}) — {}",
+            if yes(row, "recommended") {
+                "★ "
+            } else {
+                "  "
+            },
+            field(row, "display_name"),
+            field(row, "size_label"),
+            if downloaded { ", downloaded" } else { "" },
+            field(row, "fit_summary")
+        ));
     }
     if rows.len() != options.len() {
-        host.print(&format!("  {} catalog model(s) unavailable.\n", rows.len() - options.len()));
+        host.print(&format!(
+            "  {} catalog model(s) unavailable.\n",
+            rows.len() - options.len()
+        ));
     }
-    for model in status["models"].as_array().ok_or("Missing local inventory")? {
+    for model in status["models"]
+        .as_array()
+        .ok_or("Missing local inventory")?
+    {
         let id = field(model, "id");
-        if id.is_empty() || is_known_non_chat_model(id) || rows.iter().any(|r| field(r, "downloaded_model_id") == id) {
+        if id.is_empty()
+            || is_known_non_chat_model(id)
+            || rows.iter().any(|r| field(r, "downloaded_model_id") == id)
+        {
             continue;
         }
         options.push((id, id, id, true, false));
         labels.push(format!("  {id} — {} · on disk", field(model, "size_label")));
     }
     let active = field(status, "active_model_id");
-    let default = if let Some(idx) = options.iter().rposition(|v| !active.is_empty() && v.1 == active) {
+    let default = if let Some(idx) = options
+        .iter()
+        .rposition(|v| !active.is_empty() && v.1 == active)
+    {
         labels[idx].push_str("  ← currently active");
         idx
     } else {
         options.iter().position(|v| v.4).unwrap_or(0)
     };
     labels.push("Leave unchanged".into());
-    let Some(idx) = host.choose(&labels, default) else { return Ok(None) };
-    let Some(&(id, _, name, downloaded, _)) = options.get(idx) else { return Ok(None) };
+    let Some(idx) = host.choose(&labels, default) else {
+        return Ok(None);
+    };
+    let Some(&(id, _, name, downloaded, _)) = options.get(idx) else {
+        return Ok(None);
+    };
     if host.managed() || id.trim().is_empty() || is_known_non_chat_model(id) {
         return Err("Local model activation unavailable".into());
     }
     let engine = format!("the llama.cpp engine ({tag})");
     if !downloaded {
-        let prefix = if installed { String::new() } else { format!("{engine} and ") };
+        let prefix = if installed {
+            String::new()
+        } else {
+            format!("{engine} and ")
+        };
         if !host.confirm_download(&format!("{prefix}{}", labels[idx])) {
             return Ok(None);
         }
@@ -202,15 +288,24 @@ pub fn model_flow_local(
                 return Ok(None);
             }
             let job = follow(host, Action::InstallRuntime)?;
-            Some(job["_stop_generation"].as_u64().ok_or("Missing stop generation")?)
+            Some(
+                job["_stop_generation"]
+                    .as_u64()
+                    .ok_or("Missing stop generation")?,
+            )
         };
-        follow(host, Action::Activate {
-            model_id: id,
-            require_enabled: !installed && yes(status, "enabled"),
-            stop_generation: generation,
-        })?;
+        follow(
+            host,
+            Action::Activate {
+                model_id: id,
+                require_enabled: !installed && yes(status, "enabled"),
+                stop_generation: generation,
+            },
+        )?;
     }
-    host.print(&format!("Default model set to: {name} (via Local models · llama.cpp)\n"));
+    host.print(&format!(
+        "Default model set to: {name} (via Local models · llama.cpp)\n"
+    ));
     Ok(Some(name.to_owned()))
 }
 
@@ -222,7 +317,10 @@ mod tests {
     #[test]
     fn stale_download_counters_disappear_after_transfer() {
         let mut view = json!({"phase":"downloading","total_bytes":1073741824,"bytes_per_sec":10485760,"eta_seconds":65});
-        assert_eq!(progress_line(&view), "  Starting  0%  0.0 GB / 1.0 GB  10 MB/s  ~1m05s left");
+        assert_eq!(
+            progress_line(&view),
+            "  Starting  0%  0.0 GB / 1.0 GB  10 MB/s  ~1m05s left"
+        );
         view["phase"] = json!("activating");
         assert_eq!(progress_line(&view), "  Starting");
     }

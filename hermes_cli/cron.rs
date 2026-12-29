@@ -23,7 +23,9 @@ fn text<'a>(v: &'a Value, key: &str) -> &'a str {
 }
 
 fn line(s: &str) -> String {
-    s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
+    s.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
 }
 
 fn summary(job: &Value) -> String {
@@ -34,10 +36,17 @@ fn summary(job: &Value) -> String {
     );
     let mut out = format!(
         "{} [{}] {}\n  Schedule: {}  Repeat: {repeat}\n  Next run: {}",
-        line(text(job, "id")), line(&effective_job_state(job)), line(text(job, "name")),
-        line(text(job, "schedule_display")), line(next)
+        line(text(job, "id")),
+        line(&effective_job_state(job)),
+        line(text(job, "name")),
+        line(text(job, "schedule_display")),
+        line(next)
     );
-    for (label, key) in [("Timezone", "timezone"), ("Last status", "last_status"), ("Last run", "last_run_at")] {
+    for (label, key) in [
+        ("Timezone", "timezone"),
+        ("Last status", "last_status"),
+        ("Last run", "last_run_at"),
+    ] {
         if let Some(value) = job[key].as_str().filter(|s| !s.is_empty()) {
             out.push_str(&format!("\n  {label}: {}", line(value)));
         }
@@ -53,28 +62,44 @@ fn summary(job: &Value) -> String {
 }
 
 pub fn format_lateness(seconds: f64) -> String {
-    if !seconds.is_finite() { return "?".into(); }
+    if !seconds.is_finite() {
+        return "?".into();
+    }
     let seconds = seconds.max(0.0) as u64;
-    if seconds < 60 { return format!("{seconds}s"); }
+    if seconds < 60 {
+        return format!("{seconds}s");
+    }
     let days = seconds / 86400;
     let hours = seconds / 3600 % 24;
     let minutes = if days > 0 { 0 } else { seconds / 60 % 60 };
-    [(days, "d"), (hours, "h"), (minutes, "m")].into_iter()
-        .filter(|(n, _)| *n > 0).map(|(n, unit)| format!("{n}{unit}")).collect::<Vec<_>>().join(" ")
+    [(days, "d"), (hours, "h"), (minutes, "m")]
+        .into_iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, unit)| format!("{n}{unit}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 pub fn doctor_issues_for_job(home: &Path, job: &Value, now: f64) -> Vec<String> {
     let mut issues = Vec::new();
-    if !matches!(text(job, "last_status").trim().to_ascii_lowercase().as_str(),
-        "" | "ok" | "delivery_failed" | "delivery_queued") {
+    if !matches!(
+        text(job, "last_status")
+            .trim()
+            .to_ascii_lowercase()
+            .as_str(),
+        "" | "ok" | "delivery_failed" | "delivery_queued"
+    ) {
         issues.push("last run failed".into());
     }
     if !text(job, "last_delivery_error").trim().is_empty() {
         issues.push("last result was not delivered".into());
     }
     if matches!(&job["last_delivery_unverified"], Value::Bool(true))
-        || job["last_delivery_unverified"].as_array().is_some_and(|a| !a.is_empty())
-        || !text(job, "last_delivery_unverified").is_empty() {
+        || job["last_delivery_unverified"]
+            .as_array()
+            .is_some_and(|a| !a.is_empty())
+        || !text(job, "last_delivery_unverified").is_empty()
+    {
         issues.push("last delivery unverified".into());
     }
     let dispatch = &job["last_dispatch"];
@@ -89,7 +114,11 @@ pub fn doctor_issues_for_job(home: &Path, job: &Value, now: f64) -> Vec<String> 
         let next = text(job, "next_run_at");
         if let Some(at) = parse_aware(next) {
             let dir = home.join("cron");
-            let offset = if dir.join("spread_salt").symlink_metadata().is_ok_and(|m| m.is_file()) {
+            let offset = if dir
+                .join("spread_salt")
+                .symlink_metadata()
+                .is_ok_and(|m| m.is_file())
+            {
                 spread_offset_seconds(job, next, &dir, None)
             } else {
                 0
@@ -110,12 +139,21 @@ pub fn doctor_issues_for_job(home: &Path, job: &Value, now: f64) -> Vec<String> 
     }
     for key in ["script", "monitor_script"] {
         let value = text(job, key).trim();
-        if value.is_empty() { continue; }
+        if value.is_empty() {
+            continue;
+        }
         let scripts = home.join("scripts");
-        let valid = !scripts.is_symlink() && scripts.canonicalize().is_ok_and(|root| {
-            root.join(value).canonicalize().is_ok_and(|file| file.starts_with(&root) && file.is_file())
-        });
-        if !valid { issues.push(format!("{key} unavailable or outside the profile scripts directory")); }
+        let valid = !scripts.is_symlink()
+            && scripts.canonicalize().is_ok_and(|root| {
+                root.join(value)
+                    .canonicalize()
+                    .is_ok_and(|file| file.starts_with(&root) && file.is_file())
+            });
+        if !valid {
+            issues.push(format!(
+                "{key} unavailable or outside the profile scripts directory"
+            ));
+        }
     }
     if !text(job, "workdir").is_empty() && !Path::new(text(job, "workdir")).is_dir() {
         issues.push("workdir not found".into());
@@ -142,71 +180,143 @@ fn doctor(home: &Path, store: &CronStore) -> Result<String, String> {
         let issues = doctor_issues_for_job(home, job, now);
         if !issues.is_empty() {
             count += issues.len();
-            rows.push(format!("{} {}\n  - {}", line(text(job, "id")), line(text(job, "name")), issues.join("\n  - ")));
+            rows.push(format!(
+                "{} {}\n  - {}",
+                line(text(job, "id")),
+                line(text(job, "name")),
+                issues.join("\n  - ")
+            ));
         }
     }
     if rows.is_empty() {
-        Ok(format!("Cron doctor found no issues. Checked {} active job(s).", jobs.len()))
+        Ok(format!(
+            "Cron doctor found no issues. Checked {} active job(s).",
+            jobs.len()
+        ))
     } else {
-        Err(format!("Cron doctor found {count} issue(s) across {} job(s):\n{}", rows.len(), rows.join("\n")))
+        Err(format!(
+            "Cron doctor found {count} issue(s) across {} job(s):\n{}",
+            rows.len(),
+            rows.join("\n")
+        ))
     }
 }
 
 fn runs(home: &Path, args: &Value) -> Result<String, String> {
     let ledger = Ledger::open(home)?;
-    let records = ledger.list_executions(args["job_id"].as_str(), args["limit"].as_i64().unwrap_or(20), None)
+    let records = ledger
+        .list_executions(
+            args["job_id"].as_str(),
+            args["limit"].as_i64().unwrap_or(20),
+            None,
+        )
         .map_err(|e| e.to_string())?;
     if records.is_empty() {
         return Ok("No cron execution attempts recorded.".into());
     }
-    let queue = home.join("cron/deliveries.db").is_file().then(|| DeliveryQueue::open(home).ok()).flatten();
+    let queue = home
+        .join("cron/deliveries.db")
+        .is_file()
+        .then(|| DeliveryQueue::open(home).ok())
+        .flatten();
     let outcomes = reported_outcomes(&records, queue.as_ref());
-    Ok(records.iter().map(|row| {
-        let delivery = outcomes.get(&row.id).and_then(Option::as_deref).unwrap_or("-");
-        line(&format!("{}  {:<9}  delivery={delivery}  job={}  source={}  {}",
-            row.id, row.status, row.job_id, row.source, row.claimed_at))
-    }).collect::<Vec<_>>().join("\n"))
+    Ok(records
+        .iter()
+        .map(|row| {
+            let delivery = outcomes
+                .get(&row.id)
+                .and_then(Option::as_deref)
+                .unwrap_or("-");
+            line(&format!(
+                "{}  {:<9}  delivery={delivery}  job={}  source={}  {}",
+                row.id, row.status, row.job_id, row.source, row.claimed_at
+            ))
+        })
+        .collect::<Vec<_>>()
+        .join("\n"))
 }
 
 fn incidents(home: &Path, args: &Value) -> Result<String, String> {
     let db = Incidents::open(home)?;
     let id = text(args, "incident_id");
     if args["incident_action"] == "ack" {
-        if id.is_empty() { return Err("Incident ID required".into()); }
+        if id.is_empty() {
+            return Err("Incident ID required".into());
+        }
         return if db.ack_incident(id).map_err(|e| e.to_string())? {
             Ok(format!("Incident {} acknowledged (closed).", line(id)))
         } else {
             Ok("Incident not found or already closed.".into())
         };
     }
-    if !id.is_empty() { return Err("Unexpected incident ID".into()); }
-    let rows = db.list_incidents(args["state"].as_str()).map_err(|e| e.to_string())?;
-    if rows.is_empty() { return Ok("No cron failure incidents recorded.".into()); }
-    Ok(rows.iter().map(|r| {
-        line(&format!("{} [{}] job={} type={} first={} last={}", text(r, "id"), text(r, "state"),
-            text(r, "job_id"), text(r, "failure_type"), text(r, "first_seen_at"), text(r, "last_seen_at")))
-    }).collect::<Vec<_>>().join("\n"))
+    if !id.is_empty() {
+        return Err("Unexpected incident ID".into());
+    }
+    let rows = db
+        .list_incidents(args["state"].as_str())
+        .map_err(|e| e.to_string())?;
+    if rows.is_empty() {
+        return Ok("No cron failure incidents recorded.".into());
+    }
+    Ok(rows
+        .iter()
+        .map(|r| {
+            line(&format!(
+                "{} [{}] job={} type={} first={} last={}",
+                text(r, "id"),
+                text(r, "state"),
+                text(r, "job_id"),
+                text(r, "failure_type"),
+                text(r, "first_seen_at"),
+                text(r, "last_seen_at")
+            ))
+        })
+        .collect::<Vec<_>>()
+        .join("\n"))
 }
 
 fn notepad(home: &Path, args: &Value) -> Result<String, String> {
     let notes = Notepad::new(home);
     let id = text(args, "job_id");
-    if id.is_empty() { return Err("A job ID is required".into()); }
+    if id.is_empty() {
+        return Err("A job ID is required".into());
+    }
     let action = text(args, "notepad_action");
     if action == "list" {
-        if !args["key"].is_null() { return Err("Unexpected notepad key".into()); }
+        if !args["key"].is_null() {
+            return Err("Unexpected notepad key".into());
+        }
         let rows = notes.list_notes(id)?;
-        if rows.is_empty() { return Ok("Notepad is empty.".into()); }
-        return Ok(rows.iter().map(|row| format!("{} = {}\n  updated: {}",
-            line(text(row, "key")), line(text(row, "value")), line(text(row, "updated_at"))))
-            .collect::<Vec<_>>().join("\n"));
+        if rows.is_empty() {
+            return Ok("Notepad is empty.".into());
+        }
+        return Ok(rows
+            .iter()
+            .map(|row| {
+                format!(
+                    "{} = {}\n  updated: {}",
+                    line(text(row, "key")),
+                    line(text(row, "value")),
+                    line(text(row, "updated_at"))
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n"));
     }
     let key = args["key"].as_str().ok_or("Notepad key required")?;
-    if action != "set" && !args["value"].is_null() { return Err("Unexpected notepad value".into()); }
+    if action != "set" && !args["value"].is_null() {
+        return Err("Unexpected notepad value".into());
+    }
     match action {
-        "get" => notes.get_note(id, key)?.ok_or_else(|| "Notepad key not found".into()),
+        "get" => notes
+            .get_note(id, key)?
+            .ok_or_else(|| "Notepad key not found".into()),
         "set" => {
-            notes.set_note(id, key, args["value"].as_str().ok_or("Notepad value required")?)?;
+            notes.set_note(
+                id,
+                key,
+                args["value"].as_str().ok_or("Notepad value required")?,
+            )?;
             Ok("Notepad key set.".into())
         }
         "delete" if notes.delete_note(id, key)? => Ok("Notepad key deleted.".into()),
@@ -239,9 +349,28 @@ fn local_only(fields: &Value) -> Result<(), String> {
 fn job_fields(args: &Value, previous: Option<&Value>) -> Result<Value, String> {
     let old = previous.unwrap_or(&Value::Null);
     let mut fields = json!({});
-    for key in ["schedule", "prompt", "name", "deliver", "failure_deliver", "repeat", "script", "workdir",
-        "model", "monitor_script", "monitor_url", "no_agent", "reasoning_effort", "timezone", "grace_minutes",
-        "jitter_seconds", "catch_up", "wrap_response", "paused", "paused_reason"] {
+    for key in [
+        "schedule",
+        "prompt",
+        "name",
+        "deliver",
+        "failure_deliver",
+        "repeat",
+        "script",
+        "workdir",
+        "model",
+        "monitor_script",
+        "monitor_url",
+        "no_agent",
+        "reasoning_effort",
+        "timezone",
+        "grace_minutes",
+        "jitter_seconds",
+        "catch_up",
+        "wrap_response",
+        "paused",
+        "paused_reason",
+    ] {
         if !args[key].is_null() {
             fields[key] = args[key].clone();
         }
@@ -277,7 +406,9 @@ fn job_fields(args: &Value, previous: Option<&Value>) -> Result<Value, String> {
         let remove = canonical_skills(&Value::Null, &args["remove_skills"]);
         skills.retain(|s| !remove.contains(s));
         for name in canonical_skills(&Value::Null, &args["add_skills"]) {
-            if !skills.contains(&name) { skills.push(name); }
+            if !skills.contains(&name) {
+                skills.push(name);
+            }
         }
         fields["skills"] = json!(skills);
     }
@@ -291,15 +422,25 @@ fn job_fields(args: &Value, previous: Option<&Value>) -> Result<Value, String> {
 
 fn manage(home: &Path, args: &Value) -> Result<String, String> {
     let command = args["cron_command"].as_str().unwrap_or("list");
-    if matches!(command, "run" | "tick") || args["run_now"] == true || args["accept_hooks"] == true {
+    if matches!(command, "run" | "tick") || args["run_now"] == true || args["accept_hooks"] == true
+    {
         return Err("Execution and hooks require a separately authorized scheduler".into());
     }
     if !home.is_absolute() {
         return Err("AMATERAS_HOME must be absolute".into());
     }
     let dir = home.join("cron");
-    for name in ["jobs.json", ".jobs-lock.sqlite", "notepad.db", "executions.db", "deliveries.db"] {
-        if ["", "-wal", "-shm", "-journal"].iter().any(|suffix| dir.join(format!("{name}{suffix}")).is_symlink()) {
+    for name in [
+        "jobs.json",
+        ".jobs-lock.sqlite",
+        "notepad.db",
+        "executions.db",
+        "deliveries.db",
+    ] {
+        if ["", "-wal", "-shm", "-journal"]
+            .iter()
+            .any(|suffix| dir.join(format!("{name}{suffix}")).is_symlink())
+        {
             return Err("Refusing a symlinked cron store".into());
         }
     }
@@ -315,8 +456,14 @@ fn manage(home: &Path, args: &Value) -> Result<String, String> {
         "status" => {
             let jobs = store.list_jobs(true, true)?;
             let active = jobs.iter().filter(|j| is_job_runnable(j)).count();
-            let paused = jobs.iter().filter(|j| effective_job_state(j) == "paused").count();
-            let running = jobs.iter().filter(|j| j["live_execution"].is_object()).count();
+            let paused = jobs
+                .iter()
+                .filter(|j| effective_job_state(j) == "paused")
+                .count();
+            let running = jobs
+                .iter()
+                .filter(|j| j["live_execution"].is_object())
+                .count();
             Ok(format!("Jobs: {}  Active: {active}  Paused: {paused}  In flight: {running}\nScheduler liveness not checked.", jobs.len()))
         }
         "doctor" => doctor(home, &store),
@@ -329,12 +476,21 @@ fn manage(home: &Path, args: &Value) -> Result<String, String> {
             Ok(format!("Created job: {}", summary(&job)))
         }
         "edit" | "pause" | "resume" | "cancel" | "remove" | "rm" | "delete" => {
-            let job = store.resolve_job_ref(text(args, "job_id"))?.ok_or("Job not found")?;
-            let id = job["id"].as_str().filter(|s| !s.is_empty()).ok_or("Missing job ID")?;
+            let job = store
+                .resolve_job_ref(text(args, "job_id"))?
+                .ok_or("Job not found")?;
+            let id = job["id"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .ok_or("Missing job ID")?;
             if command == "cancel" {
                 let result = store.cancel_job_run(id, args["reason"].as_str())?;
                 return if result["cancelled"] == true {
-                    Ok(format!("Cancel requested for {} (execution {})", line(id), line(text(&result, "execution_id"))))
+                    Ok(format!(
+                        "Cancel requested for {} (execution {})",
+                        line(id),
+                        line(text(&result, "execution_id"))
+                    ))
                 } else {
                     Ok(format!("Nothing to cancel for {}", line(id)))
                 };
@@ -367,14 +523,22 @@ fn manage(home: &Path, args: &Value) -> Result<String, String> {
                     ("Updated", store.update_job(id, &fields)?)
                 }
             };
-            Ok(format!("{label} job: {}", summary(&result.ok_or("Job not found")?)))
+            Ok(format!(
+                "{label} job: {}",
+                summary(&result.ok_or("Job not found")?)
+            ))
         }
         _ => Err("Unknown cron command".into()),
     }
 }
 
-fn run_with_home(words: &[&str], home: impl FnOnce() -> Result<std::path::PathBuf, String>) -> Result<String, (i32, String)> {
-    let argv: Vec<_> = std::iter::once("cron").chain(words.iter().copied()).collect();
+fn run_with_home(
+    words: &[&str],
+    home: impl FnOnce() -> Result<std::path::PathBuf, String>,
+) -> Result<String, (i32, String)> {
+    let argv: Vec<_> = std::iter::once("cron")
+        .chain(words.iter().copied())
+        .collect();
     match parser::parse(&argv).map_err(|e| (2, e))? {
         Parsed::Help(s) => Ok(s),
         Parsed::Args(args) => manage(&home().map_err(|e| (1, e))?, &args).map_err(|e| (1, e)),
@@ -392,10 +556,16 @@ mod tests {
     fn in_profile(test: impl FnOnce(&Path)) {
         struct Profile(std::path::PathBuf);
         impl Drop for Profile {
-            fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
         }
-        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("amateras-cron-cli-{}-{stamp}", std::process::id()));
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("amateras-cron-cli-{}-{stamp}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let profile = Profile(dir);
         test(&profile.0);
@@ -411,18 +581,41 @@ mod tests {
     fn local_lifecycle_and_skill_edits() {
         in_profile(|home| {
             let run = |words: &[&str]| run_with_home(words, || Ok(home.to_owned())).unwrap();
-            run(&["add","every 30m","report","--name","demo","--paused","--skill","alpha"]);
+            run(&[
+                "add",
+                "every 30m",
+                "report",
+                "--name",
+                "demo",
+                "--paused",
+                "--skill",
+                "alpha",
+            ]);
             assert!(run(&[]).contains("[paused]"));
-            run(&["edit","demo","--add-skill","beta","--add-skill","beta","--remove-skill","alpha","--continuity"]);
-            let row = CronStore::open(home).unwrap().resolve_job_ref("demo").unwrap().unwrap();
+            run(&[
+                "edit",
+                "demo",
+                "--add-skill",
+                "beta",
+                "--add-skill",
+                "beta",
+                "--remove-skill",
+                "alpha",
+                "--continuity",
+            ]);
+            let row = CronStore::open(home)
+                .unwrap()
+                .resolve_job_ref("demo")
+                .unwrap()
+                .unwrap();
             assert_eq!(row["skills"], json!(["beta"]));
             assert_eq!(row["context_from"], json!(["self"]));
-            run(&["resume","demo"]);
+            run(&["resume", "demo"]);
             assert!(run(&["status"]).contains("Active: 1"));
-            run(&["pause","demo"]);
-            assert!(run(&["cancel","demo"]).contains("Nothing to cancel"));
-            run(&["rm","demo"]);
-            assert!(run(&["list","--all"]).contains("No scheduled jobs"));
+            run(&["pause", "demo"]);
+            assert!(run(&["cancel", "demo"]).contains("Nothing to cancel"));
+            run(&["rm", "demo"]);
+            assert!(run(&["list", "--all"]).contains("No scheduled jobs"));
         });
     }
 
@@ -430,10 +623,10 @@ mod tests {
     fn durable_notes_and_empty_histories() {
         in_profile(|home| {
             let run = |words: &[&str]| run_with_home(words, || Ok(home.to_owned())).unwrap();
-            run(&["notepad","job","set","k","メモ"]);
-            assert_eq!(run(&["notepad","job","get","k"]), "メモ");
-            assert!(run(&["notepad","job"]).contains("k = メモ"));
-            run(&["notepad","job","delete","k"]);
+            run(&["notepad", "job", "set", "k", "メモ"]);
+            assert_eq!(run(&["notepad", "job", "get", "k"]), "メモ");
+            assert!(run(&["notepad", "job"]).contains("k = メモ"));
+            run(&["notepad", "job", "delete", "k"]);
             assert!(run(&["history"]).contains("No cron execution"));
             assert!(run(&["incidents"]).contains("No cron failure"));
         });
@@ -443,20 +636,32 @@ mod tests {
     fn rejects_execution_and_nonlocal_configuration() {
         in_profile(|home| {
             for words in [
-                &["tick"][..], &["run","job"], &["resume","job","--run-now"],
-                &["create","every 30m","report","--deliver","external"],
-                &["create","every 30m","report","--monitor-url","https://example.org"],
+                &["tick"][..],
+                &["run", "job"],
+                &["resume", "job", "--run-now"],
+                &["create", "every 30m", "report", "--deliver", "external"],
+                &[
+                    "create",
+                    "every 30m",
+                    "report",
+                    "--monitor-url",
+                    "https://example.org",
+                ],
             ] {
                 assert!(run_with_home(words, || Ok(home.to_owned())).is_err());
             }
-            assert!(CronStore::open(home).unwrap().list_jobs(true, true).unwrap().is_empty());
+            assert!(CronStore::open(home)
+                .unwrap()
+                .list_jobs(true, true)
+                .unwrap()
+                .is_empty());
         });
     }
 
     #[test]
     fn doctor_grace_and_lateness() {
         let job = json!({"enabled":true,"next_run_at":"2026-01-01T00:00:00+00:00"});
-        let at = parse_aware(text(&job,"next_run_at")).unwrap();
+        let at = parse_aware(text(&job, "next_run_at")).unwrap();
         in_profile(|home| {
             assert!(doctor_issues_for_job(home, &job, at + 900.0).is_empty());
             assert_eq!(doctor_issues_for_job(home, &job, at + 901.0).len(), 1);

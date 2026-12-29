@@ -5,10 +5,14 @@ use serde_json::Value;
 use std::{collections::HashMap, thread::ThreadId};
 
 pub fn pop_call_entry<T>(
-    by_name: &mut HashMap<String, Vec<(String, T)>>, name: &str, call_id: &str,
+    by_name: &mut HashMap<String, Vec<(String, T)>>,
+    name: &str,
+    call_id: &str,
 ) -> Option<T> {
     let entries = by_name.get_mut(name)?;
-    let i = entries.iter().position(|(id, _)| call_id.is_empty() || id == call_id)
+    let i = entries
+        .iter()
+        .position(|(id, _)| call_id.is_empty() || id == call_id)
         .or_else(|| entries.iter().position(|(id, _)| id.is_empty()))?;
     let (_, value) = entries.remove(i);
     if entries.is_empty() {
@@ -51,7 +55,10 @@ pub struct CliStream {
 
 impl CliStream {
     pub fn on_tool_start(&mut self, id: &str, name: &str, args: Value) {
-        self.calls.entry(name.to_string()).or_default().push((id.to_string(), args));
+        self.calls
+            .entry(name.to_string())
+            .or_default()
+            .push((id.to_string(), args));
     }
 
     pub fn on_tool_complete(&mut self, id: &str, name: &str) -> Option<Value> {
@@ -133,8 +140,14 @@ mod tests {
         stream.on_tool_start("first", "search", Value::from(1));
         stream.on_tool_start("second", "search", Value::from(2));
         assert_eq!(stream.on_tool_complete("absent", "search"), None);
-        assert_eq!(stream.on_tool_complete("second", "search"), Some(Value::from(2)));
-        assert_eq!(stream.on_tool_complete("first", "search"), Some(Value::from(1)));
+        assert_eq!(
+            stream.on_tool_complete("second", "search"),
+            Some(Value::from(2))
+        );
+        assert_eq!(
+            stream.on_tool_complete("first", "search"),
+            Some(Value::from(1))
+        );
     }
 
     #[test]

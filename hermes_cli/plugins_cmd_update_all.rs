@@ -14,7 +14,9 @@ pub struct UpdatePlan {
 pub fn plan_update_all(rows: &[Value], installs: &Value) -> UpdatePlan {
     let mut plan = UpdatePlan::default();
     for row in rows {
-        let Some(name) = row["name"].as_str().filter(|n| adopted(n)) else { continue };
+        let Some(name) = row["name"].as_str().filter(|n| adopted(n)) else {
+            continue;
+        };
         let available = row["update_available"].as_bool();
         let reason = if !row["needs_fixing"].is_null() {
             "needs fixing"
@@ -48,8 +50,10 @@ pub fn cmd_update_all(host: &mut dyn PluginHost, args: &Value) -> Result<Value, 
     let snapshot = host.snapshot()?;
     let plan = plan_update_all(&run_checks(&snapshot)?, &snapshot["installed"]);
     if args["yes"] != true && !plan.movable.is_empty() {
-        return Ok(json!({"ok":false,"confirmation_required":true,"movable":plan.movable,
-            "skipped":plan.skipped,"current":plan.current}));
+        return Ok(
+            json!({"ok":false,"confirmation_required":true,"movable":plan.movable,
+            "skipped":plan.skipped,"current":plan.current}),
+        );
     }
     let mut outcomes = Vec::new();
     let mut failed = 0;

@@ -22,7 +22,11 @@ pub struct SelectionContext {
 fn integer(value: &Value) -> Option<u64> {
     match value {
         Value::Number(n) => n.as_u64().or_else(|| n.as_f64().map(|v| v as u64)),
-        Value::String(s) => s.trim().parse::<i128>().ok().map(|v| v.clamp(0, u64::MAX as i128) as u64),
+        Value::String(s) => s
+            .trim()
+            .parse::<i128>()
+            .ok()
+            .map(|v| v.clamp(0, u64::MAX as i128) as u64),
         Value::Bool(b) => Some(u64::from(*b)),
         _ => None,
     }
@@ -32,7 +36,10 @@ pub fn selection_context_for_agent(agent: &Value) -> Option<SelectionContext> {
     let measured = integer(&agent["context_compressor"]["last_prompt_tokens"])?;
     (measured > 0).then(|| SelectionContext {
         context_tokens: measured,
-        current_model: agent["model"].as_str().filter(|s| !s.is_empty()).map(str::to_owned),
+        current_model: agent["model"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned),
     })
 }
 
@@ -77,8 +84,11 @@ pub fn selection_warnings(
     };
     let model = model.trim();
     let threshold = context_cache_threshold(config);
-    if wanted("context_cache") && !model.is_empty() && threshold != 0
-        && ctx.context_tokens >= threshold && ctx.current_model.as_deref().map(str::trim) != Some(model)
+    if wanted("context_cache")
+        && !model.is_empty()
+        && threshold != 0
+        && ctx.context_tokens >= threshold
+        && ctx.current_model.as_deref().map(str::trim) != Some(model)
     {
         warnings.push(SelectionWarning {
             kind: "context_cache",
@@ -98,7 +108,11 @@ pub fn selection_warnings(
 }
 
 pub fn combined_message(warnings: &[SelectionWarning]) -> String {
-    warnings.iter().map(|w| w.message.as_str()).collect::<Vec<_>>().join("\n\n")
+    warnings
+        .iter()
+        .map(|w| w.message.as_str())
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 pub fn combined_selection_warning(warnings: &[SelectionWarning]) -> Option<SelectionWarning> {
@@ -107,8 +121,11 @@ pub fn combined_selection_warning(warnings: &[SelectionWarning]) -> Option<Selec
         return Some(first.clone());
     }
     Some(SelectionWarning {
-        kind: "multiple", title: "Model Selection Warning",
-        model: first.model.clone(), provider: first.provider.clone(), message: combined_message(warnings),
+        kind: "multiple",
+        title: "Model Selection Warning",
+        model: first.model.clone(),
+        provider: first.provider.clone(),
+        message: combined_message(warnings),
     })
 }
 
@@ -122,7 +139,8 @@ mod tests {
         assert!(selection_context_for_agent(&json!({"session_prompt_tokens":500000})).is_none());
         let context = selection_context_for_agent(&json!({
             "context_compressor":{"last_prompt_tokens":"100000"},"model":"old"
-        })).unwrap();
+        }))
+        .unwrap();
         let warn = |name: &str, config: &Value| {
             selection_warnings(name, Some("custom"), None, config, None, Some(&context))
         };

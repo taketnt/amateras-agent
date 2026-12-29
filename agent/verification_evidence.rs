@@ -1,6 +1,8 @@
 //! Passive local evidence recording for explicitly completed verification runs.
 use super::coding_context::workspace_root;
-use crate::{amateras_constants::get_amateras_home, hermes_cli::sqlite_util, sqlite_support::Options};
+use crate::{
+    amateras_constants::get_amateras_home, hermes_cli::sqlite_util, sqlite_support::Options,
+};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::Value;
 use std::{env, fs, path::Path};
@@ -37,14 +39,21 @@ CREATE INDEX IF NOT EXISTS idx_verification_events_session_root
 INSERT OR IGNORE INTO meta(key,value) VALUES ('schema_version','1');";
 
 fn configured(raw: &str) -> bool {
-    let enabled = |v: &str| matches!(
-        v.trim().trim_matches(['"', '\'']).to_ascii_lowercase().as_str(),
-        "true" | "on" | "yes" | "1" | "auto"
-    );
+    let enabled = |v: &str| {
+        matches!(
+            v.trim()
+                .trim_matches(['"', '\''])
+                .to_ascii_lowercase()
+                .as_str(),
+            "true" | "on" | "yes" | "1" | "auto"
+        )
+    };
     let raw = raw.trim_start_matches('\u{feff}');
     if let Ok(cfg) = serde_json::from_str::<Value>(raw) {
         let flag = &cfg["agent"]["verify_on_stop"];
-        return flag.as_bool().unwrap_or_else(|| flag.as_str().is_some_and(enabled));
+        return flag
+            .as_bool()
+            .unwrap_or_else(|| flag.as_str().is_some_and(enabled));
     }
     let mut inside = false;
     let mut seen = false;
@@ -81,10 +90,15 @@ fn configured(raw: &str) -> bool {
 
 fn ledger_enabled(home: &Path) -> bool {
     if let Some(raw) = env::var_os("AMATERAS_VERIFY_ON_STOP") {
-        return !matches!(raw.to_string_lossy().trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no");
+        return !matches!(
+            raw.to_string_lossy().trim().to_ascii_lowercase().as_str(),
+            "0" | "off" | "false" | "no"
+        );
     }
     let path = home.join("config.yaml");
-    path.is_file() && !path.is_symlink() && fs::read_to_string(path).is_ok_and(|raw| configured(&raw))
+    path.is_file()
+        && !path.is_symlink()
+        && fs::read_to_string(path).is_ok_and(|raw| configured(&raw))
 }
 
 pub fn summarize_output(output: &str) -> String {
@@ -117,14 +131,30 @@ fn prune(db: &Connection, sid: &str, root: &str) -> rusqlite::Result<()> {
     )
 }
 
-fn record(db: &Connection, cwd: &str, root: &str, sid: &str, ok: bool, scope: &str, output: &str) -> rusqlite::Result<()> {
+fn record(
+    db: &Connection,
+    cwd: &str,
+    root: &str,
+    sid: &str,
+    ok: bool,
+    scope: &str,
+    output: &str,
+) -> rusqlite::Result<()> {
     let status = if ok { "passed" } else { "failed" };
     db.execute(
         "INSERT INTO verification_events(created_at,session_id,cwd,root,command,canonical_command,
             kind,scope,status,exit_code,output_summary)
          VALUES(strftime('%Y-%m-%dT%H:%M:%f+00:00','now'),?1,?2,?3,'amateras verify',
             'amateras verify','verify',?4,?5,?6,?7)",
-        params![sid, cwd, root, scope, status, if ok { 0 } else { 1 }, summarize_output(output)],
+        params![
+            sid,
+            cwd,
+            root,
+            scope,
+            status,
+            if ok { 0 } else { 1 },
+            summarize_output(output)
+        ],
     )?;
     let id = db.last_insert_rowid();
     db.execute(
@@ -145,7 +175,11 @@ fn record(db: &Connection, cwd: &str, root: &str, sid: &str, ok: bool, scope: &s
 
 /// Call only for a local CLI run. Hosted agent output must never be routed here.
 pub fn record_verify_run(
-    root: &Path, session_id: Option<&str>, ok: bool, scope: &str, output: &str,
+    root: &Path,
+    session_id: Option<&str>,
+    ok: bool,
+    scope: &str,
+    output: &str,
 ) -> Result<(), String> {
     let home = get_amateras_home()?;
     if !ledger_enabled(&home) {
@@ -165,7 +199,12 @@ pub fn record_verify_run(
     {
         use std::os::unix::fs::OpenOptionsExt;
         if !path.exists() {
-            match fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path) {
+            match fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&path)
+            {
                 Ok(_) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && !path.is_symlink() => {}
                 Err(e) => return Err(e.to_string()),
@@ -173,20 +212,36 @@ pub fn record_verify_run(
         }
     }
     let options = Options {
-        busy_timeout_ms: 5000, apply_wal_with_fallback: None, wal_lock_retries: 1,
-        foreign_keys: false, synchronous_full: true,
+        busy_timeout_ms: 5000,
+        apply_wal_with_fallback: None,
+        wal_lock_retries: 1,
+        foreign_keys: false,
+        synchronous_full: true,
     };
     let db = sqlite_util::open_db(&path, &options, |_| Ok(())).map_err(|e| e.to_string())?;
     sqlite_util::transaction(db, true, |db| {
         db.execute_batch(SCHEMA)?;
-        let version = db.query_row("SELECT value FROM meta WHERE key='schema_version'", [],
-            |row| row.get::<_, String>(0)).optional()?;
+        let version = db
+            .query_row(
+                "SELECT value FROM meta WHERE key='schema_version'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?;
         if version.as_deref() != Some("1") {
             return Err(rusqlite::Error::InvalidQuery);
         }
-        record(db, &cwd.to_string_lossy(), &workspace.to_string_lossy(),
-            session_id.filter(|s| !s.is_empty()).unwrap_or("default"), ok, scope, output)
-    }).map_err(|e| e.to_string())
+        record(
+            db,
+            &cwd.to_string_lossy(),
+            &workspace.to_string_lossy(),
+            session_id.filter(|s| !s.is_empty()).unwrap_or("default"),
+            ok,
+            scope,
+            output,
+        )
+    })
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -207,11 +262,17 @@ mod tests {
     fn only_full_pass_clears_other_edits() -> rusqlite::Result<()> {
         let db = Connection::open_in_memory()?;
         db.execute_batch(SCHEMA)?;
-        db.execute("INSERT INTO verification_state(session_id,root,last_edit_at)
-            VALUES('other','/repo','2999-01-01')", [])?;
-        let edited = || db.query_row(
+        db.execute(
+            "INSERT INTO verification_state(session_id,root,last_edit_at)
+            VALUES('other','/repo','2999-01-01')",
+            [],
+        )?;
+        let edited =
+            || {
+                db.query_row(
             "SELECT last_edit_at IS NOT NULL FROM verification_state WHERE session_id='other'",
-            [], |row| row.get::<_, bool>(0));
+            [], |row| row.get::<_, bool>(0))
+            };
         record(&db, "/repo", "/repo", "one", true, "targeted", "")?;
         assert!(edited()?);
         record(&db, "/repo", "/repo", "one", false, "full", "")?;

@@ -13,9 +13,14 @@ pub fn sync_process_session_id(context: &mut SessionContext, sid: &str) {
 }
 
 pub fn exit_watchdog_timeout() -> Option<Duration> {
-    let seconds = std::env::var("AMATERAS_EXIT_WATCHDOG_S").ok()
-        .and_then(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite()).unwrap_or(30.0);
-    Duration::try_from_secs_f64(seconds).ok().filter(|v| !v.is_zero())
+    let seconds = std::env::var("AMATERAS_EXIT_WATCHDOG_S")
+        .ok()
+        .and_then(|v| v.trim().parse::<f64>().ok())
+        .filter(|v| v.is_finite())
+        .unwrap_or(30.0);
+    Duration::try_from_secs_f64(seconds)
+        .ok()
+        .filter(|v| !v.is_zero())
 }
 
 pub fn flush_stdio() {
@@ -52,26 +57,38 @@ impl Shutdown {
     }
 
     pub fn should_emit_cleanup_session_finalize(&self, sid: Option<&str>, gateway: bool) -> bool {
-        !gateway && sid.map_or_else(
-            || self.finalized.is_empty(),
-            |s| !self.handed_off.contains(s) && !self.finalized.contains(s),
-        )
+        !gateway
+            && sid.map_or_else(
+                || self.finalized.is_empty(),
+                |s| !self.handed_off.contains(s) && !self.finalized.contains(s),
+            )
     }
 
-    pub fn notify_session_finalize(&mut self, host: &dyn Lifecycle, sid: &str, gateway: bool, reason: &str)
-        -> Result<Vec<String>, String>
-    {
+    pub fn notify_session_finalize(
+        &mut self,
+        host: &dyn Lifecycle,
+        sid: &str,
+        gateway: bool,
+        reason: &str,
+    ) -> Result<Vec<String>, String> {
         if !self.should_emit_cleanup_session_finalize(Some(sid), gateway) {
             return Ok(vec![]);
         }
         self.finalized.insert(sid.to_owned());
-        let result = finalize_session(host, &json!({"session_id":sid, "platform":"cli", "reason":reason}))?;
+        let result = finalize_session(
+            host,
+            &json!({"session_id":sid, "platform":"cli", "reason":reason}),
+        )?;
         Ok(session_end_messages(&result))
     }
 
     pub fn finalize_single_query(
-        &mut self, cli: &Conversation, agent: Option<&mut dyn Agent>,
-        store: Option<&mut dyn SessionStore>, lifecycle: &dyn Lifecycle, gateway: bool,
+        &mut self,
+        cli: &Conversation,
+        agent: Option<&mut dyn Agent>,
+        store: Option<&mut dyn SessionStore>,
+        lifecycle: &dyn Lifecycle,
+        gateway: bool,
         mut step: impl FnMut(Step) -> Result<(), String>,
     ) -> Report {
         let sid = cli.session_id.as_str();

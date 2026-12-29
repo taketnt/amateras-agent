@@ -17,7 +17,13 @@ pub enum RpcFailure {
 pub trait LocalGateway {
     fn authorized(&self, instance: &str, request: &ProfileCreateRequest) -> bool;
     fn profile_exists(&self, path: &Path) -> bool;
-    fn rpc(&mut self, instance: &str, method: &str, args: &Value, timeout: u64) -> Result<Value, RpcFailure>;
+    fn rpc(
+        &mut self,
+        instance: &str,
+        method: &str,
+        args: &Value,
+        timeout: u64,
+    ) -> Result<Value, RpcFailure>;
     fn alias(&mut self, name: &str) -> Result<(Option<PathBuf>, Option<String>), &'static str>;
 }
 
@@ -25,8 +31,12 @@ fn fallback(error: RpcFailure) -> Result<Option<ProfileCreateReceipt>, &'static 
     match error {
         RpcFailure::NotSent | RpcFailure::Refusal(4000 | 5035 | -32601, _) => Ok(None),
         RpcFailure::Refusal(4001, reason) if reason == "runtime_draining" => Ok(None),
-        RpcFailure::Refusal(4001, reason) if reason == "profile_mismatch" => Err("profile mismatch"),
-        RpcFailure::Refusal(4064, reason) if reason == "profile_unavailable" => Err("profile unavailable"),
+        RpcFailure::Refusal(4001, reason) if reason == "profile_mismatch" => {
+            Err("profile mismatch")
+        }
+        RpcFailure::Refusal(4064, reason) if reason == "profile_unavailable" => {
+            Err("profile unavailable")
+        }
         RpcFailure::Refusal(_, reason) => match reason.as_str() {
             "FileExistsError" => Err("profile exists"),
             "FileNotFoundError" => Err("source unavailable"),
@@ -48,11 +58,17 @@ pub fn create_through_gateway(
     let Some(endpoint) = discovery.endpoint.as_ref() else {
         return Ok(None);
     };
-    if !root.is_absolute() || !discovery.attachable() || endpoint.instance_id.is_empty()
-        || !host.authorized(&endpoint.instance_id, request) {
+    if !root.is_absolute()
+        || !discovery.attachable()
+        || endpoint.instance_id.is_empty()
+        || !host.authorized(&endpoint.instance_id, request)
+    {
         return Err("unverified local gateway");
     }
-    if !request.model.is_empty() || !request.mcp_servers.is_empty() || !request.keep_skills.is_empty() {
+    if !request.model.is_empty()
+        || !request.mcp_servers.is_empty()
+        || !request.keep_skills.is_empty()
+    {
         return Err("these options require local provisioning");
     }
     let local = root.join("profiles").join(&request.name);
@@ -61,7 +77,12 @@ pub fn create_through_gateway(
         "clone_all":request.clone_all,"clone_config":request.clone_config,"clone_channels":request.clone_channels,
         "no_skills":request.no_skills,"no_alias":true,"sync_imports":request.sync_imports,
         "mirror_credentials":false,"share_auth":false,"report":true});
-    let answer = match host.rpc(&endpoint.instance_id, "profiles.create", &args, CREATE_RPC_TIMEOUT) {
+    let answer = match host.rpc(
+        &endpoint.instance_id,
+        "profiles.create",
+        &args,
+        CREATE_RPC_TIMEOUT,
+    ) {
         Ok(v) => v,
         Err(e) => return fallback(e),
     };
@@ -74,10 +95,13 @@ pub fn create_through_gateway(
         }
     }
     let mut made = ProfileCreateReceipt::from_wire(&data).ok_or(UNKNOWN)?;
-    if made.path() != local || !data["alias_path"].is_null() || !data["alias_collision"].is_null()
-        || data["mirrored"].as_object().is_none_or(|m| {
-            m.iter().any(|(k, v)| k != "model_inherited" && v != false)
-        }) {
+    if made.path() != local
+        || !data["alias_path"].is_null()
+        || !data["alias_collision"].is_null()
+        || data["mirrored"]
+            .as_object()
+            .is_none_or(|m| m.iter().any(|(k, v)| k != "model_inherited" && v != false))
+    {
         return Err(UNKNOWN);
     }
     if request.alias && !existed && host.profile_exists(&local) {
@@ -100,7 +124,13 @@ mod tests {
     #[test]
     fn safe_fallback_only_before_execution() {
         assert!(fallback(RpcFailure::NotSent).unwrap().is_none());
-        assert!(fallback(RpcFailure::Refusal(4001, "runtime_draining".into())).unwrap().is_none());
-        assert!(fallback(RpcFailure::Refusal(-32601, String::new())).unwrap().is_none());
+        assert!(
+            fallback(RpcFailure::Refusal(4001, "runtime_draining".into()))
+                .unwrap()
+                .is_none()
+        );
+        assert!(fallback(RpcFailure::Refusal(-32601, String::new()))
+            .unwrap()
+            .is_none());
     }
 }

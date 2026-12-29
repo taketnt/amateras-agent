@@ -4,7 +4,9 @@ use crate::approval::context::ApprovalContext;
 use crate::utils::files::{atomic_json_write_with, WriteOptions};
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap, fs, io, path::Path,
+    collections::BTreeMap,
+    fs, io,
+    path::Path,
     time::{Duration, Instant},
 };
 
@@ -18,8 +20,12 @@ pub fn take_turn_report_path(env: &mut BTreeMap<String, String>) -> Option<Strin
 }
 
 pub fn write_turn_report(path: &Path, exit_code: i32, error: &str, reply: &str) -> io::Result<()> {
-    let record = json!({"pid":std::process::id(),"exit_code":exit_code,"error":error,"reply":reply});
-    let options = WriteOptions { mode: Some(0o600), ..Default::default() };
+    let record =
+        json!({"pid":std::process::id(),"exit_code":exit_code,"error":error,"reply":reply});
+    let options = WriteOptions {
+        mode: Some(0o600),
+        ..Default::default()
+    };
     atomic_json_write_with(path, &record, &options, false, false)
 }
 
@@ -89,7 +95,12 @@ pub fn run_reported_turn(
 
 pub fn bind_quiet_session_key(session_id: &str) -> ApprovalContext {
     ApprovalContext {
-        session_key: if session_id.is_empty() { "default" } else { session_id }.into(),
+        session_key: if session_id.is_empty() {
+            "default"
+        } else {
+            session_id
+        }
+        .into(),
         session_id: session_id.to_owned(),
         platform: "cli".into(),
         single_query: true,
@@ -145,24 +156,40 @@ mod tests {
     #[test]
     fn final_batch_delivered_even_on_timeout() {
         let mut count = 0;
-        let result = continue_quiet_notify_completions("abc", Duration::ZERO, true, |id, wait| {
-            assert_eq!(id, "abc");
-            assert!(wait.is_zero());
-            count += 1;
-            ClaimedBatch { timed_out: true, events: vec![(json!({}), "done".into())] }
-        }, str::to_owned);
+        let result = continue_quiet_notify_completions(
+            "abc",
+            Duration::ZERO,
+            true,
+            |id, wait| {
+                assert_eq!(id, "abc");
+                assert!(wait.is_zero());
+                count += 1;
+                ClaimedBatch {
+                    timed_out: true,
+                    events: vec![(json!({}), "done".into())],
+                }
+            },
+            str::to_owned,
+        );
         assert_eq!(result.as_deref(), Some("done"));
         assert_eq!(count, 1);
     }
 
     #[test]
     fn report_is_bound_to_originating_pid() {
-        let path = std::env::temp_dir().join(format!("amateras-turn-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let path = std::env::temp_dir().join(format!(
+            "amateras-turn-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
         std::fs::create_dir(&path).unwrap();
         let file = path.join("report.json");
         write_turn_report(&file, 2, "failed", "").unwrap();
         assert!(read_turn_report(&file, 0).is_none());
-        assert_eq!(read_turn_report(&file, std::process::id()).unwrap()["exit_code"], 2);
+        assert_eq!(
+            read_turn_report(&file, std::process::id()).unwrap()["exit_code"],
+            2
+        );
         std::fs::remove_file(file).unwrap();
         std::fs::remove_dir(path).unwrap();
     }

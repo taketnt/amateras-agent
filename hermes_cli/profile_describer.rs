@@ -10,13 +10,18 @@ pub fn collect_skills(home: &Path) -> Vec<String> {
         for ent in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let Ok(kind) = ent.file_type() else { continue };
             let name = ent.file_name();
-            if name.to_string_lossy().starts_with('.') || name == "node_modules" || name == "__pycache__" {
+            if name.to_string_lossy().starts_with('.')
+                || name == "node_modules"
+                || name == "__pycache__"
+            {
                 continue;
             }
             if kind.is_dir() {
                 visit(root, &ent.path(), names);
             } else if kind.is_file() && name == "SKILL.md" {
-                let Ok(rel) = dir.strip_prefix(root) else { continue };
+                let Ok(rel) = dir.strip_prefix(root) else {
+                    continue;
+                };
                 let mut parts = rel.iter();
                 if let Some(first) = parts.next() {
                     let mut label = first.to_string_lossy().into_owned();
@@ -40,10 +45,18 @@ pub fn collect_skills(home: &Path) -> Vec<String> {
 
 pub fn sample_skills(names: &[String]) -> Vec<&str> {
     let count = names.len().min(MAX_SKILLS_FOR_PROMPT);
-    (0..count).map(|i| names[i * names.len() / count].as_str()).collect()
+    (0..count)
+        .map(|i| names[i * names.len() / count].as_str())
+        .collect()
 }
 
-pub fn description_request(name: &str, model: &str, provider: &str, skills: &[String], timeout: u64) -> Value {
+pub fn description_request(
+    name: &str,
+    model: &str,
+    provider: &str,
+    skills: &[String],
+    timeout: u64,
+) -> Value {
     let data = json!({"name":name,"model":model,"provider":provider,"skill_count":skills.len(),"skills":sample_skills(skills)});
     json!({"task":"profile_describer","temperature":0.3,"max_tokens":400,
         "timeout":if timeout == 0 { 60 } else { timeout },
@@ -52,20 +65,37 @@ pub fn description_request(name: &str, model: &str, provider: &str, skills: &[St
 }
 
 pub fn needs_description(meta: &Value) -> bool {
-    meta["description_auto"] == true || meta["description"].as_str().is_none_or(|s| s.trim().is_empty())
+    meta["description_auto"] == true
+        || meta["description"]
+            .as_str()
+            .is_none_or(|s| s.trim().is_empty())
 }
 
-pub fn describe_profile(meta: &mut Value, raw: &str, overwrite: bool) -> Result<String, &'static str> {
+pub fn describe_profile(
+    meta: &mut Value,
+    raw: &str,
+    overwrite: bool,
+) -> Result<String, &'static str> {
     if !meta.is_object() || (!overwrite && !needs_description(meta)) {
         return Err("profile metadata unavailable or manually authored");
     }
     let parsed = extract_json_blob(raw);
     let text = if let Some(obj) = &parsed {
-        obj["description"].as_str().ok_or("missing description")?.trim()
+        obj["description"]
+            .as_str()
+            .ok_or("missing description")?
+            .trim()
     } else {
         let trimmed = raw.trim();
-        let body = trimmed.strip_prefix("\x60\x60\x60").unwrap_or(trimmed).trim_start();
-        if body.trim_start_matches(|c: char| c.is_ascii_alphabetic()).trim_start().starts_with('{') {
+        let body = trimmed
+            .strip_prefix("\x60\x60\x60")
+            .unwrap_or(trimmed)
+            .trim_start();
+        if body
+            .trim_start_matches(|c: char| c.is_ascii_alphabetic())
+            .trim_start()
+            .starts_with('{')
+        {
             return Err("malformed description JSON");
         }
         trimmed.split("\n\n").next().unwrap_or("")
@@ -89,8 +119,17 @@ mod tests {
         assert!(describe_profile(&mut meta, "other", false).is_err());
         assert!(describe_profile(&mut meta, "{ \"description\":", true).is_err());
         assert_eq!(meta["description"], "manual");
-        assert_eq!(describe_profile(&mut meta, "first\n\nsecond", true).unwrap(), "first");
-        assert_eq!(describe_profile(&mut meta, &"語".repeat(281), false).unwrap().chars().count(), 280);
+        assert_eq!(
+            describe_profile(&mut meta, "first\n\nsecond", true).unwrap(),
+            "first"
+        );
+        assert_eq!(
+            describe_profile(&mut meta, &"語".repeat(281), false)
+                .unwrap()
+                .chars()
+                .count(),
+            280
+        );
     }
 
     #[test]

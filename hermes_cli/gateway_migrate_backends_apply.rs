@@ -17,11 +17,18 @@ pub fn read_manifest(home: &Path) -> io::Result<Option<Value>> {
     }
     let raw = fs::read_to_string(path)?;
     let data: Value = serde_json::from_str(raw.trim_start_matches('\u{feff}'))?;
-    if !matches!(data["state"].as_str(), Some("running" | "failed" | "done" | "restored" | "rolled_back"))
-        || !data["steps"].is_array()
-        || ["old_backend","gateway","backups","dial"].iter().any(|&k| !data[k].is_object())
+    if !matches!(
+        data["state"].as_str(),
+        Some("running" | "failed" | "done" | "restored" | "rolled_back")
+    ) || !data["steps"].is_array()
+        || ["old_backend", "gateway", "backups", "dial"]
+            .iter()
+            .any(|&k| !data[k].is_object())
     {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid migration record"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid migration record",
+        ));
     }
     Ok(Some(data))
 }
@@ -31,9 +38,17 @@ fn write_manifest(home: &Path, data: &Value) -> io::Result<()> {
     if path.is_symlink() {
         return Err(io::Error::other("refusing linked manifest"));
     }
-    atomic_json_write_with(&path, data, &WriteOptions {
-        mode: Some(0o600), fsync_dir: true, ..Default::default()
-    }, false, true)
+    atomic_json_write_with(
+        &path,
+        data,
+        &WriteOptions {
+            mode: Some(0o600),
+            fsync_dir: true,
+            ..Default::default()
+        },
+        false,
+        true,
+    )
 }
 
 // Match the upstream sorted field order, separators and ASCII escaping.
@@ -59,11 +74,39 @@ pub fn plan_token(plan: &Value) -> Option<String> {
     let identity = [
         ("new", json!(plan["new_address"].as_str()?)),
         ("old", json!(plan["old_address"].as_str()?)),
-        ("pid", if managed { Value::Null } else { rec["pid"].clone() }),
-        ("scope", if managed { rec["scope"].clone() } else { Value::Null }),
-        ("start_time", if managed { Value::Null } else { rec["start_time"].clone() }),
+        (
+            "pid",
+            if managed {
+                Value::Null
+            } else {
+                rec["pid"].clone()
+            },
+        ),
+        (
+            "scope",
+            if managed {
+                rec["scope"].clone()
+            } else {
+                Value::Null
+            },
+        ),
+        (
+            "start_time",
+            if managed {
+                Value::Null
+            } else {
+                rec["start_time"].clone()
+            },
+        ),
         ("supervisor", json!(kind)),
-        ("unit", if managed { rec["unit"].clone() } else { Value::Null }),
+        (
+            "unit",
+            if managed {
+                rec["unit"].clone()
+            } else {
+                Value::Null
+            },
+        ),
     ];
     let mut parts = Vec::new();
     for (key, value) in identity {
@@ -81,8 +124,12 @@ pub fn status_payload_from(data: &Value, same_process: Option<bool>) -> Value {
         }
         message.push_str("interrupted: recovery required");
     }
-    let steps: Vec<_> = data["steps"].as_array().into_iter().flatten()
-        .map(|s| json!({"name":s["name"],"state":s["state"]})).collect();
+    let steps: Vec<_> = data["steps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|s| json!({"name":s["name"],"state":s["state"]}))
+        .collect();
     json!({"state":data["state"].as_str().unwrap_or("none"),"step":data["step"].as_str().unwrap_or(""),
         "steps":steps,"message":message,"old_address":data["old_address"].as_str().unwrap_or(""),
         "new_address":data["new_address"].as_str().unwrap_or(""),
@@ -104,13 +151,16 @@ pub trait MigrationHost {
 pub fn apply(host: &mut impl MigrationHost, home: &Path, expected: &str) -> Result<Value, String> {
     let inventory = host.locked_inventory()?;
     let plan = build_plan(&inventory, false);
-    if plan["home"].as_str().map(Path::new) != Some(home) || exit_code(&plan) != EXIT_OK
+    if plan["home"].as_str().map(Path::new) != Some(home)
+        || exit_code(&plan) != EXIT_OK
         || plan_token(&plan).as_deref() != Some(expected)
     {
         return Err("blocked or changed migration plan".into());
     }
-    if read_manifest(home).map_err(|e| e.to_string())?.is_some_and(|m|
-        !matches!(m["state"].as_str(), Some("restored" | "rolled_back"))) {
+    if read_manifest(home)
+        .map_err(|e| e.to_string())?
+        .is_some_and(|m| !matches!(m["state"].as_str(), Some("restored" | "rolled_back")))
+    {
         return Err("existing migration requires review".into());
     }
     let backups = host.verified_backups(&plan)?;
@@ -184,7 +234,7 @@ mod tests {
     #[test]
     fn status_never_returns_backup_details() {
         let m = json!({"state":"running","backups":{"config":"hidden"}});
-        let view = status_payload_from(&m,Some(false));
+        let view = status_payload_from(&m, Some(false));
         assert!(view["message"].as_str().unwrap().contains("interrupted"));
         assert!(view.get("backups").is_none());
     }

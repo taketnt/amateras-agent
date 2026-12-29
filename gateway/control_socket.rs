@@ -112,39 +112,62 @@ pub fn launch_supervisor(identity: &Value) -> Option<&str> {
 }
 pub fn build_identify_payload(home: &Path, record: &Value, runtime: &Value) -> Value {
     let supervisor = launch_supervisor(record)
-        .filter(|s| matches!(*s, "systemd" | "launchd" | "windows" | "manual" | "desktop" | "external"))
+        .filter(|s| {
+            matches!(
+                *s,
+                "systemd" | "launchd" | "windows" | "manual" | "desktop" | "external"
+            )
+        })
         .unwrap_or("manual");
     let kind = record["kind"].as_str().filter(|s| *s == "amateras-gateway");
-    let started = record["start_time"].as_u64().filter(|n| *n > 0)
-        .map(Value::from).unwrap_or_else(|| json!(status::start_time(record)));
+    let started = record["start_time"]
+        .as_u64()
+        .filter(|n| *n > 0)
+        .map(Value::from)
+        .unwrap_or_else(|| json!(status::start_time(record)));
     let mut result = json!({"protocol":CONTROL_PROTOCOL_VERSION,"pid":std::process::id(),"kind":kind,
         "start_time":started,"amateras_home":home,"profile":served_profile_name(home),
         "supervisor":supervisor,"launch_supervisor":supervisor});
-    for key in ["code_sha","code_fingerprint"] {
-        if let Some(v) = record[key].as_str().filter(|s| (7..=128).contains(&s.len())
-            && s.bytes().all(|b| b.is_ascii_hexdigit()))
+    for key in ["code_sha", "code_fingerprint"] {
+        if let Some(v) = record[key]
+            .as_str()
+            .filter(|s| (7..=128).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit()))
         {
             result[key] = v.into();
         }
     }
-    if let Some(id) = record["instance_id"].as_str().filter(|s| !s.is_empty() && s.len() <= 128
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)))
-    {
+    if let Some(id) = record["instance_id"].as_str().filter(|s| {
+        !s.is_empty()
+            && s.len() <= 128
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    }) {
         result["instance_id"] = id.into();
     }
-    if let Some(pid) = record["listener_pid"].as_u64().filter(|n| *n > 0 && u32::try_from(*n).is_ok()) {
+    if let Some(pid) = record["listener_pid"]
+        .as_u64()
+        .filter(|n| *n > 0 && u32::try_from(*n).is_ok())
+    {
         result["listener_pid"] = pid.into();
     }
-    if let Some(rows) = runtime["served_profiles"].as_array().filter(|v| !v.is_empty()) {
+    if let Some(rows) = runtime["served_profiles"]
+        .as_array()
+        .filter(|v| !v.is_empty())
+    {
         let mut public = Vec::new();
         for row in rows {
-            let Some(path) = row["home"].as_str().filter(|s| Path::new(s).is_absolute()
-                && s.len() <= 4096 && !s.chars().any(char::is_control)) else {
+            let Some(path) = row["home"].as_str().filter(|s| {
+                Path::new(s).is_absolute() && s.len() <= 4096 && !s.chars().any(char::is_control)
+            }) else {
                 continue;
             };
-            let Some(id) = row["profile_id"].as_str().filter(|s| *s == path
-                || (!s.is_empty() && s.len() <= 128
-                    && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)))) else {
+            let Some(id) = row["profile_id"].as_str().filter(|s| {
+                *s == path
+                    || (!s.is_empty()
+                        && s.len() <= 128
+                        && s.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)))
+            }) else {
                 continue;
             };
             public.push(json!({"profile_id":id,"home":path}));

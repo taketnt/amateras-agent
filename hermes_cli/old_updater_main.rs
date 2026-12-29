@@ -31,10 +31,16 @@ pub const INERT: &[&str] = &[
 ];
 
 pub fn dispatch(
-    hook: &str, update: &mut HistoricalUpdate, run: impl FnOnce() -> Result<Completion, String>,
+    hook: &str,
+    update: &mut HistoricalUpdate,
+    run: impl FnOnce() -> Result<Completion, String>,
 ) -> Result<Option<i32>, String> {
-    if INERT.contains(&hook) { return Ok(None); }
-    if !RETIRED.contains(&hook) { return Err("unknown historical updater hook".into()); }
+    if INERT.contains(&hook) {
+        return Ok(None);
+    }
+    if !RETIRED.contains(&hook) {
+        return Err("unknown historical updater hook".into());
+    }
     update.stop_for_relaunch(false, run).map(Some)
 }
 

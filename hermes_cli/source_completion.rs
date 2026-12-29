@@ -44,10 +44,15 @@ pub trait CompletionHost: Checkout {
     fn record_followup(&self, step: Step);
     fn publish_launchers(&self, root: &Path) -> Result<(), &'static str>;
     fn build_products(&self, root: &Path, desktop: bool) -> Result<(), &'static str>;
-    fn maintain(&self, root: &Path, options: &Options, owed: &[Step]) -> Result<bool, &'static str>;
+    fn maintain(&self, root: &Path, options: &Options, owed: &[Step])
+        -> Result<bool, &'static str>;
 }
 
-fn acquire_waiting<H: CompletionHost>(host: &H, root: &Path, wait: Duration) -> Result<H::Guard, &'static str> {
+fn acquire_waiting<H: CompletionHost>(
+    host: &H,
+    root: &Path,
+    wait: Duration,
+) -> Result<H::Guard, &'static str> {
     let deadline = host.monotonic().saturating_add(wait);
     let mut next_notice = Duration::ZERO;
     loop {
@@ -84,17 +89,34 @@ fn complete_locked(root: &Path, host: &impl CompletionHost, options: &Options) -
         owed.push(Step::Maintenance);
         false
     });
-    let stamp_written = owed.is_empty() && matches!(write_source_stamp(root, false, host), Ok(Some(_)));
-    Outcome { completed: owed.is_empty() && verdict, owed, stamp_written }
+    let stamp_written =
+        owed.is_empty() && matches!(write_source_stamp(root, false, host), Ok(Some(_)));
+    Outcome {
+        completed: owed.is_empty() && verdict,
+        owed,
+        stamp_written,
+    }
 }
 
-pub fn complete_source_checkout(root: &Path, host: &impl CompletionHost, options: &Options) -> Result<Outcome, &'static str> {
-    let root = root.canonicalize().map_err(|_| "source checkout unavailable")?;
-    if !root.join("hermes_cli/source_completion.rs").symlink_metadata().is_ok_and(|m| m.is_file())
-        || !root.join("Cargo.toml").is_file() {
+pub fn complete_source_checkout(
+    root: &Path,
+    host: &impl CompletionHost,
+    options: &Options,
+) -> Result<Outcome, &'static str> {
+    let root = root
+        .canonicalize()
+        .map_err(|_| "source checkout unavailable")?;
+    if !root
+        .join("hermes_cli/source_completion.rs")
+        .symlink_metadata()
+        .is_ok_and(|m| m.is_file())
+        || !root.join("Cargo.toml").is_file()
+    {
         return Err("not an Amateras source checkout");
     }
-    if !host.authorized(&root, options) { return Err("source completion not authorized"); }
+    if !host.authorized(&root, options) {
+        return Err("source completion not authorized");
+    }
     let _guard = acquire_waiting(host, &root, options.lock_wait)?;
     Ok(complete_locked(&root, host, options))
 }
@@ -107,20 +129,40 @@ mod tests {
     #[derive(Default)]
     struct Mock(Cell<Duration>);
     impl Checkout for Mock {
-        fn git_version_info(&self, _: &Path) -> io::Result<serde_json::Value> { panic!("no stamp after failed build") }
+        fn git_version_info(&self, _: &Path) -> io::Result<serde_json::Value> {
+            panic!("no stamp after failed build")
+        }
         fn reset_version_cache(&self) {}
-        fn utc_iso(&self) -> String { String::new() }
-        fn utc_millis_z(&self) -> String { String::new() }
+        fn utc_iso(&self) -> String {
+            String::new()
+        }
+        fn utc_millis_z(&self) -> String {
+            String::new()
+        }
     }
     impl CompletionHost for Mock {
         type Guard = ();
-        fn authorized(&self, _: &Path, _: &Options) -> bool { false }
-        fn acquire(&self, _: &Path) -> Result<Option<()>, &'static str> { Ok(None) }
-        fn monotonic(&self) -> Duration { self.0.get() }
-        fn wait(&self, d: Duration) { self.0.set(self.0.get() + d); }
-        fn record_followup(&self, step: Step) { assert_eq!(step, Step::Build); }
-        fn publish_launchers(&self, _: &Path) -> Result<(), &'static str> { Ok(()) }
-        fn build_products(&self, _: &Path, _: bool) -> Result<(), &'static str> { Err("offline") }
+        fn authorized(&self, _: &Path, _: &Options) -> bool {
+            false
+        }
+        fn acquire(&self, _: &Path) -> Result<Option<()>, &'static str> {
+            Ok(None)
+        }
+        fn monotonic(&self) -> Duration {
+            self.0.get()
+        }
+        fn wait(&self, d: Duration) {
+            self.0.set(self.0.get() + d);
+        }
+        fn record_followup(&self, step: Step) {
+            assert_eq!(step, Step::Build);
+        }
+        fn publish_launchers(&self, _: &Path) -> Result<(), &'static str> {
+            Ok(())
+        }
+        fn build_products(&self, _: &Path, _: bool) -> Result<(), &'static str> {
+            Err("offline")
+        }
         fn maintain(&self, _: &Path, _: &Options, owed: &[Step]) -> Result<bool, &'static str> {
             assert_eq!(owed, &[Step::Build]);
             Ok(true)

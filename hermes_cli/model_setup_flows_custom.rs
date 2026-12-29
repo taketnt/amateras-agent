@@ -4,29 +4,48 @@ use super::{
     model_setup_flows_common::{ensure_dict_section, field, finish_model, pick_model_or_prompt},
 };
 use crate::{
-    agent::auxiliary_custom_credentials::valid_endpoint,
-    providers::base::hostname,
+    agent::auxiliary_custom_credentials::valid_endpoint, providers::base::hostname,
     utils::urls::same_base_url_origin,
 };
 use serde_json::{json, Value};
 
 pub fn parse_context_length(input: &str) -> Option<u64> {
-    input.trim().replace(',', "").replace(['k', 'K'], "000").parse().ok().filter(|n| *n > 0)
+    input
+        .trim()
+        .replace(',', "")
+        .replace(['k', 'K'], "000")
+        .parse()
+        .ok()
+        .filter(|n| *n > 0)
 }
 
 pub fn configured_model_ids(models: &Value) -> Vec<String> {
     match models {
-        Value::Object(map) => map.keys().filter(|key| {
-            !key.trim().is_empty() && !matches!(key.as_str(),
-                "__explicit_model_allowlist__" | "__discovered_model_catalog__")
-        }).cloned().collect(),
-        Value::Array(rows) => rows.iter().filter_map(|v| {
-            let id = v.as_str().map(str::trim).unwrap_or_else(|| {
-                let id = field(v, "id");
-                if id.is_empty() { field(v, "model") } else { id }
-            });
-            (!id.is_empty()).then(|| id.to_owned())
-        }).collect(),
+        Value::Object(map) => map
+            .keys()
+            .filter(|key| {
+                !key.trim().is_empty()
+                    && !matches!(
+                        key.as_str(),
+                        "__explicit_model_allowlist__" | "__discovered_model_catalog__"
+                    )
+            })
+            .cloned()
+            .collect(),
+        Value::Array(rows) => rows
+            .iter()
+            .filter_map(|v| {
+                let id = v.as_str().map(str::trim).unwrap_or_else(|| {
+                    let id = field(v, "id");
+                    if id.is_empty() {
+                        field(v, "model")
+                    } else {
+                        id
+                    }
+                });
+                (!id.is_empty()).then(|| id.to_owned())
+            })
+            .collect(),
         Value::String(s) if !s.trim().is_empty() => vec![s.trim().into()],
         _ => Vec::new(),
     }
@@ -35,10 +54,15 @@ pub fn configured_model_ids(models: &Value) -> Vec<String> {
 fn pinned(info: &Value) -> bool {
     let models = &info["models"];
     let discover = &info["discover_models"];
-    discover == false || discover == 0
-        || matches!(field(info,"discover_models").to_lowercase().as_str(), "false" | "no" | "0")
+    discover == false
+        || discover == 0
+        || matches!(
+            field(info, "discover_models").to_lowercase().as_str(),
+            "false" | "no" | "0"
+        )
         || models["__explicit_model_allowlist__"] == true
-        || (info["models_discovered"] != true && (models.is_array() || models.is_string())
+        || (info["models_discovered"] != true
+            && (models.is_array() || models.is_string())
             && !configured_model_ids(models).is_empty())
 }
 
@@ -117,8 +141,12 @@ fn save_endpoint(
     if cfg["custom_providers"].is_null() {
         cfg["custom_providers"] = json!([]);
     }
-    let entries = cfg["custom_providers"].as_array_mut().ok_or("Invalid custom provider list")?;
-    let existing = entries.iter().position(|row| field(row, "base_url").trim_end_matches('/') == url);
+    let entries = cfg["custom_providers"]
+        .as_array_mut()
+        .ok_or("Invalid custom provider list")?;
+    let existing = entries
+        .iter()
+        .position(|row| field(row, "base_url").trim_end_matches('/') == url);
     let idx = existing.unwrap_or_else(|| {
         entries.push(json!({"name":display_name, "base_url":url}));
         entries.len() - 1
@@ -194,8 +222,11 @@ pub fn model_flow_named_custom(
         if key.is_empty() {
             return save_endpoint(cfg, &url, field(info, "name"), selected, mode, None);
         }
-        let entry = cfg.get_mut("providers").and_then(|v| v.get_mut(key))
-            .filter(|v| v.is_object()).ok_or("Named provider not configured")?;
+        let entry = cfg
+            .get_mut("providers")
+            .and_then(|v| v.get_mut(key))
+            .filter(|v| v.is_object())
+            .ok_or("Named provider not configured")?;
         if field(entry, "base_url").trim_end_matches('/') != url {
             return Err("Provider endpoint changed during selection".into());
         }
@@ -212,13 +243,16 @@ pub fn model_flow_named_custom(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::model_setup_flows_common::tests::Host;
+    use super::*;
 
     #[test]
     fn local_endpoint_and_origin_guard() {
         let root = "http://127.0.0.1:11434";
-        assert_eq!(effective_endpoint(root, true, None).unwrap(), format!("{root}/v1"));
+        assert_eq!(
+            effective_endpoint(root, true, None).unwrap(),
+            format!("{root}/v1")
+        );
         assert!(effective_endpoint(root, false, Some("https://other.invalid/v1")).is_err());
         assert!(effective_endpoint("https://user@other.invalid", false, None).is_err());
         assert_eq!(parse_context_length("128K"), Some(128000));
@@ -228,19 +262,28 @@ mod tests {
     #[test]
     fn explicit_catalog_precedes_live_metadata() {
         let info = json!({"models":[{"id":"a"},{"model":"b"}]});
-        assert_eq!(discover_named_custom_models(&info, Some(&[]), true).0, vec!["a", "b"]);
+        assert_eq!(
+            discover_named_custom_models(&info, Some(&[]), true).0,
+            vec!["a", "b"]
+        );
         let metadata = json!({"models":{"a":{"context_length":3}}});
         assert!(discover_named_custom_models(&metadata, Some(&[]), true).1);
     }
 
     #[test]
     fn changing_endpoint_removes_credentials_and_deduplicates() {
-        let mut host = Host(json!({"model":{"provider":"custom","api_key":"old","base_url":"https://old.invalid"}}), 0);
+        let mut host = Host(
+            json!({"model":{"provider":"custom","api_key":"old","base_url":"https://old.invalid"}}),
+            0,
+        );
         for url in ["https://new.invalid/v1/", "https://new.invalid/v1"] {
             let row = model_flow_custom(&mut host, url, "test", "m", "", "16k").unwrap();
             assert!(row.get("api_key").is_none());
         }
         assert_eq!(host.0["custom_providers"].as_array().unwrap().len(), 1);
-        assert_eq!(host.0["custom_providers"][0]["models"]["m"]["context_length"], 16000);
+        assert_eq!(
+            host.0["custom_providers"][0]["models"]["m"]["context_length"],
+            16000
+        );
     }
 }

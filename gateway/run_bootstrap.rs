@@ -57,8 +57,11 @@ pub fn identify_runtime(home: &Path, identity: &Value, descriptor: &Value) -> Va
         payload["supervisor"] = json!("none");
     }
     if let Some(id) = descriptor["instance_id"].as_str() {
-        if id.is_empty() || id.len() > 128
-            || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        if id.is_empty()
+            || id.len() > 128
+            || !id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
             || (payload.get("instance_id").is_some() && payload["instance_id"] != id)
         {
             payload["state"] = json!("conflict");
@@ -70,9 +73,12 @@ pub fn identify_runtime(home: &Path, identity: &Value, descriptor: &Value) -> Va
         payload["authority_epoch"] = epoch.into();
     }
     if let Some(origin) = descriptor["api_origin"].as_str().filter(|s| {
-        s.split_once("://").is_some_and(|(scheme,addr)| {
-            matches!(scheme, "http" | "https") && !addr.contains('%')
-                && addr.parse::<SocketAddr>().is_ok_and(|a| a.ip().is_loopback() && a.port() > 0)
+        s.split_once("://").is_some_and(|(scheme, addr)| {
+            matches!(scheme, "http" | "https")
+                && !addr.contains('%')
+                && addr
+                    .parse::<SocketAddr>()
+                    .is_ok_and(|a| a.ip().is_loopback() && a.port() > 0)
         })
     }) {
         payload["api_origin"] = origin.into();
@@ -92,8 +98,15 @@ pub fn identify_runtime(home: &Path, identity: &Value, descriptor: &Value) -> Va
     }
     let mut caps = Vec::new();
     if state == "ready" || payload["drain_reason"] == RESTART_WAIT_REASON {
-        if let Some(items) = descriptor["capabilities"].as_array().filter(|v| v.iter().all(Value::is_string)) {
-            for cap in ["session-authority-v1", "durable-admission-v1", "event-replay-v1"] {
+        if let Some(items) = descriptor["capabilities"]
+            .as_array()
+            .filter(|v| v.iter().all(Value::is_string))
+        {
+            for cap in [
+                "session-authority-v1",
+                "durable-admission-v1",
+                "event-replay-v1",
+            ] {
                 if items.iter().any(|v| v == cap) {
                     caps.push(cap);
                 }
@@ -103,8 +116,12 @@ pub fn identify_runtime(home: &Path, identity: &Value, descriptor: &Value) -> Va
     payload["capabilities"] = json!(caps);
     if let Some(parked) = descriptor["parked_profiles"].as_object() {
         let mut public = json!({});
-        for name in parked.keys().filter(|s| !s.is_empty() && s.len() <= 128
-            && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))) {
+        for name in parked.keys().filter(|s| {
+            !s.is_empty()
+                && s.len() <= 128
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        }) {
             public[name.as_str()] = json!("profile_parked");
         }
         payload["parked_profiles"] = public;
@@ -130,18 +147,21 @@ mod identify_tests {
             "parked_profiles":{"offline":"excluded-runtime-value"},"capabilities":["session-authority-v1","excluded-runtime-value"],
             "token":"excluded-runtime-value","env":{"secret":"excluded-runtime-value"}
         });
-        let result = identify_runtime(&home,&record,&runtime);
-        assert_eq!(result["supervisor"],"none");
-        assert_eq!(result["launch_supervisor"],"manual");
-        assert_eq!(result["start_time"].as_u64(),Some(123));
-        assert_eq!(result["capabilities"],json!(["session-authority-v1"]));
+        let result = identify_runtime(&home, &record, &runtime);
+        assert_eq!(result["supervisor"], "none");
+        assert_eq!(result["launch_supervisor"], "manual");
+        assert_eq!(result["start_time"].as_u64(), Some(123));
+        assert_eq!(result["capabilities"], json!(["session-authority-v1"]));
         assert!(!result.to_string().contains("excluded-runtime-value"));
         runtime["draining"] = true.into();
         runtime["api_origin"] = json!("https://name:private@example.invalid");
-        let draining = identify_runtime(&home,&record,&runtime);
+        let draining = identify_runtime(&home, &record, &runtime);
         assert!(draining.get("api_origin").is_none());
-        assert_eq!(draining["capabilities"],json!([]));
+        assert_eq!(draining["capabilities"], json!([]));
         runtime["drain_reason"] = json!("restart_wait");
-        assert_eq!(identify_runtime(&home,&record,&runtime)["capabilities"],result["capabilities"]);
+        assert_eq!(
+            identify_runtime(&home, &record, &runtime)["capabilities"],
+            result["capabilities"]
+        );
     }
 }

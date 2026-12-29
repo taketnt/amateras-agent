@@ -58,13 +58,20 @@ impl Picker {
     }
 
     fn step(&mut self, delta: isize) {
-        self.selected = self.selected.saturating_add_signed(delta).min(self.turns.len().saturating_sub(1));
+        self.selected = self
+            .selected
+            .saturating_add_signed(delta)
+            .min(self.turns.len().saturating_sub(1));
         self.pager.reveal = true;
     }
 
     fn scroll(&mut self, delta: isize, page: bool) {
         let rows = if page {
-            let visible = if self.pager.page == 0 { 10 } else { self.pager.page };
+            let visible = if self.pager.page == 0 {
+                10
+            } else {
+                self.pager.page
+            };
             delta.saturating_mul(visible.saturating_sub(1).max(1) as isize)
         } else {
             delta
@@ -75,16 +82,28 @@ impl Picker {
 
 /// Starts and prompt extraction must use the same visible user ordinals as the rewind planner.
 pub fn projected_turns(
-    history: &[Value], starts: &[usize], typed: impl Fn(&Value) -> Option<String>,
+    history: &[Value],
+    starts: &[usize],
+    typed: impl Fn(&Value) -> Option<String>,
     visible: impl Fn(&Value) -> Option<String>,
 ) -> Option<Vec<Turn>> {
-    let prompts = starts.iter().map(|i| typed(history.get(*i)?)).collect::<Option<Vec<_>>>()?;
+    let prompts = starts
+        .iter()
+        .map(|i| typed(history.get(*i)?))
+        .collect::<Option<Vec<_>>>()?;
     let turns = transcript_turns(history, starts, &prompts, visible);
     (turns.len() == starts.len()).then_some(turns)
 }
 
 impl Backtrack {
-    pub fn escape(&mut self, session: &str, turns: &[Turn], blocked: bool, draft: bool, double: bool) -> Action {
+    pub fn escape(
+        &mut self,
+        session: &str,
+        turns: &[Turn],
+        blocked: bool,
+        draft: bool,
+        double: bool,
+    ) -> Action {
         if self.picker.take().is_some() {
             self.primed = false;
             return Action::Cancelled;
@@ -99,17 +118,26 @@ impl Backtrack {
         }
         if !double && !self.primed {
             self.primed = true;
-            return if self.edit.is_none() && !turns.is_empty() { Action::Primed } else { Action::None };
+            return if self.edit.is_none() && !turns.is_empty() {
+                Action::Primed
+            } else {
+                Action::None
+            };
         }
         self.primed = false;
         if self.edit.take().is_some() {
             return Action::Cancelled;
         }
-        self.rewind_command("/rewind", session, turns, false).unwrap_or(Action::None)
+        self.rewind_command("/rewind", session, turns, false)
+            .unwrap_or(Action::None)
     }
 
     pub fn rewind_command(
-        &mut self, cmd: &str, session: &str, turns: &[Turn], blocked: bool,
+        &mut self,
+        cmd: &str,
+        session: &str,
+        turns: &[Turn],
+        blocked: bool,
     ) -> Result<Action, &'static str> {
         self.primed = false;
         if blocked || self.picker.is_some() {
@@ -121,7 +149,12 @@ impl Backtrack {
                 let selected = turns.len().checked_sub(1).ok_or("no_previous")?;
                 let mut pager = Pager::default();
                 pager.reveal = true;
-                self.picker = Some(Picker { pager, turns: turns.to_vec(), selected, session: session.into() });
+                self.picker = Some(Picker {
+                    pager,
+                    turns: turns.to_vec(),
+                    selected,
+                    session: session.into(),
+                });
                 return Ok(Action::Browse);
             }
             ["/rewind", n] => (*n, false),
@@ -131,9 +164,20 @@ impl Backtrack {
         if !number.bytes().all(|c| c.is_ascii_digit()) {
             return Err("usage");
         }
-        let ordinal = number.parse::<usize>().ok().and_then(|n| n.checked_sub(1)).ok_or("invalid")?;
+        let ordinal = number
+            .parse::<usize>()
+            .ok()
+            .and_then(|n| n.checked_sub(1))
+            .ok_or("invalid")?;
         let expected = turns.get(ordinal).ok_or("invalid")?.0.clone();
-        Ok(self.pick(Target { ordinal, expected, session_id: session.into() }, fork))
+        Ok(self.pick(
+            Target {
+                ordinal,
+                expected,
+                session_id: session.into(),
+            },
+            fork,
+        ))
     }
 
     fn pick(&mut self, target: Target, fork: bool) -> Action {
@@ -162,14 +206,24 @@ impl Backtrack {
             "pageup" => picker.scroll(-1, true),
             "pagedown" => picker.scroll(1, true),
             "enter" | "f" => {
-                let Some(turn) = picker.turns.get(picker.selected) else { return Action::None };
-                let target = Target { ordinal: picker.selected, expected: turn.0.clone(), session_id: picker.session.clone() };
+                let Some(turn) = picker.turns.get(picker.selected) else {
+                    return Action::None;
+                };
+                let target = Target {
+                    ordinal: picker.selected,
+                    expected: turn.0.clone(),
+                    session_id: picker.session.clone(),
+                };
                 self.picker = None;
                 return self.pick(target, key == "f");
             }
             _ => {
                 self.picker = None;
-                return if matches!(key, "q" | "escape" | "ctrl-c") { Action::Cancelled } else { Action::Replay };
+                return if matches!(key, "q" | "escape" | "ctrl-c") {
+                    Action::Cancelled
+                } else {
+                    Action::Replay
+                };
             }
         }
         Action::Browse
@@ -177,7 +231,9 @@ impl Backtrack {
 
     pub fn submit(&mut self, raw: &str, busy: bool, images: bool) -> Action {
         self.primed = false;
-        let Some(target) = self.edit.take() else { return Action::Replay };
+        let Some(target) = self.edit.take() else {
+            return Action::Replay;
+        };
         let text = raw.trim();
         if text.is_empty() && !images {
             return Action::Cancelled;
@@ -185,13 +241,19 @@ impl Backtrack {
         if busy || images || text.starts_with(['/', '!']) {
             return Action::Replay;
         }
-        Action::Submit(BacktrackResend { target, text: text.into() })
+        Action::Submit(BacktrackResend {
+            target,
+            text: text.into(),
+        })
     }
 }
 
 /// Keep the submitted draft available to the caller if validation or commit fails.
 pub fn apply_resend(
-    db: &mut Connection, item: &BacktrackResend, current: &str, busy: bool,
+    db: &mut Connection,
+    item: &BacktrackResend,
+    current: &str,
+    busy: bool,
     typed: impl Fn(&Value) -> Option<String>,
 ) -> Result<(String, RewindOutcome), &'static str> {
     if busy || item.target.session_id != current || item.text.trim().is_empty() {
@@ -202,7 +264,10 @@ pub fn apply_resend(
 }
 
 fn commit(
-    db: &mut Connection, session: &str, target: &Target, typed: impl Fn(&Value) -> Option<String>,
+    db: &mut Connection,
+    session: &str,
+    target: &Target,
+    typed: impl Fn(&Value) -> Option<String>,
 ) -> Result<RewindOutcome, &'static str> {
     let ordinal = isize::try_from(target.ordinal).map_err(|_| "invalid")?;
     let plan = plan_user_turn_rewind(db, session, ordinal, false).map_err(|_| "target_changed")?;
@@ -213,14 +278,18 @@ fn commit(
 }
 
 pub fn fork(
-    db: &mut Connection, target: &Target, current: &str,
+    db: &mut Connection,
+    target: &Target,
+    current: &str,
     branch: impl FnOnce(&mut Connection, &str) -> Option<String>,
     typed: impl Fn(&Value) -> Option<String>,
 ) -> Result<(String, String), &'static str> {
     if current != target.session_id {
         return Err("target_changed");
     }
-    let child = branch(db, current).filter(|id| !id.is_empty() && id != current).ok_or("branch_refused")?;
+    let child = branch(db, current)
+        .filter(|id| !id.is_empty() && id != current)
+        .ok_or("branch_refused")?;
     commit(db, &child, target, typed)?;
     Ok((child, target.expected.clone()))
 }
@@ -233,20 +302,34 @@ mod tests {
     fn browsing_and_cancel_leave_history_intact() {
         let mut state = Backtrack::default();
         let turns = [("a".into(), "".into()), ("b".into(), "".into())];
-        assert_eq!(state.escape("s",&turns,false,false,false), Action::Primed);
-        assert_eq!(state.escape("s",&turns,false,false,false), Action::Browse);
+        assert_eq!(
+            state.escape("s", &turns, false, false, false),
+            Action::Primed
+        );
+        assert_eq!(
+            state.escape("s", &turns, false, false, false),
+            Action::Browse
+        );
         state.key("left");
         assert_eq!(state.key("enter"), Action::Prefill("a".into()));
-        assert_eq!(state.submit(" /model",false,false), Action::Replay);
+        assert_eq!(state.submit(" /model", false, false), Action::Replay);
         assert!(state.edit.is_none());
     }
 
     #[test]
     fn foreign_session_never_rewinds() {
         let item = BacktrackResend {
-            target: Target { session_id:"s".into(), ordinal:0, expected:"a".into() }, text:"b".into(),
+            target: Target {
+                session_id: "s".into(),
+                ordinal: 0,
+                expected: "a".into(),
+            },
+            text: "b".into(),
         };
         let mut db = Connection::open_in_memory().unwrap();
-        assert!(matches!(apply_resend(&mut db,&item,"other",false, |_| panic!()), Err("target_changed")));
+        assert!(matches!(
+            apply_resend(&mut db, &item, "other", false, |_| panic!()),
+            Err("target_changed")
+        ));
     }
 }

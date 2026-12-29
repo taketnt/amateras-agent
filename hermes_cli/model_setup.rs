@@ -25,7 +25,11 @@ pub fn persist_model_selection(
     api_mode: Option<&str>,
 ) -> Result<Value, String> {
     let (provider, model) = super::model_assignment::validated_main_model_selection(
-        provider, model, base_url, &[], false,
+        provider,
+        model,
+        base_url,
+        &[],
+        false,
     )?;
     let (provider, model) = (provider.as_str(), model.as_str());
     if let Some(warning) = data_training_warning(model, Some(provider), base_url) {
@@ -51,7 +55,10 @@ pub fn persist_model_selection(
     ] {
         section.remove(field);
     }
-    if switched || base_url.is_some_and(|url| super::model_assignment::entry_points_elsewhere(&cfg["model"], url)) {
+    if switched
+        || base_url
+            .is_some_and(|url| super::model_assignment::entry_points_elsewhere(&cfg["model"], url))
+    {
         section.remove("headers");
         section.remove("extra_headers");
         section.remove("entra");
@@ -125,7 +132,9 @@ mod tests {
     #[test]
     fn normalizes_before_save_and_refuses_invalid_presets() {
         let mut host = Host(json!({"model":{"key_cmd":"old"}}), false);
-        let saved = persist_model_selection(&mut host, "anthropic/claude-4.6", "anthropic", None, None).unwrap();
+        let saved =
+            persist_model_selection(&mut host, "anthropic/claude-4.6", "anthropic", None, None)
+                .unwrap();
         assert_eq!(saved["default"], "claude-4-6");
         assert!(saved.get("key_cmd").is_none());
         let before = host.0.clone();

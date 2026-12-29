@@ -1,7 +1,14 @@
 //! Approved takeover of an already staged native installation.
-use super::{_launchers::{installation_command, Launch}, update_cmd_git::is_object_id, update_handoff};
+use super::{
+    _launchers::{installation_command, Launch},
+    update_cmd_git::is_object_id,
+    update_handoff,
+};
 use serde_json::Value;
-use std::{ffi::OsString, path::{Path, PathBuf}};
+use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
+};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct Completion {
@@ -15,16 +22,24 @@ pub fn head_sha(head: &str, loose: Option<&str>, packed: &str) -> Option<String>
     let head = head.trim_start_matches('\u{feff}').trim();
     let candidate = if let Some(reference) = head.strip_prefix("ref:") {
         let reference = reference.trim();
-        if !reference.starts_with("refs/") || reference.contains("..") || reference.chars().any(char::is_whitespace) {
+        if !reference.starts_with("refs/")
+            || reference.contains("..")
+            || reference.chars().any(char::is_whitespace)
+        {
             return None;
         }
         match loose {
             Some(value) => value.trim(),
-            None => packed.lines().filter_map(|line| line.split_once(' '))
+            None => packed
+                .lines()
+                .filter_map(|line| line.split_once(' '))
                 .find_map(|(id, name)| (name == reference).then_some(id))?,
         }
-    } else { head };
-    (is_object_id(candidate) && !candidate.bytes().any(|b| b.is_ascii_uppercase())).then(|| candidate.into())
+    } else {
+        head
+    };
+    (is_object_id(candidate) && !candidate.bytes().any(|b| b.is_ascii_uppercase()))
+        .then(|| candidate.into())
 }
 
 pub struct Prepared {
@@ -35,17 +50,38 @@ pub struct Prepared {
 }
 
 pub fn prepare(root: &Path, request: &Value, sha: &str) -> Result<Prepared, String> {
-    let selected = root.canonicalize().map_err(|_| "installation unavailable")?;
-    let claimed = Path::new(request["root"].as_str().ok_or("missing installation root")?);
+    let selected = root
+        .canonicalize()
+        .map_err(|_| "installation unavailable")?;
+    let claimed = Path::new(
+        request["root"]
+            .as_str()
+            .ok_or("missing installation root")?,
+    );
     if !claimed.is_absolute() || claimed.canonicalize().ok().as_ref() != Some(&selected) {
         return Err("foreign installation".into());
     }
-    let update_id = request["update_id"].as_str().filter(|s| !s.is_empty() && s.len() <= 128 &&
-        s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))).ok_or("invalid update identity")?;
+    let update_id = request["update_id"]
+        .as_str()
+        .filter(|s| {
+            !s.is_empty()
+                && s.len() <= 128
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+        })
+        .ok_or("invalid update identity")?;
     let sha = head_sha(sha, None, "").ok_or("invalid checkout identity")?;
-    let command = installation_command(&selected, &[OsString::from("update")],
-        request["home"].as_str().map(Path::new))?;
-    Ok(Prepared { root:selected, command, update_id:update_id.to_owned(), sha })
+    let command = installation_command(
+        &selected,
+        &[OsString::from("update")],
+        request["home"].as_str().map(Path::new),
+    )?;
+    Ok(Prepared {
+        root: selected,
+        command,
+        update_id: update_id.to_owned(),
+        sha,
+    })
 }
 
 /// The host authorizes the exact installation and update, retains the lock and
@@ -61,22 +97,41 @@ pub trait TakeoverHost {
 }
 
 pub fn takeover(
-    root: &Path, payload: &Value, args: &[OsString], sha: &str, host: &mut impl TakeoverHost,
+    root: &Path,
+    payload: &Value,
+    args: &[OsString],
+    sha: &str,
+    host: &mut impl TakeoverHost,
 ) -> Result<Completion, String> {
-    let request = update_handoff::takeover_request(payload, args).map_err(|_| "invalid update handoff")?;
-    if request.get("stopped_serves").is_some() { return Err("separate serve recovery required".into()); }
+    let request =
+        update_handoff::takeover_request(payload, args).map_err(|_| "invalid update handoff")?;
+    if request.get("stopped_serves").is_some() {
+        return Err("separate serve recovery required".into());
+    }
     let plan = prepare(root, &request, sha)?;
-    if !host.authorize(&plan, &request) { return Err("takeover denied".into()); }
+    if !host.authorize(&plan, &request) {
+        return Err("takeover denied".into());
+    }
     host.lock(&plan.root)?;
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let transition = host.arm_restart(&plan).and_then(|_| host.commit_staged(&plan));
+        let transition = host
+            .arm_restart(&plan)
+            .and_then(|_| host.commit_staged(&plan));
         let mut result = if transition.is_err() {
-            Completion { code: 1, ..Completion::default() }
+            Completion {
+                code: 1,
+                ..Completion::default()
+            }
         } else {
             // Once installed, unacknowledged completion is owed, not a second commit.
-            plan.command.revalidate().map_err(String::from)
+            plan.command
+                .revalidate()
+                .map_err(String::from)
                 .and_then(|_| host.finish(&plan, &request))
-                .unwrap_or(Completion { finish_owed:true, ..Completion::default() })
+                .unwrap_or(Completion {
+                    finish_owed: true,
+                    ..Completion::default()
+                })
         };
         if !result.receipt_handled {
             result.receipt_handled = host.record(&plan, result);
@@ -96,7 +151,10 @@ mod tests {
     #[test]
     fn require_exact_packed_reference() {
         let sha = "a".repeat(40);
-        let packed = format!("{} refs/heads/not-main\n{sha} refs/heads/main\n", "b".repeat(40));
+        let packed = format!(
+            "{} refs/heads/not-main\n{sha} refs/heads/main\n",
+            "b".repeat(40)
+        );
         assert_eq!(head_sha("ref: refs/heads/main", None, &packed), Some(sha));
         assert!(head_sha("ref: refs/../escape", Some(&"c".repeat(40)), "").is_none());
         assert!(head_sha("1234", None, "").is_none());

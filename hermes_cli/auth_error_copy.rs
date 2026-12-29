@@ -24,11 +24,26 @@ pub fn device_flow_error(code: &str) -> Failure {
 }
 
 pub fn is_network_error(class: &str) -> bool {
-    matches!(class, "ConnectError" | "ConnectTimeout" | "ReadTimeout" | "PoolTimeout"
-        | "WriteTimeout" | "TimeoutException" | "RemoteProtocolError" | "ReadError"
-        | "ProxyError" | "UnsupportedProtocol" | "NetworkError" | "ConnectionError"
-        | "ConnectionAbortedError" | "ConnectionRefusedError" | "ConnectionResetError"
-        | "BrokenPipeError" | "TimeoutError")
+    matches!(
+        class,
+        "ConnectError"
+            | "ConnectTimeout"
+            | "ReadTimeout"
+            | "PoolTimeout"
+            | "WriteTimeout"
+            | "TimeoutException"
+            | "RemoteProtocolError"
+            | "ReadError"
+            | "ProxyError"
+            | "UnsupportedProtocol"
+            | "NetworkError"
+            | "ConnectionError"
+            | "ConnectionAbortedError"
+            | "ConnectionRefusedError"
+            | "ConnectionResetError"
+            | "BrokenPipeError"
+            | "TimeoutError"
+    )
 }
 
 pub fn is_device_code_expired(code: &str, oauth_code: &str) -> bool {
@@ -59,7 +74,9 @@ fn lead(error: Failure) -> &'static str {
         Failure::ExpiredCode => "The sign-in code expired. Request a new code.",
         Failure::AccessDenied => "Sign-in was declined in the browser.",
         Failure::InvalidGrant => "The sign-in code was rejected. Request a new code.",
-        Failure::InvalidClient => "The server did not recognize this client. Check the installed version.",
+        Failure::InvalidClient => {
+            "The server did not recognize this client. Check the installed version."
+        }
         Failure::DeviceRejected => "The server rejected the sign-in request.",
         Failure::Cancelled => "Sign-in was cancelled.",
         Failure::Network => "The provider could not be reached. Check your connection or proxy.",
@@ -68,7 +85,10 @@ fn lead(error: Failure) -> &'static str {
 }
 
 pub fn sign_in_failure_lines(error: Failure) -> Vec<String> {
-    vec![format!("{} Run 'amateras model' to try again.", lead(error))]
+    vec![format!(
+        "{} Run 'amateras model' to try again.",
+        lead(error)
+    )]
 }
 
 pub fn provider_setup_failure_lines(error: Failure) -> Vec<String> {
@@ -83,9 +103,14 @@ pub fn unknown_provider_hint(issues: &[ConfigIssue]) -> String {
     if issues.is_empty() {
         return String::new();
     }
-    let mut lines = vec!["Config issue detected. Run 'amateras doctor' for full diagnostics.".to_owned()];
+    let mut lines =
+        vec!["Config issue detected. Run 'amateras doctor' for full diagnostics.".to_owned()];
     for issue in issues {
-        let severity = if issue.severity == "error" { "ERROR" } else { "WARNING" };
+        let severity = if issue.severity == "error" {
+            "ERROR"
+        } else {
+            "WARNING"
+        };
         let message = issue.message.lines().next().unwrap_or_default();
         lines.push(format!("  [{severity}] {message}"));
         if let Some(hint) = issue.hint.lines().next().filter(|s| !s.is_empty()) {
@@ -101,16 +126,26 @@ mod tests {
 
     #[test]
     fn expired_codes_are_not_transport_timeouts() {
-        assert_eq!(classify("TimeoutError", None, "device_code_timeout", ""), Failure::ExpiredCode);
+        assert_eq!(
+            classify("TimeoutError", None, "device_code_timeout", ""),
+            Failure::ExpiredCode
+        );
         assert_eq!(classify("TimeoutError", None, "", ""), Failure::Network);
-        assert_eq!(classify("SystemExit", Some(130), "", ""), Failure::Cancelled);
+        assert_eq!(
+            classify("SystemExit", Some(130), "", ""),
+            Failure::Cancelled
+        );
         assert!(!is_cancelled("SystemExit", Some(1)));
         assert_eq!(sign_in_failure_lines(Failure::Cancelled).len(), 1);
     }
 
     #[test]
     fn hints_only_include_first_line() {
-        let issue = ConfigIssue { severity:"error".into(), message:"bad setting".into(), hint:"fix\nhidden".into() };
+        let issue = ConfigIssue {
+            severity: "error".into(),
+            message: "bad setting".into(),
+            hint: "fix\nhidden".into(),
+        };
         let text = unknown_provider_hint(&[issue]);
         assert!(text.contains("[ERROR] bad setting"));
         assert!(!text.contains("hidden"));

@@ -19,16 +19,20 @@ pub struct DeclaredProvider {
 }
 
 fn adopted(id: &str) -> bool {
-    ADOPTED_PROVIDERS.contains(&id) || id.strip_prefix("custom:").is_some_and(|s| {
-        !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
-    })
+    ADOPTED_PROVIDERS.contains(&id)
+        || id.strip_prefix("custom:").is_some_and(|s| {
+            !s.is_empty()
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+        })
 }
 
 fn checked(url: &str) -> Option<&str> {
     let url = url.trim();
     let host = hostname(url)?;
     if url.contains(['@', '?', '#', '%', '\\'])
-        || host == "nousresearch.com" || host.ends_with(".nousresearch.com")
+        || host == "nousresearch.com"
+        || host.ends_with(".nousresearch.com")
         || !matches!(url.split_once("://")?.0, "http" | "https")
     {
         return None;
@@ -37,7 +41,11 @@ fn checked(url: &str) -> Option<&str> {
 }
 
 pub fn default_api_key_base_url<'a>(default: &'a str, env_url: &'a str) -> &'a str {
-    if env_url.is_empty() { default } else { env_url.trim_end_matches('/') }
+    if env_url.is_empty() {
+        default
+    } else {
+        env_url.trim_end_matches('/')
+    }
 }
 
 pub fn provider_env_base_url(
@@ -48,24 +56,32 @@ pub fn provider_env_base_url(
     if !adopted(&descriptor.slug) || !name.ends_with("_URL") {
         return None;
     }
-    local(name).map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
+    local(name)
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
 }
 
 /// A bad override fails closed, without substituting a different route.
 pub fn resolve_provider_base_url(
-    provider: &str, default: &str, env_url: &str,
+    provider: &str,
+    default: &str,
+    env_url: &str,
 ) -> Result<String, &'static str> {
     if !adopted(provider) {
         return Err("invalid_provider");
     }
     checked(default_api_key_base_url(default, env_url.trim()))
-        .map(str::to_owned).ok_or("invalid_endpoint")
+        .map(str::to_owned)
+        .ok_or("invalid_endpoint")
 }
 
 fn enabled(entry: &Value) -> bool {
     match entry.get("enabled") {
         None => true,
-        Some(Value::String(s)) => !matches!(s.trim().to_ascii_lowercase().as_str(), "false" | "no" | "off" | "0"),
+        Some(Value::String(s)) => !matches!(
+            s.trim().to_ascii_lowercase().as_str(),
+            "false" | "no" | "off" | "0"
+        ),
         Some(Value::Bool(b)) => *b,
         Some(Value::Number(n)) => n.as_f64() != Some(0.0),
         _ => false,
@@ -75,32 +91,51 @@ fn enabled(entry: &Value) -> bool {
 /// All reads are profile-local. The callback reports presence only, and never
 /// executes a command, resolves a secret or initiates a catalog probe.
 pub fn resolve_declared_api_key_provider(
-    provider: &str, config: &Value, present: impl FnOnce(&str, &str) -> bool,
+    provider: &str,
+    config: &Value,
+    present: impl FnOnce(&str, &str) -> bool,
 ) -> Result<DeclaredProvider, &'static str> {
     let provider = provider.trim();
     if !adopted(provider) {
         return Err("invalid_provider");
     }
     let rows = config["providers"].as_object().ok_or("invalid_provider")?;
-    let entry = rows.get(provider).filter(|v| v.is_object())
-        .or_else(|| rows.iter().find(|(k, v)| k.trim() == provider && v.is_object()).map(|(_,v)| v))
-        .filter(|e| enabled(e)).ok_or("invalid_provider")?;
-    let field = |k: &str| entry[k].as_str().map(str::trim).filter(|s| !s.is_empty());
-    let url = field("base_url").or_else(|| field("api")).or_else(|| field("url"))
+    let entry = rows
+        .get(provider)
+        .filter(|v| v.is_object())
+        .or_else(|| {
+            rows.iter()
+                .find(|(k, v)| k.trim() == provider && v.is_object())
+                .map(|(_, v)| v)
+        })
+        .filter(|e| enabled(e))
         .ok_or("invalid_provider")?;
-    let base_url = checked(url).ok_or("invalid_endpoint")?.trim_end_matches('/').to_owned();
+    let field = |k: &str| entry[k].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let url = field("base_url")
+        .or_else(|| field("api"))
+        .or_else(|| field("url"))
+        .ok_or("invalid_provider")?;
+    let base_url = checked(url)
+        .ok_or("invalid_endpoint")?
+        .trim_end_matches('/')
+        .to_owned();
     let key = field("key_env").or_else(|| field("api_key_env"));
     let source = if field("key_cmd").is_some() {
         Source::CommandRequired
     } else if entry_has_secret(field("api_key"), None) {
         Source::InlinePresent
-    } else if key.is_some_and(|k| k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-        && present(provider, k)) {
+    } else if key.is_some_and(|k| {
+        k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') && present(provider, k)
+    }) {
         Source::EnvironmentPresent
     } else {
         Source::Config
     };
-    Ok(DeclaredProvider { provider: provider.to_owned(), base_url, source })
+    Ok(DeclaredProvider {
+        provider: provider.to_owned(),
+        base_url,
+        source,
+    })
 }
 
 #[cfg(test)]
@@ -122,7 +157,8 @@ mod tests {
 
     #[test]
     fn explicit_local_source_precedence() {
-        let mut cfg = json!({"providers":{"custom":{"api":"https://example.org/","key_env":"KEY"}}});
+        let mut cfg =
+            json!({"providers":{"custom":{"api":"https://example.org/","key_env":"KEY"}}});
         let entry = resolve_declared_api_key_provider("custom", &cfg, |_, k| k == "KEY").unwrap();
         assert_eq!(entry.base_url, "https://example.org");
         assert_eq!(entry.source, Source::EnvironmentPresent);

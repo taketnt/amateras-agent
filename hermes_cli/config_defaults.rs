@@ -818,13 +818,23 @@ pub fn default_config() -> Value {
     cfg["voice"] = voice_defaults();
     let mut slots = Map::new();
     for (name, timeout) in [
-        ("vision",120), ("compression",120), ("approval",30), ("mcp",30),
-        ("memory_query_rewrite",8), ("tts_audio_tags",30), ("voice_chat",120),
-        ("triage_specifier",120), ("kanban_decomposer",180), ("profile_describer",60),
-        ("goal_judge",60), ("group_router",20), ("curator",600), ("monitor",60),
-        ("background_review",120),
+        ("vision", 120),
+        ("compression", 120),
+        ("approval", 30),
+        ("mcp", 30),
+        ("memory_query_rewrite", 8),
+        ("tts_audio_tags", 30),
+        ("voice_chat", 120),
+        ("triage_specifier", 120),
+        ("kanban_decomposer", 180),
+        ("profile_describer", 60),
+        ("goal_judge", 60),
+        ("group_router", 20),
+        ("curator", 600),
+        ("monitor", 60),
+        ("background_review", 120),
     ] {
-        let mut slot = aux(json!(timeout),name != "memory_query_rewrite",Map::new());
+        let mut slot = aux(json!(timeout), name != "memory_query_rewrite", Map::new());
         slot["enabled"] = json!(false);
         slot["provider"] = json!("");
         match name {
@@ -833,7 +843,7 @@ pub fn default_config() -> Value {
             "voice_chat" => slot["reasoning_effort"] = json!("none"),
             _ => {}
         }
-        slots.insert(name.to_string(),slot);
+        slots.insert(name.to_string(), slot);
     }
     cfg["auxiliary"] = Value::Object(slots);
     cfg
@@ -843,24 +853,42 @@ pub fn default_config() -> Value {
 pub fn optional_env_vars() -> OptionalEnvVars {
     let vars = OptionalEnvVars::default();
     for (key, category, secret, label) in [
-        ("OPENROUTER_API_KEY",PROV,true,"OpenRouter API key"),
-        ("VERTEX_CREDENTIALS_PATH",PROV,false,"Vertex credentials path"),
-        ("AWS_REGION",PROV,false,"AWS region"),
-        ("AWS_PROFILE",PROV,false,"AWS profile"),
-        ("AZURE_FOUNDRY_API_KEY",PROV,true,"Azure Foundry API key"),
-        ("AZURE_FOUNDRY_BASE_URL",PROV,false,"Azure Foundry base URL"),
-        ("EXA_API_KEY",TOOL,true,"Exa API key"),
-        ("SLACK_BOT_TOKEN",MSG,true,"Slack bot token"),
-        ("SLACK_APP_TOKEN",MSG,true,"Slack app token"),
-        ("SLACK_ALLOWED_USERS",MSG,false,"Allowed Slack users"),
-        ("GATEWAY_ALLOW_ALL_USERS",MSG,false,"Allow all gateway users"),
-        ("API_SERVER_ENABLED",MSG,false,"API server enabled"),
-        ("API_SERVER_HOST",MSG,false,"API server host"),
-        ("API_SERVER_PORT",MSG,false,"API server port"),
-        ("API_SERVER_MODEL_NAME",MSG,false,"API model name"),
-        ("API_SERVER_KEY",MSG,true,"API server key"),
+        ("OPENROUTER_API_KEY", PROV, true, "OpenRouter API key"),
+        (
+            "VERTEX_CREDENTIALS_PATH",
+            PROV,
+            false,
+            "Vertex credentials path",
+        ),
+        ("AWS_REGION", PROV, false, "AWS region"),
+        ("AWS_PROFILE", PROV, false, "AWS profile"),
+        ("AZURE_FOUNDRY_API_KEY", PROV, true, "Azure Foundry API key"),
+        (
+            "AZURE_FOUNDRY_BASE_URL",
+            PROV,
+            false,
+            "Azure Foundry base URL",
+        ),
+        ("EXA_API_KEY", TOOL, true, "Exa API key"),
+        ("SLACK_BOT_TOKEN", MSG, true, "Slack bot token"),
+        ("SLACK_APP_TOKEN", MSG, true, "Slack app token"),
+        ("SLACK_ALLOWED_USERS", MSG, false, "Allowed Slack users"),
+        (
+            "GATEWAY_ALLOW_ALL_USERS",
+            MSG,
+            false,
+            "Allow all gateway users",
+        ),
+        ("API_SERVER_ENABLED", MSG, false, "API server enabled"),
+        ("API_SERVER_HOST", MSG, false, "API server host"),
+        ("API_SERVER_PORT", MSG, false, "API server port"),
+        ("API_SERVER_MODEL_NAME", MSG, false, "API model name"),
+        ("API_SERVER_KEY", MSG, true, "API server key"),
     ] {
-        vars.insert(key.into(),category.make(label,label,&json!({"password":secret})));
+        vars.insert(
+            key.into(),
+            category.make(label, label, &json!({"password":secret})),
+        );
     }
     vars
 }
@@ -874,7 +902,7 @@ mod tests {
         let mut a = default_config();
         a["voice"]["auto_tts"] = json!(true);
         let b = default_config();
-        assert_eq!(b["voice"]["auto_tts"],false);
+        assert_eq!(b["voice"]["auto_tts"], false);
         assert_eq!(b["_config_version"], CONFIG_VERSION);
         assert!(super::super::config_schema::validate_registered_sections(&b).is_empty());
     }
@@ -882,9 +910,13 @@ mod tests {
     #[test]
     fn no_default_remote_or_secondary_requests() {
         let cfg = default_config();
-        assert_eq!(cfg["auth"]["adopt_external_logins"],false);
-        assert_eq!(cfg["web"]["search_backend"],"exa");
+        assert_eq!(cfg["auth"]["adopt_external_logins"], false);
+        assert_eq!(cfg["web"]["search_backend"], "exa");
         assert!(!cfg.to_string().contains("https://"));
-        assert!(cfg["auxiliary"].as_object().unwrap().values().all(|slot| slot["enabled"] == false));
+        assert!(cfg["auxiliary"]
+            .as_object()
+            .unwrap()
+            .values()
+            .all(|slot| slot["enabled"] == false));
     }
 }

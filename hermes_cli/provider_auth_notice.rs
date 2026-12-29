@@ -39,7 +39,8 @@ fn label(id: &str) -> &'static str {
 }
 
 pub fn apply_provider_auth_event(
-    track: &mut ProviderAuthNoticeTrack, event: &Value,
+    track: &mut ProviderAuthNoticeTrack,
+    event: &Value,
 ) -> (bool, Option<Value>) {
     let provider = normalized(&event["provider"]);
     let status = normalized(&event["status"]);
@@ -77,7 +78,9 @@ pub fn apply_provider_auth_event(
         "status":status,"reason":reason,"detail":detail,"checked_at":ts});
     let prev = track.entries.insert(key, entry.clone());
     let changed = prev.as_ref().is_none_or(|p| {
-        ["status","reason","detail"].iter().any(|field| p[*field] != entry[*field])
+        ["status", "reason", "detail"]
+            .iter()
+            .any(|field| p[*field] != entry[*field])
     });
     let restored = status == "healthy" && prev.is_some_and(|p| p["status"] == "stale");
     (changed, restored.then_some(entry))
@@ -97,7 +100,10 @@ pub fn format_stale_cli_notice(entry: &Value) -> String {
 }
 
 pub fn format_restored_cli_notice(entry: &Value) -> String {
-    format!("✓ {} OAuth reconnected.", label(&normalized(&entry["provider"])))
+    format!(
+        "✓ {} OAuth reconnected.",
+        label(&normalized(&entry["provider"]))
+    )
 }
 
 #[cfg(test)]
@@ -111,7 +117,13 @@ mod tests {
             "detail":"untrusted","checked_at":10,"cli_command":"untrusted"});
         assert!(apply_provider_auth_event(&mut track, &event).0);
         assert!(!apply_provider_auth_event(&mut track, &event).0);
-        assert!(!track.entries.values().next().unwrap().to_string().contains("untrusted"));
+        assert!(!track
+            .entries
+            .values()
+            .next()
+            .unwrap()
+            .to_string()
+            .contains("untrusted"));
         event["status"] = json!("healthy");
         event["profile"] = json!("two");
         assert!(apply_provider_auth_event(&mut track, &event).1.is_none());

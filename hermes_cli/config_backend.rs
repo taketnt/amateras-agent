@@ -69,7 +69,10 @@ fn write_local(
         use std::os::unix::fs::DirBuilderExt;
         builder.mode(0o700);
     }
-    builder.recursive(true).create(home).map_err(|e| e.to_string())?;
+    builder
+        .recursive(true)
+        .create(home)
+        .map_err(|e| e.to_string())?;
     let mut store = ConfigStore::for_home(home);
     let path = store.config_path().to_owned();
     let _locks = config_write_locks(&[&path]).map_err(|e| format!("config lock: {e}"))?;
@@ -105,12 +108,20 @@ mod tests {
         let home = env::temp_dir().join(format!("amateras-backend-test-{}", std::process::id()));
         fs::create_dir(&home).unwrap();
         let file = home.join("config.yaml");
-        write_local(&home, |doc| { doc["a"] = json!(3); Ok(()) }).unwrap();
-        assert_eq!(read_local(&mut ConfigStore::for_home(&home)).unwrap()["a"], 3);
+        write_local(&home, |doc| {
+            doc["a"] = json!(3);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            read_local(&mut ConfigStore::for_home(&home)).unwrap()["a"],
+            3
+        );
         assert!(write_local(&home, |_| {
             fs::write(&file, "x: 4").unwrap();
             Ok(())
-        }).is_err());
+        })
+        .is_err());
         assert!(write_local(&home, |_| Ok(())).is_err());
         assert_eq!(fs::read_to_string(file).unwrap(), "x: 4");
         fs::remove_dir_all(home).unwrap();

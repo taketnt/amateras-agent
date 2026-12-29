@@ -73,7 +73,9 @@ impl ProviderAuthHealth {
             v["reason"] = json!(r.as_str());
             v["detail"] = json!(r.detail());
         }
-        if let Some(name) = &self.profile { v["profile"] = json!(name); }
+        if let Some(name) = &self.profile {
+            v["profile"] = json!(name);
+        }
         v
     }
 }
@@ -108,33 +110,41 @@ impl Verification {
 
 /// Verification is a completed user-authorized observation, never a trigger.
 pub fn evaluate_provider_auth_health(
-    provider: &str, profile: &str, grant: Grant, verification: Option<Verification>, now: f64,
+    provider: &str,
+    profile: &str,
+    grant: Grant,
+    verification: Option<Verification>,
+    now: f64,
 ) -> ProviderAuthHealth {
     use AuthHealthStatus::*;
     use StaleReason::*;
     let provider = provider.trim().to_ascii_lowercase();
-    let (status, reason) = if !WATCHED_OAUTH_PROVIDERS.contains(&provider.as_str()) || grant == Grant::Absent {
-        (Absent,None)
-    } else {
-        match verification {
-            Some(Verification::Accepted) => (Healthy,None),
-            Some(Verification::Rejected) => (Stale,Some(ApiRejected401)),
-            Some(Verification::RefreshRejected) => (Stale,Some(RefreshRejected)),
-            Some(Verification::Missing) => (Stale,Some(MissingTokens)),
-            Some(Verification::Unreachable) => (Stale,Some(ProbeUnreachable)),
-            None => match grant {
-                Grant::Healthy => (Healthy,None),
-                Grant::Terminal => (Stale,Some(RefreshRejected)),
-                Grant::Transient => (Stale,Some(ProbeUnreachable)),
-                Grant::NeedsRefresh => (Stale,Some(ExpiredNoRefresh)),
-                Grant::Absent => (Absent,None),
+    let (status, reason) =
+        if !WATCHED_OAUTH_PROVIDERS.contains(&provider.as_str()) || grant == Grant::Absent {
+            (Absent, None)
+        } else {
+            match verification {
+                Some(Verification::Accepted) => (Healthy, None),
+                Some(Verification::Rejected) => (Stale, Some(ApiRejected401)),
+                Some(Verification::RefreshRejected) => (Stale, Some(RefreshRejected)),
+                Some(Verification::Missing) => (Stale, Some(MissingTokens)),
+                Some(Verification::Unreachable) => (Stale, Some(ProbeUnreachable)),
+                None => match grant {
+                    Grant::Healthy => (Healthy, None),
+                    Grant::Terminal => (Stale, Some(RefreshRejected)),
+                    Grant::Transient => (Stale, Some(ProbeUnreachable)),
+                    Grant::NeedsRefresh => (Stale, Some(ExpiredNoRefresh)),
+                    Grant::Absent => (Absent, None),
+                },
             }
-        }
-    };
+        };
     let name = profile.trim();
     ProviderAuthHealth {
-        provider, status, reason, checked_at:now,
-        profile: (!name.is_empty() && name!="default").then(||name.to_owned()),
+        provider,
+        status,
+        reason,
+        checked_at: now,
+        profile: (!name.is_empty() && name != "default").then(|| name.to_owned()),
     }
 }
 
@@ -144,11 +154,19 @@ mod tests {
 
     #[test]
     fn rejection_and_transport_errors_are_distinct() {
-        let check = |code| evaluate_provider_auth_health("anthropic","default",Grant::Healthy,
-            Some(Verification::from_http(code)),1.0).to_payload();
-        assert_eq!(check(403)["reason"],"api_rejected_401");
-        assert_eq!(check(429)["reason"],"probe_unreachable");
+        let check = |code| {
+            evaluate_provider_auth_health(
+                "anthropic",
+                "default",
+                Grant::Healthy,
+                Some(Verification::from_http(code)),
+                1.0,
+            )
+            .to_payload()
+        };
+        assert_eq!(check(403)["reason"], "api_rejected_401");
+        assert_eq!(check(429)["reason"], "probe_unreachable");
         assert!(check(204).get("profile").is_none());
-        assert_eq!(check(204)["status"],"healthy");
+        assert_eq!(check(204)["status"], "healthy");
     }
 }

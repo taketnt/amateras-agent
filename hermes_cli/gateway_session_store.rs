@@ -6,46 +6,79 @@ use super::{
     gateway_owner_restart::{wait_for_successor, OpenError, Wait},
 };
 use crate::agent::session_source::{create_surface, CLI_FAMILY_SOURCES, ONESHOT_SOURCE};
-use serde_json::{json,Value};
+use serde_json::{json, Value};
 use std::{collections::BTreeMap, time::Duration};
 
 pub fn session_label(id: &str) -> &str {
     match id.strip_prefix("local-") {
-        Some(rest) if rest.len() == 64 && rest.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) => &rest[..8],
+        Some(rest)
+            if rest.len() == 64
+                && rest
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) =>
+        {
+            &rest[..8]
+        }
         _ => id,
     }
 }
 
 pub fn create_source(
-    source: &str, offered: &[Value], explicit: bool, finite: bool,
+    source: &str,
+    offered: &[Value],
+    explicit: bool,
+    finite: bool,
 ) -> Result<String, &'static str> {
     let source = create_surface(source);
-    if offered.is_empty() || offered.iter().any(|v| v == source) { return Ok(source.into()); }
-    if explicit { return Err("unsupported session source"); }
-    if finite && offered.iter().any(|s| s == ONESHOT_SOURCE) { return Ok(ONESHOT_SOURCE.into()); }
-    if offered.iter().any(|s| s == "cli") { Ok("cli".into()) } else { Err("no CLI session source") }
+    if offered.is_empty() || offered.iter().any(|v| v == source) {
+        return Ok(source.into());
+    }
+    if explicit {
+        return Err("unsupported session source");
+    }
+    if finite && offered.iter().any(|s| s == ONESHOT_SOURCE) {
+        return Ok(ONESHOT_SOURCE.into());
+    }
+    if offered.iter().any(|s| s == "cli") {
+        Ok("cli".into())
+    } else {
+        Err("no CLI session source")
+    }
 }
 
 pub fn create_params(
-    launch: &Value, source: &str, cwd: &str, local_cwd: Option<&str>,
-    title: Option<&str>, request_id: &str,
+    launch: &Value,
+    source: &str,
+    cwd: &str,
+    local_cwd: Option<&str>,
+    title: Option<&str>,
+    request_id: &str,
 ) -> Result<Value, &'static str> {
     if request_id.trim().is_empty() || source.is_empty() || !launch.is_object() {
         return Err("invalid session request");
     }
-    if ["api_key","base_url","client_env","headers","token"].iter().any(|k| !launch[*k].is_null()) {
+    if ["api_key", "base_url", "client_env", "headers", "token"]
+        .iter()
+        .any(|k| !launch[*k].is_null())
+    {
         return Err("session credentials and endpoint overrides are not accepted");
     }
     let mut params = requested_policy(launch);
-    for k in ["run_budget","verbose"] {
-        if !launch[k].is_null() && launch[k] != false { params[k] = launch[k].clone(); }
+    for k in ["run_budget", "verbose"] {
+        if !launch[k].is_null() && launch[k] != false {
+            params[k] = launch[k].clone();
+        }
     }
     params["source"] = json!(source);
     params["cwd"] = json!(cwd);
     params["row_cwd"] = json!(if CLI_FAMILY_SOURCES.contains(&source) {
         local_cwd.unwrap_or_default()
-    } else { "" });
-    if let Some(t) = title.filter(|t| !t.is_empty()) { params["title"] = json!(t); }
+    } else {
+        ""
+    });
+    if let Some(t) = title.filter(|t| !t.is_empty()) {
+        params["title"] = json!(t);
+    }
     params["request_id"] = json!(request_id);
     Ok(params)
 }
@@ -63,25 +96,38 @@ impl GatewaySessionStore {
     }
 
     pub fn adopt(&mut self, snapshot: Value) -> Result<String, &'static str> {
-        let id = snapshot["stored_session_id"].as_str()
-            .filter(|s| !s.trim().is_empty()).ok_or("invalid session snapshot")?.to_owned();
+        let id = snapshot["stored_session_id"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or("invalid session snapshot")?
+            .to_owned();
         self.snapshots.insert(id.clone(), snapshot);
         self.current = Some(id.clone());
         Ok(id)
     }
 
     pub fn attach<T: Transport>(
-        &mut self, client: &mut GatewayClient<T>, id: &str, args: &Value, cwd: &str,
-    ) -> Result<String,String> {
-        if id.trim().is_empty() { return Err("missing session".into()); }
+        &mut self,
+        client: &mut GatewayClient<T>,
+        id: &str,
+        args: &Value,
+        cwd: &str,
+    ) -> Result<String, String> {
+        if id.trim().is_empty() {
+            return Err("missing session".into());
+        }
         let snapshot = match self.snapshots.get(id) {
             Some(s) => s.clone(),
-            None => client.call("session.resume",json!({"session_id":id}),None)
+            None => client
+                .call("session.resume", json!({"session_id":id}), None)
                 .map_err(|e| e.reason().to_owned())?,
         };
-        check_resume_policy(args,&snapshot,cwd)?;
-        for key in ["run_budget","verbose"] {
-            if !args[key].is_null() && args[key] != false && args[key] != snapshot["info"]["launch_request"][key] {
+        check_resume_policy(args, &snapshot, cwd)?;
+        for key in ["run_budget", "verbose"] {
+            if !args[key].is_null()
+                && args[key] != false
+                && args[key] != snapshot["info"]["launch_request"][key]
+            {
                 return Err(format!("resume retains frozen {key}"));
             }
         }
@@ -91,37 +137,64 @@ impl GatewaySessionStore {
     /// Use the already prepared parameters on every successor attempt. The connector
     /// must revalidate the profile and enforce the remaining overall time budget.
     pub fn create_through_restart<T: Transport>(
-        &mut self, params: &Value, wait: &mut impl Wait, budget: Duration,
-        mut connect: impl FnMut(Option<Duration>) -> Result<GatewayClient<T>,OpenError>,
-    ) -> Result<String,OpenError> {
-        if !params["request_id"].as_str().is_some_and(|id| !id.trim().is_empty()) {
+        &mut self,
+        params: &Value,
+        wait: &mut impl Wait,
+        budget: Duration,
+        mut connect: impl FnMut(Option<Duration>) -> Result<GatewayClient<T>, OpenError>,
+    ) -> Result<String, OpenError> {
+        if !params["request_id"]
+            .as_str()
+            .is_some_and(|id| !id.trim().is_empty())
+        {
             return Err(Failure::NotSent.into());
         }
-        let snapshot = wait_for_successor(wait,budget,|remaining| {
+        let snapshot = wait_for_successor(wait, budget, |remaining| {
             let mut client = connect(remaining.map(|d| d.min(Duration::from_secs(2))))?;
-            client.call("session.create",params.clone(),remaining.map(|d| d.as_secs().max(1)))
+            client
+                .call(
+                    "session.create",
+                    params.clone(),
+                    remaining.map(|d| d.as_secs().max(1)),
+                )
                 .map_err(OpenError::from)
         })?;
-        self.adopt(snapshot).map_err(|_| OpenError::Rpc(Failure::Disconnected))
+        self.adopt(snapshot)
+            .map_err(|_| OpenError::Rpc(Failure::Disconnected))
     }
 
     /// Keep the mutation receipt until attach succeeds. An interrupted attach must
     /// not create a second child when the user retries the branch operation.
     pub fn branch<T: Transport>(
-        &mut self, client: &mut GatewayClient<T>, parent: &str, title: Option<&str>,
-    ) -> Result<String,String> {
-        let body = if let Some(t) = title.filter(|s| !s.is_empty()) { json!({"title":t}) } else { json!({}) };
-        let result = self.mutations.apply(client,parent,"branch",Payload::Fixed(&body),None)?;
-        let child = result["branched_session_id"].as_str().filter(|id| !id.is_empty()).ok_or("branch_failed")?;
-        let selected = self.attach(client,child,&json!({}),"")?;
-        self.mutations.acknowledge(parent,"branch",Payload::Fixed(&body));
+        &mut self,
+        client: &mut GatewayClient<T>,
+        parent: &str,
+        title: Option<&str>,
+    ) -> Result<String, String> {
+        let body = if let Some(t) = title.filter(|s| !s.is_empty()) {
+            json!({"title":t})
+        } else {
+            json!({})
+        };
+        let result = self
+            .mutations
+            .apply(client, parent, "branch", Payload::Fixed(&body), None)?;
+        let child = result["branched_session_id"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .ok_or("branch_failed")?;
+        let selected = self.attach(client, child, &json!({}), "")?;
+        self.mutations
+            .acknowledge(parent, "branch", Payload::Fixed(&body));
         Ok(selected)
     }
 
     pub fn leave(&mut self, session: &str) {
         self.mutations.retire(session);
         self.snapshots.remove(session);
-        if self.current.as_deref() == Some(session) { self.current = None; }
+        if self.current.as_deref() == Some(session) {
+            self.current = None;
+        }
     }
 }
 
@@ -134,24 +207,35 @@ mod tests {
         #[derive(Default)]
         struct Rpc(usize, usize);
         impl Transport for Rpc {
-            fn authorize(&self, _: &str, _: &Value) -> bool { true }
-            fn request_id(&mut self) -> String { "branch-request".into() }
-            fn exchange(&mut self, req: &Value, _: u64,
-                receive: &mut dyn FnMut(&[u8]) -> Result<bool,Failure>
-            ) -> Result<(),Failure> {
+            fn authorize(&self, _: &str, _: &Value) -> bool {
+                true
+            }
+            fn request_id(&mut self) -> String {
+                "branch-request".into()
+            }
+            fn exchange(
+                &mut self,
+                req: &Value,
+                _: u64,
+                receive: &mut dyn FnMut(&[u8]) -> Result<bool, Failure>,
+            ) -> Result<(), Failure> {
                 let result = match req["method"].as_str().unwrap() {
                     "session.mutate" => {
                         self.0 += 1;
-                        assert_eq!(req["params"]["expected_revision"],3);
-                        assert_eq!(req["params"]["expected_generation"],4);
+                        assert_eq!(req["params"]["expected_revision"], 3);
+                        assert_eq!(req["params"]["expected_generation"], 4);
                         json!({"branched_session_id":"child"})
                     }
                     "session.resume" if req["params"]["session_id"] == "child" => {
                         self.1 += 1;
-                        if self.1 == 1 { return Err(Failure::Disconnected); }
+                        if self.1 == 1 {
+                            return Err(Failure::Disconnected);
+                        }
                         json!({"stored_session_id":"child"})
                     }
-                    "session.resume" => json!({"stored_session_id":"parent","revision":3,"execution_generation":4}),
+                    "session.resume" => {
+                        json!({"stored_session_id":"parent","revision":3,"execution_generation":4})
+                    }
                     _ => panic!(),
                 };
                 let reply = json!({"id":req["id"],"result":result});
@@ -161,25 +245,32 @@ mod tests {
         }
         let mut store = GatewaySessionStore::default();
         let mut c = GatewayClient::new(Rpc::default());
-        assert!(store.branch(&mut c,"parent",None).is_err());
-        assert_eq!(store.branch(&mut c,"parent",None).unwrap(),"child");
-        assert_eq!((c.transport.0,c.transport.1),(1,2));
+        assert!(store.branch(&mut c, "parent", None).is_err());
+        assert_eq!(store.branch(&mut c, "parent", None).unwrap(), "child");
+        assert_eq!((c.transport.0, c.transport.1), (1, 2));
     }
 
     #[test]
     fn labels_only_shorten_canonical_ids() {
-        assert_eq!(session_label(&format!("local-{}", "a".repeat(64))),"aaaaaaaa");
-        assert_eq!(session_label("local-abc"),"local-abc");
+        assert_eq!(
+            session_label(&format!("local-{}", "a".repeat(64))),
+            "aaaaaaaa"
+        );
+        assert_eq!(session_label("local-abc"), "local-abc");
     }
 
     #[test]
     fn source_fallback_and_local_directory_are_bounded() {
-        let sources = [json!("cli"),json!("oneshot")];
-        assert_eq!(create_source("desktop",&sources,false,true).unwrap(),"oneshot");
-        assert!(create_source("desktop",&sources,true,true).is_err());
-        let params = create_params(&json!({}),"gui","/remote",Some("/private"),None,"one").unwrap();
-        assert_eq!(params["row_cwd"],"");
-        assert!(create_params(&json!({"api_key":"x"}),"cli","",None,None,"one").is_err());
+        let sources = [json!("cli"), json!("oneshot")];
+        assert_eq!(
+            create_source("desktop", &sources, false, true).unwrap(),
+            "oneshot"
+        );
+        assert!(create_source("desktop", &sources, true, true).is_err());
+        let params =
+            create_params(&json!({}), "gui", "/remote", Some("/private"), None, "one").unwrap();
+        assert_eq!(params["row_cwd"], "");
+        assert!(create_params(&json!({"api_key":"x"}), "cli", "", None, None, "one").is_err());
     }
 
     #[test]
@@ -187,7 +278,7 @@ mod tests {
         let mut store = GatewaySessionStore::default();
         store.adopt(json!({"stored_session_id":"a"})).unwrap();
         assert!(store.adopt(json!({})).is_err());
-        assert_eq!(store.current().unwrap()["stored_session_id"],"a");
+        assert_eq!(store.current().unwrap()["stored_session_id"], "a");
         store.leave("a");
         assert!(store.current().is_none());
     }

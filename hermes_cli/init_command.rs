@@ -1,9 +1,16 @@
 //! Build an /init request for an explicitly selected workspace. No agent invocation.
 use crate::gateway::session_terminal_cwd::TurnCwd;
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 pub fn build_init_prompt(cwd: &str, existing: Option<&str>, extra: &str) -> String {
-    let action = if existing.is_some() { "UPDATE the existing" } else { "generate an" };
+    let action = if existing.is_some() {
+        "UPDATE the existing"
+    } else {
+        "generate an"
+    };
     let target = Path::new(cwd).join("AGENTS.md");
     let mut prompt = format!(
         "[/init] The user wants you to {action} AGENTS.md project-instructions file for the project at {cwd}.\n\
@@ -36,7 +43,15 @@ pub fn resolve_session_cwd(
     let key = session_key.unwrap_or(&ambient);
     let recorded = sessions.get_session_cwd(if key.is_empty() { "default" } else { key });
     let terminal = std::env::var_os("TERMINAL_CWD").map(PathBuf::from);
-    for dir in [explicit, recorded.map(Path::new), pinned, terminal.as_deref()].into_iter().flatten() {
+    for dir in [
+        explicit,
+        recorded.map(Path::new),
+        pinned,
+        terminal.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
         if dir.is_dir() {
             return dir.canonicalize();
         }
@@ -45,7 +60,10 @@ pub fn resolve_session_cwd(
 }
 
 pub fn build_init_prompt_for_cwd(
-    cwd: Option<&Path>, extra: &str, session_key: Option<&str>, sessions: &TurnCwd,
+    cwd: Option<&Path>,
+    extra: &str,
+    session_key: Option<&str>,
+    sessions: &TurnCwd,
     pinned: Option<&Path>,
 ) -> io::Result<String> {
     let resolved = resolve_session_cwd(cwd, sessions, session_key, pinned)?;
@@ -60,13 +78,18 @@ pub fn build_init_prompt_for_cwd(
                 }
             }
             let raw = fs::read(path)?;
-            Some(String::from_utf8_lossy(raw.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&raw)).into_owned())
+            Some(
+                String::from_utf8_lossy(raw.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&raw))
+                    .into_owned(),
+            )
         }
         Ok(_) => return Err(io::Error::other("expected a project-local AGENTS.md")),
         Err(e) if e.kind() == io::ErrorKind::NotFound => None,
         Err(e) => return Err(e),
     };
-    let root = resolved.to_str().ok_or_else(|| io::Error::other("project path must be UTF-8"))?;
+    let root = resolved
+        .to_str()
+        .ok_or_else(|| io::Error::other("project path must be UTF-8"))?;
     Ok(build_init_prompt(root, existing.as_deref(), extra))
 }
 
@@ -76,9 +99,9 @@ mod tests {
 
     #[test]
     fn even_empty_files_get_update_discipline() {
-        assert!(build_init_prompt("repo",Some(""),"").contains("MERGE DISCIPLINE"));
-        assert!(!build_init_prompt("repo",None,"").contains("MERGE DISCIPLINE"));
-        let merged = build_init_prompt("repo",Some("Rule"),"  preserve  ");
+        assert!(build_init_prompt("repo", Some(""), "").contains("MERGE DISCIPLINE"));
+        assert!(!build_init_prompt("repo", None, "").contains("MERGE DISCIPLINE"));
+        let merged = build_init_prompt("repo", Some("Rule"), "  preserve  ");
         assert!(merged.contains("\nRule\n"));
         assert!(merged.ends_with("\npreserve"));
     }
@@ -88,6 +111,9 @@ mod tests {
         let temp = std::env::temp_dir().canonicalize().unwrap();
         let mut sessions = TurnCwd::default();
         sessions.record_session_cwd("id", temp.to_str().unwrap());
-        assert_eq!(resolve_session_cwd(Some(Path::new("")), &sessions, Some("id"), None).unwrap(), temp);
+        assert_eq!(
+            resolve_session_cwd(Some(Path::new("")), &sessions, Some("id"), None).unwrap(),
+            temp
+        );
     }
 }

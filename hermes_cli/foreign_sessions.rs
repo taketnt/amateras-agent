@@ -21,7 +21,12 @@ pub enum Source {
 
 impl Source {
     pub fn parse(source: &str) -> Result<Self, &'static str> {
-        match source.trim().trim_start_matches('@').to_ascii_lowercase().as_str() {
+        match source
+            .trim()
+            .trim_start_matches('@')
+            .to_ascii_lowercase()
+            .as_str()
+        {
             "claude" => Ok(Self::Claude),
             "codex" => Ok(Self::Codex),
             _ => Err("unknown session source"),
@@ -31,63 +36,105 @@ impl Source {
         let path = path.to_string_lossy().replace('\\', "/");
         if path.contains("/.codex/") || path.rsplit('/').next()?.starts_with("rollout-") {
             Some(Self::Codex)
-        } else if path.contains("/.claude/") || path.ends_with(".jsonl") && path.contains("claude") {
+        } else if path.contains("/.claude/") || path.ends_with(".jsonl") && path.contains("claude")
+        {
             Some(Self::Claude)
         } else {
             None
         }
     }
     pub fn id(self) -> &'static str {
-        match self { Self::Claude => "claude", Self::Codex => "codex" }
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+        }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Claude => "Claude Code", Self::Codex => "Codex CLI" }
+        match self {
+            Self::Claude => "Claude Code",
+            Self::Codex => "Codex CLI",
+        }
     }
     pub fn db_name(self) -> &'static str {
-        match self { Self::Claude => "claude-code", Self::Codex => "codex-cli" }
+        match self {
+            Self::Claude => "claude-code",
+            Self::Codex => "codex-cli",
+        }
     }
     pub fn default_root(self, home: &Path, configured: Option<&Path>) -> PathBuf {
         let (base, folder) = match self {
             Self::Claude => (".claude", "projects"),
             Self::Codex => (".codex", "sessions"),
         };
-        let root = configured.filter(|p| !p.as_os_str().is_empty()).map_or_else(
-            || home.join(base),
-            |path| path.strip_prefix("~").map_or_else(|_| path.to_owned(), |p| home.join(p)),
-        );
+        let root = configured
+            .filter(|p| !p.as_os_str().is_empty())
+            .map_or_else(
+                || home.join(base),
+                |path| {
+                    path.strip_prefix("~")
+                        .map_or_else(|_| path.to_owned(), |p| home.join(p))
+                },
+            );
         root.join(folder)
     }
 }
 
 fn wrapper(text: &str) -> bool {
     let lower = text.trim_start().to_ascii_lowercase();
-    let Some(tag) = lower.strip_prefix('<') else { return false };
-    ["user_instructions","environment_context","recommended_plugins","skills_instructions",
-        "permissions_instructions","permissions-instructions","turn_context","command-name",
-        "command-message","local-command-stdout","system-reminder"].iter().any(|name| {
-            tag.strip_prefix(*name).is_some_and(|rest| {
-                rest.chars().next().is_none_or(|c| !c.is_alphanumeric() && c != '_')
-            })
+    let Some(tag) = lower.strip_prefix('<') else {
+        return false;
+    };
+    [
+        "user_instructions",
+        "environment_context",
+        "recommended_plugins",
+        "skills_instructions",
+        "permissions_instructions",
+        "permissions-instructions",
+        "turn_context",
+        "command-name",
+        "command-message",
+        "local-command-stdout",
+        "system-reminder",
+    ]
+    .iter()
+    .any(|name| {
+        tag.strip_prefix(*name).is_some_and(|rest| {
+            rest.chars()
+                .next()
+                .is_none_or(|c| !c.is_alphanumeric() && c != '_')
         })
+    })
 }
 
 fn tool_label(row: &Value) -> String {
-    let name = ["name", "tool"].into_iter().find_map(|key| row[key].as_str().filter(|s| !s.is_empty())).unwrap_or("tool");
+    let name = ["name", "tool"]
+        .into_iter()
+        .find_map(|key| row[key].as_str().filter(|s| !s.is_empty()))
+        .unwrap_or("tool");
     format!("[ran tool: {name}]")
 }
 
 fn flatten_blocks(content: &Value) -> String {
-    if let Some(s) = content.as_str() { return s.to_owned(); }
-    content.as_array().into_iter().flatten().filter_map(|b| {
-        let text = match b["type"].as_str() {
-            Some("text" | "input_text" | "output_text") => b["text"].as_str()?.to_owned(),
-            Some("tool_use") => tool_label(b),
-            Some("image") => "[image]".into(),
-            _ => b.as_str()?.to_owned(),
-        };
-        let trimmed = text.trim();
-        (!trimmed.is_empty()).then(|| trimmed.to_owned())
-    }).collect::<Vec<_>>().join("\n\n")
+    if let Some(s) = content.as_str() {
+        return s.to_owned();
+    }
+    content
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|b| {
+            let text = match b["type"].as_str() {
+                Some("text" | "input_text" | "output_text") => b["text"].as_str()?.to_owned(),
+                Some("tool_use") => tool_label(b),
+                Some("image") => "[image]".into(),
+                _ => b.as_str()?.to_owned(),
+            };
+            let trimmed = text.trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_owned())
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 #[derive(Default)]
@@ -102,9 +149,14 @@ struct Transcript {
 impl Transcript {
     fn push(&mut self, role: &str, text: &str) {
         let text = text.trim();
-        if text.is_empty() || (role == "user" && wrapper(text)) { return; }
+        if text.is_empty() || (role == "user" && wrapper(text)) {
+            return;
+        }
         if role == "user" && self.first.is_none() {
-            self.first = text.lines().next().map(|s| s.trim().chars().take(120).collect());
+            self.first = text
+                .lines()
+                .next()
+                .map(|s| s.trim().chars().take(120).collect());
         }
         if let Some((last, body)) = self.turns.last_mut() {
             if last.as_str() == role {
@@ -124,40 +176,72 @@ impl Transcript {
 
     fn finish(mut self) -> Value {
         if self.turns.first().is_some_and(|t| t.0 == "assistant") {
-            self.turns.insert(0, ("user".into(), "(imported conversation begins with an assistant reply)".into()));
+            self.turns.insert(
+                0,
+                (
+                    "user".into(),
+                    "(imported conversation begins with an assistant reply)".into(),
+                ),
+            );
         }
-        let turns: Vec<_> = self.turns.into_iter().map(|(role, content)| json!({"role":role,"content":content})).collect();
+        let turns: Vec<_> = self
+            .turns
+            .into_iter()
+            .map(|(role, content)| json!({"role":role,"content":content}))
+            .collect();
         json!({"turns":turns,"cwd":self.cwd,"title_guess":self.title.or(self.first),"session_id":self.session})
     }
 }
 
 pub fn parse_json_lines(source: Source, data: &[u8]) -> Result<Value, &'static str> {
-    if data.len() as u64 > MAX_LOG_BYTES { return Err("log exceeds 32 MiB"); }
+    if data.len() as u64 > MAX_LOG_BYTES {
+        return Err("log exceeds 32 MiB");
+    }
     let mut t = Transcript::default();
     let raw = String::from_utf8_lossy(data);
     for line in raw.trim_start_matches('\u{feff}').lines() {
-        let Ok(obj @ Value::Object(_)) = serde_json::from_str::<Value>(line.trim()) else { continue };
+        let Ok(obj @ Value::Object(_)) = serde_json::from_str::<Value>(line.trim()) else {
+            continue;
+        };
         let p = &obj["payload"];
         match (source, obj["type"].as_str()) {
             (Source::Claude, Some("summary")) => {
-                if let Some(s) = obj["summary"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                if let Some(s) = obj["summary"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
                     t.title = Some(s.to_owned());
                 }
             }
-            (Source::Claude, Some("user" | "assistant")) if obj["isSidechain"] != true && obj["isMeta"] != true => {
-                if t.cwd.is_none() { t.cwd = obj["cwd"].as_str().map(str::to_owned); }
-                if t.session.is_none() { t.session = obj["sessionId"].as_str().map(str::to_owned); }
+            (Source::Claude, Some("user" | "assistant"))
+                if obj["isSidechain"] != true && obj["isMeta"] != true =>
+            {
+                if t.cwd.is_none() {
+                    t.cwd = obj["cwd"].as_str().map(str::to_owned);
+                }
+                if t.session.is_none() {
+                    t.session = obj["sessionId"].as_str().map(str::to_owned);
+                }
                 t.message(&obj["message"]);
             }
             (Source::Codex, Some("session_meta")) => {
-                if let Some(cwd) = p["cwd"].as_str() { t.cwd = Some(cwd.into()); }
-                if let Some(id) = p["session_id"].as_str().filter(|s| !s.is_empty()).or_else(|| p["id"].as_str()) {
+                if let Some(cwd) = p["cwd"].as_str() {
+                    t.cwd = Some(cwd.into());
+                }
+                if let Some(id) = p["session_id"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| p["id"].as_str())
+                {
                     t.session = Some(id.into());
                 }
             }
             (Source::Codex, Some("response_item")) => match p["type"].as_str() {
                 Some("message") => t.message(p),
-                Some("custom_tool_call" | "function_call" | "local_shell_call") => t.push("assistant", &tool_label(p)),
+                Some("custom_tool_call" | "function_call" | "local_shell_call") => {
+                    t.push("assistant", &tool_label(p))
+                }
                 _ => {}
             },
             _ => {}
@@ -182,25 +266,49 @@ impl Candidate {
             return Err("expected local JSONL file");
         }
         let path = path.canonicalize().map_err(|_| "session log unavailable")?;
-        if !path.starts_with(&root) { return Err("session path outside selected root"); }
-        let meta = path.symlink_metadata().map_err(|_| "session log unavailable")?;
-        if !meta.is_file() { return Err("not a regular session file"); }
-        let mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0.0, |d| d.as_secs_f64());
-        Ok(Self { source, path, mtime, size: meta.len(), root })
+        if !path.starts_with(&root) {
+            return Err("session path outside selected root");
+        }
+        let meta = path
+            .symlink_metadata()
+            .map_err(|_| "session log unavailable")?;
+        if !meta.is_file() {
+            return Err("not a regular session file");
+        }
+        let mtime = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map_or(0.0, |d| d.as_secs_f64());
+        Ok(Self {
+            source,
+            path,
+            mtime,
+            size: meta.len(),
+            root,
+        })
     }
 
     pub fn parse(&self) -> Result<Value, &'static str> {
-        if self.size > MAX_LOG_BYTES { return Err("log exceeds 32 MiB"); }
+        if self.size > MAX_LOG_BYTES {
+            return Err("log exceeds 32 MiB");
+        }
         let current = Self::from_path(self.source, &self.root, &self.path)?;
         if current.path != self.path || current.mtime != self.mtime || current.size != self.size {
             return Err("log changed, refresh the list");
         }
         let mut buf = Vec::new();
         let file = File::open(&self.path).map_err(|_| "cannot open log")?;
-        file.take(MAX_LOG_BYTES + 1).read_to_end(&mut buf).map_err(|_| "cannot read log")?;
-        if buf.len() as u64 != self.size { return Err("log changed during read"); }
+        file.take(MAX_LOG_BYTES + 1)
+            .read_to_end(&mut buf)
+            .map_err(|_| "cannot read log")?;
+        if buf.len() as u64 != self.size {
+            return Err("log changed during read");
+        }
         let parsed = parse_json_lines(self.source, &buf)?;
-        if parsed["turns"].as_array().is_none_or(Vec::is_empty) { return Err("no readable turns"); }
+        if parsed["turns"].as_array().is_none_or(Vec::is_empty) {
+            return Err("no readable turns");
+        }
         Ok(parsed)
     }
 }
@@ -210,26 +318,33 @@ pub fn walk(source: Source, root: &Path) -> Vec<Candidate> {
     let mut stack = vec![(root.to_path_buf(), 0)];
     while let Some((dir, depth)) = stack.pop() {
         for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-            let Ok(kind) = entry.file_type() else { continue };
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
             if kind.is_dir() && (depth == 0 || source == Source::Codex) {
                 stack.push((entry.path(), depth + 1));
-            } else if kind.is_file() && match source {
-                Source::Claude => depth == 1,
-                Source::Codex => entry.file_name().to_string_lossy().starts_with("rollout-"),
-            } {
+            } else if kind.is_file()
+                && match source {
+                    Source::Claude => depth == 1,
+                    Source::Codex => entry.file_name().to_string_lossy().starts_with("rollout-"),
+                }
+            {
                 if let Ok(candidate) = Candidate::from_path(source, root, &entry.path()) {
                     rows.push(candidate);
                 }
             }
         }
     }
-    rows.sort_by(|a,b| b.mtime.total_cmp(&a.mtime));
+    rows.sort_by(|a, b| b.mtime.total_cmp(&a.mtime));
     rows
 }
 
 pub fn gather_foreign_sessions(roots: &[(Source, PathBuf)], limit: usize) -> Vec<Value> {
-    let mut files: Vec<_> = roots.iter().flat_map(|(source, root)| walk(*source, root)).collect();
-    files.sort_by(|a,b| b.mtime.total_cmp(&a.mtime));
+    let mut files: Vec<_> = roots
+        .iter()
+        .flat_map(|(source, root)| walk(*source, root))
+        .collect();
+    files.sort_by(|a, b| b.mtime.total_cmp(&a.mtime));
     files.into_iter().filter_map(|candidate| {
         let parsed = candidate.parse().ok()?;
         let title = parsed["title_guess"].as_str().map(str::trim).filter(|s| !s.is_empty())
@@ -248,13 +363,26 @@ pub trait LocalImport {
     fn mutate(&mut self, params: &Value) -> Result<Value, &'static str>;
 }
 
-pub fn import_foreign_session(host: &mut impl LocalImport, candidate: &Candidate) -> Result<String, &'static str> {
-    if !host.authorized(candidate) { return Err("session import not authorized"); }
+pub fn import_foreign_session(
+    host: &mut impl LocalImport,
+    candidate: &Candidate,
+) -> Result<String, &'static str> {
+    if !host.authorized(candidate) {
+        return Err("session import not authorized");
+    }
     let parsed = candidate.parse()?;
     let turns = parsed["turns"].as_array().ok_or("missing messages")?;
-    let title = turns.iter().find(|m| m["role"] == "user").and_then(|m| m["content"].as_str())
-        .and_then(|s| s.lines().next()).unwrap_or("conversation");
-    let title = if title.chars().count() > 60 { format!("{}…",title.chars().take(59).collect::<String>()) } else { title.into() };
+    let title = turns
+        .iter()
+        .find(|m| m["role"] == "user")
+        .and_then(|m| m["content"].as_str())
+        .and_then(|s| s.lines().next())
+        .unwrap_or("conversation");
+    let title = if title.chars().count() > 60 {
+        format!("{}…", title.chars().take(59).collect::<String>())
+    } else {
+        title.into()
+    };
     let cwd = parsed["cwd"].as_str().filter(|p| {
         let path = Path::new(p);
         path.is_absolute() && host.allow_cwd(path) && path.is_dir()
@@ -262,9 +390,13 @@ pub fn import_foreign_session(host: &mut impl LocalImport, candidate: &Candidate
     let sid = new_session_id(None, DEFAULT_HEX_LEN).map_err(|_| "session ID unavailable")?;
     let row = json!({"id":sid,"source":"cli","cwd":cwd,"messages":turns});
     let (_, errors) = validate_import_payload(std::slice::from_ref(&row));
-    if !errors.is_empty() { return Err("invalid imported transcript"); }
-    let receipt = host.mutate(&json!({"session_id":sid,"request_id":format!("import-{sid}"),"expected_revision":0,
-        "operation":"import","payload":{"sessions":[row]}}))?;
+    if !errors.is_empty() {
+        return Err("invalid imported transcript");
+    }
+    let receipt = host.mutate(
+        &json!({"session_id":sid,"request_id":format!("import-{sid}"),"expected_revision":0,
+        "operation":"import","payload":{"sessions":[row]}}),
+    )?;
     if let Some(revision) = receipt["revision"].as_u64() {
         let _ = host.mutate(&json!({"session_id":sid,"request_id":format!("rename-{sid}"),"expected_revision":revision,
             "operation":"rename","payload":{"title":format!("Imported from {}: {title}",candidate.source.label())}}));
@@ -284,8 +416,8 @@ mod tests {
 {"type":"assistant","message":{"role":"assistant","content":"ok"}}
 {"type":"summary","summary":"Title"}"#;
         let result = parse_json_lines(Source::Claude, data).unwrap();
-        assert_eq!(result["title_guess"],"Title");
-        assert_eq!(result["turns"][1]["content"],"[ran tool: read]\n\nok");
+        assert_eq!(result["title_guess"], "Title");
+        assert_eq!(result["turns"][1]["content"], "[ran tool: read]\n\nok");
         assert!(!result.to_string().contains("private"));
     }
 
@@ -296,8 +428,8 @@ mod tests {
 {"type":"response_item","payload":{"type":"message","role":"developer","content":"hidden"}}
 {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"hello"}]}}"#;
         let result = parse_json_lines(Source::Codex, data).unwrap();
-        assert_eq!(result["session_id"],"old");
-        assert_eq!(result["title_guess"],"hello");
-        assert_eq!(result["turns"].as_array().unwrap().len(),1);
+        assert_eq!(result["session_id"], "old");
+        assert_eq!(result["title_guess"], "hello");
+        assert_eq!(result["turns"].as_array().unwrap().len(), 1);
     }
 }

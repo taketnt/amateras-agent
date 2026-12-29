@@ -63,11 +63,15 @@ pub fn host_serves_named_profile(
     home: &Path,
     policy: &dyn ProfilePolicy,
 ) -> Option<bool> {
-    use super::gateway_multiplex_mode::{explicit_multiplex_flag, host_serves_named_profile as decision};
+    use super::gateway_multiplex_mode::{
+        explicit_multiplex_flag, host_serves_named_profile as decision,
+    };
     if parse_bool(&policy.config(home)["gateway"]["standalone"], false) {
         return decision(true, None);
     }
-    let explicit = policy.multiplex_override().or_else(|| explicit_multiplex_flag(&policy.config(root), None));
+    let explicit = policy
+        .multiplex_override()
+        .or_else(|| explicit_multiplex_flag(&policy.config(root), None));
     decision(false, explicit)
 }
 

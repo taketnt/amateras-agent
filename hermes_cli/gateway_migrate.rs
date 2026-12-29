@@ -22,12 +22,17 @@ impl ProfileGateway {
     }
 
     pub fn has_system_unit(&self) -> bool {
-        self.services.iter().any(|(kind, system)| kind == "systemd" && *system)
+        self.services
+            .iter()
+            .any(|(kind, system)| kind == "systemd" && *system)
     }
 
     pub fn to_dict(&self) -> Value {
-        let services: Vec<_> = self.services.iter()
-            .map(|(kind, system)| json!({"kind":kind,"system":system})).collect();
+        let services: Vec<_> = self
+            .services
+            .iter()
+            .map(|(kind, system)| json!({"kind":kind,"system":system}))
+            .collect();
         json!({"profile":self.name,"home":self.home,"pid":self.pid,
             "service":services.first(),"services":services,"run_as_user":self.run_as_user,
             "uid":self.uid,"runtime_home":self.runtime_home})
@@ -52,32 +57,45 @@ impl MigrationPlan {
     }
 
     pub fn already_multiplexed(&self) -> bool {
-        !self.interrupted && self.standalone_secondaries().next().is_none()
+        !self.interrupted
+            && self.standalone_secondaries().next().is_none()
             && (self.multiplex_flag_on || self.live_served.as_ref().is_some_and(|s| s.len() > 1))
     }
 
     pub fn expected_served_names(&self) -> BTreeSet<&str> {
-        std::iter::once("default").chain(self.secondaries.iter().filter(|p| !p.parked)
-            .map(|p| p.name.as_str())).collect()
+        std::iter::once("default")
+            .chain(
+                self.secondaries
+                    .iter()
+                    .filter(|p| !p.parked)
+                    .map(|p| p.name.as_str()),
+            )
+            .collect()
     }
 
     pub fn target_service_kind(&self) -> Option<&(String, bool)> {
-        std::iter::once(&self.primary).chain(&self.secondaries).find_map(|p| p.services.first())
+        std::iter::once(&self.primary)
+            .chain(&self.secondaries)
+            .find_map(|p| p.services.first())
     }
 
     pub fn target_run_as_user(&self) -> Option<&str> {
-        std::iter::once(&self.primary).chain(&self.secondaries)
+        std::iter::once(&self.primary)
+            .chain(&self.secondaries)
             .find_map(|p| p.run_as_user.as_deref().filter(|s| !s.is_empty()))
     }
 
     pub fn eligible_for_migration(&self) -> bool {
-        self.standalone_secondaries().next().is_some() && self.blockers.is_empty()
+        self.standalone_secondaries().next().is_some()
+            && self.blockers.is_empty()
             && !self.already_multiplexed()
     }
 
     pub fn to_dict(&self) -> Value {
-        let profiles: Vec<_> = std::iter::once(&self.primary).chain(&self.secondaries)
-            .map(ProfileGateway::to_dict).collect();
+        let profiles: Vec<_> = std::iter::once(&self.primary)
+            .chain(&self.secondaries)
+            .map(ProfileGateway::to_dict)
+            .collect();
         json!({"default_home":self.primary.home,"profiles":profiles,
             "standalone_by_config":self.standalone_by_config,"multiplex_flag_on":self.multiplex_flag_on,
             "live_served":self.live_served,"already_multiplexed":self.already_multiplexed(),
@@ -95,10 +113,16 @@ pub fn build_migration_plan(
     blockers: Vec<String>,
 ) -> Result<MigrationPlan, String> {
     let mut names = BTreeSet::new();
-    if profiles.iter().any(|p| p.name.is_empty() || !names.insert(p.name.clone())) {
+    if profiles
+        .iter()
+        .any(|p| p.name.is_empty() || !names.insert(p.name.clone()))
+    {
         return Err("empty or duplicate profile".into());
     }
-    let index = profiles.iter().position(|p| p.name == "default").ok_or("missing default")?;
+    let index = profiles
+        .iter()
+        .position(|p| p.name == "default")
+        .ok_or("missing default")?;
     let primary = profiles.remove(index);
     profiles.retain(|p| !standalone.contains(&p.name));
     let mut interrupted = false;
@@ -106,21 +130,41 @@ pub fn build_migration_plan(
         let mut required = BTreeSet::from(["default"]);
         if let Some(entries) = record.get("secondaries") {
             for item in entries.as_array().ok_or("invalid migration manifest")? {
-                let name = item["profile"].as_str().filter(|s| !s.is_empty()).ok_or("missing profile")?;
-                let home = item["home"].as_str().filter(|s| !s.is_empty()).ok_or("missing home")?;
-                if !profiles.iter().any(|p| p.parked && p.home == std::path::Path::new(home)) {
+                let name = item["profile"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .ok_or("missing profile")?;
+                let home = item["home"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .ok_or("missing home")?;
+                if !profiles
+                    .iter()
+                    .any(|p| p.parked && p.home == std::path::Path::new(home))
+                {
                     required.insert(name);
                 }
             }
         }
-        interrupted = required.iter().any(|name| !served.as_ref().is_some_and(|s| s.iter().any(|v| v == *name)));
+        interrupted = required.iter().any(|name| {
+            !served
+                .as_ref()
+                .is_some_and(|s| s.iter().any(|v| v == *name))
+        });
     }
     let mut plan = MigrationPlan {
-        primary, secondaries: profiles, standalone_by_config: standalone, multiplex_flag_on: flag,
-        live_served: served, interrupted, blockers, notices: Vec::new(),
+        primary,
+        secondaries: profiles,
+        standalone_by_config: standalone,
+        multiplex_flag_on: flag,
+        live_served: served,
+        interrupted,
+        blockers,
+        notices: Vec::new(),
     };
     if plan.secondaries.is_empty() {
-        plan.notices.push("Only one profile exists: nothing to multiplex.".into());
+        plan.notices
+            .push("Only one profile exists: nothing to multiplex.".into());
     } else {
         plan.notices = super::gateway_migrate_guards::auto_migration_blockers(&plan);
     }
@@ -133,19 +177,35 @@ mod tests {
 
     #[test]
     fn flag_alone_cannot_confirm_an_interrupted_migration() {
-        let profile = |name: &str| ProfileGateway { name: name.into(), ..Default::default() };
+        let profile = |name: &str| ProfileGateway {
+            name: name.into(),
+            ..Default::default()
+        };
         let plan = build_migration_plan(
-            vec![profile("default"), profile("a"), profile("b")], vec!["b".into()], true,
-            Some(vec!["default".into()]), Some(&json!({"secondaries":[{"profile":"a","home":"/tmp/a"}]})), vec![],
-        ).unwrap();
+            vec![profile("default"), profile("a"), profile("b")],
+            vec!["b".into()],
+            true,
+            Some(vec!["default".into()]),
+            Some(&json!({"secondaries":[{"profile":"a","home":"/tmp/a"}]})),
+            vec![],
+        )
+        .unwrap();
         assert!(plan.interrupted);
         assert!(!plan.already_multiplexed());
-        assert_eq!(plan.expected_served_names(), BTreeSet::from(["default","a"]));
+        assert_eq!(
+            plan.expected_served_names(),
+            BTreeSet::from(["default", "a"])
+        );
     }
 
     #[test]
     fn duplicate_default_is_invalid() {
-        let p = ProfileGateway { name: "default".into(), ..Default::default() };
-        assert!(build_migration_plan(vec![p.clone(), p], vec![], false, None, None, vec![]).is_err());
+        let p = ProfileGateway {
+            name: "default".into(),
+            ..Default::default()
+        };
+        assert!(
+            build_migration_plan(vec![p.clone(), p], vec![], false, None, None, vec![]).is_err()
+        );
     }
 }

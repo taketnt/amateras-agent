@@ -108,7 +108,9 @@ fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), St
 
 pub fn coerce_config_set_value(key: &str, value: &str, default: &Value) -> Result<Value, String> {
     if default.is_string() && !(key == "model" && looks_structured_value(value)) {
-        return Ok(legacy_boolean_word(key, value).map(Value::Bool).unwrap_or_else(|| json!(value)));
+        return Ok(legacy_boolean_word(key, value)
+            .map(Value::Bool)
+            .unwrap_or_else(|| json!(value)));
     }
     if let Some(word) = scalar_word(value) {
         return Ok(word);
@@ -132,16 +134,31 @@ pub fn coerce_config_set_value(key: &str, value: &str, default: &Value) -> Resul
 
 fn sensitive(key: &str) -> bool {
     key.split('.').any(|name| {
-        is_sensitive_key(name) || matches!(name.to_ascii_lowercase().as_str(),
-            "headers" | "env" | "credentials" | "auth" | "secrets" | "cookies" | "proxy")
+        is_sensitive_key(name)
+            || matches!(
+                name.to_ascii_lowercase().as_str(),
+                "headers" | "env" | "credentials" | "auth" | "secrets" | "cookies" | "proxy"
+            )
     })
 }
 
 fn safe_display(v: &Value) -> Value {
     match v {
-        Value::Object(fields) => Value::Object(fields.iter().map(|(k, v)| {
-            (k.clone(), if sensitive(k) { json!("***") } else { safe_display(v) })
-        }).collect()),
+        Value::Object(fields) => Value::Object(
+            fields
+                .iter()
+                .map(|(k, v)| {
+                    (
+                        k.clone(),
+                        if sensitive(k) {
+                            json!("***")
+                        } else {
+                            safe_display(v)
+                        },
+                    )
+                })
+                .collect(),
+        ),
         Value::Array(items) => Value::Array(items.iter().map(safe_display).collect()),
         _ => v.clone(),
     }
@@ -165,8 +182,12 @@ pub fn config_command(home: &Path, words: &[&str]) -> Result<String, String> {
         if cmd == "check" {
             let plan = plan_migrations(&raw, CONFIG_VERSION, &MigrationInputs::default())?;
             let issues = validate_registered_sections(&raw);
-            return Ok(format!("registered section issues: {}, migration steps: {:?}, review: {:?}",
-                issues.len(), plan.changes, plan.review));
+            return Ok(format!(
+                "registered section issues: {}, migration steps: {:?}, review: {:?}",
+                issues.len(),
+                plan.changes,
+                plan.review
+            ));
         }
         return Ok(show_config(&merge_user_config(&defaults, raw)));
     }
@@ -174,9 +195,17 @@ pub fn config_command(home: &Path, words: &[&str]) -> Result<String, String> {
     let parts = split_key_path(key)?;
     if cmd == "get" {
         let raw = read_config_doc(home)?;
-        let doc = if args["raw"] == true { raw } else { merge_user_config(&defaults, raw) };
+        let doc = if args["raw"] == true {
+            raw
+        } else {
+            merge_user_config(&defaults, raw)
+        };
         let v = lookup(&doc, &parts).ok_or("config key not found")?;
-        let shown = if sensitive(key) { json!("***") } else { safe_display(v) };
+        let shown = if sensitive(key) {
+            json!("***")
+        } else {
+            safe_display(v)
+        };
         if args["json"] != true {
             if let Some(text) = shown.as_str() {
                 return Ok(text.to_owned());
@@ -192,7 +221,10 @@ pub fn config_command(home: &Path, words: &[&str]) -> Result<String, String> {
         "set" => {
             let text = args["value"].as_str().ok_or("config value required")?;
             let v = coerce_config_set_value(key, text, default)?;
-            if v.is_object() || v.is_array() || default.is_object() || default.is_array()
+            if v.is_object()
+                || v.is_array()
+                || default.is_object()
+                || default.is_array()
                 || (default.is_boolean() && !v.is_boolean())
                 || (default.is_number() && !v.is_number())
             {
@@ -225,8 +257,16 @@ mod tests {
         let mut v = json!({"models":{"a.1":[{"b":2}], "a.2":3}});
         let key = split_key_path("models.a.1.0.b").unwrap();
         edit(&mut v, &key, Some(json!(4))).unwrap();
-        assert_eq!(lookup(&v, &split_key_path(r"models.a\.1.0.b").unwrap()), Some(&json!(4)));
-        assert!(edit(&mut v, &split_key_path("models.a.9.x").unwrap(), Some(json!(0))).is_err());
+        assert_eq!(
+            lookup(&v, &split_key_path(r"models.a\.1.0.b").unwrap()),
+            Some(&json!(4))
+        );
+        assert!(edit(
+            &mut v,
+            &split_key_path("models.a.9.x").unwrap(),
+            Some(json!(0))
+        )
+        .is_err());
         assert_eq!(v["models"]["a.2"], 3);
     }
 
@@ -239,8 +279,17 @@ mod tests {
 
     #[test]
     fn scalar_coercion_and_masking() {
-        assert_eq!(coerce_config_set_value("x", "yes", &json!("")).unwrap(), "yes");
-        assert_eq!(coerce_config_set_value("x", "yes", &json!(false)).unwrap(), true);
-        assert_eq!(safe_display(&json!([{"api_key":"value"}])), json!([{"api_key":"***"}]));
+        assert_eq!(
+            coerce_config_set_value("x", "yes", &json!("")).unwrap(),
+            "yes"
+        );
+        assert_eq!(
+            coerce_config_set_value("x", "yes", &json!(false)).unwrap(),
+            true
+        );
+        assert_eq!(
+            safe_display(&json!([{"api_key":"value"}])),
+            json!([{"api_key":"***"}])
+        );
     }
 }

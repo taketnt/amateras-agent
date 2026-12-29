@@ -8,5 +8,7 @@ pub fn is_known_platform(name: &str) -> bool {
 }
 
 pub fn is_dispatchable_target(target: &Value) -> bool {
-    target.as_str().is_some_and(|s| matches!(s, "log" | "github_comment") || is_known_platform(s))
+    target
+        .as_str()
+        .is_some_and(|s| matches!(s, "log" | "github_comment") || is_known_platform(s))
 }

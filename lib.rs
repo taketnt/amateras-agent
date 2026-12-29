@@ -371,18 +371,18 @@ pub mod session_rules {
 
 pub mod gateway {
     pub mod action_handoff;
-pub mod control_socket;
-pub mod webhook_targets;
-pub mod listener {
-pub mod accept;
-pub mod control;
-pub mod owner;
-}
-pub mod outbound {
-pub mod send;
-pub mod senders;
-pub mod targets;
-}
+    pub mod control_socket;
+    pub mod webhook_targets;
+    pub mod listener {
+        pub mod accept;
+        pub mod control;
+        pub mod owner;
+    }
+    pub mod outbound {
+        pub mod send;
+        pub mod senders;
+        pub mod targets;
+    }
 
     pub mod active_lease_io;
     pub mod authz_mixin;
@@ -729,12 +729,6 @@ pub mod targets;
     pub mod slash_access;
     pub mod platforms {
         pub mod _http_client_limits;
-pub mod msgraph_webhook;
-pub mod webhook;
-pub mod webhook_delivery;
-pub mod webhook_filters;
-pub mod webhook_ingress;
-pub mod webhook_mcp_events;
         pub mod _shared;
         pub mod access_policy_mixin;
         pub mod api_server;
@@ -776,14 +770,20 @@ pub mod webhook_mcp_events;
         pub mod event;
         pub mod helpers;
         pub mod media_cache;
+        pub mod msgraph_webhook;
         pub mod plugin;
         pub mod plugin_send;
         pub mod send_targets;
         pub mod session_model;
         pub mod shared_ingress;
         pub mod tcp_site;
+        pub mod webhook;
         pub mod webhook_batch;
         pub mod webhook_coalesce;
+        pub mod webhook_delivery;
+        pub mod webhook_filters;
+        pub mod webhook_ingress;
+        pub mod webhook_mcp_events;
         pub mod webhook_replay;
     }
 }

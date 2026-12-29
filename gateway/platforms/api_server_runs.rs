@@ -98,6 +98,11 @@ impl Run {
         self.state.lock().unwrap().data.clone()
     }
 
+    pub fn wait_for_result(&self)->Value{
+        let (live,_)=self.changed.wait_timeout_while(self.state.lock().unwrap(),Duration::from_secs(30),|l|l.data["status"]=="running").unwrap();
+        live.data.clone()
+    }
+
     pub fn next_event(&self, cursor: i64) -> Option<Value> {
         let (live, _) = self
             .changed

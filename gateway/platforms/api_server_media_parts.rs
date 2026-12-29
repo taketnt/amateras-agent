@@ -1,0 +1,51 @@
+//! Validate inline OpenAI-compatible audio and image parts. URLs are never fetched.
+use serde_json::{json,Value};
+pub const AUDIO_PART_TYPE:&str="input_audio";
+pub fn normalize_image_part(part:&Value)->Result<Value,&'static str>{
+    let image=&part["image_url"];
+    let url=image.get("url").unwrap_or(image).as_str().map(str::trim).filter(|s|!s.is_empty()).ok_or("invalid_image_url:Expected a non-empty image URL.")?;
+    if url.get(..5).is_some_and(|s|s.eq_ignore_ascii_case("data:")){
+        if !url.get(..11).is_some_and(|s|s.eq_ignore_ascii_case("data:image/")) || !url.contains(','){return Err("unsupported_content_type:Only image data URLs are supported.");}
+    }else{
+        let Some((scheme,rest))=url.split_once("://") else{return Err("invalid_image_url:Expected an HTTP(S) or image data URL.")};
+        let host=rest.split(['/','?','#']).next().unwrap_or("");
+        if !matches!(scheme.to_ascii_lowercase().as_str(),"http"|"https") || host.is_empty() || host.contains('@') || url.contains('\\') || url.chars().any(|c|c.is_control()||c.is_whitespace()){
+            return Err("invalid_image_url:Invalid image URL.");
+        }
+    }
+    let mut normalized=json!({"type":"image_url","image_url":{"url":url}});
+    let detail=image.get("detail").unwrap_or(&part["detail"]);
+    if !detail.is_null(){
+        let d=detail.as_str().map(str::trim).filter(|v|!v.is_empty()).ok_or("invalid_content_part:Expected non-empty image detail.")?;
+        normalized["image_url"]["detail"]=json!(d);
+    }
+    Ok(normalized)
+}
+fn valid_base64(s:&str)->bool{
+    let core=s.trim_end_matches('=');
+    !core.is_empty() && s.len()%4==0 && s.len()-core.len()<=2 && core.bytes().all(|b|b.is_ascii_alphanumeric() || matches!(b,b'+'|b'/'))
+}
+pub fn normalize_audio_part(part:&Value)->Result<Value,&'static str>{
+    if !part["file_id"].is_null(){return Err("unsupported_content_type:Audio must be inline.");}
+    let a=&part["input_audio"];
+    let (data,format)=if a.is_object(){
+        (a["data"].as_str().unwrap_or("").trim(),a["format"].as_str().unwrap_or("").trim().to_ascii_lowercase())
+    }else{
+        let (header,data)=part["audio_url"].as_str().and_then(|s|s.trim().split_once(',')).ok_or("invalid_content_part:Expected inline base64 audio.")?;
+        let header=header.to_ascii_lowercase();
+        let mime=header.strip_prefix("data:").and_then(|s|s.strip_suffix(";base64")).ok_or("invalid_content_part:Expected an audio data URL.")?;
+        let fmt=match mime.split(';').next().unwrap_or("").trim(){
+            "audio/wav"|"audio/x-wav"|"audio/wave"=>"wav","audio/mpeg"|"audio/mp3"=>"mp3",_=>"",
+        };
+        (data.trim(),fmt.into())
+    };
+    if !matches!(format.as_str(),"wav"|"mp3"){return Err("unsupported_content_type:Audio must be wav or mp3.");}
+    if !valid_base64(data){return Err("invalid_content_part:Audio data must be valid base64.");}
+    Ok(json!({"type":AUDIO_PART_TYPE,"input_audio":{"data":data,"format":format}}))
+}
+pub fn messages_carry_audio(messages:&[Value])->bool{
+    messages.iter().any(|m|m["content"].as_array().is_some_and(|a|a.iter().any(|v|v["type"]==AUDIO_PART_TYPE)))
+}
+pub fn audio_refusal(messages:&[Value],native:impl FnOnce()->Option<bool>)->Option<Value>{
+    (messages_carry_audio(messages) && native()!=Some(true)).then(||json!({"error":{"type":"invalid_request_error","code":"unsupported_content_type","message":"The selected route does not accept inline audio."}}))
+}

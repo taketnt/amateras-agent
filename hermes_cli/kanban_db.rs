@@ -831,6 +831,8 @@ mod task_creation_tests {
 }
 
 
+pub type GoalCheck<'a> = dyn Fn(&Value, &str) -> std::result::Result<(),String> + 'a;
+
 /// Optional services are provided by the caller. The CLI never starts a judge or a GitHub client.
 #[derive(Default)]
 pub struct Completion<'a> {
@@ -842,7 +844,7 @@ pub struct Completion<'a> {
     pub force: bool,
     pub caller_cwd: Option<&'a std::path::Path>,
     pub github: Option<&'a mut dyn super::kanban_pr_acceptance::GitHub>,
-    pub goal_check: Option<&'a dyn Fn(&Value, &str) -> std::result::Result<(),String>>,
+    pub goal_check: Option<&'a GoalCheck<'a>>,
     pub worker_alive: Option<&'a dyn Fn(i64, Option<i64>) -> bool>,
 }
 
@@ -1292,7 +1294,7 @@ fn review_prior_reviewer(db:&Connection,id:&str)->std::result::Result<Option<Str
     let name=review_nonblank(&event["reviewer"]).ok_or("re-review has no durable reviewer provenance (the latest changes_requested event is missing or malformed); pass reviewer= explicitly")?;
     Ok(Some(name.trim().to_lowercase()))
 }
-fn review_finish(db:&Connection,id:&str,run:i64,status:&str,outcome:&str,summary:Option<&str>,metadata:Option<&str>,now:i64)
+fn review_finish(db:&Connection,id:&str,run:i64,(status,outcome):(&str,&str),summary:Option<&str>,metadata:Option<&str>,now:i64)
     ->std::result::Result<(),String>{
     if db.execute("UPDATE task_runs SET status=?,outcome=?,summary=?,error=NULL,metadata=?,ended_at=?,claim_expires=NULL
         WHERE id=? AND task_id=? AND ended_at IS NULL",params![status,outcome,summary,metadata,now,run,id]).map_err(review_error)?!=1{
@@ -1358,7 +1360,7 @@ pub fn review_request(db:&mut Connection,id:&str,request:ReviewRequest<'_>,now:i
         current_run_id=NULL,assignee=coalesce(?,assignee) WHERE id=? AND status IN ('running','ready') AND current_run_id IS ?",
         params![reviewer,id,run]).map_err(review_error)?!=1{return Err("task changed during review handoff".into());}
     let event_run=if let Some(n)=run{
-        review_finish(&tx,id,n,"review","review_requested",summary.as_deref(),encoded.as_deref(),now)?;
+        review_finish(&tx,id,n,("review","review_requested"),summary.as_deref(),encoded.as_deref(),now)?;
         Some(n)
     }else if summary.as_deref().is_some_and(|s|!s.is_empty())||encoded.is_some(){
         tx.execute("INSERT INTO task_runs(task_id,profile,step_key,status,outcome,summary,metadata,started_at,ended_at)
@@ -1392,7 +1394,7 @@ pub fn review_request_changes(db:&mut Connection,id:&str,reason:&str,expected:Op
     if tx.execute("UPDATE tasks SET status=?,assignee=?,claim_lock=NULL,claim_expires=NULL,worker_pid=NULL,
         worker_started_at=NULL,current_run_id=NULL WHERE id=? AND status='running' AND current_run_id=?",
         params![next,implementer,id,run]).map_err(review_error)?!=1{return Err("task changed during review handoff".into());}
-    review_finish(&tx,id,run,next,"changes_requested",Some(reason),None,now)?;
+    review_finish(&tx,id,run,(next,"changes_requested"),Some(reason),None,now)?;
     append_event(&tx,id,"changes_requested",Some(json!({"reason":reason,"implementer":implementer,"reviewer":reviewer,"status":next})),Some(run),now).map_err(review_error)?;
     tx.commit().map_err(review_error)?;
     Ok(implementer.to_owned())
@@ -1493,14 +1495,14 @@ fn life_claimer()->String{
     format!("{host}:{}",std::process::id())
 }
 pub fn claim_task(db:&mut Connection,id:&str,ttl:Option<i64>,claimer:Option<&str>,expect_assignee:Option<&str>,now:i64)->Result<Option<Value>>{
-    life_claim(db,id,ttl,claimer,expect_assignee,now,false,|_|Ok(None))
+    life_claim(db,id,ttl,(claimer,expect_assignee),now,false,|_|Ok(None))
 }
 pub fn claim_review_task(db:&mut Connection,id:&str,ttl:Option<i64>,claimer:Option<&str>,expect_assignee:Option<&str>,now:i64)->Result<Option<Value>>{
-    life_claim(db,id,ttl,claimer,expect_assignee,now,true,|_|Ok(None))
+    life_claim(db,id,ttl,(claimer,expect_assignee),now,true,|_|Ok(None))
 }
 /// The optional local workspace preparer runs after the successful state change and before commit.
 /// Failure rolls back the claim, attempt and event together. No worker is launched here.
-pub(super) fn life_claim(db:&mut Connection,id:&str,ttl:Option<i64>,claimer:Option<&str>,expect_assignee:Option<&str>,now:i64,
+pub(super) fn life_claim(db:&mut Connection,id:&str,ttl:Option<i64>,(claimer,expect_assignee):(Option<&str>,Option<&str>),now:i64,
     review:bool,prepare:impl FnOnce(&Value)->Result<Option<String>>)->Result<Option<Value>>{
     let lock=claimer.filter(|s|!s.is_empty()).map(str::to_owned).unwrap_or_else(life_claimer);
     let expires=now.checked_add(life_claim_ttl(ttl)).ok_or_else(||rusqlite::Error::InvalidParameterName("claim expiry overflow".into()))?;
@@ -1624,7 +1626,7 @@ pub fn delete_archived_task(db:&mut Connection,id:&str)->Result<bool>{
         assert!(claim_task(&mut db,"b",None,Some("test"),None,10)?.is_none());
         assert!(!promote_task(&mut db,"b","admin",None,true,11)?.0);
         assert!(claim_task(&mut db,"a",None,None,Some("y"),12)?.is_none());
-        assert!(life_claim(&mut db,"a",None,None,None,13,false,|_|Err(rusqlite::Error::InvalidQuery)).is_err());
+        assert!(life_claim(&mut db,"a",None,(None,None),13,false,|_|Err(rusqlite::Error::InvalidQuery)).is_err());
         assert!(list_events(&db,"a")?.is_empty());
         let a=claim_task(&mut db,"a",Some(0),Some("local:1"),Some("x"),14)?.unwrap();
         assert_eq!(a["claim_expires"],15);

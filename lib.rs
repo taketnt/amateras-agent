@@ -1283,7 +1283,26 @@ pub mod hermes_cli {
         pub mod processes;
         pub mod recovery;
     }
+    pub mod plugins_settings {
+        pub mod cli;
+        pub mod fields;
+    }
     pub mod plugin_sdk {
+        pub mod activation;
+        pub mod adapters;
+        pub mod admission;
+        pub mod backends;
+        pub mod cli;
+        pub mod cron;
+        pub mod dashboard;
+        pub mod delivery;
+        pub mod facts;
+        pub mod http;
+        pub mod llm;
+        pub mod platform;
+        pub mod platform_entry;
+        pub mod policy;
+        pub mod sessions;
         pub mod cli_aliases;
         pub mod cli_input;
         pub mod manifest;

@@ -2,7 +2,7 @@
 use super::api_server_runs::{Failure, Runs};
 use serde_json::{json, Value};
 use std::{
-    io::{Cursor, Read},
+    io::Cursor,
     sync::{Arc, Mutex},
 };
 use tiny_http::{Method, Request, Response, Server};
@@ -42,14 +42,11 @@ fn authenticated(req: &Request, secret: &str) -> bool {
         == 0
 }
 fn read_json(req: &mut Request) -> Result<Value, Failure> {
-    let mut bytes = Vec::new();
-    req.as_reader()
-        .take(65537)
-        .read_to_end(&mut bytes)
-        .map_err(|_| (400, "invalid_body"))?;
-    if bytes.len() > 65536 {
-        return Err((413, "input_too_large"));
-    }
+    let bytes = crate::gateway::run_api::read_bounded_http_body(req.as_reader(), None, 65536)
+        .map_err(|error| match error.kind() {
+            std::io::ErrorKind::InvalidData => (413, "input_too_large"),
+            _ => (400, "invalid_body"),
+        })?;
     serde_json::from_slice(&bytes).map_err(|_| (400, "invalid_json"))
 }
 fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply, Failure> {
@@ -221,7 +218,13 @@ pub fn serve(port: u16) -> Result<(), String> {
         .ok()
         .filter(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_graphic()))
         .ok_or("set AMATERAS_API_SERVER_KEY to a nonempty visible ASCII token")?;
-    let server = Arc::new(Server::http(("127.0.0.1", port)).map_err(|e| e.to_string())?);
+    let handle = crate::gateway::run_api::start_gateway_api(
+        std::net::SocketAddr::from(([127, 0, 0, 1], port)), false,
+    ).map_err(|err| match err {
+        crate::gateway::run_api::BindFailure::Primary(e) | crate::gateway::run_api::BindFailure::Companion(e) => e.to_string(),
+    })?;
+    handle.socket.set_nonblocking(false).map_err(|e|e.to_string())?;
+    let server = Arc::new(Server::from_listener(handle.socket,None).map_err(|e| e.to_string())?);
     let runs = Mutex::new(Runs::open(&key)?);
     eprintln!("Listening on http://{}", server.server_addr());
 

@@ -47,7 +47,7 @@ pub fn normalize_room_dispatch(
     }
     let claims = grants.room_run_claims(authorization, "dispatch", now)?;
     let d = &body["hosted_room_dispatch"];
-    if d.as_object().is_none_or(|o| o.len() != 16)
+    if d.as_object().is_none_or(|o| o.len() != 17)
         || d["protocol_version"] != 2
         || d["protocol_version"] != claims["version"]
         || IDENTITY.iter().any(|&k| d[k] != claims[k])

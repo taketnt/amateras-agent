@@ -1,0 +1,91 @@
+//! Scheduling verdicts only. Even a due candidate requires explicit approval.
+use super::registry::{Action, Approval, Check, Key, Registry, State};
+use serde_json::Value;
+pub const MAX_AUTO_ATTEMPTS: u64 = 2;
+pub const DEFAULT_DEADLINE_MINUTES: u64 = 360;
+#[derive(Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Manual,
+    Cancelled,
+    Superseded,
+    Expired,
+    Exhausted,
+    Waiting,
+    NeedsApproval,
+}
+pub fn evaluate(
+    record: &Value,
+    now: f64,
+    deadline_minutes: u64,
+    owner: Option<(u64, u64)>,
+) -> Verdict {
+    if record["cancelled"] == true || record["state"] == "cancelled" {
+        return Verdict::Cancelled;
+    }
+    if record["state"] == "superseded" {
+        return Verdict::Superseded;
+    }
+    if record["state"] != "resumable"
+        || !now.is_finite()
+        || record["auto_promised"] != true
+        || !matches!(&record["auto_off"], Value::Null | Value::Bool(false))
+        || (record["pin_paths"]
+            .as_array()
+            .is_some_and(|a| !a.is_empty())
+            && record["pinned"] != true)
+    {
+        return Verdict::Manual;
+    }
+    if record["auto_attempts"].as_u64().unwrap_or(0) >= MAX_AUTO_ATTEMPTS {
+        return Verdict::Exhausted;
+    }
+    let Some(first) = record["auto_first_stopped_at"]
+        .as_f64()
+        .or_else(|| record["stopped_at"].as_f64())
+    else {
+        return Verdict::Manual;
+    };
+    let deadline = first + deadline_minutes as f64 * 60.0;
+    if first > now || first < 0.0 || !deadline.is_finite() {
+        return Verdict::Manual;
+    }
+    if now > deadline {
+        return Verdict::Expired;
+    }
+    match record["resume_mode"].as_str() {
+        Some("AUTO_AT") => match record["next_attempt_at"].as_f64() {
+            Some(at) if at > deadline => Verdict::Expired,
+            Some(at) if at <= now => Verdict::NeedsApproval,
+            Some(_) => Verdict::Waiting,
+            None => Verdict::Manual,
+        },
+        Some("AUTO_ON_BOOT") => match (
+            record["owner_pid"]
+                .as_u64()
+                .zip(record["owner_started_at"].as_u64()),
+            owner,
+        ) {
+            (Some(a), Some(b)) if a != b => Verdict::NeedsApproval,
+            (Some(_), Some(_)) => Verdict::Waiting,
+            _ => Verdict::Manual,
+        },
+        _ => Verdict::Manual,
+    }
+}
+pub fn approve_candidate(
+    registry: &Registry,
+    key: &Key,
+    record: &Value,
+    now: f64,
+    owner: Option<(u64, u64)>,
+    gate: &mut impl Approval,
+) -> Check<()> {
+    if registry.lookup(key)?.state != State::Resumable
+        || record["subagent_id"] != key.id.as_str()
+        || record["generation"] != key.generation
+        || evaluate(record, now, DEFAULT_DEADLINE_MINUTES, owner) != Verdict::NeedsApproval
+    {
+        return Err("resume candidate unavailable");
+    }
+    gate.approve(key, Action::ResumeCandidate)
+}

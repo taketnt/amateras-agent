@@ -1,0 +1,94 @@
+use super::{
+    registry::{Check, Key, Registry, State},
+    spawn::SpawnPlan,
+};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
+pub fn units_of(tasks: &[Value], independent: bool) -> Vec<Vec<usize>> {
+    if tasks.is_empty() {
+        return vec![];
+    }
+    if !independent {
+        return vec![(0..tasks.len()).collect()];
+    }
+    let mut groups = BTreeMap::new();
+    let mut units: Vec<Vec<usize>> = vec![];
+    for (idx, t) in tasks.iter().enumerate() {
+        let key = match &t["group"] {
+            Value::Null => None,
+            Value::String(s) if s.is_empty() => None,
+            Value::String(s) => Some(s.clone()),
+            v => Some(v.to_string()),
+        };
+        let target = if let Some(group) = key {
+            *groups.entry(group).or_insert(units.len())
+        } else {
+            units.len()
+        };
+        if target == units.len() {
+            units.push(vec![])
+        }
+        units[target].push(idx)
+    }
+    units
+}
+pub struct Batch {
+    tasks: BTreeMap<usize, Key>,
+    results: BTreeMap<usize, Value>,
+}
+impl Batch {
+    pub fn new(plans: &[SpawnPlan]) -> Check<Self> {
+        let mut tasks = BTreeMap::new();
+        let mut ids = BTreeSet::new();
+        let first = plans.first().ok_or("empty batch")?;
+        for p in plans {
+            if p.key.owner != first.key.owner
+                || !p.key.valid()
+                || !ids.insert(&p.key.id)
+                || tasks.insert(p.task_index, p.key.clone()).is_some()
+            {
+                return Err("duplicate or invalid task");
+            }
+        }
+        Ok(Self {
+            tasks,
+            results: BTreeMap::new(),
+        })
+    }
+    pub fn settle(&mut self, registry: &Registry, key: &Key, summary: &str) -> Check<()> {
+        let r = registry.lookup(key)?;
+        if self.tasks.get(&r.task_index) != Some(key)
+            || r.state.active()
+            || self.results.contains_key(&r.task_index)
+        {
+            return Err("unexpected task completion");
+        }
+        let status = match r.state {
+            State::Completed => "completed",
+            State::Cancelled => "cancelled",
+            State::Resumable => "interrupted",
+            _ => "error",
+        };
+        self.results.insert(r.task_index,json!({"task_index":r.task_index,"subagent_id":key.id,"status":status,"summary":summary}));
+        Ok(())
+    }
+    pub fn missing(&self) -> Vec<usize> {
+        self.tasks
+            .keys()
+            .filter(|i| !self.results.contains_key(*i))
+            .copied()
+            .collect()
+    }
+    pub fn aggregate(&self) -> Option<Value> {
+        if self.tasks.len() != self.results.len() {
+            return None;
+        }
+        let results: Vec<_> = self.results.values().collect();
+        let status = if results.iter().all(|r| r["status"] != "completed") {
+            "error"
+        } else {
+            "completed"
+        };
+        Some(json!({"status":status,"results":results}))
+    }
+}

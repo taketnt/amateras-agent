@@ -186,6 +186,50 @@ pub mod directsdk;
 #[path = "plugins/security-guidance/__init__.rs"]
 pub mod security_guidance;
 
+pub mod cron {
+    pub mod cancellation;
+    pub mod constants;
+    pub mod delivery_outcome;
+    pub mod delivery_queue;
+    pub mod dispatch_hold;
+    pub mod env_settings;
+    pub mod execution_identity;
+    pub mod executions;
+    pub mod extra_fire;
+    pub mod fire_claim_loss;
+    pub mod job_args;
+    pub mod job_definition;
+    pub mod jobs;
+    pub mod jobs_error_text;
+    pub mod jobs_invariants;
+    pub mod jobs_model_pin;
+    pub mod jobs_normalize;
+    pub mod jobs_oneshot_diagnostics;
+    pub mod jobs_time;
+    pub mod jobs_tristate;
+    pub mod missed_runs;
+    pub mod occurrences;
+    pub mod quota_hold;
+    pub mod scheduler_adoption;
+    pub mod scheduler_bookkeeping;
+    pub mod scheduler_delivery;
+    pub mod scheduler_delivery_media;
+    pub mod scheduler_delivery_origin;
+    pub mod scheduler_delivery_room;
+    pub mod scheduler_delivery_standalone;
+    pub mod scheduler_delivery_unloaded;
+    pub mod scheduler_diagnostics;
+    pub mod scheduler_failure_copy;
+    pub mod scheduler_gateway_gate;
+    pub mod scheduler_liveness;
+    pub mod scheduler_ownership;
+    pub mod scheduler_session_cleanup;
+    pub mod scheduler_tick;
+    pub mod scheduler_turn_verdict;
+    pub mod scheduler_worker_failure;
+    pub mod unreachable_retry;
+}
+
 pub mod approval {
     pub mod gate;
     pub(crate) mod gateway_wait;

@@ -1,0 +1,391 @@
+//! Complete one scheduler execution. Keep the receipt journal until durable
+//! bookkeeping succeeds and fence updates against a replaced fire owner.
+use super::{
+    jobs_error_text::sanitize_persisted_error, jobs_normalize::truthy,
+    unreachable_retry::is_retry_run,
+};
+use serde_json::{json, Value};
+use std::{
+    sync::{mpsc, Arc, Mutex},
+    thread,
+    time::Duration,
+};
+
+pub const EMPTY_RESPONSE_ERROR: &str =
+    "Agent completed but produced empty response (model error, timeout, or misconfiguration)";
+#[derive(Debug, Default, Clone)]
+pub struct RunOutcome {
+    pub job: Value,
+    pub success: bool,
+    pub error: Option<String>,
+    pub delivery_error: Option<String>,
+    pub should_deliver: bool,
+    pub unresolved_origin: bool,
+    pub incident_acked: bool,
+    pub blocked_config: bool,
+    pub failure_incident_id: Option<String>,
+}
+pub fn fail_empty_response(outcome: &mut RunOutcome, final_response: &str) {
+    if outcome.success && final_response.trim().is_empty() {
+        outcome.success = false;
+        outcome.error = Some(EMPTY_RESPONSE_ERROR.into())
+    }
+}
+
+pub fn classify_delivery_outcome(outcome: &RunOutcome, normalized_deliver: &str) -> &'static str {
+    if outcome
+        .delivery_error
+        .as_deref()
+        .is_some_and(|s| !s.is_empty())
+    {
+        "failed"
+    } else if outcome.should_deliver && truthy(&outcome.job["last_delivery_queued"]) {
+        "queued"
+    } else if truthy(&outcome.job["_notification_all_targets_suppressed"]) {
+        "suppressed"
+    } else if outcome.should_deliver && outcome.unresolved_origin {
+        "not_configured"
+    } else if outcome.should_deliver && normalized_deliver != "local" {
+        "delivered"
+    } else if outcome.incident_acked && !outcome.success {
+        "suppressed_acked"
+    } else {
+        "suppressed"
+    }
+}
+
+pub trait Bookkeeping {
+    fn update_job(&self, id: &str, fields: &Value) -> Result<(), String>;
+    fn self_removal_delivery_allowed(&self, id: &str) -> bool;
+    fn mark_job_run(&self, outcome: &RunOutcome, fields: &Value) -> Result<bool, String>;
+    fn normalized_delivery_lane(&self, job: &Value, for_failure: bool) -> String;
+    fn record_delivery_result(
+        &self,
+        outcome: &RunOutcome,
+        execution_id: &str,
+        direct: bool,
+    ) -> Result<(), String>;
+    fn settled_outcome(&self, execution_id: &str) -> Option<String>;
+    fn mark_incident_alerted(&self, id: Option<&str>);
+    /// False on recovery means the current execution still exists in a nonterminal state.
+    fn finish_execution(
+        &self,
+        id: &str,
+        success: bool,
+        error: Option<&str>,
+        delivery: Option<&str>,
+        recover_job: Option<&str>,
+    ) -> Result<bool, String>;
+    fn settle_quietly(&self, job_id: &str, execution_id: &str);
+    fn remove_journal(&self, job_id: &str, execution_id: &str) -> Result<(), String>;
+}
+
+pub fn finish_interrupted_run(
+    store: &impl Bookkeeping,
+    job_id: &str,
+    execution_id: &str,
+    delivery_error: Option<&str>,
+) -> Result<(), String> {
+    if let Some(error) = delivery_error.filter(|s| !s.is_empty()) {
+        let _ = store.update_job(
+            job_id,
+            &json!({"last_delivery_error":sanitize_persisted_error(error)}),
+        );
+    }
+    store
+        .finish_execution(
+            execution_id,
+            false,
+            Some("Interrupted by gateway shutdown before terminal completion."),
+            None,
+            None,
+        )
+        .map(|_| ())
+}
+
+fn mark_fields(run: &mut RunOutcome, execution: &str, owner: Option<&str>) -> Value {
+    let mut fields =
+        json!({"delivery_error":run.delivery_error,"silent":run.success&&!run.should_deliver});
+    let job = &mut run.job;
+    if !truthy(&job["no_agent"]) {
+        fields["execution_id"] = execution.into()
+    }
+    if is_retry_run(job) {
+        fields["ladder_rung"] = true.into()
+    }
+    if let Some(obj) = job.as_object_mut() {
+        if !run.success {
+            for (key, dest) in [
+                ("_model_unreachable", "model_unreachable"),
+                ("_session_storage_busy", "storage_busy"),
+            ] {
+                if obj.remove(key).as_ref().is_some_and(truthy) {
+                    fields[dest] = true.into()
+                }
+            }
+        }
+        if let Some(hold) = obj
+            .remove("_quota_hold_seconds")
+            .filter(|h| !run.success && truthy(h))
+        {
+            fields["quota_hold_seconds"] = hold;
+            fields["recover_consumed_fire"] =
+                obj.get("_scheduled_instant").is_some_and(truthy).into();
+        }
+    }
+    if run.success
+        && run.delivery_error.as_deref().unwrap_or("").is_empty()
+        && run.should_deliver
+        && truthy(&job["last_delivery_queued"])
+    {
+        fields["status"] = "delivery_queued".into()
+    }
+    if run.blocked_config {
+        fields["status"] = "blocked_config".into()
+    }
+    if let Some(owner) = owner {
+        fields["expected_fire_owner"] = owner.into()
+    }
+    fields
+}
+
+pub fn finish_completed_run(
+    store: &impl Bookkeeping,
+    run: &mut RunOutcome,
+    fire_owner: Option<&str>,
+    execution_id: &str,
+    recovered: bool,
+    has_adapters: bool,
+) -> Result<bool, String> {
+    let id = run.job["id"].as_str().ok_or("missing job id")?.to_owned();
+    if !run.should_deliver && truthy(&run.job["last_delivery_queued"]) {
+        store.update_job(&id, &json!({"last_delivery_queued":null}))?;
+        run.job["last_delivery_queued"] = Value::Null;
+    }
+    let fields = mark_fields(run, execution_id, fire_owner);
+    let marked = store.self_removal_delivery_allowed(&id) || store.mark_job_run(run, &fields)?;
+    if fire_owner.is_some() && !marked {
+        store.finish_execution(
+            execution_id,
+            false,
+            Some("Fire claim ownership lost before terminal completion."),
+            None,
+            None,
+        )?;
+        return Ok(true);
+    }
+    let mut delivery =
+        classify_delivery_outcome(run, &store.normalized_delivery_lane(&run.job, !run.success))
+            .to_owned();
+    if matches!(delivery.as_str(), "failed" | "delivered") {
+        let external =
+            std::env::var_os("_AMATERAS_CRON_EXTERNAL_WORKER").is_some_and(|s| !s.is_empty());
+        store.record_delivery_result(run, execution_id, !has_adapters && !external)?;
+    }
+    if delivery == "queued" {
+        if let Some(settled) = store
+            .settled_outcome(execution_id)
+            .filter(|s| !s.is_empty())
+        {
+            delivery = settled
+        }
+    }
+    if !run.success && matches!(delivery.as_str(), "delivered" | "not_configured") {
+        store.mark_incident_alerted(run.failure_incident_id.as_deref())
+    }
+    let finished = store.finish_execution(
+        execution_id,
+        run.success,
+        run.error.as_deref(),
+        Some(&delivery),
+        recovered.then_some(id.as_str()),
+    )?;
+    if recovered && !finished {
+        return Ok(false);
+    }
+    if truthy(&run.job["last_delivery_queued"]) {
+        store.settle_quietly(&id, execution_id)
+    }
+    store.remove_journal(&id, execution_id)?;
+    Ok(true)
+}
+
+type Cleanup = Box<dyn FnOnce() + Send>;
+#[derive(Default)]
+struct FinalizationLatch {
+    disabled: bool,
+    in_flight: usize,
+    pending: Vec<Cleanup>,
+}
+struct Flight(Arc<Mutex<FinalizationLatch>>);
+impl Drop for Flight {
+    fn drop(&mut self) {
+        let pending = {
+            let mut state = self.0.lock().unwrap();
+            state.in_flight -= 1;
+            if !state.disabled || state.in_flight > 0 {
+                return;
+            }
+            std::mem::take(&mut state.pending)
+        };
+        for task in pending {
+            task()
+        }
+    }
+}
+/// All handles created by beside share timeout state. Already running database
+/// calls may complete after timeout, so defer teardown until the last one exits.
+pub struct BoundedCronSessionDb<T> {
+    target: Arc<T>,
+    latch: Arc<Mutex<FinalizationLatch>>,
+    timeout: Duration,
+}
+impl<T: Send + Sync + 'static> BoundedCronSessionDb<T> {
+    pub fn new(target: Arc<T>, timeout: Duration) -> Self {
+        Self {
+            target,
+            latch: Default::default(),
+            timeout,
+        }
+    }
+    pub fn beside<U>(&self, target: Arc<U>) -> BoundedCronSessionDb<U> {
+        BoundedCronSessionDb {
+            target,
+            latch: self.latch.clone(),
+            timeout: self.timeout,
+        }
+    }
+    pub fn defer_until_settled(&self, finish: Cleanup) -> Result<(), Cleanup> {
+        let mut state = self.latch.lock().unwrap();
+        if !state.disabled {
+            return Err(finish);
+        }
+        if state.in_flight > 0 {
+            state.pending.push(finish)
+        } else {
+            drop(state);
+            thread::spawn(finish);
+        }
+        Ok(())
+    }
+    pub fn call<R: Send + 'static>(
+        &self,
+        name: &str,
+        op: impl FnOnce(&T) -> Result<R, String> + Send + 'static,
+    ) -> Result<R, String> {
+        {
+            let mut state = self.latch.lock().unwrap();
+            if state.disabled {
+                return Err("session finalization disabled after prior cleanup failure".into());
+            }
+            state.in_flight += 1;
+        }
+        let guard = Flight(self.latch.clone());
+        let target = self.target.clone();
+        let (send, recv) = mpsc::channel();
+        thread::Builder::new()
+            .spawn(move || {
+                let result = op(&target);
+                drop(guard);
+                let _ = send.send(result);
+            })
+            .map_err(|e| e.to_string())?;
+        match recv.recv_timeout(self.timeout) {
+            Ok(v) => v,
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                Err(format!("session finalization method {name} failed"))
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                self.latch.lock().unwrap().disabled = true;
+                Err(format!("session finalization method {name} timed out"))
+            }
+        }
+    }
+}
+
+pub trait CronSessions: Send + Sync + 'static {
+    fn lifecycle(&self, id: &str) -> Result<Option<String>, String>;
+    fn update_cwd(&self, id: &str, workdir: &str) -> Result<(), String>;
+    fn end(&self, id: &str, reason: &str) -> Result<(), String>;
+    fn set_title(&self, id: &str, title: &str) -> Result<(), String>;
+}
+
+impl<T: CronSessions> CronSessions for BoundedCronSessionDb<T> {
+    fn lifecycle(&self, id: &str) -> Result<Option<String>, String> {
+        let id = id.to_owned();
+        self.call("lifecycle", move |db| db.lifecycle(&id))
+    }
+    fn update_cwd(&self, id: &str, workdir: &str) -> Result<(), String> {
+        let (id, dir) = (id.to_owned(), workdir.to_owned());
+        self.call("update_cwd", move |db| db.update_cwd(&id, &dir))
+    }
+    fn end(&self, id: &str, reason: &str) -> Result<(), String> {
+        let (id, reason) = (id.to_owned(), reason.to_owned());
+        self.call("end", move |db| db.end(&id, &reason))
+    }
+    fn set_title(&self, id: &str, title: &str) -> Result<(), String> {
+        let (id, title) = (id.to_owned(), title.to_owned());
+        self.call("set_title", move |db| db.set_title(&id, &title))
+    }
+}
+
+pub fn end_and_release_cron_session(
+    sessions: &impl CronSessions,
+    session_id: &str,
+    workdir: Option<&str>,
+    agent_end_on_close: Option<&mut bool>,
+    close: impl FnOnce() -> Result<(), String>,
+) {
+    let reason = match sessions.lifecycle(session_id).ok().flatten().as_deref() {
+        Some("interrupted" | "error" | "empty") => "cron_incomplete_no_output",
+        _ => "cron_complete",
+    };
+    if let Some(dir) = workdir.filter(|s| !s.is_empty()) {
+        let _ = sessions.update_cwd(session_id, dir);
+    }
+    if sessions.end(session_id, reason).is_ok() {
+        if let Some(flag) = agent_end_on_close {
+            *flag = false
+        }
+    }
+    let _ = close();
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn failed_delivery_takes_precedence_over_queued_and_suppressed() {
+        let mut outcome = RunOutcome {
+            job: json!({"last_delivery_queued":true,"_notification_all_targets_suppressed":true}),
+            success: true,
+            should_deliver: true,
+            delivery_error: Some("bad".into()),
+            ..Default::default()
+        };
+        assert_eq!(classify_delivery_outcome(&outcome, "slack"), "failed");
+        outcome.delivery_error = None;
+        assert_eq!(classify_delivery_outcome(&outcome, "slack"), "queued");
+        fail_empty_response(&mut outcome, " ");
+        assert_eq!(outcome.error.as_deref(), Some(EMPTY_RESPONSE_ERROR));
+    }
+    #[test]
+    fn timeout_disables_siblings_and_delays_teardown() {
+        let db = BoundedCronSessionDb::new(Arc::new(()), Duration::from_millis(20));
+        let sibling = db.beside(Arc::new(()));
+        let (release, wait) = mpsc::channel();
+        assert!(db
+            .call("end", move |_| {
+                wait.recv().unwrap();
+                Ok(())
+            })
+            .is_err());
+        assert!(sibling.call("close", |_| Ok(())).is_err());
+        let (done, rx) = mpsc::channel();
+        assert!(sibling
+            .defer_until_settled(Box::new(move || done.send(()).unwrap()))
+            .is_ok());
+        assert!(rx.try_recv().is_err());
+        release.send(()).unwrap();
+        rx.recv_timeout(Duration::from_secs(3)).unwrap();
+    }
+}

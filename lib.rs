@@ -353,6 +353,46 @@ pub mod tools {
         pub mod sandbox_host;
         pub mod thumbnail;
     }
+    pub mod connectors {
+pub mod account;
+pub mod catalog;
+pub mod catalog_tool;
+pub mod contract;
+pub mod data_use;
+pub mod dispatch;
+pub mod dispatch_facts;
+pub mod display;
+pub mod effects;
+pub mod live;
+pub mod managed;
+pub mod mcp;
+pub mod mcp_launch;
+pub mod mcp_oauth;
+pub mod mcp_ops;
+pub mod operation;
+pub mod read;
+pub mod run;
+pub mod search;
+pub mod targets;
+pub mod tool;
+pub mod turn;
+pub mod gateway {
+pub mod bridge;
+pub mod client;
+pub mod config;
+pub mod device_transfer;
+pub mod downloads;
+pub mod errors;
+pub mod file_paths;
+pub mod file_schema;
+pub mod file_storage;
+pub mod files;
+pub mod generated_wire;
+pub mod merge;
+pub mod names;
+pub mod wire;
+}
+}
     pub mod user_device {
         pub mod binding;
         pub mod descriptor;

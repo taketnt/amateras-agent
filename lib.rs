@@ -20,6 +20,33 @@ pub mod persistence {
     }
 }
 pub mod agent {
+pub mod lsp {
+pub mod __init__;
+pub mod check;
+pub mod cli;
+pub mod client;
+pub mod compat;
+pub mod deferred;
+pub mod edit_check;
+pub mod eventlog;
+pub mod install;
+pub mod manager;
+pub mod noise;
+pub mod protocol;
+pub mod range_shift;
+pub mod reporter;
+pub mod servers;
+pub mod sync_diagnostics;
+pub mod workspace;
+pub use __init__::Services;
+}
+pub mod completion_notices {
+pub mod awaiting;
+pub mod offload;
+pub mod rendering;
+}
+pub mod deadline;
+pub mod empty_response_guard;
     pub mod conversation_loop;
     pub mod session_persistence;
 }

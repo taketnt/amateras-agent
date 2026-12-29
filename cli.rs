@@ -174,6 +174,29 @@ fn run_original(args: &[String]) -> Result<(), String> {
         [cmd, id] if cmd == "status" => {
             println!("{}", open_session(id, false)?.status());
         }
+        [cmd, rest @ ..] if matches!(cmd.as_str(), "sessions" | "-q" | "--query" | "memory") => {
+            use amateras_agent::hermes_cli::{cli_single_query, main_agent_cmds, sessions_cmd};
+            let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
+            let result = match cmd.as_str() {
+                "sessions" => sessions_cmd::run(&words),
+                "memory" => main_agent_cmds::run(&args.iter().map(String::as_str).collect::<Vec<_>>()),
+                _ => cli_single_query::run(&words),
+            };
+            match result {
+                Ok(text) => {
+                    if !text.is_empty() {
+                        print!("{text}");
+                        if !text.ends_with('\n') {
+                            println!();
+                        }
+                    }
+                }
+                Err((code, message)) => {
+                    eprintln!("{message}");
+                    std::process::exit(code)
+                }
+            }
+        }
         [cmd, id] if cmd == "stop" => {
             let mut session = open_session(id, false)?;
             session.stop()?;
@@ -239,6 +262,9 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras archive DAYS [--apply]");
             println!("amateras unarchive ID");
             println!("amateras pin ID\namateras unpin ID");
+            println!("amateras sessions [list|browse|stats|rename|pin|unpin|pinned]");
+            println!("amateras -q PROMPT [--session ID] [--quiet] [--usage-file PATH]");
+            println!("amateras memory reset [--target all|memory|user] [--yes]");
         }
         [cmd] if cmd == "--version" => {
             println!("amateras {} (original)", amateras_agent::hermes_cli::version_info::get_version_info(false).display_version())

@@ -3,10 +3,7 @@ use super::{
     config_model_section::normalize_root_model_keys,
     model_data_policy_guard::{data_training_warning, DataTrainingWarning},
 };
-use crate::providers::{
-    base::{contains_secrets, hostname},
-    ADOPTED_PROVIDERS,
-};
+use crate::providers::base::{contains_secrets, hostname};
 use serde_json::{json, Value};
 
 /// The host owns the authorized profile, its lock and local config writer.
@@ -27,14 +24,10 @@ pub fn persist_model_selection(
     base_url: Option<&str>,
     api_mode: Option<&str>,
 ) -> Result<Value, String> {
-    let model = model.trim();
-    let provider = provider.trim();
-    if !ADOPTED_PROVIDERS.contains(&provider)
-        || model.is_empty()
-        || model.chars().any(char::is_control)
-    {
-        return Err("invalid provider or model".into());
-    }
+    let (provider, model) = super::model_assignment::validated_main_model_selection(
+        provider, model, base_url, &[], false,
+    )?;
+    let (provider, model) = (provider.as_str(), model.as_str());
     if let Some(warning) = data_training_warning(model, Some(provider), base_url) {
         if !host.confirm_training(&warning) {
             return Err("model data policy was not accepted".into());
@@ -51,13 +44,18 @@ pub fn persist_model_selection(
         "api",
         "key_env",
         "api_key_env",
+        "key_cmd",
         "model",
         "name",
         "api_base",
     ] {
         section.remove(field);
     }
-    if switched {
+    if switched || base_url.is_some_and(|url| super::model_assignment::entry_points_elsewhere(&cfg["model"], url)) {
+        section.remove("headers");
+        section.remove("extra_headers");
+        section.remove("entra");
+        section.remove("auth_mode");
         section.remove("base_url");
         section.remove("api_mode");
     }
@@ -122,6 +120,17 @@ mod tests {
             json!({"provider":"anthropic","default":"m","context_length":99})
         );
         assert!(host.1);
+    }
+
+    #[test]
+    fn normalizes_before_save_and_refuses_invalid_presets() {
+        let mut host = Host(json!({"model":{"key_cmd":"old"}}), false);
+        let saved = persist_model_selection(&mut host, "anthropic/claude-4.6", "anthropic", None, None).unwrap();
+        assert_eq!(saved["default"], "claude-4-6");
+        assert!(saved.get("key_cmd").is_none());
+        let before = host.0.clone();
+        assert!(persist_model_selection(&mut host, "@preset/", "openrouter", None, None).is_err());
+        assert_eq!(host.0, before);
     }
 
     #[test]

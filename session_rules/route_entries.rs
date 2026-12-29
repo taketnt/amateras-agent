@@ -1,0 +1,107 @@
+//! Route keys for trusted session metadata and filtered durable overrides.
+use serde_json::{json, Map, Value};
+
+pub fn is_path_unsafe(value: &str, strict: bool) -> bool {
+    value.contains("..")
+        || if strict {
+            value.contains(['/', '\\'])
+        } else {
+            value.starts_with(['/', '\\'])
+        }
+        || (value.chars().next().is_some_and(char::is_alphabetic)
+            && value.chars().nth(1) == Some(':'))
+}
+
+pub fn sanitize_prompt_pin(pin: &Value) -> Option<Value> {
+    if pin["version"] != 1
+        || !pin["redact_pii"].is_boolean()
+        || !pin["context_prompt"].is_string()
+        || pin["context_key"].as_str().is_none_or(str::is_empty)
+        || ["channel_prompt", "parent_chat_id"]
+            .iter()
+            .any(|k| !pin[*k].is_null() && !pin[*k].is_string())
+    {
+        return None;
+    }
+    Some(
+        json!({"version":1,"context_key":pin["context_key"],"context_prompt":pin["context_prompt"],"redact_pii":pin["redact_pii"],"channel_prompt":pin["channel_prompt"],"parent_chat_id":pin["parent_chat_id"]}),
+    )
+}
+
+pub fn sanitize_model_override(input: &Value) -> Option<Value> {
+    let mut fields = Map::new();
+    for key in ["model", "provider", "base_url"] {
+        if let Some(v) = input[key].as_str().filter(|s| !s.is_empty()) {
+            fields.insert(key.into(), v.into());
+        }
+    }
+    (!fields.is_empty()).then_some(Value::Object(fields))
+}
+
+fn field<'a>(source: &'a Value, k: &str) -> Option<&'a str> {
+    source[k].as_str().filter(|s| !s.is_empty())
+}
+
+pub fn detached_route_of(source: &Value) -> Option<&str> {
+    source["detached_route"].as_str()
+}
+
+/// Construct a logical key, never a filesystem path. Source and profile are trusted adapter fields.
+pub fn build_session_key(
+    source: &Value,
+    group_sessions_per_user: bool,
+    thread_sessions_per_user: bool,
+    profile: Option<&str>,
+) -> Option<String> {
+    if let Some(route) = detached_route_of(source).filter(|s| !s.is_empty()) {
+        return Some(route.into());
+    }
+    let namespace = match profile {
+        None | Some("" | "default") => "main",
+        Some("main") => "main~",
+        Some(name) => name,
+    };
+    let platform = field(source, "platform")?;
+    let kind = field(source, "chat_type").unwrap_or("dm");
+    let dm = kind == "dm";
+    let chat = field(source, "chat_id");
+    let thread = field(source, "thread_id");
+    let projected = if dm {
+        None
+    } else {
+        field(source, "prospective_thread_id")
+    };
+    let slot = if thread.is_none() && projected.is_some() {
+        "thread"
+    } else {
+        kind
+    };
+    let thread = thread.or(projected);
+    let isolate = if dm {
+        chat.is_none()
+    } else {
+        group_sessions_per_user
+            && (thread.is_none() || thread_sessions_per_user)
+            && source["shared_session"] != true
+    };
+    let participant = if isolate {
+        field(source, "user_id_alt").or_else(|| field(source, "user_id"))
+    } else {
+        None
+    };
+    let mut parts = vec!["agent", namespace, platform, slot];
+    if platform == "slack" {
+        parts.extend(field(source, "scope_id"))
+    }
+    parts.extend(chat);
+    parts.extend(
+        if dm {
+            [participant, thread]
+        } else {
+            [thread, participant]
+        }
+        .into_iter()
+        .flatten(),
+    );
+    Some(parts.join(":"))
+}

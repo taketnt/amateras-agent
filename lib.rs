@@ -31,7 +31,6 @@ pub mod hermes_cli {
     pub mod partial_compress;
 }
 pub mod agent {
-    pub mod prepared_compaction;
     pub mod compression_automation;
     pub mod compression_lock_attestation;
     pub mod context_compressor;
@@ -50,12 +49,13 @@ pub mod agent {
     pub mod conversation_compression_store;
     pub mod conversation_compression_watermark;
     pub mod image_token_cost;
+    pub mod prepared_compaction;
     pub mod session_activity;
     pub mod usage_anchor;
     pub mod compaction {
-        pub mod prepared_compaction;
         pub mod attempt;
         pub mod conversation_compression_reply_anchor;
+        pub mod prepared_compaction;
         pub mod summary_input;
         pub mod transcript_anchors;
         pub mod turn {

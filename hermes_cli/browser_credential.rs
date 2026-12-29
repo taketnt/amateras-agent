@@ -64,7 +64,10 @@ impl BrowserCredential {
         name: &str,
         revoke: impl Fn(Generation) -> usize + Send + Sync + 'static,
     ) -> Result<(), &'static str> {
-        let mut state = self.0.lock().map_err(|_| "credential registry unavailable")?;
+        let mut state = self
+            .0
+            .lock()
+            .map_err(|_| "credential registry unavailable")?;
         let previous = state.revokers.insert(name.into(), Arc::new(revoke));
         drop(state);
         drop(previous);
@@ -76,7 +79,10 @@ impl BrowserCredential {
     /// close a newly issued viewer grant. Callbacks run outside the mutex.
     pub fn rotate(&self, next: Generation) -> Result<BTreeMap<String, usize>, &'static str> {
         let (old, callbacks) = {
-            let mut state = self.0.lock().map_err(|_| "credential registry unavailable")?;
+            let mut state = self
+                .0
+                .lock()
+                .map_err(|_| "credential registry unavailable")?;
             if state.generation.is_some_and(|g| g.same(&next)) {
                 return Err("generation unchanged");
             }
@@ -116,7 +122,9 @@ mod tests {
         registry.rotate(a).unwrap();
         assert!(registry.is_current(Some(a)));
         registry.on_rotate("viewer", |_| 1).unwrap();
-        registry.on_rotate("viewer", move |old| if old.same(&a) { 3 } else { 0 }).unwrap();
+        registry
+            .on_rotate("viewer", move |old| if old.same(&a) { 3 } else { 0 })
+            .unwrap();
         assert_eq!(registry.rotate(b).unwrap()["viewer"], 3);
         assert!(!registry.is_current(Some(a)));
         assert!(registry.is_current(Some(b)));

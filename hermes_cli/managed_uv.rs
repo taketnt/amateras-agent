@@ -9,7 +9,10 @@ pub enum StopReason {
 pub type Stop = fn(&str, StopReason) -> !;
 
 pub fn _reload_hermes_constants(stop: Stop) -> ! {
-    stop("hermes_cli.managed_uv._reload_hermes_constants", StopReason::Reload)
+    stop(
+        "hermes_cli.managed_uv._reload_hermes_constants",
+        StopReason::Reload,
+    )
 }
 
 pub fn ensure_uv(stop: Stop) -> ! {
@@ -17,7 +20,10 @@ pub fn ensure_uv(stop: Stop) -> ! {
 }
 
 pub fn update_managed_uv(stop: Stop) -> ! {
-    stop("hermes_cli.managed_uv.update_managed_uv", StopReason::Import)
+    stop(
+        "hermes_cli.managed_uv.update_managed_uv",
+        StopReason::Import,
+    )
 }
 
 pub fn resolve_uv(stop: Stop) -> ! {
@@ -25,7 +31,10 @@ pub fn resolve_uv(stop: Stop) -> ! {
 }
 
 pub fn managed_python_env(stop: Stop) -> ! {
-    stop("hermes_cli.managed_uv.managed_python_env", StopReason::Import)
+    stop(
+        "hermes_cli.managed_uv.managed_python_env",
+        StopReason::Import,
+    )
 }
 
 pub fn rebuild_venv(stop: Stop) -> ! {
@@ -46,11 +55,13 @@ mod tests {
             rebuild_venv,
         ];
         for entry in retired {
-            let result = std::panic::catch_unwind(|| {
-                entry(|_, reason| std::panic::panic_any(reason))
-            });
+            let result =
+                std::panic::catch_unwind(|| entry(|_, reason| std::panic::panic_any(reason)));
             let error = result.unwrap_err();
-            assert_eq!(error.downcast_ref::<StopReason>(), Some(&StopReason::Import));
+            assert_eq!(
+                error.downcast_ref::<StopReason>(),
+                Some(&StopReason::Import)
+            );
         }
     }
 }

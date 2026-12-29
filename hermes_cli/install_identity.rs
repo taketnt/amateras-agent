@@ -16,7 +16,10 @@ fn read_existing(path: &Path) -> io::Result<Option<String>> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e),
     };
-    let id = text.trim_start_matches('\u{feff}').trim().to_ascii_lowercase();
+    let id = text
+        .trim_start_matches('\u{feff}')
+        .trim()
+        .to_ascii_lowercase();
     Ok((id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())).then_some(id))
 }
 
@@ -49,7 +52,8 @@ fn publish(root: &Path, random: impl FnOnce() -> io::Result<[u8; 16]>) -> io::Re
     .map_err(io::Error::other)?;
     lock.busy_timeout(std::time::Duration::from_secs(10))
         .map_err(io::Error::other)?;
-    lock.execute_batch("BEGIN IMMEDIATE").map_err(io::Error::other)?;
+    lock.execute_batch("BEGIN IMMEDIATE")
+        .map_err(io::Error::other)?;
     if let Some(id) = read_existing(&path)? {
         return Ok(id);
     }
@@ -62,7 +66,9 @@ fn publish(root: &Path, random: impl FnOnce() -> io::Result<[u8; 16]>) -> io::Re
         mode: Some(0o600),
         ..Default::default()
     };
-    atomic_write(&path, &opts, |out| writeln!(out, "{:032x}", u128::from_be_bytes(bytes)))?;
+    atomic_write(&path, &opts, |out| {
+        writeln!(out, "{:032x}", u128::from_be_bytes(bytes))
+    })?;
     read_existing(&path)?.ok_or_else(|| io::Error::other("invalid persisted install id"))
 }
 
@@ -103,11 +109,16 @@ mod tests {
         assert_eq!(fs::read(&path).unwrap(), [0xff]);
         fs::write(&path, "broken").unwrap();
         std::thread::scope(|scope| {
-            let tasks: Vec<_> = (0..8).map(|i| {
-                let root = &root;
-                scope.spawn(move || read_or_create_install_id(root, || Ok([i; 16])).unwrap())
-            }).collect();
-            let id = tasks.into_iter().map(|t| t.join().unwrap()).collect::<Vec<_>>();
+            let tasks: Vec<_> = (0..8)
+                .map(|i| {
+                    let root = &root;
+                    scope.spawn(move || read_or_create_install_id(root, || Ok([i; 16])).unwrap())
+                })
+                .collect();
+            let id = tasks
+                .into_iter()
+                .map(|t| t.join().unwrap())
+                .collect::<Vec<_>>();
             assert!(id.iter().all(|v| v == &id[0]));
             assert_eq!(&id[0][12..13], "4");
             assert_eq!(&id[0][16..17], "8");

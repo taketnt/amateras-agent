@@ -1,5 +1,9 @@
 //! Single-range inline media from an already authorized workspace.
-use std::{collections::BTreeMap, fmt::Write, io::{self, Read, Take}};
+use std::{
+    collections::BTreeMap,
+    fmt::Write,
+    io::{self, Read, Take},
+};
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct ResponseHead {
@@ -34,8 +38,12 @@ pub fn byte_range(header: Option<&str>, size: u64) -> Result<Option<(u64, u64)>,
         return Ok(None);
     };
     let (left, right) = (left.trim(), right.trim());
-    if !unit.trim().eq_ignore_ascii_case("bytes") || (left.is_empty() && right.is_empty())
-        || !left.bytes().chain(right.bytes()).all(|b| b.is_ascii_digit())
+    if !unit.trim().eq_ignore_ascii_case("bytes")
+        || (left.is_empty() && right.is_empty())
+        || !left
+            .bytes()
+            .chain(right.bytes())
+            .all(|b| b.is_ascii_digit())
     {
         return Ok(None);
     }
@@ -47,7 +55,11 @@ pub fn byte_range(header: Option<&str>, size: u64) -> Result<Option<(u64, u64)>,
         return Ok(Some((size.saturating_sub(suffix), size - 1)));
     }
     let first = position(left);
-    let last = if right.is_empty() { u64::MAX } else { position(right) };
+    let last = if right.is_empty() {
+        u64::MAX
+    } else {
+        position(right)
+    };
     if last < first {
         return Ok(None);
     }
@@ -59,7 +71,10 @@ pub fn byte_range(header: Option<&str>, size: u64) -> Result<Option<(u64, u64)>,
 
 fn quoted_filename(target: &str) -> String {
     let mut result = String::new();
-    let name = target.rsplit('/').find(|s| !s.is_empty() && *s != ".").unwrap_or_default();
+    let name = target
+        .rsplit('/')
+        .find(|s| !s.is_empty() && *s != ".")
+        .unwrap_or_default();
     for b in name.bytes() {
         if b.is_ascii_alphanumeric() || b"_.-~".contains(&b) {
             result.push(b as char);
@@ -85,7 +100,10 @@ pub fn remote_media_response<R: Read>(
     stream_file: impl FnOnce(&str, Option<(u64, u64)>) -> io::Result<R>,
 ) -> io::Result<MediaResponse<R>> {
     if media_type.chars().any(char::is_control) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid media type"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid media type",
+        ));
     }
     let span = match byte_range(header, size) {
         Ok(span) => span,
@@ -95,13 +113,19 @@ pub fn remote_media_response<R: Read>(
     let name = quoted_filename(target);
     let mut headers = BTreeMap::from([
         ("Accept-Ranges".into(), "bytes".into()),
-        ("Content-Disposition".into(), format!("inline; filename*=UTF-8''{name}")),
+        (
+            "Content-Disposition".into(),
+            format!("inline; filename*=UTF-8''{name}"),
+        ),
         ("Content-Length".into(), length.to_string()),
         ("Content-Type".into(), media_type.to_owned()),
         ("X-Content-Type-Options".into(), "nosniff".into()),
     ]);
     let status = if let Some((start, end)) = span {
-        headers.insert("Content-Range".into(), format!("bytes {start}-{end}/{size}"));
+        headers.insert(
+            "Content-Range".into(),
+            format!("bytes {start}-{end}/{size}"),
+        );
         206
     } else {
         200
@@ -111,7 +135,10 @@ pub fn remote_media_response<R: Read>(
     } else {
         Some(stream_file(target, span.map(|(start, _)| (start, length)))?.take(length))
     };
-    Ok(MediaResponse { head: ResponseHead { status, headers }, body })
+    Ok(MediaResponse {
+        head: ResponseHead { status, headers },
+        body,
+    })
 }
 
 #[cfg(test)]
@@ -121,7 +148,10 @@ mod tests {
     #[test]
     fn oversized_suffix_and_unsatisfiable_ranges() {
         let huge = "9".repeat(5000);
-        assert_eq!(byte_range(Some(&format!("Bytes = -{huge}")), 10), Ok(Some((0, 9))));
+        assert_eq!(
+            byte_range(Some(&format!("Bytes = -{huge}")), 10),
+            Ok(Some((0, 9)))
+        );
         assert_eq!(byte_range(Some("bytes=1-0"), 10), Ok(None));
         assert_eq!(byte_range(Some("bytes=1-2,4-5"), 10), Ok(None));
         for header in ["bytes=-0", "bytes=10-"] {
@@ -132,12 +162,22 @@ mod tests {
     #[test]
     fn head_never_opens_remote_stream_and_get_reads_only_approved_slice() -> io::Result<()> {
         let response = remote_media_response::<io::Empty>(
-            "HEAD", Some("bytes=1-"), "a b", 4, "video/mp4", |_, _| panic!(),
+            "HEAD",
+            Some("bytes=1-"),
+            "a b",
+            4,
+            "video/mp4",
+            |_, _| panic!(),
         )?;
         assert_eq!(response.head.headers["Content-Length"], "3");
         assert!(response.head.headers["Content-Disposition"].ends_with("a%20b"));
         let response = remote_media_response(
-            "GET", Some("bytes=1-2"), "media", 4, "video/mp4", |_, range| {
+            "GET",
+            Some("bytes=1-2"),
+            "media",
+            4,
+            "video/mp4",
+            |_, range| {
                 assert_eq!(range, Some((1, 2)));
                 Ok(&b"bcd"[..])
             },

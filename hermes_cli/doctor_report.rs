@@ -72,7 +72,13 @@ impl Report {
             .push(color(&format!("◆ {title}"), &[Colors::CYAN, Colors::BOLD]));
     }
 
-    pub fn fail_and_issue(&mut self, text: &str, detail: &str, fix: &str, issues: &mut Vec<String>) {
+    pub fn fail_and_issue(
+        &mut self,
+        text: &str,
+        detail: &str,
+        fix: &str,
+        issues: &mut Vec<String>,
+    ) {
         self.check_fail(text, detail);
         issues.push(fix.to_owned());
     }
@@ -136,7 +142,9 @@ mod tests {
             .unwrap();
         assert_eq!(f.issues, ["retry"]);
         assert!(r.lines[1].contains("(busy)"));
-        assert!(r.doctor_check(false, None, |_, _, _| Err("x".into())).is_err());
+        assert!(r
+            .doctor_check(false, None, |_, _, _| Err("x".into()))
+            .is_err());
         assert_eq!(r.lines.len(), 2);
     }
 }

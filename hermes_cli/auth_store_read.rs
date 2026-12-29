@@ -1,11 +1,6 @@
 //! Read a local credential store without logging its contents.
 use std::{
-    collections::hash_map::RandomState,
-    fs,
-    hash::BuildHasher,
-    io,
-    path::Path,
-    thread,
+    collections::hash_map::RandomState, fs, hash::BuildHasher, io, path::Path, thread,
     time::Duration,
 };
 

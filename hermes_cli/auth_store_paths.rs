@@ -105,7 +105,12 @@ pub fn open_lock_file(path: &Path, mode: &str) -> io::Result<File> {
         "a" | "a+" => {
             opts.append(true).create(true).read(mode == "a+");
         }
-        _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid lock mode")),
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid lock mode",
+            ))
+        }
     }
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
@@ -121,10 +126,19 @@ mod tests {
 
     #[test]
     fn suffixes_and_missing_directories() {
-        assert_eq!(lock_name(Path::new("auth.json"), false), Path::new("auth.lock"));
+        assert_eq!(
+            lock_name(Path::new("auth.json"), false),
+            Path::new("auth.lock")
+        );
         assert_eq!(lock_name(Path::new(".env"), true), Path::new(".env.lock"));
-        assert_eq!(lock_name(Path::new("config.yaml"), true), Path::new("config.yaml.lock"));
-        assert!(same_dir(Path::new("new/./profile"), Path::new("new/profile")));
+        assert_eq!(
+            lock_name(Path::new("config.yaml"), true),
+            Path::new("config.yaml.lock")
+        );
+        assert!(same_dir(
+            Path::new("new/./profile"),
+            Path::new("new/profile")
+        ));
     }
 
     #[cfg(unix)]
@@ -137,7 +151,10 @@ mod tests {
         let link = root.join("auth.json");
         let shared = root.join("shared.lock");
         symlink("shared.json", &link).unwrap();
-        assert_eq!(store_lock_path_with(&link, false, |_| false), root.join("auth.lock"));
+        assert_eq!(
+            store_lock_path_with(&link, false, |_| false),
+            root.join("auth.lock")
+        );
         assert_eq!(store_lock_path(&link, false), shared);
         drop(open_lock_file(&shared, "a+").unwrap());
         assert_eq!(store_lock_path_with(&link, false, |_| false), shared);

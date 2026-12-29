@@ -36,7 +36,10 @@ pub fn resolve_session_token_from(
         return Ok(SessionToken(value.to_owned()));
     };
     let raw = fs::read_to_string(path).map_err(|e| {
-        io::Error::new(e.kind(), "AMATERAS_DASHBOARD_SESSION_TOKEN file is unreadable")
+        io::Error::new(
+            e.kind(),
+            "AMATERAS_DASHBOARD_SESSION_TOKEN file is unreadable",
+        )
     })?;
     let token = raw.strip_prefix('\u{feff}').unwrap_or(&raw).trim();
     if token.is_empty() {
@@ -55,7 +58,10 @@ pub fn resolve_session_token(
     match env::var(TOKEN_ENV) {
         Ok(s) => resolve_session_token_from(Some(&s), random),
         Err(env::VarError::NotPresent) => resolve_session_token_from(None, random),
-        Err(_) => Err(io::Error::new(io::ErrorKind::InvalidData, "invalid session token encoding")),
+        Err(_) => Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid session token encoding",
+        )),
     }
 }
 

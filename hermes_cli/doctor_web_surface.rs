@@ -70,7 +70,10 @@ mod tests {
             assert_eq!(report.lines.len(), count);
         }
         let mut report = Report::default();
-        assert_eq!(check_web_surface(&mut report, || Err("busy".into())), Finding::default());
+        assert_eq!(
+            check_web_surface(&mut report, || Err("busy".into())),
+            Finding::default()
+        );
         assert!(report.lines[0].contains("could not check: busy"));
     }
 }

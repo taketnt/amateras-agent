@@ -6,7 +6,10 @@ pub const GATEWAY_ENV: &str = "AMATERAS_TUI_GATEWAY_URL";
 pub const DEFAULT_BROWSER_CDP_URL: &str = "http://127.0.0.1:9222";
 
 fn local_origin(raw: &str) -> Option<(String, u16, &str)> {
-    if raw.contains(char::is_control) || raw.contains(char::is_whitespace) || raw.contains(['@', '\\']) {
+    if raw.contains(char::is_control)
+        || raw.contains(char::is_whitespace)
+        || raw.contains(['@', '\\'])
+    {
         return None;
     }
     let (scheme, rest) = raw.split_once("://").unwrap_or(("http", raw));
@@ -73,7 +76,11 @@ pub fn gateway_browser(
     }
     let mut params = json!({"action":word,"session_id":session});
     if word == "connect" {
-        let raw = if rest.is_empty() { DEFAULT_BROWSER_CDP_URL } else { rest };
+        let raw = if rest.is_empty() {
+            DEFAULT_BROWSER_CDP_URL
+        } else {
+            rest
+        };
         let (url, _) = normalize_cdp_url(raw).ok_or("invalid local browser endpoint")?;
         params["url"] = json!(url);
     }
@@ -99,7 +106,8 @@ pub fn gateway_browser(
             }
         }
         "connect" => lines.push("Browser not connected.".into()),
-        _ => lines.push("Using gateway defaults. Use /browser connect or /browser disconnect.".into()),
+        _ => lines
+            .push("Using gateway defaults. Use /browser connect or /browser disconnect.".into()),
     }
     Ok(lines)
 }
@@ -110,7 +118,12 @@ mod tests {
 
     #[test]
     fn only_strict_loopback_origins_and_valid_browser_paths() {
-        for value in ["wss://localhost.fake", "ws://other", "ws://user@localhost", "ws://127.0.0.1:0"] {
+        for value in [
+            "wss://localhost.fake",
+            "ws://other",
+            "ws://user@localhost",
+            "ws://127.0.0.1:0",
+        ] {
             assert!(gateway_is_remote(value));
         }
         assert!(!gateway_is_remote("ws://[::1]:123/"));

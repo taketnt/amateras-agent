@@ -38,8 +38,7 @@ pub async fn ainvoke_hook(host: &dyn Lifecycle, hook: &str, args: &Value) -> Res
 }
 
 pub fn has_hook(host: &dyn Lifecycle, hook: &str) -> bool {
-    !host.safe_worker()
-        && (host.handles_hook(hook).unwrap_or(false) || host.has_plugin_hook(hook))
+    !host.safe_worker() && (host.handles_hook(hook).unwrap_or(false) || host.has_plugin_hook(hook))
 }
 
 pub fn hook_known_unused(host: &dyn Lifecycle, hook: &str) -> bool {
@@ -87,7 +86,12 @@ mod tests {
         }
         fn plugins(&self, _: &str, _: &Value) -> Results {
             self.1.borrow_mut().push("plugins");
-            Ok(vec![json!(" x "), json!({"message":" y "}), json!(" "), json!(2)])
+            Ok(vec![
+                json!(" x "),
+                json!({"message":" y "}),
+                json!(" "),
+                json!(2),
+            ])
         }
         fn handles_hook(&self, _: &str) -> Result<bool, String> {
             Err("unavailable".into())

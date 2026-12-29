@@ -22,7 +22,9 @@ fn valid_id(id: &str) -> bool {
     (2..=3).contains(&head.len())
         && head.bytes().all(|b| b.is_ascii_lowercase())
         && parts.all(|p| {
-            (2..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+            (2..=8).contains(&p.len())
+                && p.bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
         })
 }
 
@@ -30,7 +32,11 @@ fn flatten(doc: &Value, prefix: &str, keys: &mut Keys, bad: &mut Keys) {
     match doc {
         Value::Object(fields) => {
             for (key, child) in fields {
-                let path = if prefix.is_empty() { key.clone() } else { format!("{prefix}.{key}") };
+                let path = if prefix.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{prefix}.{key}")
+                };
                 flatten(child, &path, keys, bad);
             }
         }
@@ -67,8 +73,12 @@ pub fn reference_keys(dir: &Path, surface: &str, yaml: &Decoder<'_>) -> Option<K
         return Some(keys);
     }
     let doc: Value = serde_json::from_str(&data).ok()?;
-    doc.get("keys").unwrap_or(&doc).as_array()?.iter()
-        .map(|key| key.as_str().map(str::to_owned)).collect()
+    doc.get("keys")
+        .unwrap_or(&doc)
+        .as_array()?
+        .iter()
+        .map(|key| key.as_str().map(str::to_owned))
+        .collect()
 }
 
 fn check_locale_file(
@@ -79,13 +89,21 @@ fn check_locale_file(
     yaml: &Decoder<'_>,
     report: &mut Report,
 ) {
-    let label = if surface == "core" { format!("locale {lang}") } else { format!("locale {lang}.{surface}") };
+    let label = if surface == "core" {
+        format!("locale {lang}")
+    } else {
+        format!("locale {lang}.{surface}")
+    };
     let Some(doc) = read(file).and_then(|data| yaml(&data)) else {
-        report.checks.push((label, false, "failed to parse locale".into()));
+        report
+            .checks
+            .push((label, false, "failed to parse locale".into()));
         return;
     };
     if !doc.is_object() && !doc.is_null() {
-        report.checks.push((label, false, "locale must be a mapping".into()));
+        report
+            .checks
+            .push((label, false, "locale must be a mapping".into()));
         return;
     }
     let mut keys = Keys::new();
@@ -95,15 +113,24 @@ fn check_locale_file(
     }
     if !bad.is_empty() {
         let paths = bad.into_iter().collect::<Vec<_>>().join(", ");
-        report.checks.push((label, false, format!("non-text values at {paths}")));
+        report
+            .checks
+            .push((label, false, format!("non-text values at {paths}")));
         return;
     }
     let message = if let Some(known) = reference {
         let unknown: Vec<_> = keys.difference(known).cloned().collect();
         if !unknown.is_empty() {
-            report.warnings.push(format!("{label} keys absent from English catalog: {}", unknown.join(", ")));
+            report.warnings.push(format!(
+                "{label} keys absent from English catalog: {}",
+                unknown.join(", ")
+            ));
         }
-        format!("{} keys, {} match English catalog", keys.len(), keys.len() - unknown.len())
+        format!(
+            "{} keys, {} match English catalog",
+            keys.len(),
+            keys.len() - unknown.len()
+        )
     } else {
         format!("{} keys, no {surface} reference available", keys.len())
     };
@@ -122,7 +149,10 @@ pub fn check_language_packs(
         return report;
     }
     let mut declared = Vec::new();
-    let entries = raw.as_array().map(Vec::as_slice).unwrap_or_else(|| std::slice::from_ref(raw));
+    let entries = raw
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_else(|| std::slice::from_ref(raw));
     for item in entries {
         if let Some(id) = item.as_str().or_else(|| item["id"].as_str()) {
             let id = id.trim().to_ascii_lowercase().replace('_', "-");
@@ -132,7 +162,9 @@ pub fn check_language_packs(
         }
     }
     if declared.is_empty() {
-        report.checks.push(("locales".into(), false, "no valid language id".into()));
+        report
+            .checks
+            .push(("locales".into(), false, "no valid language id".into()));
         return report;
     }
     let dir = plugin_dir.join("locales");
@@ -143,12 +175,18 @@ pub fn check_language_packs(
                 continue;
             }
             let name = file.file_name().to_string_lossy().into_owned();
-            let Some(stem) = name.strip_suffix(".yaml").or_else(|| name.strip_suffix(".yml")) else {
+            let Some(stem) = name
+                .strip_suffix(".yaml")
+                .or_else(|| name.strip_suffix(".yml"))
+            else {
                 continue;
             };
             let (lang, surface) = stem.split_once('.').unwrap_or((stem, "core"));
             if valid_id(lang) && matches!(surface, "core" | "tui" | "desktop") {
-                found.entry(lang.into()).or_default().push((name.clone(), surface.into()));
+                found
+                    .entry(lang.into())
+                    .or_default()
+                    .push((name.clone(), surface.into()));
             }
         }
     }
@@ -156,12 +194,23 @@ pub fn check_language_packs(
         let mut files = found.remove(&lang).unwrap_or_default();
         files.sort();
         if !files.iter().any(|(_, surface)| surface == "core") {
-            report.checks.push((format!("locale {lang}"), false, format!("missing locales/{lang}.yaml")));
+            report.checks.push((
+                format!("locale {lang}"),
+                false,
+                format!("missing locales/{lang}.yaml"),
+            ));
             continue;
         }
         for (name, surface) in files {
             let known = reference_keys(references, &surface, yaml);
-            check_locale_file(&dir.join(name), &lang, &surface, known.as_ref(), yaml, &mut report);
+            check_locale_file(
+                &dir.join(name),
+                &lang,
+                &surface,
+                known.as_ref(),
+                yaml,
+                &mut report,
+            );
         }
     }
     if !found.is_empty() {

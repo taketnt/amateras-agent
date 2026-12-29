@@ -1,5 +1,8 @@
 //! A one-second maintenance tick with an interruptible exit wait.
-use std::{sync::{Condvar, Mutex}, time::Duration};
+use std::{
+    sync::{Condvar, Mutex},
+    time::Duration,
+};
 
 #[derive(Default)]
 pub struct IdleServer {
@@ -22,7 +25,9 @@ impl IdleServer {
 
     pub fn wait_for_exit(&self, timeout: Duration) -> bool {
         let guard = self.exit.lock().unwrap_or_else(|e| e.into_inner());
-        let (exit, _) = self.wake.wait_timeout_while(guard, timeout, |exit| !*exit)
+        let (exit, _) = self
+            .wake
+            .wait_timeout_while(guard, timeout, |exit| !*exit)
             .unwrap_or_else(|e| e.into_inner());
         *exit
     }

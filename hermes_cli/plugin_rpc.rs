@@ -2,8 +2,8 @@
 use super::plugins_load_guard::LoadGuard;
 use crate::{
     gateway::session_plugin_rpc::{
-        ask_session_client, call_plugin_rpc, publish_session_event, resolve_plugin_rpc, ClientReply,
-        PLUGIN_EVENT_PREFIX,
+        ask_session_client, call_plugin_rpc, publish_session_event, resolve_plugin_rpc,
+        ClientReply, PLUGIN_EVENT_PREFIX,
     },
     tools::mcp::transport::sensitive_arguments,
 };
@@ -15,13 +15,19 @@ pub const MAX_CLIENT_REQUEST_TIMEOUT_S: f64 = 600.0;
 
 pub fn plugin_event_name(plugin: &str, name: &str) -> Result<String, &'static str> {
     if !(1..=64).contains(&plugin.len())
-        || !plugin.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_-".contains(&c))
+        || !plugin
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_-".contains(&c))
     {
         return Err("invalid plugin id");
     }
-    if name.len() > 128 || !name.split('.').all(|s| {
-        !s.is_empty() && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
-    }) {
+    if name.len() > 128
+        || !name.split('.').all(|s| {
+            !s.is_empty()
+                && s.bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
+        })
+    {
         return Err("invalid plugin event name");
     }
     Ok(format!("{PLUGIN_EVENT_PREFIX}{plugin}.{name}"))
@@ -60,18 +66,29 @@ pub struct PluginRpc<'a> {
 }
 
 impl<'a> PluginRpc<'a> {
-    pub fn new(home: &'a Path, plugin: &'a str, guard: &'a LoadGuard) -> Result<Self, &'static str> {
+    pub fn new(
+        home: &'a Path,
+        plugin: &'a str,
+        guard: &'a LoadGuard,
+    ) -> Result<Self, &'static str> {
         plugin_event_name(plugin, "init")?;
         if !home.is_absolute() {
             return Err("absolute profile required");
         }
-        Ok(Self { home, plugin, guard, methods: BTreeMap::new() })
+        Ok(Self {
+            home,
+            plugin,
+            guard,
+            methods: BTreeMap::new(),
+        })
     }
 
     pub fn register_rpc(&mut self, name: &str, handler: Handler) -> Result<String, &'static str> {
         let method = plugin_event_name(self.plugin, name)?;
         self.guard
-            .register("register_rpc", || self.methods.insert(method.clone(), handler))
+            .register("register_rpc", || {
+                self.methods.insert(method.clone(), handler)
+            })
             .ok_or("plugin unloaded")?;
         Ok(method)
     }
@@ -97,7 +114,9 @@ impl<'a> PluginRpc<'a> {
             params,
             serving,
             capabilities,
-            |method, sid| !sensitive_arguments(params) && host.allowed(self.home, sid, method, params),
+            |method, sid| {
+                !sensitive_arguments(params) && host.allowed(self.home, sid, method, params)
+            },
             |_, args, session| {
                 if self.guard.abandoned() {
                     return Err("plugin unloaded".into());
@@ -121,14 +140,20 @@ impl<'a> PluginRpc<'a> {
         let Ok(event) = plugin_event_name(self.plugin, event) else {
             return false;
         };
-        if self.guard.abandoned() || session.is_empty() || sensitive_arguments(payload)
+        if self.guard.abandoned()
+            || session.is_empty()
+            || sensitive_arguments(payload)
             || !host.allowed(self.home, session, &event, payload)
         {
             return false;
         }
-        publish_session_event(session, &event, payload, &host.sessions(self.home), |key, name, body| {
-            !self.guard.abandoned() && host.publish(self.home, key, name, body)
-        })
+        publish_session_event(
+            session,
+            &event,
+            payload,
+            &host.sessions(self.home),
+            |key, name, body| !self.guard.abandoned() && host.publish(self.home, key, name, body),
+        )
     }
 
     pub fn request_client(
@@ -145,7 +170,8 @@ impl<'a> PluginRpc<'a> {
             return Err(Invalid);
         }
         let event = plugin_event_name(self.plugin, name).map_err(|_| Invalid)?;
-        if self.guard.abandoned() || sensitive_arguments(payload)
+        if self.guard.abandoned()
+            || sensitive_arguments(payload)
             || !host.allowed(self.home, session, &event, payload)
         {
             return Err(Denied);
@@ -158,13 +184,19 @@ impl<'a> PluginRpc<'a> {
             &host.targets(self.home, session),
             || self.guard.abandoned() || host.interrupted(),
             |key, id, method, body, left| host.ask(self.home, key, id, method, body, left),
-        ).ok_or(Unanswered)?;
+        )
+        .ok_or(Unanswered)?;
         if self.guard.abandoned() || sensitive_arguments(&reply) {
             return Err(Denied);
         }
         if reply["ok"] != true {
-            return Err(Failed(reply["error"].as_str().filter(|s| !s.is_empty())
-                .unwrap_or("client request failed").into()));
+            return Err(Failed(
+                reply["error"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("client request failed")
+                    .into(),
+            ));
         }
         Ok(reply["value"].clone())
     }

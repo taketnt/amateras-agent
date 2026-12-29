@@ -10,7 +10,10 @@ use std::{
 pub enum AdmissionRefused {
     Refused(String),
     SelectionRaced(String),
-    DependencyConflict { cause: String, plugin: Option<String> },
+    DependencyConflict {
+        cause: String,
+        plugin: Option<String>,
+    },
 }
 
 impl std::fmt::Display for AdmissionRefused {
@@ -22,7 +25,10 @@ impl std::fmt::Display for AdmissionRefused {
                     Some(id) => format!("Plugin '{id}'"),
                     None => "The plugin selection".to_owned(),
                 };
-                write!(f, "{who} conflicts with pinned dependencies. Resolver: {cause}")
+                write!(
+                    f,
+                    "{who} conflicts with pinned dependencies. Resolver: {cause}"
+                )
             }
         }
     }
@@ -55,9 +61,14 @@ pub trait Publisher {
 }
 
 fn proposed_home(selection: &Selection) -> Result<Option<&Path>, AdmissionRefused> {
-    selection.active_plugins_dir.as_deref().map(|p| {
-        p.parent().ok_or_else(|| AdmissionRefused::Refused("invalid plugin directory".into()))
-    }).transpose()
+    selection
+        .active_plugins_dir
+        .as_deref()
+        .map(|p| {
+            p.parent()
+                .ok_or_else(|| AdmissionRefused::Refused("invalid plugin directory".into()))
+        })
+        .transpose()
 }
 
 pub fn candidate_member_dirs(
@@ -77,12 +88,17 @@ pub fn admit_plugin_set_change(
     profile_home: &Path,
     selection: &Selection,
 ) -> Result<(), AdmissionRefused> {
-    let home = publisher.resolve_authorized_dir(proposed_home(selection)?.unwrap_or(profile_home))?;
-    let extras = selection.extra_dirs.iter()
+    let home =
+        publisher.resolve_authorized_dir(proposed_home(selection)?.unwrap_or(profile_home))?;
+    let extras = selection
+        .extra_dirs
+        .iter()
         .map(|p| publisher.resolve_authorized_dir(p))
         .collect::<Result<Vec<_>, _>>()?;
     if home.to_str().is_none() || extras.iter().any(|p| p.to_str().is_none()) {
-        return Err(AdmissionRefused::Refused("plugin paths must be UTF-8".into()));
+        return Err(AdmissionRefused::Refused(
+            "plugin paths must be UTF-8".into(),
+        ));
     }
     let mut proposal = json!({
         "home":home, "enabled":selection.enabled, "disabled":selection.disabled,
@@ -92,10 +108,12 @@ pub fn admit_plugin_set_change(
         proposal["expected_config"] = json!(expected);
     }
     publisher.publish_explicit(&proposal).map_err(|e| match e {
-        AdmissionRefused::DependencyConflict { cause, .. } => AdmissionRefused::DependencyConflict {
-            cause,
-            plugin: selection.plugin.clone(),
-        },
+        AdmissionRefused::DependencyConflict { cause, .. } => {
+            AdmissionRefused::DependencyConflict {
+                cause,
+                plugin: selection.plugin.clone(),
+            }
+        }
         other => other,
     })
 }
@@ -120,7 +138,7 @@ mod tests {
             Ok(extra.to_vec())
         }
         fn publish_explicit(&mut self, proposal: &Value) -> Result<(), AdmissionRefused> {
-            assert_eq!(proposal["enabled"], json!(["a","z"]));
+            assert_eq!(proposal["enabled"], json!(["a", "z"]));
             assert_eq!(proposal["expected_config"], "rev");
             Err(AdmissionRefused::DependencyConflict {
                 cause: "incompatible".into(),

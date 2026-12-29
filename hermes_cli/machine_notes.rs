@@ -25,6 +25,7 @@ pub fn ssh_target(row: &Value) -> String {
     format!("{user}@{host}:{port}")
 }
 
+#[allow(clippy::type_complexity)]
 fn read_doc(path: &Path) -> io::Result<(Map<String, Value>, Option<Vec<u8>>)> {
     let buf = match fs::read(path) {
         Ok(bytes) => bytes,
@@ -71,8 +72,12 @@ fn facts(raw: &Value) -> Map<String, Value> {
         }
     }
     if let Some(gpus) = raw["gpus"].as_array() {
-        let names: Vec<_> = gpus.iter().take(16).map(|v| clean(v, 128))
-            .filter(|s| !s.is_empty()).collect();
+        let names: Vec<_> = gpus
+            .iter()
+            .take(16)
+            .map(|v| clean(v, 128))
+            .filter(|s| !s.is_empty())
+            .collect();
         if !names.is_empty() {
             out.insert("gpus".into(), json!(names));
         }
@@ -125,14 +130,23 @@ pub fn update_note<G: Lease>(
         }
     };
     let (mut machines, corrupt) = read_doc(&path)?;
-    let before = machines.get(connection_id).and_then(Value::as_object).cloned().unwrap_or_default();
+    let before = machines
+        .get(connection_id)
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     let mut note = if replace { Map::new() } else { before.clone() };
     for (key, value) in fields {
         let value = match key.as_str() {
             "description" => Value::String(clean(value, 200)),
             "facts" => Value::Object(facts(value)),
             "target" => Value::String(value.as_str().unwrap_or_default().to_owned()),
-            _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, "unknown note field")),
+            _ => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "unknown note field",
+                ))
+            }
         };
         note.insert(key.clone(), value);
     }
@@ -153,7 +167,10 @@ pub fn update_note<G: Lease>(
     }
     verify()?;
     if let Some(bytes) = corrupt {
-        let ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+        let ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]

@@ -31,7 +31,10 @@ pub fn record_launch_scope(
 }
 
 pub fn isolated_launch_profile() -> Option<String> {
-    LAUNCH_PROFILE.read().unwrap_or_else(|e| e.into_inner()).clone()
+    LAUNCH_PROFILE
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
 }
 
 pub fn scope_to_launch_profile<T>(

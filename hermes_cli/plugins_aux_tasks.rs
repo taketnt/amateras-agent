@@ -35,13 +35,23 @@ pub fn build_auxiliary_task_entry(
     warn: impl FnOnce(&str),
 ) -> Result<Value, String> {
     let key = task.key;
-    if owner_id.is_empty() || key.is_empty() || !key.chars().all(|c| c.is_alphanumeric() || c == '_') {
-        return Err(format!("Invalid auxiliary task registration for {manifest_name}"));
+    if owner_id.is_empty()
+        || key.is_empty()
+        || !key.chars().all(|c| c.is_alphanumeric() || c == '_')
+    {
+        return Err(format!(
+            "Invalid auxiliary task registration for {manifest_name}"
+        ));
     }
     if BUILTIN_AUX_TASKS.contains(&key) {
-        return Err(format!("{key} is reserved. Use {manifest_name}_{key} instead"));
+        return Err(format!(
+            "{key} is reserved. Use {manifest_name}_{key} instead"
+        ));
     }
-    if registered.get(key).is_some_and(|row| row["plugin"] != owner_id) {
+    if registered
+        .get(key)
+        .is_some_and(|row| row["plugin"] != owner_id)
+    {
         return Err(format!("{key} is already registered by another plugin"));
     }
     let base = task.inherit_from.filter(|name| {

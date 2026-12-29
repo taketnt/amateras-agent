@@ -18,7 +18,10 @@ pub trait ResponseSink: Write {
 }
 
 fn ranges(header: &str, size: u64) -> Result<Vec<(u64, u64)>, ResponseHead> {
-    let bad = || ResponseHead { status: 400, headers: BTreeMap::new() };
+    let bad = || ResponseHead {
+        status: 400,
+        headers: BTreeMap::new(),
+    };
     let (unit, values) = header.split_once('=').ok_or_else(bad)?;
     if !unit.trim().eq_ignore_ascii_case("bytes") {
         return Err(bad());
@@ -53,7 +56,10 @@ fn send_range(file: &mut File, sink: &mut impl Write, start: u64, length: u64) -
         let count = remaining.min(buffer.len() as u64) as usize;
         let read = file.read(&mut buffer[..count])?;
         if read == 0 {
-            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "pinned file shortened"));
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "pinned file shortened",
+            ));
         }
         sink.write_all(&buffer[..read])?;
         remaining -= read as u64;
@@ -73,7 +79,10 @@ impl OpenedFileResponse {
         let mut file = opener()?;
         let stat = file.metadata()?;
         if !stat.is_file() || self.media_type.chars().any(char::is_control) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid file response"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid file response",
+            ));
         }
         let size = stat.len();
         let spans = match self.range.as_deref() {
@@ -92,7 +101,10 @@ impl OpenedFileResponse {
         ]);
         if spans.len() <= 1 {
             let (status, start, length) = if let Some(&(start, end)) = spans.first() {
-                headers.insert("Content-Range".into(), format!("bytes {start}-{end}/{size}"));
+                headers.insert(
+                    "Content-Range".into(),
+                    format!("bytes {start}-{end}/{size}"),
+                );
                 (206, start, end - start + 1)
             } else {
                 (200, 0, size)
@@ -103,6 +115,7 @@ impl OpenedFileResponse {
                 send_range(&mut file, sink, start, length)?;
             }
         } else {
+            #[allow(clippy::format_collect)]
             let boundary: String = random()?.iter().map(|v| format!("{v:02x}")).collect();
             let tail = format!("--{boundary}--");
             let mut total = tail.len() as u128;
@@ -117,8 +130,14 @@ impl OpenedFileResponse {
                 parts.push((prefix, start, length));
             }
             headers.insert("Content-Length".into(), total.to_string());
-            headers.insert("Content-Type".into(), format!("multipart/byteranges; boundary={boundary}"));
-            sink.start(ResponseHead { status: 206, headers })?;
+            headers.insert(
+                "Content-Type".into(),
+                format!("multipart/byteranges; boundary={boundary}"),
+            );
+            sink.start(ResponseHead {
+                status: 206,
+                headers,
+            })?;
             if !self.head_only {
                 for (prefix, start, length) in parts {
                     sink.write_all(prefix.as_bytes())?;
@@ -144,14 +163,18 @@ mod tests {
             self.1.extend_from_slice(bytes);
             Ok(bytes.len())
         }
-        fn flush(&mut self) -> io::Result<()> { Ok(()) }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
     }
     impl ResponseSink for Sink {
         fn start(&mut self, head: ResponseHead) -> io::Result<()> {
             self.0 = Some(head);
             Ok(())
         }
-        fn finish(&mut self) -> io::Result<()> { Ok(()) }
+        fn finish(&mut self) -> io::Result<()> {
+            Ok(())
+        }
     }
 
     #[test]
@@ -161,7 +184,9 @@ mod tests {
         let path = dir.join("file");
         fs::write(&path, "abcdefghij")?;
         let mut response = OpenedFileResponse {
-            media_type: "text/plain".into(), range: Some("bytes=0-1,8-".into()), head_only: false,
+            media_type: "text/plain".into(),
+            range: Some("bytes=0-1,8-".into()),
+            head_only: false,
         };
         let mut sink = Sink::default();
         response.dispatch(|| File::open(&path), || Ok([1; 13]), &mut sink)?;

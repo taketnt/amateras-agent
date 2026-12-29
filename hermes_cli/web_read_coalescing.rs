@@ -80,14 +80,21 @@ impl<T: Send + Sync + 'static> CoalescedRead<T> {
         }
         if !queue.running {
             let state = self.queue.clone();
-            thread::Builder::new().name("web-read".into()).spawn(move || Self::drain(state))?;
+            thread::Builder::new()
+                .name("web-read".into())
+                .spawn(move || Self::drain(state))?;
             queue.running = true;
         }
-        let pending = Arc::new(Mutex::new(Pending { answer: None, waiters: Vec::new() }));
+        let pending = Arc::new(Mutex::new(Pending {
+            answer: None,
+            waiters: Vec::new(),
+        }));
         queue.calls.insert(key.clone(), pending.clone());
         let home = home.to_owned();
         let bound = bound.clone();
-        queue.work.push_back((key, Box::new(move || read(&home, &bound))));
+        queue
+            .work
+            .push_back((key, Box::new(move || read(&home, &bound))));
         Ok(ReadTicket(pending))
     }
 
@@ -128,24 +135,34 @@ mod tests {
         let reads = CoalescedRead::<u32>::default();
         let (release, hold) = mpsc::channel();
         let (done, completion) = mpsc::channel();
-        let first = reads.coalesced_read(Path::new("a"), &json!({"x":1,"y":2}), move |_, _| {
-            hold.recv().unwrap();
-            1
-        }).unwrap();
-        let same = reads.coalesced_read(Path::new("a"), &json!({"y":2,"x":1}), |_, _| panic!()).unwrap();
+        let first = reads
+            .coalesced_read(Path::new("a"), &json!({"x":1,"y":2}), move |_, _| {
+                hold.recv().unwrap();
+                1
+            })
+            .unwrap();
+        let same = reads
+            .coalesced_read(Path::new("a"), &json!({"y":2,"x":1}), |_, _| panic!())
+            .unwrap();
         assert!(Arc::ptr_eq(&first.0, &same.0));
         drop(first);
-        let other = reads.coalesced_read(Path::new("b"), &json!({"x":1,"y":2}), move |_, _| {
-            done.send(()).unwrap();
-            2
-        }).unwrap();
+        let other = reads
+            .coalesced_read(Path::new("b"), &json!({"x":1,"y":2}), move |_, _| {
+                done.send(()).unwrap();
+                2
+            })
+            .unwrap();
         assert!(!Arc::ptr_eq(&same.0, &other.0));
         assert!(completion.try_recv().is_err());
         release.send(()).unwrap();
-        completion.recv_timeout(std::time::Duration::from_secs(3)).unwrap();
+        completion
+            .recv_timeout(std::time::Duration::from_secs(3))
+            .unwrap();
         let result = lock(&same.0).answer.clone().unwrap().unwrap();
         assert_eq!(*result, 1);
-        let fresh = reads.coalesced_read(Path::new("a"), &json!({"x":1,"y":2}), |_, _| 3).unwrap();
+        let fresh = reads
+            .coalesced_read(Path::new("a"), &json!({"x":1,"y":2}), |_, _| 3)
+            .unwrap();
         assert!(!Arc::ptr_eq(&same.0, &fresh.0));
     }
 }

@@ -6,7 +6,12 @@ use super::{
 };
 use crate::gateway::code_skew::CodeSkew;
 use serde_json::Value;
-use std::{io, sync::Arc, thread::{self, JoinHandle}, time::Duration};
+use std::{
+    io,
+    sync::Arc,
+    thread::{self, JoinHandle},
+    time::Duration,
+};
 
 pub const DEFAULT_SKEW_POLL_S: u64 = 30;
 
@@ -20,9 +25,10 @@ pub trait RetirementHost: Send + Sync + 'static {
 }
 
 pub fn should_retire_for_skew(skew: Option<(&str, &str)>, updating: Option<bool>) -> bool {
-    updating == Some(false) && skew.is_some_and(|(boot, disk)| {
-        !boot.is_empty() && !disk.is_empty() && boot != "unresolved" && disk != "unresolved"
-    })
+    updating == Some(false)
+        && skew.is_some_and(|(boot, disk)| {
+            !boot.is_empty() && !disk.is_empty() && boot != "unresolved" && disk != "unresolved"
+        })
 }
 
 pub struct Watchdog {
@@ -34,7 +40,12 @@ pub struct Watchdog {
 
 impl Watchdog {
     pub fn new(server: Arc<IdleServer>, host: Arc<dyn RetirementHost>, seconds: u64) -> Self {
-        Self { server, host, poll: Duration::from_secs(seconds), max_polls: None }
+        Self {
+            server,
+            host,
+            poll: Duration::from_secs(seconds),
+            max_polls: None,
+        }
     }
 
     fn run(
@@ -52,10 +63,18 @@ impl Watchdog {
                 seen = seen.saturating_add(1);
                 if seen >= 2 {
                     let permit = fence.prepare(
-                        || idle_proof(
-                            || host.busy_ledger(),
-                            || pending_human_input(|| host.open_requests(), || host.pending_approvals()),
-                        )["idle"].as_bool(),
+                        || {
+                            idle_proof(
+                                || host.busy_ledger(),
+                                || {
+                                    pending_human_input(
+                                        || host.open_requests(),
+                                        || host.pending_approvals(),
+                                    )
+                                },
+                            )["idle"]
+                                .as_bool()
+                        },
                         || host.random(),
                     );
                     if let Some(token) = permit["token"].as_str().filter(|_| permit["ok"] == true) {
@@ -95,11 +114,16 @@ pub fn start_code_skew_watchdog(
     mut disk_fingerprint: impl FnMut() -> Option<String> + Send + 'static,
     mut updating: impl FnMut() -> Option<bool> + Send + 'static,
 ) -> io::Result<JoinHandle<()>> {
-    watchdog.start("ssh-isolated-skew-watchdog", move || {
-        let (before, after) = boot.detect_code_skew(disk_fingerprint().as_deref())?;
-        should_retire_for_skew(Some((&before, &after)), updating())
-            .then(|| format!("Loaded revision {before} replaced by {after}. Retiring the idle backend."))
-    }, || true)
+    watchdog.start(
+        "ssh-isolated-skew-watchdog",
+        move || {
+            let (before, after) = boot.detect_code_skew(disk_fingerprint().as_deref())?;
+            should_retire_for_skew(Some((&before, &after)), updating()).then(|| {
+                format!("Loaded revision {before} replaced by {after}. Retiring the idle backend.")
+            })
+        },
+        || true,
+    )
 }
 
 #[cfg(test)]
@@ -108,10 +132,18 @@ mod tests {
 
     struct Host;
     impl RetirementHost for Host {
-        fn busy_ledger(&self) -> Value { Value::Bool(false) }
-        fn open_requests(&self) -> Option<usize> { Some(0) }
-        fn pending_approvals(&self) -> Option<usize> { Some(0) }
-        fn random(&self) -> Option<[u8; 32]> { Some([1; 32]) }
+        fn busy_ledger(&self) -> Value {
+            Value::Bool(false)
+        }
+        fn open_requests(&self) -> Option<usize> {
+            Some(0)
+        }
+        fn pending_approvals(&self) -> Option<usize> {
+            Some(0)
+        }
+        fn random(&self) -> Option<[u8; 32]> {
+            Some([1; 32])
+        }
         fn retired(&self, _: &str) {}
     }
 
@@ -123,10 +155,14 @@ mod tests {
             let mut watchdog = Watchdog::new(server.clone(), Arc::new(Host), 0);
             watchdog.max_polls = Some(observations.len());
             let mut readings = observations.iter();
-            watchdog.run(&fence, || readings.next().copied().unwrap().then(|| "stale".into()), || {
-                assert!(fence.acquire().is_none());
-                confirmed
-            });
+            watchdog.run(
+                &fence,
+                || readings.next().copied().unwrap().then(|| "stale".into()),
+                || {
+                    assert!(fence.acquire().is_none());
+                    confirmed
+                },
+            );
         };
         run(&[true, false, true], true);
         assert!(!server.should_exit());

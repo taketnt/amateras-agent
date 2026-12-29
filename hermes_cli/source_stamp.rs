@@ -118,7 +118,9 @@ mod tests {
         let data: Value = serde_json::from_slice(&fs::read(receipt).unwrap()).unwrap();
         assert_eq!(data["pinnedBranch"], "stable");
         assert_eq!(data["pinnedCommit"], "abc");
-        assert!(write_source_stamp(&root, false, &Local(Value::Null)).unwrap().is_none());
+        assert!(write_source_stamp(&root, false, &Local(Value::Null))
+            .unwrap()
+            .is_none());
         assert!(!root.join("install-stamp.json").exists());
         fs::remove_dir_all(root).unwrap();
     }

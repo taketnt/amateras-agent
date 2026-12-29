@@ -21,7 +21,10 @@ pub fn configured_executable(config: &Value, home: &Path) -> Option<PathBuf> {
     match value {
         "" => None,
         "~" => Some(home.to_owned()),
-        _ => match value.strip_prefix("~/").or_else(|| value.strip_prefix("~\\")) {
+        _ => match value
+            .strip_prefix("~/")
+            .or_else(|| value.strip_prefix("~\\"))
+        {
             Some(rest) => Some(home.join(rest.trim_start_matches(['/', '\\']))),
             None => Some(value.into()),
         },
@@ -55,13 +58,18 @@ pub fn chromium_executable(
             if !host.target_unsupported() {
                 return None;
             }
-            ["chromium", "chromium-browser"].into_iter().find_map(|name| host.locate_command(name))
+            ["chromium", "chromium-browser"]
+                .into_iter()
+                .find_map(|name| host.locate_command(name))
         })
 }
 
 pub fn chromium_missing_hint(config: &Value, home: &Path, host: &impl Runtime) -> String {
     if let Some(path) = configured_executable(config, home) {
-        return format!("Check browser.executable_path ({}) or clear this override.", path.display());
+        return format!(
+            "Check browser.executable_path ({}) or clear this override.",
+            path.display()
+        );
     }
     if host.termux() {
         return "Install Chromium from Termux x11-repo or set browser.executable_path.".into();
@@ -70,7 +78,8 @@ pub fn chromium_missing_hint(config: &Value, home: &Path, host: &impl Runtime) -
         return "Image Chromium is missing. Check mounts covering its tool store and recreate the container.".into();
     }
     if host.target_unsupported() {
-        return "Install the distribution's Chromium package or set browser.executable_path.".into();
+        return "Install the distribution's Chromium package or set browser.executable_path."
+            .into();
     }
     "Chromium is not installed. Configure browser.executable_path.".into()
 }
@@ -101,8 +110,14 @@ mod tests {
     fn override_wins_and_system_search_is_target_specific() {
         let home = Path::new("local");
         let cfg = json!({"browser":{"executable_path":" ~/browser "}});
-        assert_eq!(chromium_executable(&cfg, home, &Host(true), true), Some(home.join("browser")));
+        assert_eq!(
+            chromium_executable(&cfg, home, &Host(true), true),
+            Some(home.join("browser"))
+        );
         assert_eq!(chromium_executable(&cfg, home, &Host(false), false), None);
-        assert_eq!(chromium_executable(&cfg, home, &Host(true), false), Some("chromium-browser".into()));
+        assert_eq!(
+            chromium_executable(&cfg, home, &Host(true), false),
+            Some("chromium-browser".into())
+        );
     }
 }

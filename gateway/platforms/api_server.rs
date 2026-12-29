@@ -219,12 +219,18 @@ pub fn serve(port: u16) -> Result<(), String> {
         .filter(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_graphic()))
         .ok_or("set AMATERAS_API_SERVER_KEY to a nonempty visible ASCII token")?;
     let handle = crate::gateway::run_api::start_gateway_api(
-        std::net::SocketAddr::from(([127, 0, 0, 1], port)), false,
-    ).map_err(|err| match err {
-        crate::gateway::run_api::BindFailure::Primary(e) | crate::gateway::run_api::BindFailure::Companion(e) => e.to_string(),
+        std::net::SocketAddr::from(([127, 0, 0, 1], port)),
+        false,
+    )
+    .map_err(|err| match err {
+        crate::gateway::run_api::BindFailure::Primary(e)
+        | crate::gateway::run_api::BindFailure::Companion(e) => e.to_string(),
     })?;
-    handle.socket.set_nonblocking(false).map_err(|e|e.to_string())?;
-    let server = Arc::new(Server::from_listener(handle.socket,None).map_err(|e| e.to_string())?);
+    handle
+        .socket
+        .set_nonblocking(false)
+        .map_err(|e| e.to_string())?;
+    let server = Arc::new(Server::from_listener(handle.socket, None).map_err(|e| e.to_string())?);
     let runs = Mutex::new(Runs::open(&key)?);
     eprintln!("Listening on http://{}", server.server_addr());
 

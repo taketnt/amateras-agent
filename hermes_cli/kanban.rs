@@ -46,7 +46,7 @@ fn list(db: &Connection, args: &Value) -> Output {
         }
         if let Some(v) = value {
             let _ = write!(query, " AND {column} = ?");
-            params.push(v);
+            params.push(if key == "assignee" { v.to_lowercase() } else { v });
         }
     }
     if args["archived"] != true && args["status"] != "archived" {
@@ -195,24 +195,38 @@ fn expected_run(id: &str) -> Result<Option<i64>, (i32, String)> {
 
 fn dispatch(boards: &Boards<'_>, args: &Value, now: i64) -> Output {
     let cmd = args["kanban_action"].as_str().unwrap_or_default();
+    let child = boards.delegated_child || delegated_child();
+    let scoped = child || env::var_os("AMATERAS_KANBAN_TASK").is_some_and(|s| !s.is_empty());
     if cmd == "boards" {
+        if scoped {
+            return Err(err("worker cannot access board administration"));
+        }
         return super::kanban_boards::dispatch_boards(boards, args, None);
     }
-    let child = boards.delegated_child || delegated_child();
     match cmd {
-        "list" | "ls" | "stats" | "context" | "notify-list" | "tail" | "watch" => {}
+        "show" | "runs" | "diagnostics" | "diag" | "list" | "ls" | "stats" | "context" | "notify-list" | "tail" | "watch" => {}
         _ if child => return Err(err("delegated child cannot mutate Kanban")),
-        "init" | "comment" | "heartbeat" | "repair" => boards.check_mutation().map_err(err)?,
+        "create" | "assign" | "set-model" | "link" | "unlink" | "init" | "comment" | "heartbeat" | "repair" => boards.check_mutation().map_err(err)?,
         _ => return Err((2, format!("kanban {cmd} is not available in this build"))),
     }
     let board = match args["board"].as_str() {
         Some(raw) => normalize_board_slug(raw).map_err(err)?,
         None => boards.get_current_board(),
     };
+    if scoped && board != boards.get_current_board() {
+        return Err(err("worker cannot switch boards"));
+    }
     if !boards.board_exists(&board) {
         return Err(err(format!("unknown board: {board}")));
     }
     let path = boards.kanban_db_path(&board).map_err(err)?;
+    if scoped {
+        if let Some(pin) = env::var_os("AMATERAS_KANBAN_DB").filter(|s| !s.is_empty()) {
+            if PathBuf::from(pin) != path {
+                return Err(err("board does not match the worker database"));
+            }
+        }
+    }
     if path.is_symlink() {
         return Err(err("linked board database"));
     }
@@ -230,6 +244,14 @@ fn dispatch(boards: &Boards<'_>, args: &Value, now: i64) -> Output {
     };
     let id = args["task_id"].as_str().unwrap_or_default();
     match cmd {
+        "create" => {
+            let mut options = args.clone();
+            options["board_meta"] = boards.read_board_metadata(&board).map_err(err)?;
+            create(&mut db, &options, now)
+        }
+        "link" | "unlink" => dependencies(&mut db, cmd, args, now),
+        "assign" | "set-model" => assignment(&mut db, cmd, args, now),
+        "show" | "runs" | "diagnostics" | "diag" => inspect(&db,cmd,args,now),
         "init" => Ok(format!("Kanban DB initialized at {}", path.display())),
         "list" | "ls" => {
             if !child {
@@ -306,5 +328,551 @@ mod tests {
         assert!(dispatch(&boards, &json!({"kanban_action":"init"}), 0).unwrap_err().1.contains("delegated"));
         assert_eq!(comment(&json!({"text":["日本","語"]})).unwrap(), "日本 語");
         assert_eq!(comment(&json!({"max_len":0})).unwrap_err().0, 2);
+    }
+}
+
+
+fn create_option_error(message: impl std::fmt::Display) -> (i32, String) {
+    (2, format!("kanban: {message}"))
+}
+
+fn create_duration(value: Option<&str>) -> Result<Option<i64>, (i32, String)> {
+    let Some(raw) = value.filter(|s| !s.is_empty()) else { return Ok(None) };
+    let s = raw.trim();
+    if let Ok(seconds) = s.parse::<i64>() {
+        return Ok(Some(seconds));
+    }
+    let malformed = || create_option_error(format!(
+        "--max-runtime: malformed duration {raw:?} (expected 30s, 5m, 2h, 1d, or a number)"
+    ));
+    let factor = match s.as_bytes().last().map(u8::to_ascii_lowercase) {
+        Some(b's') => 1.0,
+        Some(b'm') => 60.0,
+        Some(b'h') => 3600.0,
+        Some(b'd') => 86400.0,
+        _ => return Err(malformed()),
+    };
+    let seconds = s[..s.len()-1].trim().parse::<f64>().map_err(|_| malformed())? * factor;
+    if !seconds.is_finite() || seconds < i64::MIN as f64 || seconds >= -(i64::MIN as f64) {
+        return Err(malformed());
+    }
+    Ok(Some(seconds as i64))
+}
+
+fn create_workspace(raw: Option<&str>) -> Result<(Option<&str>, Option<String>), (i32, String)> {
+    let Some(value) = raw.filter(|s| !s.is_empty()) else { return Ok((None, None)) };
+    let workspace = value.trim();
+    if matches!(workspace, "scratch" | "worktree") {
+        return Ok((Some(workspace), None));
+    }
+    for kind in ["dir", "worktree"] {
+        if let Some(rest) = workspace.strip_prefix(kind).and_then(|s| s.strip_prefix(':')) {
+            let path = rest.trim();
+            if path.is_empty() {
+                return Err(create_option_error(format!("--workspace {kind}: requires a path after the colon")));
+            }
+            let path = if path == "~" || path.starts_with("~/") {
+                let home = env::var("HOME").or_else(|_| env::var("USERPROFILE"))
+                    .map_err(|_| create_option_error("--workspace cannot resolve home directory"))?;
+                format!("{}{}", home.trim_end_matches('/'), &path[1..])
+            } else {
+                path.to_owned()
+            };
+            return Ok((Some(kind), Some(path)));
+        }
+    }
+    Err(create_option_error(format!(
+        "unknown --workspace value {value:?}: use scratch, worktree, worktree:<path>, or dir:<path>"
+    )))
+}
+
+fn create_input(args: &Value, read_body: impl FnOnce(&str) -> std::io::Result<String>)
+    -> Result<Value, (i32, String)>
+{
+    let mut body = args["body"].clone();
+    if let Some(file) = args["body_file"].as_str() {
+        if !body.is_null() {
+            return Err(create_option_error("--body and --body-file are mutually exclusive"));
+        }
+        let text = read_body(file).map_err(|e| create_option_error(format!("--body-file: {e}")))?;
+        let text = if file == "-" { &text } else { text.strip_prefix('\u{feff}').unwrap_or(&text) };
+        body = json!(text.replace("\r\n", "\n").replace('\r', "\n"));
+    }
+    let (kind, path) = create_workspace(args["workspace"].as_str())?;
+    let branch = args["branch"].as_str().map(str::trim);
+    if let Some(name) = branch {
+        if name.is_empty() {
+            return Err(create_option_error("--branch requires a non-empty name"));
+        }
+        if name.starts_with('-') {
+            return Err(create_option_error("--branch must not start with '-'"));
+        }
+        if name.chars().any(char::is_whitespace) {
+            return Err(create_option_error("--branch must not contain whitespace"));
+        }
+        if kind != Some("worktree") {
+            return Err(create_option_error("--branch is only valid with --workspace worktree"));
+        }
+    }
+    let runtime = create_duration(args["max_runtime"].as_str())?;
+    if let Some(n) = args["max_retries"].as_i64().filter(|v| *v < 1) {
+        return Err(create_option_error(format!(
+            "--max-retries must be >= 1 (got {n}); use 1 to trip on the first failure."
+        )));
+    }
+    let author = args["created_by"].as_str().filter(|s| !s.is_empty())
+        .map(str::to_owned).unwrap_or_else(profile);
+    let creator = if delegated_child() { None } else { env::var("AMATERAS_KANBAN_TASK").ok() };
+    let mut input = json!({
+        "title": args["title"], "body": body, "assignee": args["assignee"],
+        "created_by": author, "workspace_kind": kind, "workspace_path": path, "branch_name": branch,
+        "project_id": args["project"], "tenant": args["tenant"],
+        "priority": args["priority"].as_i64().unwrap_or(0),
+        "parents": args["parent"].as_array().cloned().unwrap_or_default(),
+        "triage": args["triage"] == true, "idempotency_key": args["idempotency_key"],
+        "max_runtime_seconds": runtime,
+        "skills": args["skills"].as_array().filter(|a| !a.is_empty()),
+        "max_retries": args["max_retries"], "model_override": args["model_override"],
+        "provider_override": args["provider_override"], "goal_mode": args["goal_mode"] == true,
+        "goal_max_turns": args["goal_max_turns"], "completion_contract": args["completion_contract"],
+        "initial_status": args["initial_status"].as_str().unwrap_or("running"),
+        "creator_task_id": creator
+    });
+    input["board_meta"] = args["board_meta"].clone();
+    for key in ["reasoning_effort", "session_id", "board", "project_source_task_id"] {
+        input[key] = Value::Null;
+    }
+    Ok(input)
+}
+
+fn create(db: &mut Connection, args: &Value, now: i64) -> Output {
+    super::kanban_db_connect::check_write(db).map_err(err)?;
+    let input = create_input(args, |file| {
+        if file == "-" {
+            std::io::read_to_string(std::io::stdin().lock())
+        } else {
+            std::fs::read_to_string(file)
+        }
+    })?;
+    let id = super::kanban_db::create_task(db, &input, now).map_err(err)?;
+    let mut task = rows(db, "SELECT * FROM tasks WHERE id=?", [&id]).map_err(err)?
+        .pop().ok_or_else(|| err(format!("created task {id} could not be read")))?;
+    if args["json"] == true {
+        task["skills"] = task["skills"].as_str().and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or_else(|| json!([]));
+        return Ok(task_to_dict(&task).to_string());
+    }
+    let status = task["status"].as_str().unwrap_or_default();
+    let assignee = task["assignee"].as_str().filter(|s| !s.is_empty()).unwrap_or("-");
+    Ok(format!("Created {id}  ({status}, assignee={assignee})"))
+}
+
+#[cfg(test)]
+mod create_tests {
+    use super::*;
+
+    fn options(words: &[&str]) -> Value {
+        let Parse::Args(args) = parse(words).unwrap() else { panic!() };
+        args
+    }
+
+    #[test]
+    fn convert_create_flags_and_body() {
+        let args = options(&["create", "仕事", "--body-file", "description", "--workspace", "worktree: /repo",
+            "--branch", " fix ", "--parent", "a", "--parent", "b", "--max-runtime", "1.25H",
+            "--skill", "test", "--goal", "--goal-max-turns", "4", "--max-retries", "1"]);
+        let data = create_input(&args, |file| {
+            assert_eq!(file, "description");
+            Ok("\u{feff}本文\r\n".into())
+        }).unwrap();
+        assert_eq!(data["body"], "本文\n");
+        assert_eq!(data["branch_name"], "fix");
+        assert_eq!(data["workspace_path"], "/repo");
+        assert_eq!(data["max_runtime_seconds"], 4500);
+        assert_eq!(data["parents"], json!(["a","b"]));
+        assert_eq!(data["skills"], json!(["test"]));
+        assert_eq!(data["goal_max_turns"], 4);
+        let data = create_input(&options(&["create","task"]), |_| panic!()).unwrap();
+        assert!(data["workspace_kind"].is_null() && data["skills"].is_null());
+        assert_eq!(data["initial_status"], "running");
+        assert_eq!(create_workspace(Some("scratch")).unwrap(), (Some("scratch"), None));
+    }
+
+    #[test]
+    fn reject_invalid_create_flags_before_db_write() {
+        for args in [
+            json!({"body":"","body_file":"-"}), json!({"workspace":"dir: "}),
+            json!({"workspace":"scratch","branch":"fix"}), json!({"workspace":"worktree","branch":"-x"}),
+            json!({"workspace":"worktree","branch":"a b"}), json!({"max_retries":0}),
+            json!({"max_runtime":"NaNm"}), json!({"max_runtime":"5y"}),
+        ] {
+            assert_eq!(create_input(&args, |_| panic!()).unwrap_err().0, 2);
+        }
+        assert_eq!(create_duration(Some("20")).unwrap(), Some(20));
+        assert_eq!(create_duration(Some("0.5d")).unwrap(), Some(43200));
+        assert_eq!(create_input(&json!({"body_file":"-"}), |_| Ok("in".into())).unwrap()["body"], "in");
+    }
+}
+
+
+fn inspect_text<'a>(v:&'a Value,key:&str,default:&'a str)->&'a str{
+    v[key].as_str().filter(|s|!s.is_empty()).unwrap_or(default)
+}
+fn inspect_decode(v:&mut Value,key:&str){
+    if let Some(raw)=v[key].as_str(){v[key]=serde_json::from_str(raw).unwrap_or_default();}
+}
+fn inspect_stamp(v:&Value)->Option<i64>{
+    v.as_i64().or_else(||v.as_f64().map(|x|x as i64)).or_else(||{
+        let raw=v.as_str()?.trim();
+        raw.parse().ok().or_else(||super::kanban_db_schedule::parse_until_iso(raw))
+    })
+}
+fn inspect_diags(out:&mut String,items:&[super::kanban_diagnostics::Diagnostic],with_kind:bool){
+    fn scalar(v:&Value)->String{
+        if v.is_null(){"None".into()}else{v.as_str().map(str::to_owned).unwrap_or_else(||v.to_string())}
+    }
+    for d in items{
+        let icon=match d.severity{"warning"=>"⚠","error"=>"!!","critical"=>"!!!",_=>"?"};
+        let prefix=if with_kind{format!("{}: ",d.kind)}else{String::new()};
+        let _=writeln!(out,"    {icon} [{}] {prefix}{}",d.severity,d.title);
+        if let Some(data)=d.data.as_object().filter(|m|!m.is_empty()){
+            let bits=data.iter().map(|(k,v)|{
+                let val=if let Some(a)=v.as_array(){a.iter().map(scalar).collect::<Vec<_>>().join(",")}else{scalar(v)};
+                format!("{k}={val}")
+            }).collect::<Vec<_>>();
+            let _=writeln!(out,"       data: {}",bits.join(" | "));
+        }
+        for a in d.actions.iter().filter(|a|a.suggested){let _=writeln!(out,"       → {}",a.label);}
+    }
+}
+fn inspect_allowlist(cfg:&Value)->String{
+    const CLOSED:&str="none (fail-closed: kanban.dispatch_profiles is present but names no valid profile, or the config could not be read — omit the key to allow any)";
+    let k=&cfg["kanban"];
+    if (!cfg.is_null()&&!cfg.is_object())||(!k.is_null()&&!k.is_object()){return CLOSED.into();}
+    let Some(raw)=k.get("dispatch_profiles") else{return "any".into()};
+    let names:Vec<_>=if let Some(a)=raw.as_array(){a.iter().filter_map(Value::as_str).collect()}
+        else{raw.as_str().unwrap_or_default().split(',').collect()};
+    let sorted:std::collections::BTreeSet<_>=names.into_iter().map(str::trim).filter(|s|!s.is_empty()).map(str::to_lowercase).collect();
+    if sorted.is_empty(){CLOSED.into()}else{sorted.into_iter().collect::<Vec<_>>().join(", ")}
+}
+fn inspect_board(db:&Connection,args:&Value,now:i64)->Output{
+    use super::kanban_diagnostics as kd;
+    use std::collections::HashMap;
+    let target=args["task"].as_str().filter(|s|!s.is_empty());
+    let floor=args["severity"].as_str().filter(|s|!s.is_empty());
+    if floor.is_some_and(|x|!kd::SEVERITY_ORDER.contains(&x)){return Err((2,"unknown severity".into()));}
+    let tasks=rows(db,"SELECT * FROM tasks WHERE (?1 IS NULL AND status!='archived') OR id=?1",[target]).map_err(err)?;
+    if let Some(id)=target{if tasks.is_empty(){return Err(err(format!("no such task: {id}")));}}
+    let mut events:HashMap<String,Vec<Value>>=HashMap::new();
+    let mut runs:HashMap<String,Vec<Value>>=HashMap::new();
+    let mut graph:HashMap<String,Value>=HashMap::new();
+    if !tasks.is_empty(){
+        for (table,group,order) in [("task_events",&mut events,"created_at,id"),("task_runs",&mut runs,"started_at,id")]{
+            let order=if target.is_some(){order}else{"id"};
+            let sql=format!("SELECT * FROM {table} WHERE task_id IN (SELECT id FROM tasks WHERE (?1 IS NULL AND status!='archived') OR id=?1) ORDER BY {order}");
+            for row in rows(db,&sql,[target]).map_err(err)?{
+                let id=inspect_text(&row,"task_id","").to_owned();
+                group.entry(id).or_default().push(row);
+            }
+        }
+        for (key,own,other) in [("children","parent_id","child_id"),("parents","child_id","parent_id")]{
+            let sql=format!("SELECT l.{own} AS owner_id,t.id,t.title,t.status FROM task_links l JOIN tasks t ON t.id=l.{other}
+                WHERE (?1 IS NULL OR l.{own}=?1) ORDER BY l.{own},t.id");
+            for row in rows(db,&sql,[target]).map_err(err)?{
+                let bucket=graph.entry(inspect_text(&row,"owner_id","").to_owned()).or_insert_with(||json!({"parents":[],"children":[]}));
+                if let Some(a)=bucket[key].as_array_mut(){a.push(row);}
+            }
+        }
+    }
+    let cfg=kd::config_from_runtime_config(&args["runtime_config"]);
+    let allow=inspect_allowlist(&args["runtime_config"]);
+    let mut report=Vec::new();
+    let mut text=String::new();
+    let mut total=0;
+    for t in tasks{
+        let id=inspect_text(&t,"id","");
+        let mut ds=kd::compute_task_diagnostics(&t,events.get(id).map(Vec::as_slice).unwrap_or(&[]),runs.get(id).map(Vec::as_slice).unwrap_or(&[]),Some(now),Some(&cfg),graph.get(id));
+        ds.retain(|d|kd::severity_at_or_above(Some(d.severity),floor));
+        if ds.is_empty()&&(target.is_none()||floor.is_some()){continue;}
+        total+=ds.len();
+        let _=writeln!(text,"  {id}  {:8}  @{:18}  {}",inspect_text(&t,"status","?"),inspect_text(&t,"assignee","(unassigned)"),inspect_text(&t,"title","(untitled)"));
+        inspect_diags(&mut text,&ds,true);text.push('\n');
+        report.push(json!({"task_id":id,"title":t["title"],"status":t["status"],"assignee":t["assignee"],"diagnostics":ds.iter().map(kd::Diagnostic::to_dict).collect::<Vec<_>>()}));
+    }
+    if args["json"]==true{
+        report.push(json!({"task_id":null,"dispatch_profiles":allow,"diagnostics":[]}));
+        return Ok(Value::Array(report).to_string());
+    }
+    let heading=format!("kanban.dispatch_profiles: {allow}\n");
+    if report.is_empty(){return Ok(heading+"No active diagnostics on this board.");}
+    Ok(format!("{heading}{total} active diagnostic(s) across {} task(s):\n\n{text}",report.len()))
+}
+fn inspect_run_lines(id:&str,runs:&[Value],now:i64,show:bool)->String{
+    use super::kanban_output::fmt_ts;
+    if runs.is_empty(){return if show{String::new()}else{format!("(no runs yet for {id})")};}
+    let mut out=if show{format!("\nRuns ({}):\n",runs.len())}
+        else{format!("{:3}  {:12}  {:16}  {:>8}  STARTED\n","#","OUTCOME","PROFILE","ELAPSED")};
+    for (index,r) in runs.iter().enumerate(){
+        let start=inspect_stamp(&r["started_at"]).unwrap_or_default();
+        let end=inspect_stamp(&r["ended_at"]).filter(|n|*n!=0);
+        let elapsed=end.unwrap_or(now).saturating_sub(start).max(0);
+        let profile=inspect_text(r,"profile","-");
+        let status=inspect_text(r,"status","active");
+        let outcome=inspect_text(r,"outcome",if !show&&end.is_none(){"(running)"}else{status});
+        let when=fmt_ts(Some(start));
+        if show{
+            let el=if end.is_some(){format!("{elapsed}s")}else{"active".into()};
+            let _=writeln!(out,"  #{:<3} {outcome:<12} @{profile}  {el}  {when}",r["id"].as_i64().unwrap_or_default());
+        }else{
+            let el=if elapsed<60{format!("{elapsed}s")}else if elapsed<3600{format!("{}m",elapsed/60)}else{format!("{:.1}h",elapsed as f64/3600.)};
+            let _=writeln!(out,"{:3}  {outcome:12}  {profile:16}  {el:>8}  {when}",index+1);
+        }
+        for (field,mark) in [("summary","→"),("error",if show{"!"}else{"✖"})]{
+            let value=inspect_text(r,field,"");
+            if value.is_empty(){continue;}
+            let v=if show||field=="summary"{value.lines().next().unwrap_or("")}else{value};
+            let clipped:String=v.chars().take(if show{160}else{100}).collect();
+            let pad=if show{"        "}else{"     "};
+            let _=writeln!(out,"{pad}{mark} {clipped}");
+        }
+    }
+    out
+}
+
+fn inspect(db:&Connection,cmd:&str,args:&Value,now:i64)->Output{
+    use super::kanban_output::{fmt_ts,obj_dict,RUNS_RUN_FIELDS,SHOW_RUN_FIELDS};
+    if matches!(cmd,"diagnostics"|"diag"){return inspect_board(db,args,now);}
+    if !matches!(cmd,"show"|"runs"){return Err((2,"unknown inspection command".into()));}
+    let id=inspect_text(args,"task_id","");
+    let kind=args["state_type"].as_str();
+    let state=args["state_name"].as_str();
+    if kind.is_some()!=state.is_some(){return Err((2,format!("kanban {cmd}: pass both --state-type and --state-name, or omit both")));}
+    if !matches!(kind,None|Some("status"|"outcome")){return Err((2,"state_type must be 'status' or 'outcome'".into()));}
+    let mut runs=rows(db,"SELECT * FROM task_runs WHERE task_id=?1 AND (?2 IS NULL OR (?2='status' AND status=?3) OR (?2='outcome' AND outcome=?3)) ORDER BY started_at,id",
+        rusqlite::params![id,kind,state]).map_err(err)?;
+    for r in &mut runs{
+        inspect_decode(r,"metadata");
+        r["started_at"]=json!(inspect_stamp(&r["started_at"]).unwrap_or_default());
+        r["ended_at"]=json!(inspect_stamp(&r["ended_at"]));
+        *r=obj_dict(r,if cmd=="runs"{RUNS_RUN_FIELDS}else{SHOW_RUN_FIELDS});
+    }
+    if cmd=="runs"{return Ok(if args["json"]==true{Value::Array(runs).to_string()}else{inspect_run_lines(id,&runs,now,false)});}
+    let mut t=rows(db,"SELECT * FROM tasks WHERE id=?",[id]).map_err(err)?.pop().ok_or_else(||err(format!("no such task: {id}")))?;
+    for key in ["skills","completion_contract"]{inspect_decode(&mut t,key);}
+    for key in ["started_at","completed_at","created_at","scheduled_until"]{t[key]=json!(inspect_stamp(&t[key]));}
+    let mut events=rows(db,"SELECT kind,payload,created_at,run_id FROM task_events WHERE task_id=? ORDER BY created_at,id",[id]).map_err(err)?;
+    for e in &mut events{inspect_decode(e,"payload");e["created_at"]=json!(inspect_stamp(&e["created_at"]).unwrap_or_default());}
+    let mut comments=rows(db,"SELECT author,body,created_at FROM task_comments WHERE task_id=? ORDER BY created_at,id",[id]).map_err(err)?;
+    for c in &mut comments{c["created_at"]=json!(inspect_stamp(&c["created_at"]).unwrap_or_default());}
+    let summary=rows(db,"SELECT summary FROM task_runs WHERE task_id=? AND summary IS NOT NULL AND summary!='' ORDER BY COALESCE(ended_at,started_at) DESC,id DESC LIMIT 1",[id])
+        .map_err(err)?.pop().map(|r|r["summary"].clone()).unwrap_or_default();
+    let mut graph=json!({});
+    let mut links=json!({});
+    for (key,own,other) in [("parents","child_id","parent_id"),("children","parent_id","child_id")]{
+        let query=format!("SELECT l.{other} AS id,t.title,t.status FROM task_links l LEFT JOIN tasks t ON t.id=l.{other} WHERE l.{own}=? ORDER BY l.{other}");
+        let mut related=rows(db,&query,[id]).map_err(err)?;
+        links[key]=json!(related.iter().map(|v|&v["id"]).collect::<Vec<_>>());
+        related.retain(|v|!v["status"].is_null());graph[key]=Value::Array(related);
+    }
+    if args["json"]==true{
+        return Ok(json!({"task":task_to_dict(&t),"latest_summary":summary,"parents":links["parents"],"children":links["children"],
+            "comments":comments,"events":events,"runs":runs}).to_string());
+    }
+    fn field(out:&mut String,key:&str,value:&str){let _=writeln!(out,"  {:<11}{value}",format!("{key}:"));}
+    fn joined(value:&Value)->String{
+        value.as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")
+    }
+    let mut out=format!("Task {id}: {}\n",inspect_text(&t,"title",""));
+    field(&mut out,"status",inspect_text(&t,"status",""));
+    field(&mut out,"assignee",inspect_text(&t,"assignee","-"));
+    let f=|k:&str|inspect_text(&t,k,"");
+    if !f("tenant").is_empty(){field(&mut out,"tenant",f("tenant"));}
+    let mut ws=f("workspace_kind").to_owned();
+    if !f("workspace_path").is_empty(){let _=write!(ws," @ {}",f("workspace_path"));}
+    field(&mut out,"workspace",&ws);
+    if !f("branch_name").is_empty(){field(&mut out,"branch",f("branch_name"));}
+    let skills=joined(&t["skills"]);
+    if !skills.is_empty(){field(&mut out,"skills",&skills);}
+    if !f("model_override").is_empty(){
+        let mut m=f("model_override").to_owned();
+        if !f("provider_override").is_empty(){let _=write!(m," (provider: {})",f("provider_override"));}
+        field(&mut out,"model",&m);
+    }
+    let default=super::kanban_constants::DEFAULT_FAILURE_LIMIT;
+    let (limit,source)=if let Some(n)=t["max_retries"].as_i64(){(n,"task")}
+        else if let Some(n)=args["runtime_config"]["kanban"]["failure_limit"].as_i64().filter(|n|*n!=default){(n,"config kanban.failure_limit")}
+        else{(default,"default")};
+    let _=writeln!(out,"  max-retries: {limit} ({source})");
+    field(&mut out,"created",&format!("{} by {}",fmt_ts(t["created_at"].as_i64()),inspect_text(&t,"created_by","-")));
+    let ds=super::kanban_diagnostics::compute_task_diagnostics(&t,&events,&runs,Some(now),None,Some(&graph));
+    if !ds.is_empty(){let _=writeln!(out,"\n  Diagnostics ({}):",ds.len());inspect_diags(&mut out,&ds,false);}
+    for (label,key) in [("started","started_at"),("completed","completed_at")]{
+        if let Some(n)=t[key].as_i64().filter(|n|*n!=0){field(&mut out,label,&fmt_ts(Some(n)));}
+    }
+    for key in ["parents","children"]{
+        let ids=joined(&links[key]);if !ids.is_empty(){field(&mut out,key,&ids);}
+    }
+    if !f("body").is_empty(){let _=writeln!(out,"\nBody:\n{}",f("body"));}
+    if !f("result").is_empty(){let _=writeln!(out,"\nResult:\n{}",f("result"));}
+    else if let Some(body)=summary.as_str(){let _=writeln!(out,"\nLatest summary:\n{body}");}
+    if !comments.is_empty(){
+        let _=writeln!(out,"\nComments ({}):",comments.len());
+        for c in &comments{let _=writeln!(out,"  [{}] {}: {}",fmt_ts(c["created_at"].as_i64()),inspect_text(c,"author",""),inspect_text(c,"body",""));}
+    }
+    if !events.is_empty(){
+        let _=writeln!(out,"\nEvents ({}):",events.len());
+        for e in events.iter().skip(events.len().saturating_sub(20)){
+            let _=write!(out,"  [{}]",fmt_ts(e["created_at"].as_i64()));
+            if let Some(n)=e["run_id"].as_i64().filter(|n|*n!=0){let _=write!(out," [run {n}]");}
+            let _=write!(out," {}",inspect_text(e,"kind",""));
+            if !e["payload"].is_null()&&e["payload"]!=json!({}){let _=write!(out," {}",e["payload"]);}
+            out.push('\n');
+        }
+    }
+    out.push_str(&inspect_run_lines(id,&runs,now,true));
+    Ok(out)
+}
+
+#[cfg(test)]
+mod inspect_tests{
+    use super::*;
+    #[test]fn history_filters_keep_independent_handoff(){
+        let db=Connection::open_in_memory().unwrap();
+        db.execute_batch(super::super::kanban_db::SCHEMA_SQL).unwrap();
+        db.execute_batch("INSERT INTO tasks(id,title,status,created_at,claim_lock,skills) VALUES('a','A','ready',1,'private','[\"write\"]'),('b','B','done',2,NULL,NULL);
+            INSERT INTO task_links VALUES('b','a');
+            INSERT INTO task_runs(task_id,status,started_at,ended_at,summary,metadata) VALUES('a','failed',30,20,'prior','{\"items\":2}'),('a','running',40,NULL,'newest',NULL);").unwrap();
+        let mut args=json!({"task_id":"a","json":true,"state_type":"status"});
+        assert_eq!(inspect(&db,"show",&args,60).unwrap_err().0,2);
+        args["state_name"]=json!("failed");
+        let v:Value=serde_json::from_str(&inspect(&db,"show",&args,60).unwrap()).unwrap();
+        assert_eq!(v["latest_summary"],"newest");
+        assert_eq!(v["runs"].as_array().unwrap().len(),1);assert_eq!(v["runs"][0]["metadata"]["items"],2);
+        assert_eq!(v["parents"],json!(["b"]));assert_eq!(v["task"]["skills"],json!(["write"]));
+        assert!(v["task"].get("claim_lock").is_none());
+        args["json"]=json!(false);
+        assert!(inspect(&db,"runs",&args,60).unwrap().contains(" 0s "));
+        assert!(inspect(&db,"show",&args,60).unwrap().contains("Latest summary:\nnewest"));
+    }
+    #[test]fn scoped_board_diagnostics(){
+        let db=Connection::open_in_memory().unwrap();
+        db.execute_batch(super::super::kanban_db::SCHEMA_SQL).unwrap();
+        db.execute_batch("INSERT INTO tasks(id,title,status,created_at,consecutive_failures) VALUES('a','x','blocked',0,2),('b','y','archived',0,3)").unwrap();
+        let mut args=json!({"json":true,"runtime_config":{"kanban":{"dispatch_profiles":["Z","a","a"]}}});
+        let v:Value=serde_json::from_str(&inspect(&db,"diag",&args,10).unwrap()).unwrap();
+        assert_eq!(v.as_array().unwrap().len(),2);assert_eq!(v[0]["diagnostics"][0]["kind"],"repeated_failures");
+        assert_eq!(v[1]["dispatch_profiles"],"a, z");assert!(v[1]["task_id"].is_null());
+        args["severity"]=json!("critical");
+        let v:Value=serde_json::from_str(&inspect(&db,"diagnostics",&args,10).unwrap()).unwrap();
+        assert_eq!(v.as_array().unwrap().len(),1);
+        args["task"]=json!("not_found");assert_eq!(inspect(&db,"diag",&args,10).unwrap_err().0,1);
+    }
+}
+
+
+fn dependencies(db:&mut Connection,cmd:&str,args:&Value,now:i64)->Output{
+    let parent=args["parent_id"].as_str().filter(|v|!v.is_empty()).ok_or_else(||(2,"parent_id is required".to_owned()))?;
+    let child=args["child_id"].as_str().filter(|v|!v.is_empty()).ok_or_else(||(2,"child_id is required".to_owned()))?;
+    match cmd{
+        "link"=>{
+            // Ownership proof applies only when linking this worker's own card.
+            // Foreign running children must never receive the caller's run ID.
+            let expected=if env::var("AMATERAS_KANBAN_TASK").ok().as_deref()==Some(child){
+                env::var("AMATERAS_KANBAN_RUN_ID").ok().and_then(|s|s.trim().parse::<i64>().ok())
+            }else{None};
+            let gated=super::kanban_db::link_tasks(db,parent,child,expected,now).map_err(err)?;
+            let mut message=format!("Linked {parent} -> {child}");
+            if gated{
+                let _=write!(message,"\nNote: {child} was ready and is now todo — parent {parent} is not done yet. The ready -> running claim re-checks parents, so the child only runs after the parent completes; use \x60amateras kanban unlink {parent} {child}\x60 to run it now.");
+            }
+            Ok(message)
+        }
+        "unlink"=>{
+            if super::kanban_db::unlink_tasks(db,parent,child,now).map_err(err)?{
+                Ok(format!("Unlinked {parent} -> {child}"))
+            }else{Err(err(format!("No such link: {parent} -> {child}")))}
+        }
+        _=>Err((2,format!("unknown dependency action: {cmd}"))),
+    }
+}
+
+#[cfg(test)]
+mod dependency_cli_tests{
+    use super::*;
+    #[test]fn parse_link_and_unlink_and_report_gate(){
+        let mut db=Connection::open_in_memory().unwrap();
+        init_db(&mut db).unwrap();
+        db.execute_batch("INSERT INTO tasks(id,title,status,created_at) VALUES('p','parent','ready',1),('c','child','ready',1)").unwrap();
+        let Parse::Args(args)=parse(&["link","p","c"]).unwrap() else{panic!()};
+        let message=dependencies(&mut db,"link",&args,2).unwrap();
+        assert!(message.starts_with("Linked p -> c\nNote: c was ready and is now todo"));
+        assert!(message.contains("amateras kanban unlink p c"));
+        assert_eq!(dependencies(&mut db,"link",&args,3).unwrap(),"Linked p -> c");
+        let Parse::Args(args)=parse(&["unlink","p","c"]).unwrap() else{panic!()};
+        assert_eq!(dependencies(&mut db,"unlink",&args,4).unwrap(),"Unlinked p -> c");
+        assert_eq!(dependencies(&mut db,"unlink",&args,5).unwrap_err(),(1,"No such link: p -> c".to_owned()));
+        assert_eq!(dependencies(&mut db,"link",&json!({"child_id":"c"}),6).unwrap_err().0,2);
+    }
+}
+
+
+fn assignment(db:&mut Connection,cmd:&str,args:&Value,now:i64)->Output{
+    let id=args["task_id"].as_str().filter(|s|!s.is_empty()).ok_or_else(||(2,"task_id is required".to_owned()))?;
+    let clear=|s:&str|s=="-"||s.eq_ignore_ascii_case("none")||s.eq_ignore_ascii_case("null");
+    let missing=||err(format!("no such task: {id}"));
+    match cmd{
+        "assign"=>{
+            let raw=args["profile"].as_str().ok_or_else(||(2,"profile is required".to_owned()))?;
+            let profile=(!clear(raw)).then_some(raw);
+            if !super::kanban_db::assign_task(db,id,profile,now).map_err(|e|err(format!("kanban: {e}")))?{
+                return Err(missing());
+            }
+            Ok(format!("Assigned {id} to {}",profile.unwrap_or("(unassigned)")))
+        }
+        "set-model"=>{
+            for key in ["model","provider"]{
+                if !args[key].is_null()&&!args[key].is_string(){return Err((2,format!("kanban: {key} must be a string")));}
+            }
+            let model=args["model"].as_str().filter(|s|!s.is_empty()&&!clear(s));
+            let provider=args["provider"].as_str();
+            if !super::kanban_db::set_model_override(db,id,model,provider,now).map_err(|e|(2,format!("kanban: {e}")))?{
+                return Err(missing());
+            }
+            if let Some(model)=model{
+                let label=match provider.filter(|s|!s.is_empty()){
+                    Some(p)=>format!("{p}:{model}"),
+                    None=>model.to_owned(),
+                };
+                Ok(format!("Set model override on {id}: {label} (applies on next dispatch)"))
+            }else{
+                Ok(format!("Cleared model override on {id} (worker uses its profile default)"))
+            }
+        }
+        _=>Err((2,format!("unknown assignment action: {cmd}"))),
+    }
+}
+
+#[cfg(test)]
+mod assignment_cli_tests{
+    use super::*;
+    #[test]fn model_and_assignee_cli(){
+        let mut db=Connection::open_in_memory().unwrap();
+        init_db(&mut db).unwrap();
+        db.execute_batch("INSERT INTO tasks(id,title,status,created_at) VALUES('t','Task','ready',1)").unwrap();
+        let mut act=|words:&[&str]|{
+            let Parse::Args(args)=parse(words).unwrap() else{panic!()};
+            assignment(&mut db,words[0],&args,2)
+        };
+        assert_eq!(act(&["assign","t","Dev"]).unwrap(),"Assigned t to Dev");
+        for sentinel in ["-","None","NULL"]{
+            assert_eq!(act(&["assign","t",sentinel]).unwrap(),"Assigned t to (unassigned)");
+        }
+        assert_eq!(act(&["set-model","t","m","--provider","anthropic"]).unwrap(),
+            "Set model override on t: anthropic:m (applies on next dispatch)");
+        assert_eq!(act(&["set-model","t","--provider","anthropic"]).unwrap_err().0,2);
+        assert_eq!(act(&["set-model","t"]).unwrap(),"Cleared model override on t (worker uses its profile default)");
+        assert_eq!(act(&["assign","unknown","Dev"]).unwrap_err(),(1,"no such task: unknown".to_owned()));
+        assert_eq!(act(&["set-model","unknown","NONE"]).unwrap_err(),(1,"no such task: unknown".to_owned()));
+        assert!(db.query_row("SELECT assignee IS NULL AND model_override IS NULL AND provider_override IS NULL FROM tasks WHERE id='t'",[],|r|r.get::<_,bool>(0)).unwrap());
     }
 }

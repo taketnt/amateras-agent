@@ -7,7 +7,7 @@ fn err(e: rusqlite::Error) -> String {
     e.to_string()
 }
 pub fn inherit_creator_origin(
-    tx: &Transaction<'_>,
+    tx: &Connection,
     id: &str,
     creator: Option<&str>,
     created_at: i64,
@@ -17,12 +17,7 @@ pub fn inherit_creator_origin(
     };
     check_write(tx)?;
     tx.execute("UPDATE tasks SET session_id=COALESCE(session_id,(SELECT session_id FROM tasks WHERE id=?)) WHERE id=?",[parent,id])?;
-    tx.execute("INSERT OR IGNORE INTO kanban_notify_subs(task_id,platform,chat_id,thread_id,user_id,user_id_alt,
-        chat_type,notifier_profile,delivery_mode,delivery_metadata,created_at,last_event_id)
-        SELECT ?1,platform,chat_id,thread_id,user_id,user_id_alt,COALESCE(chat_type,'dm'),notifier_profile,
-        COALESCE(delivery_mode,'notify'),delivery_metadata,?2,(SELECT COALESCE(MAX(id),0) FROM task_events WHERE task_id=?1)
-        FROM kanban_notify_subs WHERE task_id=?3",params![id,created_at,parent])?;
-    Ok(())
+    super::kanban_db::inherit_notify_subs(tx, id, &[parent.to_owned()], created_at)
 }
 pub fn initial_task_state(
     db: &Connection,

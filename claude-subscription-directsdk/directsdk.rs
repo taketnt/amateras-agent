@@ -14,88 +14,143 @@ pub const ID: &str = "claude-subscription-directsdk-experimental";
 pub struct DirectSdk;
 const LIMIT: u64 = 8 * 1024 * 1024;
 
-fn text_blocks(content:&Value)->Result<Vec<Value>,String>{
-    let mut blocks=Vec::new();
-    let mut add=|text:&str|->Result<(),String>{
-        if text.trim().is_empty(){return Err("empty message content".into());}
+fn text_blocks(content: &Value) -> Result<Vec<Value>, String> {
+    let mut blocks = Vec::new();
+    let mut add = |text: &str| -> Result<(), String> {
+        if text.trim().is_empty() {
+            return Err("empty message content".into());
+        }
         blocks.push(json!({"type":"text","text":text}));
         Ok(())
     };
-    if let Some(text)=content.as_str(){add(text)?;}
-    else if let Some(parts)=content.as_array(){
-        for part in parts{
-            if part["type"]!="text"{return Err("expected text-only content".into());}
+    if let Some(text) = content.as_str() {
+        add(text)?;
+    } else if let Some(parts) = content.as_array() {
+        for part in parts {
+            if part["type"] != "text" {
+                return Err("expected text-only content".into());
+            }
             add(part["text"].as_str().ok_or("invalid text block")?)?;
         }
     }
-    if blocks.is_empty(){return Err("expected a text message".into());}
+    if blocks.is_empty() {
+        return Err("expected a text message".into());
+    }
     Ok(blocks)
 }
 
-fn prepare_history(history:&[Value])->Result<Vec<Value>,String>{
-    let mut frames:Vec<Value>=Vec::new();
-    for row in history{
-        if !row["data_use"].is_null()&&!row["data_use"].as_array().is_some_and(Vec::is_empty)
-            || !row["display_metadata"]["data_use"].is_null()&&!row["display_metadata"]["data_use"].as_array().is_some_and(Vec::is_empty){
+fn prepare_history(history: &[Value]) -> Result<Vec<Value>, String> {
+    let mut frames: Vec<Value> = Vec::new();
+    for row in history {
+        if !row["data_use"].is_null() && !row["data_use"].as_array().is_some_and(Vec::is_empty)
+            || !row["display_metadata"]["data_use"].is_null()
+                && !row["display_metadata"]["data_use"]
+                    .as_array()
+                    .is_some_and(Vec::is_empty)
+        {
             return Err("restricted history cannot be sent to Claude".into());
         }
-        if !row["function_call"].is_null() || !row["tool_calls"].is_null()&&!row["tool_calls"].as_array().is_some_and(Vec::is_empty){
+        if !row["function_call"].is_null()
+            || !row["tool_calls"].is_null()
+                && !row["tool_calls"].as_array().is_some_and(Vec::is_empty)
+        {
             return Err("tool history is unsupported".into());
         }
-        let role=match row["role"].as_str(){
-            Some("user")=>"user",
-            Some("assistant") if !frames.is_empty()=>"assistant",
-            _=>return Err("expected a user-led text history".into()),
+        let role = match row["role"].as_str() {
+            Some("user") => "user",
+            Some("assistant") if !frames.is_empty() => "assistant",
+            _ => return Err("expected a user-led text history".into()),
         };
-        let blocks=text_blocks(&row["content"])?;
-        if role=="user" && blocks.iter().any(|b|b["text"].as_str().is_some_and(|s|s.trim_start().starts_with('/'))){
+        let blocks = text_blocks(&row["content"])?;
+        if role == "user"
+            && blocks.iter().any(|b| {
+                b["text"]
+                    .as_str()
+                    .is_some_and(|s| s.trim_start().starts_with('/'))
+            })
+        {
             return Err("slash commands are disabled".into());
         }
-        if let Some(last)=frames.last_mut().filter(|r|role=="user"&&r["type"]=="user"){
-            last["message"]["content"].as_array_mut().ok_or("invalid history")?.extend(blocks);
+        if let Some(last) = frames
+            .last_mut()
+            .filter(|r| role == "user" && r["type"] == "user")
+        {
+            last["message"]["content"]
+                .as_array_mut()
+                .ok_or("invalid history")?
+                .extend(blocks);
             continue;
         }
-        let mut frame=json!({"type":role,"message":{"role":role,"content":blocks}});
-        if role=="user"{
-            frame["text_not_typed"]=json!(true);
-            frame["shouldQuery"]=json!(false);
+        let mut frame = json!({"type":role,"message":{"role":role,"content":blocks}});
+        if role == "user" {
+            frame["text_not_typed"] = json!(true);
+            frame["shouldQuery"] = json!(false);
         }
         frames.push(frame);
     }
-    let last=frames.last_mut().filter(|m|m["type"]=="user").ok_or("history must end with a user request")?;
-    last.as_object_mut().ok_or("invalid history frame")?.remove("shouldQuery");
+    let last = frames
+        .last_mut()
+        .filter(|m| m["type"] == "user")
+        .ok_or("history must end with a user request")?;
+    last.as_object_mut()
+        .ok_or("invalid history frame")?
+        .remove("shouldQuery");
     Ok(frames)
 }
 
-fn exchange(child:std::process::ChildStdout,mut stdin:Option<std::process::ChildStdin>,frames:Vec<Value>)->Result<Vec<u8>,String>{
-    let mut reader=BufReader::new(child.take(LIMIT+1));
-    let mut sent=0usize;
-    for frame in frames{
-        let writer=stdin.as_mut().ok_or("missing claude input")?;
-        let mut bytes=serde_json::to_vec(&frame).map_err(|_|"invalid history frame")?;
+fn exchange(
+    child: std::process::ChildStdout,
+    mut stdin: Option<std::process::ChildStdin>,
+    frames: Vec<Value>,
+) -> Result<Vec<u8>, String> {
+    let mut reader = BufReader::new(child.take(LIMIT + 1));
+    let mut sent = 0usize;
+    for frame in frames {
+        let writer = stdin.as_mut().ok_or("missing claude input")?;
+        let mut bytes = serde_json::to_vec(&frame).map_err(|_| "invalid history frame")?;
         bytes.push(b'\n');
-        sent=sent.saturating_add(bytes.len());
-        if sent>LIMIT as usize{return Err("claude history too large".into());}
-        writer.write_all(&bytes).and_then(|_|writer.flush()).map_err(|_|"cannot write claude input")?;
-        if frame["shouldQuery"]==false{
-            loop{
-                let mut line=Vec::new();
-                if reader.read_until(b'\n',&mut line).map_err(|_|"claude replay read failed")?==0{
+        sent = sent.saturating_add(bytes.len());
+        if sent > LIMIT as usize {
+            return Err("claude history too large".into());
+        }
+        writer
+            .write_all(&bytes)
+            .and_then(|_| writer.flush())
+            .map_err(|_| "cannot write claude input")?;
+        if frame["shouldQuery"] == false {
+            loop {
+                let mut line = Vec::new();
+                if reader
+                    .read_until(b'\n', &mut line)
+                    .map_err(|_| "claude replay read failed")?
+                    == 0
+                {
                     return Err("missing claude replay acknowledgement".into());
                 }
-                let ack:Value=serde_json::from_slice(&line).map_err(|_|"invalid claude replay acknowledgement")?;
-                match ack["type"].as_str(){
-                    Some("system"|"rate_limit_event")=>continue,
-                    Some("result") if ack["num_turns"]==0 && ack["is_error"]==false && ack["subtype"]=="success"=>break,
-                    _=>return Err("claude did not confirm zero-turn history replay".into()),
+                let ack: Value = serde_json::from_slice(&line)
+                    .map_err(|_| "invalid claude replay acknowledgement")?;
+                match ack["type"].as_str() {
+                    Some("system" | "rate_limit_event") => continue,
+                    Some("result")
+                        if ack["num_turns"] == 0
+                            && ack["is_error"] == false
+                            && ack["subtype"] == "success" =>
+                    {
+                        break
+                    }
+                    _ => return Err("claude did not confirm zero-turn history replay".into()),
                 }
             }
         }
     }
     drop(stdin);
-    let mut bytes=Vec::new();
-    reader.read_to_end(&mut bytes).map_err(|_|"cannot read claude output")?;
-    if reader.get_ref().limit()==0{return Err("claude output too large".into());}
+    let mut bytes = Vec::new();
+    reader
+        .read_to_end(&mut bytes)
+        .map_err(|_| "cannot read claude output")?;
+    if reader.get_ref().limit() == 0 {
+        return Err("claude output too large".into());
+    }
     Ok(bytes)
 }
 
@@ -114,12 +169,14 @@ fn invoke(args: &[&str], input: Option<Vec<Value>>, timeout: Duration) -> Result
         .spawn()
         .map_err(|_| "cannot start claude; install the official CLI and sign in")?;
     let start = Instant::now();
-    let stdout=child.stdout.take().ok_or("missing claude output")?;
-    let stdin=child.stdin.take();
-    let (tx,rx)=mpsc::sync_channel(1);
-    thread::spawn(move||{let _=tx.send(exchange(stdout,stdin,input.unwrap_or_default()));});
-    let result:Result<Vec<u8>,String>=(||{
-        let bytes=rx.recv_timeout(timeout).map_err(|_|"claude timed out")??;
+    let stdout = child.stdout.take().ok_or("missing claude output")?;
+    let stdin = child.stdin.take();
+    let (tx, rx) = mpsc::sync_channel(1);
+    thread::spawn(move || {
+        let _ = tx.send(exchange(stdout, stdin, input.unwrap_or_default()));
+    });
+    let result: Result<Vec<u8>, String> = (|| {
+        let bytes = rx.recv_timeout(timeout).map_err(|_| "claude timed out")??;
         loop {
             if start.elapsed() >= timeout {
                 return Err("claude timed out".into());
@@ -178,7 +235,7 @@ fn answer(bytes: &[u8]) -> Result<Value, String> {
 
 impl Provider for DirectSdk {
     fn complete(&mut self, history: &[Value]) -> Result<Value, String> {
-        let frames=prepare_history(history)?;
+        let frames = prepare_history(history)?;
         let status = invoke(&["auth", "status"], None, Duration::from_secs(15))?;
         let auth: Value =
             serde_json::from_slice(&status).map_err(|_| "invalid claude auth status")?;

@@ -218,6 +218,14 @@ pub mod persistence {
     }
 }
 pub mod agent {
+    pub mod coding_context;
+    pub mod skill_bundles;
+    pub mod verification_evidence;
+    pub mod verify {
+        pub mod environment;
+        pub mod recipes;
+        pub mod runner;
+    }
     pub mod checkpoints {
         pub mod candidates;
         pub mod file_versions;
@@ -1749,6 +1757,15 @@ pub mod hermes_cli {
     pub mod session_listing;
     pub mod session_recovery;
     pub mod session_reset_retirement;
+    pub mod bundles;
+    pub mod commands_completion;
+    pub mod completion;
+    pub mod skills_config;
+    pub mod skills_hub;
+    pub mod skin_cmd;
+    pub mod skin_engine;
+    pub mod source_completion;
+    pub mod verify_cmd;
     pub mod session_worktree;
     pub mod sessions_cmd_journal_mode;
     pub mod sessions_discard;

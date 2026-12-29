@@ -19,11 +19,23 @@ struct Slot;
 impl Drop for Slot{fn drop(&mut self){WORKERS.fetch_sub(1,Ordering::SeqCst);}}
 struct Admission(Arc<CompressionCommitFence>,bool);
 impl Drop for Admission{fn drop(&mut self){if self.1{self.0.revoke_commit_admission();}}}
-struct WorkerGuard(Arc<CompressionCommitFence>);
+#[derive(Default)]
+struct Completion{
+    done:bool,
+    release_after_exit:bool,
+}
+struct WorkerGuard(Arc<CompressionCommitFence>,Arc<std::sync::Mutex<Completion>>);
 impl Drop for WorkerGuard{
     fn drop(&mut self){
-        self.0.allow_cancelled_lock_release();
-        if self.0.is_cancelled(){self.0.release_cancelled_compression_lock();}
+        let release={
+            let mut state=self.1.lock().unwrap_or_else(|e|e.into_inner());
+            state.done=true;
+            state.release_after_exit
+        };
+        if release{
+            self.0.allow_cancelled_lock_release();
+            self.0.release_cancelled_compression_lock();
+        }
     }
 }
 
@@ -58,10 +70,12 @@ pub fn run_compress_context_with_progress_timeout<T:Send+'static>(
     let slot=Slot;
     let mut guard=Admission(fence.clone(),true);
     let f=fence.clone();
+let completion=Arc::new(std::sync::Mutex::new(Completion::default()));
+let finished=completion.clone();
     let (tx,rx)=sync_channel(1);
     thread::Builder::new().name("compression".into()).spawn(move||{
         let _slot=slot;
-        let _cleanup=WorkerGuard(f.clone());
+        let _cleanup=WorkerGuard(f.clone(),finished);
         let result=compression_deadline_scope(Some(f.clone()),||worker(f));
         let _=tx.send(result);
     }).map_err(|_|"compression worker unavailable")?;
@@ -80,7 +94,24 @@ pub fn run_compress_context_with_progress_timeout<T:Send+'static>(
     loop{
         if fence.commit_in_flight(){break}
         match fence.try_cancel_before_commit(){
-            Some(true)=>{fence.release_cancelled_compression_lock();return Ok(fallback())}
+            Some(true)=>{
+                guard.1=false;
+                let exhausted=fence.deadline_exceeded();
+                if exhausted{
+                    fence.retain_compression_lock_until_worker_done();
+                    let _=rx.recv_timeout(Duration::from_secs_f64(ceiling.min(5.0)));
+                }
+                let release_now={
+                    let mut state=completion.lock().unwrap_or_else(|e|e.into_inner());
+                    state.release_after_exit=exhausted&&!state.done;
+                    !state.release_after_exit
+                };
+                if release_now{
+                    fence.allow_cancelled_lock_release();
+                    fence.release_cancelled_compression_lock();
+                }
+                return Ok(fallback())
+            }
             Some(false)=>break,
             None=>thread::sleep(Duration::from_millis(25)),
         }

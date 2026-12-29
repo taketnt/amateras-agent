@@ -186,38 +186,58 @@ pub fn compute_payload_image_target_bytes(rows:&[Value],total:usize,error:&str,a
     None
 }
 
+fn url_digest(url:&str)->[u8;32] {
+    use sha2::{Digest,Sha256};
+    if url.is_ascii(){ return Sha256::digest(url.as_bytes()).into(); }
+    let ascii:Vec<u8>=url.chars().map(|c|if c.is_ascii(){c as u8}else{b'?'}).collect();
+    Sha256::digest(ascii).into()
+}
+
 #[derive(Default)]
 pub struct ImageCache{
-    entries:VecDeque<(RouteKey,String,String)>
+    entries:VecDeque<(RouteKey,[u8;32],String)>
 }
 impl ImageCache{
     pub fn has_cached_image_shrinks(&self)->bool{!self.entries.is_empty()}
     pub fn record_shrunk_image_replacements(&mut self,route:&RouteKey,changes:&BTreeMap<String,String>,active:&ImageSnapshot){
         if changes.is_empty(){return}
-        let mut protected=VecDeque::new();
-        let mut old=VecDeque::new();
-        let active:HashSet<&str>=active.values().map(String::as_str).collect();
-        let mut chained=HashSet::new();
-        while let Some((key,original,mut value))=self.entries.pop_front(){
-            if &key==route{
-                let mut touched=false;
-                if let Some(updated)=changes.get(&value){chained.insert(value);value=updated.clone();touched=true;}
-                if let Some(updated)=changes.get(&original){chained.insert(original.clone());value=updated.clone();touched=true;}
-                if touched||active.contains(original.as_str())||active.contains(value.as_str()){protected.push_back((key,original,value));continue}
-            }
-            old.push_back((key,original,value));
-        }
+        let mut protected=HashSet::new();
         for (src,dst) in changes{
-            if !chained.contains(src)&&!src.is_empty()&&!dst.is_empty()&&src!=dst{protected.push_back((route.clone(),src.clone(),dst.clone()));}
+            if src.is_empty()||dst.is_empty()||src==dst{continue;}
+            let mut chained=false;
+            for _ in 0..self.entries.len(){
+                let Some((key,digest,value))=self.entries.pop_front() else{break};
+                if &key==route && value==*src{
+                    chained=true;
+                    protected.insert(digest);
+                    self.entries.push_back((key,digest,dst.clone()));
+                }else{self.entries.push_back((key,digest,value));}
+            }
+            if !chained{
+                let digest=url_digest(src);
+                self.entries.retain(|(key,id,_)|key!=route||*id!=digest);
+                self.entries.push_back((route.clone(),digest,dst.clone()));
+                protected.insert(digest);
+            }
         }
-        while !old.is_empty()&&old.len()+protected.len()>32{old.pop_front();}
-        old.append(&mut protected);self.entries=old;
+        let active:HashSet<&str>=active.values().map(String::as_str).filter(|s|!s.is_empty()).collect();
+        let digests:HashSet<_>=active.iter().map(|s|url_digest(s)).collect();
+        let mut pinned=VecDeque::new();
+        let mut old=VecDeque::new();
+        for (key,id,value) in self.entries.drain(..){
+            if &key==route&&(protected.contains(&id)||digests.contains(&id)||active.contains(value.as_str())){
+                pinned.push_back((key,id,value));
+            }else{old.push_back((key,id,value));}
+        }
+        while !old.is_empty()&&old.len()+pinned.len()>32{old.pop_front();}
+        old.append(&mut pinned);self.entries=old;
     }
     pub fn apply_cached_image_shrinks(&mut self,route:&RouteKey,rows:&mut [Value])->usize{
         if self.entries.is_empty(){return 0}
         let mut count=0;
         for ((i,j),src) in snapshot_image_urls(rows){
-            if let Some(index)=self.entries.iter().position(|(k,u,_)|k==route&&u==&src){
+            let digest=url_digest(&src);
+            if let Some(index)=self.entries.iter().position(|(k,u,v)|k==route&&u==&digest&&v!=&src){
                 if let Some(entry)=self.entries.remove(index){
                     if replace(&mut rows[i]["content"][j],&entry.2){count+=1;}
                     self.entries.push_back(entry);

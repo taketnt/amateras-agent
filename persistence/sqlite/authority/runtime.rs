@@ -1,71 +1,110 @@
 //! SQLite session authority. Transactions serialize mutation receipts with their effects.
 use super::{
     _mutation::mutate_runtime_session,
-    _runtime::{epoch as fence,refuse,replay_mutation_receipt,session,sql_error,text,write,RuntimeResult},
-    _runtime_ends as ends,_runtime_guards as guards,_runtime_picks as picks,_runtime_retirement as retirement,
+    _runtime::{
+        epoch as fence, refuse, replay_mutation_receipt, session, sql_error, text, write,
+        RuntimeResult,
+    },
+    _runtime_ends as ends, _runtime_guards as guards, _runtime_picks as picks,
+    _runtime_retirement as retirement,
 };
 use crate::persistence::{
-    authority::{admissions::{GateRefusal,Object},runtime::*,vocabulary::OwnerRule},
-    core::{errors::PersistenceError,identity::SessionId},
+    authority::{
+        admissions::{GateRefusal, Object},
+        runtime::*,
+        vocabulary::OwnerRule,
+    },
+    core::{errors::PersistenceError, identity::SessionId},
     sqlite::conversation::_store::turn_clock::ensure_turn_clock_schema,
 };
 use rusqlite::Connection;
-use serde_json::{json,Value};
-use std::{collections::HashSet,sync::Mutex,time::{SystemTime,UNIX_EPOCH}};
+use serde_json::{json, Value};
+use std::{
+    collections::HashSet,
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
-pub fn ensure_runtime_schema(db:&Connection)->rusqlite::Result<()> {
+pub fn ensure_runtime_schema(db: &Connection) -> rusqlite::Result<()> {
     ensure_turn_clock_schema(db)?;
-    for (column,kind) in [("git_branch","TEXT"),("git_metadata_generation","INTEGER DEFAULT 0")] {
-        let present=db.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('sessions') WHERE name=?1)",[column],|r|r.get::<_,bool>(0))?;
-        if !present {db.execute_batch(&format!("ALTER TABLE sessions ADD COLUMN {column} {kind}"))?;}
+    for (column, kind) in [
+        ("git_branch", "TEXT"),
+        ("git_metadata_generation", "INTEGER DEFAULT 0"),
+    ] {
+        let present = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('sessions') WHERE name=?1)",
+            [column],
+            |r| r.get::<_, bool>(0),
+        )?;
+        if !present {
+            db.execute_batch(&format!("ALTER TABLE sessions ADD COLUMN {column} {kind}"))?;
+        }
     }
     Ok(())
 }
 
 /// Keep the process ownership guard alive for the full lifetime of this repository.
-pub trait RuntimeOwnership:Send+Sync {
-    fn assert_profile_owner(&self)->RuntimeResult<()>;
-    fn same_history_owner(&self,left:&str,right:&str,rule:Option<&OwnerRule>)->bool;
+pub trait RuntimeOwnership: Send + Sync {
+    fn assert_profile_owner(&self) -> RuntimeResult<()>;
+    fn same_history_owner(&self, left: &str, right: &str, rule: Option<&OwnerRule>) -> bool;
 }
 
 pub struct SQLiteSessionRuntimeRepository {
-    db:Mutex<Connection>,
-    ownership:Box<dyn RuntimeOwnership>,
+    db: Mutex<Connection>,
+    ownership: Box<dyn RuntimeOwnership>,
 }
 
 impl SQLiteSessionRuntimeRepository {
-    pub fn new(mut db:Connection,ownership:Box<dyn RuntimeOwnership>)->RuntimeResult<Self>{
-        write(&mut db,|tx|ensure_runtime_schema(tx).map_err(sql_error))?;
-        Ok(Self{db:Mutex::new(db),ownership})
+    pub fn new(mut db: Connection, ownership: Box<dyn RuntimeOwnership>) -> RuntimeResult<Self> {
+        write(&mut db, |tx| ensure_runtime_schema(tx).map_err(sql_error))?;
+        Ok(Self {
+            db: Mutex::new(db),
+            ownership,
+        })
     }
-    fn access<T>(&self,run:impl FnOnce(&mut Connection)->RuntimeResult<T>)->RuntimeResult<T>{
-        let mut db=self.db.lock().map_err(|_|refuse("storage_unavailable"))?;
+    fn access<T>(&self, run: impl FnOnce(&mut Connection) -> RuntimeResult<T>) -> RuntimeResult<T> {
+        let mut db = self.db.lock().map_err(|_| refuse("storage_unavailable"))?;
         run(&mut db)
     }
-    fn read<T>(&self,run:impl FnOnce(&Connection)->RuntimeResult<T>)->RuntimeResult<T>{
-        self.access(|db|{
-            let tx=db.transaction().map_err(sql_error)?;
-            let out=run(&tx)?;
+    fn read<T>(&self, run: impl FnOnce(&Connection) -> RuntimeResult<T>) -> RuntimeResult<T> {
+        self.access(|db| {
+            let tx = db.transaction().map_err(sql_error)?;
+            let out = run(&tx)?;
             tx.rollback().map_err(sql_error)?;
             Ok(out)
         })
     }
 }
 
-fn clock()->RuntimeResult<f64>{
-    Ok(SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_|refuse("storage_unavailable"))?.as_secs_f64())
+fn clock() -> RuntimeResult<f64> {
+    Ok(SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| refuse("storage_unavailable"))?
+        .as_secs_f64())
 }
-fn object(v:&Value)->RuntimeResult<Object>{
-    v.as_object().cloned().ok_or_else(||refuse("storage_unavailable"))
+fn object(v: &Value) -> RuntimeResult<Object> {
+    v.as_object()
+        .cloned()
+        .ok_or_else(|| refuse("storage_unavailable"))
 }
-fn snapshot(v:&Value)->RuntimeResult<LocalSnapshot>{
-    Ok(LocalSnapshot{receipt:object(&v["receipt"])?,target:v["target"].as_str().ok_or_else(||refuse("storage_unavailable"))?.into(),
-        target_revision:v["target_revision"].as_i64().ok_or_else(||refuse("storage_unavailable"))?})
+fn snapshot(v: &Value) -> RuntimeResult<LocalSnapshot> {
+    Ok(LocalSnapshot {
+        receipt: object(&v["receipt"])?,
+        target: v["target"]
+            .as_str()
+            .ok_or_else(|| refuse("storage_unavailable"))?
+            .into(),
+        target_revision: v["target_revision"]
+            .as_i64()
+            .ok_or_else(|| refuse("storage_unavailable"))?,
+    })
 }
 
 impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
     fn begin_epoch(&self, instance_id: &str) -> Result<i64, PersistenceError> {
-        self.access(|db|ends::begin_runtime_epoch(db,instance_id,||self.ownership.assert_profile_owner()))
+        self.access(|db| {
+            ends::begin_runtime_epoch(db, instance_id, || self.ownership.assert_profile_owner())
+        })
     }
     fn prepare_mutation(
         &self,
@@ -78,18 +117,38 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         expected_generation: Option<i64>,
         live_guard: Option<&GateRefusal>,
     ) -> Result<MutationPreparation, PersistenceError> {
-        self.read(|db|{
-            for v in [principal_id,session_id,request_id]{text(v)?;}
-            fence(db,epoch)?;
-            let (key,digest)=mutation_receipt_key(principal_id,session_id,request_id,command.operation(),&command.payload(),Some(expected_revision),expected_generation);
-            if let Some(v)=replay_mutation_receipt(db,&key,&digest)?{
-                return Ok(MutationPreparation::MutationOutcome(MutationOutcome{result:object(&v)?,replayed:true,gone:None}));
+        self.read(|db| {
+            for v in [principal_id, session_id, request_id] {
+                text(v)?;
             }
-            if let Some(gate)=live_guard{return Err(gate.refusal().into());}
-            let (rev,generation)=session(db,session_id)?;
-            if rev!=expected_revision{return Err(refuse("revision_conflict"));}
-            if expected_generation.is_some_and(|n|n!=generation){return Err(refuse("stale_generation"));}
-            let v=picks::local_snapshot(db,session_id,true)?;
+            fence(db, epoch)?;
+            let (key, digest) = mutation_receipt_key(
+                principal_id,
+                session_id,
+                request_id,
+                command.operation(),
+                &command.payload(),
+                Some(expected_revision),
+                expected_generation,
+            );
+            if let Some(v) = replay_mutation_receipt(db, &key, &digest)? {
+                return Ok(MutationPreparation::MutationOutcome(MutationOutcome {
+                    result: object(&v)?,
+                    replayed: true,
+                    gone: None,
+                }));
+            }
+            if let Some(gate) = live_guard {
+                return Err(gate.refusal().into());
+            }
+            let (rev, generation) = session(db, session_id)?;
+            if rev != expected_revision {
+                return Err(refuse("revision_conflict"));
+            }
+            if expected_generation.is_some_and(|n| n != generation) {
+                return Err(refuse("stale_generation"));
+            }
+            let v = picks::local_snapshot(db, session_id, true)?;
             Ok(MutationPreparation::LocalSnapshot(snapshot(&v)?))
         })
     }
@@ -108,23 +167,55 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         media_root: Option<&str>,
         owner: Option<&OwnerRule>,
     ) -> Result<MutationOutcome, PersistenceError> {
-        if history.is_some() || owner.is_some() || media_root.is_some(){return Err(refuse("runtime_coordination_required"));}
-        if let Some(gate)=live_guard{return Err(gate.refusal().into());}
-        let owner=u64::try_from(epoch).map_err(|_|refuse("stale_epoch"))?;
-        let mut args=json!({"operation":command.operation(),"payload":command.payload()});
-        if let Some(p)=prepared {
-            let mut values=p.values.clone();
-            values.insert("snapshot".into(),json!({"receipt":p.snapshot.receipt,"target":p.snapshot.target,"target_revision":p.snapshot.target_revision}));
-            args["prepared"]=Value::Object(values);
+        if history.is_some() || owner.is_some() || media_root.is_some() {
+            return Err(refuse("runtime_coordination_required"));
         }
-        self.access(|db|{
-            let v=mutate_runtime_session(db,owner,principal_id,session_id,request_id,expected_revision,&args,expected_generation)?;
-            let gone=if let Some(info)=v["gone"].as_object(){
-                let session_ids=info.get("session_ids").and_then(Value::as_array).into_iter().flatten().filter_map(|s|s.as_str().map(str::to_owned)).collect();
-                let reason=info.get("reason").and_then(Value::as_str).unwrap_or("session_deleted").into();
-                Some(SessionGone{session_ids,reason})
-            }else{None};
-            Ok(MutationOutcome{result:object(&v["result"])?,replayed:v["replayed"]==true,gone})
+        if let Some(gate) = live_guard {
+            return Err(gate.refusal().into());
+        }
+        let owner = u64::try_from(epoch).map_err(|_| refuse("stale_epoch"))?;
+        let mut args = json!({"operation":command.operation(),"payload":command.payload()});
+        if let Some(p) = prepared {
+            let mut values = p.values.clone();
+            values.insert("snapshot".into(),json!({"receipt":p.snapshot.receipt,"target":p.snapshot.target,"target_revision":p.snapshot.target_revision}));
+            args["prepared"] = Value::Object(values);
+        }
+        self.access(|db| {
+            let v = mutate_runtime_session(
+                db,
+                owner,
+                principal_id,
+                session_id,
+                request_id,
+                expected_revision,
+                &args,
+                expected_generation,
+            )?;
+            let gone = if let Some(info) = v["gone"].as_object() {
+                let session_ids = info
+                    .get("session_ids")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|s| s.as_str().map(str::to_owned))
+                    .collect();
+                let reason = info
+                    .get("reason")
+                    .and_then(Value::as_str)
+                    .unwrap_or("session_deleted")
+                    .into();
+                Some(SessionGone {
+                    session_ids,
+                    reason,
+                })
+            } else {
+                None
+            };
+            Ok(MutationOutcome {
+                result: object(&v["result"])?,
+                replayed: v["replayed"] == true,
+                gone,
+            })
         })
     }
     fn defer_model_pick(
@@ -135,10 +226,14 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         session_id: &str,
         pick: &DeferredPick,
     ) -> Result<Object, PersistenceError> {
-        self.access(|db|write(db,|tx|picks::defer_pick(tx,epoch,key,digest,session_id,pick)))
+        self.access(|db| {
+            write(db, |tx| {
+                picks::defer_pick(tx, epoch, key, digest, session_id, pick)
+            })
+        })
     }
     fn forget_deferred_pick(&self, session_id: &str, stored: &str) -> Result<(), PersistenceError> {
-        self.access(|db|picks::forget_deferred_pick(db,session_id,stored))
+        self.access(|db| picks::forget_deferred_pick(db, session_id, stored))
     }
     fn mark_deferred_pick_asked(
         &self,
@@ -146,7 +241,7 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         stored: &str,
         confirm: &str,
     ) -> Result<(), PersistenceError> {
-        self.access(|db|picks::mark_deferred_pick_asked(db,session_id,stored,confirm))
+        self.access(|db| picks::mark_deferred_pick_asked(db, session_id, stored, confirm))
     }
     fn replace_deferred_pick(
         &self,
@@ -154,7 +249,7 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         stored: &str,
         pick: &Object,
     ) -> Result<String, PersistenceError> {
-        self.access(|db|picks::replace_deferred_pick(db,session_id,stored,pick))
+        self.access(|db| picks::replace_deferred_pick(db, session_id, stored, pick))
     }
     fn commit_chat_pick(
         &self,
@@ -165,7 +260,11 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         params: &ChatPickParams,
         result: &Object,
     ) -> Result<Object, PersistenceError> {
-        self.access(|db|write(db,|tx|picks::commit_chat_pick(tx,epoch,key,digest,session_id,params,result)))
+        self.access(|db| {
+            write(db, |tx| {
+                picks::commit_chat_pick(tx, epoch, key, digest, session_id, params, result)
+            })
+        })
     }
     fn commit_refreshed_policy(
         &self,
@@ -175,7 +274,11 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         new: &Object,
         generation: i64,
     ) -> Result<i64, PersistenceError> {
-        self.access(|db|write(db,|tx|picks::commit_refreshed_policy(tx,epoch,session_id,old,new,generation)))
+        self.access(|db| {
+            write(db, |tx| {
+                picks::commit_refreshed_policy(tx, epoch, session_id, old, new, generation)
+            })
+        })
     }
     fn store_viewer_close(
         &self,
@@ -183,7 +286,7 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         session_id: &str,
         record: &str,
     ) -> Result<(), PersistenceError> {
-        self.access(|db|write(db,|tx|ends::persist_close(tx,epoch,session_id,record)))
+        self.access(|db| write(db, |tx| ends::persist_close(tx, epoch, session_id, record)))
     }
     fn forget_viewer_close(
         &self,
@@ -191,10 +294,14 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         session_id: &str,
         record: &str,
     ) -> Result<bool, PersistenceError> {
-        self.access(|db|write(db,|tx|ends::forget_persisted_close(tx,epoch,session_id,record)))
+        self.access(|db| {
+            write(db, |tx| {
+                ends::forget_persisted_close(tx, epoch, session_id, record)
+            })
+        })
     }
     fn forget_finished_viewer_closes(&self, epoch: i64) -> Result<i64, PersistenceError> {
-        self.access(|db|write(db,|tx|Ok(ends::forget_finished_closes(tx,epoch)? as i64)))
+        self.access(|db| write(db, |tx| Ok(ends::forget_finished_closes(tx, epoch)? as i64)))
     }
     fn end_unless_ledger_busy(
         &self,
@@ -202,7 +309,11 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         session_key: Option<&str>,
         end_reason: &str,
     ) -> Result<bool, PersistenceError> {
-        self.access(|db|write(db,|tx|ends::end_unless_ledger_busy(tx,session_id,session_key,end_reason,clock()?)))
+        self.access(|db| {
+            write(db, |tx| {
+                ends::end_unless_ledger_busy(tx, session_id, session_key, end_reason, clock()?)
+            })
+        })
     }
     fn end_after_settlement(
         &self,
@@ -213,7 +324,20 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         admission_epoch: i64,
         reason: &str,
     ) -> Result<bool, PersistenceError> {
-        self.access(|db|write(db,|tx|ends::finalize_webhook(tx,epoch,session_id,admission_id,generation,admission_epoch,reason,clock()?)))
+        self.access(|db| {
+            write(db, |tx| {
+                ends::finalize_webhook(
+                    tx,
+                    epoch,
+                    session_id,
+                    admission_id,
+                    generation,
+                    admission_epoch,
+                    reason,
+                    clock()?,
+                )
+            })
+        })
     }
     fn current_epoch(&self) -> Result<Option<i64>, PersistenceError> {
         self.read(ends::current_epoch)
@@ -224,13 +348,13 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         session_id: &str,
         request_id: &str,
     ) -> Result<bool, PersistenceError> {
-        self.read(|db|retirement::has_mutation_receipt(db,principal_id,session_id,request_id))
+        self.read(|db| retirement::has_mutation_receipt(db, principal_id, session_id, request_id))
     }
     fn deferred_pick(
         &self,
         session_id: &str,
     ) -> Result<Option<StoredDeferredPick>, PersistenceError> {
-        self.read(|db|picks::deferred_pick(db,session_id))
+        self.read(|db| picks::deferred_pick(db, session_id))
     }
     fn prepare_chat_pick(
         &self,
@@ -240,13 +364,13 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         session_id: &str,
         params: &ChatPickParams,
     ) -> Result<ChatPickPreparation, PersistenceError> {
-        self.read(|db|picks::prepare_chat_pick(db,epoch,key,digest,session_id,params))
+        self.read(|db| picks::prepare_chat_pick(db, epoch, key, digest, session_id, params))
     }
     fn policy_picks(&self, session_id: &str) -> Result<HashSet<String>, PersistenceError> {
-        self.read(|db|picks::policy_picks(db,session_id))
+        self.read(|db| picks::policy_picks(db, session_id))
     }
     fn retired_session(&self, session_id: &str) -> Result<bool, PersistenceError> {
-        self.read(|db|retirement::retired_session(db,session_id))
+        self.read(|db| retirement::retired_session(db, session_id))
     }
     fn first_generation(
         &self,
@@ -254,28 +378,32 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         pinned: Option<&PinnedIdentity>,
         start: i64,
     ) -> Result<GenerationPick, PersistenceError> {
-        self.read(|db|retirement::first_generation(db,chain,pinned,start))
+        self.read(|db| retirement::first_generation(db, chain, pinned, start))
     }
     fn expiring_retirements(
         &self,
         session_ids: &[String],
     ) -> Result<HashSet<String>, PersistenceError> {
-        self.read(|db|retirement::expiring_retirements(db,session_ids))
+        self.read(|db| retirement::expiring_retirements(db, session_ids))
     }
     fn viewer_close(&self, session_id: &str) -> Result<Option<String>, PersistenceError> {
-        self.read(|db|ends::stored_close(db,session_id))
+        self.read(|db| ends::stored_close(db, session_id))
     }
     fn viewer_closes(&self) -> Result<Vec<(String, String)>, PersistenceError> {
         self.read(ends::stored_closes)
     }
     fn pending_ledger_status(&self, session_key: &str) -> Result<Option<String>, PersistenceError> {
-        self.read(|db|ends::pending_ledger_status(db,session_key))
+        self.read(|db| ends::pending_ledger_status(db, session_key))
     }
     fn delete_footprint(
         &self,
         session_id: &SessionId,
         owner: Option<&OwnerRule>,
     ) -> Result<DeleteFootprint, PersistenceError> {
-        self.read(|db|guards::delete_footprint(db,&session_id.0,&|a,b|self.ownership.same_history_owner(a,b,owner)))
+        self.read(|db| {
+            guards::delete_footprint(db, &session_id.0, &|a, b| {
+                self.ownership.same_history_owner(a, b, owner)
+            })
+        })
     }
 }

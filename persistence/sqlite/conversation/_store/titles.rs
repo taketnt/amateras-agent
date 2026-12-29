@@ -40,12 +40,17 @@ fn released(db: &Connection, sid: &str, archived: i64) -> Result<bool> {
 }
 fn set(db: &mut Connection, sid: &str, input: Option<&str>, source: &str) -> Result<bool> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-let changed=set_in_transaction(&tx,sid,input,source)?;
-tx.commit()?;
-Ok(changed)
+    let changed = set_in_transaction(&tx, sid, input, source)?;
+    tx.commit()?;
+    Ok(changed)
 }
-pub(crate) fn set_in_transaction(tx:&rusqlite::Transaction<'_>,sid:&str,input:Option<&str>,source:&str)->Result<bool>{
-let title=sanitize_title(input)?;
+pub(crate) fn set_in_transaction(
+    tx: &rusqlite::Transaction<'_>,
+    sid: &str,
+    input: Option<&str>,
+    source: &str,
+) -> Result<bool> {
+    let title = sanitize_title(input)?;
     let current: Option<(Option<String>, Option<String>, bool)> = tx
         .query_row(
             "SELECT title,title_source,hidden FROM sessions WHERE id=?",

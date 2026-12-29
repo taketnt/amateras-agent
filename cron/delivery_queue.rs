@@ -230,6 +230,9 @@ impl DeliveryQueue {
         Ok(n == 1)
     }
     pub fn recover_abandoned(&mut self) -> Result<Vec<DeliveryEvent>> {
+        self.recover_for_job(None)
+    }
+    pub(super) fn recover_for_job(&mut self, job: Option<&str>) -> Result<Vec<DeliveryEvent>> {
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -249,6 +252,11 @@ impl DeliveryQueue {
                 })?
                 .collect::<Result<Vec<_>>>()?;
             for (id, raw, for_failure, owner, pid, start) in rows {
+                if let Some(selected) = job {
+                    if decode(&raw)?["id"] != selected {
+                        continue;
+                    }
+                }
                 let same = owner == self.process_id;
                 if if same {
                     ACTIVE
@@ -269,7 +277,9 @@ impl DeliveryQueue {
 events.push(DeliveryEvent{job:decode(&raw)?,status:status(&tx,&id)?.ok_or(rusqlite::Error::QueryReturnedNoRows)?,for_failure})}
             }
         }
-        prune(&tx, MAX_TERMINAL_DELIVERIES)?;
+        if job.is_none() {
+            prune(&tx, MAX_TERMINAL_DELIVERIES)?;
+        }
         tx.commit()?;
         Ok(events)
     }
@@ -434,7 +444,8 @@ mod tests {
         let claim = q.claim_next(None).unwrap().unwrap();
         assert!(q.recover_abandoned().unwrap().is_empty());
         drop(claim);
-        let events = q.recover_abandoned().unwrap();
+        assert!(q.recover_for_job(Some("unrelated")).unwrap().is_empty());
+        let events = q.recover_for_job(Some("j")).unwrap();
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].job["id"], "j");
         assert_eq!(events[0].status.status, "unknown");

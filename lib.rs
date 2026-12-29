@@ -187,6 +187,11 @@ pub mod directsdk;
 pub mod security_guidance;
 
 pub mod cron {
+    mod __init__;
+    pub use self::__init__::*;
+    pub mod blueprint_catalog;
+    pub mod blueprint_plugins;
+    pub mod bot_chat_legacy;
     pub mod cancellation;
     pub mod constants;
     pub mod delivery_outcome;
@@ -197,6 +202,8 @@ pub mod cron {
     pub mod executions;
     pub mod extra_fire;
     pub mod fire_claim_loss;
+    pub mod inbox;
+    pub mod incidents;
     pub mod job_args;
     pub mod job_definition;
     pub mod jobs;
@@ -207,10 +214,18 @@ pub mod cron {
     pub mod jobs_oneshot_diagnostics;
     pub mod jobs_time;
     pub mod jobs_tristate;
+    pub mod lifecycle_guard;
     pub mod missed_runs;
+    pub mod monitor;
+    pub mod notepad;
     pub mod occurrences;
+    pub mod plugin_api;
+    pub mod prompt_scan;
     pub mod quota_hold;
+    pub mod routine_offer;
+    pub mod scheduler;
     pub mod scheduler_adoption;
+    pub mod scheduler_authority;
     pub mod scheduler_bookkeeping;
     pub mod scheduler_delivery;
     pub mod scheduler_delivery_media;
@@ -218,16 +233,35 @@ pub mod cron {
     pub mod scheduler_delivery_room;
     pub mod scheduler_delivery_standalone;
     pub mod scheduler_delivery_unloaded;
+    pub mod scheduler_detached_worker;
     pub mod scheduler_diagnostics;
     pub mod scheduler_failure_copy;
     pub mod scheduler_gateway_gate;
     pub mod scheduler_liveness;
     pub mod scheduler_ownership;
+    pub mod scheduler_preflight;
+    pub mod scheduler_pregate;
+    pub mod scheduler_prompt;
+    pub mod scheduler_provider;
+    pub mod scheduler_script;
     pub mod scheduler_session_cleanup;
+    pub mod scheduler_thread;
     pub mod scheduler_tick;
     pub mod scheduler_turn_verdict;
+    pub mod scheduler_worker_env;
     pub mod scheduler_worker_failure;
+    pub mod scheduler_worktree_maintenance;
+    pub mod script_reader;
+    pub mod session_notes;
+    pub mod skill_blueprints;
+    pub mod store_health;
+    pub mod suggestion_catalog;
+    pub mod suggestions;
     pub mod unreachable_retry;
+    pub mod worker_bootstrap;
+    pub mod scripts {
+        pub mod classify_items;
+    }
 }
 
 pub mod approval {

@@ -28,7 +28,16 @@ impl FileTools{
         let mut request=args.clone();
         request["workspace"]=json!(self.workspace.root().to_str().ok_or("workspace path is not UTF-8")?);
         request["task"]=json!(a.task);
-        a.gate.authorize(a.ctx,name,&request)?;a.check()?;
+        if name=="patch"&&v4a::patch_shape(args)==Some(PatchShape::V4a){
+            let ops=v4a::parse_v4a_patch(args["patch"].as_str().ok_or("missing patch")?)?;
+            let mut paths=std::collections::BTreeSet::new();
+            for op in ops{paths.insert(op.path);if let Some(dest)=op.new_path{paths.insert(dest);}}
+            for path in paths{
+                request["path"]=json!(path);
+                a.gate.authorize(a.ctx,name,&request)?;
+            }
+        }else{a.gate.authorize(a.ctx,name,&request)?;}
+        a.check()?;
         let path=args["path"].as_str().unwrap_or("");
         match name{
             "read_file"=>{
@@ -144,5 +153,34 @@ impl FileTools{
         }
         Ok(json!({"success":true,"bytes_written":written,"verified":true,"files_modified":modified,"files_created":created,
             "files_deleted":deleted,"no_change":edits.is_empty(),"note":note,"lint":lint_results}))
+    }
+}
+
+#[cfg(all(test,target_os="linux"))]
+mod tests{
+    use super::*;
+    use std::{fs,os::unix::fs::symlink,time::{Duration,SystemTime}};
+    #[test]fn authorized_roundtrip_and_escape_denial(){
+        let nonce=SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_nanos();
+        let root=std::env::temp_dir().join(format!("amateras-files-{}-{nonce}",std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let mut files=FileTools::new(Workspace::open(&root,|_|true).unwrap());
+        let mut gate=ScopedGate::new("scope",&json!({"tools":{"read_file":"allow","write_file":"allow","patch":"allow","patch(path=blocked)":"deny"}}),|_,_,_|crate::approval::gate::Choice::Deny).unwrap();
+        let ctx=ApprovalContext{session_key:"scope".into(),..Default::default()};
+        let stopped=AtomicBool::new(false);
+        let mut access=Access{task:"one",ctx:&ctx,gate:&mut gate,readable:&|_|true,writable:&|_|true,approve_protected:&|_,_,_|false,
+            lint:&lint::JsonOnly,decoder:None,matcher:None,cancel:&stopped,deadline:Instant::now()+Duration::from_secs(10)};
+        let v=files.call("write_file",&json!({"path":"sub/a","content":"hello"}),&mut access).unwrap();
+        assert_eq!(v["success"],true);
+        let value=files.call("read_file",&json!({"path":"sub/a"}),&mut access).unwrap();
+        assert_eq!(value["content"],"1|hello");
+        symlink("sub",root.join("shortcut")).unwrap();
+        assert!(files.call("read_file",&json!({"path":"shortcut/a"}),&mut access).is_err());
+        let patch=json!({"patch":"*** Begin Patch\n*** Move File: sub/a -> blocked\n*** End Patch"});
+        assert!(files.call("patch",&patch,&mut access).is_err());
+        assert!(!root.join("blocked").exists());
+        fs::write(root.join("sub/a"),"changed").unwrap();
+        assert!(files.call("write_file",&json!({"path":"sub/a","content":"overwrite"}),&mut access).is_err());
+        fs::remove_dir_all(root).unwrap();
     }
 }

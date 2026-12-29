@@ -1423,6 +1423,22 @@ pub mod hermes_cli {
     pub mod tool_availability_notices;
     pub mod toolset_validation;
     pub mod turn_exit;
+    pub mod build_info;
+    pub mod doctor_report;
+    pub mod doctor_web_surface;
+    pub mod isolated_scope;
+    pub mod lifecycle;
+    pub mod machine_notes;
+    pub mod npm_engine;
+    pub mod plugin_rpc;
+    pub mod plugin_validate_locales;
+    pub mod plugins_admission;
+    pub mod plugins_aux_tasks;
+    pub mod url_utils;
+    pub mod web_server_idle_loop;
+    pub mod web_server_idle_proof;
+    pub mod web_server_owner_exit;
+    pub mod web_server_skew_exit;
     pub mod plugins_settings {
         pub mod cli;
         pub mod fields;

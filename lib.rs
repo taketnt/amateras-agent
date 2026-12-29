@@ -288,28 +288,28 @@ pub mod agent {
         pub mod offload;
         pub mod rendering;
     }
+    pub mod browser_page_backend;
+    pub mod browser_page_registry;
+    pub mod browser_provider;
+    pub mod browser_registry;
     pub mod conversation_loop;
+    pub mod notice_clear;
+    pub mod notification_presentation;
+    pub mod onboarding;
+    pub mod onboarding_facts;
+    pub mod onboarding_record;
+    pub mod onboarding_session;
+    pub mod onboarding_text;
     pub mod session_persistence;
-pub mod browser_page_backend;
-pub mod browser_page_registry;
-pub mod browser_provider;
-pub mod browser_registry;
-pub mod notice_clear;
-pub mod notification_presentation;
-pub mod onboarding;
-pub mod onboarding_facts;
-pub mod onboarding_record;
-pub mod onboarding_session;
-pub mod onboarding_text;
-pub mod shell_hooks {
-pub mod consent;
-pub mod registry;
-pub mod rewake;
-pub mod runner;
-pub mod spawn;
-pub mod spec;
-pub mod wire;
-}
+    pub mod shell_hooks {
+        pub mod consent;
+        pub mod registry;
+        pub mod rewake;
+        pub mod runner;
+        pub mod spawn;
+        pub mod spec;
+        pub mod wire;
+    }
 }
 pub mod utils {
     pub mod atomic_rename;

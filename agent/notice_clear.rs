@@ -9,7 +9,9 @@ pub enum NoticeClearCallback<'a, E> {
 }
 
 pub fn deliver_notice_clear<E>(
-    callback: &mut NoticeClearCallback<'_, E>, key: &str, scope: Option<&Value>,
+    callback: &mut NoticeClearCallback<'_, E>,
+    key: &str,
+    scope: Option<&Value>,
 ) -> Result<(), E> {
     match callback {
         NoticeClearCallback::Legacy(f) => f(key),
@@ -27,14 +29,26 @@ mod tests {
         let scope = json!({"session":"s"});
         let mut scoped = |key: &str, s: Option<&Value>| {
             calls += 1;
-            assert_eq!(key,"notice");
-            assert_eq!(s,Some(&scope));
+            assert_eq!(key, "notice");
+            assert_eq!(s, Some(&scope));
             Err("delivery failed")
         };
-        let result = deliver_notice_clear(&mut NoticeClearCallback::Scoped(&mut scoped),"notice",Some(&scope));
+        let result = deliver_notice_clear(
+            &mut NoticeClearCallback::Scoped(&mut scoped),
+            "notice",
+            Some(&scope),
+        );
         assert_eq!(result, Err("delivery failed"));
         assert_eq!(calls, 1);
-        let mut legacy = |key: &str| -> Result<(), ()> { assert_eq!(key,"notice"); Ok(()) };
-        deliver_notice_clear(&mut NoticeClearCallback::Legacy(&mut legacy),"notice",Some(&scope)).unwrap();
+        let mut legacy = |key: &str| -> Result<(), ()> {
+            assert_eq!(key, "notice");
+            Ok(())
+        };
+        deliver_notice_clear(
+            &mut NoticeClearCallback::Legacy(&mut legacy),
+            "notice",
+            Some(&scope),
+        )
+        .unwrap();
     }
 }

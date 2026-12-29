@@ -395,6 +395,25 @@ pub mod cron {
 }
 
 pub mod approval {
+pub mod allowlist_file;
+pub mod boundary;
+pub mod clarify_batch;
+pub mod clarify_gateway;
+pub mod context;
+pub mod expired_rules;
+pub mod floors;
+pub mod human_input_hooks;
+pub mod human_wait;
+pub mod notify_lease;
+pub mod preapproved;
+pub mod prompt;
+pub mod provenance;
+pub mod schedule_card;
+pub mod slash_confirm;
+pub mod smart;
+pub mod threat_patterns;
+pub mod write_approval;
+pub mod yolo;
     pub mod gate;
     pub(crate) mod gateway_wait;
     pub mod tool_policy;

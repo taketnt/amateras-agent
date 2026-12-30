@@ -3,6 +3,7 @@
 use crate::contracts::{
     base::{Request, PROTOCOL},
     canonical::RuntimeDescribe,
+    registry::{self, Kind},
 };
 use std::{
     net::{SocketAddr, TcpStream, ToSocketAddrs},
@@ -405,7 +406,10 @@ impl Socket {
     }
 }
 impl Transport for Socket {
-    fn authorize(&self, method: &str, _: &Value) -> bool {
+    fn authorize(&self, method: &str, params: &Value) -> bool {
+        if registry::v1(method).is_none_or(|contract| contract.check_input(params).is_err()) {
+            return false;
+        }
         method == "runtime.describe"
             || (self.negotiated
                 && matches!(
@@ -415,6 +419,12 @@ impl Transport for Socket {
                         | "prompt.cancel"
                         | "session.transcript"
                         | "approval.respond"
+                        | "clarify.respond"
+                        | "session.interrupt"
+                        | "session.resume"
+                        | "session.events.since"
+                        | "session.list"
+                        | "client.activity"
                         | "client.capabilities"
                         | "client.hello"
                 ))
@@ -473,6 +483,36 @@ impl GatewayClient<Socket> {
             None,
         )
     }
+    /// Opt into strict output checks when both peers use this contract revision.
+    /// A rejected result is not a signal to retry a potentially completed action.
+    pub fn request_checked<T: Request>(&mut self, request: &T) -> Result<Value, Failure> {
+        let contract = registry::v1(T::METHOD).ok_or(Failure::NotSent)?;
+        let result = self.request(request)?;
+        contract
+            .check_output(&result)
+            .map_err(|_| rpc_error(&json!({"message":"invalid_gateway_result"})))?;
+        Ok(result)
+    }
+
+    /// Send only a result matching the declared server request. A missing
+    /// handler must answer -32601 instead of leaving a remote prompt pending.
+    pub fn answer(&mut self, request: &Value, answer: Option<Value>) -> Result<(), Failure> {
+        let id = &request["id"];
+        let method = request["method"].as_str().ok_or(Failure::NotSent)?;
+        if !self.transport.negotiated || !(id.is_string() || id.is_number()) {
+            return Err(Failure::NotSent);
+        }
+        let Some(result) = answer else {
+            return self.transport.send(&json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Method not found"}}));
+        };
+        let contract = registry::lookup(Kind::ServerRequest, method).ok_or(Failure::NotSent)?;
+        contract
+            .check_input(&request["params"])
+            .and_then(|_| contract.check_output(&result))
+            .map_err(|_| Failure::NotSent)?;
+        self.reply(id, result)
+    }
+
     pub fn reply(&mut self, id: &Value, result: Value) -> Result<(), Failure> {
         if !self.transport.negotiated || !(id.is_string() || id.is_number()) {
             return Err(Failure::NotSent);
@@ -636,7 +676,7 @@ mod tests {
             ws.send(frame(json!({"id":call["id"],"result":{"instance_id":"i","profile_id":"p","authority_epoch":7,
                 "capabilities":["durable-admission-v1","local-cli-create-v1"],"session_create":{"sources":["tui"],"parameters":[]}}}))).unwrap();
             ws.send(frame(
-                json!({"jsonrpc":"2.0","method":"clarify","id":"q","params":{"session_id":"s"}}),
+                json!({"jsonrpc":"2.0","method":"clarify","id":"q","params":{"session_id":"s","questions":[{"qid":"token","question":"確認"}]}}),
             ))
             .unwrap();
             let answer: Value =
@@ -645,14 +685,28 @@ mod tests {
                 answer,
                 json!({"jsonrpc":"2.0","id":"q","result":{"answers":{"token":"skip"}}})
             );
+            ws.send(frame(
+                json!({"jsonrpc":"2.0","method":"unknown","id":27,"params":{}}),
+            ))
+            .unwrap();
+            let unknown: Value =
+                serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
+            assert_eq!(unknown["id"], 27);
+            assert_eq!(unknown["error"]["code"], -32601);
         });
         let mut client = GatewayClient::new(Socket::explicit(&url).unwrap());
         rx.recv_timeout(Duration::from_secs(4)).unwrap();
         client.negotiate().unwrap();
         let incoming = client.receive(Duration::from_secs(2)).unwrap().unwrap();
+        assert_eq!(
+            client.answer(&incoming, Some(json!({"answers":{"token":42}}))),
+            Err(Failure::NotSent)
+        );
         client
-            .reply(&incoming["id"], json!({"answers":{"token":"skip"}}))
+            .answer(&incoming, Some(json!({"answers":{"token":"skip"}})))
             .unwrap();
+        let unknown = client.receive(Duration::from_secs(2)).unwrap().unwrap();
+        client.answer(&unknown, None).unwrap();
         peer.join().unwrap();
     }
 }

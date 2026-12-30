@@ -1,5 +1,209 @@
 pub use super::think_scrubber::strip_think_blocks;
 use serde_json::{json, Value};
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// Process-local diagnostics only. SQLite revision checks still decide
+/// whether a write is safe. Each guard removes only its own registration.
+#[derive(Default, Clone)]
+pub(crate) struct InFlightTurns(Arc<Mutex<HashMap<String, Vec<ActiveTurn>>>>);
+
+#[derive(Clone, Copy)]
+struct ActiveTurn {
+    id: u64,
+    started: Instant,
+}
+
+pub(crate) struct TurnRegistration {
+    registry: InFlightTurns,
+    session: String,
+    id: u64,
+    pub(crate) overlap: Option<String>,
+}
+
+impl InFlightTurns {
+    fn active(&self) -> std::sync::MutexGuard<'_, HashMap<String, Vec<ActiveTurn>>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    pub(crate) fn note_turn_start(&self, session: &str) -> TurnRegistration {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let now = Instant::now();
+        let mut active = self.active();
+        let turns = active.entry(session.to_owned()).or_default();
+        let overlap=turns.last().map(|previous|{
+            let seconds=now.saturating_duration_since(previous.started).as_secs();
+            format!("ターン {id} の開始時に、同じセッションでターン {} が処理中です（開始から{seconds}秒）。履歴の保存が競合する可能性があります。",previous.id)
+        });
+        turns.push(ActiveTurn { id, started: now });
+        TurnRegistration {
+            registry: self.clone(),
+            session: session.to_owned(),
+            id,
+            overlap,
+        }
+    }
+}
+
+impl Drop for TurnRegistration {
+    fn drop(&mut self) {
+        let mut active = self.registry.active();
+        if let Some(turns) = active.get_mut(&self.session) {
+            turns.retain(|t| t.id != self.id);
+            if turns.is_empty() {
+                active.remove(&self.session);
+            }
+        }
+    }
+}
+
+const HEAL_WINDOW: Duration = Duration::from_secs(600);
+const HEAL_CAPACITY: usize = 1024;
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct HealStats {
+    pub heal_events: u64,
+    pub messages_healed: u64,
+    pub escalated: bool,
+}
+
+struct Window {
+    start: Instant,
+    passes: u64,
+    escalated: bool,
+    totals: HealStats,
+}
+
+#[derive(Default)]
+struct HealState {
+    windows: HashMap<String, Window>,
+    recent: VecDeque<String>,
+    // Counter eviction must neither repeat nor cancel a user notice.
+    notified: HashSet<String>,
+    pending: HashMap<String, u64>,
+}
+
+#[derive(Clone, Default)]
+pub struct HealMonitor(Arc<Mutex<HealState>>);
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum HealLevel {
+    Warning,
+    Error,
+}
+
+pub fn heal_escalation_threshold(config: &Value) -> i64 {
+    let v = &config["agent"]["sanitizer_heal_escalation_threshold"];
+    v.as_i64()
+        .or_else(|| v.as_str()?.trim().parse().ok())
+        .or_else(|| v.as_bool().map(i64::from))
+        .or_else(|| v.as_f64().map(|n| n as i64))
+        .unwrap_or(3)
+}
+
+fn session_key(id: &str) -> &str {
+    if id.is_empty() {
+        "-"
+    } else {
+        id
+    }
+}
+
+impl HealMonitor {
+    fn state(&self) -> std::sync::MutexGuard<'_, HealState> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    pub fn record(&self, session: &str, healed: usize, threshold: i64) -> Option<HealLevel> {
+        self.record_at(session, healed, threshold, Instant::now())
+    }
+    fn record_at(
+        &self,
+        session: &str,
+        healed: usize,
+        threshold: i64,
+        now: Instant,
+    ) -> Option<HealLevel> {
+        if healed == 0 {
+            return None;
+        }
+        let key = session_key(session);
+        let mut state = self.state();
+        state.recent.retain(|id| id != key);
+        state.recent.push_back(key.to_string());
+        if state.recent.len() > HEAL_CAPACITY {
+            if let Some(old) = state.recent.pop_front() {
+                state.windows.remove(&old);
+            }
+        }
+        let window = state.windows.entry(key.into()).or_insert_with(|| Window {
+            start: now,
+            passes: 0,
+            escalated: false,
+            totals: HealStats::default(),
+        });
+        if now.saturating_duration_since(window.start) > HEAL_WINDOW {
+            window.start = now;
+            window.passes = 0;
+            window.escalated = false;
+        }
+        window.passes = window.passes.saturating_add(1);
+        window.totals.heal_events = window.totals.heal_events.saturating_add(1);
+        window.totals.messages_healed = window.totals.messages_healed.saturating_add(healed as u64);
+        if window.escalated {
+            return None;
+        }
+        if threshold <= 0 || window.passes < threshold as u64 {
+            return Some(HealLevel::Warning);
+        }
+        window.escalated = true;
+        let total = window.totals.heal_events;
+        if state.notified.insert(key.into()) {
+            state.pending.insert(key.into(), total);
+        }
+        Some(HealLevel::Error)
+    }
+    pub fn get_sanitizer_heal_stats(&self, session: &str) -> Option<HealStats> {
+        let key = session_key(session);
+        let state = self.state();
+        let window = state.windows.get(key)?;
+        Some(HealStats {
+            escalated: state.notified.contains(key),
+            ..window.totals
+        })
+    }
+    pub fn consume_pending_sanitizer_heal_notice(&self, session: &str) -> Option<String> {
+        let passes = self.state().pending.remove(session_key(session))?;
+        Some(format!("会話履歴に空の発言があり、送信時に{passes}回補いました。会話は続けられます。繰り返す場合は新しいセッションを開始してください。"))
+    }
+}
+
+/// A provider may own a private monitor or share one across session handles.
+/// The session key is diagnostic state only and is never added to model input.
+#[derive(Clone, Default)]
+pub struct RepairScope {
+    monitor: HealMonitor,
+    session: String,
+}
+impl RepairScope {
+    pub fn new(monitor: HealMonitor, session: impl Into<String>) -> Self {
+        Self {
+            monitor,
+            session: session.into(),
+        }
+    }
+    pub fn stats(&self) -> Option<HealStats> {
+        self.monitor.get_sanitizer_heal_stats(&self.session)
+    }
+    pub(crate) fn observe(&self, count: usize, config: &Value) -> Option<String> {
+        self.monitor
+            .record(&self.session, count, heal_escalation_threshold(config));
+        self.monitor
+            .consume_pending_sanitizer_heal_notice(&self.session)
+    }
+}
 pub fn merge_user_content(previous: &Value, current: &Value) -> Option<Value> {
     if let (Some(a), Some(b)) = (previous.as_str(), current.as_str()) {
         return Some(
@@ -422,7 +626,11 @@ fn repair_invalid_tool_call_names(row: &mut Value, results: &mut [Value]) {
 
 /// Scope matching to the adjacent tool run. A new assistant turn can
 /// legitimately reuse a provider ID consumed by a previous turn.
-pub fn sanitize_api_messages(mut rows: Vec<Value>) -> Vec<Value> {
+pub fn sanitize_api_messages(rows: Vec<Value>) -> Vec<Value> {
+    sanitize_with_repair_count(rows).0
+}
+
+pub(super) fn sanitize_with_repair_count(mut rows: Vec<Value>) -> (Vec<Value>, usize) {
     use crate::session_rules::{
         recovery::alias_duplicate_occurrence_wire_ids,
         turns::{TOOL_CALL_UID, TOOL_CALL_UIDS},
@@ -461,8 +669,8 @@ pub fn sanitize_api_messages(mut rows: Vec<Value>) -> Vec<Value> {
             }
         }
     }
-    repair_empty_non_final_messages(&mut out);
-    out
+    let count = repair_empty_non_final_messages(&mut out);
+    (out, count)
 }
 
 use super::prompt_cache_boundary::StablePrefixes;
@@ -1189,5 +1397,170 @@ mod wire_cleanup_tests {
             json!({"role":"internal"}),
         ]);
         assert_eq!(sanitize_api_messages(input), rows);
+    }
+}
+
+#[cfg(test)]
+mod heal_monitor_tests {
+    use super::*;
+    use HealLevel::*;
+
+    #[test]
+    fn threshold_parsing_matches_config() {
+        for (raw, expected) in [
+            (json!(" 4 "), 4),
+            (Value::Null, 3),
+            (json!("no"), 3),
+            (json!(false), 0),
+            (json!(true), 1),
+            (json!(-1), -1),
+            (json!(2.9), 2),
+        ] {
+            assert_eq!(
+                heal_escalation_threshold(
+                    &json!({"agent":{"sanitizer_heal_escalation_threshold":raw}})
+                ),
+                expected
+            );
+        }
+        assert_eq!(heal_escalation_threshold(&Value::Null), 3);
+    }
+    #[test]
+    fn no_repair_has_no_counter() {
+        let m = HealMonitor::default();
+        assert_eq!(m.record("s", 0, 1), None);
+        assert!(m.get_sanitizer_heal_stats("s").is_none());
+    }
+    #[test]
+    fn passes_are_distinct_from_message_counts() {
+        let m = HealMonitor::default();
+        assert_eq!(m.record("s", 10, 3), Some(Warning));
+        assert_eq!(m.record("s", 1, 3), Some(Warning));
+        assert_eq!(m.record("s", 2, 3), Some(Error));
+        assert_eq!(m.record("s", 2, 3), None);
+        assert_eq!(
+            m.get_sanitizer_heal_stats("s"),
+            Some(HealStats {
+                heal_events: 4,
+                messages_healed: 15,
+                escalated: true
+            })
+        );
+        assert!(m
+            .consume_pending_sanitizer_heal_notice("s")
+            .unwrap()
+            .contains("3回"));
+        assert!(m.consume_pending_sanitizer_heal_notice("s").is_none());
+    }
+    #[test]
+    fn strict_window_boundary_preserves_totals() {
+        let m = HealMonitor::default();
+        let t = Instant::now();
+        assert_eq!(m.record_at("s", 2, 2, t), Some(Warning));
+        assert_eq!(m.record_at("s", 2, 2, t + HEAL_WINDOW), Some(Error));
+        assert!(m.consume_pending_sanitizer_heal_notice("s").is_some());
+        let next = t + HEAL_WINDOW + Duration::from_nanos(1);
+        assert_eq!(m.record_at("s", 1, 2, next), Some(Warning));
+        assert_eq!(m.record_at("s", 1, 2, next), Some(Error));
+        assert!(m.consume_pending_sanitizer_heal_notice("s").is_none());
+        assert_eq!(m.get_sanitizer_heal_stats("s").unwrap().messages_healed, 6);
+    }
+    #[test]
+    fn sparse_events_do_not_accumulate_across_windows() {
+        let m = HealMonitor::default();
+        let t = Instant::now();
+        for i in 0..4 {
+            assert_eq!(
+                m.record_at("s", 1, 2, t + Duration::from_secs(i * 601)),
+                Some(Warning)
+            );
+        }
+        assert!(!m.get_sanitizer_heal_stats("s").unwrap().escalated);
+    }
+    #[test]
+    fn disabled_escalation_still_counts() {
+        let m = HealMonitor::default();
+        for n in [0, -2, 0, 0] {
+            assert_eq!(m.record("s", 1, n), Some(Warning));
+        }
+        assert!(m.consume_pending_sanitizer_heal_notice("s").is_none());
+        assert_eq!(m.get_sanitizer_heal_stats("s").unwrap().heal_events, 4);
+    }
+    #[test]
+    fn pending_notices_are_scoped_and_anonymous_has_fallback() {
+        let m = HealMonitor::default();
+        m.record("", 1, 1);
+        m.record("private-route", 1, 1);
+        assert!(m.consume_pending_sanitizer_heal_notice("other").is_none());
+        assert!(m.consume_pending_sanitizer_heal_notice("-").is_some());
+        assert!(!m
+            .consume_pending_sanitizer_heal_notice("private-route")
+            .unwrap()
+            .contains("private-route"));
+    }
+    #[test]
+    fn lru_eviction_does_not_rearm_or_lose_pending_notices() {
+        let m = HealMonitor::default();
+        m.record("cold", 1, 1);
+        m.record("hot", 1, 2);
+        for i in 0..HEAL_CAPACITY - 2 {
+            m.record(&i.to_string(), 1, 3);
+        }
+        m.record("hot", 1, 2);
+        m.record("new", 1, 3);
+        assert!(m.get_sanitizer_heal_stats("cold").is_none());
+        assert!(m.consume_pending_sanitizer_heal_notice("cold").is_some());
+        m.record("cold", 1, 1);
+        assert!(m.consume_pending_sanitizer_heal_notice("cold").is_none());
+        assert!(m.get_sanitizer_heal_stats("cold").unwrap().escalated);
+        assert_eq!(m.get_sanitizer_heal_stats("hot").unwrap().heal_events, 2);
+        assert_eq!(m.state().windows.len(), HEAL_CAPACITY);
+    }
+    #[test]
+    fn concurrent_recording_and_draining_emits_once() {
+        let m = HealMonitor::default();
+        let threads: Vec<_> = (0..8)
+            .map(|_| {
+                let shared = m.clone();
+                std::thread::spawn(move || {
+                    shared.record("shared", 2, 3);
+                    shared.consume_pending_sanitizer_heal_notice("shared")
+                })
+            })
+            .collect();
+        assert_eq!(
+            threads
+                .into_iter()
+                .filter_map(|t| t.join().unwrap())
+                .count(),
+            1
+        );
+        assert_eq!(
+            m.get_sanitizer_heal_stats("shared")
+                .unwrap()
+                .messages_healed,
+            16
+        );
+    }
+    #[test]
+    fn overlap_is_reported_until_last_registration_drops() {
+        let registry = InFlightTurns::default();
+        let a = registry.note_turn_start("private");
+        assert!(a.overlap.is_none());
+        let b = registry.note_turn_start("private");
+        assert!(!b.overlap.as_ref().unwrap().contains("private"));
+        drop(a);
+        let c = registry.note_turn_start("private");
+        assert!(c.overlap.is_some());
+        drop(c);
+        drop(b);
+        assert!(registry.active().is_empty());
+        assert!(registry.note_turn_start("private").overlap.is_none());
+    }
+    #[test]
+    fn independent_turns_do_not_conflict() {
+        let registry = InFlightTurns::default();
+        let _one = registry.note_turn_start("one");
+        assert!(registry.note_turn_start("two").overlap.is_none());
     }
 }

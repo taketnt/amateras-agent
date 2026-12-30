@@ -11,7 +11,61 @@ use crate::{
 use serde_json::{json, Value};
 use std::path::Path;
 
+use super::agent_runtime_helpers::{
+    HealMonitor, HealStats, InFlightTurns, RepairScope, TurnRegistration,
+};
+use std::sync::LazyLock;
+
+static ACTIVE: LazyLock<InFlightTurns> = LazyLock::new(InFlightTurns::default);
+static REPAIRS: LazyLock<HealMonitor> = LazyLock::new(HealMonitor::default);
+
+/// Session IDs need only be unique within one database. Keep paths and
+/// session names out of diagnostic messages and in-memory counter keys.
+fn diagnostic_key(path: &Path, id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let mut digest = Sha256::new();
+    digest.update(path.as_os_str().as_encoded_bytes());
+    digest.update([0]);
+    digest.update(id.as_bytes());
+    format!("{:x}", digest.finalize())
+}
+
+struct SessionTurn<'a, P: Provider> {
+    provider: &'a mut P,
+    previous: Option<RepairScope>,
+    _registration: TurnRegistration,
+}
+
+impl<'a, P: Provider> SessionTurn<'a, P> {
+    fn begin(provider: &'a mut P, key: &str) -> Self {
+        let mut registration = ACTIVE.note_turn_start(key);
+        if let Some(warning) = registration.overlap.take() {
+            provider.session_warning(warning);
+        }
+        let previous = provider
+            .repair_scope_mut()
+            .map(|scope| std::mem::replace(scope, RepairScope::new(REPAIRS.clone(), key)));
+        Self {
+            provider,
+            previous,
+            _registration: registration,
+        }
+    }
+}
+
+impl<P: Provider> Drop for SessionTurn<'_, P> {
+    fn drop(&mut self) {
+        if let Some(previous) = self.previous.take() {
+            if let Some(scope) = self.provider.repair_scope_mut() {
+                *scope = previous;
+            }
+        }
+    }
+}
+
 pub struct Session {
+    diagnostic_key: String,
     store: Store,
     agent: Agent,
 }
@@ -29,7 +83,14 @@ impl Session {
             return Err("expected a positive resume message limit".into());
         }
         let (store, agent) = Store::open(path, id, create, limit)?;
-        Ok(Self { store, agent })
+        Ok(Self {
+            store,
+            agent,
+            diagnostic_key: diagnostic_key(path, id),
+        })
+    }
+    pub fn sanitizer_heal_stats(&self) -> Option<HealStats> {
+        REPAIRS.get_sanitizer_heal_stats(&self.diagnostic_key)
     }
     pub fn approvals_mut(&mut self) -> &mut crate::approval::gate::Gate {
         &mut self.agent.approvals
@@ -107,10 +168,11 @@ impl Session {
         if !can_start {
             return Err("unresolved turn; check session status".into());
         }
+        let turn = SessionTurn::begin(provider, &self.diagnostic_key);
         super::conversation_loop::run_with_compaction(
             &mut self.agent,
             prompt,
-            provider,
+            turn.provider,
             budget,
             Some(&mut self.store),
             compression,
@@ -129,9 +191,10 @@ impl Session {
         if self.store.phase != "results" || !v.eligible() {
             return Err(format!("resume refused: {}", v.reason));
         }
+        let turn = SessionTurn::begin(provider, &self.diagnostic_key);
         self.store.flush(&self.agent, "following")?;
         let mut msg = super::turn_response_intake::normalize_model_response(
-            provider.answer_only(&replay(self.agent.history()))?,
+            turn.provider.answer_only(&replay(self.agent.history()))?,
         );
         if msg["role"] != "assistant"
             || !msg["function_call"].is_null()
@@ -165,5 +228,80 @@ impl Session {
         self.agent.history.push(msg);
         self.store.flush(&self.agent, "complete")?;
         Ok(answer)
+    }
+}
+
+#[cfg(test)]
+mod session_diagnostic_tests {
+    use super::*;
+    use crate::native::stdio::{Stdio, StreamEvent};
+    #[test]
+    fn session_scope_is_restored_after_turn() {
+        let private = HealMonitor::default();
+        let mut p =
+            Stdio::with_heal_monitor(json!({"session_id":"private"}), private.clone(), |_| {});
+        {
+            let turn = SessionTurn::begin(&mut p, "test:restore");
+            turn.provider
+                .repair_scope_mut()
+                .unwrap()
+                .observe(2, &Value::Null);
+        }
+        assert!(private.get_sanitizer_heal_stats("private").is_none());
+        p.repair_scope_mut().unwrap().observe(1, &Value::Null);
+        assert_eq!(
+            private
+                .get_sanitizer_heal_stats("private")
+                .unwrap()
+                .messages_healed,
+            1
+        );
+        assert_eq!(
+            REPAIRS
+                .get_sanitizer_heal_stats("test:restore")
+                .unwrap()
+                .messages_healed,
+            2
+        );
+    }
+    #[test]
+    fn overlapping_provider_notified_without_session_name() {
+        let mut warnings = vec![];
+        let mut first = Stdio;
+        let mut second = Stdio::with_stream_events(|ev| warnings.push(ev));
+        let outer = SessionTurn::begin(&mut first, "test:private-name");
+        drop(SessionTurn::begin(&mut second, "test:private-name"));
+        drop(outer);
+        drop(SessionTurn::begin(&mut second, "test:private-name"));
+        drop(second);
+        assert_eq!(warnings.len(), 1);
+        assert!(
+            matches!(&warnings[0],StreamEvent::Warning(text) if !text.contains("private-name"))
+        );
+    }
+    #[test]
+    fn independent_databases_never_share_keys() {
+        let path = Path::new("one.db");
+        assert_ne!(
+            diagnostic_key(path, "s"),
+            diagnostic_key(Path::new("two.db"), "s")
+        );
+        assert_ne!(diagnostic_key(path, "s"), diagnostic_key(path, "t"));
+    }
+    #[test]
+    fn unwind_releases_turn_and_provider_scope() {
+        let mut p = Stdio::with_stream_events(|_| panic!("stale turn"));
+        let scope = p.repair_scope_mut().unwrap().clone();
+        scope.observe(1, &Value::Null);
+        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _turn = SessionTurn::begin(&mut p, "test:unwind");
+            panic!("abort");
+        }));
+        assert!(failed.is_err());
+        assert_eq!(
+            p.repair_scope_mut().unwrap().stats().unwrap().heal_events,
+            1
+        );
+        drop(SessionTurn::begin(&mut p, "test:unwind"));
     }
 }

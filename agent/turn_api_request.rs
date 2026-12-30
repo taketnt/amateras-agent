@@ -127,7 +127,17 @@ pub fn build_request_payload(
     options: &Value,
     middleware: impl FnOnce(&mut Value) -> Result<(), String>,
 ) -> Result<Value, String> {
+    prepare_request(history, tools, options, middleware).map(|(payload, _)| payload)
+}
+
+pub(crate) fn prepare_request(
+    history: &[Value],
+    tools: &[Value],
+    options: &Value,
+    middleware: impl FnOnce(&mut Value) -> Result<(), String>,
+) -> Result<(Value, usize), String> {
     let plan = assemble_api_request(history, tools, options);
+    let repaired = plan.empty_messages_repaired;
     let pressure = plan.request_pressure_tokens;
     let mut request = build_planned_kwargs(plan, options);
     middleware(&mut request)?;
@@ -147,7 +157,7 @@ pub fn build_request_payload(
     {
         return Err("RequestDeferred".into());
     }
-    Ok(request)
+    Ok((request, repaired))
 }
 
 pub fn build_api_request(
@@ -415,5 +425,60 @@ mod wire_sequence_tests {
         assert_eq!(sent[2]["tool_call_id"], sent[0]["tool_calls"][0]["id"]);
         assert!(!req.to_string().contains("_tool_call_uid"));
         assert_eq!(rows[0]["tool_calls"][1]["id"], "same");
+    }
+}
+
+#[cfg(test)]
+mod repair_diagnostic_tests {
+    use super::*;
+    #[test]
+    fn exact_count_is_not_in_payload_or_history() {
+        let rows = [
+            json!({"role":"assistant","content":null}),
+            json!({"role":"user","content":" "}),
+            json!({"role":"assistant","content":""}),
+        ];
+        let original = rows.clone();
+        let (payload, healed) = prepare_request(&rows, &[], &Value::Null, |req| {
+            assert!(req.get("empty_messages_repaired").is_none());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(healed, 2);
+        assert_eq!(rows, original);
+        assert_eq!(payload["messages"][2]["content"], "");
+        assert_eq!(
+            payload,
+            build_api_request(&rows, &[], &Value::Null).unwrap()
+        );
+    }
+    #[test]
+    fn existing_placeholder_is_not_another_repair() {
+        let rows = [
+            json!({"role":"assistant","content":crate::agent::agent_runtime_helpers_placeholders::INTERRUPTED_PLACEHOLDER}),
+            json!({"role":"user","content":"q"}),
+        ];
+        let (_, count) = prepare_request(&rows, &[], &Value::Null, |_| Ok(())).unwrap();
+        assert_eq!(count, 0);
+    }
+    #[test]
+    fn missing_result_and_bad_arguments_are_not_empty_turns() {
+        let rows = [
+            json!({"role":"assistant","tool_calls":[{"id":"c","function":{"name":"f","arguments":"{"}}]}),
+            json!({"role":"user","content":"next"}),
+        ];
+        let (_, count) = prepare_request(&rows, &[json!({})], &Value::Null, |_| Ok(())).unwrap();
+        assert_eq!(count, 0);
+    }
+    #[test]
+    fn rejected_request_never_returns_a_send_count() {
+        let rows = [
+            json!({"role":"user","content":""}),
+            json!({"role":"assistant","content":"a"}),
+        ];
+        assert_eq!(
+            prepare_request(&rows, &[], &Value::Null, |_| Err("blocked".into())).unwrap_err(),
+            "blocked"
+        );
     }
 }

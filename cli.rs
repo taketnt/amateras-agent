@@ -269,6 +269,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
                 let row = match event {
                     StreamEvent::Text(text) => json!({"event":"text","text":text}),
                     StreamEvent::ToolStarted(name) => json!({"event":"tool_started","name":name}),
+                    StreamEvent::Warning(text) => json!({"event":"warning","text":text}),
                     StreamEvent::Wait(text) => json!({"event":"wait","text":text}),
                 };
                 let _ = writeln!(std::io::stderr().lock(), "{row}");

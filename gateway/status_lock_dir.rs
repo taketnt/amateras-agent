@@ -38,3 +38,20 @@ pub fn unusable_lock_dir_reported(path: &Path) -> bool {
         .unwrap_or_else(|e| e.into_inner())
         .contains(path)
 }
+
+#[test]
+fn recovering_rearms_only_that_directory() {
+    let a = Path::new("report-a");
+    let b = Path::new("report-b");
+    let error = io::Error::from(io::ErrorKind::PermissionDenied);
+    for (path, expected) in [(a, true), (a, false), (b, true)] {
+        let e = unusable_lock_dir(path, &error, |first, p, _| {
+            assert_eq!((first, p), (expected, path))
+        });
+        assert_eq!(e.kind(), io::ErrorKind::PermissionDenied);
+    }
+    unusable_lock_dir_recovered(a);
+    assert!(!unusable_lock_dir_reported(a));
+    assert!(unusable_lock_dir_reported(b));
+    unusable_lock_dir_recovered(b);
+}

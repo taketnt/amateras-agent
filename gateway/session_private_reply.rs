@@ -1,6 +1,16 @@
 //! Keep delayed private notices off the public conversation when no lane survives.
 use super::session_contract::{AuthorityRefusal, SessionResult};
 use serde_json::{json, Value};
+use std::borrow::Cow;
+fn user_id(source: &Value) -> Cow<'_, str> {
+    match &source["user_id"] {
+        Value::String(s) => Cow::Borrowed(s),
+        Value::Number(n) if crate::native::json_truthy(&source["user_id"]) => {
+            Cow::Owned(n.to_string())
+        }
+        _ => Cow::Borrowed(""),
+    }
+}
 const MARK: &str = "private_reply";
 pub trait ReplyAdapter {
     type Lane;
@@ -24,33 +34,35 @@ pub fn mark_private(adapter: &impl ReplyAdapter, event: &Value, envelope: &mut V
         return;
     }
     let private = adapter.reply_is_private(event);
-    if private || event["message_id"].as_str().is_none_or(str::is_empty) {
+    if private || !crate::native::json_truthy(&event["message_id"]) {
         envelope[MARK] = json!(private)
     }
 }
-pub fn private_asker<'a>(adapter: &impl ReplyAdapter, event: Option<&'a Value>) -> &'a str {
+pub fn private_asker<'a>(adapter: &impl ReplyAdapter, event: Option<&'a Value>) -> Cow<'a, str> {
     let Some(e) = event.filter(|e| adapter.reply_is_private(e)) else {
-        return "";
+        return Cow::Borrowed("");
     };
-    e["source"]["user_id"]
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .unwrap_or("unknown")
+    let id = user_id(&e["source"]);
+    if id.is_empty() {
+        Cow::Borrowed("unknown")
+    } else {
+        id
+    }
 }
 pub fn resumed_private_turn(route: &Value, asker: &str) -> Option<Value> {
     (!asker.is_empty()).then(||json!({"text":"","source":{"platform":route["platform"],"chat_id":route["chat_id"],"user_id":asker},"_reply_private":true}))
 }
-pub fn result_asker(payload: &Value) -> &str {
+pub fn result_asker(payload: &Value) -> Cow<'_, str> {
     let env = &payload["native_text_v1"];
     if env[MARK] == true {
-        env["source"]["user_id"].as_str().unwrap_or("")
+        user_id(&env["source"])
     } else {
-        ""
+        Cow::Borrowed("")
     }
 }
 pub fn mark_private_result(env: &mut Value, asker: &str) -> SessionResult<()> {
     if !asker.is_empty() {
-        if env["source"]["user_id"] != asker {
+        if user_id(&env["source"]) != asker {
             return Err(AuthorityRefusal::new("not_found"));
         }
         env[MARK] = json!(true)
@@ -88,7 +100,7 @@ pub fn asked_privately(adapter: &impl ReplyAdapter, payload: &Value) -> bool {
     }
     let event = &env["event"];
     if env.get("automation").is_some()
-        || event["message_id"].as_str().is_some_and(|s| !s.is_empty())
+        || crate::native::json_truthy(&event["message_id"])
         || event["inherit_channel_pin"] == true
     {
         return false;
@@ -108,4 +120,60 @@ pub fn bind_later_lane<A: ReplyAdapter>(
         .private_reply_lane(event)
         .map(Some)
         .ok_or_else(|| AuthorityRefusal::new("not_found"))
+}
+
+#[test]
+fn numeric_asker_is_not_lost_on_resume() {
+    let mut env = json!({"private_reply":true,"source":{"user_id":17}});
+    assert_eq!(result_asker(&json!({"native_text_v1":env})), "17");
+    assert!(mark_private_result(&mut env, "17").is_ok());
+    assert!(mark_private_result(&mut env, "18").is_err());
+}
+
+#[test]
+fn private_notice_never_falls_back_to_public_send() {
+    struct Unavailable;
+    impl ReplyAdapter for Unavailable {
+        type Lane = ();
+        type Error = ();
+        fn private_capable(&self) -> bool {
+            true
+        }
+        fn reply_is_private(&self, _: &Value) -> bool {
+            true
+        }
+        fn private_reply_lane(&self, event: &Value) -> Option<()> {
+            if event["internal"] == true {
+                assert_eq!(event["source"]["user_id"], "17");
+            } else {
+                assert_eq!(event["source"]["user_id"], 17);
+            }
+            None
+        }
+        fn send(&self, _: &str, _: &str, _: &Value, _: Option<()>) -> Result<(), ()> {
+            panic!("unexpected public notice")
+        }
+    }
+    let event = json!({"source":{"user_id":17}});
+    let asker = private_asker(&Unavailable, Some(&event));
+    assert_eq!(asker, "17");
+    assert!(!send_result_notice(
+        &Unavailable,
+        &event["source"],
+        &asker,
+        "chat",
+        "notice",
+        &Value::Null
+    )
+    .unwrap());
+    let mut env = json!({});
+    mark_private(&Unavailable, &event, &mut env);
+    let payload = json!({"native_text_v1":env});
+    assert!(asked_privately(&Unavailable, &payload));
+    assert_eq!(
+        bind_later_lane(&Unavailable, &payload, &event)
+            .unwrap_err()
+            .reason,
+        "not_found"
+    );
 }

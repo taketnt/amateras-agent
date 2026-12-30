@@ -78,3 +78,26 @@ mod tests {
         assert_eq!(result.unwrap(), "");
     }
 }
+
+#[test]
+fn store_text_reads_bom_and_universal_newlines() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "aa-text-{}-{}-{}",
+        std::process::id(),
+        crate::cron::jobs_time::now_epoch(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir(&dir).unwrap();
+    let file = dir.join("example.txt");
+    fs::write(&file, "\u{feff}あ\r\nb\rc\n").unwrap();
+    assert_eq!(read_store_text(&file).unwrap(), "あ\nb\nc\n");
+    fs::write(&file, [255]).unwrap();
+    assert_eq!(
+        read_store_text(&file).unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+    fs::remove_file(file).unwrap();
+    fs::remove_dir(dir).unwrap();
+}

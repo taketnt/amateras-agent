@@ -36,7 +36,11 @@ pub fn run_backup_command(
     match backup_command(cmd) {
         Some((op, line)) => dispatch(op, &line),
         None => Ok(usage
-            .lines()
+            .replace("\r\n", "\n")
+            .split_terminator([
+                '\r', '\n', '\x0b', '\x0c', '\x1c', '\x1d', '\x1e', '\u{85}', '\u{2028}',
+                '\u{2029}',
+            ])
             .map(|s| format!("  {s}"))
             .collect::<Vec<_>>()
             .join("\n")),
@@ -66,4 +70,20 @@ mod tests {
             assert_eq!(result.unwrap(), "  one\n  two");
         }
     }
+}
+
+#[test]
+fn usage_handles_localized_line_boundaries() {
+    assert_eq!(
+        run_backup_command("/backup", "一覧\r出力\u{2028}入力\r\n", |_, _| panic!()).unwrap(),
+        "  一覧\n  出力\n  入力"
+    );
+    assert_eq!(
+        run_backup_command("/backup IMPORT  a b", "", |operation, cmd| {
+            assert_eq!(operation, Backup::Import);
+            Ok(cmd.into())
+        })
+        .unwrap(),
+        "/import a b"
+    );
 }

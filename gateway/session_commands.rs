@@ -8,7 +8,7 @@ use crate::{hermes_cli::commands::COMMAND_REGISTRY, persistence::core::errors::A
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
-fn split(arg: &str) -> ControlResult<Vec<String>> {
+pub(super) fn split(arg: &str) -> ControlResult<Vec<String>> {
     let mut tokens = vec![];
     let mut word = String::new();
     let mut quote = None;

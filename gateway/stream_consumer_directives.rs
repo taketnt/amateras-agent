@@ -5,32 +5,64 @@ fn web(url: &str) -> bool {
         && !url.contains(char::is_whitespace)
         && !url.ends_with("://")
 }
-fn image_len(text: &str) -> Option<usize> {
-    if let Some(alt) = text.strip_prefix("![") {
-        let (_, tail) = alt.split_once(']')?;
-        let (url, rest) = tail.strip_prefix('(')?.split_once(')')?;
-        return web(url).then_some(text.len() - rest.len());
-    }
+fn html_image(text: &str) -> Option<(&str, usize)> {
     let alt = text.strip_prefix("<img")?;
     if !alt.starts_with(char::is_whitespace) {
         return None;
     }
     let (raw, rest) = alt.trim_start().strip_prefix("src=")?.split_once('>')?;
-    let raw = raw.trim_end().trim_end_matches('/').trim_end();
-    let url = raw.trim_matches(['\'', '"']);
+    let url = source_url(raw)?;
     if !web(url) || url.contains(['\'', '"', '<']) {
         return None;
     }
-    let rest = rest.trim_start().strip_prefix("</img>").unwrap_or(rest);
-    Some(text.len() - rest.len())
+    let rest = rest.trim_start();
+    let rest = rest.strip_prefix("</img>").unwrap_or(rest);
+    Some((url, text.len() - rest.len()))
+}
+
+fn source_url(raw: &str) -> Option<&str> {
+    let raw = raw.strip_prefix(['\'', '"']).unwrap_or(raw);
+    let end = raw
+        .find(|c: char| c.is_whitespace() || matches!(c, '\'' | '"' | '<' | '>'))
+        .unwrap_or(raw.len());
+    let (url, tail) = raw.split_at(end);
+    let suffix = tail.strip_prefix(['\'', '"']).unwrap_or(tail).trim_start();
+    matches!(suffix, "" | "/").then_some(url)
+}
+
+fn image_len(text: &str, html_urls: &std::collections::HashSet<&str>) -> Option<usize> {
+    if let Some(alt) = text.strip_prefix("![") {
+        let (_, tail) = alt.split_once(']')?;
+        let (url, rest) = tail.strip_prefix('(')?.split_once(')')?;
+        let lower = url.to_ascii_lowercase();
+        let deliverable = html_urls.contains(url)
+            || [
+                ".png",
+                ".jpg",
+                ".jpeg",
+                ".gif",
+                ".webp",
+                "fal.media",
+                "fal-cdn",
+                "replicate.delivery",
+            ]
+            .iter()
+            .any(|m| lower.contains(m));
+        return (web(url) && deliverable).then_some(text.len() - rest.len());
+    }
+    html_image(text).map(|(_, len)| len)
 }
 pub fn strip_image_tags_for_display(text: &str) -> String {
+    let html_urls = text
+        .match_indices("<img")
+        .filter_map(|(i, _)| html_image(&text[i..]).map(|(url, _)| url))
+        .collect();
     let mut rest = text;
     let mut out = String::new();
     while let Some(pos) = rest.find(['!', '<']) {
         out.push_str(&rest[..pos]);
         rest = &rest[pos..];
-        if let Some(len) = image_len(rest) {
+        if let Some(len) = image_len(rest, &html_urls) {
             rest = &rest[len..];
             for _ in 0..2 {
                 rest = rest
@@ -100,7 +132,7 @@ pub fn has_pending_media_directive(cleaned: &str) -> bool {
             .filter(|r| r.starts_with(char::is_whitespace))
         {
             let rest = rest.trim_start();
-            if "src=".starts_with(rest) || (rest.starts_with("src=") && !rest.contains(['<', '>']))
+            if "src=".starts_with(rest) || rest.strip_prefix("src=").and_then(source_url).is_some()
             {
                 return true;
             }
@@ -139,4 +171,32 @@ pub fn display_text(text: &str) -> String {
         out.push_str(rest);
     }
     out
+}
+
+#[test]
+fn display_keeps_unextracted_links_and_preserves_prefix() {
+    let keep = "abc ![ref](https://example.invalid/page)";
+    assert_eq!(strip_image_tags_for_display(keep), keep);
+    let image = "![alt\nline](https://example.invalid/x.JPG?q=1)";
+    for i in 1..image.len() {
+        assert!(has_pending_media_directive(&format!("hi {}", &image[..i])));
+    }
+    assert_eq!(
+        strip_image_tags_for_display(&format!("hi {image}\r\n\n\nend")),
+        "hi \nend"
+    );
+    assert_eq!(
+        strip_image_tags_for_display("A<img src='https://example.invalid/p' />  B"),
+        "AB"
+    );
+    assert!(!has_pending_media_directive("<img src=\"some text"));
+    for s in [
+        "[[as_doc",
+        "[[audio_as_voice]",
+        "MEDIA: C:",
+        "<img src='https://x'/",
+        "</im",
+    ] {
+        assert!(has_pending_media_directive(s), "{s}");
+    }
 }

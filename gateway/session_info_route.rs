@@ -20,7 +20,9 @@ pub fn channel_override_route(config: &Value, source: &Value, providers: &Value)
     let overrides = &config["platforms"][platform]["channel_overrides"];
     let Some(channel) = ["chat_id", "thread_id", "parent_chat_id"]
         .iter()
-        .filter_map(|key| text(&source[*key]))
+        .map(|key| &source[*key])
+        .filter(|id| crate::native::json_truthy(id))
+        .filter_map(text)
         .find_map(|id| overrides.get(id.as_str()).filter(|v| v.is_object()))
     else {
         return ChannelRoute::default();
@@ -51,4 +53,14 @@ pub fn channel_override_route(config: &Value, source: &Value, providers: &Value)
         selected.model = text(&runtime["model"])
     }
     selected
+}
+
+#[test]
+fn route_skips_zero_ids_and_retains_unresolved_provider() {
+    let config = json!({"platforms":{"slack":{"channel_overrides":{"0":{"model":"wrong"},"2":{"provider":"missing","model":"m"},"3":{"model":"parent"}}}}});
+    let source = json!({"platform":"slack","chat_id":0,"thread_id":2,"parent_chat_id":3});
+    let route = channel_override_route(&config, &source, &Value::Null);
+    assert_eq!(route.model.as_deref(), Some("m"));
+    assert_eq!(route.unresolved_provider.as_deref(), Some("missing"));
+    assert!(route.route.is_none());
 }

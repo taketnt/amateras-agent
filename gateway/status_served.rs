@@ -70,3 +70,32 @@ pub fn served_profile_mirror_platforms(runtime: &Value, profile: &str) -> Value 
     }
     out
 }
+
+#[test]
+fn local_owner_wins_and_mirrors_follow_listener_state() {
+    assert_eq!(
+        local_liveness_pid(&json!({"source":"health","pid":9})),
+        None
+    );
+    assert_eq!(
+        local_liveness_pid(&json!({"source":"lock","pid":9})),
+        Some(9)
+    );
+    let record = json!({"platforms":{"api_server":{"state":"connected","listener_base":"http://localhost"},"webhook":{"state":"fatal"},"relay":{"state":"fatal"},"p:slack":{"state":"running"},"q:teams":{}}});
+    let served = Some((9, &record));
+    assert!(served_profile_runtime("p", true, served, None).is_none());
+    assert!(served_profile_runtime("p", false, served, Some(8)).is_none());
+    assert!(served_profile_runtime("p", false, Some((9, &json!({}))), None).is_none());
+    let projection = served_profile_runtime("p", false, served, Some(9)).unwrap();
+    assert_eq!(
+        projection["platforms"],
+        json!({"api_server":{"state":"connected","mirrored_from":"default","ingress_url":"http://localhost/p/p/v1"},"relay":{"state":"fatal","mirrored_from":"default","ingress_url":null},"slack":{"state":"running"}})
+    );
+    assert_eq!(
+        served_profile_mirror_platforms(&record, "default"),
+        json!({})
+    );
+    assert!(record["platforms"]["api_server"]
+        .get("listener_base")
+        .is_some());
+}

@@ -141,3 +141,33 @@ pub fn title_new_session(
         Err(_) => Err(AuthorityRefusal::new("admission_conflict")),
     }
 }
+
+#[test]
+fn title_resolution_retries_only_pending_policy_once() {
+    assert_eq!(validate_title("  a\t b\u{200b} ").unwrap(), "a b");
+    assert_eq!(validate_title("  ").unwrap_err().reason, "invalid_params");
+    let mut calls = 0;
+    let result = resolve_settled_title(
+        || {
+            calls += 1;
+            if calls == 1 {
+                Err(AuthorityRefusal::with_context(
+                    "storage_unavailable",
+                    Some("policy"),
+                    None,
+                ))
+            } else {
+                Ok("new")
+            }
+        },
+        || Ok(()),
+    );
+    assert_eq!(result.unwrap(), "new");
+    assert_eq!(calls, 2);
+    assert_eq!(
+        resolve_settled_title::<()>(|| Err(missing()), || panic!())
+            .unwrap_err()
+            .reason,
+        "not_found"
+    );
+}

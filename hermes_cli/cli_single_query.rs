@@ -77,11 +77,21 @@ struct OneReply<'a, P> {
 
 impl<P: Provider> Provider for OneReply<'_, P> {
     fn complete(&mut self, history: &[Value]) -> Result<Value, String> {
+        self.complete_interruptible(
+            history,
+            &crate::agent::interrupt_control::InterruptControl::default(),
+        )
+    }
+    fn complete_interruptible(
+        &mut self,
+        history: &[Value],
+        control: &crate::agent::interrupt_control::InterruptControl,
+    ) -> Result<Value, String> {
         if self.calls != 0 {
             return Err("single query already answered".into());
         }
         self.calls += 1;
-        let msg = self.provider.answer_only(history)?;
+        let msg = self.provider.answer_only_interruptible(history, control)?;
         if !msg["tool_calls"].is_null() && !msg["tool_calls"].as_array().is_some_and(Vec::is_empty)
             || !msg["function_call"].is_null()
             || matches!(

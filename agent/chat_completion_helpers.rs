@@ -70,6 +70,108 @@ pub fn scale_stale_timeout_for_context(base: f64, tokens: usize) -> f64 {
         _ => base,
     }
 }
+/// Local stdio waits for input rather than opening a network connection.
+/// An explicit general stream timeout uses the context and reasoning floors.
+pub fn local_stream_deadlines(
+    request: &Value,
+    config: &Value,
+    env: impl Fn(&str) -> Option<String>,
+) -> (f64, f64) {
+    let seconds = |name: &str| {
+        env(name)
+            .and_then(|s| s.trim().parse::<f64>().ok())
+            .filter(|v| v.is_finite() && *v > 0.)
+    };
+    let stale = if let Some(base) = seconds("AMATERAS_STREAM_STALE_TIMEOUT") {
+        let model = request["model"].as_str().unwrap_or_default();
+        scale_stale_timeout_for_context(base, estimate_request_context_tokens(request)).max(
+            super::reasoning_timeouts::get_reasoning_stale_timeout_floor(model).unwrap_or_default(),
+        )
+    } else {
+        seconds("AMATERAS_LOCAL_STREAM_STALE_TIMEOUT")
+            .or_else(|| {
+                config["agent"]["local_stream_stale_timeout"]
+                    .as_f64()
+                    .filter(|v| v.is_finite() && *v > 0.)
+            })
+            .unwrap_or(900.)
+    };
+    (
+        stale,
+        super::stream_max_lifetime::resolve_stream_max_lifetime(config, Some(stale)),
+    )
+}
+
+/// The reader owns its input until the current response has drained. Each
+/// attempt gets a private channel, so a late result can never reach a retry.
+pub(crate) fn interruptible_streaming_api_call(
+    control: &super::interrupt_control::InterruptControl,
+    (stale, lifetime): (f64, f64),
+    read: impl FnOnce(&dyn Fn() -> bool) -> Result<Value, String> + Send + 'static,
+) -> Result<Value, String> {
+    use super::chat_completion_stream_monitor::{MonitorEvent, StreamingWaitMonitor};
+    use std::{
+        sync::mpsc::{sync_channel, RecvTimeoutError},
+        time::{Duration, Instant},
+    };
+    enum Event {
+        Ready(std::sync::mpsc::SyncSender<()>),
+        Progress,
+        Complete(Result<Value, String>),
+    }
+    if control.is_interrupt_requested() {
+        return Err("turn interrupted".into());
+    }
+    let start = Instant::now();
+    let mut monitor = StreamingWaitMonitor::new("stdio".into(), stale, lifetime, 0.);
+    let (tx, rx) = sync_channel(1);
+    std::thread::Builder::new()
+        .name("chat-input".into())
+        .spawn(move || {
+            // The caller checks cancellation again once the reader is ready.
+            // A delayed worker cannot dispatch after the caller has returned.
+            let (permit, ready) = sync_channel(1);
+            if tx.send((start.elapsed(), Event::Ready(permit))).is_err() || ready.recv().is_err() {
+                return;
+            }
+            let progress = || tx.send((start.elapsed(), Event::Progress)).is_ok();
+            let result = read(&progress);
+            let _ = tx.send((start.elapsed(), Event::Complete(result)));
+        })
+        .map_err(|e| e.to_string())?;
+    loop {
+        let (at, event) = match rx.recv_timeout(Duration::from_millis(50)) {
+            Ok((at, event)) => (at, Some(event)),
+            Err(RecvTimeoutError::Timeout) => (start.elapsed(), None),
+            Err(RecvTimeoutError::Disconnected) => return Err("response reader stopped".into()),
+        };
+        let now = at.as_secs_f64();
+        for signal in monitor.poll(now, control.is_interrupt_requested()) {
+            if let MonitorEvent::Cancel { reason, .. } = signal {
+                return Err(match reason {
+                    "interrupt_abort" => "turn interrupted".into(),
+                    "stream_max_lifetime_kill" => {
+                        super::stream_max_lifetime::StreamLifetimeExceeded {
+                            elapsed: now,
+                            cap: lifetime,
+                        }
+                        .to_string()
+                    }
+                    _ => "response timed out waiting for model progress".into(),
+                });
+            }
+        }
+        match event {
+            Some(Event::Ready(permit)) => permit.send(()).map_err(|_| "response reader stopped")?,
+            Some(Event::Complete(result)) => return result,
+            Some(Event::Progress) => {
+                monitor.accept(monitor.attempt(), now, &Value::Null, true);
+            }
+            None => {}
+        }
+    }
+}
+
 fn status(v: &Value) -> Option<u16> {
     if let Some(n) = v.as_u64().filter(|n| (100..600).contains(n)) {
         return Some(n as u16);
@@ -534,5 +636,71 @@ mod chat_recovery_tests {
         let e = provider_stream_error_from_text(text, Some("error_finish")).unwrap();
         assert_eq!(e.status_code, Some(429));
         assert_eq!(e.body["error"]["code"], "busy");
+    }
+}
+
+#[cfg(test)]
+mod stream_wait_tests {
+    use super::*;
+    use crate::agent::interrupt_control::InterruptControl;
+    use std::sync::{mpsc, Arc};
+
+    #[test]
+    fn timeout_precedence() {
+        let opts = json!({"agent":{"stream_max_lifetime":40,"local_stream_stale_timeout":60}});
+        assert_eq!(
+            local_stream_deadlines(&Value::Null, &Value::Null, |_| None),
+            (900., 0.)
+        );
+        assert_eq!(
+            local_stream_deadlines(&Value::Null, &opts, |_| None),
+            (60., 60.)
+        );
+        assert_eq!(
+            local_stream_deadlines(&Value::Null, &opts, |k| (k
+                == "AMATERAS_LOCAL_STREAM_STALE_TIMEOUT")
+                .then(|| "20".into())),
+            (20., 40.)
+        );
+        for v in ["0", "NaN", "inf", "-1", "bad"] {
+            assert_eq!(
+                local_stream_deadlines(&Value::Null, &opts, |_| Some(v.into())),
+                (60., 60.)
+            );
+        }
+        assert_eq!(
+            local_stream_deadlines(&json!({"model":"o3"}), &opts, |_| Some("15".into())),
+            (600., 600.)
+        );
+        assert_eq!(
+            local_stream_deadlines(&json!({"input":"a".repeat(400004)}), &opts, |_| Some(
+                "15".into()
+            )),
+            (300., 300.)
+        );
+    }
+    #[test]
+    fn pre_cancel_does_not_dispatch() {
+        let control = InterruptControl::default();
+        control.request(None, true, None, None);
+        let (tx, rx) = mpsc::channel();
+        let result = interruptible_streaming_api_call(&control, (10., 0.), move |_| {
+            tx.send(()).unwrap();
+            Ok(json!("late"))
+        });
+        assert_eq!(result, Err("turn interrupted".into()));
+        assert!(rx.try_recv().is_err());
+    }
+    #[test]
+    fn interrupt_wins_over_completed_answer() {
+        let control = Arc::new(InterruptControl::default());
+        let stop = control.clone();
+        assert_eq!(
+            interruptible_streaming_api_call(&control, (10., 0.), move |_| {
+                stop.request(None, true, None, None);
+                Ok(json!("late"))
+            }),
+            Err("turn interrupted".into())
+        );
     }
 }

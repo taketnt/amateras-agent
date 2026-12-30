@@ -76,7 +76,7 @@ pub(crate) fn run_with_compaction(
                 }
                 msg
             }),
-            None => provider.complete(&replay(&agent.history)),
+            None => provider.complete_interruptible(&replay(&agent.history), &agent.interrupts),
         };
         agent.interrupts.set_active(false, false);
         if agent.interrupts.is_interrupt_requested() {

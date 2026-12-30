@@ -61,6 +61,13 @@ EOF_SSE
 
 各イベントは空行で区切ります。続けて別の応答を送る場合は、エラー時も含めて `data: [DONE]` と空行で1件を閉じてください。1件の上限は区切りを含めて1 MiBです。応答を最後まで受け取ってから処理し、終了理由がないツール呼び出しや、引数が不完全な呼び出しを含む一括処理は実行しません。
 
+標準入力の応答待ちは、既定で900秒間進展がないと終了します。1行のJSONは行全体を受け取るまで、SSEは次の `choices[0]` オブジェクトを受け取るまでが待ち時間です。コメントや利用量だけのイベントでは延長しません。
+
+- 無応答の期限は秒単位で、`AMATERAS_STREAM_STALE_TIMEOUT`、`AMATERAS_LOCAL_STREAM_STALE_TIMEOUT`、設定ファイルの `agent.local_stream_stale_timeout` の順で正の値を採用します。最初の環境変数には入力の長さや推論モデルに応じた下限があります。
+- 応答が続く場合も総時間を制限するには、`agent.stream_max_lifetime` に秒数を指定します。既定の0は無制限です。正の値が無応答の期限より短い場合は、無応答の期限まで引き上げます。
+
+ライブラリから停止を要求した場合や期限を超えた場合は、遅れて届いた応答を破棄します。標準入力の読み取り自体は強制終了できないため、同じプロセスでは前の応答の終端を読み終えるまで次の要求を受け付けません。自動で再送はしません。
+
 ### インストール済みの公式CLIを使う（実験機能）
 
 両ビルドに標準搭載しています。本人専用の信頼できる環境で、公式の `claude` がPATH上にあり、本人がログイン済みの場合のみ使用してください。次の指定でプロンプトが外部に送信され、本人の利用枠を消費します。追加利用料金の有無は契約と設定に依存します。
@@ -1129,11 +1136,11 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [api_error_summary](agent/api_error_summary.rs) | [`agent/api_error_summary.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/api_error_summary.py) | 1.0.6 | 一部対応 | エラー要約。機密情報の除去処理は外部から指定 |
 | [bounded_response](agent/bounded_response.rs) | [`agent/bounded_response.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/bounded_response.py) | 1.0.6 | 一部対応 | エラー本文のサイズ・時間制限 |
 | [chat_completion_headers](agent/chat_completion_headers.rs) | [`agent/chat_completion_headers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_headers.py) | 1.0.6 | 一部対応 | 通常要求のみ転送。Nous向けの課金ヘッダー取得は除外 |
-| [chat_completion_helpers](agent/chat_completion_helpers.rs) | [`agent/chat_completion_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_helpers.py) | 1.0.6 | 一部対応 | 標準入力のSSEから本文、拒否文、利用量、ツール呼び出しを復元。途中終了を検出。逐次表示と通信切断後の再試行は未対応 |
+| [chat_completion_helpers](agent/chat_completion_helpers.rs) | [`agent/chat_completion_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_helpers.py) | 1.0.6 | 一部対応 | 標準入力のSSEから本文、拒否文、利用量、ツール呼び出しを復元。途中終了、停止要求、応答待ちの時間超過を検出。逐次表示と切断後の再試行は未対応 |
 | [chat_completion_helpers_tool_calls](agent/chat_completion_helpers_tool_calls.rs) | [`agent/chat_completion_helpers_tool_calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_helpers_tool_calls.py) | 1.0.6 | 一部対応 | 分割引数・同一インデックスの呼び出し復元 |
 | [chat_completion_local](agent/chat_completion_local.rs) | [`agent/chat_completion_local.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_local.py) | 1.0.6 | 一部対応 | ループバックの判定 |
 | [chat_completion_nonstream](agent/chat_completion_nonstream.rs) | [`agent/chat_completion_nonstream.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_nonstream.py) | 1.0.6 | 一部対応 | 非ストリーミング要求の制御。通信は呼び出し側が提供 |
-| [chat_completion_stream_monitor](agent/chat_completion_stream_monitor.rs) | [`agent/chat_completion_stream_monitor.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_stream_monitor.py) | 1.0.6 | 一部対応 | ストリームの進行監視 |
+| [chat_completion_stream_monitor](agent/chat_completion_stream_monitor.rs) | [`agent/chat_completion_stream_monitor.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_stream_monitor.py) | 1.0.6 | 一部対応 | 標準入力で無応答・総時間・中断を監視。待機通知と再試行は未接続 |
 | [chat_completion_wait_notice](agent/chat_completion_wait_notice.rs) | [`agent/chat_completion_wait_notice.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_wait_notice.py) | 1.0.6 | 一部対応 | 応答待ち通知 |
 | [error_classifier](agent/error_classifier.rs) | [`agent/error_classifier.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/error_classifier.py) | 1.0.6 | 一部対応 | 通信障害・制限・拒否の分類 |
 | [error_classifier_missing_model](agent/error_classifier_missing_model.rs) | [`agent/error_classifier_missing_model.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/error_classifier_missing_model.py) | 1.0.6 | 対応 | モデル未検出を表す定型句と引用符付きモデル名の判定 |
@@ -1151,7 +1158,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [retry_utils](agent/retry_utils.rs) | [`agent/retry_utils.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/retry_utils.py) | 1.0.6 | 一部対応 | Retry-Afterの秒数・GMT日時とバックオフ計算 |
 | [stream_delivery](agent/stream_delivery.rs) | [`agent/stream_delivery.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/stream_delivery.py) | 1.0.6 | 一部対応 | 引き継ぎ文の一時保留と表示制御 |
 | [stream_diag](agent/stream_diag.rs) | [`agent/stream_diag.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/stream_diag.py) | 1.0.6 | 一部対応 | ストリーム診断と処理時刻の記録 |
-| [stream_max_lifetime](agent/stream_max_lifetime.rs) | [`agent/stream_max_lifetime.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/stream_max_lifetime.py) | 1.0.6 | 一部対応 | 試行ごとの最大ストリーム時間 |
+| [stream_max_lifetime](agent/stream_max_lifetime.rs) | [`agent/stream_max_lifetime.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/stream_max_lifetime.py) | 1.0.6 | 対応 | 試行ごとの総時間を制限。無応答期限を下限とし、試行の変更と上限超過時に計測をリセット |
 | [stream_single_writer](agent/stream_single_writer.rs) | [`agent/stream_single_writer.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/stream_single_writer.py) | 1.0.6 | 一部対応 | 書き込み元の世代管理 |
 | [think_scrubber](agent/think_scrubber.rs) | [`agent/think_scrubber.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/think_scrubber.py) | 1.0.6 | 一部対応 | 思考タグ除去。XML判定は簡易対応 |
 | [tool_call_batches](agent/tool_call_batches.rs) | [`agent/tool_call_batches.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_call_batches.py) | 1.0.6 | 一部対応 | 複数呼び出しの分割とネイティブIDの同期。実行処理とは分離 |

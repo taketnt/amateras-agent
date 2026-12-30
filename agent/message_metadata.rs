@@ -39,6 +39,78 @@ pub fn without_data_use(messages: &[Value]) -> Vec<Value> {
         .collect()
 }
 
+pub const REQUEST_REASONING_TOKENS: &str = "_replayed_reasoning_tokens";
+pub const REPLAYED_REASONING_TOKENS: &str = "reasoning_tokens";
+
+/// Shared by wire cleanup and size estimation. A caller's local metadata
+/// must never contribute to the prompt budget or be forwarded downstream.
+pub fn persistence_only(key: &str) -> bool {
+    matches!(
+        key,
+        "timestamp"
+            | "display_kind"
+            | "display_metadata"
+            | "_row_id"
+            | "_submit_row_session_id"
+            | "_turn_token"
+            | "message_uid"
+            | "_absorbed_message_uids"
+            | "_tool_call_uid"
+            | "_tool_call_uids"
+            | "_merged_durable_rows"
+            | "_unnamed_durable_rows"
+            | "_retired_durable_rows"
+            | "_db_row_snapshot"
+            | "_canonical_row"
+            | "_restored_from_store"
+            | "_tool_write_retry"
+            | "_db_persisted"
+            | "_merged_turn_prefix"
+            | "_merged_turn_spans"
+    )
+}
+pub fn stamp_reasoning_tokens(message: &mut Value, tokens: i64) {
+    if !message.is_object() {
+        return;
+    }
+    if tokens > 0 {
+        if !message["display_metadata"].is_object() {
+            message["display_metadata"] = json!({});
+        }
+        message["display_metadata"][REPLAYED_REASONING_TOKENS] = json!(tokens);
+    } else if let Some(meta) = message
+        .get_mut("display_metadata")
+        .and_then(Value::as_object_mut)
+    {
+        meta.remove(REPLAYED_REASONING_TOKENS);
+    }
+}
+pub fn stamped_reasoning_tokens(message: &Value) -> usize {
+    let count = message
+        .get(REQUEST_REASONING_TOKENS)
+        .filter(|n| !n.is_null())
+        .unwrap_or(&message["display_metadata"][REPLAYED_REASONING_TOKENS]);
+    count
+        .as_u64()
+        .and_then(|n| n.try_into().ok())
+        .unwrap_or_default()
+}
+pub fn drop_request_reasoning_tokens(rows: &mut [Value]) {
+    for map in rows.iter_mut().filter_map(Value::as_object_mut) {
+        map.remove(REQUEST_REASONING_TOKENS);
+    }
+}
+
+pub(crate) fn prepare_accounting_copy(row: &mut Value) {
+    let tokens = stamped_reasoning_tokens(row);
+    if let Some(o) = row.as_object_mut() {
+        o.retain(|k, _| !persistence_only(k) && k != REQUEST_REASONING_TOKENS);
+        if tokens > 0 && o.get("role").is_some_and(|r| r == "assistant") {
+            o.insert(REQUEST_REASONING_TOKENS.into(), json!(tokens));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

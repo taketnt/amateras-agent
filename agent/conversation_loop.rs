@@ -29,6 +29,7 @@ pub(crate) fn run_with_compaction(
 ) -> Result<String, String> {
     agent.retry_receipts = Default::default();
     agent.last_retry_receipts.clear();
+    agent.provider_failures.clear();
     agent.turn_summary.begin();
     agent.tool_tally.reset();
     let outcome = drive(agent, prompt, provider, budget, store, compression);
@@ -79,6 +80,7 @@ fn drive(
     let mut had_tools = false;
     let mut empty = super::turn_empty_response::EmptyTurn::default();
     let mut recovery = super::turn_truncation::LengthRecovery::default();
+    let mut sequence = super::turn_api_error::Sequence::default();
     fn stop_partial(
         store: &mut Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,
         agent: &mut Agent,
@@ -107,7 +109,7 @@ fn drive(
                 controller,
                 iterations.remaining() + 1,
                 &recovery,
-                &empty,
+                (&empty, &mut sequence.repairs.patch),
             )
             .map(|(msg, calls)| {
                 // Overflow retries are model calls too.
@@ -116,12 +118,12 @@ fn drive(
                 }
                 msg
             }),
-            None => recovery.request(agent, provider, &empty),
+            None => recovery.request(agent, provider, &empty, &mut sequence.repairs.patch),
         };
         agent.interrupts.set_active(false, false);
         if let Ok(response) = &reply {
             agent.usage.book(
-                &response.usage,
+                response.usage(),
                 started.elapsed().as_secs_f64(),
                 store.as_deref_mut(),
             )?;
@@ -130,10 +132,63 @@ fn drive(
             stop_partial(&mut store, agent, &recovery)?;
             return Err("turn interrupted".into());
         }
+        use super::turn_api_error::{Attempt, Next};
         let reply = match reply {
-            Ok(reply) => reply,
+            Ok(Attempt::Reply(reply)) => *reply,
+            Ok(Attempt::Failed(failure)) => {
+                let decision = sequence.handle(agent, provider, &failure, iterations.remaining());
+                if agent.interrupts.is_interrupt_requested() {
+                    stop_partial(&mut store, agent, &recovery)?;
+                    return Err("turn interrupted".into());
+                }
+                let decision = match decision {
+                    Ok(action @ (Next::Compress(_) | Next::Payload)) => {
+                        let window = if let Next::Compress(n) = action {
+                            Some(n)
+                        } else {
+                            None
+                        };
+                        super::conversation_compression::recover_provider_window(
+                            compression.as_deref_mut(),
+                            agent,
+                            store.as_deref_mut(),
+                            window,
+                            failure.repair.payload,
+                            &mut sequence.compactions,
+                        )
+                        .map(|changed| {
+                            if changed {
+                                action
+                            } else {
+                                if let Some(last) = agent.provider_failures.last_mut() {
+                                    last["action"] = json!("stop");
+                                }
+                                Next::Stop
+                            }
+                        })
+                    }
+                    other => other,
+                };
+                match decision {
+                    Ok(Next::Stop) | Err(_) => {
+                        stop_partial(&mut store, agent, &recovery)?;
+                        return Err(decision.err().unwrap_or_else(|| failure.diagnostic()));
+                    }
+                    Ok(Next::Compress(_) | Next::Payload) => {
+                        agent.retry_receipts.note_attempt(
+                            "provider_overflow",
+                            None,
+                            0.,
+                            str::to_owned,
+                        );
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             Err(error) => {
-                if recovery.pending() || empty.pending() || validation.pending() {
+                if sequence.pending || recovery.pending() || empty.pending() || validation.pending()
+                {
                     stop_partial(&mut store, agent, &recovery)?
                 }
                 return Err(error);
@@ -146,7 +201,8 @@ fn drive(
         ) {
             Ok(calls) => calls,
             Err(error) => {
-                if recovery.pending() || empty.pending() || validation.pending() {
+                if sequence.pending || recovery.pending() || empty.pending() || validation.pending()
+                {
                     stop_partial(&mut store, agent, &recovery)?
                 }
                 return Err(error);
@@ -158,6 +214,7 @@ fn drive(
             save(&mut store, agent, "stopped")?;
             return Err("turn interrupted".into());
         }
+        sequence.received(agent);
         empty.received();
         if let Some(info) = reply.truncation {
             let retry = recovery.retry(msg, &info, has_calls).and_then(|()| {
@@ -174,6 +231,15 @@ fn drive(
             continue;
         }
         recovery.finish(&mut msg);
+        if msg["codex_reasoning_items"].is_array()
+            || msg["reasoning_details"].is_array()
+            || msg["anthropic_content_blocks"].is_array()
+        {
+            super::message_metadata::stamp_reasoning_tokens(
+                &mut msg,
+                reply.usage.usage.tokens.reasoning_tokens,
+            );
+        }
         if !has_calls {
             use super::repetition_guard::{is_runaway_repetition, STOP_PATH_MIN_CHARS};
             let raw = match &msg["content"] {
@@ -1261,5 +1327,592 @@ mod validation_loop_tests {
         assert_eq!(a.usage.session_completion_tokens, 7);
         assert!(a.history()[1].get("usage").is_none());
         assert!(a.usage.last_turn_usage.is_none());
+    }
+}
+
+#[cfg(test)]
+mod provider_attempt_tests {
+    use super::*;
+    use crate::agent::{
+        compaction::{
+            policy::CompactionPolicy,
+            session::{CompactionSession, EngineAdapter, EngineResult},
+        },
+        conversation_compression::Compression,
+        interrupt_control::InterruptControl,
+        turn_api_error::{Attempt, ProviderPolicy},
+        turn_recovery::RetryPatch,
+        turn_truncation::RetryOptions,
+    };
+    use std::{collections::VecDeque, time::Duration};
+    #[derive(Default)]
+    struct Host {
+        responses: VecDeque<Value>,
+        options: Value,
+        policy: ProviderPolicy,
+        seen: Vec<Value>,
+        delays: Vec<f64>,
+        warnings: Vec<String>,
+        cancel: bool,
+        network: VecDeque<bool>,
+        probes: usize,
+        resize: Option<String>,
+        targets: Vec<usize>,
+    }
+    impl Provider for Host {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            panic!("unexpected single shot")
+        }
+        fn attempt_for_turn(
+            &mut self,
+            h: &[Value],
+            _: &InterruptControl,
+            retry: RetryOptions,
+            patch: &RetryPatch,
+        ) -> Result<Attempt, String> {
+            let mut request = self.options.clone();
+            request["messages"] = json!(h);
+            retry.apply(&mut request, &self.options);
+            patch.apply(&mut request);
+            self.seen.push(request.clone());
+            let response = self.responses.pop_front().ok_or("transport failed")?;
+            Attempt::from_response(response, &request, &self.options)
+        }
+        fn wait_for_provider_retry(&mut self, d: Duration, control: &InterruptControl) {
+            self.delays.push(d.as_secs_f64());
+            if self.cancel {
+                control.request(None, true, None, None);
+            }
+        }
+        fn wait_for_empty_retry(&mut self, _: Duration, _: &InterruptControl) {}
+        fn provider_policy(&self) -> ProviderPolicy {
+            self.policy
+        }
+        fn connection_reachable(&mut self) -> Option<bool> {
+            self.probes += 1;
+            self.network.pop_front()
+        }
+        fn session_warning(&mut self, s: String) {
+            self.warnings.push(s)
+        }
+        fn shrink_inline_image(&mut self, src: &str, target: usize) -> Option<String> {
+            assert!(src.starts_with("data:image/"));
+            self.targets.push(target);
+            self.resize.clone()
+        }
+    }
+    fn host(responses: Vec<Value>) -> Host {
+        Host {
+            responses: responses.into(),
+            options: json!({}),
+            ..Default::default()
+        }
+    }
+    fn fail(code: u16) -> Value {
+        json!({"status_code":code,"error":{"message":"private","retry_after":1.25}})
+    }
+    fn done() -> Value {
+        json!({"role":"assistant","content":"done","finish_reason":"stop"})
+    }
+    fn write() -> Value {
+        json!({"role":"assistant","tool_calls":[{"type":"function","id":"a","function":{"name":"todo","arguments":{"todos":[{"id":"1","content":"one"}]}}}]})
+    }
+    fn cut() -> Value {
+        json!({"role":"assistant","content":"part","finish_reason":"length"})
+    }
+    fn disconnected() -> Value {
+        json!({"error":true,"type":"APIConnectionError","message":"connection refused"})
+    }
+    fn successful(p: &mut Host) -> Agent {
+        let mut a = Agent::default();
+        let n = p.responses.len();
+        assert_eq!(a.turn("go", p, n).unwrap(), "done");
+        assert_eq!(p.seen.len(), n);
+        assert_eq!(a.usage.session_api_calls, n as u64);
+        a
+    }
+    #[test]
+    fn retried_call_keeps_messages_and_charges_usage() {
+        let mut v = fail(429);
+        v["usage"] = json!({"prompt_tokens":99,"completion_tokens":1});
+        let mut reply = done();
+        reply["usage"] = json!({"prompt_tokens":10,"completion_tokens":2});
+        let mut p = host(vec![v, reply]);
+        let a = successful(&mut p);
+        assert_eq!(p.seen[0], p.seen[1]);
+        assert_eq!(a.history().len(), 2);
+        assert_eq!(a.usage.session_total_tokens, 112);
+        assert_eq!(a.usage.last_prompt_size_tokens, 10);
+        assert_eq!(p.delays, [1.25]);
+        assert_eq!(a.retry_receipts()[0]["resolution"], "repaired");
+        assert_eq!(a.provider_failures()[0]["action"], "retry");
+        for v in [
+            json!(p.warnings),
+            json!(p.seen),
+            json!(a.provider_failures()),
+            json!(a.retry_receipts()),
+            json!(a.history()),
+        ] {
+            assert!(!v.to_string().contains("private"))
+        }
+    }
+    #[test]
+    fn budget_is_checked_before_waiting() {
+        for budget in 1..=4 {
+            let mut p = host(vec![fail(503); 5]);
+            let mut a = Agent::default();
+            assert!(a.turn("go", &mut p, budget).is_err());
+            assert_eq!(p.seen.len(), budget.min(3));
+            assert_eq!(p.delays.len(), budget.min(3) - 1);
+            assert_eq!(a.provider_failures().last().unwrap()["action"], "stop");
+            assert_eq!(a.history().len(), 1);
+            if budget > 1 {
+                assert_eq!(a.retry_receipts()[0]["resolution"], "exhausted");
+                assert_eq!(a.retry_receipts()[0]["attempts"], budget.min(3) - 1);
+            }
+        }
+    }
+    #[test]
+    fn cancellation_fences_future_tool() {
+        let mut p = host(vec![fail(503), write()]);
+        p.cancel = true;
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 2).unwrap_err(), "turn interrupted");
+        assert_eq!(p.seen.len(), 1);
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+        assert_eq!(a.retry_receipts()[0]["resolution"], "stopped");
+    }
+    #[test]
+    fn partial_tool_attempt_is_never_replayed() {
+        let mut v = write();
+        v["error"] = fail(503);
+        let mut p = host(vec![v, write()]);
+        let mut a = Agent::default();
+        assert!(a.turn("go", &mut p, 2).is_err());
+        assert_eq!(p.seen.len(), 1);
+        assert!(p.delays.is_empty());
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+        assert_eq!(a.provider_failures()[0]["partial"], true);
+    }
+    #[test]
+    fn successful_tool_reopens_attempts_without_redispatch() {
+        let mut p = host(vec![
+            fail(503),
+            fail(503),
+            write(),
+            fail(503),
+            fail(503),
+            done(),
+        ]);
+        let a = successful(&mut p);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+        assert_eq!(a.history().len(), 4);
+        assert_eq!(p.seen[3], p.seen[5]);
+        assert_eq!(a.retry_receipts().len(), 2);
+        assert_eq!(a.provider_failures()[2]["attempt"], 1);
+        assert_eq!(p.delays, [1.25; 4]);
+    }
+    #[test]
+    fn partial_continuation_is_kept_only_once() {
+        let mut p = host(vec![cut(), fail(503), done()]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 3).unwrap(), "part\ndone");
+        assert_eq!(p.seen[1], p.seen[2]);
+        assert_eq!(a.history().len(), 2);
+        assert_eq!(a.history()[1]["content"], "part\ndone");
+    }
+    #[test]
+    fn fatal_error_during_continuation_preserves_partial() {
+        let mut p = host(vec![cut(), fail(401), write()]);
+        let mut a = Agent::default();
+        let err = a.turn("go", &mut p, 3).unwrap_err();
+        assert!(!err.contains("private"));
+        assert_eq!(a.history().len(), 2);
+        assert_eq!(a.history()[1]["content"], "part");
+        assert_eq!(p.seen.len(), 2);
+        assert!(p.delays.is_empty());
+    }
+    #[test]
+    fn missing_reply_recovers_before_any_dispatch() {
+        let mut p = host(vec![json!({"choices":[]}), write(), done()]);
+        let a = successful(&mut p);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+        assert_eq!(a.provider_failures()[0]["reason"], "incomplete_response");
+        assert!((5.0..=7.5).contains(&p.delays[0]));
+    }
+    #[test]
+    fn stale_evidence_does_not_cross_turns() {
+        let mut p = host(vec![fail(429), done(), done()]);
+        let mut a = Agent::default();
+        a.turn("one", &mut p, 2).unwrap();
+        assert_eq!(a.provider_failures().len(), 1);
+        a.turn("two", &mut p, 1).unwrap();
+        assert!(a.retry_receipts().is_empty());
+        assert!(a.provider_failures().is_empty());
+        assert_eq!(a.usage.session_api_calls, 3);
+    }
+    #[test]
+    fn provider_error_then_unstructured_failure() {
+        let mut p = host(vec![fail(503)]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 5).unwrap_err(), "transport failed");
+        assert_eq!(a.usage.session_api_calls, 1);
+        assert_eq!(p.seen.len(), 2);
+        assert_eq!(a.retry_receipts()[0]["resolution"], "exhausted");
+    }
+    #[test]
+    fn invalid_role_is_not_a_repair() {
+        let mut p = host(vec![fail(503), json!({"role":"user","content":"fake"})]);
+        let mut a = Agent::default();
+        assert!(a.turn("go", &mut p, 2).is_err());
+        assert_eq!(a.retry_receipts()[0]["resolution"], "exhausted");
+    }
+    #[test]
+    fn cap_then_busy_then_tool_keeps_cap_for_this_call_only() {
+        for (code, message) in [
+            (402, "can only afford 1,024"),
+            (400, "max_tokens is limited to 1024"),
+        ] {
+            let mut p = host(vec![
+                json!({"status_code":code,"error":{"message":message}}),
+                fail(503),
+                write(),
+                done(),
+            ]);
+            p.options = json!({"max_tokens":4096});
+            let a = successful(&mut p);
+            assert_eq!(
+                p.seen
+                    .iter()
+                    .map(|r| r["max_tokens"].as_u64().unwrap())
+                    .collect::<Vec<_>>(),
+                [4096, 960, 960, 4096]
+            );
+            assert_eq!(a.retry_receipts().len(), 2);
+            assert_eq!(a.todos.snapshot()["revision"], 1);
+        }
+    }
+    #[test]
+    fn same_limit_twice_stops_instead_of_spinning() {
+        let v = json!({"status_code":400,"error":{"message":"max_tokens is limited to 1024"}});
+        let mut p = host(vec![v.clone(), v, done()]);
+        p.options = json!({"max_completion_tokens":2048});
+        let mut a = Agent::default();
+        assert!(a.turn("go", &mut p, 3).is_err());
+        assert_eq!(p.seen.len(), 2);
+        assert!(p.delays.is_empty());
+    }
+    #[test]
+    fn reasoning_repair_is_local_to_turn() {
+        let refusal = json!({"status_code":400,"error":{"message":"reasoning is mandatory. Supported levels: low"}});
+        let mut p = host(vec![refusal.clone(), refusal, write(), done(), done()]);
+        p.options = json!({"reasoning_effort":"high"});
+        let mut a = Agent::default();
+        a.turn("one", &mut p, 4).unwrap();
+        a.turn("two", &mut p, 1).unwrap();
+        assert_eq!(p.seen[1]["reasoning_effort"], "low");
+        for i in [2, 3] {
+            assert!(p.seen[i].get("reasoning_effort").is_none());
+        }
+        assert_eq!(p.seen[4]["reasoning_effort"], "high");
+    }
+    #[test]
+    fn outage_then_reachable() {
+        let mut p = host(vec![disconnected(), done()]);
+        p.policy.attempts = 1;
+        p.policy.offline_seconds = 60.;
+        p.network = [false, false, true].into();
+        let a = successful(&mut p);
+        assert_eq!(p.probes, 3);
+        assert_eq!(p.delays.len(), 2);
+        assert!((4.0..=6.0).contains(&p.delays[0]));
+        assert!((8.0..=12.0).contains(&p.delays[1]));
+        assert_eq!(a.provider_failures()[0]["action"], "offline");
+        assert_eq!(a.retry_receipts()[0]["cause"], "provider_offline");
+    }
+    #[test]
+    fn offline_wait_is_capped() {
+        let mut p = host(vec![disconnected(), done()]);
+        p.policy.attempts = 1;
+        p.policy.offline_seconds = 0.75;
+        p.network = [false, false, true].into();
+        let mut a = Agent::default();
+        assert!(a.turn("go", &mut p, 2).is_err());
+        assert_eq!(p.delays, [0.75]);
+        assert_eq!(p.seen.len(), 1);
+    }
+    #[test]
+    fn no_external_probe_without_transport_evidence() {
+        for (e, limit) in [(fail(503), 60.), (fail(429), 60.), (disconnected(), 0.)] {
+            let mut p = host(vec![e, done()]);
+            p.policy.offline_seconds = limit;
+            successful(&mut p);
+            assert_eq!(p.probes, 0);
+        }
+        for state in [None, Some(true)] {
+            let mut p = host(vec![disconnected(), done()]);
+            p.network = state.into_iter().collect();
+            p.policy.offline_seconds = 60.;
+            successful(&mut p);
+            assert_eq!(p.probes, 1);
+            assert_eq!(p.delays.len(), 1);
+        }
+    }
+    #[test]
+    fn cancel_during_offline_wait() {
+        let mut p = host(vec![disconnected(), write()]);
+        p.policy.offline_seconds = 60.;
+        p.network = [false, true].into();
+        p.cancel = true;
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 2).unwrap_err(), "turn interrupted");
+        assert_eq!(p.probes, 1);
+        assert_eq!(p.seen.len(), 1);
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+    }
+    #[test]
+    fn provider_boundary_limits_apply_across_tool_rounds() {
+        let mut p = host(vec![fail(503), write(), fail(503), done()]);
+        p.policy.attempts = 1;
+        p.policy.cycles = 1;
+        let mut a = Agent::default();
+        assert!(a.turn("go", &mut p, 4).is_err());
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+        assert_eq!(p.delays, [1.25]);
+        assert_eq!(a.provider_failures()[1]["action"], "stop");
+    }
+    #[test]
+    fn provider_boundary_blocked_and_interrupted_rows() {
+        for reply in [
+            json!({"prompt_blocked":true,"choices":[]}),
+            json!({"status_code":503,"choices":[{},{"finish_reason":"content_filter"}]}),
+            json!({"status_code":503,"choices":[{"message":{"finish_reason":"content_filter"}}]}),
+            json!({"status_code":503,"choices":[{"delta":{"reasoning_details":[{}]}}]}),
+        ] {
+            let mut p = host(vec![reply, write()]);
+            let mut a = Agent::default();
+            assert!(a.turn("go", &mut p, 2).is_err());
+            assert!(p.delays.is_empty());
+            assert_eq!(p.seen.len(), 1);
+        }
+    }
+    #[test]
+    fn provider_boundary_local_counts_not_sent() {
+        let mut v = done();
+        v["codex_reasoning_items"] =
+            json!([{"type":"reasoning","encrypted_content":"z".repeat(135)}]);
+        v["usage"] =
+            json!({"completion_tokens":80,"completion_tokens_details":{"reasoning_tokens":50}});
+        let mut p = host(vec![v]);
+        let a = successful(&mut p);
+        let last = a.history().last().unwrap();
+        assert_eq!(last["display_metadata"]["reasoning_tokens"], 50);
+        let plan = crate::agent::turn_request_assembly::assemble_api_request(
+            a.history(),
+            &[],
+            &Value::Null,
+        );
+        assert!(plan.approx_tokens >= 50);
+        assert!(!json!(plan.api_messages)
+            .to_string()
+            .contains("reasoning_tokens"));
+    }
+    #[test]
+    fn opt_in_recovery_is_bounded() {
+        let mut p = host(vec![fail(503), fail(503), done()]);
+        p.policy.attempts = 1;
+        p.policy.cycles = 2;
+        let a = successful(&mut p);
+        assert_eq!(p.delays, [1.25; 2]);
+        assert_eq!(a.provider_failures()[1]["action"], "auto_recovery");
+        assert!(p.warnings[1].contains("2/2"));
+    }
+    #[test]
+    fn warning_never_echoes_provider() {
+        let mut p = host(vec![
+            json!({"status_code":429,"message":"private quota resets in 90 minutes","headers":{"Authorization":"private"}}),
+            done(),
+        ]);
+        successful(&mut p);
+        assert!(p.warnings[0].contains("90分"));
+        assert!(!p.warnings[0].contains("private"));
+        assert!(p.delays[0] <= 3.);
+    }
+
+    struct Compressor(usize);
+    impl EngineAdapter for Compressor {
+        fn count_tokens(&self, h: &[Value]) -> usize {
+            h.len() * 100
+        }
+        fn compact(
+            &mut self,
+            mut h: Vec<Value>,
+            _: usize,
+            _: Option<&str>,
+            _: bool,
+            bypass: bool,
+        ) -> Result<EngineResult, String> {
+            assert!(bypass);
+            h.drain(..2);
+            if self.0 > 0 {
+                h[0]["content"] = json!("x".repeat(self.0));
+            }
+            Ok(EngineResult {
+                messages: h,
+                fallback_used: false,
+                aborted: false,
+            })
+        }
+    }
+    fn prior() -> Agent {
+        let mut a = Agent::default();
+        for _ in 0..4 {
+            a.history
+                .push(json!({"role":"user","content":"u".repeat(300)}));
+            a.history.push(done());
+        }
+        a
+    }
+    fn compress(a: &mut Agent, p: &mut Host, size: usize) -> Result<String, String> {
+        let mut session = CompactionSession::new(CompactionPolicy {
+            enabled: true,
+            threshold: 90000,
+            max_attempts: 1,
+            ..Default::default()
+        });
+        a.turn_with_compaction(
+            "go",
+            p,
+            3,
+            &mut Compression {
+                session: &mut session,
+                engine: &mut Compressor(size),
+            },
+        )
+    }
+    #[test]
+    fn structured_overflow_uses_real_compaction_path() {
+        for e in [
+            fail(413),
+            json!({"status_code":400,"error":{"message":"maximum context length is 8192 tokens"}}),
+        ] {
+            let mut p = host(vec![e, done()]);
+            let mut a = prior();
+            assert_eq!(compress(&mut a, &mut p, 0).unwrap(), "done");
+            assert_eq!(p.seen[0]["messages"].as_array().unwrap().len(), 9);
+            assert_eq!(p.seen[1]["messages"].as_array().unwrap().len(), 7);
+            assert_eq!(a.history().len(), 8);
+            assert_eq!(a.retry_receipts()[0]["cause"], "provider_overflow");
+            assert_eq!(a.usage.session_api_calls, 2);
+        }
+    }
+    #[test]
+    fn payload_bytes_override_token_savings() {
+        let mut p = host(vec![fail(413), done()]);
+        let mut a = prior();
+        let before = a.history.clone();
+        assert!(compress(&mut a, &mut p, 1000).is_err());
+        assert_eq!(a.history()[..8], before);
+        assert_eq!(p.seen.len(), 1);
+        assert_eq!(a.provider_failures()[0]["action"], "stop");
+    }
+    #[test]
+    fn one_compaction_permitted_by_session() {
+        let mut p = host(vec![fail(413), fail(413), done()]);
+        let mut a = prior();
+        assert!(compress(&mut a, &mut p, 0).is_err());
+        assert_eq!(p.seen.len(), 2);
+        assert_eq!(a.history().len(), 7);
+    }
+    #[test]
+    fn no_runtime_no_overflow_retry() {
+        let mut p = host(vec![fail(413), done()]);
+        let mut a = prior();
+        assert!(a.turn("go", &mut p, 2).is_err());
+        assert_eq!(p.seen.len(), 1);
+        assert_eq!(a.provider_failures()[0]["action"], "stop");
+    }
+    #[test]
+    fn large_current_user_never_loses_text() {
+        let mut a = prior();
+        let prompt = "x".repeat(70000);
+        let mut p = host(vec![
+            json!({"status_code":413,"message":"payload too large, maximum 64 KiB"}),
+            done(),
+        ]);
+        let mut session = CompactionSession::new(CompactionPolicy {
+            enabled: true,
+            ..Default::default()
+        });
+        let mut runtime = Compression {
+            session: &mut session,
+            engine: &mut Compressor(0),
+        };
+        assert!(a
+            .turn_with_compaction(&prompt, &mut p, 2, &mut runtime)
+            .is_err());
+        assert_eq!(p.seen.len(), 1);
+        assert_eq!(a.history().last().unwrap()["content"], prompt);
+    }
+    fn photo(url: &str) -> Agent {
+        let mut a = Agent::default();
+        a.history
+            .push(json!({"role":"user","content":[{"type":"image_url","image_url":{"url":url}}]}));
+        a.history.push(done());
+        a
+    }
+    #[test]
+    fn shrink_is_ephemeral_and_survives_tool_round() {
+        let original = format!("data:image/jpeg;base64,{}", "A".repeat(300000));
+        let mut a = photo(&original);
+        let mut p = host(vec![fail(413), write(), done(), done()]);
+        let reduced = "data:image/jpeg;base64,YQ==";
+        p.resize = Some(reduced.into());
+        a.turn("go", &mut p, 3).unwrap();
+        a.turn("next", &mut p, 1).unwrap();
+        assert_eq!(p.targets.len(), 1);
+        for (i, expected) in [
+            (0, original.as_str()),
+            (1, reduced),
+            (2, reduced),
+            (3, original.as_str()),
+        ] {
+            assert_eq!(
+                p.seen[i]["messages"][0]["content"][0]["image_url"]["url"],
+                expected
+            );
+        }
+        assert_eq!(a.history()[0]["content"][0]["image_url"]["url"], original);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+    }
+    #[test]
+    fn no_remote_or_nonimage_resize() {
+        for prefix in [
+            "https://example.invalid/",
+            "data:text/plain;base64,",
+            "data:image/svg+xml;base64,",
+        ] {
+            let mut a = photo(&format!("{prefix}{}", "A".repeat(300000)));
+            let mut p = host(vec![fail(413), done()]);
+            assert!(a.turn("go", &mut p, 2).is_err());
+            assert!(p.targets.is_empty());
+        }
+    }
+    #[test]
+    fn no_second_request_without_smaller_local_image() {
+        let url = format!("data:image/png;base64,{}", "A".repeat(300000));
+        for replacement in [
+            None,
+            Some(url.clone()),
+            Some("https://example.invalid/".into()),
+            Some("data:image/png;base64,".into()),
+        ] {
+            let mut a = photo(&url);
+            let mut p = host(vec![fail(413), done()]);
+            p.resize = replacement;
+            assert!(a.turn("go", &mut p, 2).is_err());
+            assert_eq!(p.seen.len(), 1);
+            assert_eq!(p.targets.len(), 1);
+        }
     }
 }

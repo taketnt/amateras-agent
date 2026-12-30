@@ -7,6 +7,7 @@ pub struct Agent {
     pub turn_summary: crate::agent::turn_summary::TurnSummaryCollector,
     pub(crate) retry_receipts: crate::agent::turn_retry_receipt::TurnReceipts,
     pub(crate) last_retry_receipts: Vec<Value>,
+    pub(crate) provider_failures: Vec<Value>,
     pub tool_tally: crate::agent::turn_tool_tally::ToolTally,
     pub guardrails: crate::agent::tool_guardrails::ToolCallGuardrailController,
     pub approvals: crate::approval::gate::Gate,
@@ -17,6 +18,10 @@ impl Agent {
     /// Diagnostics for the last completed or stopped turn. No message text.
     pub fn retry_receipts(&self) -> &[Value] {
         &self.last_retry_receipts
+    }
+    /// Normalized failure decisions for the last turn, excluding provider text.
+    pub fn provider_failures(&self) -> &[Value] {
+        &self.provider_failures
     }
     pub fn history(&self) -> &[Value] {
         &self.history

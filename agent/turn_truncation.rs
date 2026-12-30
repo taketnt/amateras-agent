@@ -321,13 +321,15 @@ impl LengthRecovery {
         agent: &crate::Agent,
         provider: &mut impl crate::Provider,
         empty: &super::turn_empty_response::EmptyTurn,
-    ) -> Result<super::turn_response_check::TurnReply, String> {
+        patch: &mut super::turn_recovery::RetryPatch,
+    ) -> Result<super::turn_api_error::Attempt, String> {
         let mut history = crate::session_rules::tool_result_order::replay(agent.history());
+        patch.payload.apply(&mut history);
         empty.prepare(&mut history);
         if !self.overlay.is_empty() {
             history.to_mut().extend_from_slice(&self.overlay);
         }
-        provider.complete_for_turn(&history, &agent.interrupts, self.next)
+        provider.attempt_for_turn(&history, &agent.interrupts, self.next, patch)
     }
 
     /// Never keep a provider's unfinished tool arguments or reasoning fields.

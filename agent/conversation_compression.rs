@@ -23,10 +23,21 @@ impl Compression<'_> {
     pub(crate) fn apply(
         &mut self,
         agent: &mut Agent,
+        store: Option<&mut Store>,
+        trigger: Trigger,
+        overflow: Option<&str>,
+        focus: Option<&str>,
+    ) -> Result<Option<CompactionReport>, String> {
+        self.apply_checked(agent, store, trigger, overflow, focus, None)
+    }
+    fn apply_checked(
+        &mut self,
+        agent: &mut Agent,
         mut store: Option<&mut Store>,
         trigger: Trigger,
         overflow: Option<&str>,
         focus: Option<&str>,
+        payload: Option<super::turn_overflow::PayloadLimit>,
     ) -> Result<Option<CompactionReport>, String> {
         let now = monotonic_seconds();
         let wall = SystemTime::now()
@@ -64,8 +75,11 @@ impl Compression<'_> {
             let mut report = next.run(history, trigger, self.engine, now, wall, focus);
             // A failed model request can be resumed from the stored input. Never
             // replace its original user row with a merged or synthetic request.
+            let ineffective =
+                payload.is_some_and(|limit| !limit.improved(history, &report.messages));
             if report.changed()
-                && (report.messages.is_empty()
+                && (ineffective
+                    || report.messages.is_empty()
                     || history.last().is_some_and(|m| m["role"] == "user")
                         && report.messages.last() != history.last())
             {
@@ -76,7 +90,14 @@ impl Compression<'_> {
                 report.after_rows = history.len();
                 report.after_tokens = report.before_tokens;
                 report.outcome = super::compaction::session::CompactionOutcome::Aborted;
-                report.error = Some("compaction would replace the active request".into());
+                report.error = Some(
+                    if ineffective {
+                        "compaction did not reduce payload size"
+                    } else {
+                        "compaction would replace the active request"
+                    }
+                    .into(),
+                );
             }
             report
         };
@@ -103,8 +124,11 @@ pub(crate) fn model_request(
     runtime: &mut Compression<'_>,
     budget: usize,
     recovery: &super::turn_truncation::LengthRecovery,
-    empty: &super::turn_empty_response::EmptyTurn,
-) -> Result<(super::turn_response_check::TurnReply, usize), String> {
+    retry: (
+        &super::turn_empty_response::EmptyTurn,
+        &mut super::turn_recovery::RetryPatch,
+    ),
+) -> Result<(super::turn_api_error::Attempt, usize), String> {
     use super::compaction::policy::stated_window;
     let mut calls = 0;
     let mut overflow = None;
@@ -134,7 +158,7 @@ pub(crate) fn model_request(
             }
         }
         calls += 1;
-        match recovery.request(agent, provider, empty) {
+        match recovery.request(agent, provider, retry.0, retry.1) {
             Ok(reply) => return Ok((reply, calls)),
             Err(error)
                 if calls < budget
@@ -146,4 +170,30 @@ pub(crate) fn model_request(
             Err(error) => return Err(error),
         }
     }
+}
+
+/// A structured failure contributes a normalized window, never provider
+/// text. Only retry when the compressor actually changed the transcript.
+pub(crate) fn recover_provider_window(
+    runtime: Option<&mut Compression<'_>>,
+    agent: &mut Agent,
+    store: Option<&mut Store>,
+    window: Option<usize>,
+    payload: Option<super::turn_overflow::PayloadLimit>,
+    attempts: &mut usize,
+) -> Result<bool, String> {
+    let Some(runtime) = runtime else {
+        return Ok(false);
+    };
+    if *attempts >= runtime.session.policy.max_attempts || !runtime.session.policy.enabled {
+        return Ok(false);
+    }
+    *attempts += 1;
+    let hint = window
+        .map(|n| format!("maximum context length is {n} tokens"))
+        .unwrap_or_else(|| "payload too large".into());
+    Ok(runtime
+        .apply_checked(agent, store, Trigger::Overflow, Some(&hint), None, payload)?
+        .as_ref()
+        .is_some_and(CompactionReport::changed))
 }

@@ -160,67 +160,43 @@ pub fn evict_stale_outbound_tool_images(
     retired: &mut HashSet<String>,
     many_image_safe: bool,
 ) -> usize {
+    use crate::agent::image_eviction_policy::{latched_retire_count, ImageBudget, ImageLoad};
     let mut carriers = Vec::new();
-    let mut reserved = (0usize, 0usize);
-    for (i, r) in rows.iter().enumerate().rev() {
-        let mut bytes = 0;
-        let mut n = 0;
-        for part in parts(r).iter().filter(|p| image(p)) {
-            n += 1;
-            bytes += image_url(part)
-                .or_else(|| part["source"]["data"].as_str())
-                .unwrap_or_default()
-                .len();
-        }
-        if r["role"] == "tool" && n > 0 {
-            carriers.push((i, n, bytes));
-        } else {
-            reserved.0 += n;
-            reserved.1 += bytes;
-        }
-    }
-    let limit = if many_image_safe { 100 } else { 20 };
-    let mut retire = 0;
-    for start in 0..carriers.len() {
-        let total = carriers.len() - start;
-        let floor = total.min(3);
-        let (mut n, mut bytes) = reserved;
-        let mut window = 0usize;
-        let mut byte_window = 0;
-        for (_, blocks, size) in &carriers[start..] {
-            n += blocks;
-            bytes += size;
-            if bytes > 24_000_000 {
-                break;
-            }
-            byte_window += 1;
-            if n <= limit {
-                window += 1;
+    let mut indexes = Vec::new();
+    let mut ids = Vec::new();
+    let mut reserved = ImageLoad::default();
+    for (i, row) in rows.iter().enumerate().rev() {
+        let mut load = ImageLoad::default();
+        for part in parts(row).iter().filter(|v| image(v)) {
+            if row["role"] == "tool" {
+                load.add_part(part)
+            } else {
+                reserved.add_part(part)
             }
         }
-        let cut = if reserved.0 > limit && byte_window >= floor {
-            let quantum = (byte_window - floor + 1).min(8);
-            (total - floor) / quantum * quantum
-        } else {
-            let quantum = window.saturating_sub(floor).clamp(1, 8);
-            ((total - window).div_ceil(quantum) * quantum).min(total)
-        };
-        retire = retire.max(cut);
-    }
-    if let Some(j) = carriers.iter().position(|(i, _, _)| {
-        rows[*i]["tool_call_id"]
-            .as_str()
-            .is_some_and(|id| retired.contains(id))
-    }) {
-        retire = retire.max(carriers.len() - j);
-    }
-    for &(i, _, _) in &carriers[carriers.len() - retire..] {
-        if let Some(id) = rows[i]["tool_call_id"].as_str().filter(|s| !s.is_empty()) {
-            retired.insert(id.into());
+        if load.blocks > 0 {
+            carriers.push(load);
+            indexes.push(i);
+            ids.push(row["tool_call_id"].as_str());
         }
-        strip(&mut rows[i], true);
     }
-    retire
+    let cut = ImageBudget::new(many_image_safe).retire_count(&carriers, reserved);
+    let cut = latched_retire_count(cut, &ids, retired);
+    for i in &indexes[indexes.len() - cut..] {
+        strip(&mut rows[*i], true);
+    }
+    cut
+}
+
+pub(crate) fn prepare_outbound_images(rows: &mut [Value], retired: &mut HashSet<String>) -> usize {
+    use crate::agent::image_eviction_policy::{
+        source, within_many_image_limit, OUTBOUND_IMAGE_LIMIT,
+    };
+    let images = rows.iter().flat_map(parts).filter(|p| image(p));
+    // Only inspect dimensions if they change the ceiling.
+    let safe = images.clone().take(OUTBOUND_IMAGE_LIMIT + 1).count() > OUTBOUND_IMAGE_LIMIT
+        && images.map(source).all(within_many_image_limit);
+    evict_stale_outbound_tool_images(rows, retired, safe)
 }
 pub fn parse_payload_limit_bytes(error: &str) -> Option<usize> {
     let lower = error.to_ascii_lowercase();

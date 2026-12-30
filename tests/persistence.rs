@@ -1076,7 +1076,7 @@ mod validation_storage {
     fn sql_int(d: &Dir, sql: &str) -> i64 {
         connection(d).query_row(sql, [], |row| row.get(0)).unwrap()
     }
-    fn dispatches(d: &Dir) -> i64 {
+    pub(super) fn dispatches(d: &Dir) -> i64 {
         if sql_int(
             d,
             "SELECT count(*) FROM sqlite_master WHERE name='tool_dispatch_attempts'",
@@ -1569,5 +1569,257 @@ mod validation_storage {
             ),
             1
         );
+    }
+}
+
+mod provider_recovery {
+    use super::{validation_storage::dispatches, *};
+
+    fn busy(code: u16) -> Value {
+        json!({"status_code":code,"headers":{"Retry-After":"0.002","Authorization":"secret-test-header"},
+            "error":{"message":"private-test-message"},"usage":{"prompt_tokens":12,"completion_tokens":3,"cost_usd":"0.125"}})
+    }
+    fn input(replies: &[Value]) -> String {
+        use std::fmt::Write;
+        let mut s = String::new();
+        for v in replies {
+            writeln!(s, "{v}").unwrap();
+        }
+        s
+    }
+    fn chat(d: &Dir, s: &str, success: bool) -> (Vec<Value>, String) {
+        let out = d.command(&["chat", "--session", "s", "go"], d.0.to_str(), s);
+        let err = String::from_utf8(out.stderr).unwrap();
+        let stdout = String::from_utf8(out.stdout).unwrap();
+        assert_eq!(out.status.success(), success, "{stdout} {err}");
+        let session = d.session();
+        for value in [
+            &stdout,
+            &err,
+            &json!(session.agent().history()).to_string(),
+            &session.status().to_string(),
+        ] {
+            for private in [
+                "private-test-message",
+                "secret-test-header",
+                "private-test-body",
+            ] {
+                assert!(!value.contains(private), "{value}");
+            }
+        }
+        (
+            stdout
+                .lines()
+                .map(|s| serde_json::from_str(s).unwrap())
+                .collect(),
+            err,
+        )
+    }
+    fn configured(attempts: usize, cycles: usize) -> Dir {
+        let d = Dir::new();
+        fs::write(
+            d.0.join("config.yaml"),
+            json!({"agent":{"api_max_retries":attempts,"auto_recovery_cycles":cycles}}).to_string(),
+        )
+        .unwrap();
+        d
+    }
+    #[test]
+    fn transient_then_success_is_persisted_once() {
+        let d = Dir::new();
+        let mut ok = answer().0;
+        ok["usage"] = json!({"prompt_tokens":4,"completion_tokens":1});
+        let (rows, _) = chat(&d, &input(&[busy(429), ok]), true);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0], rows[1]);
+        assert_eq!(rows[2]["answer"], "complete");
+        let first = d.session().status();
+        assert_eq!(first["usage"]["api_call_count"], 2);
+        assert_eq!(first["usage"]["total_tokens"], 20);
+        assert_eq!(first["usage"]["cost_status"], "estimated");
+        assert_eq!(first["phase"], "complete");
+        assert_eq!(d.session().status()["usage"], first["usage"]);
+        assert_eq!(d.session().agent().history().len(), 2);
+        assert_eq!(dispatches(&d), 0);
+    }
+    #[test]
+    fn failure_after_write_does_not_repeat_dispatch() {
+        let d = Dir::new();
+        let (rows, _) = chat(&d, &input(&[tool().0, busy(503), answer().0]), true);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[1], rows[2]);
+        assert_eq!(rows[1]["messages"].as_array().unwrap().len(), 3);
+        assert_eq!(dispatches(&d), 1);
+        let s = d.session();
+        assert_eq!(s.agent().todos.snapshot()["revision"], 1);
+        assert_eq!(s.agent().history().len(), 4);
+        assert_eq!(s.status()["usage"]["api_call_count"], 3);
+        assert!(!s.verdict().eligible());
+    }
+    #[test]
+    fn failure_before_write_creates_no_phantom_dispatch() {
+        let d = Dir::new();
+        chat(&d, &input(&[busy(502), tool().0, answer().0]), true);
+        assert_eq!(dispatches(&d), 1);
+        assert_eq!(d.session().agent().todos.snapshot()["revision"], 1);
+        assert_eq!(d.session().status()["usage"]["api_call_count"], 3);
+    }
+    #[test]
+    fn failed_answer_after_tool_is_not_resumable() {
+        let d = configured(1, 0);
+        let (rows, _) = chat(&d, &input(&[tool().0, busy(503), tool().0]), false);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(dispatches(&d), 1);
+        assert_eq!(d.session().status()["phase"], "stopped");
+        assert!(!d.session().verdict().eligible());
+        assert_eq!(d.session().status()["usage"]["api_call_count"], 2);
+    }
+    #[test]
+    fn normal_attempt_limit_counts_the_first_request() {
+        let d = Dir::new();
+        let (rows, _) = chat(
+            &d,
+            &input(&[busy(503), busy(503), busy(503), tool().0]),
+            false,
+        );
+        assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|v| v == &rows[0]));
+        assert_eq!(dispatches(&d), 0);
+        let s = d.session().status();
+        assert_eq!(s["phase"], "stopped");
+        assert_eq!(s["usage"]["api_call_count"], 3);
+        assert_eq!(s["usage"]["total_tokens"], 45);
+    }
+    #[test]
+    fn response_cannot_raise_configured_attempt_limit() {
+        let d = configured(1, 0);
+        let mut e = busy(429);
+        e["config"] = json!({"agent":{"api_max_retries":99,"auto_recovery_cycles":5}});
+        let (rows, _) = chat(&d, &input(&[e, answer().0]), false);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(d.session().status()["usage"]["api_call_count"], 1);
+    }
+    #[test]
+    fn explicit_auto_recovery_runs_once() {
+        let d = configured(1, 1);
+        let (rows, _) = chat(&d, &input(&[busy(503), answer().0]), true);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(d.session().status()["usage"]["api_call_count"], 2);
+    }
+    #[test]
+    fn response_unauthorized_is_terminal() {
+        let d = Dir::new();
+        let (rows, err) = chat(&d, &input(&[busy(401), tool().0]), false);
+        assert_eq!(rows.len(), 1);
+        assert!(err.contains("401"));
+        assert_eq!(d.session().agent().history().len(), 1);
+        assert_eq!(dispatches(&d), 0);
+    }
+    #[test]
+    fn continuation_reduced_only_on_the_wire() {
+        let d = Dir::new();
+        let limited = json!({"status_code":400,"message":"max_tokens is limited to 1024"});
+        let (rows, _) = chat(
+            &d,
+            &(length_frame("start") + &input(&[limited, busy(503)]) + LENGTH_END),
+            true,
+        );
+        assert_eq!(rows[1]["max_tokens"], 8192);
+        assert_eq!(rows[2]["max_tokens"], 960);
+        assert_eq!(rows[2]["messages"], rows[1]["messages"]);
+        assert_eq!(rows[2], rows[3]);
+        assert_eq!(rows[4]["answer"], "start\nend");
+        let s = d.session();
+        assert_eq!(s.status()["usage"]["api_call_count"], 4);
+        assert_eq!(s.agent().history().len(), 2);
+        assert_eq!(s.agent().history()[1]["content"], "start\nend");
+    }
+    #[test]
+    fn failure_after_length_keeps_one_partial() {
+        let d = Dir::new();
+        chat(
+            &d,
+            &(length_frame("start") + &input(&[busy(403), tool().0])),
+            false,
+        );
+        let s = d.session();
+        assert_eq!(s.status()["phase"], "stopped");
+        assert_eq!(s.agent().history().len(), 2);
+        assert_eq!(s.agent().history()[1]["content"], "start");
+        assert_eq!(dispatches(&d), 0);
+    }
+    #[test]
+    fn drained_event_and_usage_frame_then_plain_reply() {
+        let d = Dir::new();
+        let s=format!("event: error\ndata: {}\n\ndata: {{\"choices\":[],\"usage\":{{\"prompt_tokens\":2,\"completion_tokens\":1}}}}\n\ndata: [DONE]\n\n{}",busy(503),LENGTH_END);
+        let (rows, _) = chat(&d, &s, true);
+        assert_eq!(rows[0], rows[1]);
+        let s = d.session().status();
+        assert_eq!(s["usage"]["api_call_count"], 2);
+        assert_eq!(s["usage"]["total_tokens"], 3);
+    }
+    #[test]
+    fn partial_stream_must_not_repeat() {
+        let d = Dir::new();
+        let s=format!("data: {{\"choices\":[{{\"delta\":{{\"content\":\"start\"}}}}]}}\n\nevent: error\ndata: {}\n\ndata: [DONE]\n\n{}\n",busy(503),tool().0);
+        let (rows, _) = chat(&d, &s, false);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(dispatches(&d), 0);
+        assert_eq!(d.session().status()["usage"]["api_call_count"], 1);
+        assert_eq!(d.session().agent().history().len(), 1);
+    }
+    #[test]
+    fn incomplete_event_has_no_confirmed_usage() {
+        let d = Dir::new();
+        let (rows, _) = chat(&d, &format!("event: error\ndata: {}\n\n", busy(503)), false);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(d.session().status()["usage"]["api_call_count"], 0);
+    }
+    #[test]
+    fn invalid_json_does_not_retry() {
+        let d = Dir::new();
+        let (rows, _) = chat(&d, &format!("{{invalid\n{}\n", tool().0), false);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(dispatches(&d), 0);
+    }
+    #[test]
+    fn answer_only_resume_stays_single_shot() {
+        let d = Dir::new();
+        pause(&d);
+        let out = d.command(
+            &["resume", "s"],
+            d.0.to_str(),
+            &input(&[busy(503), tool().0]),
+        );
+        assert!(!out.status.success());
+        assert_eq!(String::from_utf8(out.stdout).unwrap().lines().count(), 1);
+        assert_eq!(dispatches(&d), 1);
+        assert_eq!(d.session().agent().todos.snapshot()["revision"], 1);
+    }
+}
+
+#[test]
+fn provider_recovery_notifications() {
+    let d = Dir::new();
+    fs::write(
+        d.0.join("config.yaml"),
+        r#"{"agent":{"api_max_retries":2,"auto_recovery_cycles":1}}"#,
+    )
+    .unwrap();
+    let err =
+        json!({"status_code":503,"error":{"message":"private-test-message","retry_after":0.002}});
+    let out = d.command(
+        &["chat", "--stream-events", "go"],
+        d.0.to_str(),
+        &format!("{err}\n{err}\n{LENGTH_END}"),
+    );
+    let events = String::from_utf8(out.stderr).unwrap();
+    assert!(out.status.success(), "{events}");
+    assert!(events.contains("再要求"));
+    assert!(events.contains("自動復旧 1/1"));
+    assert!(!events.contains("private-test-message"));
+    for line in events.lines() {
+        let row: Value = serde_json::from_str(line).unwrap();
+        assert_eq!(row["event"], "warning");
     }
 }

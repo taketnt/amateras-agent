@@ -273,7 +273,7 @@ pub(crate) fn wait_for_retry(delay: Duration, control: &InterruptControl) {
     }
 }
 
-fn jitter_sample() -> f64 {
+pub(crate) fn jitter_sample() -> f64 {
     use std::hash::{BuildHasher, Hasher};
     let sample = std::collections::hash_map::RandomState::new()
         .build_hasher()

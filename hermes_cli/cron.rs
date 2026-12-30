@@ -564,8 +564,13 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir =
-            std::env::temp_dir().join(format!("amateras-cron-cli-{}-{stamp}", std::process::id()));
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let seq = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "amateras-cron-cli-{}-{stamp}-{seq}",
+            std::process::id()
+        ));
         std::fs::create_dir(&dir).unwrap();
         let profile = Profile(dir);
         test(&profile.0);

@@ -22,7 +22,31 @@ pub fn seen_through(kind: &str, payload: &Value) -> i64 {
     }
     let seq = &payload["seen_through_seq"];
     seq.as_i64()
-        .or_else(|| seq.as_str()?.trim().parse().ok())
+        .or_else(|| seq.as_bool().map(i64::from))
+        .or_else(|| {
+            seq.as_f64()
+                .filter(|n| seq.is_f64() && *n >= i64::MIN as f64 && *n < -(i64::MIN as f64))
+                .map(|n| n as i64)
+        })
+        .or_else(|| {
+            let text = seq.as_str()?.trim();
+            let mut digits = String::new();
+            let mut prev_digit = false;
+            for (i, c) in text.chars().enumerate() {
+                if i == 0 && matches!(c, '+' | '-') {
+                    digits.push(c);
+                } else if c == '_' && prev_digit {
+                    prev_digit = false;
+                } else {
+                    digits.push(char::from(b'0' + crate::utils::text::decimal(c)? as u8));
+                    prev_digit = true;
+                }
+            }
+            if !prev_digit {
+                return None;
+            }
+            digits.parse().ok()
+        })
         .unwrap_or(0)
 }
 
@@ -223,5 +247,18 @@ mod tests {
         assert_eq!(seen_through("turn.deferred", &p), 0);
         assert_eq!(seen_through("turn.completed", &p), 15);
         assert_eq!(seen_through("turn.completed", &json!({})), 0);
+    }
+}
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn seen_sequence() {
+        for seq in [json!("１２_３"), json!(123.5), json!(" +123 ")] {
+            let payload = json!({"reason":NOT_REACHED_REASON,"seen_through_seq":seq});
+            assert_eq!(seen_through("turn.completed", &payload), 123);
+            assert_eq!(seen_through("turn.deferred", &payload), 0);
+        }
     }
 }

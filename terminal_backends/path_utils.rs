@@ -25,3 +25,19 @@ pub fn sanitize_task_id_for_path(task_id: &str) -> String {
         &digest[..12]
     )
 }
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn task_component() {
+        let clean = sanitize_task_id_for_path;
+        assert_eq!(clean(""), "default");
+        assert_eq!(clean("a:b"), "a_b-6783a31eabf6");
+        assert_eq!(clean(&"a".repeat(128)), "a".repeat(128));
+        assert_eq!(clean(&"a".repeat(129)).len(), 128);
+        assert!(clean("..").starts_with("task-"));
+        assert!(clean("abc.").starts_with("abc-"));
+        assert!(clean("日本/a").starts_with("a-"));
+    }
+}

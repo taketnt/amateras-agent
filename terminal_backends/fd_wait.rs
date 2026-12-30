@@ -50,3 +50,50 @@ pub fn open_fd_waiter<S: Selector>(
         selector: Some(selector),
     }))
 }
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    struct Probe<'a>(&'a std::cell::Cell<usize>);
+    impl Selector for Probe<'_> {
+        fn wait_readable(&mut self, timeout: Duration) -> io::Result<bool> {
+            Ok(timeout == Duration::ZERO)
+        }
+        fn close(&mut self) {
+            self.0.set(self.0.get() + 1);
+        }
+    }
+    #[test]
+    fn fallback_and_close() {
+        let closed = std::cell::Cell::new(0);
+        let mut calls = Vec::new();
+        let mut waiter = open_fd_waiter(2048, false, |fd, poll| {
+            calls.push((fd, poll));
+            if poll {
+                Ok(Probe(&closed))
+            } else {
+                Err(io::ErrorKind::Unsupported.into())
+            }
+        })
+        .unwrap()
+        .unwrap();
+        assert_eq!(calls, [(2048, false), (2048, true)]);
+        assert!(waiter.wait(-1.).unwrap());
+        assert!(!waiter.wait(1.).unwrap());
+        waiter.close();
+        assert!(waiter.wait(0.).is_err());
+        drop(waiter);
+        assert_eq!(closed.get(), 1);
+        assert!(open_fd_waiter::<Probe>(9, true, |_, poll| {
+            assert!(!poll);
+            Err(io::ErrorKind::Unsupported.into())
+        })
+        .is_err());
+        assert!(open_fd_waiter::<Probe>(9, false, |_, poll| {
+            assert!(!poll);
+            Err(io::Error::from_raw_os_error(9))
+        })
+        .unwrap()
+        .is_none());
+    }
+}

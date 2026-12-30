@@ -137,3 +137,18 @@ pub fn compact_result(result: &Value, user_message: &Value) -> Value {
     }
     out
 }
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn surviving_turn_identity() {
+        let input = json!({"result":{"current_turn_message_uid":"gone","current_turn_message_uids":["kept"],"messages":[{"role":"user","content":"same"},{"role":"assistant","_absorbed_message_uids":["kept"],"_turn_token":"tmp"},{"role":"tool"}]}});
+        let out = compact_result(&input, &json!("same"));
+        assert_eq!(
+            out["result"]["messages"],
+            json!([{"role":"assistant","_absorbed_message_uids":["kept"]},{"role":"tool"}])
+        );
+        assert_eq!(compact_result(&out, &Value::Null), out);
+    }
+}

@@ -1,11 +1,12 @@
 //! Match the gateway's human-readable and legacy ISO timestamp prefixes.
+use crate::utils::text::{decimal, whitespace};
 fn numbered(value: &str, pattern: &[u8]) -> bool {
-    value.len() == pattern.len()
-        && value.bytes().zip(pattern).all(|(v, p)| {
+    value.chars().count() == pattern.len()
+        && value.chars().zip(pattern).all(|(v, p)| {
             if *p == b'#' {
-                v.is_ascii_digit()
+                decimal(v).is_some()
             } else {
-                v == *p
+                v == char::from(*p)
             }
         })
 }
@@ -33,7 +34,30 @@ pub fn strip_leading_timestamp_prefixes(mut content: &str) -> &str {
         if !valid(stamp) {
             break;
         }
-        content = rest.trim_start();
+        content = rest.trim_start_matches(whitespace);
     }
     content
+}
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn consecutive_prefixes() {
+        assert_eq!(
+            strip_leading_timestamp_prefixes(
+                "[Mon ２０２６-１２-３０ １２:３４:５６ JST]\u{1f}[2026-12-30Tfoo]本文"
+            ),
+            "本文"
+        );
+        for bad in [
+            "[MON 2026-12-30 12:34:56]",
+            "[Mon 2026-12-30 12:34:56 J\rST]",
+            " [2026-12-30Tfoo]",
+            "[2026-12-30T]",
+            "[2026-12-3²Tx]",
+        ] {
+            assert_eq!(strip_leading_timestamp_prefixes(bad), bad);
+        }
+    }
 }

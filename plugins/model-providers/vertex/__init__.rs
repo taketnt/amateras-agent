@@ -26,66 +26,47 @@ pub fn register(registry: &mut Registry) -> Result<(), String> {
 
 use serde_json::Value;
 pub fn build_extra_body(model: &str, reasoning: &Value) -> Value {
-    let name = model
-        .trim()
-        .rsplit('/')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    if !reasoning.is_object() || !name.starts_with("gemini") {
-        return json!({});
+    use crate::agent::{
+        gemini_model_family::snake_case_gemini_thinking_config,
+        reasoning_effort::gemini_thinking_config,
+    };
+    match gemini_thinking_config(model, reasoning)
+        .and_then(|raw| snake_case_gemini_thinking_config(&raw))
+    {
+        Some(config) => json!({"extra_body":{"google":{"thinking_config":config}}}),
+        None => json!({}),
     }
-    let effort = reasoning["effort"]
-        .as_str()
-        .unwrap_or("medium")
-        .trim()
-        .to_ascii_lowercase();
-    let disabled = reasoning["enabled"] == false || effort == "none";
-    let high = matches!(
-        effort.as_str(),
-        "high" | "xhigh" | "max" | "ultra" | "persistent"
-    );
-    let helium = name.starts_with("gemini-helium") || name.starts_with("gemini-4-helium");
-    let major = name
-        .strip_prefix("gemini-")
-        .and_then(|s| s.split(['.', '-']).next())
-        .and_then(|s| s.parse::<u32>().ok())
-        .unwrap_or_default();
-    let mut config = json!({"include_thoughts":!disabled});
-    if major >= 4 || helium {
-        let xhigh =
-            helium || name.starts_with("gemini-4-hydrogen") || name.starts_with("gemini-4-neon");
-        let level = if disabled || effort == "minimal" {
-            if helium {
-                "minimal"
-            } else {
-                "low"
-            }
-        } else if effort == "low" {
-            "low"
-        } else if high && xhigh && effort != "high" {
-            "xhigh"
-        } else if high {
-            "high"
-        } else {
-            "medium"
-        };
-        config["thinking_level"] = json!(level)
-    } else if name.starts_with("gemini-2.5-") {
-        if disabled {
-            config["thinking_budget"] = json!(0)
+}
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn vertex_aliases() {
+        let mut registry = Registry::new();
+        register(&mut registry).unwrap();
+        let profile = registry.get_provider_profile("vertex").unwrap();
+        assert_eq!(profile.as_mapping()["auth_type"], "vertex");
+        assert_eq!(profile.as_mapping()["env_vars"], json!([]));
+        assert!(profile.models_endpoint(None).is_none());
+        for name in [
+            "vertex",
+            "google-vertex",
+            "vertex-ai",
+            "gcp-vertex",
+            "vertexai",
+        ] {
+            assert!(registry.get_provider_profile(name).is_some());
         }
-    } else if major >= 3 || name.ends_with("-latest") {
-        let level = if disabled {
-            "low"
-        } else if high {
-            "high"
-        } else if name.contains("pro") || matches!(effort.as_str(), "minimal" | "low") {
-            "low"
-        } else {
-            "medium"
-        };
-        config["thinking_level"] = json!(level)
+        assert_eq!(
+            build_extra_body("google/gemini-4-hydrogen", &json!({"effort":"max"})),
+            json!({"extra_body":{"google":{"thinking_config":{"thinking_level":"xhigh","include_thoughts":true}}}})
+        );
+        assert_eq!(
+            build_extra_body("gemini-2.5-pro", &json!({"enabled":false}))["extra_body"]["google"]
+                ["thinking_config"]["thinking_budget"],
+            0
+        );
+        assert_eq!(build_extra_body("other", &json!({})), json!({}));
     }
-    json!({"extra_body":{"google":{"thinking_config":config}}})
 }

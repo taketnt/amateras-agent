@@ -21,7 +21,7 @@ pub fn elevenlabs_error_detail(body: &Value) -> String {
     };
     if nonempty(&detail["message"]) {
         display(&detail["message"])
-    } else if nonempty(detail) {
+    } else if detail.is_object() || nonempty(detail) {
         display(detail)
     } else {
         String::new()
@@ -45,4 +45,30 @@ pub fn elevenlabs_api_failure(
         };
     }
     format!("{label} error (HTTP {status}): {msg}")
+}
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn error_fallbacks() {
+        use serde_json::json;
+        assert_eq!(
+            elevenlabs_error_detail(&json!({"detail":"","error":{}})),
+            "{}"
+        );
+        assert_eq!(
+            elevenlabs_api_failure(
+                "voice",
+                Some(403),
+                &json!({"detail":{"message":"refused"}}),
+                "missing"
+            ),
+            "voice error (HTTP 403): refused"
+        );
+        assert_eq!(
+            elevenlabs_api_failure("voice", None, &json!({"error":"ignored"}), "offline"),
+            "offline"
+        );
+    }
 }

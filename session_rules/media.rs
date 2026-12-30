@@ -118,3 +118,20 @@ pub fn spillover_names_in_text(texts: &[&str]) -> HashSet<String> {
         .filter_map(|r| r.strip_prefix("cache/spillover/").map(str::to_owned))
         .collect()
 }
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn archive_components() {
+        let texts = [r"spillover\\a.md spillover/a.md cache/pruned/b.txt spillover/.."];
+        assert_eq!(
+            spillover_names_in_text(&texts),
+            HashSet::from(["a.md".into()])
+        );
+        assert_eq!(
+            retirement_candidates_in_text(&texts),
+            HashSet::from(["a.md".into(), "cache/pruned/b.txt".into()])
+        );
+    }
+}

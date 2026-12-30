@@ -3,6 +3,7 @@ use super::{
     display_kinds::is_machinery, timestamps::strip_leading_timestamp_prefixes,
     turn_spans::span_texts,
 };
+use crate::utils::text::whitespace;
 use serde_json::{json, Value};
 
 pub const MERGED_TURN_PREFIX: &str = "_merged_turn_prefix";
@@ -33,8 +34,8 @@ pub fn row_provenance_tag(message: &Value) -> &'static str {
 }
 
 pub fn is_delegation_text(text: &str) -> bool {
-    strip_leading_timestamp_prefixes(text.trim_start())
-        .trim_start()
+    strip_leading_timestamp_prefixes(text.trim_start_matches(whitespace))
+        .trim_start_matches(whitespace)
         .starts_with("[ASYNC DELEGATION")
 }
 
@@ -56,7 +57,8 @@ pub fn can_fold_user_sources(
                     .is_some_and(|s| s.starts_with(TODO));
         }
         let raw = row["content"].as_str().unwrap_or_default();
-        let text = strip_leading_timestamp_prefixes(raw.trim_start()).trim();
+        let text = strip_leading_timestamp_prefixes(raw.trim_start_matches(whitespace))
+            .trim_matches(whitespace);
         if tag == "legacy" && (row["display_kind"] == "model_switch" || text.starts_with(TODO)) {
             continue;
         }
@@ -127,10 +129,10 @@ pub fn project_human_constituents(
     {
         let human = parts
             .into_iter()
-            .filter(|s| !s.trim().is_empty() && !is_runtime(s))
+            .filter(|s| !s.trim_matches(whitespace).is_empty() && !is_runtime(s))
             .collect::<Vec<_>>()
             .join("\n\n");
-        let merged = !human.trim().is_empty();
+        let merged = !human.trim_matches(whitespace).is_empty();
         return (human, merged, false);
     }
     let raw = content_to_text(content);
@@ -162,8 +164,10 @@ pub fn classify_user_row_provenance(
     let is_synthetic = !has_merged_human
         && !explicit_user
         && (row_provenance_tag(message) == "notice"
-            || (human_text.trim().is_empty()
-                && !content_to_text(&message["content"]).trim().is_empty()));
+            || (human_text.trim_matches(whitespace).is_empty()
+                && !content_to_text(&message["content"])
+                    .trim_matches(whitespace)
+                    .is_empty()));
     UserRowProvenance {
         is_synthetic,
         human_text: if is_synthetic {
@@ -174,5 +178,16 @@ pub fn classify_user_row_provenance(
         has_merged_human,
         explicit_user,
         is_summary: false,
+    }
+}
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn delegation_after_prefix() {
+        assert!(is_delegation_text(
+            "\u{1f}[2026-12-30Tnow]\u{1e}[ASYNC DELEGATION result]"
+        ));
     }
 }

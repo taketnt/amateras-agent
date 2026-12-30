@@ -10,9 +10,18 @@ pub fn configured_backend(config: &Value) -> String {
         .unwrap_or(DEFAULT_BACKEND)
         .to_ascii_lowercase()
 }
-#[derive(Default)]
 pub struct Registry {
     providers: BTreeMap<String, Box<dyn DelegationProvider>>,
+}
+impl Default for Registry {
+    fn default() -> Self {
+        crate::plugins::delegation::default::__init__::register(|provider| {
+            let builtin: Box<dyn DelegationProvider> = Box::new(provider);
+            Self {
+                providers: BTreeMap::from([(builtin.name().to_owned(), builtin)]),
+            }
+        })
+    }
 }
 impl Registry {
     pub fn register(&mut self, provider: Box<dyn DelegationProvider>) -> Result<(), &'static str> {

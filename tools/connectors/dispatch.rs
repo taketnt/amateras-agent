@@ -218,3 +218,26 @@ impl Dispatch<'_> {
         ))
     }
 }
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn connector_outcome() {
+        let name = "connectors__slack__read";
+        assert!(eligible(name));
+        assert!(!eligible("connectors__other__read"));
+        assert!(!eligible("local"));
+        let mut session = SessionDataUse::default();
+        let mut collector = collect_dispatch_facts(&mut session);
+        observe(
+            name,
+            &json!({"untrusted":true,"data_use":["private"],"error":{"code":REPLAY_STOPPED_CODE}}),
+            &mut collector,
+        );
+        let facts = collector.snapshot();
+        assert_eq!(facts.effect_disposition, Some("unknown"));
+        assert_eq!(facts.untrusted_source.as_deref(), Some(name));
+        assert!(facts.data_use.contains("private"));
+    }
+}

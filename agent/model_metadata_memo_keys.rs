@@ -44,3 +44,23 @@ pub fn endpoint_disk_slot((url, slot): &EndpointMemoKey) -> Option<String> {
         Some(format!("{url} [{slot}]"))
     }
 }
+
+#[test]
+fn catalog_slots_do_not_share_credentials_or_persist_minted_ids() {
+    use CredentialIdentity::*;
+    let slot = |credential| endpoint_memo_key("url", credential);
+    assert_eq!(slot(Anonymous), slot(Static("")));
+    assert_eq!(endpoint_disk_slot(&slot(Anonymous)).as_deref(), Some("url"));
+    assert_eq!(
+        endpoint_disk_slot(&slot(Static("abc"))).as_deref(),
+        Some("url [sha256:ba7816bf8f01cfea]")
+    );
+    assert_eq!(
+        endpoint_disk_slot(&slot(Source("abc"))).as_deref(),
+        Some("url [source:sha256:ba7816bf8f01cfea]")
+    );
+    let source = CredentialIdentity::minted();
+    assert_eq!(slot(source), slot(source));
+    assert_ne!(slot(source), slot(CredentialIdentity::minted()));
+    assert_eq!(endpoint_disk_slot(&slot(source)), None);
+}

@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use FailoverReason::*;
 
 pub const AUTH_ERROR: &str = "auth error";
+pub const PAYMENT_ERROR: &str = "payment error";
 pub const MODEL_INCOMPATIBLE: &str = "model incompatible with route";
 pub const MODEL_NOT_FOUND: &str = "model not found";
 const REQUEST_SHAPE: &[FailoverReason] = &[
@@ -73,7 +74,7 @@ pub fn fallback_label(f: &Failure<'_>, rung_spent: bool) -> Option<String> {
         return None;
     }
     if benches_provider(v) {
-        return Some("quota exhausted".into());
+        return Some(PAYMENT_ERROR.into());
     }
     let structured =
         (c["statusless_structured"] == true).then(|| String::from("structured provider error"));
@@ -125,5 +126,26 @@ pub fn stream_negotiation_reraises(v: &ClassifiedError) -> bool {
         )
         || v.status_code == Some(429)
         || benches_provider(v)
+        || v.error_context.get("welcome_refusal").is_some()
         || resend_cannot_help(v)
+}
+
+#[test]
+fn quota_and_welcome_refusal_are_not_stream_errors() {
+    let error = json!({"message":"failed"});
+    let mut verdict = classify_attempt(&error, "auto", "test", 0.);
+    verdict.reason = Unknown;
+    verdict.error_context = json!({"welcome_refusal":false});
+    assert!(stream_negotiation_reraises(&verdict));
+    verdict.error_context = json!({"quota_exhausted":true});
+    let failure = Failure {
+        error: &error,
+        verdict: &verdict,
+        rejects_parameter: false,
+    };
+    assert_eq!(
+        fallback_label(&failure, false).as_deref(),
+        Some("payment error")
+    );
+    assert!(stream_negotiation_reraises(&verdict));
 }

@@ -46,7 +46,7 @@ pub fn redact_for_export(raw: &str) -> String {
     if raw.split_whitespace().any(uuid) {
         return "[id]".into();
     }
-    if raw.bytes().filter(u8::is_ascii_digit).count() >= 7 {
+    if raw.bytes().filter(u8::is_ascii_digit).count() >= 6 {
         return "[phone]".into();
     }
     if raw
@@ -75,4 +75,10 @@ pub fn version(raw: &str) -> &str {
     } else {
         "unknown"
     }
+}
+
+#[test]
+fn six_digit_contacts_are_masked_before_truncation() {
+    assert_eq!(redact_for_export("123456"), "[phone]");
+    assert_eq!(redact_bounded("123-456", 4, ""), "[pho");
 }

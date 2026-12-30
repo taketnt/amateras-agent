@@ -29,20 +29,6 @@ pub fn profile_forwards_max_tokens(profile: Option<&Value>) -> bool {
     profile.is_some_and(|p| p["forwards_max_tokens"] == true)
 }
 
-fn remove_reasoning(v: &mut Value) {
-    if let Some(m) = v.as_object_mut() {
-        m.retain(|k, _| !reasoning_key(k));
-        for (_, item) in m.iter_mut() {
-            remove_reasoning(item);
-        }
-    }
-    if let Some(arr) = v.as_array_mut() {
-        for item in arr {
-            remove_reasoning(item);
-        }
-    }
-}
-
 pub fn resolve_aux_extra_body_reasoning(
     extra_body: &Value,
     projection_body: &Value,
@@ -62,7 +48,9 @@ pub fn resolve_aux_extra_body_reasoning(
     .into_iter()
     .any(contains_profile_reasoning_fields)
         || (!projection_handles_reasoning && reasoning_config.is_object());
-    if !reasoning_config.is_null() && emits {
+    if disabled {
+        merged.retain(|k, _| !reasoning_key(k));
+    } else if !reasoning_config.is_null() && emits {
         merged.retain(|k, _| !reasoning_key(k) || k.trim().eq_ignore_ascii_case("reasoning"));
     }
     let overrides: Vec<_> = merged
@@ -76,9 +64,46 @@ pub fn resolve_aux_extra_body_reasoning(
         }
     }
     merged.extend(overrides);
-    let mut result = Value::Object(merged);
-    if disabled {
-        remove_reasoning(&mut result);
-    }
-    result
+    Value::Object(merged)
+}
+
+#[test]
+fn projection_preserves_disable_controls_and_vendor_overrides() {
+    use serde_json::json;
+    let caller = json!({" Think ":true,"reasoning":{"effort":"high"},"other":1});
+    let off = json!({"thinking":{"type":"disabled"}});
+    assert_eq!(
+        resolve_aux_extra_body_reasoning(
+            &caller,
+            &off,
+            &Value::Null,
+            &Value::Null,
+            true,
+            &json!({"enabled":false}),
+            false
+        ),
+        json!({"other":1,"thinking":{"type":"disabled"}})
+    );
+    assert_eq!(
+        resolve_aux_extra_body_reasoning(
+            &caller,
+            &json!({" Think ":false}),
+            &Value::Null,
+            &Value::Null,
+            true,
+            &Value::Null,
+            false
+        ),
+        caller
+    );
+    assert!(contains_profile_reasoning_fields(
+        &json!({"vendor":{"ThinkingBudget":10}})
+    ));
+    assert!(!contains_profile_reasoning_fields(
+        &json!([{"thinking":true}])
+    ));
+    assert!(!profile_forwards_max_tokens(None));
+    assert!(profile_forwards_max_tokens(Some(
+        &json!({"forwards_max_tokens":true})
+    )));
 }

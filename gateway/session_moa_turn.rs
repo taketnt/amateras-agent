@@ -10,10 +10,15 @@ fn preset(value: &Value) -> ControlResult<&str> {
 }
 pub fn default_preset(config: &Value) -> &str {
     let m = &config["moa"];
-    preset(&m["default_preset"])
-        .ok()
-        .filter(|s| m["presets"].get(*s).is_some())
-        .unwrap_or("default")
+    let requested = preset(&m["default_preset"]).ok();
+    let mut names = m["presets"]
+        .as_object()
+        .into_iter()
+        .flat_map(|p| p.keys())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty() && s.len() <= 128 && !s.chars().any(char::is_control));
+    let first = names.next().unwrap_or("default");
+    names.find(|s| Some(*s) == requested).unwrap_or(first)
 }
 pub fn moa_override(name: &str) -> ControlResult {
     let v = json!(name);
@@ -88,4 +93,23 @@ pub fn queue_busy_moa(
     admit_moa_turn(&mut queued, platform, admitted, name)?;
     queued["text"] = json!(prompt.trim());
     Ok(json!({"event":queued,"stop_epoch":stop_epoch}))
+}
+
+#[test]
+fn named_presets_survive_queue_and_restore() {
+    let config = json!({"moa":{"default_preset":"absent","presets":{" named ":{}}}});
+    assert_eq!(default_preset(&config), "named");
+    assert_eq!(default_preset(&Value::Null), "default");
+    let event = json!({"text":"original"});
+    assert!(queue_busy_moa(&event, "go", "slack", true, "named", 2, 3).is_err());
+    let queued = queue_busy_moa(&event, " go ", "slack", true, "named", 2, 2).unwrap();
+    let mut envelope = json!({});
+    stamp_moa_turn(&queued["event"], &mut envelope).unwrap();
+    let mut restored = json!({});
+    restore_moa_turn(&envelope, &mut restored).unwrap();
+    assert_eq!(
+        arm_admitted_moa(&restored, |_| true).unwrap().unwrap()["model_override"]["model"],
+        "named"
+    );
+    assert_eq!(event, json!({"text":"original"}));
 }

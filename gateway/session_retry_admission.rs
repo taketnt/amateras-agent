@@ -46,3 +46,26 @@ impl<S, E> RetryRewrite<'_, S, E> {
     }
     pub fn unbind(self) {}
 }
+
+#[test]
+fn only_bound_objects_take_and_commit_once() {
+    let stores = [1, 1];
+    let sources = [2, 2];
+    let mut calls = 0;
+    let rewrite = TranscriptRewrite::ActiveReplace {
+        session_id: "s".into(),
+        messages: vec![],
+        expected_active_ids: vec![7],
+    };
+    let mut bound = bind(&stores[0], &sources[0], rewrite, || calls += 1);
+    assert!(!bound.committed());
+    assert!(bound.take(&sources[1], &stores[0]).is_none());
+    assert!(bound.take(&sources[0], &stores[1]).is_none());
+    assert!(bound.take(&sources[0], &stores[0]).is_some());
+    assert!(bound.take(&sources[0], &stores[0]).is_none());
+    assert!(bound.committed());
+    assert!(bound.applied);
+    assert!(!bound.committed());
+    bound.unbind();
+    assert_eq!(calls, 1);
+}

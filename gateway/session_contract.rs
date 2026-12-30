@@ -198,3 +198,37 @@ pub trait SessionAuthority {
         arguments: JsonObject,
     ) -> SessionResult<SessionHandle>;
 }
+
+#[test]
+fn wire_states_and_actor_capabilities_are_profile_scoped() {
+    use ExecutionState::*;
+    assert_eq!(CANONICAL_GATEWAY_PROTOCOL, "hermes-gateway-v1");
+    assert_eq!(
+        subscription_required(),
+        json!({"field":"subscription","detail":"resume required"})
+    );
+    assert_eq!(
+        [Idle, Running, Waiting, Unknown, Terminal].map(ExecutionState::as_str),
+        ["idle", "running", "waiting", "unknown", "terminal"]
+    );
+    let actor = SessionActor {
+        subject: "owner".into(),
+        profile_id: "p".into(),
+        capabilities: BTreeSet::from(["session:read".into()]),
+        transport_id: "local".into(),
+    };
+    let mut target = SessionRef {
+        profile_id: "p".into(),
+        session_id: "s".into(),
+    };
+    assert!(actor.require(&target, "session:read").is_ok());
+    assert_eq!(
+        actor.require(&target, "session:submit").unwrap_err().reason,
+        "permission_denied"
+    );
+    target.profile_id = "q".into();
+    assert_eq!(
+        actor.require(&target, "session:read").unwrap_err().reason,
+        "profile_mismatch"
+    );
+}

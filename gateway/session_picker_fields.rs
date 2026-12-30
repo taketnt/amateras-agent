@@ -46,6 +46,14 @@ pub fn fill_picker_fields(
             items.iter().map(|i| i.segment.clone()).collect(),
         )
         .map_err(unavailable)?;
+    apply_facts(items, &facts);
+    Ok(())
+}
+
+fn apply_facts(
+    items: &mut [PickerItem<'_>],
+    facts: &crate::persistence::conversation::sessions::PickerFacts,
+) {
     for item in items {
         let (preview, branch, last, pinned) = if let Some(e) = item.listed {
             (
@@ -73,7 +81,6 @@ pub fn fill_picker_fields(
         item.row["pinned"] = json!(pinned);
         item.row["last_reply"] = json!(facts.last_replies.get(&item.segment));
     }
-    Ok(())
 }
 fn sid(row: &Value) -> Option<SessionId> {
     row["session_id"].as_str().map(SessionId::from)
@@ -109,4 +116,54 @@ pub fn live_picker_page(
         fill_picker_fields(repo, &mut items)?;
     }
     Ok(sessions)
+}
+
+#[test]
+fn picker_uses_root_location_and_segment_activity() {
+    use crate::persistence::conversation::sessions::{PickerFacts, PickerRoot, PickerSegment};
+    let root = SessionId::from("root");
+    let tip = SessionId::from("tip");
+    let facts = PickerFacts {
+        roots: HashMap::from([(
+            root.clone(),
+            PickerRoot {
+                cwd: Some("/repo/sub".into()),
+                git_repo_root: Some("/repo".into()),
+            },
+        )]),
+        segments: HashMap::from([(
+            tip.clone(),
+            PickerSegment {
+                preview: "hi".into(),
+                git_branch: Some("main".into()),
+                pinned: true,
+                last_active: Some(2.),
+            },
+        )]),
+        last_replies: HashMap::from([(tip.clone(), Some("reply".into()))]),
+    };
+    let mut row = json!({});
+    let mut stale = json!({"preview":"existing"});
+    apply_facts(
+        &mut [
+            PickerItem {
+                row: &mut row,
+                root: root.clone(),
+                segment: tip,
+                listed: None,
+            },
+            PickerItem {
+                row: &mut stale,
+                root: root.clone(),
+                segment: root,
+                listed: None,
+            },
+        ],
+        &facts,
+    );
+    assert_eq!(
+        row,
+        json!({"preview":"hi","cwd":"/repo/sub","workspace":"/repo","git_branch":"main","pinned":true,"last_active_at":2.0,"last_reply":"reply"})
+    );
+    assert_eq!(stale, json!({"preview":"existing"}));
 }

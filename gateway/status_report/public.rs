@@ -177,7 +177,8 @@ fn normalize_stamp(raw: &str) -> Option<String> {
     let time = if tail.is_empty() {
         "00:00"
     } else {
-        tail.strip_prefix(['T', 't', ' '])?
+        // ISO input permits a single Unicode separator before the clock.
+        tail.get(tail.chars().next()?.len_utf8()..)?
     };
     let (time, zone) = if let Some(v) = time.strip_suffix(['Z', 'z']) {
         (v, "+00:00".to_owned())
@@ -331,4 +332,14 @@ mod tests {
             );
         }
     }
+}
+
+#[test]
+fn public_iso_time_accepts_single_unicode_separator() {
+    assert_eq!(
+        normalize_stamp("2024-03-01日09:00:00Z").as_deref(),
+        Some("2024-03-01T09:00:00+00:00")
+    );
+    assert_eq!(normalize_stamp("2024-03-01TT09:00:00Z"), None);
+    assert_eq!(normalize_stamp("2024-03-01T25:00"), None);
 }

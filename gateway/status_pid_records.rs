@@ -57,3 +57,27 @@ pub fn own_start_time(read: impl FnOnce(u32) -> Option<u64>) -> Option<u64> {
     *cache = Some((pid, time));
     Some(time)
 }
+
+#[test]
+fn stale_pid_requires_evidence_of_a_different_instance() {
+    use serde_json::json;
+    let pid = json!({"pid":7,"start_time":10});
+    let lock = json!({"pid":8,"start_time":20});
+    assert!(!names_a_previous_gateway(
+        &pid,
+        &json!({"pid":8,"start_time":10}),
+        |_| panic!()
+    ));
+    assert!(!names_a_previous_gateway(&pid, &lock, |_| {
+        ProcessState::Unknown
+    }));
+    assert!(!names_a_previous_gateway(&pid, &lock, |_| {
+        ProcessState::Running(10.0005)
+    }));
+    assert!(names_a_previous_gateway(&pid, &lock, |_| {
+        ProcessState::Running(30.)
+    }));
+    assert!(names_a_previous_gateway(&pid, &lock, |_| {
+        ProcessState::Absent
+    }));
+}

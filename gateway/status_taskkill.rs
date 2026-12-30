@@ -46,3 +46,21 @@ impl TreeTarget {
         }
     }
 }
+
+#[test]
+fn exit_decision_requires_original_target() {
+    use Decision::*;
+    let target =
+        TreeTarget::from_record(&serde_json::json!({"pid":7,"start_time":10}), 7, 10.).unwrap();
+    assert_eq!(target.taskkill_tree(7, 11., Ok(0), Some(true)), Stale);
+    assert_eq!(
+        target.taskkill_tree(7, 10., Ok(1), None),
+        WaitOnOriginalHandle(5000)
+    );
+    assert_eq!(target.taskkill_tree(7, 10., Ok(1), Some(false)), Failed);
+    assert_eq!(target.taskkill_tree(7, 10., Ok(1), Some(true)), Stopped);
+    assert_eq!(
+        target.taskkill_tree(7, 10., Err(std::io::ErrorKind::NotFound), None),
+        RequestVerifiedTermination
+    );
+}

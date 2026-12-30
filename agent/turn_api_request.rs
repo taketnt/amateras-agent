@@ -374,3 +374,46 @@ mod cache_request_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod wire_sequence_tests {
+    use super::*;
+    #[test]
+    fn repairs_empty_turns_before_middleware() {
+        let rows = [
+            json!({"role":"unexpected","content":"discard"}),
+            json!({"role":"assistant","content":" ","tool_calls":[]}),
+            json!({"role":"user","content":"next"}),
+        ];
+        build_request_payload(&rows, &[], &json!({"model":"local"}), |request| {
+            let sent = &request["messages"];
+            assert_eq!(sent.as_array().unwrap().len(), 2);
+            assert_eq!(
+                sent[0]["content"],
+                crate::agent::agent_runtime_helpers_placeholders::INTERRUPTED_PLACEHOLDER
+            );
+            assert!(sent[0].get("tool_calls").is_none());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(rows[1]["tool_calls"], json!([]));
+    }
+    #[test]
+    fn separates_repeated_ids_before_projection() {
+        let rows = [
+            json!({"role":"assistant","_tool_call_uids":{"same":["uid1","uid2"]},"tool_calls":[{"id":"same","function":{"name":"lookup","arguments":"{}"}},{"id":"same","function":{"name":"lookup","arguments":"{}"}}]}),
+            json!({"role":"tool","tool_call_id":"same","_tool_call_uid":"uid2","content":"two"}),
+            json!({"role":"tool","tool_call_id":"same","_tool_call_uid":"uid1","content":"one"}),
+        ];
+        let req = build_api_request(&rows, &[json!({})], &json!({"model":"local"})).unwrap();
+        let sent = &req["messages"];
+        assert_ne!(
+            sent[0]["tool_calls"][0]["id"],
+            sent[0]["tool_calls"][1]["id"]
+        );
+        assert_eq!(sent[1]["tool_call_id"], sent[0]["tool_calls"][1]["id"]);
+        assert_eq!(sent[2]["tool_call_id"], sent[0]["tool_calls"][0]["id"]);
+        assert!(!req.to_string().contains("_tool_call_uid"));
+        assert_eq!(rows[0]["tool_calls"][1]["id"], "same");
+    }
+}

@@ -105,6 +105,26 @@ SSEで同じ出力が大量に繰り返される場合は、応答の途中で `
 
 検出した断片は逐次通知せず、その応答に含まれるツール呼び出しは実行しません。それまでの通知は残ります。同じプロセスで次の要求を送る場合は、前の応答を `data: [DONE]` と空行で閉じてください。
 
+### ツールの呼び出しを検証する
+
+標準入出力の `chat` では、ローカルの `todo_list` と別名 `todo` を受け付けます。大文字小文字、空白やハイフン、CamelCase、末尾の `Tool` などの表記を補正してから、通常の実行権限を確認します。似た名前の別の操作を推測して実行することはありません。
+
+- 知らない名前には、対応する呼び出しIDで未実行の結果を返します。同じ応答にある有効な操作は処理します。全件が未知の応答が3回続くと、そのターンを停止します。
+- 引数はJSONオブジェクトか、その文字列表現を受け付けます。省略、空文字列、`null` は `{}` として扱います。引数が途中で切れ、出力上限による再生成の対象にもならない場合は、一括要求全体を実行せずに停止します。
+- 閉じたJSONに構文エラーがある場合や、配列などが渡された場合は、最初の2回は履歴を変えずに再要求します。3回目には未実行の理由をツールごとに返します。これを2巡しても直らなければ9回目で `malformed_tool_call` として停止します。会話のステップ数が先に尽きる場合もあります。
+- このとき、ほかの有効な呼び出しがすべてタスク一覧の読み取りなら、読み取りだけ実行して誤りを返します。書き込みが含まれる場合は、引数が直るまで一括要求のどの操作も実行しません。
+
+Rustでは `Agent::retry_receipts()` から、直近のターンでの名前・引数の再試行回数や結果、破棄した本文の文字数を確認できます。`Agent::turn_summary` は成功したツールを集計します。
+
+### セッションの利用量を確認する
+
+`status ID` の `usage` と `Agent::usage.snapshot()` に累計を表示します。SQLiteではセッションごと、モデルごとに集計し、既存のデータベースには初回接続時に集計列を追加します。過去の履歴から費用を逆算しません。
+
+- `api_call_count` は会話処理が受け取った応答数です。利用量のない応答、再要求で破棄した応答、`resume` の応答を含みます。応答を取得する前の通信エラーや、プロバイダーがエラーとして返したものは含みません。
+- `prompt_tokens` は通常入力とキャッシュ読み書きの合計です。`total_tokens` には出力を加え、出力の内数である `reasoning_tokens` を二重に加算しません。
+- `estimated_cost_usd` は金額が分かる応答のみの合計で、該当する応答がなければ `null` です。`priced_api_calls` は明示的な0ドルも含めて金額の分かる応答数を示します。実際の請求額を照会する機能はありません。
+- 応答の `usage.cost_usd`、`usage.cost` の順に優先し、金額がなければローカルの `pricing` または `profile.pricing` の100万トークンあたりの単価を使います。使用した区分の単価が足りない場合は金額を不明とします。会話履歴に応答の `usage` は保存しません。
+
 ### 回答本文が空のとき
 
 標準入出力の `chat` は、本文もツール呼び出しもない応答を受け取ると、同じプロバイダーに再要求します。標準入力には再要求に対する応答も渡してください。`--stream-events` で待機時間や打ち切りの通知を標準エラーに出せます。
@@ -116,7 +136,7 @@ SSEで同じ出力が大量に繰り返される場合は、応答の途中で `
 
 `$AMATERAS_HOME/config.yaml` の `agent.empty_response_guard.cost_threshold_usd` で正の金額を指定できます。`agent.empty_response_guard.enabled` を `false` にすると、連続判定と費用による早期終了を無効にします。費用は応答の `usage.cost_usd` または `usage.cost` を優先し、なければ利用量と手元の単価が揃う場合だけ推定します。外部への料金照会やモデルの自動切り替えは行いません。
 
-ライブラリで `TurnReply` を直接組み立てる場合は、新しいフィールド `empty_context` の指定が必要です。単発応答には `TurnReply::single`、再要求に対応する場合は `TurnReply::from_response` を使えます。`resume` は再要求しません。
+ライブラリで `TurnReply` を直接組み立てる場合は、`empty_context` と `usage` の指定が必要です。単発応答には `TurnReply::single`、再要求に対応する場合は `TurnReply::from_response` を使えます。`resume` は再要求しません。
 
 ### 出力上限で切れた応答を続ける
 
@@ -1329,8 +1349,8 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [hermes_sdk/tools](hermes_sdk/tools.rs) | [hermes_sdk/tools.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_sdk/tools.py) | 1.0.6 | 一部対応 | ツール引数の型検証・既定値補完と登録 |
 | [Gateway Runs](gateway/platforms/api_server_runs.rs) | [`gateway/platforms/api_server_runs.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_runs.py) | 1.0.6 | 一部対応 | テキスト入力、HTTP 202の応答形式、終了状態の判定。実行ID照会と再起動後の重複排除に対応 |
 | [外部CLI経由の推論](claude-subscription-directsdk/directsdk.rs) | [directsdk.py](https://github.com/NousResearch/hermes-official-plugins/blob/1b6b4148f3c6d11617caa9bca7b5ad634cba7df6/claude-subscription-directsdk/directsdk.py) · [MIT](notices/Claude-Subscription-DirectSDK.txt) | 0.5.12 | 一部対応 | 明示選択・履歴の応答確認とインライン画像の形式判定。HTTP中継は対象外。完了済みツール履歴を照合して再生。新規ツール実行、画像添付UIは未対応 |
-| [エージェントの状態](run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 通常はメモリ内で保持。セッションIDを指定すると履歴とタスクを保存 |
-| [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。明示的な圧縮と上限超過時の再試行、割り込み、反復上限、出力上限で切れた本文の結合とツール要求の再生成、思考タグの除去、作業予告・回答断片・空応答への再要求に対応。並列ツール実行は未対応 |
+| [エージェントの状態](run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 利用量・再試行・ツール実行を集計。セッションIDを指定すると履歴、タスク、利用量を保存 |
+| [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。明示的な圧縮と上限超過時の再試行、割り込み、反復上限、出力上限で切れた本文の結合とツール要求の再生成、思考タグの除去、作業予告・回答断片・空応答・不正なツール引数への再要求と利用量集計に対応。並列ツール実行は未対応 |
 | [anthropic_adapter](agent/anthropic_adapter.rs) | [`agent/anthropic_adapter.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_adapter.py) | 1.0.6 | 一部対応 | 要求パラメーター組み立て・使用量補正。SDK通信なし |
 | [anthropic_credentials](agent/anthropic_credentials.rs) | [`agent/anthropic_credentials.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_credentials.py) | 1.0.6 | 一部対応 | APIキー形式と明示設定の判定。認証中継なし |
 | [anthropic_endpoints](agent/anthropic_endpoints.rs) | [`agent/anthropic_endpoints.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_endpoints.py) | 1.0.6 | 一部対応 | 接続先の分類のみ |
@@ -1371,7 +1391,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_final_response](agent/turn_final_response.rs) | [`agent/turn_final_response.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_final_response.py) | 1.0.6 | 一部対応 | 最終応答の表示と引き継ぎ判定、作業予告・回答断片の再要求回数の管理 |
 | [turn_response_check](agent/turn_response_check.rs) | [`agent/turn_response_check.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_response_check.py) | 1.0.6 | 一部対応 | 終了理由と空応答の判定、利用量の取り出し、出力上限と途中終了の区別 |
 | [turn_response_intake](agent/turn_response_intake.rs) | [`agent/turn_response_intake.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_response_intake.py) | 1.0.6 | 一部対応 | 表示テキストの抽出。思考ブロックを除外 |
-| [turn_retry_receipt](agent/turn_retry_receipt.rs) | [`agent/turn_retry_receipt.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_retry_receipt.py) | 1.0.6 | 一部対応 | 再試行結果・破棄文字数・待機時間の記録 |
+| [turn_retry_receipt](agent/turn_retry_receipt.rs) | [`agent/turn_retry_receipt.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_retry_receipt.py) | 1.0.6 | 一部対応 | 再試行結果・破棄文字数・待機時間の記録。ツール名と引数の再試行を会話ループで記録 |
 | [turn_retry_state](agent/turn_retry_state.rs) | [`agent/turn_retry_state.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_retry_state.py) | 1.0.6 | 一部対応 | 再試行フラグ・経路ごとの回数 |
 | [interrupt_compat](agent/interrupt_compat.rs) | [`agent/interrupt_compat.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/interrupt_compat.py) | 1.0.6 | 一部対応 | 中断要求の互換処理 |
 | [interrupt_control](agent/interrupt_control.rs) | [`agent/interrupt_control.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/interrupt_control.py) | 1.0.6 | 一部対応 | 世代ごとの中断・訂正要求管理 |
@@ -1399,11 +1419,11 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_recovery_autorecover](agent/turn_recovery_autorecover.rs) | [`agent/turn_recovery_autorecover.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_recovery_autorecover.py) | 1.0.6 | 一部対応 | 再接続待機時間と復旧回数の制限 |
 | [turn_recovery_codex](agent/turn_recovery_codex.rs) | [`agent/turn_recovery_codex.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_recovery_codex.py) | 1.0.6 | 一部対応 | Codexのエラー復旧判定 |
 | [turn_stop_gates](agent/turn_stop_gates.rs) | [`agent/turn_stop_gates.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_stop_gates.py) | 1.0.6 | 一部対応 | 終了前の完了・検証待ちの判定 |
-| [turn_summary](agent/turn_summary.rs) | [`agent/turn_summary.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_summary.py) | 1.0.6 | 一部対応 | ツールごとの実行概要 |
+| [turn_summary](agent/turn_summary.rs) | [`agent/turn_summary.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_summary.py) | 1.0.6 | 一部対応 | ツールごとの実行概要。会話中に成功した操作を集計 |
 | [turn_surface_tools](agent/turn_surface_tools.rs) | [`agent/turn_surface_tools.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_surface_tools.py) | 1.0.6 | 一部対応 | ターン限定のツール定義 |
 | [turn_tool_round](agent/turn_tool_round.rs) | [`agent/turn_tool_round.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_round.py) | 1.0.6 | 一部対応 | 実行前記録・結果ごとの保存。ローカルツールを順次実行し、管理用の処理が成功したときだけ本文を再利用 |
 | [turn_tool_tally](agent/turn_tool_tally.rs) | [`agent/turn_tool_tally.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_tally.py) | 1.0.6 | 一部対応 | 実行試行数・拒否・未保存の集計 |
-| [turn_tool_validation](agent/turn_tool_validation.rs) | [`agent/turn_tool_validation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_validation.py) | 1.0.6 | 一部対応 | 呼び出しIDの補完・重複回避と引数検証 |
+| [turn_tool_validation](agent/turn_tool_validation.rs) | [`agent/turn_tool_validation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_validation.py) | 1.0.6 | 一部対応 | 呼び出しIDの補完・重複回避、名前と引数の補正、混在時の実行判定と再要求 |
 | [turn_truncation](agent/turn_truncation.rs) | [`agent/turn_truncation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_truncation.py) | 1.0.6 | 一部対応 | 断片の結合、続行の可否、ツール要求の再生成と一時的な出力上限の調整 |
 | [turn_wait_evidence](agent/turn_wait_evidence.rs) | [`agent/turn_wait_evidence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_wait_evidence.py) | 1.0.6 | 一部対応 | 待機状態の記録と解除 |
 | [activity_tracking](agent/activity_tracking.rs) | [`agent/activity_tracking.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/activity_tracking.py) | 1.0.6 | 一部対応 | セッション活動時刻と表示ラベルの更新 |
@@ -1516,8 +1536,8 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_preload](agent/turn_preload.rs) | [`agent/turn_preload.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_preload.py) | 1.0.6 | 一部対応 | 明示的な初期化と再利用 |
 | [turn_request_assembly](agent/turn_request_assembly.rs) | [`agent/turn_request_assembly.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_request_assembly.py) | 1.0.6 | 一部対応 | 空発言の修復数の記録、ツール呼び出しと結果の照合、引数の修復、送信先に応じた画像・推論情報の変換、キャッシュ指定とトークン数の推定 |
 | [turn_scripted_prelude](agent/turn_scripted_prelude.rs) | [`agent/turn_scripted_prelude.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_scripted_prelude.py) | 1.0.6 | 一部対応 | 引数順に依存しないツール要求 ID を生成。実行ループへの接続は未対応 |
-| [turn_usage](agent/turn_usage.rs) | [`agent/turn_usage.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_usage.py) | 1.0.6 | 一部対応 | 応答の使用量とコンテキスト調整の判定 |
-| [usage_pricing](agent/usage_pricing.rs) | [`agent/usage_pricing.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/usage_pricing.py) | 1.0.6 | 一部対応 | 入力・出力トークンの正規化。空応答の費用推定は empty_response_guard で実施 |
+| [turn_usage](agent/turn_usage.rs) | [`agent/turn_usage.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_usage.py) | 1.0.6 | 一部対応 | 破棄を含む応答の利用量・推定費用の集計と採用した応答の文脈サイズ判定 |
+| [usage_pricing](agent/usage_pricing.rs) | [`agent/usage_pricing.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/usage_pricing.py) | 1.0.6 | 一部対応 | 入力・出力トークンの正規化。応答の金額またはローカルの単価で費用を推定 |
 | [agent_init](agent/agent_init.rs) | [agent/agent_init.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_init.py) | 1.0.6 | 一部対応 | セッション、反復予算、使用量の初期化。クライアント起動は対象外 |
 | [agent_init_fallback](agent/agent_init_fallback.rs) | [agent/agent_init_fallback.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_init_fallback.py) | 1.0.6 | 一部対応 | 許可したモデルへの切替候補を選択。切替時に旧認証状態を破棄 |
 | [agent_init_memory_provider](agent/agent_init_memory_provider.rs) | [agent/agent_init_memory_provider.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_init_memory_provider.py) | 1.0.6 | 一部対応 | メモリの再開条件と利用不可通知。組み込みメモリを維持 |
@@ -1912,7 +1932,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [conversation/_store/timeline](persistence/sqlite/conversation/_store/timeline.rs) | [persistence/sqlite/conversation/_store/timeline.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/_store/timeline.py) | 1.0.6 | 一部対応 | 会話タイムラインの発話移動とプレビュー |
 | [conversation/_store/titles](persistence/sqlite/conversation/_store/titles.rs) | [persistence/sqlite/conversation/_store/titles.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/_store/titles.py) | 1.0.6 | 一部対応 | タイトルの付与と解決 |
 | [conversation/_store/transcript_repair](persistence/sqlite/conversation/_store/transcript_repair.rs) | [persistence/sqlite/conversation/_store/transcript_repair.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/_store/transcript_repair.py) | 1.0.6 | 一部対応 | 保存内容の照合とトランザクション内での行修復 |
-| [conversation/_store/usage](persistence/sqlite/conversation/_store/usage.rs) | [persistence/sqlite/conversation/_store/usage.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/_store/usage.py) | 1.0.6 | 一部対応 | トークン数とキャッシュの記録。課金なし |
+| [conversation/_store/usage](persistence/sqlite/conversation/_store/usage.rs) | [persistence/sqlite/conversation/_store/usage.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/_store/usage.py) | 1.0.6 | 一部対応 | トークン数、キャッシュ、推定費用と金額の分かる応答数をセッション別・モデル別に記録 |
 | [conversation/lineage](persistence/sqlite/conversation/lineage.rs) | [persistence/sqlite/conversation/lineage.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/lineage.py) | 1.0.6 | 一部対応 | 圧縮後の再開先を最大32段まで探索し、分岐、リセット、委譲を除外。圧縮経路上で継承された分岐印の照合に差が残る |
 | [conversation/search](persistence/sqlite/conversation/search.rs) | [persistence/sqlite/conversation/search.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/search.py) | 1.0.6 | 一部対応 | 会話検索のリポジトリ実装 |
 | [conversation/usage](persistence/sqlite/conversation/usage.rs) | [persistence/sqlite/conversation/usage.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/usage.py) | 1.0.6 | 一部対応 | トークン使用量の同期記録 |
@@ -2044,8 +2064,8 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [未完了判定](session_rules/tool_outcomes.rs) | [`session_rules/tool_outcomes.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/tool_outcomes.py) | 1.0.6 | 一部対応 | 中断、タイムアウト、処理結果不明、出力の保存失敗を判定 |
 | [回答の再開判定](session_rules/safe_continuation.rs) | [`session_rules/safe_continuation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/safe_continuation.py) | 1.0.6 | 一部対応 | 保存済みの直列呼び出しと結果を照合。並列・不明・回答開始済みは拒否 |
 | [内部通知](session_rules/display_kinds.rs) | [`session_rules/display_kinds.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/display_kinds.py) | 1.0.6 | 対応 | 内部通知と利用者入力の表示判定、生成元と表示メタデータの処理 |
-| [セッション復旧](agent/session_persistence.rs) | [`agent/session_persistence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/session_persistence.py) | 1.0.6 | 一部対応 | 保存した履歴とタスクを復元。ツール呼び出し前の入力だけなら同じ入力で再試行可能。同じセッションでの処理の重複を警告 |
-| [セッション保存](persistence/sqlite/conversation/sessions.rs) | [`persistence/sqlite/conversation/sessions.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/sessions.py) | 1.0.6 | 一部対応 | 専用SQLite形式でセッションごとに版を管理し、接続と保存時にメモリロックの保持を検査。上流DBの直接利用は対象外 |
+| [セッション復旧](agent/session_persistence.rs) | [`agent/session_persistence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/session_persistence.py) | 1.0.6 | 一部対応 | 保存した履歴、タスク、利用量を復元。ツール呼び出し前の入力だけなら同じ入力で再試行可能。同じセッションでの処理の重複を警告 |
+| [セッション保存](persistence/sqlite/conversation/sessions.rs) | [`persistence/sqlite/conversation/sessions.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/sessions.py) | 1.0.6 | 一部対応 | 専用SQLite形式でセッションごとに版を管理し、接続と保存時にメモリロックの保持を検査。利用量の保存時に版を照合。上流DBの直接利用は対象外 |
 | [セッション保持](session_retention.rs) | [`session_retention.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_retention.py) | 1.0.6 | 一部対応 | 単独の完了済みセッションを日数で選択。手動・自動を区別して復元。系譜単位の処理と削除は未対応 |
 | [整理対象の選択](persistence/sqlite/housekeeping/maintenance.rs) | [`persistence/sqlite/housekeeping/maintenance.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/housekeeping/maintenance.py) | 1.0.6 | 一部対応 | 固定済み・未完了・更新日時不明を除外。ID順に取得 |
 | [保守情報](persistence/sqlite/housekeeping/state_meta.rs) | [`persistence/sqlite/housekeeping/state_meta.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/housekeeping/state_meta.py) | 1.0.6 | 対応 | 初回登録順の保持、複数キー取得、条件付き更新、接頭辞検索。受付境界の記録にはsession_admissions表が必要 |

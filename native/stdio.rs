@@ -44,6 +44,10 @@ pub trait Provider {
     fn repair_scope_mut(&mut self) -> Option<&mut RepairScope> {
         None
     }
+    /// Answer-only resume retains usage without opting into tool or length recovery.
+    fn answer_only_reply(&mut self, history: &[Value]) -> Result<TurnReply, String> {
+        self.answer_only(history).map(TurnReply::single)
+    }
     fn answer_only(&mut self, history: &[Value]) -> Result<Value, String> {
         self.complete(history)
     }
@@ -157,6 +161,17 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
             Some(&self.scope),
         )
     }
+    fn answer_only_reply(&mut self, history: &[Value]) -> Result<TurnReply, String> {
+        exchange(
+            history,
+            RequestKind::Answer,
+            &InterruptControl::default(),
+            &mut self.notify,
+            self.preview,
+            &self.options,
+            Some(&self.scope),
+        )
+    }
     fn continuation_policy(&self) -> ContinuationPolicy {
         local_policy(&self.options)
     }
@@ -235,6 +250,17 @@ impl Provider for Stdio {
             history,
             RequestKind::Turn(retry),
             control,
+            &mut |_| {},
+            false,
+            &Value::Null,
+            None,
+        )
+    }
+    fn answer_only_reply(&mut self, history: &[Value]) -> Result<TurnReply, String> {
+        exchange(
+            history,
+            RequestKind::Answer,
+            &InterruptControl::default(),
             &mut |_| {},
             false,
             &Value::Null,
@@ -334,9 +360,13 @@ fn exchange(
     )?;
     let mut reply = match kind {
         RequestKind::Turn(_) => TurnReply::from_response(response, &request, options)?,
-        _ => TurnReply::single(crate::agent::turn_response_check::assistant_choice(
-            response,
-        )?),
+        _ => {
+            let usage = crate::agent::turn_usage::ResponseUsage::from_response(&response, options);
+            TurnReply::measured(
+                crate::agent::turn_response_check::assistant_choice(response)?,
+                usage,
+            )
+        }
     };
     if crate::agent::chat_completion_helpers::has_route(options) {
         remember_carriers(&mut reply.message, &keys);

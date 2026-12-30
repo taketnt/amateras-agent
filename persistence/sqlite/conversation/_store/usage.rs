@@ -41,7 +41,50 @@ pub fn ensure_usage_schema(db: &Connection) -> Result<()> {
       reasoning_tokens INTEGER NOT NULL DEFAULT 0,api_call_count INTEGER NOT NULL DEFAULT 0,
       first_seen REAL NOT NULL,last_seen REAL NOT NULL,PRIMARY KEY(session_id,model,task));
       CREATE INDEX IF NOT EXISTS idx_usage_model_task ON session_model_usage(model,task);",
-    )
+    )?;
+    for table in ["sessions", "session_model_usage"] {
+        for (name, ty) in [
+            ("estimated_cost_usd", "REAL"),
+            ("priced_api_calls", "INTEGER"),
+        ] {
+            let present: bool = db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name=?2)",
+                [table, name],
+                |row| row.get(0),
+            )?;
+            if !present {
+                db.execute_batch(&format!(
+                    "ALTER TABLE {table} ADD COLUMN {name} {ty} NOT NULL DEFAULT 0"
+                ))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The resolved model key must match update_token_counts for an unnamed reply.
+pub(crate) fn add_response_cost(
+    db: &Connection,
+    sid: &str,
+    model: &str,
+    amount: f64,
+) -> Result<()> {
+    if !amount.is_finite() || amount < 0. {
+        return Err(Error::InvalidQuery);
+    }
+    let sql = "UPDATE sessions SET estimated_cost_usd=coalesce(estimated_cost_usd,0)+?1,
+        priced_api_calls=priced_api_calls+1 WHERE id=?2 AND coalesce(estimated_cost_usd,0)+?1<=?3";
+    if db.execute(sql, params![amount, sid, f64::MAX])? != 1 {
+        return Err(Error::InvalidQuery);
+    }
+    let sql = "UPDATE session_model_usage SET estimated_cost_usd=coalesce(estimated_cost_usd,0)+?1,
+        priced_api_calls=priced_api_calls+1 WHERE session_id=?2 AND task=''
+        AND model=coalesce(nullif(?3,''),(SELECT model FROM sessions WHERE id=?2),'')
+        AND coalesce(estimated_cost_usd,0)+?1<=?4";
+    if db.execute(sql, params![amount, sid, model, f64::MAX])? != 1 {
+        return Err(Error::InvalidQuery);
+    }
+    Ok(())
 }
 pub fn update_token_counts(
     db: &Connection,

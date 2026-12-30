@@ -165,37 +165,6 @@ impl super::turn_empty_response::EmptyGuard for EmptyResponseGuard {
     }
 }
 
-/// The request, rather than the model's generated text, supplies the rate
-/// card. Missing prices for nonzero token categories make the cost unknown.
-fn estimated_usd(
-    counts: &crate::persistence::conversation::usage::TokenCounts,
-    rates: &Value,
-) -> Option<f64> {
-    let mut total = 0.;
-    for (count, key) in [
-        (counts.input_tokens, "input_cost_per_million"),
-        (counts.output_tokens, "output_cost_per_million"),
-        (counts.cache_read_tokens, "cache_read_cost_per_million"),
-        (counts.cache_write_tokens, "cache_write_cost_per_million"),
-    ] {
-        if count <= 0 {
-            continue;
-        }
-        let rate = number(&rates[key])?;
-        if rate < 0. {
-            return None;
-        }
-        total += rate * (count as f64 / 1_000_000.);
-    }
-    (total > 0. && total.is_finite()).then_some(total)
-}
-fn number(value: &Value) -> Option<f64> {
-    value
-        .as_f64()
-        .or_else(|| value.as_str()?.trim().parse().ok())
-        .filter(|n| n.is_finite())
-}
-
 /// Per-response metadata for empty retry decisions. No raw response,
 /// provider credentials or per-request prices need to survive intake.
 #[derive(Default, Debug)]
@@ -229,17 +198,11 @@ impl EmptyContext {
                         && mode != "anthropic_messages"
                         && !provider.eq_ignore_ascii_case("anthropic")
                         && raw["completion_tokens"].as_i64().is_some_and(|v| v >= 0));
-                let reported = ["cost_usd", "cost"]
-                    .into_iter()
-                    .find_map(|key| number(&raw[key]).filter(|n| *n >= 0.));
-                let rates = options
-                    .get("pricing")
-                    .unwrap_or(&options["profile"]["pricing"]);
                 Usage {
                     prompt_tokens: canonical.prompt_tokens().max(0) as u64,
                     output_tokens: output_reported.then_some(counts.output_tokens.max(0) as u64),
                     reasoning_tokens: counts.reasoning_tokens.max(0) as u64,
-                    amount_usd: reported.or_else(|| estimated_usd(counts, rates)),
+                    amount_usd: super::usage_pricing::response_cost(raw, &canonical, options),
                 }
             });
         Self {

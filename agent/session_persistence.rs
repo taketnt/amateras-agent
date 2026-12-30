@@ -121,7 +121,7 @@ impl Session {
     }
     pub fn status(&self) -> Value {
         let v = self.verdict();
-        json!({"phase":self.store.phase,"eligible":self.store.phase=="results"&&v.eligible(),
+        json!({"phase":self.store.phase,"usage":self.agent.usage.snapshot(),"eligible":self.store.phase=="results"&&v.eligible(),
             "reason":v.reason,"completed_tool_call_ids":v.completed_tool_call_ids,"rows":self.agent.history().len()})
     }
     pub(super) fn adopt_unanswered_turn(history: &[Value], prompt: &str) -> bool {
@@ -193,9 +193,16 @@ impl Session {
         }
         let turn = SessionTurn::begin(provider, &self.diagnostic_key);
         self.store.flush(&self.agent, "following")?;
-        let mut msg = super::turn_response_intake::normalize_model_response(
-            turn.provider.answer_only(&replay(self.agent.history()))?,
-        );
+        let started = std::time::Instant::now();
+        let reply = turn
+            .provider
+            .answer_only_reply(&replay(self.agent.history()))?;
+        self.agent.usage.book(
+            &reply.usage,
+            started.elapsed().as_secs_f64(),
+            Some(&mut self.store),
+        )?;
+        let mut msg = super::turn_response_intake::normalize_model_response(reply.message);
         if msg["role"] != "assistant"
             || !msg["function_call"].is_null()
             || !(msg["tool_calls"].is_null()
@@ -224,6 +231,7 @@ impl Session {
         if answer.is_empty() {
             return Err("empty final answer".into());
         }
+        self.agent.usage.accept(&reply.usage);
         msg["content"] = answer.clone().into();
         self.agent.history.push(msg);
         self.store.flush(&self.agent, "complete")?;

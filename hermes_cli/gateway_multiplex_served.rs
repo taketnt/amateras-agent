@@ -14,13 +14,25 @@ pub struct LiveDefault {
     runtime: Value,
 }
 
+pub(super) fn recorded_name(value: &Value) -> Option<std::borrow::Cow<'_, str>> {
+    match value {
+        Value::String(name) => Some(name.as_str().into()),
+        Value::Number(id) if id.is_u64() => Some(id.to_string().into()),
+        _ => None,
+    }
+}
+
+fn ingress_platform(platform: &str) -> bool {
+    SUPPORTED.contains(&platform) || matches!(platform, "webhook" | "relay")
+}
+
 fn served(record: &Value) -> Option<Vec<String>> {
     Some(
         record["served_profiles"]
             .as_array()?
             .iter()
-            .filter_map(Value::as_str)
-            .map(str::to_owned)
+            .filter_map(recorded_name)
+            .map(std::borrow::Cow::into_owned)
             .collect(),
     )
 }
@@ -62,7 +74,7 @@ impl LiveDefault {
                 continue;
             };
             if owner == profile
-                && SUPPORTED.contains(&platform)
+                && ingress_platform(platform)
                 && entry["error_code"] == "multiplex_shared_ingress"
             {
                 let reason = entry["error_message"]
@@ -82,7 +94,7 @@ impl LiveDefault {
         let mut out = BTreeMap::<String, Platforms>::new();
         let mut add = |owner: &str, platform: &str, entry: &Value| {
             if profile.is_some_and(|p| !p.is_empty() && p != owner)
-                || !SUPPORTED.contains(&platform)
+                || !ingress_platform(platform)
                 || matches!(
                     entry["state"].as_str(),
                     Some("fatal" | "disconnected" | "stopped")
@@ -146,14 +158,31 @@ mod tests {
             pid: 10,
             runtime: json!({"served_profiles":["default","p"],"platforms":{
                 "api_server":{"state":"connected","listener_base":"http://localhost"},
+                "webhook":{"state":"connected","listener_base":"http://localhost"},
                 "p:line":{"ingress_url":"ignored","state":"stopped"},
-                "p:teams":{"error_code":"multiplex_shared_ingress"}
+                "p:teams":{"error_code":"multiplex_shared_ingress"},
+                "p:relay":{"error_code":"multiplex_shared_ingress","error_message":"shared"},
+                "p:unknown":{"state":"connected","ingress_url":"ignored"},
+                "q:line":{"state":"connected","ingress_url":"other"}
             }}),
         };
         let urls = live.served_profile_ingress_urls(None);
         assert_eq!(urls["p"]["api_server"], "http://localhost/p/p/v1");
-        assert_eq!(urls["p"].len(), 1);
-        assert_eq!(live.served_profile_unserved_platforms("p").len(), 1);
+        assert_eq!(
+            urls["p"]["webhook"],
+            "http://localhost/p/p/webhooks/<route>"
+        );
+        assert_eq!(urls["p"].len(), 2);
+        assert_eq!(
+            live.served_profile_unserved_platforms("p")["relay"],
+            "shared"
+        );
+        assert_eq!(live.served_profile_unserved_platforms("p").len(), 2);
+        assert_eq!(live.served_profile_ingress_urls(Some("p")).len(), 1);
+        assert_eq!(
+            format_ingress_url_lines(&urls["p"], "")[0],
+            "api_server: http://localhost/p/p/v1"
+        );
         assert!(live
             .notify_multiplexer_profiles_changed(None, |_, _| {
                 Some(json!({"multiplex":false,"served_profiles":[]}))

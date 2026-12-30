@@ -78,8 +78,10 @@ pub fn prompt(
         line_input(&label)
     };
     match answer {
-        Ok(s) if s.trim().is_empty() => Ok(fallback.to_owned()),
-        Ok(s) => Ok(s.trim().into()),
+        Ok(s) => {
+            let value = s.trim_matches(super::input_sanitize::whitespace);
+            Ok(if value.is_empty() { fallback } else { value }.to_owned())
+        }
         Err(e) if cancelled(e.kind()) => {
             println!();
             Ok(String::new())
@@ -103,7 +105,9 @@ pub fn prompt_yes_no(
     yes_initial: &str,
 ) -> io::Result<bool> {
     let answer = prompt(terminal, &format!("{question} ({hint})"), None, false)?.to_lowercase();
-    let yes = yes_initial.trim().to_lowercase();
+    let yes = yes_initial
+        .trim_matches(super::input_sanitize::whitespace)
+        .to_lowercase();
     if answer.is_empty() {
         return Ok(default);
     }
@@ -127,5 +131,28 @@ mod tests {
             prompt(&mut Secret, "Key", Some("private"), true).unwrap(),
             "private"
         );
+    }
+}
+
+#[test]
+fn masked_input_trims_boundaries_and_cancellation_discards_defaults() {
+    use crate::hermes_cli::secret_prompt::{Keyboard, MaskedTerminal};
+    for (keys, expected) in [
+        ("\u{1f}value\u{1c}\n", "value"),
+        ("\n", "fallback"),
+        ("\x03", ""),
+        ("", ""),
+    ] {
+        let mut terminal = MaskedTerminal {
+            keyboard: Keyboard::Posix,
+            keys: keys.chars().map(Ok),
+            output: Vec::new(),
+        };
+        assert_eq!(
+            prompt(&mut terminal, "Input", Some("fallback"), true).unwrap(),
+            expected
+        );
+        let visible = String::from_utf8(terminal.output).unwrap();
+        assert!(!visible.contains("fallback") && !visible.contains("value"));
     }
 }

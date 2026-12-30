@@ -12,7 +12,9 @@ pub fn normalize_tool_progress_mode(mode: &Value, default: &str) -> String {
         Value::Bool(false) => "off".into(),
         Value::Bool(true) => "all".into(),
         Value::String(text) => {
-            let mode = text.trim().to_ascii_lowercase();
+            let mode = text
+                .trim_matches(super::input_sanitize::whitespace)
+                .to_ascii_lowercase();
             if mode == "log" || TOOL_PROGRESS_MODES.contains(&mode.as_str()) {
                 mode
             } else {
@@ -24,7 +26,11 @@ pub fn normalize_tool_progress_mode(mode: &Value, default: &str) -> String {
 }
 
 pub fn resolve_focus_arg(arg: &str, current: bool) -> (&'static str, Option<bool>) {
-    match arg.trim().to_ascii_lowercase().as_str() {
+    match arg
+        .trim_matches(super::input_sanitize::whitespace)
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "" | "toggle" => ("set", Some(!current)),
         "status" | "show" | "?" => ("status", None),
         "on" | "enable" | "enabled" | "true" | "yes" | "1" => ("set", Some(true)),
@@ -111,4 +117,25 @@ mod tests {
         assert!(format_focus_status(true, &json!("new")).ends_with("NEW"));
         assert!(focus_statusbar_segment(false).is_empty());
     }
+}
+
+#[test]
+fn focus_accepts_record_separators_and_restores_configured_mode() {
+    assert_eq!(
+        resolve_focus_arg("\u{1c}enabled\u{1f}", false),
+        ("set", Some(true))
+    );
+    assert_eq!(
+        format_focus_toggle_message(false, &Value::from("\u{1f}new")),
+        "Focus view disabled — tool progress: NEW"
+    );
+    assert!(!would_display_tool_line(
+        &Value::from("new"),
+        "read",
+        Some("read")
+    ));
+    assert_eq!(
+        format_hidden_line(2).unwrap(),
+        "⋯ 2 tool lines hidden · /verbose focus off to show"
+    );
 }

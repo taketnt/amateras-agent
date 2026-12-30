@@ -94,7 +94,7 @@ pub fn unknown_command_lines<'a>(
     known: impl IntoIterator<Item = &'a str>,
     revoked_notice: impl FnOnce(&str) -> Option<String>,
 ) -> (String, String) {
-    let base = typed.split_whitespace().next().unwrap_or(typed);
+    let base = super::input_sanitize::words(typed).next().unwrap_or(typed);
     let help = "Type /help for available commands.".to_owned();
     if let Some(notice) = revoked_notice(base).filter(|s| !s.is_empty()) {
         return (notice, help);
@@ -136,4 +136,10 @@ mod tests {
         assert!(!line.contains("sensitive"));
         assert!(messaging_only_line("pause").contains("/pause"));
     }
+}
+
+#[test]
+fn command_diagnostics_do_not_echo_arguments_after_record_separator() {
+    let (lead, _) = unknown_command_lines("/wrong\u{1f}argument", [], |_| None);
+    assert!(!lead.contains("argument"));
 }

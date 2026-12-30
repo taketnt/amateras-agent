@@ -98,10 +98,8 @@ pub fn failure_message(receipt: &GatewayDiscovery) -> String {
     if reason == "runtime_exited" {
         return format!("{head}\n{}", receipt.detail);
     }
-    for line in receipt
-        .detail
-        .lines()
-        .map(str::trim)
+    for line in super::input_sanitize::logical_lines(&receipt.detail)
+        .map(|line| line.trim_matches(super::input_sanitize::whitespace))
         .filter(|s| !s.is_empty())
     {
         head.push_str(&format!("\ngateway {}: {line}", receipt.state));
@@ -264,4 +262,19 @@ mod tests {
         assert!(!r.attachable());
         assert!(!windows_service_session(None, Some(true)));
     }
+}
+
+#[test]
+fn attach_details_keep_each_verdict_on_its_own_line() {
+    let mut r = GatewayDiscovery {
+        state: "absent".into(),
+        detail: "first\rnext\u{2028}third\r\n".into(),
+        ..Default::default()
+    };
+    assert_eq!(failure_message(&r),"gateway absent: not ready\ngateway absent: first\ngateway absent: next\ngateway absent: third");
+    r.reason_code = "runtime_exited".into();
+    assert_eq!(
+        failure_message(&r),
+        format!("gateway absent: runtime_exited\n{}", r.detail)
+    );
 }

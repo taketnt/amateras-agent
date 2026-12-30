@@ -1,7 +1,35 @@
 //! Normalize terminal paste markers before prompt persistence or submission.
 
-fn whitespace(c: char) -> bool {
+pub(super) fn whitespace(c: char) -> bool {
     c.is_whitespace() || matches!(c, '\u{1c}'..='\u{1f}')
+}
+
+pub(super) fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(whitespace).filter(|word| !word.is_empty())
+}
+
+/// Keep empty interior lines, treating CRLF as a single boundary.
+pub(super) fn logical_lines(mut text: &str) -> impl Iterator<Item = &str> {
+    std::iter::from_fn(move || {
+        if text.is_empty() {
+            return None;
+        }
+        let Some((i, c)) = text.char_indices().find(|(_, c)| {
+            matches!(
+                c,
+                '\n' | '\r' | '\x0b' | '\x0c' | '\x1c'
+                    ..='\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}'
+            )
+        }) else {
+            return Some(std::mem::take(&mut text));
+        };
+        let line = &text[..i];
+        text = &text[i + c.len_utf8()..];
+        if c == '\r' {
+            text = text.strip_prefix('\n').unwrap_or(text);
+        }
+        Some(line)
+    })
 }
 
 fn strip_boundary(text: &str, marker: &str, opening: bool) -> String {
@@ -101,5 +129,26 @@ mod tests {
         assert_eq!(collapse_repeated_input_artifacts(&short, 3), "");
         let embedded = format!("{run}x");
         assert_eq!(sanitize_user_prompt_text(&embedded), embedded);
+    }
+}
+
+#[test]
+fn separators_preserve_blank_lines_and_word_boundaries() {
+    assert_eq!(logical_lines("").count(), 0);
+    assert_eq!(
+        logical_lines("a\r\n\r\nb\u{85}c\u{2029}").collect::<Vec<_>>(),
+        ["a", "", "b", "c"]
+    );
+    assert_eq!(
+        words("　foo\u{1c}\u{1e}bar\u{1f}").collect::<Vec<_>>(),
+        ["foo", "bar"]
+    );
+    for before in [">", ":", "]", ")", "\u{1c}"] {
+        for after in ["<", "[", "(", ")", ":", ";", ".", ",", "!", "?", "\u{1f}"] {
+            assert_eq!(
+                sanitize_user_prompt_text(&format!("{before}[200~日[201~{after}")),
+                format!("{before}日{after}")
+            );
+        }
     }
 }

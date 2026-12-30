@@ -27,7 +27,11 @@ impl Colors {
 }
 
 pub fn color(text: &str, codes: &[&str]) -> String {
-    if should_use_color() {
+    render_color(text, codes, should_use_color())
+}
+
+pub(super) fn render_color(text: &str, codes: &[&str], enabled: bool) -> String {
+    if enabled {
         format!("{}{text}{}", codes.concat(), Colors::RESET)
     } else {
         text.to_owned()
@@ -44,5 +48,9 @@ mod tests {
         assert!(!color_enabled(true, true, None));
         assert!(!color_enabled(true, false, Some("dumb")));
         assert!(color_enabled(true, false, Some("xterm")));
+        let codes = [Colors::BOLD, Colors::CYAN];
+        assert_eq!(render_color("色", &codes, true), "\x1b[1m\x1b[36m色\x1b[0m");
+        assert_eq!(render_color("色", &codes, false), "色");
+        assert_eq!(render_color("x", &[], true), "x\x1b[0m");
     }
 }

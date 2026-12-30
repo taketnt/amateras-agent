@@ -123,6 +123,18 @@ mod tests {
     }
 
     #[test]
+    fn dropping_an_unread_background_answer_releases_its_waiter() {
+        let c = Fake(Some("done"), Cell::new(0));
+        assert!(connection_for(Some(&c), false, false).is_none());
+        assert!(connection_for(Some(&c), true, false).is_some());
+        let p = start(&c, "s", "background", "q").unwrap();
+        assert_eq!(p.task_id(), "t");
+        assert_eq!(c.1.get(), 0);
+        drop(p);
+        assert_eq!(c.1.get(), 1);
+    }
+
+    #[test]
     fn prior_epoch_buffer_or_disconnect_never_retries() {
         for (text, expected) in [
             (Some("ok"), Ok("ok".to_owned())),

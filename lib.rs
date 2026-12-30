@@ -519,6 +519,7 @@ pub mod agent {
     pub mod history_commentary;
     pub mod image_routing;
     pub mod inline_tool_executors;
+    pub mod intent_ack_wording;
     pub mod interrupt_compat;
     pub mod interrupt_control;
     pub mod interrupt_scope;

@@ -225,6 +225,41 @@ fn can_use_approved_answer(row: &Value, finish: &str, no_calls: bool) -> bool {
             })
 }
 
+/// All three detectors spend the same two follow-ups. No synthetic
+/// message grants permission or resets the enclosing iteration budget.
+pub(crate) fn continuation_hint(
+    state: &mut TurnState,
+    evidence: &Evidence,
+) -> Option<&'static str> {
+    if state.codex_ack_continuations >= 2 || evidence.interrupted {
+        return None;
+    }
+    let enabled = evidence.ack_mode != AckMode::Off;
+    let stall = !evidence.disable_stall_guards && evidence.has_tools && evidence.trailing_intent;
+    let fragment = !evidence.disable_stall_guards && enabled && evidence.degenerate_after_tools;
+    let ack = enabled
+        && evidence.has_tools
+        && evidence.intermediate_ack
+        && (evidence.ack_mode != AckMode::CodexOnly || evidence.workspace);
+    let hint = if stall {
+        CODEX_ACK_CONTINUATION_NUDGE
+    } else if fragment {
+        DEGENERATE_FINAL_NUDGE
+    } else if ack {
+        CODEX_ACK_CONTINUATION_NUDGE
+    } else {
+        return None;
+    };
+    state.codex_ack_continuations += 1;
+    Some(hint)
+}
+
+pub(crate) fn append_continuation(messages: &mut Vec<Value>, mut row: Value, hint: &str) {
+    row["finish_reason"] = json!("incomplete");
+    messages.push(row);
+    messages.push(json!({"role":"user","content":hint}));
+}
+
 pub fn finish_text_response(
     state: &mut TurnState,
     messages: &mut Vec<Value>,
@@ -284,28 +319,13 @@ pub fn finish_text_response(
         v.final_response = state.prior_reply.take();
         return v;
     }
-    let enabled = evidence.ack_mode != AckMode::Off;
-    let stall = !evidence.disable_stall_guards && evidence.has_tools && evidence.trailing_intent;
-    let degenerate = !evidence.disable_stall_guards && enabled && evidence.degenerate_after_tools;
-    let ack = enabled
-        && evidence.has_tools
-        && evidence.intermediate_ack
-        && (evidence.ack_mode != AckMode::CodexOnly || evidence.workspace);
     row["role"] = json!("assistant");
     row["finish_reason"] = json!(finish);
     if promoted.is_some() {
         row["api_content"] = json!(raw);
     }
-    if state.codex_ack_continuations < 2 && (stall || degenerate || ack) {
-        state.codex_ack_continuations += 1;
-        row["finish_reason"] = json!("incomplete");
-        messages.push(row);
-        let hint = if degenerate && !stall {
-            DEGENERATE_FINAL_NUDGE
-        } else {
-            CODEX_ACK_CONTINUATION_NUDGE
-        };
-        messages.push(json!({"role":"user","content":hint}));
+    if let Some(hint) = continuation_hint(state, evidence) {
+        append_continuation(messages, row, hint);
         return FinalResponseVerdict::new(Action::Continue, "incomplete");
     }
     state.codex_ack_continuations = 0;

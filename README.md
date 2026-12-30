@@ -145,6 +145,17 @@ let mut provider = Stdio::with_request_options(options, |_| {});
 - 画像入力は可能でもツール結果に画像を含められない場合は `supports_vision_tool_messages` を `false` にします。ツール結果はテキストまたは要約に変換します。
 - `profile.message_carrier_opaque` と `profile.message_carrier_text` に送信先が受け取る推論用のフィールド名を指定します。過去の送信先で使ったフィールド名は `profiles` にプロファイルの配列として渡せます。保存用の記録は要求から除きます。ツール呼び出しと関数の署名は、それぞれ `profile.replays_tool_call_signatures` と `profile.replays_function_thought_signature` で指定します。
 
+### 作業予告だけで応答が終わった場合
+
+ツールを使える会話で、モデルが「I'll now check the log.」などの短い予告だけで止まったときは、続きの応答を求めます。途中の応答には `finish_reason: incomplete` を付け、その直後に続行を求めるユーザー行を追加します。追加の要求は1ターン合計2回までで、通常の実行回数の上限にも含まれます。ツールの承認手順は変わりません。
+
+標準入出力では `config.yaml` の `agent` に次の設定を指定できます。`Stdio::with_request_options` では `config.agent` の指定が優先されます。
+
+- `intent_ack_continuation` の既定値は `"auto"` です。`api_mode` が `codex_responses` で、入力や応答が作業場所に言及している場合に「I'll inspect it.」などの予告を検出します。`true` は全モデル、文字列の配列はモデル名にいずれかの文字列を含む場合が対象です。`false` でこの判定を止めます。そのターンにツール結果があれば予告だけを理由に続行しません。
+- `stall_guards` の既定値は `true` です。末尾の「Let me now …」などの予告を上記とは独立して検出します。また、上記の対象モデルでは、ツール実行後に「?warming up」のような短い断片で終わった場合に回答を求め直します。両方の設定を `false` にすると自動の再要求を止められます。
+
+文言の判定は主に英語を対象とし、質問や承認待ちと判定した場合はそのまま応答を返します。すべての言語や言い回しを識別できるわけではありません。独自の `Provider` では `continuation_policy()` で利用する判定とツールの有無を指定します。既定では再要求しません。回答だけを再開する `resume` も対象外です。
+
 ### 送信前に会話の並びを修復する
 
 `build_api_request` と `Stdio` は送信用のコピーで次の処理を行います。保存済みの履歴は変更しません。修復時にツールを再実行することもありません。
@@ -1286,7 +1297,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [Gateway Runs](gateway/platforms/api_server_runs.rs) | [`gateway/platforms/api_server_runs.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_runs.py) | 1.0.6 | 一部対応 | テキスト入力、HTTP 202の応答形式、終了状態の判定。実行ID照会と再起動後の重複排除に対応 |
 | [外部CLI経由の推論](claude-subscription-directsdk/directsdk.rs) | [directsdk.py](https://github.com/NousResearch/hermes-official-plugins/blob/1b6b4148f3c6d11617caa9bca7b5ad634cba7df6/claude-subscription-directsdk/directsdk.py) · [MIT](notices/Claude-Subscription-DirectSDK.txt) | 0.5.12 | 一部対応 | 明示選択・履歴の応答確認とインライン画像の形式判定。HTTP中継は対象外。完了済みツール履歴を照合して再生。新規ツール実行、画像添付UIは未対応 |
 | [エージェントの状態](run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 通常はメモリ内で保持。セッションIDを指定すると履歴とタスクを保存 |
-| [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。明示的な圧縮と上限超過時の再試行、割り込み、反復上限、打ち切られたツール要求の拒否、思考タグの除去に対応。並列ツール実行は未対応 |
+| [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。明示的な圧縮と上限超過時の再試行、割り込み、反復上限、打ち切られたツール要求の拒否、思考タグの除去、作業予告・回答断片への再要求に対応。並列ツール実行は未対応 |
 | [anthropic_adapter](agent/anthropic_adapter.rs) | [`agent/anthropic_adapter.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_adapter.py) | 1.0.6 | 一部対応 | 要求パラメーター組み立て・使用量補正。SDK通信なし |
 | [anthropic_credentials](agent/anthropic_credentials.rs) | [`agent/anthropic_credentials.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_credentials.py) | 1.0.6 | 一部対応 | APIキー形式と明示設定の判定。認証中継なし |
 | [anthropic_endpoints](agent/anthropic_endpoints.rs) | [`agent/anthropic_endpoints.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_endpoints.py) | 1.0.6 | 一部対応 | 接続先の分類のみ |
@@ -1324,7 +1335,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [stream_single_writer](agent/stream_single_writer.rs) | [`agent/stream_single_writer.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/stream_single_writer.py) | 1.0.6 | 一部対応 | 書き込み元の世代管理 |
 | [think_scrubber](agent/think_scrubber.rs) | [`agent/think_scrubber.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/think_scrubber.py) | 1.0.6 | 一部対応 | 思考タグ除去。XML判定は簡易対応 |
 | [tool_call_batches](agent/tool_call_batches.rs) | [`agent/tool_call_batches.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_call_batches.py) | 1.0.6 | 一部対応 | 複数呼び出しの分割とネイティブIDの同期。実行処理とは分離 |
-| [turn_final_response](agent/turn_final_response.rs) | [`agent/turn_final_response.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_final_response.py) | 1.0.6 | 一部対応 | 最終応答の表示と引き継ぎ判定 |
+| [turn_final_response](agent/turn_final_response.rs) | [`agent/turn_final_response.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_final_response.py) | 1.0.6 | 一部対応 | 最終応答の表示と引き継ぎ判定、作業予告・回答断片の再要求回数の管理 |
 | [turn_response_check](agent/turn_response_check.rs) | [`agent/turn_response_check.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_response_check.py) | 1.0.6 | 一部対応 | 終了理由と空応答の判定 |
 | [turn_response_intake](agent/turn_response_intake.rs) | [`agent/turn_response_intake.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_response_intake.py) | 1.0.6 | 一部対応 | 表示テキストの抽出。思考ブロックを除外 |
 | [turn_retry_receipt](agent/turn_retry_receipt.rs) | [`agent/turn_retry_receipt.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_retry_receipt.py) | 1.0.6 | 一部対応 | 再試行結果・破棄文字数・待機時間の記録 |
@@ -1363,7 +1374,8 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_truncation](agent/turn_truncation.rs) | [`agent/turn_truncation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_truncation.py) | 1.0.6 | 一部対応 | 途中で切れた応答の再構成と継続可否 |
 | [turn_wait_evidence](agent/turn_wait_evidence.rs) | [`agent/turn_wait_evidence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_wait_evidence.py) | 1.0.6 | 一部対応 | 待機状態の記録と解除 |
 | [activity_tracking](agent/activity_tracking.rs) | [`agent/activity_tracking.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/activity_tracking.py) | 1.0.6 | 一部対応 | セッション活動時刻と表示ラベルの更新 |
-| [agent_runtime_helpers](agent/agent_runtime_helpers.rs) | [`agent/agent_runtime_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_runtime_helpers.py) | 1.0.6 | 一部対応 | 思考専用行の除去、ユーザー入力の結合、送信先別のキャッシュ判定と有効期間、空行・ツール名・引数の修復、修復回数の集計、ターン重複の検知と会話履歴の変換 |
+| [agent_runtime_helpers](agent/agent_runtime_helpers.rs) | [`agent/agent_runtime_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_runtime_helpers.py) | 1.0.6 | 一部対応 | 思考専用行の除去、ユーザー入力の結合、送信先別のキャッシュ判定と有効期間、空行・ツール名・引数の修復、修復回数の集計、ターン重複の検知、作業予告・回答断片の検出と会話履歴の変換 |
+| [intent_ack_wording](agent/intent_ack_wording.rs) | [`agent/intent_ack_wording.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/intent_ack_wording.py) | 1.0.6 | 一部対応 | 作業予告、引用、利用者の返答待ち、後続の変更に限った承認待ちの判別。語境界の扱いに差がある |
 | [agent_runtime_helpers_dead_connections](agent/agent_runtime_helpers_dead_connections.rs) | [`agent/agent_runtime_helpers_dead_connections.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_runtime_helpers_dead_connections.py) | 1.0.6 | 一部対応 | 切断済みソケット判定。非ブロッキング接続を使うホスト向け |
 | [agent_runtime_helpers_placeholders](agent/agent_runtime_helpers_placeholders.rs) | [`agent/agent_runtime_helpers_placeholders.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_runtime_helpers_placeholders.py) | 1.0.6 | 一部対応 | 中断応答の非表示行 |
 | [api_request_hooks](agent/api_request_hooks.rs) | [`agent/api_request_hooks.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/api_request_hooks.py) | 1.0.6 | 一部対応 | APIフック用データの機密項目除去とサイズ制限 |

@@ -860,6 +860,17 @@ pub mod tools {
     }
 }
 pub mod native {
+    pub(crate) fn json_truthy(v: &serde_json::Value) -> bool {
+        use serde_json::Value;
+        match v {
+            Value::Null => false,
+            Value::Bool(b) => *b,
+            Value::Number(n) => n.as_f64() != Some(0.0),
+            Value::String(s) => !s.is_empty(),
+            Value::Array(a) => !a.is_empty(),
+            Value::Object(o) => !o.is_empty(),
+        }
+    }
     pub mod stdio;
 }
 pub use native::stdio::Provider;

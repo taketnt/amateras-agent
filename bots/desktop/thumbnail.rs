@@ -52,3 +52,39 @@ pub fn thumbnail_data_url(
     }
     Some(base64(&jpeg))
 }
+
+#[test]
+fn image_requires_approval_and_stable_lease() {
+    let lease = |_: &str| Lease::parse(r#"{"holder":"agent","epoch":1}"#, 0.);
+    assert_eq!(
+        thumbnail_data_url(
+            "a",
+            THUMB_MAX,
+            72,
+            lease,
+            |_, _| false,
+            |_, _, _, _| panic!()
+        ),
+        None
+    );
+    let capture = |_: &str, _, _, _| Some(vec![255, 216, 255, 217]);
+    assert_eq!(
+        thumbnail_data_url("a", THUMB_MAX, 72, lease, |_, _| true, capture).as_deref(),
+        Some("data:image/jpeg;base64,/9j/2Q==")
+    );
+    let epoch = std::cell::Cell::new(0);
+    assert!(thumbnail_data_url(
+        "a",
+        THUMB_MAX,
+        72,
+        |profile| {
+            let mut current = lease(profile)?;
+            epoch.set(epoch.get() + 1);
+            current.epoch = epoch.get();
+            Some(current)
+        },
+        |_, _| true,
+        capture
+    )
+    .is_none());
+}

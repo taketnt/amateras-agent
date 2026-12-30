@@ -80,3 +80,67 @@ impl<'a> HostedRoomPolicyCheckpoint<'a> {
             .compact_completed(self.placement, room_id, self.max_active_events)
     }
 }
+
+impl<'a> super::hosted_rooms::Rooms<'a> {
+    pub fn policy_checkpoint(&self) -> RoomResult<HostedRoomPolicyCheckpoint<'a>> {
+        HostedRoomPolicyCheckpoint::new(self.store, self.placement, MAX_ACTIVE_POLICY_EVENTS)
+    }
+}
+
+#[test]
+fn sqlite_checkpoint_replays_room_and_enforces_cursor() {
+    use super::hosted_rooms::{HostedStore, Rooms};
+    use serde_json::json;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let root = std::env::temp_dir().join(format!(
+        "aa-policy-{}-{}-{}",
+        std::process::id(),
+        crate::cron::jobs_time::now_epoch(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir(&root).unwrap();
+    let root = root.canonicalize().unwrap();
+    let store = HostedStore::new(&root.join("profile.db"), &root);
+    let placement = HostedPlacement::Shared;
+    let rooms = Rooms {
+        store: &store,
+        placement,
+    };
+    assert!(HostedRoomPolicyCheckpoint::new(&store, placement, 0).is_err());
+    rooms
+        .create_room("r", "room", &json!([]), "g", None, 1.)
+        .unwrap();
+    let checkpoint = rooms.policy_checkpoint().unwrap();
+    assert_eq!(checkpoint.sync("r", 0).unwrap(), 0);
+    assert!(checkpoint.sync("r", 1).is_err());
+    rooms
+        .append_event(
+            "r",
+            "e",
+            "message.user",
+            &json!({"kind":"user","id":"u"}),
+            &json!({"thread_id":"t","text":"hello"}),
+            "g",
+            1,
+            Some(0),
+            false,
+            2.,
+        )
+        .unwrap();
+    assert_eq!(checkpoint.sync("r", 1).unwrap(), 1);
+    assert_eq!(checkpoint.snapshot("r", 1).unwrap().events.len(), 1);
+    assert_eq!(
+        checkpoint
+            .events_for_task("r", 1, None, None)
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(!checkpoint
+        .publication_exists("r", "task", "settled", 1)
+        .unwrap());
+    checkpoint.compact_completed("r").unwrap();
+    assert_eq!(checkpoint.sync("r", 1).unwrap(), 1);
+    std::fs::remove_dir_all(root).unwrap();
+}

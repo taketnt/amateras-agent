@@ -77,3 +77,32 @@ impl ControlRequestDispatcher {
         self.closed.store(true, Ordering::Release)
     }
 }
+
+#[test]
+fn control_workers_isolate_verbs_and_preserve_raw_input() {
+    let dispatcher = ControlRequestDispatcher::new(1).unwrap();
+    for (request, pool) in [
+        (r#"{"verb":"hosted-producer"}"#, "hosted-producer"),
+        (r#"{"verb":"cron-fire"}"#, "cron-fire"),
+        (r#"{"verb":"cron-run-now"}"#, "cron-run-now"),
+        ("invalid", "control"),
+        (r#"{"verb":null}"#, "control"),
+    ] {
+        let response = dispatcher
+            .dispatch(
+                request.as_bytes().to_vec(),
+                Some("peer".into()),
+                move |raw, peer| {
+                    assert_eq!(peer, Some("peer"));
+                    assert_eq!(
+                        thread::current().name(),
+                        Some(format!("gateway-{pool}-0").as_str())
+                    );
+                    raw.to_vec()
+                },
+            )
+            .unwrap();
+        assert_eq!(response.recv().unwrap(), request.as_bytes());
+    }
+    dispatcher.close();
+}

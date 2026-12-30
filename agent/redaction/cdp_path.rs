@@ -7,7 +7,7 @@ fn devtools_id(id: &str) -> bool {
             && id.split('-').all(valid))
 }
 fn is_devtools(before: &str, segment: &str) -> bool {
-    let Some((left, kind)) = before.trim_end_matches('/').rsplit_once('/') else {
+    let Some((left, kind)) = before.strip_suffix('/').and_then(|s| s.rsplit_once('/')) else {
         return false;
     };
     left.ends_with("/devtools")
@@ -77,5 +77,13 @@ fn endpoints() {
     assert_eq!(
         redact_cdp_url("https://user:pass@host/a?q=b", &|s| Ok(s.into())).unwrap(),
         "https://host/a?***"
+    );
+}
+
+#[test]
+fn empty_path_component_breaks_devtools_exemption() {
+    assert_eq!(
+        mask_cdp_path_tokens(&format!("/devtools/page//{}", "a".repeat(32))),
+        "/devtools/page//***"
     );
 }

@@ -1,4 +1,5 @@
 //! Eligibility only. The caller resolves the model capability and matching route entries.
+use crate::hermes_cli::providers::custom_provider_slug;
 use serde_json::Value;
 
 pub fn is_signed_thinking_block(block: &Value) -> bool {
@@ -7,13 +8,7 @@ pub fn is_signed_thinking_block(block: &Value) -> bool {
         Some("thinking" | "reasoning" | "redacted_thinking")
     ) && ["signature", "data"]
         .iter()
-        .any(|k| block[*k].as_str().is_some_and(|v| !v.is_empty()))
-}
-fn slug(raw: &str) -> String {
-    raw.trim()
-        .to_ascii_lowercase()
-        .trim_start_matches("custom:")
-        .replace(['_', ' '], "-")
+        .any(|k| crate::native::json_truthy(&block[*k]))
 }
 pub fn answer_in_reasoning_capability(
     agent: &Value,
@@ -55,15 +50,13 @@ pub fn answer_in_reasoning_capability(
     let ids: Vec<_> = [provider, get("requested_provider")]
         .iter()
         .filter(|s| s.starts_with("custom:"))
-        .map(|s| slug(s))
+        .map(|s| custom_provider_slug(s, ""))
         .collect();
     let live = |e: &Value| {
-        let key = e["provider_key"]
-            .as_str()
-            .filter(|k| !k.is_empty())
-            .or_else(|| e["name"].as_str())
-            .unwrap_or_default();
-        ids.contains(&slug(key))
+        ids.contains(&custom_provider_slug(
+            e["name"].as_str().unwrap_or_default(),
+            e["provider_key"].as_str().unwrap_or_default(),
+        ))
     };
     let specific = entries.iter().any(live);
     let mut enabled = false;
@@ -75,4 +68,34 @@ pub fn answer_in_reasoning_capability(
         }
     }
     enabled || (is_local && get("model").contains("nemotron-3.5-lightning"))
+}
+
+#[test]
+fn route_identity_preserves_underscores_and_blocks_signed_content() {
+    use serde_json::json;
+    let entries = [
+        json!({"name":"first","provider_key":"a_b","capabilities":{"answer_in_reasoning":true}}),
+        json!({"name":"a b","capabilities":{"answer_in_reasoning":false}}),
+    ];
+    assert!(answer_in_reasoning_capability(
+        &json!({"provider":"custom:a_b"}),
+        None,
+        &entries,
+        false
+    ));
+    assert!(!answer_in_reasoning_capability(
+        &json!({"provider":"custom:a-b"}),
+        None,
+        &entries,
+        false
+    ));
+    assert!(!answer_in_reasoning_capability(
+        &json!({"base_url":"https://openrouter.ai/api"}),
+        Some(true),
+        &[],
+        true
+    ));
+    assert!(is_signed_thinking_block(
+        &json!({"type":"redacted_thinking","data":[1]})
+    ));
 }

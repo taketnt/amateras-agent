@@ -308,6 +308,163 @@ pub fn convert_to_trajectory_format(
     Ok(turns)
 }
 
+fn has_payload(row: &Value) -> bool {
+    fn present(v: &Value) -> bool {
+        match v {
+            Value::Null => false,
+            Value::String(s) => !s.is_empty(),
+            Value::Array(a) => !a.is_empty(),
+            Value::Object(o) => !o.is_empty(),
+            Value::Bool(b) => *b,
+            Value::Number(n) => n.as_f64() != Some(0.),
+        }
+    }
+    let nonblank = |v: &Value| v.as_str().is_some_and(|s| !s.trim().is_empty());
+    let content = match &row["content"] {
+        Value::String(s) => !s.trim().is_empty(),
+        Value::Array(parts) => parts.iter().any(|p| {
+            if p.is_object() {
+                p["type"] != "text" || nonblank(&p["text"])
+            } else {
+                present(p)
+            }
+        }),
+        other => !other.is_null(),
+    };
+    content
+        || nonblank(&row["reasoning_content"])
+        || [
+            "tool_calls",
+            "reasoning",
+            "reasoning_details",
+            "codex_message_items",
+            "codex_reasoning_items",
+        ]
+        .iter()
+        .any(|k| present(&row[*k]))
+}
+
+pub fn fill_empty_non_final_wire_payload(row: &mut Value, is_final: bool) -> bool {
+    if is_final || !matches!(row["role"].as_str(), Some("user" | "assistant")) || has_payload(row) {
+        return false;
+    }
+    row["content"] = json!(super::agent_runtime_helpers_placeholders::INTERRUPTED_PLACEHOLDER);
+    true
+}
+
+pub fn repair_empty_non_final_messages(rows: &mut [Value]) -> usize {
+    let Some((_, prior)) = rows.split_last_mut() else {
+        return 0;
+    };
+    prior
+        .iter_mut()
+        .map(|row| usize::from(fill_empty_non_final_wire_payload(row, false)))
+        .sum()
+}
+
+fn normalize_call_list(row: &mut Value) {
+    if row["role"] != "assistant" {
+        return;
+    }
+    let Some(map) = row.as_object_mut() else {
+        return;
+    };
+    if let Some(Value::Array(calls)) = map.get_mut("tool_calls") {
+        calls.retain(|c| !coalesce_tool_call_id(c).is_empty());
+        for call in calls.iter_mut() {
+            let f = &mut call["function"];
+            if !f.is_object() {
+                *f = json!({"arguments":"{}"});
+            }
+            if f["name"].as_str().is_none_or(str::is_empty) {
+                f["name"] = json!("invalid_tool_call");
+            }
+        }
+        if !calls.is_empty() {
+            return;
+        }
+    }
+    map.remove("tool_calls");
+}
+
+// Match before coercion: "a.b" and "a_b" can be distinct tools. Rewriting
+// one first would either discard its receipt or attach it to the other call.
+fn repair_invalid_tool_call_names(row: &mut Value, results: &mut [Value]) {
+    let mut rewritten = std::collections::HashMap::new();
+    for call in row
+        .get_mut("tool_calls")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        let raw = call["function"]["name"].as_str().unwrap_or_default();
+        let safe = super::message_sanitization::coerce_tool_name(raw, "invalid_tool_call");
+        if raw != safe {
+            let id = call["id"].as_str().unwrap_or_default().to_owned();
+            rewritten.insert(id, (raw.to_owned(), safe.clone()));
+            call["function"]["name"] = safe.into();
+        }
+    }
+    if rewritten.is_empty() {
+        return;
+    }
+    for result in results {
+        let id = result["tool_call_id"].as_str().unwrap_or_default();
+        if let Some((raw, safe)) = rewritten.get(id) {
+            for k in ["name", "tool_name"] {
+                if result[k].as_str() == Some(raw.as_str()) {
+                    result[k] = json!(safe);
+                }
+            }
+        }
+    }
+}
+
+/// Scope matching to the adjacent tool run. A new assistant turn can
+/// legitimately reuse a provider ID consumed by a previous turn.
+pub fn sanitize_api_messages(mut rows: Vec<Value>) -> Vec<Value> {
+    use crate::session_rules::{
+        recovery::alias_duplicate_occurrence_wire_ids,
+        turns::{TOOL_CALL_UID, TOOL_CALL_UIDS},
+    };
+    rows.retain(|r| {
+        matches!(
+            r["role"].as_str(),
+            Some("user" | "assistant" | "tool" | "system" | "developer" | "function")
+        )
+    });
+    super::request_tool_rows::drop_results_without_ids(&mut rows);
+    rows.iter_mut().for_each(normalize_call_list);
+    let mut out = Vec::with_capacity(rows.len());
+    let mut input = rows.into_iter().peekable();
+    while let Some(mut row) = input.next() {
+        if row["role"] == "tool" {
+            continue;
+        }
+        if row["role"] != "assistant" || !row["tool_calls"].is_array() {
+            out.push(row);
+            continue;
+        }
+        let mut run = vec![];
+        while let Some(result) = input.next_if(|m| m["role"] == "tool") {
+            run.push(result);
+        }
+        let mut results = alias_duplicate_occurrence_wire_ids(&mut row, run);
+        repair_invalid_tool_call_names(&mut row, &mut results);
+        out.push(row);
+        out.extend(results);
+    }
+    for row in &mut out {
+        if let Some(map) = row.as_object_mut() {
+            for field in [TOOL_CALL_UID, TOOL_CALL_UIDS, "_projected_orphan"] {
+                map.remove(field);
+            }
+        }
+    }
+    repair_empty_non_final_messages(&mut out);
+    out
+}
+
 use super::prompt_cache_boundary::StablePrefixes;
 use super::prompt_cache_scope::hostname;
 use super::prompt_caching::{self, PromptCachePlan, Route};
@@ -839,5 +996,198 @@ mod cache_policy_tests {
             assert_eq!(anthropic_prompt_cache_policy(&opt), Native);
             assert!(ttl(&opt).is_null());
         }
+    }
+}
+
+#[cfg(test)]
+mod wire_cleanup_tests {
+    use super::*;
+    use crate::agent::agent_runtime_helpers_placeholders::INTERRUPTED_PLACEHOLDER;
+    fn frame(id: &str, name: &str) -> Value {
+        json!({"role":"assistant","tool_calls":[{"id":id,"function":{"name":name,"arguments":"{}"}}]})
+    }
+    fn receipt(id: &str, body: &str) -> Value {
+        json!({"role":"tool","tool_call_id":id,"content":body})
+    }
+
+    #[test]
+    fn empty_nonfinal_text_and_blocks() {
+        let mut rows = [
+            json!({"role":"assistant","content":" \t"}),
+            json!({"role":"user","content":[{"type":"text","text":" "}]}),
+            json!({"role":"assistant","content":null}),
+        ];
+        assert_eq!(repair_empty_non_final_messages(&mut rows), 2);
+        assert_eq!(rows[0]["content"], INTERRUPTED_PLACEHOLDER);
+        assert_eq!(rows[1]["content"], INTERRUPTED_PLACEHOLDER);
+        assert!(rows[2]["content"].is_null());
+        assert_eq!(repair_empty_non_final_messages(&mut rows), 0);
+    }
+    #[test]
+    fn reasoning_and_replay_are_payload() {
+        for field in [
+            "reasoning",
+            "reasoning_content",
+            "reasoning_details",
+            "codex_message_items",
+            "codex_reasoning_items",
+            "tool_calls",
+        ] {
+            let mut row = json!({"role":"assistant","content":""});
+            row[field] = if field == "reasoning_content" {
+                json!("text")
+            } else {
+                json!([{}])
+            };
+            assert!(!fill_empty_non_final_wire_payload(&mut row, false));
+        }
+        let mut row = json!({"role":"assistant","content":"","reasoning_content":"  "});
+        assert!(fill_empty_non_final_wire_payload(&mut row, false));
+    }
+    #[test]
+    fn nontext_blocks_and_other_roles_survive() {
+        let mut rows = vec![
+            json!({"role":"user","content":[{"type":"image_url"}]}),
+            json!({"role":"tool","content":""}),
+            json!({"role":"system","content":""}),
+            json!({"role":"assistant","content":[{"type":"text","text":"ok"}]}),
+            json!({"role":"user","content":""}),
+        ];
+        let original = rows.clone();
+        assert_eq!(repair_empty_non_final_messages(&mut rows), 0);
+        assert_eq!(rows, original);
+    }
+    #[test]
+    fn malformed_call_lists_are_not_payload() {
+        for calls in [
+            Value::Null,
+            json!([]),
+            json!({}),
+            json!("bad"),
+            json!([null,{},{"id":""}]),
+        ] {
+            let rows = sanitize_api_messages(vec![
+                json!({"role":"assistant","tool_calls":calls}),
+                json!({"role":"user","content":"next"}),
+            ]);
+            assert_eq!(rows[0]["content"], INTERRUPTED_PLACEHOLDER);
+            assert!(rows[0].get("tool_calls").is_none());
+        }
+    }
+    #[test]
+    fn name_repair_follows_call_and_leaves_missing_result_name_absent() {
+        for (name, expected) in [
+            ("multi_tool_use.parallel", "multi_tool_use_parallel"),
+            ("", "invalid_tool_call"),
+            ("valid-A_0", "valid-A_0"),
+        ] {
+            let mut result = receipt("a", "ok");
+            result["name"] = json!("old");
+            let rows = sanitize_api_messages(vec![
+                frame("a", name),
+                result,
+                frame("b", name),
+                receipt("b", "ok"),
+            ]);
+            assert_eq!(rows[0]["tool_calls"][0]["function"]["name"], expected);
+            assert_eq!(rows[1]["name"], expected);
+            assert!(rows[3].get("name").is_none());
+        }
+    }
+    #[test]
+    fn match_original_names_before_coercion() {
+        let mut a = frame("same", "find.file");
+        a["tool_calls"]
+            .as_array_mut()
+            .unwrap()
+            .push(frame("same", "find_file")["tool_calls"][0].clone());
+        let mut first = receipt("same", "first");
+        first["tool_name"] = json!("find.file");
+        first["name"] = json!("find.file");
+        let mut second = receipt("same", "second");
+        second["tool_name"] = json!("find_file");
+        let rows = sanitize_api_messages(vec![a, second, first]);
+        assert_eq!(rows[2]["content"], "first");
+        assert_eq!(rows[2]["name"], "find_file");
+        assert_eq!(rows[1]["content"], "second");
+        assert_eq!(rows[2]["tool_call_id"], rows[0]["tool_calls"][0]["id"]);
+        assert_eq!(rows[1]["tool_call_id"], rows[0]["tool_calls"][1]["id"]);
+        assert_eq!(sanitize_api_messages(rows.clone()), rows);
+    }
+    #[test]
+    fn malformed_function_with_id_keeps_its_result() {
+        let rows = sanitize_api_messages(vec![
+            json!({"role":"assistant","tool_calls":[{"id":"a","function":null}]}),
+            receipt("a", "not executed"),
+        ]);
+        assert_eq!(
+            rows[0]["tool_calls"][0]["function"],
+            json!({"name":"invalid_tool_call","arguments":"{}"})
+        );
+        assert_eq!(rows[1]["content"], "not executed");
+    }
+    #[test]
+    fn tool_ids_are_rearmed_between_turns() {
+        let rows = sanitize_api_messages(vec![
+            frame("x", "first"),
+            receipt("x", "one"),
+            receipt("x", "duplicate"),
+            frame("x", "second"),
+            receipt("x", "two"),
+        ]);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[1]["content"], "one");
+        assert_eq!(rows[3]["content"], "two");
+        assert_eq!(rows[2]["tool_calls"][0]["id"], "x");
+    }
+    #[test]
+    fn out_of_position_results_are_not_attached() {
+        let rows = sanitize_api_messages(vec![
+            receipt("x", "early"),
+            frame("x", "lookup"),
+            json!({"role":"user","content":"next"}),
+            receipt("x", "late"),
+        ]);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[1]["tool_call_id"], "x");
+        assert!(rows[1]["content"].as_str().unwrap().contains("unavailable"));
+        assert_eq!(rows[2]["content"], "next");
+    }
+    #[test]
+    fn incomplete_parallel_results_are_stable() {
+        let mut a = frame("c", "third");
+        a["tool_calls"].as_array_mut().unwrap().extend([
+            frame("b", "second")["tool_calls"][0].clone(),
+            frame("a", "first")["tool_calls"][0].clone(),
+        ]);
+        let rows = sanitize_api_messages(vec![
+            a,
+            receipt("b", "real"),
+            receipt("", "empty"),
+            receipt("z", "unrelated"),
+        ]);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[1]["content"], "real");
+        assert_eq!(rows[2]["tool_call_id"], "a");
+        assert_eq!(rows[3]["tool_call_id"], "c");
+        assert_eq!(sanitize_api_messages(rows.clone()), rows);
+    }
+    #[test]
+    fn valid_roles_and_only_valid_roles() {
+        let rows = vec![
+            json!({"role":"system"}),
+            json!({"role":"developer"}),
+            json!({"role":"function"}),
+            json!({"role":"user","content":"question"}),
+            json!({"role":"assistant","content":"answer"}),
+        ];
+        let mut input = rows.clone();
+        input.extend([
+            Value::Null,
+            json!("text"),
+            json!({}),
+            json!({"role":"internal"}),
+        ]);
+        assert_eq!(sanitize_api_messages(input), rows);
     }
 }

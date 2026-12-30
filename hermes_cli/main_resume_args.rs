@@ -51,9 +51,10 @@ pub fn apply_in_dir(args: &mut ResumeArgs, host: &mut dyn ResumeHost) -> Result<
     if !target.is_absolute() || !host.is_dir(&target) {
         return Err((1, format!("Error: --in directory not found: {raw}")));
     }
-    let refresh = host
-        .terminal_cwd()
-        .is_some_and(|cwd| !cwd.trim().is_empty());
+    let refresh = host.terminal_cwd().is_some_and(|cwd| {
+        !cwd.trim_matches(super::input_sanitize::whitespace)
+            .is_empty()
+    });
     host.enter(&target, refresh)
         .map_err(|e| (1, format!("Error: cannot enter --in directory {raw}: {e}")))?;
     args.no_restore_cwd = true;
@@ -65,7 +66,7 @@ pub fn import_foreign_resume(args: &mut ResumeArgs, host: &mut dyn ResumeHost) -
         .resume
         .as_deref()
         .unwrap_or_default()
-        .trim()
+        .trim_matches(super::input_sanitize::whitespace)
         .to_lowercase();
     let source = match name.as_str() {
         "@claude" => "claude",

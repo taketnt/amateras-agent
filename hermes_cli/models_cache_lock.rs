@@ -78,9 +78,19 @@ mod tests {
 
     #[test]
     fn load_after_acquire() {
-        let dir = std::env::temp_dir().join(format!("amateras-model-cache-{}", std::process::id()));
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "amateras-model-cache-{}-{}-{}",
+            std::process::id(),
+            crate::cron::jobs_time::now_epoch(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         std::fs::create_dir(&dir).unwrap();
         let file = dir.join("models.json");
+        std::fs::write(&file, b"{").unwrap();
+        assert!(!update_row(&file, "custom", &json!(1), |_, _| Ok(())));
+        assert_eq!(std::fs::read(&file).unwrap(), b"{");
         let ok = update_row(&file, "anthropic", &json!(2), |_, _| {
             std::fs::write(&file, br#"{"custom":1}"#)
         });

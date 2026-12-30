@@ -250,6 +250,16 @@ mod tests {
             rpc.request_client(&Deny, "demo", "run", &args, None),
             Err(PluginClientRequestError::Denied)
         );
+        for timeout in [0.0, -1.0, f64::NAN, f64::INFINITY, 601.0] {
+            assert_eq!(
+                rpc.request_client(&Deny, "demo", "run", &args, Some(timeout)),
+                Err(PluginClientRequestError::Invalid)
+            );
+        }
+        assert_eq!(
+            rpc.request_client(&Deny, "demo", "run", &args, Some(600.0)),
+            Err(PluginClientRequestError::Denied)
+        );
     }
 
     #[test]

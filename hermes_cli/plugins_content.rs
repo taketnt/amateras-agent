@@ -27,6 +27,25 @@ pub struct Registration {
     generation: u64,
 }
 
+fn skill_description(text: &str) -> String {
+    use super::input_sanitize::whitespace;
+    const LIMIT: usize = 1024;
+    let text = text.trim_matches(whitespace).trim_matches(['\'', '"']);
+    if text.chars().nth(LIMIT).is_none() {
+        return text.to_owned();
+    }
+    let head: String = text.chars().take(LIMIT - 2).collect();
+    if let Some(end) = head.rfind(whitespace).filter(|&i| i > 0) {
+        let summary = head[..end].trim_end_matches(|c| whitespace(c) || ".,;:-–—(/".contains(c));
+        format!("{summary}...")
+    } else {
+        let mut summary = head;
+        summary.pop();
+        summary.push_str("...");
+        summary
+    }
+}
+
 fn slug(name: &str) -> String {
     let value: String = name
         .to_lowercase()
@@ -130,14 +149,11 @@ impl Content {
         if !frontmatter.is_object() {
             return Err("invalid skill frontmatter".into());
         }
-        let description = if description.trim().is_empty() {
-            frontmatter["description"]
-                .as_str()
-                .unwrap_or_default()
-                .trim()
-                .chars()
-                .take(1024)
-                .collect::<String>()
+        let description = if description
+            .trim_matches(super::input_sanitize::whitespace)
+            .is_empty()
+        {
+            skill_description(frontmatter["description"].as_str().unwrap_or_default())
         } else {
             description.to_owned()
         };
@@ -186,6 +202,37 @@ impl Content {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skill_summary_clips_at_words_or_character_boundaries() {
+        let mut registry = Content::default();
+        let plugin = Plugin {
+            id: "n",
+            name: "example",
+            portable: false,
+            guard: &LoadGuard::default(),
+        };
+        for (input, expected) in [
+            (
+                format!("'見出し — {}", "長".repeat(1025)),
+                "見出し...".into(),
+            ),
+            ("長".repeat(1025), format!("{}...", "長".repeat(1021))),
+            ("\"説明\"".into(), "説明".into()),
+        ] {
+            registry
+                .register_skill(
+                    &plugin,
+                    "doc",
+                    Path::new(file!()),
+                    "",
+                    Some(json!({"description":input})),
+                    |_| unreachable!(),
+                )
+                .unwrap();
+            assert_eq!(registry.skills()["example:doc"]["description"], expected);
+        }
+    }
 
     #[test]
     fn owner_fallback_and_portable_namespace() {

@@ -6,12 +6,24 @@ use std::sync::RwLock;
 static LAUNCH_PROFILE: RwLock<Option<String>> = RwLock::new(None);
 
 fn launch_profile(home: &Path, root: &Path) -> Option<String> {
-    let home = home.canonicalize().unwrap_or_else(|_| home.to_owned());
-    let root = root.canonicalize().unwrap_or_else(|_| root.to_owned());
-    if home == root || home.parent()?.file_name()? != "profiles" {
+    use crate::persistence::core::context::canonical_dir;
+    let home = canonical_dir(home).ok()?;
+    let root = canonical_dir(root).ok()?;
+    if home == root {
         return None;
     }
-    let name = home.file_name()?.to_str()?;
+    let name =
+        if let Some(owner) = super::gateway_runtime_multiplex::multiplexer_root_for(&home, &root) {
+            home.strip_prefix(owner.join("profiles"))
+                .ok()?
+                .iter()
+                .next()?
+                .to_str()?
+        } else if home.parent()?.ends_with("profiles") {
+            home.file_name()?.to_str()?
+        } else {
+            return None;
+        };
     (!name.starts_with('.')).then(|| name.to_owned())
 }
 
@@ -54,6 +66,20 @@ pub fn scope_to_launch_profile<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nested_home_recovers_visible_profile() {
+        let root = Path::new("/app");
+        assert_eq!(
+            launch_profile(&root.join("profiles/Primary/tmp/../history"), root).as_deref(),
+            Some("Primary")
+        );
+        assert_eq!(launch_profile(&root.join("profiles/.tmp"), root), None);
+        assert_eq!(
+            launch_profile(&root.join("profiles/primary/../.."), root),
+            None
+        );
+    }
 
     #[test]
     fn named_default_is_distinct_from_root_and_desktop_resets_scope() {

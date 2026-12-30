@@ -1,10 +1,17 @@
+use crate::utils::text::whitespace;
 use std::collections::BTreeSet;
 pub const DEFAULT_WAKE: &str = "Amateras";
 pub fn normalize_wake_names(names: &[&str]) -> Vec<String> {
     let mut seen = BTreeSet::new();
     let mut out: Vec<_> = names
         .iter()
-        .map(|s| s.split_whitespace().take(2).collect::<Vec<_>>().join(" "))
+        .map(|s| {
+            s.split(whitespace)
+                .filter(|w| !w.is_empty())
+                .take(2)
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
         .filter(|v| !v.is_empty() && seen.insert(v.to_lowercase()))
         .collect();
     out.sort_by_key(|s| {
@@ -22,14 +29,18 @@ pub fn default_wake_names(extra: &[&str]) -> Vec<String> {
     normalize_wake_names(&names)
 }
 pub fn wake_gate_active(policy: &str, human_count: usize) -> bool {
-    match policy.trim().to_ascii_lowercase().as_str() {
+    match policy
+        .trim_matches(whitespace)
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "false" | "never" | "off" | "0" | "no" => false,
         "true" | "always" | "on" | "1" | "yes" => true,
         _ => human_count >= 2,
     }
 }
 fn separator(c: char) -> bool {
-    c.is_whitespace() || ",.:;!-".contains(c)
+    whitespace(c) || ",.:;!-".contains(c)
 }
 fn word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
@@ -49,7 +60,7 @@ pub fn apply_wake_gate<'a>(
     count: usize,
     names: &[&str],
 ) -> (bool, &'a str) {
-    let text = text.trim();
+    let text = text.trim_matches(whitespace);
     if text.is_empty() {
         return (false, "");
     }
@@ -60,12 +71,12 @@ pub fn apply_wake_gate<'a>(
     if labels.is_empty() {
         labels.push(DEFAULT_WAKE.into());
     }
-    let soft = text.split_once(char::is_whitespace).and_then(|(s, r)| {
+    let soft = text.split_once(whitespace).and_then(|(s, r)| {
         matches!(
             s.to_ascii_lowercase().as_str(),
             "hey" | "ok" | "okay" | "yo"
         )
-        .then(|| r.trim_start())
+        .then(|| r.trim_start_matches(whitespace))
     });
     for part in soft.into_iter().chain([text]) {
         for label in &labels {
@@ -76,7 +87,7 @@ pub fn apply_wake_gate<'a>(
             }
         }
     }
-    let end = text.trim_end_matches(|c: char| c.is_whitespace() || ",.:;!?".contains(c));
+    let end = text.trim_end_matches(|c: char| whitespace(c) || ",.:;!?".contains(c));
     for label in &labels {
         let n = label.chars().count();
         let Some((start, _)) = end.char_indices().rev().nth(n - 1) else {
@@ -105,5 +116,21 @@ mod tests {
         );
         assert!(!apply_wake_gate("Adam", "on", 1, &["Ada"]).0);
         assert_eq!(apply_wake_gate("hi", "auto", 1, &[]), (true, "hi"));
+    }
+}
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn wake_separators() {
+        assert_eq!(
+            apply_wake_gate("hey\u{1d}Ada Lee, hi", "auto", 2, &["Ada\u{1f}Lee"]),
+            (true, "hi")
+        );
+        assert_eq!(
+            apply_wake_gate("hi, Ada!", "off\u{1e}", 2, &["Ada"]),
+            (true, "hi, Ada!")
+        );
     }
 }

@@ -146,7 +146,7 @@ pub fn rewrite_user_content(message: &mut Value, content: Value) {
                     p["type"]
                         .as_str()
                         .unwrap_or_default()
-                        .trim()
+                        .trim_matches(crate::utils::text::whitespace)
                         .to_ascii_lowercase()
                         .as_str(),
                     "image" | "image_url" | "input_image" | "audio" | "input_audio"
@@ -189,4 +189,22 @@ pub fn rewrite_user_content(message: &mut Value, content: Value) {
         }
     }
     row.insert("content".into(), content);
+}
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn durable_layout() {
+        let mut row = json!({"content":"日\n\n本","_merged_turn_spans":[["a",1],["b",1]],"_merged_durable_rows":2,"anthropic_content_blocks":[]});
+        assert!(holds_only_durable_turns(&row));
+        row[MERGED_TURN_SPANS][1][0] = json!("a");
+        assert!(!holds_only_durable_turns(&row));
+        rewrite_user_content(&mut row, json!([{"type":"\u{1c}image"}]));
+        assert!(row.get("anthropic_content_blocks").is_none());
+        assert_eq!(
+            constituents(&json!({"message_uid":"a","_merged_turn_prefix":null}), "日"),
+            json!([[null, 1]])
+        );
+    }
 }

@@ -89,3 +89,48 @@ mod tests {
         assert_eq!(allowed("mcp", Initiated, Expired), None);
     }
 }
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+    #[test]
+    fn transition_counts() {
+        use TargetState::*;
+        let states = [
+            Pending,
+            Initiated,
+            Connected,
+            Skipped,
+            Failed,
+            Expired,
+            NotConnected,
+        ];
+        for &kind in KINDS {
+            let mut edges = 0;
+            for from in states {
+                assert_eq!(
+                    resolves(kind, from),
+                    matches!(from, Connected | Skipped)
+                        || matches!(kind, "plugin" | "skill") && from == Failed
+                );
+                for to in states {
+                    if let Some(actor) = allowed(kind, from, to) {
+                        edges += 1;
+                        assert_eq!(
+                            actor,
+                            if to == Expired {
+                                Actor::Clock
+                            } else if to == Skipped || matches!(from, Failed | Expired) {
+                                Actor::User
+                            } else {
+                                Actor::BackendWatcher
+                            }
+                        );
+                    }
+                }
+            }
+            assert_eq!(edges, if kind == "connector" { 11 } else { 8 });
+        }
+        assert_eq!(allowed("other", Pending, Initiated), None);
+    }
+}

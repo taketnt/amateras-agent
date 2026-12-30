@@ -1,7 +1,7 @@
 //! Freeze an authorized destination before enqueueing. No transport is invoked.
 use crate::gateway::{
-    platform_registry::SUPPORTED,
     session_contract::{AuthorityRefusal, SessionResult},
+    webhook_targets::is_dispatchable_target,
 };
 use crate::persistence::core::canonical::canonical_dumps;
 use serde_json::{json, Value};
@@ -74,7 +74,7 @@ pub fn validate_destination(delivery: &Value) -> SessionResult<Value> {
     let map = delivery.as_object().ok_or_else(invalid)?;
     let name = delivery["deliver"].as_str().ok_or_else(invalid)?;
     let extra = delivery["deliver_extra"].as_object().ok_or_else(invalid)?;
-    if (name != "log" && (!SUPPORTED.contains(&name) || name == "api_server"))
+    if !is_dispatchable_target(&delivery["deliver"])
         || map.keys().any(|k| {
             !matches!(
                 k.as_str(),
@@ -89,7 +89,30 @@ pub fn validate_destination(delivery: &Value) -> SessionResult<Value> {
         return Err(invalid());
     }
     let mut out = json!({"deliver":name,"deliver_extra":{}});
-    if name != "log" {
+    if name == "github_comment" {
+        let repo = extra
+            .get("repo")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
+        let (owner, project) = repo.split_once('/').ok_or_else(invalid)?;
+        if [owner, project].iter().any(|s| {
+            matches!(*s, "" | "." | "..")
+                || !s
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        }) {
+            return Err(invalid());
+        }
+        let number = extra.get("pr_number").ok_or_else(invalid)?;
+        let valid_number = number.as_u64().is_some_and(|n| n > 0)
+            || number.as_str().is_some_and(|s| {
+                s.bytes().all(|b| b.is_ascii_digit()) && s.bytes().any(|b| b != b'0')
+            });
+        if !valid_number {
+            return Err(invalid());
+        }
+        out["deliver_extra"] = json!({"repo":repo,"pr_number":number});
+    } else if name != "log" {
         for key in ["chat_id", "message_thread_id", "thread_id"] {
             if let Some(v) = extra.get(key) {
                 if !(v.is_null() || v.is_string() || v.is_i64() || v.is_u64()) {
@@ -117,7 +140,9 @@ pub fn snapshot_destination(
     let mut out = validate_destination(delivery)?;
     let target = out["deliver"].as_str().ok_or_else(invalid)?;
     let id = &out["deliver_extra"]["chat_id"];
-    if target != "log" && (id.is_null() || id.as_str().is_some_and(|s| s.trim().is_empty())) {
+    if !matches!(target, "log" | "github_comment")
+        && (!crate::native::json_truthy(id) || id.as_str().is_some_and(|s| s.trim().is_empty()))
+    {
         let resolved = home(out["profile"].as_str(), target)
             .filter(|s| !s.trim().is_empty())
             .ok_or_else(missing)?;
@@ -145,4 +170,22 @@ pub fn retained_destination(
         return Err(AuthorityRefusal::new("admission_conflict"));
     }
     validate_destination(&env["webhook_delivery"])
+}
+
+#[test]
+fn comment_snapshot_keeps_only_repository_and_number() {
+    let mut input = json!({"deliver":"github_comment","deliver_extra":{"repo":"org/project-1","pr_number":"42","chat_id":"discard"},"mirror":true,"route":"review"});
+    assert_eq!(
+        snapshot_destination(&input, |_, _| panic!()).unwrap(),
+        json!({"deliver":"github_comment","deliver_extra":{"repo":"org/project-1","pr_number":"42"},"mirror":true,"route":"review"})
+    );
+    for n in [json!(0), json!(""), json!("-1"), json!(true), json!(1.2)] {
+        input["deliver_extra"]["pr_number"] = n;
+        assert!(validate_destination(&input).is_err());
+    }
+    input["deliver_extra"]["pr_number"] = json!(2);
+    for name in ["abc", "x/y/z", "x/", "a/b c", "a/.."] {
+        input["deliver_extra"]["repo"] = json!(name);
+        assert!(validate_destination(&input).is_err());
+    }
 }

@@ -61,3 +61,59 @@ pub fn finish_without_recursion(
         text: pending,
     }
 }
+
+#[test]
+fn deferred_steering_respects_stale_goals_and_turn_ownership() {
+    use crate::persistence::authority::admissions::{
+        AdmissionIntent, AdmissionRecord, AdmissionStatus,
+    };
+    use serde_json::json;
+    let claim = AdmissionRecord {
+        seq: 1,
+        admission_id: "a".into(),
+        request_id: "r".into(),
+        principal_id: "p".into(),
+        target_session_id: "s".into(),
+        payload: Default::default(),
+        intent: AdmissionIntent::Queue,
+        status: AdmissionStatus::Started,
+        outcome: None,
+        owner_epoch: Some(1),
+        generation: Some(2),
+        started_at: None,
+    };
+    let ctx = TurnContext::from_claim(
+        &claim,
+        1,
+        "k",
+        json!({}),
+        &json!({"text":"start"}),
+        std::sync::Arc::new(|_, _, _| true),
+    )
+    .unwrap();
+    let event = json!({"_goal_round":1});
+    assert!(stale_goal(
+        "s",
+        Some(&event),
+        |_| true,
+        |sid, round| sid == "s" && round == 2
+    ));
+    let decide = |deferred, stale, drains| {
+        finish_without_recursion(&ctx, deferred, None, Some("next".into()), stale, drains)
+    };
+    assert_eq!(decide(None, true, false), Followup::DiscardStaleGoal);
+    assert_eq!(decide(None, false, false), Followup::Continue);
+    assert_eq!(
+        decide(Some("s"), false, false),
+        Followup::ReturnSteerOnReceipt {
+            session_key: "k".into(),
+            text: "next".into()
+        }
+    );
+    assert!(matches!(
+        decide(Some("s"), false, true),
+        Followup::Requeue { .. }
+    ));
+    ctx.abandon();
+    assert_eq!(decide(Some("s"), false, false), Followup::Superseded);
+}

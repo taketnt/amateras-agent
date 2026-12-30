@@ -18,7 +18,7 @@ impl CapabilityDescriptor {
         let limit = &raw["max_message_length"];
         let max = limit
             .as_u64()
-            .or_else(|| limit.as_str()?.parse().ok())
+            .or_else(|| limit.as_str()?.trim().parse().ok())
             .and_then(|n| usize::try_from(n).ok())
             .filter(|n| *n > 0)
             .unwrap_or(4096);
@@ -67,7 +67,31 @@ impl CapabilityDescriptor {
         &self.0
     }
     pub fn to_json(&self) -> String {
-        self.0.to_string()
+        // Match the sorted handshake JSON, including separators outside strings.
+        let mut fields = self
+            .0
+            .as_object()
+            .expect("validated descriptor")
+            .iter()
+            .collect::<Vec<_>>();
+        fields.sort_unstable_by_key(|(key, _)| *key);
+        let pairs = fields
+            .into_iter()
+            .map(|(key, value)| {
+                let encoded = match value {
+                    Value::Array(ops) => format!(
+                        "[{}]",
+                        ops.iter()
+                            .map(Value::to_string)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    _ => value.to_string(),
+                };
+                format!("{}: {encoded}", json!(key))
+            })
+            .collect::<Vec<_>>();
+        format!("{{{}}}", pairs.join(", "))
     }
     pub fn supports_op(&self, op: &str) -> bool {
         match self.0["supported_ops"].as_array() {
@@ -86,4 +110,29 @@ impl CapabilityDescriptor {
         };
         chunk_markdown_message(text, max, Some(&measure))
     }
+}
+
+#[test]
+fn descriptors_preserve_unicode_and_normalize_operations() {
+    let mut raw = json!({"contract_version":1,"platform":"slack","label":"日本語","len_unit":"utf16","max_message_length":0,"supports_draft_streaming":false,"supports_edit":true,"supports_threads":true,"markdown_dialect":"slack","ignored":1});
+    let legacy = CapabilityDescriptor::from_json(&raw.to_string()).unwrap();
+    for op in LEGACY_OPS {
+        assert!(legacy.supports_op(op));
+    }
+    assert!(!legacy.supports_op("custom"));
+    assert_eq!(legacy.as_value()["max_message_length"], 4096);
+    assert_eq!(legacy.as_value()["emoji"], "🔌");
+    assert!(legacy.as_value().get("ignored").is_none());
+    raw["supported_ops"] = json!(["edit", "", false, "typing"]);
+    raw["max_message_length"] = json!(32);
+    let d = CapabilityDescriptor::from_json(&raw.to_string()).unwrap();
+    assert!(d.supports_op("edit"));
+    assert!(!d.supports_op("send"));
+    let wire = d.to_json();
+    assert!(wire.contains(r#""supported_ops": ["edit", "typing"]"#));
+    assert!(wire.contains("日本語"));
+    assert_eq!(
+        CapabilityDescriptor::from_json(&wire).unwrap().as_value(),
+        d.as_value()
+    );
 }

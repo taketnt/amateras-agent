@@ -65,3 +65,22 @@ pub fn make_upgrade_token(
 ) -> Result<Ticket, &'static str> {
     make_token(gateway_id, signer, now, DEFAULT_UPGRADE_TTL_SECONDS)
 }
+
+#[test]
+fn upgrade_signs_expiration_before_unpadded_encoding() {
+    struct Expected(&'static str);
+    impl RelaySigner for Expected {
+        fn hmac_sha256(&self, payload: &[u8]) -> Result<[u8; 32], &'static str> {
+            assert_eq!(payload, self.0.as_bytes());
+            Ok([0xab; 32])
+        }
+    }
+    let token = make_upgrade_token("gw", &Expected("gw:310"), 10).unwrap();
+    assert_eq!(
+        token.into_wire(),
+        encode(format!("gw:310:{}", "ab".repeat(32)).as_bytes())
+    );
+    assert_eq!(encode(&[251, 255]), "-_8");
+    assert!(make_token("gw", &Expected("gw:0"), 10, 0).is_ok());
+    assert!(make_upgrade_token("gw", &Expected(""), u64::MAX).is_err());
+}

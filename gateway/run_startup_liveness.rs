@@ -13,6 +13,7 @@ pub struct Guards {
 fn seconds(value: &Value, default: u64) -> Duration {
     value
         .as_f64()
+        .or_else(|| value.as_str()?.trim().parse().ok())
         .and_then(|n| Duration::try_from_secs_f64(n).ok())
         .filter(|d| !d.is_zero())
         .unwrap_or(Duration::from_secs(default))
@@ -43,6 +44,13 @@ impl Guards {
                 ),
                 strikes: config["loop_watchdog_max_strikes"]
                     .as_u64()
+                    .or_else(|| {
+                        config["loop_watchdog_max_strikes"]
+                            .as_str()?
+                            .trim()
+                            .parse()
+                            .ok()
+                    })
                     .and_then(|n| u32::try_from(n).ok())
                     .filter(|n| *n > 0)
                     .unwrap_or(DEFAULT_LOOP_WATCHDOG_MAX_STRIKES),
@@ -50,5 +58,14 @@ impl Guards {
             self.watchdog = Some(start_loop_liveness_watchdog(limits, schedule, on_stall)?)
         }
         Ok(())
+    }
+}
+
+#[test]
+fn probe_seconds_accept_numeric_strings_and_reject_invalid_durations() {
+    use serde_json::json;
+    assert_eq!(seconds(&json!(" 0.25 "), 5), Duration::from_millis(250));
+    for v in [json!(-1), json!("NaN"), json!(0), Value::Null] {
+        assert_eq!(seconds(&v, 5), Duration::from_secs(5));
     }
 }

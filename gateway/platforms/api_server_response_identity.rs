@@ -66,3 +66,38 @@ pub fn identify_output(items: &[Value], response_id: &str) -> Result<Vec<Value>,
         })
         .collect()
 }
+
+#[test]
+fn stable_ids_use_ascii_json_and_separate_commentary() {
+    assert_eq!(
+        durable_response_id("key"),
+        "resp_2c70e12b7a0646f92279f427c7b3"
+    );
+    let items = [
+        json!({"type":"message","text":"first"}),
+        json!({"type":"message","phase":"commentary"}),
+        json!({"type":"message"}),
+        json!({"type":"reasoning"}),
+        json!({"type":"function_call","call_id":"雪🚀"}),
+        json!({"type":"function_call_output","call_id":"雪🚀"}),
+    ];
+    let output = identify_output(&items, "r").unwrap();
+    assert_eq!(output, identify_output(&items, "r").unwrap());
+    assert_eq!(output[0]["text"], "first");
+    assert!(items[0].get("id").is_none());
+    assert_eq!(
+        output
+            .iter()
+            .map(|v| v["id"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        [
+            "msg_2ed8b415567f8883ce6726ba",
+            "msg_ac19728fbb2f20400895bafb",
+            "msg_f38a147f0421d4ae3d2c8a26",
+            "rs_c19b551b878934a604807408",
+            "fc_e015a9cd1cc2ed8ed7a55173",
+            "fco_47b2eb15b1c1e6ad94cb7ab7"
+        ]
+    );
+    assert!(identify_output(&[json!({"type":"unknown"})], "r").is_err());
+}

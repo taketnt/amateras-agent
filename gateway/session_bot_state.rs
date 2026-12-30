@@ -28,3 +28,41 @@ pub fn bot_chat_state(
         "working"
     }
 }
+
+#[test]
+fn pause_and_approval_precede_other_states() {
+    use serde_json::json;
+    let live = json!({"session_id":"s","execution_generation":2,"execution_state":"running"});
+    let controls = [
+        json!({"kind":"approval","session_id":"other"}),
+        json!({"kind":"approval","execution_generation":1}),
+        json!({"kind":"clarify"}),
+        json!({"kind":"approval","session_id":"s","execution_generation":2}),
+    ];
+    for (retiring, draining) in [(true, false), (false, true)] {
+        assert_eq!(
+            bot_chat_state(retiring, draining, None, &controls),
+            "paused"
+        );
+    }
+    assert_eq!(bot_chat_state(false, false, None, &controls), "idle");
+    assert_eq!(
+        bot_chat_state(
+            false,
+            false,
+            Some(&json!({"execution_state":"waiting"})),
+            &controls
+        ),
+        "idle"
+    );
+    for (len, expected) in [
+        (2, "working"),
+        (3, "waiting_clarify"),
+        (4, "waiting_approval"),
+    ] {
+        assert_eq!(
+            bot_chat_state(false, false, Some(&live), &controls[..len]),
+            expected
+        );
+    }
+}

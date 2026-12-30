@@ -59,6 +59,7 @@ impl BootGuard {
     ) -> Option<Vec<&'a Value>> {
         let BootCheck { home, now, guard } = check;
         let owed = owed(config, ledger)?;
+        let relay = super::relay::__init__::RelayConfig::from_config(config).unwrap_or_default();
         let candidates: Vec<_> = entries
             .iter()
             .filter(|e| {
@@ -69,7 +70,13 @@ impl BootGuard {
                     && e["resume_reason"]
                         .as_str()
                         .is_some_and(|r| AUTO_RESUME_REASONS.contains(&r))
-                    && platform.is_none_or(|p| origin["platform"] == p)
+                    && platform.is_none_or(|p| {
+                        origin["platform"] == p
+                            || (p == "relay"
+                                && origin["platform"]
+                                    .as_str()
+                                    .is_some_and(|s| relay.fronts_platform(s)))
+                    })
                     && e["session_key"]
                         .as_str()
                         .is_some_and(|k| !k.is_empty() && !owed.contains(k))
@@ -124,7 +131,11 @@ pub fn resumable(
         }
     }
     let stamp = timestamp(entry);
-    let ts = stamp.as_f64().or_else(|| parse_aware(stamp.as_str()?));
+    let ts = stamp
+        .as_f64()
+        .or_else(|| stamp.as_str()?.trim().parse::<f64>().ok())
+        .map(|n| if n > 10_000_000_000. { n / 1000. } else { n })
+        .or_else(|| parse_aware(stamp.as_str()?.trim()));
     if !pending(entry)
         || holds_admission(sid)
         || (window > 0. && ts.is_some_and(|t| now - t > window))
@@ -155,4 +166,77 @@ pub fn startup_resume_superseded(
         || (!meta["resume_session_id"].is_null() && meta["resume_session_id"] != e["session_id"])
         || (!meta["resume_claim_ts"].is_null()
             && (started_at.is_none() || meta["resume_claim_ts"].as_f64() != started_at))
+}
+
+#[test]
+fn stale_interruption_recognizes_milliseconds_and_numeric_strings() {
+    let now = 1_700_000_000.;
+    for stamp in [
+        json!(1_699_999_900_000_u64),
+        json!("1699999900"),
+        json!("1699999900000"),
+    ] {
+        let entry =
+            json!({"session_id":"s","session_key":"k","resume_pending":true,"updated_at":stamp});
+        assert!(resumable(
+            &entry,
+            None,
+            false,
+            ResumeWindow { window: 60., now },
+            |_| false,
+            |_| false,
+            |_| Some(json!("route"))
+        )
+        .is_none());
+    }
+}
+
+#[test]
+fn relay_resume_respects_configuration_and_superseding_input() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let home = std::env::temp_dir().join(format!(
+        "aa-resume-{}-{}-{}",
+        std::process::id(),
+        crate::cron::jobs_time::now_epoch(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir(&home).unwrap();
+    let config = json!({"gateway":{"delivery_ledger":false,"relay_enabled":true,"relay_platforms":["slack"]}});
+    let check = || BootCheck {
+        home: &home,
+        now: 100.,
+        guard: GuardConfig::default(),
+    };
+    let entries = [
+        json!({"session_id":"s","session_key":"k","updated_at":99,"origin":{"platform":"slack"},"resume_reason":"restart_timeout","resume_pending":true}),
+    ];
+    let mut guard = BootGuard::default();
+    assert!(boot_owes_a_message(
+        &config,
+        None,
+        Some(&entries),
+        false,
+        0,
+        false
+    ));
+    assert!(guard
+        .resume_pending_candidates(&entries, Some("line"), &config, None, check())
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        guard
+            .resume_pending_candidates(&entries, Some("relay"), &config, None, check())
+            .unwrap(),
+        vec![&entries[0]]
+    );
+    let meta = json!({"resume_interruption":["s",99],"resume_claim_ts":5,"resume_session_id":"s"});
+    let superseded = |admitted, waiting, ts| {
+        startup_resume_superseded(&meta, Some(&entries[0]), admitted, waiting, true, Some(ts))
+    };
+    assert!(!superseded(false, false, 5.));
+    assert!(superseded(true, false, 5.));
+    assert!(superseded(false, true, 5.));
+    assert!(superseded(false, false, 6.));
+    std::fs::remove_dir_all(home).unwrap();
 }

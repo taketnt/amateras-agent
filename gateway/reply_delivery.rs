@@ -61,15 +61,30 @@ pub fn settle_local_reply(
     else {
         return Ok(false);
     };
+    match persist_visibility(db, lineage, result, &turn, silent) {
+        Ok(settled) => Ok(settled),
+        Err(_) => {
+            eprintln!("Could not settle local reply visibility. The hold remains pending.");
+            Ok(false)
+        }
+    }
+}
+fn persist_visibility(
+    db: &mut Connection,
+    lineage: &[String],
+    result: &mut Value,
+    turn: &str,
+    silent: bool,
+) -> Result<bool> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let mut settled = false;
     if lineage.is_empty() {
         if let Some(sid) = result["session_id"].as_str() {
-            settled = settle_reply_visibility(&tx, sid, None, &turn, silent)?
+            settled = settle_reply_visibility(&tx, sid, None, turn, silent)?
         }
     } else {
         for sid in lineage {
-            settled |= settle_reply_visibility(&tx, sid, None, &turn, silent)?
+            settled |= settle_reply_visibility(&tx, sid, None, turn, silent)?
         }
     }
     tx.commit()?;
@@ -149,8 +164,10 @@ pub fn settle_queued_local_reply(
     if !silent && context.text.is_empty() {
         context.text = normalize_empty(result)
     }
-    let settled = settle_local_reply(db, lineage, result, silent)?;
-    if settled
+    settle_local_reply(db, lineage, result, silent)?;
+    if result["silence_turn_id"]
+        .as_str()
+        .is_some_and(|s| !s.is_empty())
         && !silent
         && result["response_previewed"] != true
         && !is_intentional_silence_response(&context.text)
@@ -214,4 +231,59 @@ pub fn reconcile_local_replies(
         }
     }
     Ok(count)
+}
+
+#[test]
+fn storage_failure_keeps_visibility_pending_without_losing_reply() {
+    let mut db = Connection::open_in_memory().unwrap();
+    let mut result = json!({"session_id":"s","silence_turn_id":"t","final_response":"ok","messages":[{"display_metadata":{"pending_silence_turn":"t"}}]});
+    let mut ctx = QueuedReply {
+        kind: "user",
+        expected: Some(true),
+        candidate: None,
+        allow_silence: false,
+        text: String::new(),
+        original: None,
+        queued_held_reply: None,
+    };
+    assert!(
+        !settle_queued_local_reply(&mut db, &[], &mut result, &mut ctx, |_| "answer".into())
+            .unwrap()
+    );
+    assert_eq!(ctx.queued_held_reply.as_deref(), Some("answer"));
+    assert_eq!(
+        result["messages"][0]["display_metadata"]["pending_silence_turn"],
+        "t"
+    );
+    assert_eq!(
+        settle_managed_reply(&mut db, &[], &mut result, "user").unwrap(),
+        "ok"
+    );
+}
+
+#[test]
+fn committed_reply_visibility_matches_memory() {
+    for silent in [false, true] {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE messages(session_id TEXT,body TEXT)")
+            .unwrap();
+        let message = json!({"role":"assistant","display_kind":"hidden","display_metadata":{"pending_silence_turn":"t"}});
+        db.execute(
+            "INSERT INTO messages VALUES ('s',?1)",
+            [message.to_string()],
+        )
+        .unwrap();
+        let mut result = json!({"session_id":"s","silence_turn_id":"t","messages":[message]});
+        assert!(settle_local_reply(&mut db, &[], &mut result, silent).unwrap());
+        let body: String = db
+            .query_row("SELECT body FROM messages", [], |r| r.get(0))
+            .unwrap();
+        let saved: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(saved["display_metadata"]["settled_silence_turn"], "t");
+        assert_eq!(saved["display_kind"] == "hidden", silent);
+        let current = &result["messages"][0];
+        assert_eq!(current["display_metadata"], saved["display_metadata"]);
+        assert_eq!(current["display_kind"], saved["display_kind"]);
+        assert_eq!(current.get("display_kind").is_some(), silent);
+    }
 }

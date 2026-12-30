@@ -196,3 +196,84 @@ impl TicketStore {
             .clear()
     }
 }
+
+#[cfg(all(test, unix))]
+#[test]
+fn bound_tickets_expire_revoke_and_are_single_use() {
+    use serde_json::json;
+    use std::{
+        fs,
+        os::unix::fs::{DirBuilderExt, MetadataExt},
+        sync::atomic::{AtomicUsize, Ordering},
+    };
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let home = std::env::temp_dir().join(format!(
+        "aa-grants-{}-{}-{}",
+        std::process::id(),
+        crate::cron::jobs_time::now_epoch(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::DirBuilder::new().mode(0o700).create(&home).unwrap();
+    let home = home.canonicalize().unwrap();
+    let uid = home.metadata().unwrap().uid();
+    let peer = PeerSubject::from_socket_credentials(&home, uid, uid, None).unwrap();
+    let store = TicketStore::new("instance", BTreeSet::from(["p".to_owned()])).unwrap();
+    let mut params = json!({"instance_id":"instance","profile_id":"p","purpose":"interactive","scope":"host","via":DASHBOARD_LOGIN,"restart_wait":"refuse"});
+    let ticket = store.mint(&peer, &params).unwrap();
+    assert_eq!(ticket.len(), 43);
+    assert!(store.outstanding());
+    assert!(store.redeem(&ticket, Some("other"), "interactive").is_err());
+    assert!(store.redeem(&ticket, None, "worker-adoption").is_err());
+    let grant = store.redeem(&ticket, None, "interactive").unwrap();
+    assert_eq!(grant.subject, peer.subject());
+    assert_eq!(grant.via.as_deref(), Some(DASHBOARD_LOGIN));
+    assert!(grant.refuse_restart_wait);
+    assert_eq!(grant.capabilities.len(), 6);
+    assert!(store.redeem(&ticket, None, "interactive").is_err());
+    assert!(!store.outstanding());
+    params["purpose"] = json!("native-http");
+    assert!(store.mint(&peer, &params).is_err());
+    params["scope"] = json!("profile");
+    assert!(store.mint(&peer, &params).is_err());
+    params.as_object_mut().unwrap().remove("via");
+    let ticket = store.mint(&peer, &params).unwrap();
+    store
+        .entries
+        .lock()
+        .unwrap()
+        .get_mut(&digest(&ticket))
+        .unwrap()
+        .0 = Instant::now();
+    assert!(!store.outstanding());
+    assert_eq!(
+        store.redeem(&ticket, None, "native-http").err(),
+        Some("expired bootstrap ticket")
+    );
+    for purpose in [
+        "native-http",
+        "native-profile-create",
+        "native-profile-registry",
+        "exposure",
+        "worker-adoption",
+    ] {
+        params["purpose"] = json!(purpose);
+        let key = store.mint(&peer, &params).unwrap();
+        let grant = store.redeem(&key, Some("p"), purpose).unwrap();
+        assert_eq!(grant.capabilities.len(), 1);
+        assert!(!grant.capabilities.contains("session:submit"));
+    }
+    let ticket = store.mint(&peer, &params).unwrap();
+    store.revoke();
+    assert!(store.redeem(&ticket, None, "worker-adoption").is_err());
+    assert_eq!((TTL_SECONDS, MAX_ENTRIES), (30, 1024));
+    for i in 0..MAX_ENTRIES {
+        store
+            .mint_with(&peer, &params, |bytes| {
+                bytes[..8].copy_from_slice(&(i as u64).to_be_bytes());
+                Ok(())
+            })
+            .unwrap();
+    }
+    assert!(store.mint(&peer, &params).is_err());
+    fs::remove_dir(home).unwrap();
+}

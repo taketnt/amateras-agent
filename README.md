@@ -14,6 +14,27 @@
 - 接続先を直接指定する場合は `Socket::explicit` に WebSocket URL を渡します。リモートには暗号化された `wss://` を使ってください。ローカルの接続券や HTTP プロキシは使いません。
 - ソケットを `GatewayClient::new` に渡し、`GatewayConnection::connect` で端末セッションが使えることを確認します。`request` で要求を送り、`receive` でイベントとサーバー要求を受け取ります。応答が途切れた場合、送信結果は不明です。自動で再送しません。
 
+### 通信データの検査
+
+`contracts::registry::v1` は v1 固有の定義を優先し、共通のメソッドには従来の定義を使います。サーバーからの要求と通知は、それぞれ `lookup(Kind::ServerRequest, name)` と `lookup(Kind::Event, name)` で調べられます。登録表は通信形式を表します。実行可能な操作は接続先の機能とクライアントの送信制限にも依存します。
+
+```rust
+use amateras_terminal::contracts::{
+    base::Checked, canonical_sessions::wire::CanonicalSubmitParams,
+};
+use serde_json::json;
+
+let input = Checked::<CanonicalSubmitParams>::parse(json!({
+    "session_id": "example", "text": "こんにちは", "submission_id": null
+})).expect("valid prompt");
+assert!(input.value()["submission_id"].is_null());
+assert!(input.value().get("input_id").is_none());
+```
+
+`request_checked` は応答も検査し、不一致なら `invalid_gateway_result` を返します。サーバーで操作が完了した可能性があるため、自動で再送しないでください。サーバー要求には `answer` を使い、対応しない要求には `None` を渡すと JSON-RPC の `-32601` を返します。
+
+[基準版の通信仕様](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/apps/shared/src/gateway-contract.openrpc.json) のうち採用した項目を検査します。JSON の型を暗黙に変換せず、欠落した項目を既定値で補いません。
+
 ## ビルドの選択
 
 RustとCargo、システムのSQLite 3開発用ライブラリが必要です。Rust 1.85.0で動作を確認しています。初回ビルド時にCargoが依存パッケージを取得する場合があります。
@@ -1493,24 +1514,24 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tui_gateway/stream_segments](tui_gateway/stream_segments.rs) | [tui_gateway/stream_segments.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/stream_segments.py) | 1.0.6 | 一部対応 | 返信フレームの識別とUTF-16の位置。セッションへの保持は呼び出し側 |
 | [tui_gateway/display_bounds](tui_gateway/display_bounds.rs) | [tui_gateway/display_bounds.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/display_bounds.py) | 1.0.6 | 対応 | 表示専用の画像データ上限と音声書き起こしの除外 |
 | [tui_gateway/contracts/__init__](tui_gateway/contracts/__init__.rs) | [tui_gateway/contracts/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/__init__.py) | 1.0.6 | 一部対応 | 端末向けモジュールの公開 |
-| [tui_gateway/contracts/base](tui_gateway/contracts/base.rs) | [tui_gateway/contracts/base.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/base.py) | 1.0.6 | 一部対応 | v1 識別子と要求の共通型 |
-| [tui_gateway/contracts/canonical](tui_gateway/contracts/canonical.rs) | [tui_gateway/contracts/canonical.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/canonical.py) | 1.0.6 | 一部対応 | 接続先の識別と機能判定、取消要求 |
-| [tui_gateway/contracts/canonical_hello](tui_gateway/contracts/canonical_hello.rs) | [tui_gateway/contracts/canonical_hello.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/canonical_hello.py) | 1.0.6 | 一部対応 | 再開時の世代と受信位置 |
-| [tui_gateway/contracts/canonical_projections](tui_gateway/contracts/canonical_projections.rs) | [tui_gateway/contracts/canonical_projections.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/canonical_projections.py) | 1.0.6 | 一部対応 | 設定値の取得結果の一部 |
-| [tui_gateway/contracts/canonical_sessions](tui_gateway/contracts/canonical_sessions.rs) | [tui_gateway/contracts/canonical_sessions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/canonical_sessions.py) | 1.0.6 | 一部対応 | 作成、送信、承認回答とスナップショットの主要項目 |
-| [tui_gateway/contracts/canonical_stored_reads](tui_gateway/contracts/canonical_stored_reads.rs) | [tui_gateway/contracts/canonical_stored_reads.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/canonical_stored_reads.py) | 1.0.6 | 一部対応 | 保存済み会話のページ取得要求 |
-| [tui_gateway/contracts/common](tui_gateway/contracts/common.rs) | [tui_gateway/contracts/common.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/common.py) | 1.0.6 | 一部対応 | セッション指定 |
-| [tui_gateway/contracts/config_free_tier_control](tui_gateway/contracts/config_free_tier_control.rs) | [tui_gateway/contracts/config_free_tier_control.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/config_free_tier_control.py) | 1.0.6 | 一部対応 | セッション制御のスナップショット。無料枠は対象外 |
-| [tui_gateway/contracts/connectors_operation](tui_gateway/contracts/connectors_operation.rs) | [tui_gateway/contracts/connectors_operation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/connectors_operation.py) | 1.0.6 | 一部対応 | 接続要求の期限と順序 |
-| [tui_gateway/contracts/events](tui_gateway/contracts/events.rs) | [tui_gateway/contracts/events.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/events.py) | 1.0.6 | 一部対応 | イベント、応答差分と承認要求 |
-| [tui_gateway/contracts/groups_bot_relay](tui_gateway/contracts/groups_bot_relay.rs) | [tui_gateway/contracts/groups_bot_relay.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/groups_bot_relay.py) | 1.0.6 | 一部対応 | ルーム参加者の識別 |
-| [tui_gateway/contracts/liveness](tui_gateway/contracts/liveness.rs) | [tui_gateway/contracts/liveness.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/liveness.py) | 1.0.6 | 一部対応 | サーバー要求への対応宣言 |
-| [tui_gateway/contracts/profiles_vault_complete_foreign_subagents](tui_gateway/contracts/profiles_vault_complete_foreign_subagents.rs) | [tui_gateway/contracts/profiles_vault_complete_foreign_subagents.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/profiles_vault_complete_foreign_subagents.py) | 1.0.6 | 一部対応 | プロファイル別のセッション表示項目 |
-| [tui_gateway/contracts/prompt_voice](tui_gateway/contracts/prompt_voice.rs) | [tui_gateway/contracts/prompt_voice.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/prompt_voice.py) | 1.0.6 | 一部対応 | 送信状態の列挙 |
-| [tui_gateway/contracts/provider_auth](tui_gateway/contracts/provider_auth.rs) | [tui_gateway/contracts/provider_auth.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/provider_auth.py) | 1.0.6 | 一部対応 | 認証状態の変更通知 |
-| [tui_gateway/contracts/registry](tui_gateway/contracts/registry.rs) | [tui_gateway/contracts/registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/registry.py) | 1.0.6 | 一部対応 | 端末で使う RPC 名と要求型の対応 |
-| [tui_gateway/contracts/server_requests](tui_gateway/contracts/server_requests.rs) | [tui_gateway/contracts/server_requests.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/server_requests.py) | 1.0.6 | 一部対応 | 承認の選択肢と回答 |
-| [tui_gateway/contracts/sessions](tui_gateway/contracts/sessions.rs) | [tui_gateway/contracts/sessions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/sessions.py) | 1.0.6 | 一部対応 | 未回答の要求 |
+| [tui_gateway/contracts/base](tui_gateway/contracts/base.rs) | [tui_gateway/contracts/base.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/base.py) | 1.0.6 | 一部対応 | v1 識別子、検証済み JSON の型、項目別の検査とエラー位置 |
+| [tui_gateway/contracts/canonical](tui_gateway/contracts/canonical.rs) | [tui_gateway/contracts/canonical.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/canonical.py) | 1.0.6 | 一部対応 | 接続先の識別、受付・履歴、取消、確認回答、予約実行、グループ操作 |
+| [tui_gateway/contracts/canonical_hello](tui_gateway/contracts/canonical_hello.rs) | [tui_gateway/contracts/canonical_hello.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/canonical_hello.py) | 1.0.6 | 一部対応 | 再開時の受信位置、再送量の上限、未回答の要求 |
+| [tui_gateway/contracts/canonical_projections](tui_gateway/contracts/canonical_projections.rs) | [tui_gateway/contracts/canonical_projections.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/canonical_projections.py) | 1.0.6 | 一部対応 | v1 の設定、画像、プロファイル、グループと中継の要求・応答 |
+| [tui_gateway/contracts/canonical_sessions](tui_gateway/contracts/canonical_sessions.rs) | [tui_gateway/contracts/canonical_sessions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/canonical_sessions.py) | 1.0.6 | 一部対応 | 作成、再開、一覧、送信、割込、承認、イベント再送 |
+| [tui_gateway/contracts/canonical_stored_reads](tui_gateway/contracts/canonical_stored_reads.rs) | [tui_gateway/contracts/canonical_stored_reads.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/canonical_stored_reads.py) | 1.0.6 | 一部対応 | 保存済み会話のページ取得、メッセージ行と圧縮行 |
+| [tui_gateway/contracts/common](tui_gateway/contracts/common.rs) | [tui_gateway/contracts/common.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/common.py) | 1.0.6 | 一部対応 | 履歴、トークン使用量、承認範囲、ツール、セッション識別。費用表示は対象外 |
+| [tui_gateway/contracts/config_free_tier_control](tui_gateway/contracts/config_free_tier_control.rs) | [tui_gateway/contracts/config_free_tier_control.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/config_free_tier_control.py) | 1.0.6 | 一部対応 | 設定、モデル一覧、画像、セッション制御。無料枠と利用統計の送信は対象外 |
+| [tui_gateway/contracts/connectors_operation](tui_gateway/contracts/connectors_operation.rs) | [tui_gateway/contracts/connectors_operation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/connectors_operation.py) | 1.0.6 | 一部対応 | 操作要求、更新、回答、再開時の状態照会 |
+| [tui_gateway/contracts/events](tui_gateway/contracts/events.rs) | [tui_gateway/contracts/events.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/events.py) | 1.0.6 | 一部対応 | 起動、応答、ツール実行、子エージェントなどの通知。課金とペットは対象外 |
+| [tui_gateway/contracts/groups_bot_relay](tui_gateway/contracts/groups_bot_relay.rs) | [tui_gateway/contracts/groups_bot_relay.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/groups_bot_relay.py) | 1.0.6 | 一部対応 | グループ、ルーム、ボット中継と配送結果の整合性 |
+| [tui_gateway/contracts/liveness](tui_gateway/contracts/liveness.rs) | [tui_gateway/contracts/liveness.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/liveness.py) | 1.0.6 | 一部対応 | 生存確認、機能宣言と操作状況。端末ハードウェアの通知は対象外 |
+| [tui_gateway/contracts/profiles_vault_complete_foreign_subagents](tui_gateway/contracts/profiles_vault_complete_foreign_subagents.rs) | [tui_gateway/contracts/profiles_vault_complete_foreign_subagents.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/profiles_vault_complete_foreign_subagents.py) | 1.0.6 | 一部対応 | プロファイル、別形式の会話、子エージェント。金庫の遠隔操作と端末補完は対象外 |
+| [tui_gateway/contracts/prompt_voice](tui_gateway/contracts/prompt_voice.rs) | [tui_gateway/contracts/prompt_voice.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/prompt_voice.py) | 1.0.6 | 一部対応 | 依頼、添付、承認、確認と中断。録音とウェイクワードは対象外 |
+| [tui_gateway/contracts/provider_auth](tui_gateway/contracts/provider_auth.rs) | [tui_gateway/contracts/provider_auth.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/provider_auth.py) | 1.0.6 | 一部対応 | 認証状態の照会、更新と通知 |
+| [tui_gateway/contracts/registry](tui_gateway/contracts/registry.rs) | [tui_gateway/contracts/registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/registry.py) | 1.0.6 | 一部対応 | 従来方式と v1 の登録、サーバー要求、通知とプラグインの名前空間、入力・出力の検査 |
+| [tui_gateway/contracts/server_requests](tui_gateway/contracts/server_requests.rs) | [tui_gateway/contracts/server_requests.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/server_requests.py) | 1.0.6 | 一部対応 | 承認、質問、秘密入力、プラグイン要求と取消。端末固有の操作は対象外 |
+| [tui_gateway/contracts/sessions](tui_gateway/contracts/sessions.rs) | [tui_gateway/contracts/sessions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/contracts/sessions.py) | 1.0.6 | 一部対応 | 作成、復帰、履歴、圧縮、巻き戻し、イベントと未回答の要求 |
 | [tui_gateway/checkpoints](tui_gateway/checkpoints.rs) | [tui_gateway/checkpoints.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/checkpoints.py) | 1.0.6 | 一部対応 | 有効判定と番号の解決。環境変数は AMATERAS_TUI_CHECKPOINTS。取り消し時の案内は未対応 |
 | [tui_gateway/resume](tui_gateway/resume.rs) | [tui_gateway/resume.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/resume.py) | 1.0.6 | 一部対応 | 保存先の競合時のみ1回再試行。履歴の読み出しは未対応 |
 | [tui_gateway/event_replay_deltas](tui_gateway/event_replay_deltas.rs) | [tui_gateway/event_replay_deltas.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/event_replay_deltas.py) | 1.0.6 | 対応 | 再接続用の差分の集約 |

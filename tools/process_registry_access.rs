@@ -41,9 +41,15 @@ pub fn resolve_actionable(
     if !caller.identified() {
         return None;
     }
-    let query = id.trim().strip_prefix("proc_").unwrap_or(id.trim());
+    let trimmed = id.trim_matches(crate::utils::text::whitespace);
+    let query = trimmed.strip_prefix("proc_").unwrap_or(trimmed);
     if query.len() < 4 || !query.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
+    }
+    // Only a verbatim full ID wins over a longer prefix match. Never
+    // fall through to a different process if the exact row is inaccessible.
+    if let Some(row) = rows.get(id).filter(|_| id.starts_with("proc_")) {
+        return session_action_allowed(host, row, caller).then(|| id.to_owned());
     }
     let prefix = format!("proc_{query}");
     let mut matches = rows

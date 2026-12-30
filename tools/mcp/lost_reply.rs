@@ -16,7 +16,10 @@ pub fn reply_lost(exc: &CallFailure, status: Option<u16>) -> bool {
     ) {
         return true;
     }
-    let text = exc.message.trim().to_ascii_lowercase();
+    let text = exc
+        .message
+        .trim_matches(crate::utils::text::whitespace)
+        .to_ascii_lowercase();
     match exc.code {
         Some(-32001) if text.starts_with("request ") && text.ends_with(" timed out") => true,
         Some(-32000) if text == "connection closed" || text.starts_with("sse stream ") => true,
@@ -31,4 +34,33 @@ pub fn reply_lost(exc: &CallFailure, status: Option<u16>) -> bool {
 }
 pub fn lost_reply_message(server: &str) -> String {
     format!("MCP server '{server}' may already have applied this operation. The outcome is UNKNOWN. Amateras did not resend the call. Check its effect independently before retrying.")
+}
+
+#[cfg(test)]
+mod tool_path_tests {
+    use super::*;
+    #[test]
+    fn protocol_and_http() {
+        for (code, message, status) in [
+            (-32001, "Request A timed out", None),
+            (-32000, "\u{1f}CONNECTION CLOSED", None),
+            (-32000, "SSE stream ended", None),
+            (-32700, "failed to parse reply", None),
+            (-32603, "server returned an error response", Some(502)),
+        ] {
+            let cause = CallFailure::new(FailureKind::Protocol, message).with_code(code);
+            let outer = CallFailure::new(FailureKind::Protocol, "wrapper").with_causes(vec![cause]);
+            assert!(reply_lost(&outer, status), "{message}");
+            assert!(!reply_lost(&outer, Some(429)));
+        }
+        assert!(!reply_lost(
+            &CallFailure::new(FailureKind::Protocol, "server returned an error response")
+                .with_code(-32603),
+            None
+        ));
+        assert!(!reply_lost(
+            &CallFailure::new(FailureKind::NotDispatched, "not sent"),
+            None
+        ));
+    }
 }

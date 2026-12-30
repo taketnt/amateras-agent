@@ -48,3 +48,27 @@ fn nested_surface() {
     assert_eq!(connection_surface(), LINK);
     assert_eq!(agent_connection_surface(true, true), CARD);
 }
+
+#[cfg(test)]
+mod tool_path_tests {
+    use super::*;
+    #[test]
+    fn scoped_turn_restores_on_unwind() {
+        assert_eq!(agent_connection_surface(false, true), SIDE);
+        assert_eq!(agent_connection_surface(false, false), LINK);
+        assert_eq!(side_agent_tool_drops(true), ["manage_connections"]);
+        assert!(side_agent_tool_drops(false).is_empty());
+        scoped_connection_surface(CARD, || {
+            assert!(
+                std::panic::catch_unwind(|| scoped_connection_surface(SIDE, || {
+                    assert_eq!(connection_surface(), SIDE);
+                    panic!("stop")
+                }))
+                .is_err()
+            );
+            assert_eq!(connection_surface(), CARD);
+            assert_eq!(std::thread::spawn(connection_surface).join().unwrap(), LINK);
+        });
+        assert_eq!(connection_surface(), LINK);
+    }
+}

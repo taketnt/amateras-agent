@@ -36,3 +36,19 @@ mod tests {
         assert!(!has_unsafe_path_chars("日 本..."));
     }
 }
+
+#[cfg(test)]
+mod tool_path_tests {
+    use super::*;
+    #[test]
+    fn validate_boundaries() {
+        let root = std::env::current_dir().unwrap();
+        assert!(validate_within_dir(&root, &root).is_none());
+        assert!(validate_within_dir(&root.join("missing/../leaf"), &root).is_none());
+        assert!(validate_within_dir(&root.join(".."), &root).is_some());
+        for c in ['\u{1f}', '\u{85}', '\u{2028}', '\u{2029}'] {
+            assert!(has_unsafe_path_chars(&c.to_string()));
+        }
+        assert!(!has_unsafe_path_chars("\u{80}"));
+    }
+}

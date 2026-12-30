@@ -302,6 +302,10 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 
 機能名からRust実装へ、移植元から参照時点のPythonソースへ移動できます。
 
+### 移植しない機能
+
+- `hermes dashboard`、`hermes serve`：Hermes Agent 1.0.6 で非推奨になったため移植しません。起動処理の [`hermes_cli/subcommands/dashboard.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/dashboard.py) と [`hermes_cli/main_dashboard.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/main_dashboard.py)、[`hermes_cli/web_server.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_server.py) の単独起動 `start_server`、ブラウザ画面の `web/` が対象です。Webアプリが使うAPI（`/api/...`、`/api/ws`）と認証は、上流と同じくGatewayに組み込んで提供します。
+
 | 機能 | 移植元 | 元バージョン | 対応状況 | 対応範囲・差分 |
 |---|---|---|---|---|
 | [deadline](agent/deadline.rs) | [`agent/deadline.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/deadline.py) | 1.0.6 | 一部対応 | 期限管理と処理の中止 |

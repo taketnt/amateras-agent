@@ -241,3 +241,41 @@ mod outgoing_history_tests {
         assert_eq!(history[0]["old_blob"], "private");
     }
 }
+
+#[cfg(test)]
+mod history_repair_tests {
+    use super::*;
+
+    #[test]
+    fn repairs_before_projection_without_modifying_history() {
+        let history = [
+            json!({"role":"assistant","tool_calls":[{"id":"item","call_id":"call","function":{"name":"lookup","arguments":"{bad"}}]}),
+            json!({"role":"tool","tool_call_id":"call","content":"answer"}),
+        ];
+        let request = build_api_request(
+            &history,
+            &[json!({"type":"function"})],
+            &json!({"model":"local"}),
+        )
+        .unwrap();
+        let rows = request["messages"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["tool_calls"][0]["function"]["arguments"], "{}");
+        assert_eq!(rows[0]["tool_calls"][0]["id"], rows[1]["tool_call_id"]);
+        assert!(rows[1]["content"].as_str().unwrap().ends_with("\nanswer"));
+        assert_eq!(history[0]["tool_calls"][0]["function"]["arguments"], "{bad");
+    }
+
+    #[test]
+    fn repairs_before_converting_tool_history_to_text() {
+        let history = [
+            json!({"role":"assistant","tool_calls":[{"id":"a","function":{"name":"lookup","arguments":"broken input"}}]}),
+        ];
+        let request = build_api_request(&history, &[], &Value::Null).unwrap();
+        assert!(!request.to_string().contains("broken input"));
+        assert!(request["messages"][1]["content"]
+            .as_str()
+            .unwrap()
+            .contains("corrupted"));
+    }
+}

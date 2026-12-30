@@ -274,9 +274,7 @@ pub fn search_messages(
         fields
             .iter()
             .any(|f| !SEARCH_RESULT_FIELDS.contains(&f.as_str()))
-    }) || o.limit < 0
-        || o.offset < 0
-    {
+    }) {
         return Err(Error::InvalidQuery);
     }
     let groups = groups(query);
@@ -403,6 +401,14 @@ pub fn search_messages(
             }
         }
         hits.sort_by(|a, b| {
+            if all_tools {
+                let order = a.1.total_cmp(&b.1).then_with(|| a.2.cmp(&b.2));
+                return if o.sort == SearchSort::Oldest {
+                    order
+                } else {
+                    order.reverse()
+                };
+            }
             match o.sort {
                 SearchSort::Relevance => a.0.total_cmp(&b.0).then_with(|| b.1.total_cmp(&a.1)),
                 SearchSort::Newest => b.1.total_cmp(&a.1).then_with(|| a.0.total_cmp(&b.0)),
@@ -412,8 +418,8 @@ pub fn search_messages(
         });
         Ok(hits
             .into_iter()
-            .skip(o.offset as usize)
-            .take(o.limit as usize)
+            .skip(usize::try_from(o.offset.max(0)).unwrap_or(usize::MAX))
+            .take(usize::try_from(o.limit).unwrap_or(usize::MAX))
             .map(|(_, _, _, h)| h)
             .collect())
     })

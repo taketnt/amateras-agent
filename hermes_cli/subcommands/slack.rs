@@ -23,7 +23,20 @@ Generate a Slack app manifest with native gateway slash commands.
 ";
 
 fn value_arg(arg: &str) -> bool {
-    !arg.starts_with('-') || arg == "-" || arg.parse::<i64>().is_ok()
+    let Some(raw) = arg.strip_prefix('-') else {
+        return true;
+    };
+    if raw.is_empty() || arg.contains(' ') {
+        return true;
+    }
+    let digits = |s: &str| {
+        s.chars()
+            .all(|c| super::super::input_sanitize::decimal(c).is_some())
+    };
+    raw.split_once('.').map_or_else(
+        || digits(raw),
+        |(whole, fraction)| digits(whole) && !fraction.is_empty() && digits(fraction),
+    )
 }
 
 /// None selects the help text. Each flag accepts both --key=value and --key value.
@@ -99,4 +112,47 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .as_array()
         .ok_or("invalid Slack manifest")?;
     slack_manifest_command(&parsed, slashes, &mut stdout, &mut io::stderr().lock()).map_err(prefix)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn manifest_defaults_and_exclusive_options() {
+        let parse = |flags: &[&str]| {
+            let mut args = vec!["manifest".to_owned()];
+            args.extend(flags.iter().map(|s| s.to_string()));
+            build_slack_parser(&args)
+        };
+        assert_eq!(parse(&[]).unwrap(), Some(ManifestOptions::default()));
+        let args = parse(&["--write", "--name=bot", "--slashes-only", "--agent-view"])
+            .unwrap()
+            .unwrap();
+        assert_eq!(args.name.as_deref(), Some("bot"));
+        assert_eq!(args.write, WriteTarget::DefaultFile);
+        assert_eq!(args.messaging_experience, MessagingExperience::Agent);
+        assert!(args.slashes_only);
+        let args = parse(&[
+            "--write",
+            "app.json",
+            "--no-assistant",
+            "--description",
+            "short",
+            "--long-description-file=doc",
+        ])
+        .unwrap()
+        .unwrap();
+        assert_eq!(args.write, WriteTarget::Path("app.json".into()));
+        assert_eq!(args.description.as_deref(), Some("short"));
+        assert_eq!(args.long_description_file.as_deref(), Some("doc"));
+        assert_eq!(args.messaging_experience, MessagingExperience::None);
+        assert!(parse(&["--agent-view", "--no-assistant"]).is_err());
+        assert!(parse(&["--long-description=text", "--long-description-file=doc"]).is_err());
+        assert!(parse(&["--name", "--write"]).is_err());
+        assert_eq!(
+            parse(&["--name", "-.5"]).unwrap().unwrap().name.as_deref(),
+            Some("-.5")
+        );
+    }
 }

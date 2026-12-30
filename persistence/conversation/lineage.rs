@@ -131,6 +131,25 @@ impl CompressionChild {
 mod tests {
     use super::*;
     #[test]
+    fn sqlite_chain_excludes_forks_and_delegates() -> rusqlite::Result<()> {
+        use crate::persistence::sqlite::conversation::lineage::SQLiteLineageRepository;
+        let db = rusqlite::Connection::open_in_memory()?;
+        db.execute_batch(r#"CREATE TABLE sessions(id PRIMARY KEY,parent_session_id,source,created_source,model_config,end_reason,started_at,ended_at,last_activity_at,last_active,updated_at);
+CREATE TABLE messages(session_id,body);
+INSERT INTO sessions(id,parent_session_id,source,created_source,model_config,end_reason,started_at) VALUES
+('root',NULL,'cli',NULL,NULL,'compression',1),
+('child','root','cli',NULL,NULL,NULL,2),
+('fork','root','cli',NULL,'{"_forked_from":"root"}',NULL,3),
+('delegate','root','cli','subagent',NULL,NULL,4);"#)?;
+        let repo = SQLiteLineageRepository::new(&db);
+        assert_eq!(
+            repo.chain("root".into())?,
+            vec![SessionId("root".into()), SessionId("child".into())]
+        );
+        assert_eq!(repo.tip("root".into())?, SessionId("child".into()));
+        Ok(())
+    }
+    #[test]
     fn compression_requires_identity_and_lease() {
         let mut child = CompressionChild {
             session_id: "".into(),

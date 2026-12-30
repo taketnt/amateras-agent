@@ -35,7 +35,11 @@ fn persistent_offered(
 pub fn persistent_available(route: Route<'_>) -> bool {
     is_gpt63_astra_model(route.model)
         && matches!(
-            route.api_mode.trim().to_ascii_lowercase().as_str(),
+            route
+                .api_mode
+                .trim_matches(super::input_sanitize::whitespace)
+                .to_ascii_lowercase()
+                .as_str(),
             "" | "auto" | "amateras" | "default" | "codex_responses" | "codex_app_server"
         )
         && persistent_offered(
@@ -58,7 +62,9 @@ pub fn filter_persistent<'a>(levels: &[&'a str], route: Route<'_>) -> Vec<&'a st
 }
 
 pub fn is_persistent(effort: &str) -> bool {
-    effort.trim().eq_ignore_ascii_case(PERSISTENT)
+    effort
+        .trim_matches(super::input_sanitize::whitespace)
+        .eq_ignore_ascii_case(PERSISTENT)
 }
 
 pub fn ordinary_reasoning_config(
@@ -75,7 +81,7 @@ pub fn persistent_rejection(effort: &str, route: Route<'_>) -> Option<String> {
     if !is_persistent(effort) || persistent_available(route) {
         return None;
     }
-    let model = match route.model.trim() {
+    let model = match route.model.trim_matches(super::input_sanitize::whitespace) {
         "" => "unknown",
         name => name,
     };
@@ -101,7 +107,7 @@ mod tests {
             filter_persistent(&["low", "persistent", "high"], route),
             ["low", "high"]
         );
-        assert!(persistent_rejection(" PERSISTENT ", route).is_some());
+        assert!(persistent_rejection("\u{1c}PERSISTENT ", route).is_some());
         let config = serde_json::json!({"effort":"persistent"});
         assert!(ordinary_reasoning_config(&config, route.model, |v, _| Some(v.clone())).is_none());
     }

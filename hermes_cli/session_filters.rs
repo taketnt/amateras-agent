@@ -3,7 +3,10 @@ use crate::cron::jobs_time::{now_epoch, oneshot_instant, schedule_wall, utc_iso}
 use serde_json::{json, Value};
 
 pub fn parse_duration_seconds(value: &str) -> Option<f64> {
-    let raw = value.trim().to_ascii_lowercase();
+    let raw = super::input_sanitize::normalize_digits(
+        value.trim_matches(super::input_sanitize::whitespace),
+    )
+    .to_ascii_lowercase();
     let split = raw
         .find(|c: char| !c.is_ascii_digit() && c != '.')
         .unwrap_or(raw.len());
@@ -15,7 +18,7 @@ pub fn parse_duration_seconds(value: &str) -> Option<f64> {
     {
         return None;
     }
-    let factor = match suffix.trim_start() {
+    let factor = match suffix.trim_start_matches(super::input_sanitize::whitespace) {
         "s" | "sec" | "secs" | "second" | "seconds" => 1.,
         "m" | "min" | "mins" | "minute" | "minutes" => 60.,
         "h" | "hr" | "hrs" | "hour" | "hours" => 3600.,
@@ -27,7 +30,7 @@ pub fn parse_duration_seconds(value: &str) -> Option<f64> {
     seconds.is_finite().then_some(seconds)
 }
 pub fn parse_point_in_time_at(value: &str, flag: &str, now: f64) -> Result<f64, String> {
-    let s = value.trim();
+    let s = value.trim_matches(super::input_sanitize::whitespace);
     if let Some(d) = parse_duration_seconds(s) {
         return Ok(now - d);
     }
@@ -156,6 +159,15 @@ pub fn describe_filters(filters: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn duration_accepts_separator_whitespace() {
+        assert_eq!(parse_duration_seconds("２.５h"), Some(9000.));
+        assert_eq!(
+            parse_duration_seconds("\u{1c}2.5\u{1e}weeks\u{1f}"),
+            Some(1512000.)
+        );
+    }
+
     #[test]
     fn duration_and_bounds() {
         assert_eq!(parse_duration_seconds("1.5 Hrs"), Some(5400.));

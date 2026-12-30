@@ -41,7 +41,10 @@ pub fn resolve_session_token_from(
             "AMATERAS_DASHBOARD_SESSION_TOKEN file is unreadable",
         )
     })?;
-    let token = raw.strip_prefix('\u{feff}').unwrap_or(&raw).trim();
+    let token = raw
+        .strip_prefix('\u{feff}')
+        .unwrap_or(&raw)
+        .trim_matches(super::input_sanitize::whitespace);
     if token.is_empty() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -73,13 +76,20 @@ mod tests {
     fn fresh_tokens_are_unpadded_and_file_failures_do_not_mint_a_replacement() -> io::Result<()> {
         let token = resolve_session_token_from(None, || Ok([255; 32]))?;
         assert_eq!(token.as_str(), format!("{}8", "_".repeat(42)));
-        let dir = env::temp_dir().join(format!("amateras-launch-token-{}", std::process::id()));
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let dir = env::temp_dir().join(format!(
+            "amateras-launch-token-{}-{}-{}",
+            std::process::id(),
+            crate::cron::jobs_time::now_epoch(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         fs::create_dir(&dir)?;
         let file = dir.join("token");
         let name = format!("file:{}", file.display());
         let read = || resolve_session_token_from(Some(&name), || panic!());
         assert!(read().is_err());
-        fs::write(&file, "\u{feff}  \n")?;
+        fs::write(&file, "\u{feff} \u{1e} \n")?;
         assert!(read().is_err());
         fs::write(&file, "\u{feff} test \n")?;
         assert_eq!(read()?.as_str(), "test");

@@ -141,6 +141,41 @@ impl SearchIndexRebuildStatus {
 mod tests {
     use super::*;
     #[test]
+    fn sqlite_paging_respects_negative_bounds_and_tool_order() -> rusqlite::Result<()> {
+        use crate::persistence::sqlite::conversation::search::SQLiteSessionSearch;
+        let db = rusqlite::Connection::open_in_memory()?;
+        db.execute_batch(
+            "CREATE TABLE sessions(id,source,model,started_at,user_id,chat_id,chat_type);
+INSERT INTO sessions VALUES('s','cli',NULL,1,NULL,NULL,NULL);
+CREATE TABLE messages(session_id,body);",
+        )?;
+        for ts in [2, 1, 2] {
+            let body = serde_json::json!({"role":"tool","content":"sample","timestamp":ts});
+            db.execute("INSERT INTO messages VALUES('s',?)", [body.to_string()])?;
+        }
+        let repo = SQLiteSessionSearch::new(&db);
+        let ids = |limit, offset, sort| -> rusqlite::Result<Vec<i64>> {
+            let options = SearchMessagesOptions {
+                limit,
+                offset,
+                sort,
+                role_filter: Some(vec!["tool".into()]),
+                ..Default::default()
+            };
+            Ok(repo
+                .search_messages("sample".into(), options)?
+                .into_iter()
+                .map(|hit| hit.message_id.unwrap().0)
+                .collect())
+        };
+        assert_eq!(ids(-1, -2, SearchSort::Relevance)?, [3, 1, 2]);
+        assert_eq!(ids(1, 1, SearchSort::Newest)?, [1]);
+        assert_eq!(ids(-1, 0, SearchSort::Oldest)?, [2, 1, 3]);
+        assert!(ids(0, 0, SearchSort::Newest)?.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn sender_is_scoped_even_in_dms() {
         let mut s = SenderScope {
             source: "slack".into(),

@@ -9,7 +9,7 @@ pub fn cmd_set_journal_mode(
     host: Box<dyn AdminHost>,
 ) -> (i32, String) {
     let Some(path) = path else {
-        return (1,"Setting the journal mode needs a file-backed session store; this profile's store has no file.".into());
+        return (1,"✗ Setting the journal mode needs a file-backed session store; this profile's store has no file.".into());
     };
     if !path.is_file() {
         return (

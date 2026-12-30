@@ -16,8 +16,8 @@ impl Launch {
         let enabled = |name| get(name).as_deref().and_then(parse_bool_token) == Some(true);
         self.safe_mode |= enabled("AMATERAS_SAFE_MODE");
         self.ignore_user_config |= enabled("AMATERAS_IGNORE_USER_CONFIG");
-        self.remote_gateway |=
-            get("AMATERAS_TUI_GATEWAY_URL").is_some_and(|s| !s.trim().is_empty());
+        self.remote_gateway |= get("AMATERAS_TUI_GATEWAY_URL")
+            .is_some_and(|s| !s.trim_matches(super::input_sanitize::whitespace).is_empty());
         self
     }
 
@@ -86,6 +86,29 @@ mod tests {
             || guarded = true
         ));
         assert!(guarded);
+        for args in [
+            Launch {
+                resume: true,
+                ..Default::default()
+            },
+            Launch {
+                explicit_key: true,
+                ..Default::default()
+            },
+            Launch {
+                explicit_base_url: true,
+                ..Default::default()
+            },
+            Launch {
+                remote_gateway: true,
+                ..Default::default()
+            },
+        ] {
+            assert!(ensure_launch_provider(&args, || panic!(), || panic!()));
+        }
+        let empty = Launch::default()
+            .with_environment(|k| (k == "AMATERAS_TUI_GATEWAY_URL").then(|| "\u{1c}".into()));
+        assert!(!empty.remote_gateway);
     }
 
     #[test]

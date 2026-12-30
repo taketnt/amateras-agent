@@ -27,7 +27,9 @@ pub fn owed_reply(shown: &str, final_text: &str) -> String {
     let head = shown.strip_prefix("\n\n").unwrap_or(shown);
     final_text
         .strip_prefix(head)
-        .or_else(|| final_text.strip_prefix(head.trim_end()))
+        .or_else(|| {
+            final_text.strip_prefix(head.trim_end_matches(super::input_sanitize::whitespace))
+        })
         .map(str::to_owned)
         .unwrap_or_else(|| format!("\n{RESUMED}\n{final_text}"))
 }
@@ -58,4 +60,10 @@ mod tests {
         assert_eq!(owed_reply("日", "本"), "\n[output resumed]\n本");
         assert_eq!(owed_reply("\n\n日", "日"), "");
     }
+}
+
+#[test]
+fn replay_ignores_trailing_record_separators_only_after_exact_match() {
+    assert_eq!(owed_reply("\n\n既読\u{1e}", "既読続き"), "続き");
+    assert_eq!(owed_reply("既読\u{1e}", "既読\u{1e}続き"), "続き");
 }

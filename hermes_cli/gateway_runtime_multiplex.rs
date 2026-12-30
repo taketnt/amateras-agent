@@ -91,7 +91,8 @@ pub fn multiplexer_serves_home(home: &Path, policy: &dyn ProfilePolicy) -> Optio
     let listed = status["served_profiles"]
         .as_array()?
         .iter()
-        .filter_map(Value::as_str)
+        .filter(|v| crate::native::json_truthy(v))
+        .filter_map(super::gateway_multiplex_served::recorded_name)
         .any(|s| s.trim().to_lowercase() == name);
     listed.then_some(root)
 }
@@ -123,6 +124,11 @@ mod tests {
 
     #[test]
     fn standalone_precedes_host_and_retired_false_uses_snapshot() {
+        let numbered = Policy(false, false, json!([42]));
+        assert_eq!(
+            multiplexer_serves_home(Path::new("root/profiles/42"), &numbered),
+            Some(PathBuf::from("root"))
+        );
         let home = Path::new("root/profiles/Test");
         let root = Some(PathBuf::from("root"));
         let mut p = Policy(true, true, json!(["test"]));

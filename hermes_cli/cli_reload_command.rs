@@ -8,7 +8,7 @@ pub trait ReloadHost {
 }
 
 pub fn run_reload_command(host: &mut dyn ReloadHost, cmd: &str) -> Result<String, String> {
-    let mut words = cmd.split_whitespace().skip(1);
+    let mut words = super::input_sanitize::words(cmd).skip(1);
     let Some(sub) = words.next() else {
         let count = host.reload_env()?;
         return Ok(format!("  {}", host.env_reloaded(count)));
@@ -22,9 +22,7 @@ pub fn run_reload_command(host: &mut dyn ReloadHost, cmd: &str) -> Result<String
     match sub.as_str() {
         "mcp" => host.confirm_and_reload_mcp(&line),
         "skills" => host.reload_skills(&line),
-        _ => Ok(host
-            .usage()
-            .lines()
+        _ => Ok(super::input_sanitize::logical_lines(host.usage())
             .map(|s| format!("  {s}"))
             .collect::<Vec<_>>()
             .join("\n")),
@@ -50,13 +48,14 @@ mod tests {
             Ok(command.to_owned())
         }
         fn usage(&self) -> &str {
-            "mcp\nskills"
+            "mcp\rskills\u{2028}"
         }
     }
 
     #[test]
     fn normalized_subcommands_and_no_fallback_on_refusal() {
         let run = |s: &str| run_reload_command(&mut Host, s);
+        assert_eq!(run("/reload\u{1e}skills").unwrap(), "/reload skills");
         assert_eq!(run("/reload").unwrap(), "  2 values");
         assert_eq!(run("/reload Foo").unwrap(), "  mcp\n  skills");
         assert_eq!(run("/reload SkILLS  A B").unwrap(), "/reload skills A B");

@@ -55,8 +55,8 @@ pub fn read_yaml_layers(
     parse: impl Fn(&str) -> Result<Value, String>,
 ) -> Result<Value, String> {
     let user = read_layer(&home.join("config.yaml"), &parse)?;
-    let mut result =
-        super::config_model_section::normalize_root_model_keys(&expand_env_vars(&user, env));
+    // Only the managed layer translates legacy root keys before merging.
+    let mut result = expand_env_vars(&user, env);
     let Some(path) = managed_path else {
         return Ok(result);
     };
@@ -85,7 +85,14 @@ mod tests {
 
     #[test]
     fn absent_user_still_honors_policy_and_invalid_input_fails() -> io::Result<()> {
-        let home = std::env::temp_dir().join(format!("amateras-layers-{}", std::process::id()));
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let home = std::env::temp_dir().join(format!(
+            "amateras-layers-{}-{}-{}",
+            std::process::id(),
+            crate::cron::jobs_time::now_epoch(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         fs::create_dir(&home)?;
         let user = home.join("config.yaml");
         let admin = home.join("managed.yaml");
@@ -119,9 +126,19 @@ mod tests {
         fs::write(&admin, "false")?;
         assert!(read(true).is_err());
         assert_eq!(read(false).unwrap()["model"], "demo");
+        fs::write(&user, r#"{"model":"${LOCAL}","provider":"local"}"#)?;
+        let unmodified = read(false).unwrap();
+        fs::write(&admin, r#"{"model":"managed"}"#)?;
+        let overlaid = read(true).unwrap();
         fs::write(&user, "{")?;
         assert!(read(false).is_err());
         assert!(!home.join("state.db").exists());
-        fs::remove_dir_all(home)
+        fs::remove_dir_all(home)?;
+        assert_eq!(unmodified, json!({"model":"demo","provider":"local"}));
+        assert_eq!(
+            overlaid,
+            json!({"model":{"default":"managed"},"provider":"local"})
+        );
+        Ok(())
     }
 }

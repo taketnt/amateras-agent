@@ -103,6 +103,7 @@ pub(crate) fn model_request(
     runtime: &mut Compression<'_>,
     budget: usize,
     recovery: &super::turn_truncation::LengthRecovery,
+    empty: &super::turn_empty_response::EmptyTurn,
 ) -> Result<(super::turn_response_check::TurnReply, usize), String> {
     use super::compaction::policy::stated_window;
     let mut calls = 0;
@@ -133,7 +134,7 @@ pub(crate) fn model_request(
             }
         }
         calls += 1;
-        match recovery.request(agent, provider) {
+        match recovery.request(agent, provider, empty) {
             Ok(reply) => return Ok((reply, calls)),
             Err(error)
                 if calls < budget

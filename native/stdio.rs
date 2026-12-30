@@ -1,6 +1,7 @@
 use crate::agent::agent_runtime_helpers::{ContinuationPolicy, HealMonitor, RepairScope};
 pub use crate::agent::chat_completion_helpers::StreamEvent;
 use crate::agent::chat_completion_helpers::{ReaderUpdate, REPETITION_ERROR};
+use crate::agent::empty_response_guard::EmptyResponseGuard;
 use crate::agent::interrupt_control::InterruptControl;
 use crate::agent::reasoning_carriers::{
     active_keys, remember_carriers, CarrierKeys, StreamCarriers,
@@ -10,6 +11,15 @@ use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 pub trait Provider {
+    /// Consulted once at the first empty multi-step completion.
+    fn empty_response_guard(&self) -> EmptyResponseGuard {
+        EmptyResponseGuard::default()
+    }
+
+    /// Hosts with a scheduler can supply their own interruptible wait.
+    fn wait_for_empty_retry(&mut self, delay: std::time::Duration, control: &InterruptControl) {
+        crate::agent::turn_empty_response::wait_for_retry(delay, control);
+    }
     /// Multi-step providers may return truncation metadata to request
     /// recovery. Single-shot implementations keep their existing behavior.
     fn complete_for_turn(
@@ -128,6 +138,9 @@ struct ObservedStdio<F> {
     options: Value,
 }
 impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
+    fn empty_response_guard(&self) -> EmptyResponseGuard {
+        local_empty_guard(&self.options)
+    }
     fn complete_for_turn(
         &mut self,
         history: &[Value],
@@ -192,13 +205,26 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
         .map(|r| r.message)
     }
 }
-fn local_policy(options: &Value) -> ContinuationPolicy {
-    let config = crate::amateras_constants::get_amateras_home()
+fn local_empty_guard(options: &Value) -> EmptyResponseGuard {
+    let config = local_config();
+    EmptyResponseGuard::new(
+        options["config"]["agent"]
+            .get("empty_response_guard")
+            .unwrap_or(&config["agent"]["empty_response_guard"]),
+    )
+}
+fn local_config() -> Value {
+    crate::amateras_constants::get_amateras_home()
         .and_then(|home| crate::hermes_cli::config_backend::read_config_doc(&home))
-        .unwrap_or_default();
-    ContinuationPolicy::from_options(options, &config)
+        .unwrap_or_default()
+}
+fn local_policy(options: &Value) -> ContinuationPolicy {
+    ContinuationPolicy::from_options(options, &local_config())
 }
 impl Provider for Stdio {
+    fn empty_response_guard(&self) -> EmptyResponseGuard {
+        local_empty_guard(&Value::Null)
+    }
     fn complete_for_turn(
         &mut self,
         history: &[Value],

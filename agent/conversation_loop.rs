@@ -53,6 +53,7 @@ pub(crate) fn run_with_compaction(
     let iterations = super::iteration_budget::IterationBudget::new(budget);
     let mut state = super::turn_final_response::TurnState::default();
     let mut had_tools = false;
+    let mut empty = super::turn_empty_response::EmptyTurn::default();
     let mut recovery = super::turn_truncation::LengthRecovery::default();
     fn stop_partial(
         store: &mut Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,
@@ -81,6 +82,7 @@ pub(crate) fn run_with_compaction(
                 controller,
                 iterations.remaining() + 1,
                 &recovery,
+                &empty,
             )
             .map(|(msg, calls)| {
                 // Overflow retries are model calls too.
@@ -89,7 +91,7 @@ pub(crate) fn run_with_compaction(
                 }
                 msg
             }),
-            None => recovery.request(agent, provider),
+            None => recovery.request(agent, provider, &empty),
         };
         agent.interrupts.set_active(false, false);
         if agent.interrupts.is_interrupt_requested() {
@@ -99,7 +101,7 @@ pub(crate) fn run_with_compaction(
         let reply = match reply {
             Ok(reply) => reply,
             Err(error) => {
-                if recovery.pending() {
+                if recovery.pending() || empty.pending() {
                     stop_partial(&mut store, agent, &recovery)?
                 }
                 return Err(error);
@@ -112,7 +114,7 @@ pub(crate) fn run_with_compaction(
         ) {
             Ok(calls) => calls,
             Err(error) => {
-                if recovery.pending() {
+                if recovery.pending() || empty.pending() {
                     stop_partial(&mut store, agent, &recovery)?
                 }
                 return Err(error);
@@ -124,6 +126,7 @@ pub(crate) fn run_with_compaction(
             save(&mut store, agent, "stopped")?;
             return Err("turn interrupted".into());
         }
+        empty.received();
         if let Some(info) = reply.truncation {
             let retry = recovery.retry(msg, &info, has_calls).and_then(|()| {
                 if iterations.remaining() == 0 {
@@ -141,13 +144,41 @@ pub(crate) fn run_with_compaction(
         recovery.finish(&mut msg);
         if !has_calls {
             use super::repetition_guard::{is_runaway_repetition, STOP_PATH_MIN_CHARS};
-            let raw = msg["content"].as_str().ok_or("missing assistant content")?;
+            let raw = match &msg["content"] {
+                Value::String(s) => s.as_str(),
+                Value::Null if reply.empty_context.is_some() => "",
+                _ => return Err("missing assistant content".into()),
+            };
             let text = super::think_scrubber::strip_think_blocks(raw)
                 .trim()
                 .to_owned();
             if text.chars().count() >= STOP_PATH_MIN_CHARS && is_runaway_repetition(&text) {
                 return Err("runaway repetition in model response".into());
             }
+            if let Some(context) = reply.empty_context.as_ref() {
+                use super::turn_empty_response::RecoveryAction;
+                if text.is_empty() {
+                    match empty.recover(agent, provider, msg, context, iterations.remaining()) {
+                        RecoveryAction::Retry => continue,
+                        RecoveryAction::Stop(reason) => {
+                            save(&mut store, agent, "stopped")?;
+                            return Err(reason.into());
+                        }
+                        RecoveryAction::Finish { row, text } => {
+                            agent.history.push(row);
+                            save(&mut store, agent, "complete")?;
+                            return Ok(text);
+                        }
+                    }
+                }
+                if msg["finish_reason"] == "tool_calls" && empty.missing_calls(&text) {
+                    if iterations.remaining() == 0 {
+                        save(&mut store, agent, "stopped")?;
+                    }
+                    continue;
+                }
+            }
+            empty.reset_streak();
             msg["content"] = text.clone().into();
             if matches!(
                 msg["finish_reason"].as_str(),
@@ -181,7 +212,7 @@ pub(crate) fn run_with_compaction(
         agent.interrupts.set_active(false, true);
         let round = super::turn_tool_round::run_tool_round(agent, msg, store.as_deref_mut());
         agent.interrupts.set_active(false, false);
-        round?;
+        empty.tool_result(round?);
         had_tools = true;
     }
     Err("step budget exhausted".into())
@@ -554,5 +585,265 @@ mod length_loop_tests {
         );
         assert_eq!(p.calls[1].0.len(), 3);
         assert_eq!(p.calls[1].1.output_cap, Some(8192));
+    }
+}
+
+#[cfg(test)]
+mod empty_loop_tests {
+    use super::*;
+    use crate::agent::{
+        empty_response_guard::EmptyResponseGuard, interrupt_control::InterruptControl,
+        turn_response_check::TurnReply, turn_truncation::RetryOptions,
+    };
+    use std::{collections::VecDeque, time::Duration};
+
+    #[derive(Default)]
+    struct Fixture {
+        replies: VecDeque<Value>,
+        seen: Vec<Vec<Value>>,
+        waited: Vec<Duration>,
+        notices: Vec<String>,
+        settings: Value,
+        stop: bool,
+    }
+    impl Provider for Fixture {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            panic!("unexpected single call")
+        }
+        fn complete_for_turn(
+            &mut self,
+            history: &[Value],
+            _: &InterruptControl,
+            _: RetryOptions,
+        ) -> Result<TurnReply, String> {
+            self.seen.push(history.to_owned());
+            let reply = self
+                .replies
+                .pop_front()
+                .ok_or_else(|| "end of fixture".to_owned())?;
+            TurnReply::from_response(reply, &Value::Null, &Value::Null)
+        }
+        fn wait_for_empty_retry(&mut self, d: Duration, control: &InterruptControl) {
+            self.waited.push(d);
+            if self.stop {
+                control.request(None, true, None, None);
+            }
+        }
+        fn empty_response_guard(&self) -> EmptyResponseGuard {
+            EmptyResponseGuard::new(&self.settings)
+        }
+        fn session_warning(&mut self, msg: String) {
+            self.notices.push(msg);
+        }
+    }
+    fn fixture(replies: Vec<Value>) -> Fixture {
+        Fixture {
+            replies: replies.into(),
+            ..Default::default()
+        }
+    }
+    fn text(t: &str) -> Value {
+        json!({"role":"assistant","content":t,"finish_reason":"stop"})
+    }
+    fn call(line: &str) -> Value {
+        let mut v: Value = serde_json::from_str(
+            include_str!("../examples/replies.jsonl")
+                .lines()
+                .next()
+                .unwrap(),
+        )
+        .unwrap();
+        v["content"] = line.into();
+        v
+    }
+
+    #[test]
+    fn true_empty_waits_before_retry() {
+        let mut p = fixture(vec![text("  "), text("answer")]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 2).unwrap(), "answer");
+        assert_eq!(p.waited.len(), 1);
+        assert!((5.0..=7.5).contains(&p.waited[0].as_secs_f64()));
+        assert_eq!(p.seen[0], p.seen[1]);
+        assert_eq!(a.history().len(), 2);
+    }
+    #[test]
+    fn matching_empty_signatures_stop_early() {
+        let mut p = fixture(vec![text(""); 5]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 10).unwrap(), "(empty)");
+        assert_eq!(p.seen.len(), 2);
+        assert_eq!(p.waited.len(), 1);
+        assert_eq!(a.history()[1]["_empty_terminal_sentinel"], true);
+    }
+    #[test]
+    fn disabled_guard_uses_all_three_retries() {
+        let mut p = fixture(vec![text(""); 6]);
+        p.settings = json!({"enabled":false});
+        assert_eq!(Agent::default().turn("go", &mut p, 10).unwrap(), "(empty)");
+        assert_eq!(p.seen.len(), 4);
+        assert_eq!(p.waited.len(), 3);
+    }
+    #[test]
+    fn expensive_generated_attempt_reduces_budget() {
+        let mut row = text("");
+        row["usage"] = json!({"prompt_tokens":1000,"completion_tokens":1,"cost":0.3});
+        let mut p = fixture(vec![row; 4]);
+        assert_eq!(Agent::default().turn("go", &mut p, 10).unwrap(), "(empty)");
+        assert_eq!(p.waited.len(), 1);
+        assert!(p.notices.last().unwrap().contains("0.6000 USD"));
+    }
+    #[test]
+    fn different_models_do_not_trigger_deterministic_cutoff() {
+        let mut first = text("");
+        first["model"] = json!("old");
+        let mut p = fixture(vec![first, text(""), text("ok")]);
+        assert_eq!(Agent::default().turn("go", &mut p, 3).unwrap(), "ok");
+        assert_eq!(p.waited.len(), 2);
+    }
+    #[test]
+    fn thinking_reminders_are_not_stacked() {
+        let mut p = fixture(vec![
+            text("<think>secret</think>"),
+            text("<thinking>still private</thinking>"),
+            text("ok"),
+        ]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 3).unwrap(), "ok");
+        assert!(p.waited.is_empty());
+        assert_eq!(p.seen[1], p.seen[2]);
+        assert_eq!(
+            p.seen[1][0]["content"]
+                .as_str()
+                .unwrap()
+                .matches("Do not keep thinking")
+                .count(),
+            1
+        );
+        assert!(!json!(p.seen).to_string().contains("secret"));
+        assert_eq!(a.history()[0]["content"], "go");
+    }
+    #[test]
+    fn terminal_row_contains_no_reasoning_or_usage() {
+        let r = json!({"role":"assistant","content":null,"reasoning_content":"private","usage":{"output_tokens":2}});
+        let mut p = fixture(vec![r; 7]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 9).unwrap(), "(empty)");
+        assert_eq!(p.seen.len(), 6);
+        assert_eq!(p.waited.len(), 3);
+        assert_eq!(
+            a.history()[1],
+            json!({"role":"assistant","content":"(empty)","_empty_terminal_sentinel":true})
+        );
+        assert!(!json!(p.seen).to_string().contains("private"));
+    }
+    #[test]
+    fn interrupt_while_waiting_stops_next_dispatch() {
+        let mut p = fixture(vec![text(""), text("never")]);
+        p.stop = true;
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 2).unwrap_err(), "turn interrupted");
+        assert_eq!(p.seen.len(), 1);
+        assert_eq!(a.history().len(), 1);
+    }
+    #[test]
+    fn exhausted_step_budget_never_waits() {
+        let mut p = fixture(vec![text("")]);
+        assert_eq!(
+            Agent::default().turn("go", &mut p, 1).unwrap_err(),
+            "step budget exhausted"
+        );
+        assert!(p.waited.is_empty());
+    }
+    #[test]
+    fn successful_housekeeping_reuses_public_line() {
+        let mut p = fixture(vec![call("<think>internal</think>Saved."), text("")]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 2).unwrap(), "Saved.");
+        assert_eq!(p.seen.len(), 2);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+        assert_eq!(a.history().last().unwrap()["content"], "Saved.");
+    }
+    #[test]
+    fn post_tool_hint_is_not_a_second_execution() {
+        let mut p = fixture(vec![call(""), text(""), text("ok")]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 3).unwrap(), "ok");
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+        assert_eq!(p.seen[2].last().unwrap()["role"], "tool");
+        assert!(p.seen[2].last().unwrap()["content"]
+            .as_str()
+            .unwrap()
+            .contains("process the tool results"));
+        assert!(!json!(a.history())
+            .to_string()
+            .contains("process the tool results"));
+        assert!(p.waited.is_empty());
+    }
+    #[test]
+    fn unsuccessful_tool_cannot_confirm_success() {
+        let mut failed = call("Saved.");
+        failed["tool_calls"][0]["function"]["arguments"] = json!("{");
+        let mut p = fixture(vec![failed, text(""), text("Not saved.")]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 3).unwrap(), "Not saved.");
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+    }
+    #[test]
+    fn tool_in_an_older_turn_does_not_trigger_a_hint() {
+        let mut p = fixture(vec![call(""), text("ok"), text(""), text("next")]);
+        let mut a = Agent::default();
+        a.turn("first", &mut p, 2).unwrap();
+        assert_eq!(a.turn("second", &mut p, 2).unwrap(), "next");
+        assert_eq!(p.waited.len(), 1);
+        assert_eq!(p.seen[3].last().unwrap()["content"], "second");
+    }
+    #[test]
+    fn dropped_tool_nudge_is_transient() {
+        let mut dropped = text("Starting.");
+        dropped["finish_reason"] = json!("tool_calls");
+        let mut p = fixture(vec![dropped, call(""), text("done")]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 3).unwrap(), "done");
+        assert_eq!(p.seen[1].len(), 3);
+        assert!(json!(p.seen[1])
+            .to_string()
+            .contains("issue the actual tool call"));
+        assert!(!json!(p.seen[2])
+            .to_string()
+            .contains("issue the actual tool call"));
+        assert_eq!(a.history().len(), 4);
+    }
+    #[test]
+    fn dropped_tool_question_is_final() {
+        let mut dropped = text("Shall I proceed?");
+        dropped["finish_reason"] = json!("tool_calls");
+        let mut p = fixture(vec![dropped]);
+        assert_eq!(
+            Agent::default().turn("go", &mut p, 5).unwrap(),
+            "Shall I proceed?"
+        );
+        assert_eq!(p.seen.len(), 1);
+    }
+    #[test]
+    fn no_retry_after_filter_or_error() {
+        for reason in ["error", "content_filter", "error_finish"] {
+            let mut r = text("");
+            r["finish_reason"] = json!(reason);
+            let mut p = fixture(vec![r]);
+            assert!(Agent::default().turn("go", &mut p, 9).is_err());
+            assert!(p.waited.is_empty());
+            assert_eq!(p.seen.len(), 1);
+        }
+    }
+    #[test]
+    fn single_shot_provider_has_no_implicit_retry() {
+        struct Single;
+        impl Provider for Single {
+            fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+                Ok(text(""))
+            }
+        }
+        assert_eq!(Agent::default().turn("go", &mut Single, 1).unwrap(), "");
     }
 }

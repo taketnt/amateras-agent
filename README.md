@@ -105,6 +105,19 @@ SSEで同じ出力が大量に繰り返される場合は、応答の途中で `
 
 検出した断片は逐次通知せず、その応答に含まれるツール呼び出しは実行しません。それまでの通知は残ります。同じプロセスで次の要求を送る場合は、前の応答を `data: [DONE]` と空行で閉じてください。
 
+### 回答本文が空のとき
+
+標準入出力の `chat` は、本文もツール呼び出しもない応答を受け取ると、同じプロバイダーに再要求します。標準入力には再要求に対する応答も渡してください。`--stream-events` で待機時間や打ち切りの通知を標準エラーに出せます。
+
+- 思考だけの応答には最大2回、回答本文かツール呼び出しを求めます。ツール処理後には一度だけ結果の説明を求めます。直前に `todo_list` などの管理操作だけが成功して本文もあれば、その本文を回答に使えます。
+- 終了理由が `tool_calls` で本文だけが返った場合は、最大3回、呼び出しの再送を求めます。利用者への確認や承認待ちはそのまま回答として返します。再要求用の指示は履歴に保存しません。
+- 通常の空応答には5秒、10秒、20秒を基準に最大50%のゆらぎを加えて待ち、最大3回再要求します。待機中に中断できます。同じモデル・プロバイダー・終了理由で、出力がないと判定できる応答が2回続くと早めに終了します。1回の推定費用が既定の0.25米ドル以上なら、その時点の再要求の上限を1回にします。
+- 空応答の再要求を打ち切ると `(empty)` を返して記録し、次の `chat` の要求からこの記録を除きます。会話のステップ数が先に尽きた場合はエラーで停止します。
+
+`$AMATERAS_HOME/config.yaml` の `agent.empty_response_guard.cost_threshold_usd` で正の金額を指定できます。`agent.empty_response_guard.enabled` を `false` にすると、連続判定と費用による早期終了を無効にします。費用は応答の `usage.cost_usd` または `usage.cost` を優先し、なければ利用量と手元の単価が揃う場合だけ推定します。外部への料金照会やモデルの自動切り替えは行いません。
+
+ライブラリで `TurnReply` を直接組み立てる場合は、新しいフィールド `empty_context` の指定が必要です。単発応答には `TurnReply::single`、再要求に対応する場合は `TurnReply::from_response` を使えます。`resume` は再要求しません。
+
 ### 出力上限で切れた応答を続ける
 
 標準入出力の `chat` は、応答が `finish_reason: length` で切れた場合、受け取った本文と続行指示を次の要求に加えます。標準入力には、次の要求に対する応答も渡してください。
@@ -492,7 +505,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | 機能 | 移植元 | 元バージョン | 対応状況 | 対応範囲・差分 |
 |---|---|---|---|---|
 | [deadline](agent/deadline.rs) | [`agent/deadline.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/deadline.py) | 1.0.6 | 一部対応 | 期限管理と処理の中止 |
-| [empty_response_guard](agent/empty_response_guard.rs) | [`agent/empty_response_guard.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/empty_response_guard.py) | 1.0.6 | 一部対応 | 空応答の続行判定 |
+| [empty_response_guard](agent/empty_response_guard.rs) | [`agent/empty_response_guard.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/empty_response_guard.py) | 1.0.6 | 一部対応 | 空応答の連続判定、利用量と推定費用に応じた再要求の制限 |
 | [lsp/__init__](agent/lsp/__init__.rs) | [`agent/lsp/__init__.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/__init__.py) | 1.0.6 | 一部対応 | プロファイル別サービス管理 |
 | [lsp/check](agent/lsp/check.rs) | [`agent/lsp/check.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/check.py) | 1.0.6 | 一部対応 | 書き込み後の即時診断と遅延通知 |
 | [lsp/cli](agent/lsp/cli.rs) | [`agent/lsp/cli.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/lsp/cli.py) | 1.0.6 | 一部対応 | 言語サーバー操作計画 |
@@ -1317,7 +1330,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [Gateway Runs](gateway/platforms/api_server_runs.rs) | [`gateway/platforms/api_server_runs.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_runs.py) | 1.0.6 | 一部対応 | テキスト入力、HTTP 202の応答形式、終了状態の判定。実行ID照会と再起動後の重複排除に対応 |
 | [外部CLI経由の推論](claude-subscription-directsdk/directsdk.rs) | [directsdk.py](https://github.com/NousResearch/hermes-official-plugins/blob/1b6b4148f3c6d11617caa9bca7b5ad634cba7df6/claude-subscription-directsdk/directsdk.py) · [MIT](notices/Claude-Subscription-DirectSDK.txt) | 0.5.12 | 一部対応 | 明示選択・履歴の応答確認とインライン画像の形式判定。HTTP中継は対象外。完了済みツール履歴を照合して再生。新規ツール実行、画像添付UIは未対応 |
 | [エージェントの状態](run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 通常はメモリ内で保持。セッションIDを指定すると履歴とタスクを保存 |
-| [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。明示的な圧縮と上限超過時の再試行、割り込み、反復上限、出力上限で切れた本文の結合とツール要求の再生成、思考タグの除去、作業予告・回答断片への再要求に対応。並列ツール実行は未対応 |
+| [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。明示的な圧縮と上限超過時の再試行、割り込み、反復上限、出力上限で切れた本文の結合とツール要求の再生成、思考タグの除去、作業予告・回答断片・空応答への再要求に対応。並列ツール実行は未対応 |
 | [anthropic_adapter](agent/anthropic_adapter.rs) | [`agent/anthropic_adapter.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_adapter.py) | 1.0.6 | 一部対応 | 要求パラメーター組み立て・使用量補正。SDK通信なし |
 | [anthropic_credentials](agent/anthropic_credentials.rs) | [`agent/anthropic_credentials.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_credentials.py) | 1.0.6 | 一部対応 | APIキー形式と明示設定の判定。認証中継なし |
 | [anthropic_endpoints](agent/anthropic_endpoints.rs) | [`agent/anthropic_endpoints.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_endpoints.py) | 1.0.6 | 一部対応 | 接続先の分類のみ |
@@ -1356,7 +1369,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [think_scrubber](agent/think_scrubber.rs) | [`agent/think_scrubber.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/think_scrubber.py) | 1.0.6 | 一部対応 | 思考タグ除去。XML判定は簡易対応 |
 | [tool_call_batches](agent/tool_call_batches.rs) | [`agent/tool_call_batches.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_call_batches.py) | 1.0.6 | 一部対応 | 複数呼び出しの分割とネイティブIDの同期。実行処理とは分離 |
 | [turn_final_response](agent/turn_final_response.rs) | [`agent/turn_final_response.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_final_response.py) | 1.0.6 | 一部対応 | 最終応答の表示と引き継ぎ判定、作業予告・回答断片の再要求回数の管理 |
-| [turn_response_check](agent/turn_response_check.rs) | [`agent/turn_response_check.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_response_check.py) | 1.0.6 | 一部対応 | 終了理由と空応答の判定、出力上限と途中終了の区別 |
+| [turn_response_check](agent/turn_response_check.rs) | [`agent/turn_response_check.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_response_check.py) | 1.0.6 | 一部対応 | 終了理由と空応答の判定、利用量の取り出し、出力上限と途中終了の区別 |
 | [turn_response_intake](agent/turn_response_intake.rs) | [`agent/turn_response_intake.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_response_intake.py) | 1.0.6 | 一部対応 | 表示テキストの抽出。思考ブロックを除外 |
 | [turn_retry_receipt](agent/turn_retry_receipt.rs) | [`agent/turn_retry_receipt.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_retry_receipt.py) | 1.0.6 | 一部対応 | 再試行結果・破棄文字数・待機時間の記録 |
 | [turn_retry_state](agent/turn_retry_state.rs) | [`agent/turn_retry_state.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_retry_state.py) | 1.0.6 | 一部対応 | 再試行フラグ・経路ごとの回数 |
@@ -1372,7 +1385,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tool_guardrails](agent/tool_guardrails.rs) | [`agent/tool_guardrails.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_guardrails.py) | 1.0.6 | 一部対応 | ツール無効時の履歴のテキスト変換 |
 | [tool_history_as_text](agent/tool_history_as_text.rs) | [`agent/tool_history_as_text.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_history_as_text.py) | 1.0.6 | 一部対応 | 同一処理・失敗の反復検出と制限 |
 | [turn_author](agent/turn_author.rs) | [`agent/turn_author.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_author.py) | 1.0.6 | 一部対応 | ターン作成者の選択 |
-| [turn_empty_response](agent/turn_empty_response.rs) | [`agent/turn_empty_response.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_empty_response.py) | 1.0.6 | 一部対応 | 空応答時の回復判定。再推論は未接続 |
+| [turn_empty_response](agent/turn_empty_response.rs) | [`agent/turn_empty_response.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_empty_response.py) | 1.0.6 | 一部対応 | 空応答と推論だけの応答への再要求、ツール処理後の本文の再利用、中断可能な待機 |
 | [turn_finalizer](agent/turn_finalizer.rs) | [`agent/turn_finalizer.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_finalizer.py) | 1.0.6 | 一部対応 | 終了理由と最終応答の選択 |
 | [turn_finite_completions](agent/turn_finite_completions.rs) | [`agent/turn_finite_completions.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_finite_completions.py) | 1.0.6 | 一部対応 | 有限プロセスの完了待ち |
 | [turn_identity_projection](agent/turn_identity_projection.rs) | [`agent/turn_identity_projection.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_identity_projection.py) | 1.0.6 | 一部対応 | 圧縮後に進行中のターンを復元。要約処理と会話ループの接続は未対応 |
@@ -1388,7 +1401,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_stop_gates](agent/turn_stop_gates.rs) | [`agent/turn_stop_gates.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_stop_gates.py) | 1.0.6 | 一部対応 | 終了前の完了・検証待ちの判定 |
 | [turn_summary](agent/turn_summary.rs) | [`agent/turn_summary.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_summary.py) | 1.0.6 | 一部対応 | ツールごとの実行概要 |
 | [turn_surface_tools](agent/turn_surface_tools.rs) | [`agent/turn_surface_tools.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_surface_tools.py) | 1.0.6 | 一部対応 | ターン限定のツール定義 |
-| [turn_tool_round](agent/turn_tool_round.rs) | [`agent/turn_tool_round.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_round.py) | 1.0.6 | 一部対応 | 実行前記録・結果ごとの保存。ローカルツールを順次実行 |
+| [turn_tool_round](agent/turn_tool_round.rs) | [`agent/turn_tool_round.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_round.py) | 1.0.6 | 一部対応 | 実行前記録・結果ごとの保存。ローカルツールを順次実行し、管理用の処理が成功したときだけ本文を再利用 |
 | [turn_tool_tally](agent/turn_tool_tally.rs) | [`agent/turn_tool_tally.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_tally.py) | 1.0.6 | 一部対応 | 実行試行数・拒否・未保存の集計 |
 | [turn_tool_validation](agent/turn_tool_validation.rs) | [`agent/turn_tool_validation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_validation.py) | 1.0.6 | 一部対応 | 呼び出しIDの補完・重複回避と引数検証 |
 | [turn_truncation](agent/turn_truncation.rs) | [`agent/turn_truncation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_truncation.py) | 1.0.6 | 一部対応 | 断片の結合、続行の可否、ツール要求の再生成と一時的な出力上限の調整 |
@@ -1504,7 +1517,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_request_assembly](agent/turn_request_assembly.rs) | [`agent/turn_request_assembly.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_request_assembly.py) | 1.0.6 | 一部対応 | 空発言の修復数の記録、ツール呼び出しと結果の照合、引数の修復、送信先に応じた画像・推論情報の変換、キャッシュ指定とトークン数の推定 |
 | [turn_scripted_prelude](agent/turn_scripted_prelude.rs) | [`agent/turn_scripted_prelude.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_scripted_prelude.py) | 1.0.6 | 一部対応 | 引数順に依存しないツール要求 ID を生成。実行ループへの接続は未対応 |
 | [turn_usage](agent/turn_usage.rs) | [`agent/turn_usage.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_usage.py) | 1.0.6 | 一部対応 | 応答の使用量とコンテキスト調整の判定 |
-| [usage_pricing](agent/usage_pricing.rs) | [`agent/usage_pricing.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/usage_pricing.py) | 1.0.6 | 一部対応 | 入力・出力トークンの正規化。料金計算なし |
+| [usage_pricing](agent/usage_pricing.rs) | [`agent/usage_pricing.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/usage_pricing.py) | 1.0.6 | 一部対応 | 入力・出力トークンの正規化。空応答の費用推定は empty_response_guard で実施 |
 | [agent_init](agent/agent_init.rs) | [agent/agent_init.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_init.py) | 1.0.6 | 一部対応 | セッション、反復予算、使用量の初期化。クライアント起動は対象外 |
 | [agent_init_fallback](agent/agent_init_fallback.rs) | [agent/agent_init_fallback.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_init_fallback.py) | 1.0.6 | 一部対応 | 許可したモデルへの切替候補を選択。切替時に旧認証状態を破棄 |
 | [agent_init_memory_provider](agent/agent_init_memory_provider.rs) | [agent/agent_init_memory_provider.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_init_memory_provider.py) | 1.0.6 | 一部対応 | メモリの再開条件と利用不可通知。組み込みメモリを維持 |

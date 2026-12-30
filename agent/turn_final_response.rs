@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 
 const CODEX_ACK_CONTINUATION_NUDGE:&str="[System: Continue now. Execute the required tool calls and only send your final answer after completing the task.]";
 const DEGENERATE_FINAL_NUDGE:&str="[System: Your previous message ended the turn with a fragment that is not a usable answer. If the task is unfinished, continue it and then give the complete answer. If that fragment WAS your complete answer, send it again exactly as before.]";
-const DROPPED_TOOLCALL_NUDGE_CONTENT:&str="Your previous turn indicated a tool call but none was included. Do not narrate a plan or restate intent — issue the actual tool call now to continue the task.";
+pub(crate) const DROPPED_TOOLCALL_NUDGE_CONTENT:&str="Your previous turn indicated a tool call but none was included. Do not narrate a plan or restate intent — issue the actual tool call now to continue the task.";
 pub const HANDOFF_ECHO_RETRY_HINT:&str="[System: Your previous reply repeated the context-compaction handoff instead of answering. That summary is reference only. Reply to the latest user message now.]";
 const FLAGS: [&str; 4] = [
     "_thinking_prefill",

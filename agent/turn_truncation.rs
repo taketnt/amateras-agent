@@ -320,8 +320,10 @@ impl LengthRecovery {
         &self,
         agent: &crate::Agent,
         provider: &mut impl crate::Provider,
+        empty: &super::turn_empty_response::EmptyTurn,
     ) -> Result<super::turn_response_check::TurnReply, String> {
         let mut history = crate::session_rules::tool_result_order::replay(agent.history());
+        empty.prepare(&mut history);
         if !self.overlay.is_empty() {
             history.to_mut().extend_from_slice(&self.overlay);
         }

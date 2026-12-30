@@ -52,6 +52,8 @@ pub(crate) fn run_with_compaction(
     }
     save(&mut store, agent, "input")?;
     let iterations = super::iteration_budget::IterationBudget::new(budget);
+    let mut state = super::turn_final_response::TurnState::default();
+    let mut had_tools = false;
     while iterations.consume() {
         if agent.interrupts.is_interrupt_requested() {
             save(&mut store, agent, "stopped")?;
@@ -118,6 +120,30 @@ pub(crate) fn run_with_compaction(
                 return Err("runaway repetition in model response".into());
             }
             msg["content"] = text.clone().into();
+            if matches!(
+                msg["finish_reason"].as_str(),
+                None | Some("stop" | "end_turn")
+            ) && state.codex_ack_continuations < 2
+            {
+                let mut evidence = provider.continuation_policy().evidence(
+                    &Value::from(prompt),
+                    "",
+                    &text,
+                    &agent.history,
+                    false,
+                );
+                // A compaction may remove the original tool rows.
+                evidence.intermediate_ack &= !had_tools;
+                if let Some(hint) =
+                    super::turn_final_response::continuation_hint(&mut state, &evidence)
+                {
+                    super::turn_final_response::append_continuation(&mut agent.history, msg, hint);
+                    if iterations.remaining() == 0 {
+                        save(&mut store, agent, "stopped")?;
+                    }
+                    continue;
+                }
+            }
             agent.history.push(msg);
             save(&mut store, agent, "complete")?;
             return Ok(text);
@@ -127,6 +153,148 @@ pub(crate) fn run_with_compaction(
         let round = super::turn_tool_round::run_tool_round(agent, msg, store.as_deref_mut());
         agent.interrupts.set_active(false, false);
         round?;
+        had_tools = true;
     }
     Err("step budget exhausted".into())
+}
+
+#[cfg(test)]
+mod continuation_loop_tests {
+    use super::*;
+    use crate::agent::{agent_runtime_helpers::ContinuationPolicy, turn_final_response::AckMode};
+    use std::collections::VecDeque;
+
+    struct Script {
+        policy: ContinuationPolicy,
+        responses: VecDeque<Value>,
+    }
+    impl Provider for Script {
+        fn continuation_policy(&self) -> ContinuationPolicy {
+            self.policy.clone()
+        }
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            self.responses
+                .pop_front()
+                .ok_or_else(|| "extra call".to_owned())
+        }
+    }
+    fn script(texts: &[&str]) -> Script {
+        Script {
+            policy: ContinuationPolicy {
+                ack_mode: AckMode::Enabled,
+                ..Default::default()
+            },
+            responses: texts
+                .iter()
+                .map(|s| json!({"role":"assistant","content":s}))
+                .collect(),
+        }
+    }
+    fn tool() -> Value {
+        serde_json::from_str(
+            include_str!("../examples/replies.jsonl")
+                .lines()
+                .next()
+                .unwrap(),
+        )
+        .unwrap()
+    }
+    #[test]
+    fn follows_up_once_and_preserves_history() {
+        let mut a = Agent::default();
+        assert_eq!(
+            a.turn("go", &mut script(&["I'll check.", "Done."]), 2)
+                .unwrap(),
+            "Done."
+        );
+        let h = a.history();
+        assert_eq!(h.len(), 4);
+        assert_eq!(h[1]["finish_reason"], "incomplete");
+        assert_eq!(h[2]["role"], "user");
+        assert!(h[2]["content"].as_str().unwrap().contains("Continue now"));
+    }
+    #[test]
+    fn different_cues_share_two_followups() {
+        let mut a = Agent::default();
+        let mut p = script(&["I'll now check.", "Running tests now.", "I'll inspect it."]);
+        assert_eq!(a.turn("go", &mut p, 8).unwrap(), "I'll inspect it.");
+        assert_eq!(a.history().len(), 6);
+        assert_eq!(
+            a.turn("again", &mut script(&["I'll check.", "OK"]), 2)
+                .unwrap(),
+            "OK"
+        );
+    }
+    #[test]
+    fn never_exceeds_step_budget() {
+        let mut p = script(&["I'll test.", "Done."]);
+        assert_eq!(
+            Agent::default().turn("go", &mut p, 1).unwrap_err(),
+            "step budget exhausted"
+        );
+        assert_eq!(p.responses.len(), 1);
+    }
+    #[test]
+    fn approval_is_a_final_answer() {
+        let text = "Once you approve, I'll run the tests.";
+        assert_eq!(
+            Agent::default()
+                .turn("go", &mut script(&[text]), 4)
+                .unwrap(),
+            text
+        );
+    }
+    #[test]
+    fn automatic_mode_requires_workspace() {
+        let mut p = script(&["I'll inspect.", "I'll inspect.", "Done."]);
+        p.policy.ack_mode = AckMode::CodexOnly;
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 2).unwrap(), "I'll inspect.");
+        assert_eq!(a.turn("check src/lib.rs", &mut p, 2).unwrap(), "Done.");
+    }
+    #[test]
+    fn never_replays_real_tools_for_a_second_fragment() {
+        let mut p = script(&["?broken", "?again"]);
+        p.responses.push_front(tool());
+        let mut a = Agent::default();
+        assert_eq!(a.turn("review", &mut p, 5).unwrap(), "?again");
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+        assert!(a.history()[4]["content"]
+            .as_str()
+            .unwrap()
+            .contains("fragment"));
+    }
+    #[test]
+    fn tool_work_suppresses_ack() {
+        let mut p = script(&["I'll inspect it."]);
+        p.responses.push_front(tool());
+        assert_eq!(
+            Agent::default().turn("review", &mut p, 4).unwrap(),
+            "I'll inspect it."
+        );
+    }
+    #[test]
+    fn no_followup_without_tools() {
+        let mut p = script(&["I'll now check."]);
+        p.policy.has_tools = false;
+        assert_eq!(
+            Agent::default().turn("go", &mut p, 3).unwrap(),
+            "I'll now check."
+        );
+    }
+    #[test]
+    fn no_private_reasoning_in_detector() {
+        let mut p = script(&["<think>I'll now check.</think>Done."]);
+        p.responses[0]["reasoning_content"] = json!("I'll inspect.");
+        assert_eq!(Agent::default().turn("go", &mut p, 3).unwrap(), "Done.");
+    }
+    #[test]
+    fn truncation_is_not_a_clean_stop() {
+        let mut p = script(&["I'll test."]);
+        p.responses[0]["finish_reason"] = json!("length");
+        assert_eq!(
+            Agent::default().turn("go", &mut p, 3).unwrap(),
+            "I'll test."
+        );
+    }
 }

@@ -1564,3 +1564,425 @@ mod heal_monitor_tests {
         assert!(registry.note_turn_start("two").overlap.is_none());
     }
 }
+
+use super::intent_ack_wording as wording;
+use super::turn_final_response::{AckMode, Evidence};
+
+pub fn intent_ack_continuation_mode(mode: &Value, model: &str, api_mode: &str) -> AckMode {
+    let enabled = match mode {
+        Value::Bool(value) => Some(*value),
+        Value::String(name) => match name.to_ascii_lowercase().as_str() {
+            "always" | "yes" | "true" | "on" => Some(true),
+            "never" | "false" | "off" | "no" => Some(false),
+            _ => None,
+        },
+        Value::Array(patterns) => {
+            let lower = model.to_lowercase();
+            Some(
+                patterns
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .any(|p| lower.contains(&p.to_lowercase())),
+            )
+        }
+        _ => None,
+    };
+    match enabled {
+        Some(true) => AckMode::Enabled,
+        None if api_mode == "codex_responses" => AckMode::CodexOnly,
+        _ => AckMode::Off,
+    }
+}
+
+/// Synthetic user nudges close the fragment window, but do not create a
+/// new user turn for the acknowledgement detector.
+pub fn tool_results_this_turn(messages: &[Value]) -> usize {
+    messages
+        .iter()
+        .rev()
+        .take_while(|m| m["role"] != "user")
+        .filter(|m| m["role"] == "tool")
+        .count()
+}
+
+pub fn looks_like_degenerate_final(text: &str, user: &Value) -> bool {
+    let text = text.trim();
+    if text.is_empty()
+        || text.chars().take(25).count() > 24
+        || text.ends_with(['.', '!', '?', '。', '！', '？'])
+    {
+        return false;
+    }
+    if text.starts_with(['?', '!', ',', ';', ':', ')', ']', '}'])
+        && text.chars().nth(1).is_some_and(char::is_alphabetic)
+    {
+        return true;
+    }
+    text.chars().any(char::is_alphabetic)
+        && !text.chars().any(|c| c.is_ascii_alphanumeric())
+        && !super::turn_response_intake::coerce_content_text(user)
+            .chars()
+            .any(|c| !c.is_ascii() && c.is_alphabetic())
+}
+
+/// Local settings for a single model route. Processes are names only, never
+/// loaded or started by the detector.
+#[derive(Clone, Debug)]
+pub struct ContinuationPolicy {
+    pub ack_mode: AckMode,
+    pub stall_guards: bool,
+    pub has_tools: bool,
+    pub processes: Vec<String>,
+}
+
+impl Default for ContinuationPolicy {
+    fn default() -> Self {
+        Self {
+            ack_mode: AckMode::Off,
+            stall_guards: true,
+            has_tools: true,
+            processes: vec![],
+        }
+    }
+}
+
+impl ContinuationPolicy {
+    pub fn from_options(options: &Value, config: &Value) -> Self {
+        let setting = |key: &str| {
+            options["config"]["agent"]
+                .get(key)
+                .unwrap_or(&config["agent"][key])
+        };
+        let mut processes = Vec::new();
+        let profiles = options["profiles"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .chain(std::iter::once(&options["profile"]));
+        for p in profiles.filter(|p| p["auth_type"] == "external_process") {
+            processes.extend(
+                [&p["name"], &p["process_command"]]
+                    .into_iter()
+                    .chain(p["aliases"].as_array().into_iter().flatten())
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned),
+            );
+        }
+        Self {
+            ack_mode: intent_ack_continuation_mode(
+                setting("intent_ack_continuation"),
+                options["model"].as_str().unwrap_or(""),
+                options["api_mode"].as_str().unwrap_or(""),
+            ),
+            stall_guards: setting("stall_guards").as_bool().unwrap_or(true),
+            has_tools: options["tool_choice"] != "none",
+            processes,
+        }
+    }
+
+    /// Pass only the visible answer, or an already approved public projection.
+    /// Never infer promotion from private reasoning fields in the model reply.
+    pub fn evidence(
+        &self,
+        user: &Value,
+        uid: &str,
+        text: &str,
+        messages: &[Value],
+        promoted: bool,
+    ) -> Evidence {
+        let mut e = Evidence {
+            has_tools: self.has_tools,
+            disable_stall_guards: !self.stall_guards,
+            ack_mode: self.ack_mode,
+            ..Evidence::default()
+        };
+        let text = text.trim();
+        let enabled = self.ack_mode != AckMode::Off;
+        let stall = self.stall_guards && self.has_tools;
+        if text.is_empty() || (!stall && !enabled) {
+            return e;
+        }
+        let len = text.chars().take(1201).count();
+        if len > 1200 && !promoted {
+            return e;
+        }
+        if self.stall_guards && enabled && len <= 24 && tool_results_this_turn(messages) > 0 {
+            e.degenerate_after_tools = looks_like_degenerate_final(text, user);
+        }
+        let plan = stall && promoted && wording::promoted_plan(text);
+        if len > 1200 && !plan {
+            return e;
+        }
+        if !enabled && !plan && len > 400 {
+            return e;
+        }
+        let plain = wording::unquoted(&text.to_lowercase());
+        let trailing = stall && len <= 400 && wording::trailing(&plain);
+        if !trailing && !plan && !e.degenerate_after_tools && !enabled {
+            return e;
+        }
+        if wording::waits_in_plain(&plain) {
+            e.degenerate_after_tools = false;
+            return e;
+        }
+        e.trailing_intent = trailing || plan;
+        if !enabled
+            || !self.has_tools
+            || len > 1200
+            || e.trailing_intent
+            || e.degenerate_after_tools
+        {
+            return e;
+        }
+        let start = super::turn_context::reanchor_current_turn_user_idx(messages, user, uid)
+            .map_or(0, |i| i + 1);
+        if messages[start..].iter().any(|m| m["role"] == "tool") {
+            return e;
+        }
+        e.intermediate_ack = wording::announces_action(&plain, &self.processes);
+        if e.intermediate_ack {
+            let input = super::turn_response_intake::coerce_content_text(user).to_lowercase();
+            e.workspace =
+                input.contains('/') || wording::workspace(&input) || wording::workspace(&plain);
+        }
+        e
+    }
+}
+
+#[cfg(test)]
+mod continuation_policy_tests {
+    use super::*;
+    fn enabled() -> ContinuationPolicy {
+        ContinuationPolicy {
+            ack_mode: AckMode::Enabled,
+            ..ContinuationPolicy::default()
+        }
+    }
+    #[test]
+    fn auto_is_route_specific() {
+        for mode in [Value::Null, json!("auto"), json!("unknown"), json!(1)] {
+            assert_eq!(
+                intent_ack_continuation_mode(&mode, "m", "codex_responses"),
+                AckMode::CodexOnly
+            );
+            assert_eq!(
+                intent_ack_continuation_mode(&mode, "m", "chat_completions"),
+                AckMode::Off
+            );
+        }
+    }
+    #[test]
+    fn booleans_override_route() {
+        for value in [
+            json!(true),
+            json!("always"),
+            json!("YES"),
+            json!("true"),
+            json!("on"),
+        ] {
+            assert_eq!(
+                intent_ack_continuation_mode(&value, "", ""),
+                AckMode::Enabled
+            );
+        }
+        for value in [
+            json!(false),
+            json!("never"),
+            json!("No"),
+            json!("FALSE"),
+            json!("off"),
+        ] {
+            assert_eq!(
+                intent_ack_continuation_mode(&value, "", "codex_responses"),
+                AckMode::Off
+            );
+        }
+    }
+    #[test]
+    fn model_substrings_ignore_case_and_non_strings() {
+        let list = json!([true, 42, "Demo"]);
+        assert_eq!(
+            intent_ack_continuation_mode(&list, "x-DEMO-v1", ""),
+            AckMode::Enabled
+        );
+        assert_eq!(
+            intent_ack_continuation_mode(&list, "42", "codex_responses"),
+            AckMode::Off
+        );
+    }
+    #[test]
+    fn local_options_override_individual_settings() {
+        let p = ContinuationPolicy::from_options(
+            &json!({"config":{"agent":{"intent_ack_continuation":true}},"tool_choice":"none"}),
+            &json!({"agent":{"intent_ack_continuation":false,"stall_guards":false}}),
+        );
+        assert_eq!(p.ack_mode, AckMode::Enabled);
+        assert!(!p.has_tools && !p.stall_guards);
+    }
+    #[test]
+    fn only_process_profiles_supply_aliases() {
+        let p = ContinuationPolicy::from_options(
+            &json!({"profiles":[{"name":"api"}],
+            "profile":{"auth_type":"external_process","name":"demo","aliases":["alias"],"process_command":"bin"}}),
+            &Value::Null,
+        );
+        assert_eq!(p.processes, ["demo", "bin", "alias"]);
+    }
+    #[test]
+    fn multimodal_workspace_uses_only_text() {
+        let input = json!([{"type":"image_url","image_url":{"url":"https://example.invalid/a"}}]);
+        let test = |input: &Value| {
+            enabled()
+                .evidence(input, "", "I'll inspect it.", &[], false)
+                .workspace
+        };
+        assert!(!test(&input));
+        assert!(test(&json!([{"type":"text","text":"src/lib.rs"}])));
+    }
+    #[test]
+    fn actual_user_boundary_ignores_prior_tool_work() {
+        let rows = json!([{"role":"tool"},{"role":"user","content":"go"}]);
+        assert!(
+            enabled()
+                .evidence(
+                    &json!("go"),
+                    "",
+                    "I'll check.",
+                    rows.as_array().unwrap(),
+                    false
+                )
+                .intermediate_ack
+        );
+    }
+    #[test]
+    fn repeated_user_input_bound_by_uid() {
+        let rows = json!([{"role":"user","content":"go","message_uid":"a"},{"role":"tool"},{"role":"user","content":"go","message_uid":"b"}]);
+        let ack = |uid| {
+            enabled()
+                .evidence(
+                    &json!("go"),
+                    uid,
+                    "I'll check.",
+                    rows.as_array().unwrap(),
+                    false,
+                )
+                .intermediate_ack
+        };
+        assert!(!ack("a") && ack("b") && !ack("missing"));
+    }
+    #[test]
+    fn nudge_ends_fragment_window_only() {
+        let mut rows = vec![
+            json!({"role":"user","content":"go"}),
+            json!({"role":"tool"}),
+            Value::Null,
+            json!({"role":"tool"}),
+        ];
+        assert_eq!(tool_results_this_turn(&rows), 2);
+        rows.push(json!({"role":"user","content":"Continue"}));
+        assert_eq!(tool_results_this_turn(&rows), 0);
+        assert!(
+            !enabled()
+                .evidence(&json!("go"), "", "I'll test.", &rows, false)
+                .intermediate_ack
+        );
+    }
+    #[test]
+    fn short_legitimate_answers() {
+        for text in [
+            "42",
+            "€12.50",
+            "SQLite",
+            "report.csv",
+            "你好。",
+            "Done.",
+            ":8080",
+            "/tmp",
+            ";;",
+            "the",
+            "-1",
+            "🙂",
+            "",
+        ] {
+            assert!(!looks_like_degenerate_final(text, &json!("go")), "{text}");
+        }
+    }
+    #[test]
+    fn short_fragments_require_evidence() {
+        for text in ["пар", "?warming up", ":hello", "]bad", ";bad"] {
+            assert!(looks_like_degenerate_final(text, &json!("go")));
+            assert!(
+                !enabled()
+                    .evidence(&json!("go"), "", text, &[], false)
+                    .degenerate_after_tools
+            );
+            assert!(
+                enabled()
+                    .evidence(&json!("go"), "", text, &[json!({"role":"tool"})], false)
+                    .degenerate_after_tools
+            );
+        }
+    }
+    #[test]
+    fn multilingual_prompt_preserves_short_answer() {
+        let input = json!([{"type":"text","text":"確認して"}]);
+        assert!(!looks_like_degenerate_final("はい", &input));
+        assert!(!looks_like_degenerate_final("да", &json!("ответ")));
+        assert!(looks_like_degenerate_final("?broken", &input));
+    }
+    #[test]
+    fn fragment_limit_counts_chars() {
+        assert!(looks_like_degenerate_final(&"木".repeat(24), &Value::Null));
+        assert!(!looks_like_degenerate_final(&"木".repeat(25), &Value::Null));
+    }
+    #[test]
+    fn promoted_only_and_no_overall_length_cap() {
+        let s = format!("{}。I need to read the log.", "調査".repeat(800));
+        let p = ContinuationPolicy::default();
+        assert!(p.evidence(&Value::Null, "", &s, &[], true).trailing_intent);
+        assert!(!p.evidence(&Value::Null, "", &s, &[], false).trailing_intent);
+    }
+    #[test]
+    fn independent_switches() {
+        let mut p = ContinuationPolicy::default();
+        assert!(
+            p.evidence(&Value::Null, "", "I'll now check.", &[], false)
+                .trailing_intent
+        );
+        p.stall_guards = false;
+        assert!(
+            !p.evidence(&Value::Null, "", "I'll now check.", &[], false)
+                .trailing_intent
+        );
+        p.ack_mode = AckMode::Enabled;
+        assert!(
+            p.evidence(&Value::Null, "", "I'll check.", &[], false)
+                .intermediate_ack
+        );
+    }
+    #[test]
+    fn handoff_veto_includes_promoted_plan() {
+        for text in [
+            "Please confirm. I need to check.",
+            "I'll now wait for approval.",
+            "I'll check if you approve.",
+        ] {
+            let e = enabled().evidence(&Value::Null, "", text, &[], true);
+            assert!(!e.trailing_intent && !e.intermediate_ack, "{text}");
+        }
+    }
+    #[test]
+    fn ack_length_boundary() {
+        let s = format!("I'll test. {}", "x".repeat(1189));
+        assert!(
+            enabled()
+                .evidence(&Value::Null, "", &s, &[], false)
+                .intermediate_ack
+        );
+        assert!(
+            !enabled()
+                .evidence(&Value::Null, "", &format!("{s}x"), &[], false)
+                .intermediate_ack
+        );
+    }
+}

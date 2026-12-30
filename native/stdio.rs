@@ -1,4 +1,4 @@
-use crate::agent::agent_runtime_helpers::{HealMonitor, RepairScope};
+use crate::agent::agent_runtime_helpers::{ContinuationPolicy, HealMonitor, RepairScope};
 pub use crate::agent::chat_completion_helpers::StreamEvent;
 use crate::agent::chat_completion_helpers::{ReaderUpdate, REPETITION_ERROR};
 use crate::agent::interrupt_control::InterruptControl;
@@ -9,6 +9,14 @@ use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 pub trait Provider {
+    /// Used only by the tool-capable turn loop, never by answer-only recovery.
+    fn continuation_policy(&self) -> ContinuationPolicy {
+        // A custom backend may only offer a single, tool-free response.
+        ContinuationPolicy {
+            has_tools: false,
+            ..Default::default()
+        }
+    }
     /// Optional, out-of-band session diagnostics. No model input is changed.
     fn session_warning(&mut self, _message: String) {}
     fn repair_scope_mut(&mut self) -> Option<&mut RepairScope> {
@@ -108,6 +116,9 @@ struct ObservedStdio<F> {
     options: Value,
 }
 impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
+    fn continuation_policy(&self) -> ContinuationPolicy {
+        local_policy(&self.options)
+    }
     fn session_warning(&mut self, message: String) {
         (self.notify)(StreamEvent::Warning(message));
     }
@@ -151,7 +162,16 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
         )
     }
 }
+fn local_policy(options: &Value) -> ContinuationPolicy {
+    let config = crate::amateras_constants::get_amateras_home()
+        .and_then(|home| crate::hermes_cli::config_backend::read_config_doc(&home))
+        .unwrap_or_default();
+    ContinuationPolicy::from_options(options, &config)
+}
 impl Provider for Stdio {
+    fn continuation_policy(&self) -> ContinuationPolicy {
+        local_policy(&Value::Null)
+    }
     fn complete(&mut self, history: &[Value]) -> Result<Value, String> {
         self.complete_interruptible(history, &InterruptControl::default())
     }

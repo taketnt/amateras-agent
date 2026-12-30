@@ -595,3 +595,80 @@ fn failed_resume_releases_diagnostic_registration() {
         .unwrap_err()
         .contains("concurrently"));
 }
+
+fn continuation_chat(settings: Value, text: &str) -> Vec<Value> {
+    let d = Dir::new();
+    fs::write(
+        d.0.join("config.yaml"),
+        json!({"agent":settings}).to_string(),
+    )
+    .unwrap();
+    let input = format!(
+        "{}\n{}\n",
+        json!({"role":"assistant","content":text}),
+        json!({"role":"assistant","content":"Done."})
+    );
+    let out = d.command(&["chat", "review"], d.0.to_str(), &input);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+#[test]
+fn continuation_cli_uses_local_config() {
+    let rows = continuation_chat(json!({"intent_ack_continuation":true}), "I'll check.");
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[1]["messages"][1]["content"], "I'll check.");
+    assert!(rows[1]["messages"][2]["content"]
+        .as_str()
+        .unwrap()
+        .contains("Continue now"));
+    assert!(rows[1].get("config").is_none());
+    assert_eq!(rows[2]["answer"], "Done.");
+}
+#[test]
+fn continuation_cli_honors_stall_opt_out() {
+    let rows = continuation_chat(json!({"stall_guards":false}), "I'll now check.");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[1]["answer"], "I'll now check.");
+}
+#[test]
+fn continuation_cli_does_not_answer_a_question() {
+    let rows = continuation_chat(
+        json!({"intent_ack_continuation":"always"}),
+        "I'll check. May I proceed?",
+    );
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[1]["answer"], "I'll check. May I proceed?");
+}
+#[test]
+fn continuation_survives_reopen() {
+    let d = Dir::new();
+    let input="{\"role\":\"assistant\",\"content\":\"I'll now check.\"}\n{\"role\":\"assistant\",\"content\":\"Done.\"}\n";
+    let out = d.command(&["chat", "--session", "s", "go"], d.0.to_str(), input);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let s = d.session();
+    let h = s.agent().history();
+    assert_eq!(h.len(), 4);
+    assert_eq!(h[1]["finish_reason"], "incomplete");
+    assert_eq!(h[2]["role"], "user");
+    assert_eq!(h[3]["content"], "Done.");
+    assert_eq!(s.status()["phase"], "complete");
+}
+#[test]
+fn continuation_custom_provider_requires_opt_in() {
+    let d = Dir::new();
+    let text = "I'll now check.";
+    let mut m = Mock(json!({"role":"assistant","content":text}));
+    assert_eq!(d.session().turn("go", &mut m, 1).unwrap(), text);
+}

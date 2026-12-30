@@ -85,3 +85,319 @@ pub fn invalid_batch_arguments(calls: &[Value]) -> bool {
         })
     })
 }
+
+/// Reply metadata belongs to this request only. In particular, neither
+/// token counts nor stream diagnostics are copied into replay messages.
+#[derive(Debug, Default)]
+pub struct TurnReply {
+    pub message: Value,
+    pub truncation: Option<LengthInfo>,
+}
+
+#[derive(Debug, Default)]
+pub struct LengthInfo {
+    pub mode: Option<String>,
+    pub stub: bool,
+    pub dropped_tools: Vec<String>,
+    pub window_filled: bool,
+    pub requested: Option<u64>,
+    pub base: Option<u64>,
+    pub output_limit: Option<u64>,
+}
+
+impl TurnReply {
+    pub fn single(message: Value) -> Self {
+        Self {
+            message,
+            truncation: None,
+        }
+    }
+
+    /// Only multi-step callers can recover incomplete responses. Keep
+    /// assistant_choice strict for direct completions and answer-only resume.
+    pub fn from_response(
+        mut response: Value,
+        request: &Value,
+        options: &Value,
+    ) -> Result<Self, String> {
+        if response["_overflow_terminal"] == true {
+            return Err("context overflow after partial response".into());
+        }
+        let envelope = response.get("choices").is_some();
+        let choice = &response["choices"][0];
+        let row = if envelope {
+            &choice["message"]
+        } else {
+            &response
+        };
+        let calls = row["tool_calls"].as_array().is_some_and(|a| !a.is_empty());
+        let mode = options["api_mode"].as_str().unwrap_or("chat_completions");
+        let finish = choice["finish_reason"]
+            .as_str()
+            .or_else(|| row["finish_reason"].as_str())
+            .unwrap_or("");
+        let finish = super::message_sanitization::normalize_finish_reason(finish);
+        let stub = response["_clean_eof"] == true
+            || response["id"] == super::chat_completion_helpers::PARTIAL_STREAM_STUB_ID;
+        let dropped = response["_dropped_tool_names"]
+            .as_array()
+            .filter(|a| !a.is_empty());
+        if finish == "interrupted" {
+            let mut msg = row.clone();
+            if !msg.is_object() {
+                return Err("missing assistant message".into());
+            }
+            msg["finish_reason"] = "interrupted".into();
+            return Ok(Self::single(msg));
+        }
+        if row["finish_reason"] == "interrupted" || row["display_metadata"]["interrupted"] == true {
+            return Ok(Self::single(row.clone()));
+        }
+        if stub || dropped.is_some() || finish == "length" || (finish == "incomplete" && calls) {
+            if !matches!(
+                mode,
+                "chat_completions" | "bedrock_converse" | "anthropic_messages" | "codex_responses"
+            ) {
+                return Err("unsupported truncated response".into());
+            }
+            if !row.is_object()
+                || meaningful(&row["refusal"])
+                || meaningful(&response["error"])
+                || matches!(
+                    row["finish_reason"].as_str(),
+                    Some("content_filter" | "error" | "error_finish")
+                )
+                || matches!(finish.as_str(), "content_filter" | "error" | "error_finish")
+            {
+                return Err("unusable truncated response".into());
+            }
+            // A malformed batch with an ordinary finish reason is not a
+            // length signal. Never turn such a batch into a tool request.
+            if dropped.is_some() && !stub && response["_length_limited_batch"] != true {
+                return Err("incomplete streamed tool calls".into());
+            }
+            let names = dropped
+                .into_iter()
+                .flatten()
+                .take(3)
+                .map(|v| {
+                    v.as_str()
+                        .filter(|s| {
+                            !s.is_empty()
+                                && s.len() <= 64
+                                && s.bytes()
+                                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+                        })
+                        .unwrap_or("?")
+                        .to_owned()
+                })
+                .collect();
+            let usage = super::usage_pricing::normalize_usage(
+                &response["usage"],
+                options["provider"].as_str().unwrap_or(""),
+                mode,
+            );
+            let window_filled = super::turn_truncation::prompt_filled_window(
+                usage.prompt_tokens().max(0) as u64,
+                options["context_length"].as_u64().unwrap_or_default(),
+            );
+            let requested = ["max_completion_tokens", "max_tokens", "max_output_tokens"]
+                .into_iter()
+                .find_map(|key| request[key].as_u64());
+            let info = LengthInfo {
+                mode: Some(mode.into()),
+                stub,
+                dropped_tools: names,
+                window_filled,
+                requested,
+                base: options["max_completion_tokens"]
+                    .as_u64()
+                    .or_else(|| options["max_tokens"].as_u64())
+                    .or(Some(4096)),
+                output_limit: options["output_limit"]
+                    .as_u64()
+                    .or_else(|| options["profile"]["max_output_tokens"].as_u64()),
+            };
+            let mut message = if envelope {
+                response["choices"][0]["message"].take()
+            } else {
+                response
+            };
+            message["finish_reason"] = "length".into();
+            return Ok(Self {
+                message,
+                truncation: Some(info),
+            });
+        }
+        assistant_choice(response).map(Self::single)
+    }
+}
+
+pub(crate) fn validate_turn_message(msg: &Value, recoverable: bool) -> Result<bool, String> {
+    if msg["role"] != "assistant" {
+        return Err("expected assistant message".into());
+    }
+    if msg["finish_reason"] == "interrupted" || msg["display_metadata"]["interrupted"] == true {
+        return Ok(false);
+    }
+    match msg["finish_reason"].as_str() {
+        Some("error" | "error_finish") => return Err("provider returned an error".into()),
+        Some("content_filter") => return Err("provider filtered this response".into()),
+        Some("length" | "incomplete")
+            if !recoverable && !msg["tool_calls"].as_array().is_none_or(Vec::is_empty) =>
+        {
+            return Err("incomplete tool call batch".into())
+        }
+        _ => {}
+    }
+    match &msg["tool_calls"] {
+        Value::Null => Ok(false),
+        Value::Array(a) if a.len() <= 32 => Ok(!a.is_empty()),
+        _ => Err("invalid or excessive tool calls".into()),
+    }
+}
+
+#[cfg(test)]
+mod length_choice_tests {
+    use super::*;
+    use serde_json::json;
+    fn read(response: Value) -> Result<TurnReply, String> {
+        TurnReply::from_response(response, &Value::Null, &Value::Null)
+    }
+    fn envelope(finish: &str) -> Value {
+        json!({"choices":[{"message":{"role":"assistant","content":"piece"},"finish_reason":finish}]})
+    }
+    #[test]
+    fn direct_and_enveloped_limits() {
+        for reason in ["length", "max_tokens", "LENGTH"] {
+            let direct = json!({"role":"assistant","content":"x","finish_reason":reason});
+            for response in [direct, envelope(reason)] {
+                let reply = read(response).unwrap();
+                assert!(reply.truncation.is_some());
+                assert_eq!(reply.message["finish_reason"], "length");
+            }
+        }
+    }
+    #[test]
+    fn normal_finish_keeps_choice_precedence() {
+        let mut response = envelope("stop");
+        response["choices"][0]["message"]["finish_reason"] = json!("length");
+        let reply = read(response).unwrap();
+        assert!(reply.truncation.is_none());
+        assert_eq!(reply.message["finish_reason"], "stop");
+    }
+    #[test]
+    fn incomplete_only_retries_tool_batches() {
+        let mut r = envelope("incomplete");
+        assert!(read(r.clone()).unwrap().truncation.is_none());
+        r["choices"][0]["message"]["tool_calls"] = json!([{}]);
+        assert!(read(r).unwrap().truncation.is_some());
+    }
+    #[test]
+    fn provider_limits_and_request_have_distinct_roles() {
+        let reply = TurnReply::from_response(
+            envelope("length"),
+            &json!({"max_completion_tokens":800}),
+            &json!({"max_tokens":400,"profile":{"max_output_tokens":1200}}),
+        )
+        .unwrap();
+        let info = reply.truncation.unwrap();
+        assert_eq!(
+            (info.requested, info.base, info.output_limit),
+            (Some(800), Some(400), Some(1200))
+        );
+        assert_eq!(
+            reply.message,
+            json!({"role":"assistant","content":"piece","finish_reason":"length"})
+        );
+    }
+    #[test]
+    fn context_headroom_boundary() {
+        for (prompt, expected) in [(0, false), (3584, false), (3585, true), (4097, true)] {
+            let mut r = envelope("length");
+            r["usage"] = json!({"prompt_tokens":prompt});
+            let info = TurnReply::from_response(r, &Value::Null, &json!({"context_length":4096}))
+                .unwrap()
+                .truncation
+                .unwrap();
+            assert_eq!(info.window_filled, expected, "{prompt}");
+        }
+    }
+    #[test]
+    fn never_continue_terminal_overflow() {
+        let mut r = envelope("length");
+        r["_overflow_terminal"] = json!(true);
+        assert!(read(r).unwrap_err().contains("context overflow"));
+    }
+    #[test]
+    fn refusals_and_errors_suppress_recovery() {
+        for key in ["refusal", "finish_reason"] {
+            let mut r = envelope("length");
+            r["choices"][0]["message"][key] = json!("content_filter");
+            assert!(read(r).is_err());
+        }
+        let mut r = envelope("length");
+        r["error"] = json!({"message":"private"});
+        assert!(!read(r).unwrap_err().contains("private"));
+    }
+    #[test]
+    fn interruption_wins_over_truncation() {
+        let mut r = envelope("length");
+        r["choices"][0]["message"]["finish_reason"] = json!("interrupted");
+        assert!(read(r).unwrap().truncation.is_none());
+        let mut r = envelope("interrupted");
+        r["_clean_eof"] = json!(true);
+        assert_eq!(read(r).unwrap().message["finish_reason"], "interrupted");
+    }
+    #[test]
+    fn unknown_protocol_cannot_retry() {
+        assert!(TurnReply::from_response(
+            envelope("length"),
+            &Value::Null,
+            &json!({"api_mode":"other"})
+        )
+        .is_err());
+    }
+    #[test]
+    fn direct_completion_remains_strict_on_stream_cut() {
+        let mut r = envelope("length");
+        r["_clean_eof"] = json!(true);
+        assert!(assistant_choice(r.clone()).is_err());
+        assert!(read(r).unwrap().truncation.unwrap().stub);
+    }
+    #[test]
+    fn malformed_stream_is_not_a_length_signal() {
+        let mut r = envelope("length");
+        r["_dropped_tool_names"] = json!(["a"]);
+        assert!(read(r.clone()).is_err());
+        r["_length_limited_batch"] = json!(true);
+        assert!(assistant_choice(r.clone()).is_err());
+        assert_eq!(read(r).unwrap().truncation.unwrap().dropped_tools, ["a"]);
+    }
+    #[test]
+    fn dropped_names_are_bounded_and_not_instructions() {
+        let mut r = envelope("length");
+        r["_clean_eof"] = json!(true);
+        r["_dropped_tool_names"] = json!(["ok-name_1", "]\nother", "x".repeat(65), "extra"]);
+        assert_eq!(
+            read(r).unwrap().truncation.unwrap().dropped_tools,
+            ["ok-name_1", "?", "?"]
+        );
+    }
+    #[test]
+    fn invalid_and_excessive_batches_never_recover() {
+        for value in [json!({}), json!(vec![json!({}); 33])] {
+            assert!(
+                validate_turn_message(&json!({"role":"assistant","tool_calls":value}), true)
+                    .is_err()
+            );
+        }
+        assert!(validate_turn_message(&json!({"role":"user"}), true).is_err());
+    }
+    #[test]
+    fn non_participating_provider_rejects_partial_tools() {
+        let m = json!({"role":"assistant","finish_reason":"length","tool_calls":[{}]});
+        assert!(validate_turn_message(&m, false).is_err());
+        assert_eq!(validate_turn_message(&m, true), Ok(true));
+    }
+}

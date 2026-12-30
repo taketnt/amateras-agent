@@ -5,7 +5,6 @@ use super::compaction::{
     session::{CompactionReport, CompactionSession, EngineAdapter},
 };
 use crate::{persistence::sqlite::conversation::sessions::Store, Agent};
-use serde_json::Value;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct Compression<'a> {
@@ -103,9 +102,9 @@ pub(crate) fn model_request(
     mut store: Option<&mut Store>,
     runtime: &mut Compression<'_>,
     budget: usize,
-) -> Result<(Value, usize), String> {
+    recovery: &super::turn_truncation::LengthRecovery,
+) -> Result<(super::turn_response_check::TurnReply, usize), String> {
     use super::compaction::policy::stated_window;
-    use crate::session_rules::tool_result_order::replay;
     let mut calls = 0;
     let mut overflow = None;
     loop {
@@ -134,7 +133,7 @@ pub(crate) fn model_request(
             }
         }
         calls += 1;
-        match provider.complete_interruptible(&replay(agent.history()), &agent.interrupts) {
+        match recovery.request(agent, provider) {
             Ok(reply) => return Ok((reply, calls)),
             Err(error)
                 if calls < budget

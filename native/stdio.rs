@@ -5,10 +5,22 @@ use crate::agent::interrupt_control::InterruptControl;
 use crate::agent::reasoning_carriers::{
     active_keys, remember_carriers, CarrierKeys, StreamCarriers,
 };
+use crate::agent::{turn_response_check::TurnReply, turn_truncation::RetryOptions};
 use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 pub trait Provider {
+    /// Multi-step providers may return truncation metadata to request
+    /// recovery. Single-shot implementations keep their existing behavior.
+    fn complete_for_turn(
+        &mut self,
+        history: &[Value],
+        control: &InterruptControl,
+        _retry: RetryOptions,
+    ) -> Result<TurnReply, String> {
+        self.complete_interruptible(history, control)
+            .map(TurnReply::single)
+    }
     /// Used only by the tool-capable turn loop, never by answer-only recovery.
     fn continuation_policy(&self) -> ContinuationPolicy {
         // A custom backend may only offer a single, tool-free response.
@@ -116,6 +128,22 @@ struct ObservedStdio<F> {
     options: Value,
 }
 impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
+    fn complete_for_turn(
+        &mut self,
+        history: &[Value],
+        control: &InterruptControl,
+        retry: RetryOptions,
+    ) -> Result<TurnReply, String> {
+        exchange(
+            history,
+            RequestKind::Turn(retry),
+            control,
+            &mut self.notify,
+            self.preview,
+            &self.options,
+            Some(&self.scope),
+        )
+    }
     fn continuation_policy(&self) -> ContinuationPolicy {
         local_policy(&self.options)
     }
@@ -138,13 +166,14 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
     ) -> Result<Value, String> {
         exchange(
             history,
-            &[crate::tools::todo_tool::schema()],
+            RequestKind::Single,
             control,
             &mut self.notify,
             self.preview,
             &self.options,
             Some(&self.scope),
         )
+        .map(|r| r.message)
     }
     fn answer_only_interruptible(
         &mut self,
@@ -153,13 +182,14 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
     ) -> Result<Value, String> {
         exchange(
             history,
-            &[],
+            RequestKind::Answer,
             control,
             &mut self.notify,
             self.preview,
             &self.options,
             Some(&self.scope),
         )
+        .map(|r| r.message)
     }
 }
 fn local_policy(options: &Value) -> ContinuationPolicy {
@@ -169,6 +199,22 @@ fn local_policy(options: &Value) -> ContinuationPolicy {
     ContinuationPolicy::from_options(options, &config)
 }
 impl Provider for Stdio {
+    fn complete_for_turn(
+        &mut self,
+        history: &[Value],
+        control: &InterruptControl,
+        retry: RetryOptions,
+    ) -> Result<TurnReply, String> {
+        exchange(
+            history,
+            RequestKind::Turn(retry),
+            control,
+            &mut |_| {},
+            false,
+            &Value::Null,
+            None,
+        )
+    }
     fn continuation_policy(&self) -> ContinuationPolicy {
         local_policy(&Value::Null)
     }
@@ -185,13 +231,14 @@ impl Provider for Stdio {
     ) -> Result<Value, String> {
         exchange(
             history,
-            &[crate::tools::todo_tool::schema()],
+            RequestKind::Single,
             control,
             &mut |_| {},
             false,
             &Value::Null,
             None,
         )
+        .map(|r| r.message)
     }
     fn answer_only_interruptible(
         &mut self,
@@ -200,44 +247,75 @@ impl Provider for Stdio {
     ) -> Result<Value, String> {
         exchange(
             history,
-            &[],
+            RequestKind::Answer,
             control,
             &mut |_| {},
             false,
             &Value::Null,
             None,
         )
+        .map(|r| r.message)
     }
+}
+enum RequestKind {
+    Single,
+    Answer,
+    Turn(RetryOptions),
 }
 fn exchange(
     history: &[Value],
-    tools: &[Value],
+    kind: RequestKind,
     control: &InterruptControl,
     notify: &mut dyn FnMut(StreamEvent),
     preview: bool,
     options: &Value,
     scope: Option<&RepairScope>,
-) -> Result<Value, String> {
+) -> Result<TurnReply, String> {
     if control.is_interrupt_requested() {
         return Err("turn interrupted".into());
     }
+    let tools = if matches!(kind, RequestKind::Answer) {
+        vec![]
+    } else {
+        vec![crate::tools::todo_tool::schema()]
+    };
     let (request, healed) =
-        crate::agent::turn_api_request::prepare_request(history, tools, options, |_| Ok(()))?;
+        crate::agent::turn_api_request::prepare_request(history, &tools, options, |body| {
+            if let RequestKind::Turn(retry) = kind {
+                retry.apply(body, options);
+            }
+            Ok(())
+        })?;
     let keys = active_keys(options);
-    let mut message = crate::agent::turn_api_call::perform_api_call(&request, |request| {
-        send(
-            request,
-            control,
-            notify,
-            preview,
-            keys.clone(),
-            scope.map(|s| (s, healed, &options["config"])),
-        )
-    })?;
+    // Each response has a fresh preview filter. A continuation may begin
+    // inside a private block opened by the preceding response, so only
+    // expose its joined, filtered result.
+    let preview = preview
+        && !matches!(
+            kind,
+            RequestKind::Turn(RetryOptions {
+                output_cap: Some(_),
+                ..
+            })
+        );
+    let response = send(
+        &request,
+        control,
+        notify,
+        preview,
+        keys.clone(),
+        scope.map(|s| (s, healed, &options["config"])),
+    )?;
+    let mut reply = match kind {
+        RequestKind::Turn(_) => TurnReply::from_response(response, &request, options)?,
+        _ => TurnReply::single(crate::agent::turn_response_check::assistant_choice(
+            response,
+        )?),
+    };
     if crate::agent::chat_completion_helpers::has_route(options) {
-        remember_carriers(&mut message, &keys);
+        remember_carriers(&mut reply.message, &keys);
     }
-    Ok(message)
+    Ok(reply)
 }
 
 // stdin is a single ordered stream. Never write another request while a

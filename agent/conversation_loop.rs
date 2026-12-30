@@ -1,4 +1,3 @@
-use crate::session_rules::tool_result_order::replay;
 use crate::{Agent, Provider};
 use serde_json::{json, Value};
 pub fn run_conversation(
@@ -54,9 +53,20 @@ pub(crate) fn run_with_compaction(
     let iterations = super::iteration_budget::IterationBudget::new(budget);
     let mut state = super::turn_final_response::TurnState::default();
     let mut had_tools = false;
+    let mut recovery = super::turn_truncation::LengthRecovery::default();
+    fn stop_partial(
+        store: &mut Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,
+        agent: &mut Agent,
+        recovery: &super::turn_truncation::LengthRecovery,
+    ) -> Result<(), String> {
+        if let Some(part) = recovery.partial() {
+            agent.history.push(part);
+        }
+        save(store, agent, "stopped")
+    }
     while iterations.consume() {
         if agent.interrupts.is_interrupt_requested() {
-            save(&mut store, agent, "stopped")?;
+            stop_partial(&mut store, agent, &recovery)?;
             return Err("turn interrupted".into());
         }
         if iterations.used() > 1 {
@@ -70,6 +80,7 @@ pub(crate) fn run_with_compaction(
                 store.as_deref_mut(),
                 controller,
                 iterations.remaining() + 1,
+                &recovery,
             )
             .map(|(msg, calls)| {
                 // Overflow retries are model calls too.
@@ -78,39 +89,57 @@ pub(crate) fn run_with_compaction(
                 }
                 msg
             }),
-            None => provider.complete_interruptible(&replay(&agent.history), &agent.interrupts),
+            None => recovery.request(agent, provider),
         };
         agent.interrupts.set_active(false, false);
         if agent.interrupts.is_interrupt_requested() {
-            save(&mut store, agent, "stopped")?;
+            stop_partial(&mut store, agent, &recovery)?;
             return Err("turn interrupted".into());
         }
-        let msg = reply?;
-        let mut msg = super::turn_response_intake::normalize_model_response(msg);
-        if msg["role"] != "assistant" {
-            return Err("expected assistant message".into());
-        }
+        let reply = match reply {
+            Ok(reply) => reply,
+            Err(error) => {
+                if recovery.pending() {
+                    stop_partial(&mut store, agent, &recovery)?
+                }
+                return Err(error);
+            }
+        };
+        let mut msg = super::turn_response_intake::normalize_model_response(reply.message);
+        let has_calls = match super::turn_response_check::validate_turn_message(
+            &msg,
+            reply.truncation.is_some(),
+        ) {
+            Ok(calls) => calls,
+            Err(error) => {
+                if recovery.pending() {
+                    stop_partial(&mut store, agent, &recovery)?
+                }
+                return Err(error);
+            }
+        };
         if msg["finish_reason"] == "interrupted" || msg["display_metadata"]["interrupted"] == true {
+            recovery.finish(&mut msg);
             agent.history.push(msg);
             save(&mut store, agent, "stopped")?;
             return Err("turn interrupted".into());
         }
-        match msg["finish_reason"].as_str() {
-            Some("error" | "error_finish") => return Err("provider returned an error".into()),
-            Some("content_filter") => return Err("provider filtered this response".into()),
-            Some("length" | "incomplete")
-                if !msg["tool_calls"].as_array().is_none_or(Vec::is_empty) =>
-            {
-                return Err("incomplete tool call batch".into())
+        if let Some(info) = reply.truncation {
+            let retry = recovery.retry(msg, &info, has_calls).and_then(|()| {
+                if iterations.remaining() == 0 {
+                    Err("step budget exhausted".into())
+                } else {
+                    Ok(())
+                }
+            });
+            if let Err(error) = retry {
+                stop_partial(&mut store, agent, &recovery)?;
+                return Err(error);
             }
-            _ => {}
+            continue;
         }
-        let calls = match &msg["tool_calls"] {
-            Value::Null => &[][..],
-            Value::Array(a) if a.len() <= 32 => a.as_slice(),
-            _ => return Err("invalid or excessive tool calls".into()),
-        };
-        if calls.is_empty() {
+        recovery.finish(&mut msg);
+        if !has_calls {
             use super::repetition_guard::{is_runaway_repetition, STOP_PATH_MIN_CHARS};
             let raw = msg["content"].as_str().ok_or("missing assistant content")?;
             let text = super::think_scrubber::strip_think_blocks(raw)
@@ -296,5 +325,234 @@ mod continuation_loop_tests {
             Agent::default().turn("go", &mut p, 3).unwrap(),
             "I'll test."
         );
+    }
+}
+
+#[cfg(test)]
+mod length_loop_tests {
+    use super::*;
+    use crate::agent::{
+        compaction::{
+            policy::CompactionPolicy,
+            session::{CompactionSession, EngineAdapter, EngineResult},
+        },
+        conversation_compression::Compression,
+        interrupt_control::InterruptControl,
+        turn_response_check::TurnReply,
+        turn_truncation::RetryOptions,
+    };
+    use std::collections::VecDeque;
+
+    #[derive(Default)]
+    struct Model {
+        responses: VecDeque<Value>,
+        calls: Vec<(Vec<Value>, RetryOptions)>,
+        options: Value,
+        interrupt: bool,
+    }
+    impl Provider for Model {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            panic!("not a single shot")
+        }
+        fn complete_for_turn(
+            &mut self,
+            h: &[Value],
+            c: &InterruptControl,
+            retry: RetryOptions,
+        ) -> Result<TurnReply, String> {
+            self.calls.push((h.to_owned(), retry));
+            if self.interrupt && self.calls.len() == 2 {
+                c.request(None, true, None, None);
+            }
+            let mut req = json!({});
+            retry.apply(&mut req, &self.options);
+            let raw = self
+                .responses
+                .pop_front()
+                .ok_or_else(|| "end of script".to_string())?;
+            TurnReply::from_response(raw, &req, &self.options)
+        }
+    }
+    fn model(rows: Vec<Value>) -> Model {
+        Model {
+            responses: rows.into(),
+            ..Default::default()
+        }
+    }
+    fn piece(text: &str) -> Value {
+        json!({"role":"assistant","content":text,"finish_reason":"length"})
+    }
+    fn done(text: &str) -> Value {
+        json!({"role":"assistant","content":text,"finish_reason":"stop"})
+    }
+    fn tool() -> Value {
+        serde_json::from_str(
+            include_str!("../examples/replies.jsonl")
+                .lines()
+                .next()
+                .unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn only_joined_text_persists() {
+        let mut a = Agent::default();
+        let mut p = model(vec![piece("a"), piece("b"), done("c")]);
+        assert_eq!(a.turn("go", &mut p, 3).unwrap(), "a\nb\nc");
+        assert_eq!(
+            a.history(),
+            &[json!({"role":"user","content":"go"}), done("a\nb\nc")]
+        );
+        assert_eq!(p.calls[2].0.len(), 5);
+        assert_eq!(p.calls[2].1.output_cap, Some(16384));
+    }
+    #[test]
+    fn tool_retry_has_identical_transcript_and_fresh_cap() {
+        let mut broken = tool();
+        broken["finish_reason"] = json!("length");
+        broken["tool_calls"][0]["function"]["arguments"] = json!("{");
+        let mut p = model(vec![broken, tool(), done("ok")]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 3).unwrap(), "ok");
+        assert_eq!(p.calls[0].0, p.calls[1].0);
+        assert_eq!(p.calls[1].1.output_cap, Some(8192));
+        assert_eq!(p.calls[2].1, RetryOptions::default());
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+        assert_eq!(a.history().len(), 4);
+    }
+    #[test]
+    fn valid_json_in_an_incomplete_batch_is_not_executed() {
+        let mut broken = tool();
+        broken["finish_reason"] = json!("incomplete");
+        let mut p = model(vec![broken; 6]);
+        let mut a = Agent::default();
+        assert_eq!(
+            a.turn("go", &mut p, 10).unwrap_err(),
+            "incomplete tool call batch"
+        );
+        assert_eq!(p.calls.len(), 5);
+        assert_eq!(a.history().len(), 1);
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+    }
+    #[test]
+    fn budget_ceiling_retains_partial_without_nudge() {
+        let mut p = model(vec![piece("a"), piece("b"), done("c")]);
+        let mut a = Agent::default();
+        assert_eq!(
+            a.turn("go", &mut p, 2).unwrap_err(),
+            "step budget exhausted"
+        );
+        assert_eq!(p.calls.len(), 2);
+        assert_eq!(a.history()[1], piece("a\nb"));
+    }
+    #[test]
+    fn prior_turn_state_is_not_reused() {
+        let mut p = model(vec![piece("a"), done("b"), done("c")]);
+        let mut a = Agent::default();
+        a.turn("one", &mut p, 2).unwrap();
+        assert_eq!(a.turn("two", &mut p, 2).unwrap(), "c");
+        assert_eq!(p.calls[2].1, RetryOptions::default());
+        assert_eq!(p.calls[2].0.len(), 3);
+    }
+    #[test]
+    fn four_cuts_never_claim_completion() {
+        let mut p = model(vec![piece("a"); 5]);
+        let mut a = Agent::default();
+        assert_eq!(
+            a.turn("go", &mut p, 12).unwrap_err(),
+            "response remained truncated"
+        );
+        assert_eq!(p.calls.len(), 4);
+        assert_eq!(a.history()[1], piece("a\na\na\na"));
+    }
+    #[test]
+    fn transport_failure_after_cut_keeps_one_partial() {
+        let mut p = model(vec![piece("x")]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 3).unwrap_err(), "end of script");
+        assert_eq!(a.history()[1], piece("x"));
+        assert_eq!(a.history().len(), 2);
+    }
+    #[test]
+    fn filtered_tail_does_not_replace_partial() {
+        let mut p = model(vec![
+            piece("x"),
+            json!({"role":"assistant","finish_reason":"content_filter","content":"private"}),
+        ]);
+        let mut a = Agent::default();
+        assert!(a.turn("go", &mut p, 3).is_err());
+        assert_eq!(a.history()[1], piece("x"));
+    }
+    #[test]
+    fn no_room_for_growth() {
+        let mut first = piece("short");
+        first["usage"] = json!({"prompt_tokens":970});
+        let mut p = model(vec![first, done("ignored")]);
+        p.options = json!({"context_length":1024});
+        let mut a = Agent::default();
+        assert_eq!(
+            a.turn("go", &mut p, 5).unwrap_err(),
+            "insufficient context for continuation"
+        );
+        assert_eq!(p.calls.len(), 1);
+        assert_eq!(a.history()[1], piece("short"));
+    }
+    #[test]
+    fn interrupted_retry_does_not_dispatch() {
+        let mut p = model(vec![piece("x"), tool()]);
+        p.interrupt = true;
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 3).unwrap_err(), "turn interrupted");
+        assert_eq!(a.history()[1], piece("x"));
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+    }
+    #[test]
+    fn tool_after_text_resets_overlay() {
+        let mut p = model(vec![piece("start"), tool(), done("end")]);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 4).unwrap(), "end");
+        assert_eq!(p.calls[2].1, RetryOptions::default());
+        assert_eq!(p.calls[2].0.len(), 3);
+        assert_eq!(a.history()[1]["content"], "start");
+    }
+
+    struct Counter;
+    impl EngineAdapter for Counter {
+        fn count_tokens(&self, rows: &[Value]) -> usize {
+            assert_eq!(
+                rows.len(),
+                1,
+                "overlay must not become a compaction checkpoint"
+            );
+            10
+        }
+        fn compact(
+            &mut self,
+            _: Vec<Value>,
+            _: usize,
+            _: Option<&str>,
+            _: bool,
+            _: bool,
+        ) -> Result<EngineResult, String> {
+            panic!("below threshold")
+        }
+    }
+    #[test]
+    fn compression_path_includes_the_same_retry() {
+        let mut session = CompactionSession::new(CompactionPolicy::default());
+        let mut compression = Compression {
+            session: &mut session,
+            engine: &mut Counter,
+        };
+        let mut p = model(vec![piece("one"), done("two")]);
+        let mut a = Agent::default();
+        assert_eq!(
+            a.turn_with_compaction("go", &mut p, 2, &mut compression)
+                .unwrap(),
+            "one\ntwo"
+        );
+        assert_eq!(p.calls[1].0.len(), 3);
+        assert_eq!(p.calls[1].1.output_cap, Some(8192));
     }
 }

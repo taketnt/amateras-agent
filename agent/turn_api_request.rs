@@ -191,3 +191,53 @@ pub fn handle_refused_api_attempt(
     }
     refund_unsent_api_attempt(state, refund);
 }
+
+#[cfg(test)]
+mod outgoing_history_tests {
+    use super::*;
+
+    #[test]
+    fn text_route_never_sends_image_or_replay_copies() {
+        let original = json!({"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,YWJj"}},{"type":"text","text":" hello "}],"api_content":"YWJj","anthropic_content_blocks":[{"type":"image","source":"YWJj"}]});
+        let out = build_api_request(
+            std::slice::from_ref(&original),
+            &[],
+            &json!({"model":"text","supports_vision":false}),
+        )
+        .unwrap();
+        assert!(!out.to_string().contains("YWJj"));
+        assert!(out["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .ends_with("hello"));
+        assert!(original["content"].is_array());
+    }
+
+    #[test]
+    fn route_switch_drops_stale_carriers_before_middleware() {
+        let history = [
+            json!({"role":"assistant","content":"ok","old_blob":"private",
+            "reasoning_details":[{"type":"amateras.native_assistant","old_blob":"private"},{"type":"reasoning.text","text":"summary"}],
+            "extra_content":{"google":{"thought_signature":"private"}},
+            "tool_calls":[{"id":"a","function":{"name":"x","arguments":"{}","thought_signature":"private"}}]}),
+        ];
+        let result = build_request_payload(
+            &history,
+            &[json!({"type":"function"})],
+            &json!({"model":"other"}),
+            |wire| {
+                assert!(!wire.to_string().contains("private"));
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            result["messages"][0]["reasoning_details"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(history[0]["old_blob"], "private");
+    }
+}

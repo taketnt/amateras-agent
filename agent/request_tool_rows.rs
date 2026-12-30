@@ -10,13 +10,10 @@ pub fn drop_results_without_ids(messages: &mut Vec<Value>) {
 }
 
 pub fn tool_call_projection(options: &Value) -> impl Fn(&mut Value) {
-    let model = options["model"].as_str().unwrap_or_default().to_lowercase();
-    let keep = model.contains("gemini")
-        || model.contains("gemma")
-        || matches!(options["provider"].as_str(), Some("gemini" | "vertex"))
-        || options["profile"]["replays_tool_call_signatures"] == true
-        || super::request_compat::gemini_endpoint(options["base_url"].as_str().unwrap_or_default());
-    let strip = options["sanitize_tool_calls"] == true;
+    let keep = super::reasoning_carriers::gemini_route(options)
+        || options["profile"]["replays_tool_call_signatures"] == true;
+    let strip = options["sanitize_tool_calls"] == true
+        || super::chat_completion_helpers::has_route(options);
     move |message| {
         if !strip {
             return;

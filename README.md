@@ -93,6 +93,28 @@ SSEで同じ出力が大量に繰り返される場合は、応答の途中で `
 
 ライブラリでは `Stdio::with_stream_events` を使うと、呼び出し元のスレッドで `StreamEvent` を受け取れます。通知の処理中は次の断片を処理できないため、時間のかかる作業は別に行ってください。
 
+### ライブラリで送信先に合わせて履歴を整える
+
+`Stdio::with_request_options(options, notify)` は標準入出力のまま、送信用に複製した履歴をモデルに合わせて変換します。接続先の選択や外部への送信は行いません。要求だけを作る場合は `agent::turn_api_request::build_api_request` の第3引数に同じ設定を渡せます。
+
+```rust
+use amateras_agent::native::stdio::Stdio;
+use serde_json::json;
+
+let options = json!({
+    "model": "local-text",
+    "provider": "custom",
+    "supports_vision": false,
+    "config": {"agent": {"image_input_mode": "auto"}}
+});
+let mut provider = Stdio::with_request_options(options, |_| {});
+```
+
+- `config.agent.image_input_mode` には `native`（画像を維持）、`text`（説明に変換）、`auto`（自動判定）を指定できます。自動判定では `config.auxiliary.vision` に具体的な接続先があれば説明を使います。それ以外では `config.model.supports_vision`、プロバイダー別のモデル設定、`supports_vision`、`profile.supports_vision` の順で判定し、不明なら説明に変換します。
+- 説明を用意するには、`agent::vision_message_prep::description_key` に画像URLを渡し、返された文字列をキーにして `options["image_descriptions"]` に説明文を登録します。説明がなければ画像の添付を示す文を残します。自動で画像を取得・解析しません。
+- 画像入力は可能でもツール結果に画像を含められない場合は `supports_vision_tool_messages` を `false` にします。ツール結果はテキストまたは要約に変換します。
+- `profile.message_carrier_opaque` と `profile.message_carrier_text` に送信先が受け取る推論用のフィールド名を指定します。過去の送信先で使ったフィールド名は `profiles` にプロファイルの配列として渡せます。保存用の記録は要求から除きます。ツール呼び出しと関数の署名は、それぞれ `profile.replays_tool_call_signatures` と `profile.replays_function_thought_signature` で指定します。
+
 ### インストール済みの公式CLIを使う（実験機能）
 
 両ビルドに標準搭載しています。本人専用の信頼できる環境で、公式の `claude` がPATH上にあり、本人がログイン済みの場合のみ使用してください。次の指定でプロンプトが外部に送信され、本人の利用枠を消費します。追加利用料金の有無は契約と設定に依存します。
@@ -1180,7 +1202,9 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [header_merge](agent/header_merge.rs) | [`agent/header_merge.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/header_merge.py) | 1.0.6 | 一部対応 | 大文字小文字を区別しない統合と Authorization の正規化。複合値の文字列表現や同一層の順序に差異あり |
 | [history_commentary](agent/history_commentary.rs) | [`agent/history_commentary.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/history_commentary.py) | 1.0.6 | 一部対応 | 履歴の補足文と表示用データの抽出 |
 | [message_sanitization](agent/message_sanitization.rs) | [`agent/message_sanitization.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/message_sanitization.py) | 1.0.6 | 一部対応 | 呼び出しIDと履歴の整合。モデル別の推論経路は未接続 |
-| [reasoning_carriers](agent/reasoning_carriers.rs) | [`agent/reasoning_carriers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/reasoning_carriers.py) | 1.0.6 | 一部対応 | 推論ブロックの分類 |
+| [image_routing](agent/image_routing.rs) | [`agent/image_routing.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/image_routing.py) | 1.0.6 | 一部対応 | 設定と提供された対応情報から画像の送信方法を判定。画像参照の抽出や実行環境への照会は未対応 |
+| [vision_message_prep](agent/vision_message_prep.rs) | [`agent/vision_message_prep.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/vision_message_prep.py) | 1.0.6 | 一部対応 | 画像を登録済みの説明に置換。ツール結果の画像非対応をモデル別に記憶。自動の外部解析は行わず、音声処理との統合は未対応 |
+| [reasoning_carriers](agent/reasoning_carriers.rs) | [`agent/reasoning_carriers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/reasoning_carriers.py) | 1.0.6 | 一部対応 | 推論用フィールドと署名を送信先ごとに選択。動的なプロファイルの探索は未対応 |
 | [reasoning_promotion](agent/reasoning_promotion.rs) | [`agent/reasoning_promotion.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/reasoning_promotion.py) | 1.0.6 | 一部対応 | 署名付き推論を区別しカスタムプロバイダーの識別子を照合。実行中の接続先とモデル設定の取得は呼び出し側に委ねる |
 | [reasoning_summaries](agent/reasoning_summaries.rs) | [`agent/reasoning_summaries.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/reasoning_summaries.py) | 1.0.6 | 一部対応 | 推論要約を結合し、署名や暗号化された詳細を保持。標準入力のSSEでは組み込みの規則で署名のない推論文をマスク。設定と秘密値一覧の連携は未対応 |
 | [repetition_guard](agent/repetition_guard.rs) | [`agent/repetition_guard.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/repetition_guard.py) | 1.0.6 | 対応 | 完成した回答と受信中の断片の反復を検出。長い周期と行の重複を判定し、検査範囲を制限 |
@@ -1335,7 +1359,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_failure_copy](agent/turn_failure_copy.rs) | [`agent/turn_failure_copy.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_failure_copy.py) | 1.0.6 | 一部対応 | 失敗時の表示と再試行案内 |
 | [turn_iteration_prep](agent/turn_iteration_prep.rs) | [`agent/turn_iteration_prep.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_iteration_prep.py) | 1.0.6 | 一部対応 | 反復開始と再試行時の準備 |
 | [turn_preload](agent/turn_preload.rs) | [`agent/turn_preload.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_preload.py) | 1.0.6 | 一部対応 | 明示的な初期化と再利用 |
-| [turn_request_assembly](agent/turn_request_assembly.rs) | [`agent/turn_request_assembly.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_request_assembly.py) | 1.0.6 | 一部対応 | モデル入力・ツール定義とトークン数推定 |
+| [turn_request_assembly](agent/turn_request_assembly.rs) | [`agent/turn_request_assembly.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_request_assembly.py) | 1.0.6 | 一部対応 | 送信先に応じて画像・推論情報を変換し、送信内容のトークン数を推定 |
 | [turn_scripted_prelude](agent/turn_scripted_prelude.rs) | [`agent/turn_scripted_prelude.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_scripted_prelude.py) | 1.0.6 | 一部対応 | 引数順に依存しないツール要求 ID を生成。実行ループへの接続は未対応 |
 | [turn_usage](agent/turn_usage.rs) | [`agent/turn_usage.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_usage.py) | 1.0.6 | 一部対応 | 応答の使用量とコンテキスト調整の判定 |
 | [usage_pricing](agent/usage_pricing.rs) | [`agent/usage_pricing.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/usage_pricing.py) | 1.0.6 | 一部対応 | 入力・出力トークンの正規化。料金計算なし |

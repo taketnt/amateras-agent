@@ -207,30 +207,7 @@ impl ProviderTransport for ChatCompletionsTransport {
                 }
             }
         }
-        let supplied = p["request_overrides"]["prompt_cache_key"]
-            .as_str()
-            .or_else(|| p["prompt_cache_key"].as_str());
-        if let Some(key) = supplied.and_then(bounded_prompt_cache_key) {
-            out["prompt_cache_key"] = json!(key);
-        } else if p["supports_prompt_cache_key"] == true {
-            let scope = p["cache_scope_id"]
-                .as_str()
-                .or_else(|| p["session_id"].as_str())
-                .unwrap_or("");
-            let instructions = messages
-                .iter()
-                .take_while(|m| matches!(m["role"].as_str(), Some("system" | "developer")))
-                .filter_map(|m| m["content"].as_str())
-                .collect::<Vec<_>>()
-                .join("\n");
-            if let Some(k) = content_cache_key(
-                &instructions,
-                tools.unwrap_or(&[]),
-                cache_scope_from_session_id(scope),
-            ) {
-                out["prompt_cache_key"] = json!(k);
-            }
-        }
+        add_prompt_cache_key(&mut out, p, p["supports_prompt_cache_key"] == true);
         if let Some(map) = out.as_object_mut() {
             for k in p["unsupported_params"]
                 .as_array()
@@ -335,5 +312,206 @@ impl ProviderTransport for ChatCompletionsTransport {
             provider_data: data,
             reasoning_promotion_veto: m["extra_content"]["google"]["thought"] == true,
         })
+    }
+}
+
+/// Only the first instruction is static. Later system/developer messages can
+/// be injected by the conversation and must not churn the cache key.
+pub fn static_prompt_instructions(messages: &[Value]) -> std::borrow::Cow<'_, str> {
+    let Some(first) = messages
+        .first()
+        .filter(|row| matches!(row["role"].as_str(), Some("system" | "developer")))
+    else {
+        return "".into();
+    };
+    match &first["content"] {
+        Value::String(text) => text.as_str().into(),
+        blocks => blocks.to_string().into(),
+    }
+}
+
+pub fn add_prompt_cache_key(request: &mut Value, options: &Value, supported: bool) {
+    if let Some(raw) = options["request_overrides"]
+        .get("prompt_cache_key")
+        .or_else(|| options.get("prompt_cache_key"))
+    {
+        if let Some(key) = raw.as_str().and_then(bounded_prompt_cache_key) {
+            request["prompt_cache_key"] = json!(key);
+        }
+        return;
+    }
+    if !supported {
+        return;
+    }
+    let scope = crate::agent::chat_completion_helpers::prompt_cache_scope_for_agent(options)
+        .unwrap_or_default();
+    let messages = request["messages"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let tools = request["tools"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    if let Some(key) = content_cache_key(
+        &static_prompt_instructions(messages),
+        tools,
+        cache_scope_from_session_id(&scope),
+    ) {
+        request["prompt_cache_key"] = json!(key);
+    }
+}
+
+#[cfg(test)]
+mod cache_scope_tests {
+    use super::*;
+    use crate::agent::{transports::codex::CodexTransport, turn_api_request::build_api_request};
+
+    fn request(options: &Value) -> Value {
+        let mut opts = options.clone();
+        opts["supports_prompt_cache_key"] = json!(true);
+        build_api_request(
+            &[
+                json!({"role":"system","content":"rules"}),
+                json!({"role":"user","content":"hello"}),
+            ],
+            &[],
+            &opts,
+        )
+        .unwrap()
+    }
+    fn key(options: &Value) -> Value {
+        request(options)["prompt_cache_key"].clone()
+    }
+
+    #[test]
+    fn physical_rotation_preserves_logical_scope() {
+        let first = key(&json!({"session_id":"one"}));
+        assert_eq!(first, "pck_d022fc35249f3153c43d73fd");
+        let opts =
+            json!({"session_id":"second","cache_scope":{"has_store":true,"lineage_root":"one"}});
+        assert_eq!(first, key(&opts));
+        assert_ne!(
+            first,
+            key(&json!({"session_id":"second","cache_scope":{"lineage_root":"one"}}))
+        );
+    }
+    #[test]
+    fn inherited_and_explicit_scope_precedence() {
+        let mut opts = json!({"session_id":"physical","cache_scope":{"has_store":true,"lineage_root":"root","inherited_scope":"parent"}});
+        assert_eq!(key(&opts), key(&json!({"session_id":"parent"})));
+        opts["cache_scope_id"] = json!("override");
+        assert_eq!(key(&opts), key(&json!({"session_id":"override"})));
+        opts["cache_scope_id"] = json!("");
+        assert_eq!(key(&opts), key(&json!({"session_id":"parent"})));
+    }
+    #[test]
+    fn gateway_identity_is_never_sent() {
+        let mut opts = json!({"session_id":"opaque1","cache_scope":{"has_store":true,"is_fork_child":false,"row_source":"cli","gateway_session_key":"private-route","generation":1}});
+        let first = request(&opts);
+        for field in [
+            "private-route",
+            "opaque1",
+            "gateway_session_key",
+            "generation",
+            "cache_scope",
+        ] {
+            assert!(!first.to_string().contains(field));
+        }
+        opts["session_id"] = json!("opaque2");
+        assert_eq!(first["prompt_cache_key"], key(&opts));
+        opts["cache_scope"]["generation"] = json!(2);
+        assert_ne!(first["prompt_cache_key"], key(&opts));
+    }
+    #[test]
+    fn uncertain_gateway_identity_falls_back_to_session() {
+        let expected = key(&json!({"session_id":"physical"}));
+        let mut opt = json!({"session_id":"physical","cache_scope":{"gateway_session_key":"route","has_store":true}});
+        assert_eq!(key(&opt), expected);
+        opt["cache_scope"]["is_fork_child"] = json!(true);
+        assert_eq!(key(&opt), expected);
+        opt["cache_scope"]["is_fork_child"] = json!(false);
+        assert_ne!(key(&opt), expected);
+        opt["cache_scope"]["generation_read_failed"] = json!(true);
+        assert_eq!(key(&opt), expected);
+    }
+    #[test]
+    fn cron_runs_share_one_job_scope() {
+        let key_for = |id: &str| key(&json!({"session_id":id}));
+        assert_eq!(
+            key_for("cron_weekly_scan_20261230_120000"),
+            key_for("cron_weekly_scan_20261231_130000")
+        );
+        assert_ne!(
+            key_for("cron_weekly_scan_20261230_120000"),
+            key_for("cron_daily_scan_20261230_120000")
+        );
+    }
+    #[test]
+    fn both_transports_use_same_session_snapshot() {
+        let messages = [
+            json!({"role":"system","content":"rules"}),
+            json!({"role":"user","content":"q"}),
+        ];
+        let options = json!({"session_id":"changed","supports_prompt_cache_key":true,"cache_scope":{"has_store":true,"lineage_root":"one"}});
+        for transport in [
+            &CodexTransport as &dyn ProviderTransport,
+            &ChatCompletionsTransport,
+        ] {
+            let out = transport
+                .build_kwargs("m", &messages, None, &options)
+                .unwrap();
+            assert_eq!(out["prompt_cache_key"], key(&options));
+        }
+    }
+    #[test]
+    fn only_first_instruction_affects_key() {
+        let rows = [
+            json!({"role":"developer","content":"rules"}),
+            json!({"role":"system","content":"dynamic"}),
+        ];
+        let p = json!({"supports_prompt_cache_key":true});
+        let out = ChatCompletionsTransport
+            .build_kwargs("m", &rows, None, &p)
+            .unwrap();
+        assert_eq!(out["prompt_cache_key"], key(&p));
+        let blocks = json!([{"type":"text","text":"指示"}]);
+        assert_eq!(
+            static_prompt_instructions(&[json!({"role":"system","content":blocks})]),
+            blocks.to_string()
+        );
+    }
+    #[test]
+    fn explicit_keys_trim_bound_and_suppress_automatic_generation() {
+        let mut opts = json!({"prompt_cache_key":"  short  "});
+        assert_eq!(key(&opts), "short");
+        opts["request_overrides"]["prompt_cache_key"] = json!("界".repeat(64));
+        assert_eq!(key(&opts), "界".repeat(64));
+        opts["request_overrides"]["prompt_cache_key"] = json!("界".repeat(65));
+        assert_eq!(key(&opts).as_str().unwrap().len(), 28);
+        opts["request_overrides"]["prompt_cache_key"] = json!("  ");
+        assert!(key(&opts).is_null());
+    }
+    #[test]
+    fn respects_model_opt_out_and_unsupported_parameters() {
+        for opt in [
+            json!({"prompt_cache_key":"manual","model_override":{"prompt_cache_key":false}}),
+            json!({"model_override":{"unsupported_params":["prompt_cache_key"]}}),
+        ] {
+            assert!(key(&opt).is_null());
+        }
+    }
+    #[test]
+    fn tools_alone_are_static_but_user_content_is_not() {
+        let messages = [json!({"role":"user","content":"q"})];
+        let opts = json!({"supports_prompt_cache_key":true});
+        let build = |tools: &[Value]| {
+            build_api_request(&messages, tools, &opts).unwrap()["prompt_cache_key"].clone()
+        };
+        assert!(build(&[]).is_null());
+        let a = json!({"name":"a"});
+        let b = json!({"name":"b"});
+        assert!(build(std::slice::from_ref(&a)).is_string());
+        assert_eq!(build(&[a.clone(), b.clone()]), build(&[b, a]));
     }
 }

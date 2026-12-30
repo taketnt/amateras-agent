@@ -308,6 +308,224 @@ pub fn convert_to_trajectory_format(
     Ok(turns)
 }
 
+use super::prompt_cache_boundary::StablePrefixes;
+use super::prompt_cache_scope::hostname;
+use super::prompt_caching::{self, PromptCachePlan, Route};
+
+pub fn configured_cache_ttl(config: &Value) -> Option<&str> {
+    config["prompt_caching"]["cache_ttl"]
+        .as_str()
+        .filter(|s| matches!(*s, "5m" | "1h"))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CacheLayout {
+    Disabled,
+    Envelope,
+    Native,
+}
+
+fn cache_model(options: &Value) -> &str {
+    let model = &options["model"];
+    model
+        .as_str()
+        .or_else(|| model["model"].as_str())
+        .or_else(|| model["default"].as_str())
+        .unwrap_or_default()
+        .trim()
+}
+
+fn openrouter_cache_family(model: &str) -> bool {
+    let slug = model.rsplit('/').next().unwrap_or_default();
+    model.contains("claude")
+        || model.contains("moonshot")
+        || slug == "k3"
+        || [
+            "kimi-", "kimi_", "k1.", "k1-", "k2.", "k2-", "k25", "k3.", "k3-",
+        ]
+        .iter()
+        .any(|s| slug.starts_with(s))
+}
+
+/// Only the resolved endpoint and local declarations may grant markers.
+/// Never infer support from a URL path, a credential, or a remote probe.
+fn layout(options: &Value, route: &Route<'_>) -> CacheLayout {
+    use CacheLayout::*;
+    if options["cache_disabled"] == true || prompt_caching_disabled_from_config(route.config) {
+        return Disabled;
+    }
+    let mode = options["api_mode"].as_str().unwrap_or("chat_completions");
+    let native = match mode {
+        "anthropic_messages" => true,
+        "chat_completions" => false,
+        _ => return Disabled,
+    };
+    let provider = route.provider.trim().to_ascii_lowercase();
+    let url = options["base_url"].as_str().unwrap_or_default();
+    let host = hostname(url);
+    let model = cache_model(options);
+    let lower = model.to_ascii_lowercase();
+    let relay = !prompt_caching::envelope_tool_part_cache_markers_supported(&provider, url);
+    if !url.is_empty() {
+        if let Some(allow) =
+            crate::hermes_cli::config_providers::get_custom_provider_model_capability(
+                model,
+                url,
+                "prompt_caching",
+                route.config,
+            )
+        {
+            return match (allow, native) {
+                (false, _) => Disabled,
+                (true, true) => Native,
+                (true, false) => Envelope,
+            };
+        }
+    }
+    if native {
+        return if provider == "anthropic" || host == "api.anthropic.com" || lower.contains("claude")
+        {
+            Native
+        } else {
+            Disabled
+        };
+    }
+    if let Some(allow) = route.learned_or_catalog_markers(
+        options["learned_cache_markers"].as_bool(),
+        model,
+        &options["cache_capabilities"],
+    ) {
+        return if allow { Envelope } else { Disabled };
+    }
+    if (host == "openrouter.ai" || host.ends_with(".openrouter.ai"))
+        && openrouter_cache_family(&lower)
+        || relay && lower.contains("claude")
+    {
+        return Envelope;
+    }
+    Disabled
+}
+
+fn cache_profiles(options: &Value) -> Value {
+    let mut profiles = json!({});
+    for (key, profile) in [
+        ("inferred_provider", &options["inferred_profile"]),
+        ("provider", &options["profile"]),
+    ] {
+        if !profile.is_object() {
+            continue;
+        }
+        let Some(name) = options[key].as_str().filter(|s| !s.trim().is_empty()) else {
+            continue;
+        };
+        profiles[name.trim().to_ascii_lowercase()] = json!({
+            "name":profile["name"],
+            "prompt_cache_max_ttl":profile["prompt_cache_max_ttl"],
+            "prompt_cache_markers_from_catalog":profile["prompt_cache_markers_from_catalog"]
+        });
+    }
+    profiles
+}
+
+fn cache_route<'a>(options: &'a Value, profiles: &'a Value) -> Route<'a> {
+    Route {
+        provider: options["provider"].as_str().unwrap_or_default(),
+        inferred_provider: options["inferred_provider"].as_str().unwrap_or_default(),
+        profiles,
+        config: &options["config"],
+    }
+}
+
+pub fn anthropic_prompt_cache_policy(options: &Value) -> CacheLayout {
+    layout(options, &cache_route(options, &cache_profiles(options)))
+}
+
+fn requested_ttl(options: &Value) -> (&str, bool) {
+    let config = &options["config"];
+    if let Some(ttl) = configured_cache_ttl(config) {
+        return (ttl, false);
+    }
+    if config["prompt_caching"]
+        .get("cache_ttl")
+        .is_some_and(|v| v != "auto")
+    {
+        return ("5m", false);
+    }
+    let resolved = prompt_caching::auto_cache_ttl_for_agent(
+        options["platform"].as_str(),
+        &options["env"],
+        options["finite_turn"].as_bool(),
+        &options["policy"],
+    );
+    let mut tier = super::prompt_cache_lifecycle::tier::AdaptiveTier::new(resolved, true);
+    let snapshot = &options["cache_touch"];
+    let touch = super::prompt_cache_lifecycle::tier::Touch {
+        refreshed_at: snapshot["refreshed_at"].as_f64(),
+        in_flight: snapshot["in_flight"].as_f64(),
+        certainly_warm: snapshot["certainly_warm"] == true,
+        edge_compacted: snapshot["edge_compacted"] == true,
+        reason: snapshot["reason"].as_str().unwrap_or_default().into(),
+        requested_ttl: snapshot["requested_ttl"]
+            .as_str()
+            .unwrap_or_default()
+            .into(),
+    };
+    let upgraded = tier.maybe_upgrade_cache_tier(
+        options["session_id"].as_str().unwrap_or_default(),
+        &mut Default::default(),
+        &touch,
+        resolved == "1h",
+        snapshot["now"].as_f64().unwrap_or(f64::NAN),
+    );
+    (if upgraded { "1h" } else { "5m" }, true)
+}
+
+/// Plan from the final, tool-projected history. No markers are written back
+/// to the saved conversation, tool registry, or the profile snapshot.
+pub fn plan_cache_sections_for_destination(
+    mut messages: Vec<Value>,
+    tools: Vec<Value>,
+    options: &Value,
+) -> PromptCachePlan {
+    let profiles = cache_profiles(options);
+    let route = cache_route(options, &profiles);
+    let policy = layout(options, &route);
+    let prefixes = StablePrefixes::default();
+    if policy == CacheLayout::Disabled {
+        if prompt_caching::count_cache_markers(&messages, &tools) == 0 {
+            return PromptCachePlan { messages, tools };
+        }
+        prompt_caching::strip_anthropic_cache_control(&mut messages, &prefixes);
+        return PromptCachePlan {
+            messages,
+            tools: prompt_caching::strip_anthropic_tool_cache_control(&tools),
+        };
+    }
+    for prefix in options["stable_user_prefixes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        prefixes.register_stable_prefix(prefix);
+    }
+    let url = options["base_url"].as_str().unwrap_or_default();
+    let (tier, auto) = requested_ttl(options);
+    let native = policy == CacheLayout::Native;
+    let plan = prompt_caching::Options {
+        cache_ttl: route.effective_cache_ttl(tier, cache_model(options), auto),
+        native_anthropic: native,
+        static_system_prefix: options["static_system_prefix"].as_str(),
+        session_system_prompt: options["session_system_prompt"].as_str(),
+        direct_native_tool_cache: native && hostname(url) == "api.anthropic.com",
+        tool_part_markers: prompt_caching::envelope_tool_part_cache_markers_supported(
+            route.provider,
+            url,
+        ),
+    };
+    prompt_caching::plan_owned(messages, tools, &plan, &prefixes)
+}
+
 #[cfg(test)]
 mod repair_tests {
     use super::*;
@@ -432,5 +650,194 @@ mod repair_tests {
         ];
         sanitize_tool_call_arguments(&mut rows);
         assert_eq!(rows[1]["content"], format!("{CORRUPTION}\nsummary"));
+    }
+}
+
+#[cfg(test)]
+mod cache_policy_tests {
+    use super::{CacheLayout::*, *};
+    use prompt_caching::count_cache_markers;
+    fn direct() -> Value {
+        json!({"provider":"anthropic","base_url":"https://api.anthropic.com/v1","api_mode":"anthropic_messages","model":"claude","static_system_prefix":"rules"})
+    }
+    fn plan(options: &Value) -> PromptCachePlan {
+        plan_cache_sections_for_destination(
+            vec![
+                json!({"role":"system","content":"rules plus"}),
+                json!({"role":"user","content":"question"}),
+                json!({"role":"assistant","content":"answer"}),
+                json!({"role":"user","content":"next"}),
+            ],
+            vec![json!({"name":"first"}), json!({"name":"second"})],
+            options,
+        )
+    }
+    fn ttl(options: &Value) -> Value {
+        plan(options).messages[0]["content"][0]["cache_control"]["ttl"].clone()
+    }
+    #[test]
+    fn native_tool_and_transaction_budget() {
+        let p = plan(&direct());
+        assert_eq!(count_cache_markers(&p.messages, &p.tools), 4);
+        assert!(p.tools[0].get("cache_control").is_none());
+        assert_eq!(p.tools[1]["cache_control"]["type"], "ephemeral");
+        assert_eq!(p.messages[0]["content"][0]["text"], "rules");
+        assert!(p.messages[0]["content"][1].get("cache_control").is_none());
+        assert!(p.messages[1]["content"].is_string());
+        assert_eq!(
+            p.messages[2]["content"][0]["cache_control"]["type"],
+            "ephemeral"
+        );
+    }
+    #[test]
+    fn proxy_does_not_receive_direct_tool_marker() {
+        let mut opt = direct();
+        opt["base_url"] = json!("https://api.anthropic.com.example.org/v1");
+        let p = plan(&opt);
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Native);
+        assert_eq!(count_cache_markers(&[], &p.tools), 0);
+        assert_eq!(count_cache_markers(&p.messages, &[]), 4);
+    }
+    #[test]
+    fn operator_disable_overrides_every_grant() {
+        let mut opt = direct();
+        for disable in [
+            json!(false),
+            Value::Null,
+            json!("OFF"),
+            json!("disabled"),
+            json!("No"),
+            json!("none"),
+            json!("false"),
+        ] {
+            opt["config"]["prompt_caching"]["cache_ttl"] = disable;
+            assert_eq!(anthropic_prompt_cache_policy(&opt), Disabled);
+            let p = plan(&opt);
+            assert_eq!(count_cache_markers(&p.messages, &p.tools), 0);
+        }
+        opt["config"]["prompt_caching"]["cache_ttl"] = json!("1h");
+        opt["cache_disabled"] = json!(true);
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Disabled);
+    }
+    #[test]
+    fn custom_capability_scoped_to_url_and_exact_model() {
+        let mut opt = json!({"provider":"custom:local","base_url":"https://example.org/v1","model":"Alias",
+           "config":{"providers":{"local":{"baseUrl":"https://EXAMPLE.org:443/v1/","models":[{"id":"Alias","prompt_caching":true}]}}}});
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Disabled);
+        opt["config"]["providers"]["local"]["provider"] = json!("custom");
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Envelope);
+        opt["api_mode"] = json!("anthropic_messages");
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Native);
+        opt["model"] = json!("alias");
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Disabled);
+        opt["model"] = json!("Alias");
+        opt["base_url"] = json!("https://example.org/v2");
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Disabled);
+    }
+    #[test]
+    fn custom_false_precedes_native_default() {
+        let mut opt = direct();
+        opt["config"] = json!({"providers":{"custom":{"base_url":"https://api.anthropic.com/v1","models":{"claude":{"prompt_caching":false}}}}});
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Disabled);
+    }
+    #[test]
+    fn unrelated_transports_never_inherit_markers() {
+        for mode in ["bedrock_converse", "codex_responses", "unknown"] {
+            let mut opt = direct();
+            opt["api_mode"] = json!(mode);
+            opt["learned_cache_markers"] = json!(true);
+            assert_eq!(anthropic_prompt_cache_policy(&opt), Disabled);
+        }
+    }
+    #[test]
+    fn router_checks_host_and_family() {
+        let mut opt = json!({"base_url":"https://api.openrouter.ai/v1"});
+        for model in [
+            "anthropic/Claude-test",
+            "moonshotai/kimi-k2",
+            "k2.5",
+            "k3",
+            "vendor/k25",
+        ] {
+            opt["model"] = json!(model);
+            assert_eq!(anthropic_prompt_cache_policy(&opt), Envelope);
+        }
+        opt["model"] = json!("k30");
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Disabled);
+        opt["model"] = json!({"default":"Claude"});
+        for url in [
+            "https://openrouter.ai.example.org",
+            "https://openrouter.ai@example.org",
+            "https://example.org/openrouter.ai",
+        ] {
+            opt["base_url"] = json!(url);
+            assert_eq!(anthropic_prompt_cache_policy(&opt), Disabled);
+        }
+    }
+    #[test]
+    fn learned_then_catalog_then_model() {
+        let mut opt = json!({"provider":"custom","inferred_provider":"router","inferred_profile":{"prompt_cache_markers_from_catalog":true},
+            "cache_capabilities":{"claude":false},"base_url":"https://openrouter.ai","model":"claude"});
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Disabled);
+        opt["learned_cache_markers"] = json!(true);
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Envelope);
+        opt["learned_cache_markers"] = Value::Null;
+        opt["inferred_profile"] = Value::Null;
+        assert_eq!(anthropic_prompt_cache_policy(&opt), Envelope);
+    }
+    #[test]
+    fn relay_excludes_tool_parts() {
+        let opt = json!({"provider":"custom:litellm","model":"claude"});
+        let p = plan_cache_sections_for_destination(
+            vec![
+                json!({"role":"user","content":"q"}),
+                json!({"role":"tool","content":"ok"}),
+            ],
+            vec![],
+            &opt,
+        );
+        assert_eq!(count_cache_markers(&p.messages, &[]), 1);
+        assert_eq!(p.messages[1]["content"], "ok");
+        assert_eq!(
+            anthropic_prompt_cache_policy(
+                &json!({"provider":"custom:notlitellm","model":"claude"})
+            ),
+            Disabled
+        );
+    }
+    #[test]
+    fn explicit_tier_and_route_ceiling() {
+        let mut opt = direct();
+        opt["config"]["prompt_caching"]["cache_ttl"] = json!("1h");
+        assert_eq!(ttl(&opt), "1h");
+        opt["profile"]["prompt_cache_max_ttl"] = json!("5m");
+        assert!(ttl(&opt).is_null());
+        opt["config"]["prompt_caching"]["route_ttl_ceilings"]["anthropic"] = json!("1h");
+        assert_eq!(ttl(&opt), "1h");
+    }
+    #[test]
+    fn adaptive_tier_uses_last_activity_and_source() {
+        let mut opt = direct();
+        assert!(ttl(&opt).is_null());
+        opt["cache_touch"] = json!({"refreshed_at":1,"now":301});
+        assert_eq!(ttl(&opt), "1h");
+        opt["cache_touch"]["in_flight"] = json!(2);
+        assert!(ttl(&opt).is_null());
+        opt["cache_touch"]["requested_ttl"] = json!("1h");
+        assert_eq!(ttl(&opt), "1h");
+        opt["platform"] = json!("cron");
+        assert!(ttl(&opt).is_null());
+        opt["platform"] = json!("cli");
+        opt["finite_turn"] = json!(true);
+        assert!(ttl(&opt).is_null());
+    }
+    #[test]
+    fn unknown_tier_is_short_not_disabled() {
+        let mut opt = direct();
+        for v in [json!("2h"), json!(0), json!(true)] {
+            opt["config"]["prompt_caching"]["cache_ttl"] = v;
+            assert_eq!(anthropic_prompt_cache_policy(&opt), Native);
+            assert!(ttl(&opt).is_null());
+        }
     }
 }

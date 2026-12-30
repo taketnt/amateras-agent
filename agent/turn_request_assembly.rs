@@ -100,8 +100,18 @@ pub fn assemble_api_request(
         tools.to_vec()
     };
     let api_messages =
-        tool_history_for_request(&rows, &tools_for_api, options["tool_choice"].as_str())
-            .into_owned();
+        match tool_history_for_request(&rows, &tools_for_api, options["tool_choice"].as_str()) {
+            std::borrow::Cow::Borrowed(_) => rows,
+            std::borrow::Cow::Owned(projected) => projected,
+        };
+    let super::prompt_caching::PromptCachePlan {
+        messages: api_messages,
+        tools: tools_for_api,
+    } = super::agent_runtime_helpers::plan_cache_sections_for_destination(
+        api_messages,
+        tools_for_api,
+        options,
+    );
     let approx_tokens = estimate(&Value::Array(api_messages.clone()));
     let request_pressure_tokens = options["anchored_context_tokens"]
         .as_u64()

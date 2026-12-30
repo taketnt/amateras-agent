@@ -389,8 +389,16 @@ pub fn build_prompt_cache_plan(
     options: &Options<'_>,
     prefixes: &StablePrefixes,
 ) -> PromptCachePlan {
-    let mut tools = strip_anthropic_tool_cache_control(tools);
-    let mut messages = messages.to_vec();
+    plan_owned(messages.to_vec(), tools.to_vec(), options, prefixes)
+}
+
+pub(super) fn plan_owned(
+    mut messages: Vec<Value>,
+    mut tools: Vec<Value>,
+    options: &Options<'_>,
+    prefixes: &StablePrefixes,
+) -> PromptCachePlan {
+    tools.iter_mut().for_each(unmark);
     strip_anthropic_cache_control(&mut messages, prefixes);
     let marker = if options.cache_ttl == "1h" {
         json!({"type":"ephemeral","ttl":"1h"})

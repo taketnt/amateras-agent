@@ -67,3 +67,59 @@ pub fn build_clarify_permission(prompt: &Value) -> Option<ClarifyPermission> {
         "rawInput":{"question":question,"choices":items}});
     Some((call, options, answers))
 }
+
+#[test]
+fn clarify_forms_and_permission_choices() {
+    for key in ["clientCapabilities", "capabilities"] {
+        assert!(client_supports_form_elicitation(
+            &json!({(key):{"elicitation":{"form":{}}}})
+        ));
+        assert!(!client_supports_form_elicitation(
+            &json!({(key):{"elicitation":{"form":null}}})
+        ));
+    }
+    let mut prompt = json!({"question":"Which?","prompt_id":"p"});
+    assert_eq!(
+        build_clarify_elicitation("s", &prompt).unwrap()["requestedSchema"]["properties"]["answer"],
+        json!({"type":"string"})
+    );
+    prompt["choices"] = json!(["a", "茶"]);
+    let single = build_clarify_elicitation("s", &prompt).unwrap();
+    assert_eq!(
+        single["requestedSchema"]["properties"]["answer"],
+        json!({"type":"string","enum":["a","茶"]})
+    );
+    prompt["multi_select"] = json!(true);
+    assert_eq!(
+        build_clarify_elicitation("s", &prompt).unwrap()["requestedSchema"]["properties"]["answer"],
+        json!({"type":"array","items":{"type":"string","enum":["a","茶"]}})
+    );
+    let (call, options, answers) = build_clarify_permission(&prompt).unwrap();
+    assert_eq!(call["toolCallId"], "clarify-p");
+    assert_eq!(call["rawInput"]["choices"], prompt["choices"]);
+    assert_eq!(
+        options[2],
+        json!({"optionId":"skip","kind":"reject_once","name":"Skip"})
+    );
+    assert_eq!(answers["choice-1"], "茶");
+    assert_eq!(answers["skip"], "");
+    for action in ["decline", "cancel"] {
+        assert_eq!(
+            elicited_answer(&json!({"action":action})).as_deref(),
+            Some("")
+        );
+    }
+    assert_eq!(
+        elicited_answer(&json!({"action":"accept","content":{"answer":["a","茶"]}})).as_deref(),
+        Some(r#"["a", "茶"]"#)
+    );
+    assert_eq!(
+        elicited_answer(&json!({"action":"accept","content":{"answer":"text"}})).as_deref(),
+        Some("text")
+    );
+    assert_eq!(
+        elicited_answer(&json!({"action":"accept","content":{"answer":[1]}})),
+        None
+    );
+    assert_eq!(elicited_answer(&json!({"action":"other"})), None);
+}

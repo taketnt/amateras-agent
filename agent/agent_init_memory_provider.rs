@@ -9,6 +9,9 @@ use std::{
 pub struct ProviderWarnings(HashSet<(PathBuf, String, String)>);
 
 impl ProviderWarnings {
+    pub(super) fn already_warned(&self, home: &Path, name: &str, kind: &str) -> bool {
+        self.0.contains(&(home.into(), name.into(), kind.into()))
+    }
     pub fn warn_once(
         &mut self,
         home: &Path,

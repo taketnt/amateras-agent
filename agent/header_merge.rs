@@ -25,3 +25,17 @@ pub fn merge_headers_ci(layers: &[Value]) -> Value {
     }
     Value::Object(out)
 }
+
+#[test]
+fn later_headers_replace_spelling_and_null_does_not_erase() {
+    use serde_json::json;
+    let layers = [
+        json!({"authorization":"first","X-Key":"old","n":2}),
+        Value::Null,
+        json!({"AUTHORIZATION":"second","x-key":true,"n":null}),
+    ];
+    assert_eq!(
+        merge_headers_ci(&layers),
+        json!({"Authorization":"second","x-key":"True","n":"2"})
+    );
+}

@@ -50,3 +50,25 @@ pub fn names_missing_model(text: &str) -> bool {
         })
     })
 }
+
+#[test]
+fn quoted_names_require_a_word_boundary_and_nonempty_name() {
+    for phrase in MODEL_NOT_FOUND_PATTERNS {
+        assert!(names_missing_model(phrase));
+    }
+    for text in [
+        "model 'x' was not found",
+        "a model\t\"abc\" not  found.",
+        "model `x` not found",
+    ] {
+        assert!(names_missing_model(text));
+    }
+    for text in [
+        "submodel 'x' not found",
+        "model '' not found",
+        "model 'x'was not found",
+        "model 'x' was found",
+    ] {
+        assert!(!names_missing_model(text));
+    }
+}

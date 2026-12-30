@@ -41,17 +41,25 @@ fn translate(raw: &Value, snake: bool) -> Option<Value> {
         ("thinkingLevel", "thinking_level"),
         ("thinkingBudget", "thinking_budget"),
     ] {
-        let value = raw.get(key).unwrap_or(&raw[alias]);
+        let value = if snake {
+            &raw[key]
+        } else {
+            raw.get(key).unwrap_or(&raw[alias])
+        };
         let field = if snake { alias } else { key };
         match key {
             "includeThoughts" if value.is_boolean() => out[field] = value.clone(),
             "thinkingLevel" => {
                 if let Some(level) = value.as_str().map(str::trim).filter(|s| !s.is_empty()) {
-                    out[field] = json!(level.to_ascii_lowercase());
+                    out[field] = json!(level.to_lowercase());
                 }
             }
             "thinkingBudget" => {
-                if let Some(n) = value.as_f64() {
+                if let Some(b) = value.as_bool() {
+                    out[field] = json!(i64::from(b));
+                } else if value.is_i64() || value.is_u64() {
+                    out[field] = value.clone();
+                } else if let Some(n) = value.as_f64() {
                     out[field] = json!(n as i64);
                 }
             }
@@ -129,4 +137,60 @@ pub fn build_gemini_thinking_config(model: &str, reasoning: &Value) -> Option<Va
         out["thinkingLevel"] = json!(level);
     }
     Some(out)
+}
+
+#[test]
+fn thinking_wire_keys_and_output_budget() {
+    let raw = json!({"thinking_level":" HIGH ","thinking_budget":2.9,"include_thoughts":true});
+    assert_eq!(snake_case_gemini_thinking_config(&raw), None);
+    let normalized = normalize_gemini_thinking_config(&raw).unwrap();
+    assert_eq!(
+        normalized,
+        json!({"thinkingLevel":"high","thinkingBudget":2,"includeThoughts":true})
+    );
+    assert_eq!(
+        snake_case_gemini_thinking_config(&normalized),
+        Some(json!({"thinking_level":"high","thinking_budget":2,"include_thoughts":true}))
+    );
+    assert_eq!(
+        normalize_gemini_thinking_config(&json!({"thinkingBudget":false})),
+        Some(json!({"thinkingBudget":0}))
+    );
+    assert_eq!(effective_gemini_max_output_tokens(8, &normalized), 65535);
+    assert_eq!(
+        effective_gemini_max_output_tokens(8, &json!({"thinkingBudget":0})),
+        8
+    );
+    assert_eq!(
+        effective_gemini_max_output_tokens(70000, &normalized),
+        70000
+    );
+}
+
+#[test]
+fn version_and_thinking_levels() {
+    assert_eq!(gemini_version("google/gemini-3.8-flash"), (3, 8));
+    assert!(gemini_requires_tool_call_ids("gemini-3"));
+    assert!(!gemini_requires_tool_call_ids("gemini-2.5-pro"));
+    assert!(!gemini_sampling_deprecated("gemini-3.5"));
+    assert!(gemini_sampling_deprecated("gemini-3.6"));
+    assert!(gemini_uses_thinking_level("gemini-flash-latest"));
+    assert_eq!(gemini_version("gemini-exp-1206"), (0, 0));
+    for (model, effort, level) in [
+        ("gemini-helium", "none", "minimal"),
+        ("gemini-4-argon", "minimal", "low"),
+        ("gemini-3-pro", "medium", "low"),
+        ("gemini-3-flash", "max", "high"),
+        ("gemini-3-flash", "other", "medium"),
+    ] {
+        assert_eq!(
+            build_gemini_thinking_config(model, &json!({"effort":effort})),
+            Some(json!({"thinkingLevel":level,"includeThoughts":effort!="none"}))
+        );
+    }
+    assert_eq!(
+        build_gemini_thinking_config("gemini-2.5-pro", &json!({"enabled":false})),
+        Some(json!({"thinkingBudget":0,"includeThoughts":false}))
+    );
+    assert_eq!(build_gemini_thinking_config("other", &json!({})), None);
 }

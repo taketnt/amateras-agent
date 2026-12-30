@@ -42,6 +42,7 @@ pub struct ToolEntry {
     pub cache_probe: bool,
     pub dynamic_schema_overrides: Option<SchemaOverride>,
     pub deadline_floor: Option<DeadlineFloor>,
+    registration_order: u64,
     handler: Handler,
 }
 impl ToolEntry {
@@ -67,6 +68,7 @@ impl ToolEntry {
             cache_probe: true,
             dynamic_schema_overrides: None,
             deadline_floor: None,
+            registration_order: 0,
             handler: Arc::new(handler),
         }
     }
@@ -90,6 +92,7 @@ fn valid(s: &str) -> bool {
 type Entries = BTreeMap<String, ToolEntry>;
 #[derive(Default)]
 pub struct ToolRegistry {
+    next_registration: u64,
     global: Entries,
     scoped: BTreeMap<String, Entries>,
     aliases: BTreeMap<String, String>,
@@ -165,6 +168,16 @@ impl ToolRegistry {
             .map(|(k, v)| (k.clone(), v))
             .collect()
     }
+    /// Overlay replacements keep their original global position. New local
+    /// entries follow the global entries in their own registration order.
+    pub(super) fn ordered_entries(&self, session: &str) -> Vec<&ToolEntry> {
+        let mut entries: Vec<_> = self.get_all_entries(session).into_values().collect();
+        entries.sort_by_key(|e| match self.global.get(&e.name) {
+            Some(global) => (false, global.registration_order),
+            None => (true, e.registration_order),
+        });
+        entries
+    }
     pub fn get_all_tool_names(&self, session: &str) -> Names {
         self.get_all_entries(session).into_keys().collect()
     }
@@ -174,7 +187,7 @@ impl ToolRegistry {
     pub fn register(
         &mut self,
         session: Option<&str>,
-        entry: ToolEntry,
+        mut entry: ToolEntry,
         replace: bool,
     ) -> Result<(), &'static str> {
         if !valid(&entry.name)
@@ -229,6 +242,12 @@ impl ToolRegistry {
             Some(s) => self.scoped.entry(s.into()).or_default(),
             None => &mut self.global,
         };
+        entry.registration_order = if let Some(old) = map.get(&entry.name) {
+            old.registration_order
+        } else {
+            self.next_registration += 1;
+            self.next_registration
+        };
         map.insert(entry.name.clone(), entry);
         self.invalidate_check_fn_cache();
         Ok(())
@@ -266,7 +285,9 @@ impl ToolRegistry {
         }
         let slot = self.scoped.entry(session.into()).or_default();
         for name in names {
-            if let Some(e) = self.global.remove(name) {
+            if let Some(mut e) = self.global.remove(name) {
+                self.next_registration += 1;
+                e.registration_order = self.next_registration;
                 slot.insert(name.clone(), e);
             }
         }

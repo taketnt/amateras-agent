@@ -144,3 +144,29 @@ mod tests {
         assert_eq!(error.kind(), io::ErrorKind::TimedOut);
     }
 }
+
+#[cfg(test)]
+mod tool_path_tests {
+    use super::*;
+    #[cfg(unix)]
+    #[test]
+    fn missing_cwd_and_argv() {
+        let args = ["-c", "pwd"];
+        let run = |cwd: &Path| {
+            run_git(
+                &args,
+                Some(cwd),
+                Some(&BTreeMap::new()),
+                Duration::from_secs(3),
+                Some("/bin/sh"),
+            )
+        };
+        let result = run(Path::new("/")).unwrap();
+        assert_eq!(result.args, ["/bin/sh", "-c", "pwd"]);
+        assert_eq!(result.stdout, "/\n");
+        assert_eq!(
+            run(Path::new("/dev/null/missing")).unwrap_err().kind(),
+            io::ErrorKind::NotADirectory
+        );
+    }
+}

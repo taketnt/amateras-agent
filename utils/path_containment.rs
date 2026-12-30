@@ -44,6 +44,10 @@ pub fn is_within(path: &Path, root: &Path, resolve: bool) -> bool {
     let (Ok(target), Ok(base)) = (normalize(path, resolve), normalize(root, resolve)) else {
         return false;
     };
+    // Normalizing "." yields an empty PathBuf, which also prefixes absolute paths.
+    if target.has_root() != base.has_root() {
+        return false;
+    }
     target
         .strip_prefix(base)
         .is_ok_and(|tail| !tail.components().any(|p| p == Component::ParentDir))
@@ -75,5 +79,27 @@ mod tests {
         assert!(is_within(&dir.join("alias/missing"), &dir, false));
         assert!(is_within(&dir.join("missing/nested"), &dir, true));
         fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod tool_path_tests {
+    use super::*;
+    #[test]
+    fn lexical_anchors() {
+        for (path, root, expected) in [
+            ("/a", ".", false),
+            ("/", "a/..", false),
+            ("a", ".", true),
+            ("../b", "..", true),
+            ("../../b", "..", false),
+            ("a/../../b", ".", false),
+        ] {
+            assert_eq!(
+                is_within(Path::new(path), Path::new(root), false),
+                expected,
+                "{path} {root}"
+            );
+        }
     }
 }

@@ -9,7 +9,7 @@ pub fn shell_path(text: &str, windows: bool) -> String {
     if b.len() >= 2
         && b[0].is_ascii_alphabetic()
         && b[1] == b':'
-        && (b.len() == 2 || matches!(b[2], b'/' | b'\\'))
+        && (b.len() == 2 || &b[2..] == b"\n" || matches!(b[2], b'/' | b'\\'))
     {
         return format!(
             "/{}/{}",
@@ -25,7 +25,7 @@ pub fn native_path(text: &str, windows: bool) -> String {
         && b.len() >= 2
         && b[0] == b'/'
         && b[1].is_ascii_alphabetic()
-        && (b.len() == 2 || b[2] == b'/')
+        && (b.len() == 2 || &b[2..] == b"\n" || b[2] == b'/')
     {
         return format!(
             "{}:/{}",
@@ -39,7 +39,10 @@ pub fn device_path(filepath: &str, descriptor: &Value, cwd: Option<&str>) -> Str
     let windows = descriptor["os"] == "windows";
     let home = shell_path(descriptor["home"].as_str().unwrap_or_default(), windows);
     let home = home.trim_end_matches('/');
-    let mut text = shell_path(filepath.trim(), windows);
+    let mut text = shell_path(
+        filepath.trim_matches(crate::utils::text::whitespace),
+        windows,
+    );
     if !home.is_empty() && (text == "~" || text.starts_with("~/")) {
         text = format!("{home}{}", &text[1..]);
     }
@@ -94,5 +97,25 @@ mod tests {
             device_path("//host/share/a/../b", &Value::Null, None),
             "//host/share/b"
         );
+    }
+}
+
+#[cfg(test)]
+mod tool_path_tests {
+    use super::*;
+    #[test]
+    fn device_only_resolution() {
+        let d = serde_json::json!({"os":"windows","home":"D:\\Home\\","cwd":"C:\\repo"});
+        assert_eq!(device_path("\u{1d}~\\日\u{1f}", &d, None), "/d/Home/日");
+        assert_eq!(device_path("~name/../x", &d, None), "~name/../x");
+        assert_eq!(device_path("..\\x", &d, Some("F:\\base\\dir")), "/f/base/x");
+        assert_eq!(native_path("/z", true), "Z:/");
+        assert_eq!(shell_path("A:", true), "/a/");
+        assert_eq!(device_path("x", &Value::Null, None), "/x");
+        assert_eq!(
+            device_path("a/../b", &Value::Null, Some("relative")),
+            "relative/a/../b"
+        );
+        assert_eq!(shell_path("C:\\x", false), "C:\\x");
     }
 }

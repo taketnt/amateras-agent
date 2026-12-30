@@ -54,20 +54,39 @@ pub fn ensure_spill_dir(path: &Path, private: bool, keep_group: bool) -> io::Res
     }
     Ok(path.to_owned())
 }
+#[cfg(target_os = "linux")]
+fn real_uid() -> io::Result<u32> {
+    fs::read_to_string("/proc/self/status")?
+        .lines()
+        .find_map(|line| line.strip_prefix("Uid:"))
+        .and_then(|v| v.split_whitespace().next())
+        .and_then(|v| v.parse().ok())
+        .ok_or_else(|| denied("cannot verify current user"))
+}
+
+#[cfg(target_os = "macos")]
+fn real_uid() -> io::Result<u32> {
+    // Use the system utility directly. Neither PATH nor a caller-supplied UID is authoritative.
+    let result = std::process::Command::new("/usr/bin/id")
+        .arg("-ru")
+        .env_clear()
+        .output()?;
+    if !result.status.success() {
+        return Err(denied("cannot verify current user"));
+    }
+    std::str::from_utf8(&result.stdout)
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .ok_or_else(|| denied("cannot verify current user"))
+}
+
 pub fn ensure_owned_private_dir(path: &Path) -> io::Result<PathBuf> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
         create_dir(path, true)?;
         let dir = checked_directory(path)?;
         let meta = dir.metadata()?;
-        let status = fs::read_to_string("/proc/self/status")?;
-        let uid = status
-            .lines()
-            .find_map(|line| line.strip_prefix("Uid:"))
-            .and_then(|v| v.split_whitespace().next())
-            .and_then(|v| v.parse::<u32>().ok())
-            .ok_or_else(|| denied("cannot verify current user"))?;
-        if meta.uid() != uid {
+        if meta.uid() != real_uid()? {
             return Err(denied("spill directory owned by another user"));
         }
         if meta.mode() & 0o077 != 0 {
@@ -75,7 +94,7 @@ pub fn ensure_owned_private_dir(path: &Path) -> io::Result<PathBuf> {
         }
         Ok(path.to_owned())
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         let _ = path;
         Err(io::Error::new(
@@ -121,8 +140,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("amateras-spill-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         ensure_spill_dir(&dir, true, false).unwrap();
-        #[cfg(target_os = "linux")]
-        ensure_owned_private_dir(&dir).unwrap();
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        {
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o750)).unwrap();
+            ensure_owned_private_dir(&dir).unwrap();
+            let alias = dir.join("alias");
+            std::os::unix::fs::symlink(&dir, &alias).unwrap();
+            assert!(ensure_owned_private_dir(&alias).is_err());
+        }
         assert_eq!(dir.metadata().unwrap().mode() & 0o077, 0);
         let target = dir.join("target");
         let link = dir.join("link");

@@ -4,6 +4,27 @@ use super::repetition_guard::RunawayStreamWatch;
 use serde_json::{json, Value};
 pub const HIGH_EFFORT_SILENCE_FLOOR_SECONDS: f64 = 300.;
 pub const CODEX_FIRST_PROGRESS_TIMEOUT_SECONDS: f64 = 300.;
+pub(crate) fn has_route(options: &Value) -> bool {
+    [
+        "provider",
+        "model",
+        "base_url",
+        "profile",
+        "profiles",
+        "config",
+        "supports_vision",
+        "supports_vision_tool_messages",
+    ]
+    .iter()
+    .any(|key| !options[*key].is_null())
+}
+
+pub fn prepare_chat_history(rows: &[Value], options: &Value) -> Vec<Value> {
+    let mut wire = super::reasoning_carriers::for_request(rows, options);
+    super::vision_message_prep::VisionMessagePrep::default().prepare_messages(&mut wire, options);
+    wire
+}
+
 fn chars(v: &Value, cost: usize) -> usize {
     match v {
         Value::Null => 0,

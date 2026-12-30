@@ -1,6 +1,9 @@
 pub use crate::agent::chat_completion_helpers::StreamEvent;
 use crate::agent::chat_completion_helpers::{ReaderUpdate, REPETITION_ERROR};
 use crate::agent::interrupt_control::InterruptControl;
+use crate::agent::reasoning_carriers::{
+    active_keys, remember_carriers, CarrierKeys, StreamCarriers,
+};
 use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,18 +39,27 @@ pub struct Stdio;
 impl Stdio {
     /// Receives status on the calling thread. An empty line clears the status.
     pub fn with_wait_notices(mut notify: impl FnMut(&str)) -> impl Provider {
-        ObservedStdio(
-            move |event| {
+        ObservedStdio {
+            notify: move |event| {
                 if let StreamEvent::Wait(line) = event {
                     notify(&line)
                 }
             },
-            false,
-        )
+            preview: false,
+            options: Value::Null,
+        }
     }
     /// Receives provisional SSE events and wait notices on the calling thread.
     pub fn with_stream_events(notify: impl FnMut(StreamEvent)) -> impl Provider {
-        ObservedStdio(notify, true)
+        Self::with_request_options(Value::Null, notify)
+    }
+    /// Local request options never select or contact a remote service.
+    pub fn with_request_options(options: Value, notify: impl FnMut(StreamEvent)) -> impl Provider {
+        ObservedStdio {
+            notify,
+            preview: true,
+            options,
+        }
     }
     pub fn terminal(quiet: bool) -> impl Provider {
         use std::io::IsTerminal;
@@ -60,7 +72,11 @@ impl Stdio {
         })
     }
 }
-struct ObservedStdio<F>(F, bool);
+struct ObservedStdio<F> {
+    notify: F,
+    preview: bool,
+    options: Value,
+}
 impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
     fn complete(&mut self, history: &[Value]) -> Result<Value, String> {
         self.complete_interruptible(history, &InterruptControl::default())
@@ -77,8 +93,9 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
             history,
             &[crate::tools::todo_tool::schema()],
             control,
-            &mut self.0,
-            self.1,
+            &mut self.notify,
+            self.preview,
+            &self.options,
         )
     }
     fn answer_only_interruptible(
@@ -86,7 +103,14 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
         history: &[Value],
         control: &InterruptControl,
     ) -> Result<Value, String> {
-        exchange(history, &[], control, &mut self.0, self.1)
+        exchange(
+            history,
+            &[],
+            control,
+            &mut self.notify,
+            self.preview,
+            &self.options,
+        )
     }
 }
 impl Provider for Stdio {
@@ -107,6 +131,7 @@ impl Provider for Stdio {
             control,
             &mut |_| {},
             false,
+            &Value::Null,
         )
     }
     fn answer_only_interruptible(
@@ -114,7 +139,7 @@ impl Provider for Stdio {
         history: &[Value],
         control: &InterruptControl,
     ) -> Result<Value, String> {
-        exchange(history, &[], control, &mut |_| {}, false)
+        exchange(history, &[], control, &mut |_| {}, false, &Value::Null)
     }
 }
 fn exchange(
@@ -123,11 +148,17 @@ fn exchange(
     control: &InterruptControl,
     notify: &mut dyn FnMut(StreamEvent),
     preview: bool,
+    options: &Value,
 ) -> Result<Value, String> {
-    let request = crate::agent::turn_api_request::build_api_request(history, tools, &Value::Null)?;
-    crate::agent::turn_api_call::perform_api_call(&request, |request| {
-        send(request, control, notify, preview)
-    })
+    let request = crate::agent::turn_api_request::build_api_request(history, tools, options)?;
+    let keys = active_keys(options);
+    let mut message = crate::agent::turn_api_call::perform_api_call(&request, |request| {
+        send(request, control, notify, preview, keys.clone())
+    })?;
+    if crate::agent::chat_completion_helpers::has_route(options) {
+        remember_carriers(&mut message, &keys);
+    }
+    Ok(message)
 }
 
 // stdin is a single ordered stream. Never write another request while a
@@ -151,6 +182,7 @@ fn send(
     control: &InterruptControl,
     notify: &mut dyn FnMut(StreamEvent),
     preview: bool,
+    keys: CarrierKeys,
 ) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{
         interruptible_streaming_api_call, local_stream_deadlines,
@@ -172,7 +204,7 @@ fn send(
             .and_then(|_| out.flush())
             .map_err(|e| e.to_string())?;
         drop(out);
-        read_monitored(&mut io::stdin().lock(), progress, preview)
+        read_with_carriers(&mut io::stdin().lock(), progress, preview, keys)
     })
 }
 // Keep presentation state private to this reply. Never forward the original
@@ -296,16 +328,26 @@ fn discard_repeating_reply(input: &mut impl BufRead) -> io::Result<()> {
     }
 }
 
+#[cfg(test)]
 fn read_monitored(
     input: &mut impl BufRead,
     progress: &dyn Fn(ReaderUpdate) -> bool,
     enabled: bool,
+) -> Result<Value, String> {
+    read_with_carriers(input, progress, enabled, CarrierKeys::default())
+}
+fn read_with_carriers(
+    input: &mut impl BufRead,
+    progress: &dyn Fn(ReaderUpdate) -> bool,
+    enabled: bool,
+    keys: CarrierKeys,
 ) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{parse_provider_sse_events, ChatStream};
     // One byte of lookahead distinguishes an oversized response from a clean EOF.
     let mut reader = input.take(1_048_577);
     let mut frame = String::new();
     let mut stream = ChatStream::default();
+    stream.carriers = StreamCarriers::new(keys);
     let mut preview = Preview::default();
     let mut first = true;
     let mut failure: Option<String> = None;
@@ -743,5 +785,41 @@ mod repetition_tests {
             b"data: {\"error\":{\"code\":\"runaway_repetition\"}}\n\ndata: [DONE]\n\n".as_slice();
         let result = read_monitored(&mut input, &|_| panic!("unexpected progress"), true);
         assert_eq!(result, Err("invalid or empty provider stream".into()));
+    }
+}
+
+#[cfg(test)]
+mod routed_history_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn streamed_fields_replay_latest_blob_and_joined_text() {
+        let opts = json!({"model":"m","profile":{"message_carrier_opaque":"trace_blob","message_carrier_text":"trace_text"}});
+        let keys = active_keys(&opts);
+        let input=concat!(
+        "data: {\"choices\":[{\"delta\":{\"trace_blob\":\"first\",\"trace_text\":\"one\"}}]}\n\n",
+        "data: {\"choices\":[{\"delta\":{\"content\":\"answer\",\"model_extra\":{\"trace_blob\":\"last\",\"trace_text\":\"two\"}},\"finish_reason\":\"stop\"}]}\n\n",
+        "data: [DONE]\n\n");
+        let shown = std::cell::RefCell::new(Vec::new());
+        let response = read_with_carriers(
+            &mut input.as_bytes(),
+            &|event| {
+                if let ReaderUpdate::Progress(events) = event {
+                    shown.borrow_mut().extend(events);
+                }
+                true
+            },
+            true,
+            keys.clone(),
+        )
+        .unwrap();
+        assert_eq!(shown.into_inner(), [StreamEvent::Text("answer".into())]);
+        let mut row = crate::agent::turn_response_check::assistant_choice(response).unwrap();
+        remember_carriers(&mut row, &keys);
+        assert_eq!(row["reasoning_details"][0]["trace_blob"], "last");
+        let wire = crate::agent::turn_api_request::build_api_request(&[row], &[], &opts).unwrap();
+        assert_eq!(wire["messages"][0]["trace_text"], "onetwo");
+        assert_eq!(wire["messages"][0]["trace_blob"], "last");
+        assert!(wire["messages"][0].get("reasoning_details").is_none());
     }
 }

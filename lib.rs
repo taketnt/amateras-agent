@@ -517,6 +517,7 @@ pub mod agent {
     pub mod gemini_urls;
     pub mod header_merge;
     pub mod history_commentary;
+    pub mod image_routing;
     pub mod inline_tool_executors;
     pub mod interrupt_compat;
     pub mod interrupt_control;
@@ -600,6 +601,7 @@ pub mod agent {
     pub mod turn_usage;
     pub mod turn_wait_evidence;
     pub mod usage_pricing;
+    pub mod vision_message_prep;
     pub mod monitoring {
         pub mod cron_health;
         pub mod emitter;

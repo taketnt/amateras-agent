@@ -71,9 +71,14 @@ pub fn assemble_api_request(
         if options["strip_images"] == true {
             message_sanitization::strip_request_images(&mut rows, || {});
         }
-        if let Some(pad) = options["reasoning_pad"].as_bool() {
-            message_sanitization::reapply_reasoning_echo(&mut rows, pad, None);
-        }
+    }
+    if super::chat_completion_helpers::has_route(options) {
+        rows = super::chat_completion_helpers::prepare_chat_history(&rows, options);
+    } else if rows.iter().any(super::reasoning_carriers::has_record) {
+        rows = super::reasoning_carriers::for_request(&rows, options);
+    }
+    if let Some(pad) = options["reasoning_pad"].as_bool() {
+        message_sanitization::reapply_reasoning_echo(&mut rows, pad, None);
     }
     let suffix = options["retry_hint"].as_str().unwrap_or_default();
     if !suffix.is_empty() {

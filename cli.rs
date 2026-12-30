@@ -262,11 +262,26 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("{}", json!({"answer":answer}));
             finish_cli_session(id, std::io::stderr().is_terminal());
         }
+        [cmd, flag, prompt] if cmd == "chat" && flag == "--stream-events" => {
+            use amateras_agent::native::stdio::StreamEvent;
+            use std::io::Write;
+            let mut provider = Stdio::with_stream_events(|event| {
+                let row = match event {
+                    StreamEvent::Text(text) => json!({"event":"text","text":text}),
+                    StreamEvent::ToolStarted(name) => json!({"event":"tool_started","name":name}),
+                    StreamEvent::Wait(text) => json!({"event":"wait","text":text}),
+                };
+                let _ = writeln!(std::io::stderr().lock(), "{row}");
+            });
+            let answer = Agent::default().turn(prompt, &mut provider, 12)?;
+            println!("{}", json!({"answer":answer}));
+        }
         [cmd, prompt] if cmd == "chat" => {
             let answer = Agent::default().turn(prompt, &mut Stdio::terminal(false), 12)?;
             println!("{}", json!({"answer":answer}));
         }
         [cmd] if cmd == "--help" => {
+            println!("amateras chat --stream-events PROMPT (progress JSON Lines on stderr)");
             println!("amateras chat [--session ID] PROMPT (JSON Lines over stdio)");
             println!(
                 "amateras chat --provider {} [--session ID] PROMPT",

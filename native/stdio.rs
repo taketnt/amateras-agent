@@ -1,3 +1,4 @@
+pub use crate::agent::chat_completion_helpers::StreamEvent;
 use crate::agent::interrupt_control::InterruptControl;
 use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
@@ -33,8 +34,19 @@ pub trait Provider {
 pub struct Stdio;
 impl Stdio {
     /// Receives status on the calling thread. An empty line clears the status.
-    pub fn with_wait_notices(notify: impl FnMut(&str)) -> impl Provider {
-        ObservedStdio(notify)
+    pub fn with_wait_notices(mut notify: impl FnMut(&str)) -> impl Provider {
+        ObservedStdio(
+            move |event| {
+                if let StreamEvent::Wait(line) = event {
+                    notify(&line)
+                }
+            },
+            false,
+        )
+    }
+    /// Receives provisional SSE events and wait notices on the calling thread.
+    pub fn with_stream_events(notify: impl FnMut(StreamEvent)) -> impl Provider {
+        ObservedStdio(notify, true)
     }
     pub fn terminal(quiet: bool) -> impl Provider {
         use std::io::IsTerminal;
@@ -47,8 +59,8 @@ impl Stdio {
         })
     }
 }
-struct ObservedStdio<F>(F);
-impl<F: FnMut(&str)> Provider for ObservedStdio<F> {
+struct ObservedStdio<F>(F, bool);
+impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
     fn complete(&mut self, history: &[Value]) -> Result<Value, String> {
         self.complete_interruptible(history, &InterruptControl::default())
     }
@@ -65,6 +77,7 @@ impl<F: FnMut(&str)> Provider for ObservedStdio<F> {
             &[crate::tools::todo_tool::schema()],
             control,
             &mut self.0,
+            self.1,
         )
     }
     fn answer_only_interruptible(
@@ -72,7 +85,7 @@ impl<F: FnMut(&str)> Provider for ObservedStdio<F> {
         history: &[Value],
         control: &InterruptControl,
     ) -> Result<Value, String> {
-        exchange(history, &[], control, &mut self.0)
+        exchange(history, &[], control, &mut self.0, self.1)
     }
 }
 impl Provider for Stdio {
@@ -92,6 +105,7 @@ impl Provider for Stdio {
             &[crate::tools::todo_tool::schema()],
             control,
             &mut |_| {},
+            false,
         )
     }
     fn answer_only_interruptible(
@@ -99,18 +113,19 @@ impl Provider for Stdio {
         history: &[Value],
         control: &InterruptControl,
     ) -> Result<Value, String> {
-        exchange(history, &[], control, &mut |_| {})
+        exchange(history, &[], control, &mut |_| {}, false)
     }
 }
 fn exchange(
     history: &[Value],
     tools: &[Value],
     control: &InterruptControl,
-    notify: &mut dyn FnMut(&str),
+    notify: &mut dyn FnMut(StreamEvent),
+    preview: bool,
 ) -> Result<Value, String> {
     let request = crate::agent::turn_api_request::build_api_request(history, tools, &Value::Null)?;
     crate::agent::turn_api_call::perform_api_call(&request, |request| {
-        send(request, control, notify)
+        send(request, control, notify, preview)
     })
 }
 
@@ -133,7 +148,8 @@ impl Drop for InputLease {
 fn send(
     request: &Value,
     control: &InterruptControl,
-    notify: &mut dyn FnMut(&str),
+    notify: &mut dyn FnMut(StreamEvent),
+    preview: bool,
 ) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{
         interruptible_streaming_api_call, local_stream_deadlines,
@@ -155,19 +171,101 @@ fn send(
             .and_then(|_| out.flush())
             .map_err(|e| e.to_string())?;
         drop(out);
-        read_monitored(&mut io::stdin().lock(), progress)
+        read_monitored(&mut io::stdin().lock(), progress, preview)
     })
 }
+// Keep presentation state private to this reply. Never forward the original
+// chunk, which also carries reasoning, signatures, tool arguments and usage.
+#[derive(Default)]
+struct Preview {
+    think: crate::agent::think_scrubber::StreamingThinkScrubber,
+    context: crate::agent::memory_context::StreamingContextScrubber,
+    handoff: crate::agent::stream_delivery::HandoffStreamHold,
+    pending: String,
+    control: bool,
+    started: bool,
+    tool_turn: bool,
+}
+impl Preview {
+    fn feed(&mut self, text: &str, tools: Vec<String>, finished: bool) -> Vec<StreamEvent> {
+        let mut events = Vec::new();
+        if !self.tool_turn && (!text.is_empty() || finished) {
+            let mut visible = self.think.preview(text);
+            if finished {
+                visible.push_str(&self.think.flush());
+            }
+            let mut visible = self.context.feed(&visible);
+            if finished {
+                visible.push_str(&self.context.flush());
+            }
+            let visible = self.handoff.feed(&visible);
+            // Some providers echo a nested SSE error in content before
+            // sending an error finish. Buffer a possible control prefix.
+            self.pending.push_str(&visible);
+            if finished || !self.possible_control() {
+                let text = std::mem::take(&mut self.pending);
+                let text = if self.started {
+                    &text
+                } else {
+                    text.trim_start_matches('\n')
+                };
+                if !text.is_empty() {
+                    self.started = true;
+                    events.push(StreamEvent::Text(text.to_owned()));
+                }
+            }
+        }
+        self.tool_turn |= !tools.is_empty();
+        events.extend(tools.into_iter().map(StreamEvent::ToolStarted));
+        events
+    }
+
+    fn possible_control(&mut self) -> bool {
+        if self.control {
+            return true;
+        }
+        let candidate = self.pending.trim_start();
+        if candidate.is_empty() {
+            return false;
+        }
+        if !self.started && candidate.starts_with(':') {
+            self.control = true;
+            return true;
+        }
+        for field in ["data:", "event:", "id:", "retry:"] {
+            if candidate
+                .get(..field.len())
+                .is_some_and(|v| v.eq_ignore_ascii_case(field))
+            {
+                self.control = true;
+                return true;
+            }
+            if field
+                .get(..candidate.len())
+                .is_some_and(|v| v.eq_ignore_ascii_case(candidate))
+            {
+                return true;
+            }
+        }
+        false
+    }
+}
+
 #[cfg(test)]
 fn read_response(input: &mut impl BufRead) -> Result<Value, String> {
-    read_monitored(input, &|| true)
+    read_monitored(input, &|_| true, false)
 }
-fn read_monitored(input: &mut impl BufRead, progress: &dyn Fn() -> bool) -> Result<Value, String> {
+fn read_monitored(
+    input: &mut impl BufRead,
+    progress: &dyn Fn(Vec<StreamEvent>) -> bool,
+    enabled: bool,
+) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{parse_provider_sse_events, ChatStream};
     // One byte of lookahead distinguishes an oversized response from a clean EOF.
     let mut reader = input.take(1_048_577);
     let mut frame = String::new();
     let mut stream = ChatStream::default();
+    let mut preview = Preview::default();
     let mut first = true;
     let mut failure: Option<String> = None;
     loop {
@@ -213,12 +311,27 @@ fn read_monitored(input: &mut impl BufRead, progress: &dyn Fn() -> bool) -> Resu
             if failure.is_none() {
                 match serde_json::from_str::<Value>(data) {
                     Ok(chunk) => {
-                        if chunk["choices"][0].is_object() && !progress() {
-                            failure = Some("turn interrupted".into());
-                            continue;
-                        }
-                        stream.feed(&chunk);
+                        let offset = stream.text.len();
+                        let tools = stream.feed(&chunk);
                         failure = stream.failure().map(stream_error);
+                        if failure.is_none() && chunk["choices"][0].is_object() {
+                            let events = if !enabled
+                                || matches!(
+                                    stream.finish_reason.as_deref(),
+                                    Some("error" | "error_finish" | "content_filter")
+                                ) {
+                                Vec::new()
+                            } else {
+                                preview.feed(
+                                    &stream.text[offset..],
+                                    tools,
+                                    stream.finish_reason.is_some(),
+                                )
+                            };
+                            if !progress(events) {
+                                failure = Some("turn interrupted".into());
+                            }
+                        }
                     }
                     Err(_) => failure = Some("invalid provider stream data".into()),
                 }
@@ -352,7 +465,7 @@ mod stream_wait_tests {
             interruptible_streaming_api_call(&control, (10., 0.), &mut |_| {}, move |progress| {
                 stop.request(None, true, None, None);
                 blocked.recv_timeout(Duration::from_secs(5)).unwrap();
-                let accepted = progress();
+                let accepted = progress(vec![StreamEvent::Text("late".into())]);
                 drop(lease);
                 done.send(accepted).unwrap();
                 Ok(serde_json::json!({"role":"assistant","content":"late"}))
@@ -378,16 +491,147 @@ mod stream_wait_tests {
         let input=concat!(": ping\n\ndata: {\"choices\":[],\"usage\":{\"completion_tokens\":2}}\n\n",
 "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");
         let seen = std::cell::Cell::new(0);
-        let r = read_monitored(&mut input.as_bytes(), &|| {
-            seen.set(seen.get() + 1);
-            true
-        })
+        let r = read_monitored(
+            &mut input.as_bytes(),
+            &|_| {
+                seen.set(seen.get() + 1);
+                true
+            },
+            false,
+        )
         .unwrap();
         assert_eq!(seen.get(), 1);
         assert_eq!(r["usage"]["completion_tokens"], 2);
         let both = format!("{input}{{\"role\":\"assistant\",\"content\":\"next\"}}\n").into_bytes();
         let mut reader = both.as_slice();
-        assert!(read_monitored(&mut reader, &|| false).is_err());
+        assert!(read_monitored(&mut reader, &|_| false, false).is_err());
         assert_eq!(read_response(&mut reader).unwrap()["content"], "next");
+    }
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::{
+        read_monitored, Preview,
+        StreamEvent::{self, *},
+    };
+    use serde_json::{json, Value};
+    use std::cell::RefCell;
+
+    fn collect(chunks: &[Value]) -> (Vec<StreamEvent>, Result<Value, String>) {
+        let mut input = String::new();
+        for chunk in chunks {
+            input.push_str(&format!("data: {chunk}\n\n"));
+        }
+        input.push_str("data: [DONE]\n\n");
+        let events = RefCell::new(Vec::new());
+        let result = read_monitored(
+            &mut input.as_bytes(),
+            &|e| {
+                events.borrow_mut().extend(e);
+                true
+            },
+            true,
+        );
+        (events.into_inner(), result)
+    }
+
+    #[test]
+    fn split_private_spans_and_leading_newlines() {
+        let mut p = Preview::default();
+        let mut visible = Vec::new();
+        for s in [
+            "\n\nあ<th",
+            "ink>private",
+            "</think>い\n",
+            "<memory-con",
+            "text>\nprivate\n</memory-context>",
+            "う",
+        ] {
+            visible.extend(p.feed(s, vec![], false));
+        }
+        assert_eq!(
+            visible,
+            [Text("あ".into()), Text("い\n".into()), Text("う".into())]
+        );
+    }
+
+    #[test]
+    fn suppress_handoff_and_unclosed_reasoning() {
+        let mut p = Preview::default();
+        assert!(p.feed("[CONTEXT COM", vec![], false).is_empty());
+        assert!(p
+            .feed("PACTION — REFERENCE ONLY]\nprivate", vec![], true)
+            .is_empty());
+        let mut p = Preview::default();
+        assert!(p.feed("<think>private", vec![], true).is_empty());
+    }
+
+    #[test]
+    fn ordinary_colon_and_partial_tag_survive() {
+        let mut p = Preview::default();
+        assert_eq!(p.feed("Example", vec![], false), [Text("Example".into())]);
+        assert_eq!(p.feed(":", vec![], false), [Text(":".into())]);
+        assert_eq!(p.feed(" ok<", vec![], false), [Text(" ok".into())]);
+        assert_eq!(p.feed("", vec![], true), [Text("<".into())]);
+    }
+
+    #[test]
+    fn hidden_fields_are_not_text_events() {
+        let (events, result) = collect(&[
+            json!({"choices":[{"delta":{"content":"private","extra_content":{"google":{"thought":true}}}}]}),
+            json!({"choices":[{"delta":{"reasoning_content":"secret","content":"日本"}}]}),
+            json!({"choices":[{"delta":{"content":"語"},"finish_reason":"stop"}]}),
+            json!({"usage":{"total_tokens":42},"choices":[]}),
+        ]);
+        assert_eq!(events, [Text("日本".into()), Text("語".into())]);
+        assert_eq!(
+            result.unwrap()["choices"][0]["message"]["content"],
+            "日本語"
+        );
+    }
+
+    #[test]
+    fn tool_names_once_per_call_without_arguments_or_trailing_text() {
+        let (events, result) = collect(&[
+            json!({"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"todo_list","arguments":"{"}}]}}]}),
+            json!({"choices":[{"delta":{"content":"hidden","tool_calls":[{"index":0,"function":{"name":"todo_list","arguments":"\"secret\":1}"}}]}}]}),
+            json!({"choices":[{"delta":{"tool_calls":[{"index":1,"id":"b","function":{"name":"todo_list","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}),
+        ]);
+        assert_eq!(
+            events,
+            [
+                ToolStarted("todo_list".into()),
+                ToolStarted("todo_list".into())
+            ]
+        );
+        assert_eq!(
+            result.unwrap()["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"],
+            "{\"secret\":1}"
+        );
+    }
+
+    #[test]
+    fn nested_provider_error_is_not_previewed() {
+        let (events, result) = collect(&[
+            json!({"choices":[{"delta":{"content":"da"}}]}),
+            json!({"choices":[{"delta":{"content":"ta: private"}}]}),
+            json!({"choices":[{"delta":{},"finish_reason":"error"}]}),
+        ]);
+        assert!(events.is_empty() && result.is_err());
+        let (events, result) = collect(&[
+            json!({"choices":[{"delta":{"content":"data: example"},"finish_reason":"stop"}]}),
+        ]);
+        assert!(result.is_ok());
+        assert_eq!(events, [Text("data: example".into())]);
+    }
+
+    #[test]
+    fn invalid_frame_never_emits_its_text_or_names() {
+        let (events, result) = collect(&[
+            json!({"choices":[{"delta":{"content":"bad","tool_calls":[{"function":{"name":"x"}},{"index":100}]}}]}),
+        ]);
+        assert!(result.is_err());
+        assert!(events.is_empty());
     }
 }

@@ -11,6 +11,8 @@ pub struct AssembledRequest {
     pub approx_tokens: usize,
     pub request_pressure_tokens: usize,
     pub total_chars: usize,
+    /// Local diagnostics only. Not part of the model request.
+    pub empty_messages_repaired: usize,
 }
 
 pub fn assemble_api_request(
@@ -33,7 +35,8 @@ pub fn assemble_api_request(
         let at = usize::from(rows.first().is_some_and(|r| r["role"] == "system"));
         rows.splice(at..at, prefill.iter().cloned());
     }
-    rows = super::agent_runtime_helpers::sanitize_api_messages(rows);
+    let (mut rows, empty_messages_repaired) =
+        super::agent_runtime_helpers::sanitize_with_repair_count(rows);
     super::agent_runtime_helpers::sanitize_tool_call_arguments(&mut rows);
     if !options.is_null() {
         let project = request_tool_rows::tool_call_projection(options);
@@ -119,6 +122,7 @@ pub fn assemble_api_request(
             )
         });
     AssembledRequest {
+        empty_messages_repaired,
         api_messages,
         tools_for_api,
         approx_tokens,

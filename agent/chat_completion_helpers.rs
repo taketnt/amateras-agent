@@ -124,9 +124,10 @@ pub fn local_stream_deadlines(
     )
 }
 
-/// Provisional updates only. A tool name signals generation, never execution.
+/// Status and provisional updates. Warnings are not model output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StreamEvent {
+    Warning(String),
     Wait(String),
     Text(String),
     ToolStarted(String),

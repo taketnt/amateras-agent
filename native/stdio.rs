@@ -1,3 +1,4 @@
+use crate::agent::agent_runtime_helpers::{HealMonitor, RepairScope};
 pub use crate::agent::chat_completion_helpers::StreamEvent;
 use crate::agent::chat_completion_helpers::{ReaderUpdate, REPETITION_ERROR};
 use crate::agent::interrupt_control::InterruptControl;
@@ -8,6 +9,11 @@ use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 pub trait Provider {
+    /// Optional, out-of-band session diagnostics. No model input is changed.
+    fn session_warning(&mut self, _message: String) {}
+    fn repair_scope_mut(&mut self) -> Option<&mut RepairScope> {
+        None
+    }
     fn answer_only(&mut self, history: &[Value]) -> Result<Value, String> {
         self.complete(history)
     }
@@ -45,6 +51,7 @@ impl Stdio {
                     notify(&line)
                 }
             },
+            scope: RepairScope::default(),
             preview: false,
             options: Value::Null,
         }
@@ -55,29 +62,58 @@ impl Stdio {
     }
     /// Local request options never select or contact a remote service.
     pub fn with_request_options(options: Value, notify: impl FnMut(StreamEvent)) -> impl Provider {
+        Self::with_heal_monitor(options, HealMonitor::default(), notify)
+    }
+    pub fn with_heal_monitor(
+        options: Value,
+        monitor: HealMonitor,
+        notify: impl FnMut(StreamEvent),
+    ) -> impl Provider {
+        let scope = RepairScope::new(monitor, options["session_id"].as_str().unwrap_or_default());
         ObservedStdio {
             notify,
             preview: true,
             options,
+            scope,
         }
     }
     pub fn terminal(quiet: bool) -> impl Provider {
         use std::io::IsTerminal;
         let enabled =
             !quiet && io::stderr().is_terminal() && std::env::var("TERM").as_deref() != Ok("dumb");
-        Self::with_wait_notices(move |line| {
-            if enabled {
-                let _ = write!(io::stderr(), "\r\x1b[2K{line}");
-            }
-        })
+        ObservedStdio {
+            notify: move |event| {
+                if enabled {
+                    match event {
+                        StreamEvent::Wait(line) => {
+                            let _ = write!(io::stderr(), "\r\x1b[2K{line}");
+                        }
+                        StreamEvent::Warning(line) => {
+                            let _ = writeln!(io::stderr(), "\r\x1b[2K{line}");
+                        }
+                        _ => {}
+                    }
+                }
+            },
+            preview: false,
+            options: Value::Null,
+            scope: RepairScope::default(),
+        }
     }
 }
 struct ObservedStdio<F> {
+    scope: RepairScope,
     notify: F,
     preview: bool,
     options: Value,
 }
 impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
+    fn session_warning(&mut self, message: String) {
+        (self.notify)(StreamEvent::Warning(message));
+    }
+    fn repair_scope_mut(&mut self) -> Option<&mut RepairScope> {
+        Some(&mut self.scope)
+    }
     fn complete(&mut self, history: &[Value]) -> Result<Value, String> {
         self.complete_interruptible(history, &InterruptControl::default())
     }
@@ -96,6 +132,7 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
             &mut self.notify,
             self.preview,
             &self.options,
+            Some(&self.scope),
         )
     }
     fn answer_only_interruptible(
@@ -110,6 +147,7 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
             &mut self.notify,
             self.preview,
             &self.options,
+            Some(&self.scope),
         )
     }
 }
@@ -132,6 +170,7 @@ impl Provider for Stdio {
             &mut |_| {},
             false,
             &Value::Null,
+            None,
         )
     }
     fn answer_only_interruptible(
@@ -139,7 +178,15 @@ impl Provider for Stdio {
         history: &[Value],
         control: &InterruptControl,
     ) -> Result<Value, String> {
-        exchange(history, &[], control, &mut |_| {}, false, &Value::Null)
+        exchange(
+            history,
+            &[],
+            control,
+            &mut |_| {},
+            false,
+            &Value::Null,
+            None,
+        )
     }
 }
 fn exchange(
@@ -149,11 +196,23 @@ fn exchange(
     notify: &mut dyn FnMut(StreamEvent),
     preview: bool,
     options: &Value,
+    scope: Option<&RepairScope>,
 ) -> Result<Value, String> {
-    let request = crate::agent::turn_api_request::build_api_request(history, tools, options)?;
+    if control.is_interrupt_requested() {
+        return Err("turn interrupted".into());
+    }
+    let (request, healed) =
+        crate::agent::turn_api_request::prepare_request(history, tools, options, |_| Ok(()))?;
     let keys = active_keys(options);
     let mut message = crate::agent::turn_api_call::perform_api_call(&request, |request| {
-        send(request, control, notify, preview, keys.clone())
+        send(
+            request,
+            control,
+            notify,
+            preview,
+            keys.clone(),
+            scope.map(|s| (s, healed, &options["config"])),
+        )
     })?;
     if crate::agent::chat_completion_helpers::has_route(options) {
         remember_carriers(&mut message, &keys);
@@ -183,6 +242,7 @@ fn send(
     notify: &mut dyn FnMut(StreamEvent),
     preview: bool,
     keys: CarrierKeys,
+    repairs: Option<(&RepairScope, usize, &Value)>,
 ) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{
         interruptible_streaming_api_call, local_stream_deadlines,
@@ -195,6 +255,19 @@ fn send(
     let deadlines = local_stream_deadlines(request, &config, |k| std::env::var(k).ok());
     if control.is_interrupt_requested() {
         return Err("turn interrupted".into());
+    }
+    if let Some((scope, count, overrides)) = repairs {
+        let settings = if overrides["agent"]
+            .get("sanitizer_heal_escalation_threshold")
+            .is_some()
+        {
+            overrides
+        } else {
+            &config
+        };
+        if let Some(message) = scope.observe(count, settings) {
+            notify(StreamEvent::Warning(message));
+        }
     }
     let request = request.to_string();
     interruptible_streaming_api_call(control, deadlines, notify, move |progress| {
@@ -821,5 +894,56 @@ mod routed_history_tests {
         assert_eq!(wire["messages"][0]["trace_text"], "onetwo");
         assert_eq!(wire["messages"][0]["trace_blob"], "last");
         assert!(wire["messages"][0].get("reasoning_details").is_none());
+    }
+}
+
+#[cfg(test)]
+mod repair_event_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn refused_request_does_not_count() {
+        let monitor = HealMonitor::default();
+        let mut p = Stdio::with_heal_monitor(
+            json!({"session_id":"refused","model":""}),
+            monitor.clone(),
+            |_| panic!("unexpected event"),
+        );
+        let rows = [
+            json!({"role":"assistant","content":""}),
+            json!({"role":"user","content":"next"}),
+        ];
+        assert_eq!(p.complete(&rows).unwrap_err(), "invalid model");
+        assert!(monitor.get_sanitizer_heal_stats("refused").is_none());
+    }
+    #[test]
+    fn shared_scope_retains_notice_across_provider_recreation() {
+        let monitor = HealMonitor::default();
+        let new_provider =
+            || Stdio::with_heal_monitor(json!({"session_id":"s"}), monitor.clone(), |_| {});
+        for i in 1..=5 {
+            let notice = new_provider()
+                .repair_scope_mut()
+                .unwrap()
+                .observe(1, &Value::Null);
+            assert_eq!(notice.is_some(), i == 3);
+        }
+        assert_eq!(
+            monitor.get_sanitizer_heal_stats("s").unwrap().heal_events,
+            5
+        );
+    }
+    #[test]
+    fn warning_is_distinct_from_preview_and_wait() {
+        let mut events = vec![];
+        let mut p = Stdio::with_stream_events(|event| events.push(event));
+        p.session_warning("notice".into());
+        drop(p);
+        assert_eq!(events, [StreamEvent::Warning("notice".into())]);
+    }
+    #[test]
+    fn wait_only_subscriber_does_not_receive_model_text_or_warnings() {
+        let mut p = Stdio::with_wait_notices(|_| panic!("unexpected status"));
+        p.session_warning("notice".into());
     }
 }

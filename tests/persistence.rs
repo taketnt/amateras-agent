@@ -538,3 +538,60 @@ fn symlinked_directory_opens_but_symlinked_database_is_refused() {
     symlink(d.0.join("real/home/state.db"), d.db()).unwrap();
     assert!(Session::open(&d.db(), "s", true).is_err());
 }
+
+#[test]
+fn overlapping_turn_warning_does_not_bypass_revision_fence() {
+    #[derive(Default)]
+    struct Listener(Vec<String>);
+    impl Provider for Listener {
+        fn session_warning(&mut self, text: String) {
+            self.0.push(text);
+        }
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            panic!("stale handle must not send")
+        }
+    }
+    struct Nested(Session, Listener);
+    impl Provider for Nested {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            let error = self.0.turn("other", &mut self.1, 1).unwrap_err();
+            assert!(error.contains("concurrently"));
+            Ok(json!({"role":"assistant","content":"first"}))
+        }
+    }
+    let d = Dir::new();
+    let mut first = d.session();
+    let mut nested = Nested(d.session(), Listener::default());
+    assert_eq!(first.turn("first", &mut nested, 1).unwrap(), "first");
+    assert_eq!(nested.1 .0.len(), 1);
+    assert!(!nested.1 .0[0].contains(d.0.to_string_lossy().as_ref()));
+    assert_eq!(d.session().agent().history().len(), 2);
+    assert!(nested
+        .0
+        .turn("retry", &mut nested.1, 1)
+        .unwrap_err()
+        .contains("concurrently"));
+    assert_eq!(nested.1 .0.len(), 1);
+}
+
+#[test]
+fn failed_resume_releases_diagnostic_registration() {
+    struct Reject;
+    impl Provider for Reject {
+        fn session_warning(&mut self, _: String) {
+            panic!("stale overlap");
+        }
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            Err("declined".into())
+        }
+    }
+    let d = Dir::new();
+    pause(&d);
+    let mut current = d.session();
+    let mut stale = d.session();
+    assert_eq!(current.resume(&mut Reject).unwrap_err(), "declined");
+    assert!(stale
+        .resume(&mut Reject)
+        .unwrap_err()
+        .contains("concurrently"));
+}

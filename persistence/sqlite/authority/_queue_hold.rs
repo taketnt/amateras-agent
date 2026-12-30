@@ -6,16 +6,27 @@ use std::collections::BTreeSet;
 pub const QUEUE_HOLD_PREFIX: &str = "gateway.queue_hold.v1.";
 
 pub fn held_requests(db: &Connection, sid: &str) -> rusqlite::Result<BTreeSet<String>> {
-    let raw: Option<String> = db
+    let raw = db
         .query_row(
             "SELECT value FROM state_meta WHERE key=?1",
             [format!("{QUEUE_HOLD_PREFIX}{sid}")],
-            |r| r.get(0),
+            |r| {
+                let bytes = match r.get_ref(0)? {
+                    rusqlite::types::ValueRef::Text(bytes)
+                    | rusqlite::types::ValueRef::Blob(bytes) => bytes,
+                    _ => return Ok(None),
+                };
+                Ok(serde_json::from_slice::<BTreeSet<String>>(bytes).ok())
+            },
         )
         .optional()?;
-    Ok(raw
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default())
+    match raw {
+        Some(None) => {
+            eprintln!("Unreadable queue hold. Stop the session again to hold it.");
+            Ok(BTreeSet::new())
+        }
+        other => Ok(other.flatten().unwrap_or_default()),
+    }
 }
 pub fn add_held(
     tx: &Transaction<'_>,
@@ -63,4 +74,37 @@ pub fn resume_hold(tx: &Transaction<'_>, sid: &str) -> WorkerResult<bool> {
     }
     release_hold(tx, sid)?;
     Ok(false)
+}
+
+#[cfg(test)]
+mod sqlite_tests {
+    use super::*;
+    #[test]
+    fn invalid_storage_holds_nothing_and_unknown_work_keeps_stop() -> WorkerResult<()> {
+        let mut db = Connection::open_in_memory()?;
+        let tx = db.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE state_meta(key PRIMARY KEY,value);
+CREATE TABLE sessions(id,parent_session_id,end_reason,source,model_config);
+CREATE TABLE worker_executions(session_id,status);
+CREATE TABLE session_admissions(admission_id,request_id,target_session_id,status);
+INSERT INTO session_admissions VALUES('old','a','s','unknown');
+INSERT INTO state_meta VALUES('gateway.queue_hold.v1.s',NULL);",
+        )?;
+        assert!(held_requests(&tx, "s")?.is_empty());
+        add_held(&tx, "s", ["a".into(), "a".into()])?;
+        inherit_hold(&tx, "s", "old", "b")?;
+        assert!(resume_hold(&tx, "s")?);
+        tx.execute("DELETE FROM session_admissions", [])?;
+        tx.execute("INSERT INTO worker_executions VALUES('s','unknown')", [])?;
+        assert!(resume_hold(&tx, "s")?);
+        assert_eq!(
+            held_requests(&tx, "s")?,
+            BTreeSet::from(["a".into(), "b".into()])
+        );
+        tx.execute("DELETE FROM worker_executions", [])?;
+        assert!(!resume_hold(&tx, "s")?);
+        assert!(!release_hold(&tx, "s")?);
+        Ok(())
+    }
 }

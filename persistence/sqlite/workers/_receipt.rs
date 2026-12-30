@@ -4,7 +4,7 @@ use crate::persistence::{
     authority::vocabulary::admission_fingerprint,
     core::{
         canonical::{canonical_dumps, canonical_json},
-        errors::AuthorityRefusal,
+        errors::{AuthorityRefusal, PersistenceError},
         fences::ExecutionGeneration,
     },
     workers::{
@@ -44,6 +44,16 @@ impl From<AuthorityRefusal> for WorkerError {
         Self::Refusal(e)
     }
 }
+pub(crate) fn translate(err: WorkerError) -> PersistenceError {
+    match err {
+        WorkerError::Refusal(r) => r.into(),
+        WorkerError::Database(e) => crate::persistence::sqlite::_backend::translate(e),
+        WorkerError::Json(e) => PersistenceError::CorruptStoreError(e.to_string()),
+        WorkerError::CooldownRestoreRefused(s) => PersistenceError::PermanentStoreError(s),
+        WorkerError::Unavailable(s) => PersistenceError::StoreUnavailable(s.into()),
+    }
+}
+
 pub type WorkerResult<T> = Result<T, WorkerError>;
 pub(super) fn refuse(reason: &str) -> WorkerError {
     AuthorityRefusal::new(reason).into()

@@ -64,3 +64,33 @@ pub fn retire_spillover(tx: &Transaction<'_>, sessions: &[String]) -> rusqlite::
     }
     Ok(count)
 }
+
+#[cfg(test)]
+mod sqlite_tests {
+    use super::*;
+    #[test]
+    fn candidates_are_distinct_and_scoped_to_deleted_sessions() -> rusqlite::Result<()> {
+        let mut db = rusqlite::Connection::open_in_memory()?;
+        let tx = db.transaction()?;
+        tx.execute_batch(r#"CREATE TABLE state_meta(key PRIMARY KEY,value);
+CREATE TABLE messages(session_id,body);
+INSERT INTO messages VALUES ('a','{"content":"cache/spillover/first","api_content":"cache/pruned/second"}'),
+('b','{"content":"cache/spillover/other"}');"#)?;
+        let payload = serde_json::json!({"native_text_v1":{"media":[{"path":"a"}]},"api_turn_v1":{"media":[{"path":"a"},{"path":"b"}]}});
+        assert_eq!(retire_media(&tx, &payload, "", None)?, 2);
+        assert_eq!(retire_media(&tx, &payload, "", None)?, 0);
+        assert_eq!(retire_spillover(&tx, &["a".into()])?, 2);
+        assert_eq!(retire_spillover(&tx, &["a".into()])?, 0);
+        for name in ["first", "cache/pruned/second"] {
+            assert_eq!(
+                tx.query_row(
+                    "SELECT value FROM state_meta WHERE key=?",
+                    [format!("{SPILLOVER_PREFIX}{name}")],
+                    |r| r.get::<_, String>(0)
+                )?,
+                Value::from(name).to_string()
+            );
+        }
+        Ok(())
+    }
+}

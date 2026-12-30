@@ -73,3 +73,26 @@ pub fn backfill_reply_holds(tx: &Transaction<'_>, batch: usize) -> Result<bool> 
     )?;
     Ok(start == 0)
 }
+
+#[cfg(test)]
+mod sqlite_tests {
+    use super::*;
+    #[test]
+    fn backfill_and_trigger_updates_cover_old_and_new_rows() -> Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        let tx = db.transaction()?;
+        tx.execute_batch(r#"CREATE TABLE messages(session_id,body);
+INSERT INTO messages VALUES('s','{}'),('s','{"display_metadata":{"pending_silence_turn":"old"}}');"#)?;
+        assert_eq!(held_row_parts(&tx, "s")?, [1, 2]);
+        assert!(!backfill_reply_holds(&tx, 1)?);
+        tx.execute_batch(r#"INSERT INTO messages VALUES('s','{"display_metadata":{"pending_silence_turn":"new"}}');"#)?;
+        assert_eq!(held_row_parts(&tx, "s")?, [1, 2, 3]);
+        assert!(!backfill_reply_holds(&tx, 1)?);
+        assert!(backfill_reply_holds(&tx, 1)?);
+        assert_eq!(held_row_parts(&tx, "s")?, [2, 3]);
+        tx.execute_batch("UPDATE messages SET body='{}' WHERE rowid=2; UPDATE messages SET session_id='b' WHERE rowid=3;")?;
+        assert!(held_row_parts(&tx, "s")?.is_empty());
+        assert_eq!(held_row_parts(&tx, "b")?, [3]);
+        Ok(())
+    }
+}

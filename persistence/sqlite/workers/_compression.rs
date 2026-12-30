@@ -47,11 +47,27 @@ pub fn worker_receipt_assignment(
     op: &WorkerOperation,
     digest: &str,
 ) -> WorkerResult<Assignment> {
-    let id = &op.execution_id.0;
+    receipt_assignment(
+        db,
+        &op.execution_id.0,
+        &op.session_id.0,
+        op.generation.value(),
+        op.sequence,
+        digest,
+    )
+}
+fn receipt_assignment(
+    db: &Connection,
+    id: &str,
+    sid: &str,
+    expected_generation: u64,
+    sequence: i64,
+    digest: &str,
+) -> WorkerResult<Assignment> {
     let row=db.query_row("SELECT session_id,owner_epoch,generation,status,last_sequence FROM worker_executions WHERE execution_id=?",[id],|r|Ok(Assignment{session_id:r.get(0)?,owner_epoch:r.get(1)?,generation:r.get(2)?,status:r.get(3)?,last_sequence:r.get(4)?})).optional()?.ok_or_else(||refuse("not_found"))?;
-    if row.session_id != op.session_id.0 {
-        let parent:Option<String>=db.query_row("SELECT json_extract(result_json,'$.worker_assignment.parent') FROM worker_receipts WHERE execution_id=? AND sequence=? AND payload_digest=?",params![id,op.sequence,digest],|r|r.get(0)).optional()?.flatten();
-        if parent.as_ref() != Some(&op.session_id.0) {
+    if row.session_id != sid {
+        let parent:Option<String>=db.query_row("SELECT json_extract(result_json,'$.worker_assignment.parent') FROM worker_receipts WHERE execution_id=? AND sequence=? AND payload_digest=?",params![id,sequence,digest],|r|r.get(0)).optional()?.flatten();
+        if parent.as_deref() != Some(sid) {
             return Err(refuse("permission_denied"));
         }
     }
@@ -63,7 +79,7 @@ pub fn worker_receipt_assignment(
         )
         .optional()?
         .ok_or_else(|| refuse("not_found"))?;
-    if row.generation != op.generation.value() || generation != row.generation {
+    if row.generation != expected_generation || generation != row.generation {
         return Err(refuse("stale_generation"));
     }
     Ok(row)
@@ -77,14 +93,30 @@ pub fn worker_retry_target(
     operation: &str,
     p: &Value,
 ) -> WorkerResult<String> {
-    if operation != "compression.publish" {
-        return Ok(op.session_id.0.clone());
-    }
-    let digest = admission_fingerprint(
+    publication_target(
+        db,
+        &op.execution_id.0,
         &op.session_id.0,
-        &json!({"operation":operation,"payload":p}),
-    );
-    Ok(worker_receipt_assignment(db, op, &digest)?.session_id)
+        op.generation.value(),
+        op.sequence,
+        operation,
+        p,
+    )
+}
+pub(crate) fn publication_target(
+    db: &Connection,
+    id: &str,
+    sid: &str,
+    generation: u64,
+    sequence: i64,
+    operation: &str,
+    p: &Value,
+) -> WorkerResult<String> {
+    if operation != "compression.publish" {
+        return Ok(sid.to_owned());
+    }
+    let digest = admission_fingerprint(sid, &json!({"operation":operation,"payload":p}));
+    Ok(receipt_assignment(db, id, sid, generation, sequence, &digest)?.session_id)
 }
 fn ttl(v: &Value) -> WorkerResult<f64> {
     v.as_f64()

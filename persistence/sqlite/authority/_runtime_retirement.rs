@@ -12,6 +12,7 @@ use crate::persistence::{
     },
     sqlite::conversation::_store::{
         local::retire_local_receipts,
+        prompt_refs::PROMPT_UNREFERENCED_SQL,
         retirement::{retired_in, RETIRED_PREFIX},
         terminal::identity_key,
     },
@@ -178,6 +179,10 @@ pub fn delete_in_transaction(
         [&ids],
     )
     .map_err(sql_error)?;
-    tx.execute("DELETE FROM system_prompts WHERE NOT EXISTS(SELECT 1 FROM sessions WHERE system_prompt_hash=system_prompts.hash)",[]).map_err(sql_error)?;
+    tx.execute(
+        &format!("DELETE FROM system_prompts AS p WHERE {PROMPT_UNREFERENCED_SQL}"),
+        [],
+    )
+    .map_err(sql_error)?;
     Ok(json!({"deleted_ids":targets}))
 }

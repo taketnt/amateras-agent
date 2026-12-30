@@ -2,13 +2,12 @@
 use super::{_admission_owner as owner, _admission_store::*, _queue_hold as holds, _runtime};
 use crate::persistence::{
     authority::admissions::*,
-    core::errors::PersistenceError,
     sqlite::{
         conversation::_store::{
             media, terminal,
             turn_clock::{ensure_turn_clock_schema, sync_turn_clock},
         },
-        workers::_receipt::{WorkerError, WorkerResult},
+        workers::_receipt::{translate, WorkerResult},
     },
 };
 use rusqlite::{params, Connection, Transaction, TransactionBehavior};
@@ -21,15 +20,6 @@ pub fn ensure_admission_schema(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch("CREATE INDEX IF NOT EXISTS admission_execution ON session_admissions(target_session_id,owner_epoch,generation,status);
     CREATE INDEX IF NOT EXISTS admission_requests ON session_admissions(principal_id,request_id);
     CREATE INDEX IF NOT EXISTS admission_owners ON session_admissions(status,owner_epoch);")
-}
-fn translate(err: WorkerError) -> PersistenceError {
-    match err {
-        WorkerError::Refusal(r) => r.into(),
-        WorkerError::Database(e) => crate::persistence::sqlite::_backend::translate(e),
-        WorkerError::Json(e) => PersistenceError::CorruptStoreError(e.to_string()),
-        WorkerError::CooldownRestoreRefused(s) => PersistenceError::PermanentStoreError(s),
-        WorkerError::Unavailable(s) => PersistenceError::StoreUnavailable(s.into()),
-    }
 }
 pub struct SQLiteAdmissionRepository<'a> {
     db: &'a Connection,

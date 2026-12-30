@@ -283,3 +283,52 @@ impl<'a> SQLiteWorkerExecutionRepository<'a> {
         super::_compression::worker_retry_target(self.db, op, name, p)
     }
 }
+
+use crate::persistence::{
+    authority::admissions::Object,
+    core::{errors::PersistenceError, fences::ExecutionGeneration, identity::SessionId},
+    sqlite::workers::_receipt::translate,
+    workers::{
+        executions::WorkerExecutionId,
+        receipts::{WorkerReceiptReads, WorkerToolDispatch},
+    },
+};
+
+impl WorkerReceiptReads for SQLiteWorkerExecutionRepository<'_> {
+    fn claim_origin(
+        &self,
+        execution_id: WorkerExecutionId,
+        session_id: SessionId,
+    ) -> Result<SessionId, PersistenceError> {
+        self.claim_origin(&execution_id.0, &session_id.0)
+            .map(SessionId)
+            .map_err(translate)
+    }
+    fn publication_target(
+        &self,
+        execution_id: WorkerExecutionId,
+        session_id: SessionId,
+        generation: ExecutionGeneration,
+        sequence: i64,
+        operation: String,
+        payload: Object,
+    ) -> Result<SessionId, PersistenceError> {
+        super::_compression::publication_target(
+            self.db,
+            &execution_id.0,
+            &session_id.0,
+            generation.value(),
+            sequence,
+            &operation,
+            &Value::Object(payload),
+        )
+        .map(SessionId)
+        .map_err(translate)
+    }
+    fn tool_dispatches(
+        &self,
+        session_id: SessionId,
+    ) -> Result<Vec<WorkerToolDispatch>, PersistenceError> {
+        _receipt::worker_tool_dispatches(self.db, &session_id.0).map_err(translate)
+    }
+}

@@ -621,6 +621,12 @@ impl ChatStream {
                 "Provider connection timed out.",
             ));
         }
+        if incomplete
+            && self.finish_reason.as_deref() == Some("length")
+            && response["choices"][0]["message"]["refusal"].is_null()
+        {
+            response["_length_limited_batch"] = Value::Bool(true);
+        }
         self.carriers.apply(&mut response);
         Ok(response)
     }

@@ -672,3 +672,195 @@ fn continuation_custom_provider_requires_opt_in() {
     let mut m = Mock(json!({"role":"assistant","content":text}));
     assert_eq!(d.session().turn("go", &mut m, 1).unwrap(), text);
 }
+
+fn length_transcript(input: &str, session: bool) -> (Dir, Output, Vec<Value>) {
+    let d = Dir::new();
+    let args: &[&str] = if session {
+        &["chat", "--session", "s", "go"]
+    } else {
+        &["chat", "go"]
+    };
+    let output = d.command(args, d.0.to_str(), input);
+    let rows = std::str::from_utf8(&output.stdout)
+        .unwrap()
+        .lines()
+        .map(|s| serde_json::from_str(s).unwrap())
+        .collect();
+    (d, output, rows)
+}
+
+fn length_frame(first: &str) -> String {
+    format!(
+        "{}\n",
+        json!({"choices":[{"finish_reason":"length","message":{"role":"assistant","content":first}}]})
+    )
+}
+
+const LENGTH_END: &str =
+    "{\"role\":\"assistant\",\"content\":\"end\",\"finish_reason\":\"stop\"}\n";
+
+#[test]
+fn length_cli_retry_is_ephemeral() {
+    let (d, o, rows) = length_transcript(&(length_frame("start") + LENGTH_END), true);
+    assert!(o.status.success(), "{:?}", o.stderr);
+    assert_eq!(rows.len(), 3);
+    assert!(rows[0].get("max_tokens").is_none());
+    assert_eq!(rows[1]["max_tokens"], 8192);
+    assert_eq!(
+        rows[1]["messages"][1],
+        json!({"role":"assistant","content":"start"})
+    );
+    assert_eq!(rows[1]["messages"][2]["role"], "user");
+    assert!(!rows[1].to_string().contains("_length_continuation"));
+    assert_eq!(rows[2]["answer"], "start\nend");
+    let s = d.session();
+    assert_eq!(s.status()["phase"], "complete");
+    assert_eq!(s.agent().history().len(), 2);
+    assert_eq!(s.agent().history()[1]["content"], "start\nend");
+}
+
+#[test]
+fn length_cli_new_turn_has_no_retry_limit() {
+    let (d, o, _) = length_transcript(&(length_frame("first") + LENGTH_END), true);
+    assert!(o.status.success());
+    let next = d.command(
+        &["chat", "--session", "s", "again"],
+        d.0.to_str(),
+        LENGTH_END,
+    );
+    assert!(next.status.success());
+    let first = std::str::from_utf8(&next.stdout)
+        .unwrap()
+        .lines()
+        .next()
+        .unwrap();
+    let request: Value = serde_json::from_str(first).unwrap();
+    assert!(request.get("max_tokens").is_none());
+    assert_eq!(request["messages"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn length_cli_fourth_cut_stores_only_partial() {
+    let (d, o, rows) = length_transcript(&length_frame("part").repeat(4), true);
+    assert!(!o.status.success());
+    assert_eq!(rows.len(), 4);
+    assert!(rows.iter().all(|m| m.get("answer").is_none()));
+    assert_eq!(rows[3]["max_tokens"], 32768);
+    let s = d.session();
+    assert_eq!(s.status()["phase"], "stopped");
+    assert_eq!(s.status()["eligible"], false);
+    assert_eq!(s.agent().history().len(), 2);
+    assert_eq!(s.agent().history()[1]["content"], "part\npart\npart\npart");
+    assert_eq!(s.agent().history()[1]["finish_reason"], "length");
+}
+
+#[test]
+fn length_cli_eof_does_not_report_success() {
+    let (d, o, rows) = length_transcript(&length_frame("prefix"), true);
+    assert!(!o.status.success());
+    assert_eq!(rows.len(), 2);
+    let s = d.session();
+    assert_eq!(s.status()["phase"], "stopped");
+    assert_eq!(s.agent().history()[1]["content"], "prefix");
+}
+
+#[test]
+fn length_cli_tool_batch_is_regenerated_before_dispatch() {
+    let mut bad = tool().0;
+    bad["finish_reason"] = json!("length");
+    bad["tool_calls"][0]["function"]["arguments"] = json!("{\"private\":");
+    let input = format!("{bad}\n{}", include_str!("../examples/replies.jsonl"));
+    let (d, o, rows) = length_transcript(&input, true);
+    assert!(o.status.success(), "{:?}", o.stderr);
+    assert_eq!(rows[0]["messages"], rows[1]["messages"]);
+    assert_eq!(rows[1]["max_tokens"], 8192);
+    assert!(rows[2].get("max_tokens").is_none());
+    assert_eq!(rows[3]["answer"], "Review started.");
+    let s = d.session();
+    assert_eq!(s.agent().todos.snapshot()["revision"], 1);
+    assert_eq!(s.agent().history().len(), 4);
+    assert!(!json!(s.agent().history()).to_string().contains("private"));
+}
+
+fn length_sse(delta: Value, finish: Option<&str>) -> String {
+    let chunk = json!({"choices":[{"delta":delta,"finish_reason":finish}]});
+    format!("data: {chunk}\n\ndata: [DONE]\n\n")
+}
+
+#[test]
+fn length_cli_stream_seam_only_on_missing_finish() {
+    let common = "語".repeat(32);
+    let first = length_sse(json!({"content":format!("start{common}")}), None);
+    let last = length_sse(json!({"content":format!("{common}end")}), Some("stop"));
+    let (_, o, rows) = length_transcript(&(first + &last), false);
+    assert!(o.status.success(), "{:?}", o.stderr);
+    assert_eq!(rows[2]["answer"], format!("start{common}end"));
+}
+
+#[test]
+fn length_cli_explicit_stream_limit_keeps_repetition() {
+    let common = "x".repeat(36);
+    let first = length_sse(json!({"content":common}), Some("length"));
+    let last = length_sse(json!({"content":common}), Some("stop"));
+    let (_, o, rows) = length_transcript(&(first + &last), false);
+    assert!(o.status.success());
+    assert_eq!(rows[2]["answer"], format!("{common}\n{common}"));
+}
+
+#[test]
+fn length_cli_dropped_tools_never_dispatch() {
+    let call = json!({"tool_calls":[{"index":0,"id":"a","function":{"name":"todo_list","arguments":"{\"private\":"}}]});
+    let (d, o, rows) = length_transcript(&(length_sse(call, Some("length")) + LENGTH_END), true);
+    assert!(o.status.success(), "{:?}", o.stderr);
+    assert!(!rows[1].to_string().contains("private"));
+    assert!(rows[1]["messages"].to_string().contains("smaller"));
+    assert_eq!(d.session().agent().todos.snapshot()["revision"], 0);
+    assert_eq!(rows[2]["answer"], "end");
+}
+
+#[test]
+fn length_cli_invalid_completed_stream_fails_closed() {
+    let call = json!({"tool_calls":[{"index":0,"id":"a","function":{"name":"todo_list","arguments":"{"}}]});
+    let (_, o, rows) =
+        length_transcript(&(length_sse(call, Some("tool_calls")) + LENGTH_END), false);
+    assert!(!o.status.success());
+    assert_eq!(rows.len(), 1);
+}
+
+#[test]
+fn length_cli_reasoning_only_has_no_empty_assistant() {
+    let first = json!({"role":"assistant","reasoning_content":"do not expose","content":null,"finish_reason":"length"});
+    let (_, o, rows) = length_transcript(&format!("{first}\n{LENGTH_END}"), false);
+    assert!(o.status.success(), "{:?}", o.stderr);
+    assert!(!rows[1].to_string().contains("do not expose"));
+    assert!(rows[1]["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|m| m["role"] == "user"));
+    assert_eq!(rows[2]["answer"], "end");
+}
+
+#[test]
+fn length_stream_events_never_preview_private_continuation() {
+    let d = Dir::new();
+    let first = length_sse(json!({"content":"first\n<think>hidden"}), Some("length"));
+    let tail = length_sse(
+        json!({"content":"private second half</think>last"}),
+        Some("stop"),
+    );
+    let out = d.command(
+        &["chat", "--stream-events", "go"],
+        d.0.to_str(),
+        &(first + &tail),
+    );
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(out.status.success(), "{stderr}");
+    assert!(stderr.contains("first"));
+    for text in [stderr.as_str(), stdout.as_str()] {
+        assert!(!text.contains("private second half") && !text.contains("hidden"));
+    }
+    let answer: Value = serde_json::from_str(stdout.lines().last().unwrap()).unwrap();
+    assert_eq!(answer["answer"], "first\nlast");
+}

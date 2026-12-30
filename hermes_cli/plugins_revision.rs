@@ -40,6 +40,24 @@ fn body_hash(path: &Path) -> io::Result<Option<Sha256>> {
     Ok(Some(hash))
 }
 
+// Unix decoders preserve undecodable bytes as U+DC80..U+DCFF in revision paths.
+// The link payload itself still uses the original filesystem bytes.
+fn revision_name(name: &std::ffi::OsStr) -> std::borrow::Cow<'_, [u8]> {
+    let bytes = name.as_encoded_bytes();
+    #[cfg(unix)]
+    if name.to_str().is_none() {
+        let mut encoded = Vec::with_capacity(bytes.len());
+        for chunk in bytes.utf8_chunks() {
+            encoded.extend_from_slice(chunk.valid().as_bytes());
+            for &byte in chunk.invalid() {
+                encoded.extend_from_slice(&[0xed, 0xb0 | (byte >> 6), 0x80 | (byte & 63)]);
+            }
+        }
+        return std::borrow::Cow::Owned(encoded);
+    }
+    std::borrow::Cow::Borrowed(bytes)
+}
+
 pub fn source_digest(root: &Path) -> String {
     let mut hash = Sha256::new();
     if let Ok(base) = root.canonicalize() {
@@ -71,10 +89,13 @@ pub fn source_digest(root: &Path) -> String {
                     files.push(path);
                 }
             }
-            dirs.sort();
+            let compare = |a: &PathBuf, b: &PathBuf| {
+                revision_name(a.file_name().unwrap()).cmp(&revision_name(b.file_name().unwrap()))
+            };
+            dirs.sort_by(compare);
             pending.extend(dirs.into_iter().rev());
-            links.sort();
-            files.sort();
+            links.sort_by(compare);
+            files.sort_by(compare);
             for path in links.into_iter().chain(files) {
                 let Ok(Some(body)) = body_hash(&path) else {
                     continue;
@@ -86,7 +107,7 @@ pub fn source_digest(root: &Path) -> String {
                     if i > 0 {
                         hash.update(b"/");
                     }
-                    hash.update(component.as_encoded_bytes());
+                    hash.update(revision_name(component));
                 }
                 hash.update([0]);
                 hash.update(body.finalize());
@@ -122,9 +143,28 @@ pub fn plugin_revision(loaded: Option<&LoadedPlugin>) -> &str {
 mod tests {
     use super::*;
 
+    fn fixture() -> PathBuf {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        std::env::temp_dir().join(format!(
+            "amateras-revision-{}-{}-{}",
+            std::process::id(),
+            crate::cron::jobs_time::now_epoch(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+    #[cfg(unix)]
+    #[test]
+    fn undecodable_bytes_preserve_distinct_revision_names() {
+        use std::os::unix::ffi::OsStrExt;
+        let name = std::ffi::OsStr::from_bytes(b"x\xff.py");
+        assert_eq!(revision_name(name).as_ref(), b"x\xed\xb3\xbf.py");
+        assert!(revision_name(name) < revision_name(std::ffi::OsStr::new("x\u{e000}.py")));
+    }
+
     #[test]
     fn loaded_revision_does_not_follow_later_changes() -> io::Result<()> {
-        let root = std::env::temp_dir().join(format!("amateras-revision-{}", std::process::id()));
+        let root = fixture();
         fs::create_dir(&root)?;
         let plugin = LoadedPlugin {
             version: "1".into(),
@@ -150,7 +190,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn link_target_name_matters_but_contents_do_not() -> io::Result<()> {
-        let root = std::env::temp_dir().join(format!("amateras-links-{}", std::process::id()));
+        let root = fixture();
         fs::create_dir(&root)?;
         let plugin = root.join("plugin");
         fs::create_dir(&plugin)?;

@@ -38,7 +38,9 @@ pub fn provider_has_credentials(
 }
 
 fn vendor(model: &str) -> Option<String> {
-    let name = model.trim().to_ascii_lowercase();
+    let name = model
+        .trim_matches(super::input_sanitize::whitespace)
+        .to_lowercase();
     if let Some((prefix, _)) = name.split_once('/') {
         return (!prefix.is_empty()).then(|| prefix.to_owned());
     }
@@ -56,16 +58,18 @@ fn vendor(model: &str) -> Option<String> {
 }
 
 pub fn catalog_match(model: &str, ids: &[String]) -> Option<String> {
-    let wanted = model.trim();
+    let wanted = model
+        .trim_matches(super::input_sanitize::whitespace)
+        .to_lowercase();
     if wanted.is_empty() {
         return None;
     }
     ids.iter()
-        .find(|id| id.eq_ignore_ascii_case(wanted))
+        .find(|id| id.to_lowercase() == wanted)
         .or_else(|| {
             ids.iter().find(|id| {
                 id.split_once('/')
-                    .is_some_and(|(_, bare)| bare.eq_ignore_ascii_case(wanted))
+                    .is_some_and(|(_, bare)| bare.to_lowercase() == wanted)
             })
         })
         .cloned()
@@ -163,6 +167,16 @@ impl Catalogs {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn unicode_exact_before_vendor_match() {
+        let ids = ["vendor/Écho".into(), "ÉCHO".into()];
+        assert_eq!(catalog_match("\u{1f}écho ", &ids).as_deref(), Some("ÉCHO"));
+        assert_eq!(
+            catalog_match("écho", &ids[..1]).as_deref(),
+            Some("vendor/Écho")
+        );
+    }
 
     #[test]
     fn exact_spelling_beats_bare_match_and_uses_only_current_home() {

@@ -17,8 +17,14 @@ pub fn openai_fast_region_allows(
     match base_url_hostname(base_url.unwrap_or_default()).as_str() {
         "us.api.openai.com" => true,
         "eu.api.openai.com" => {
-            let model = model_id.unwrap_or_default().trim().to_ascii_lowercase();
-            let base = model.strip_suffix("-900k").unwrap_or(&model);
+            let model = model_id
+                .unwrap_or_default()
+                .trim_matches(super::input_sanitize::whitespace)
+                .to_ascii_lowercase();
+            let base = model
+                .strip_suffix("-900k")
+                .unwrap_or(&model)
+                .trim_end_matches(super::input_sanitize::whitespace);
             let bare = base.split_once('/').map_or(base, |(_, id)| id);
             let id = bare.split(':').next().unwrap_or_default();
             EU_FAST.contains(&id)
@@ -34,7 +40,10 @@ pub fn openai_tier_route<'a>(
     base_url: Option<&'a str>,
     tier: Option<&str>,
 ) -> (Option<&'a str>, Option<&'a str>) {
-    let normalized = provider.unwrap_or_default().trim().to_ascii_lowercase();
+    let normalized = provider
+        .unwrap_or_default()
+        .trim_matches(super::input_sanitize::whitespace)
+        .to_ascii_lowercase();
     let direct = matches!(normalized.as_str(), "custom" | "local" | "ollama" | "vllm")
         && base_url_host_matches(base_url.unwrap_or_default(), "api.openai.com");
     let regional = openai_fast_region_allows(base_url, model_id, tier);
@@ -51,6 +60,51 @@ pub fn openai_tier_route<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn regional_model_variants_and_host_boundaries() {
+        let eu = Some("https://eu.api.openai.com");
+        for (i, id) in [
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+            "gpt-6.1-sol",
+            "gpt-6.1-terra",
+            "gpt-6-luna",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let variant = format!("\u{1f}vendor/{id} -900K");
+            assert!(openai_fast_region_allows(eu, Some(&variant), None));
+            assert_eq!(
+                openai_fast_region_allows(
+                    eu,
+                    Some(&format!("vendor/{id}:preview")),
+                    Some("ultrafast")
+                ),
+                i >= 2
+            );
+        }
+        assert_eq!(
+            openai_tier_route(None, Some("LOCAL\u{1c}"), eu, None),
+            (Some("openai-api"), eu)
+        );
+        assert!(openai_fast_region_allows(
+            Some("https://us.api.openai.com"),
+            None,
+            None
+        ));
+        for url in [
+            "https://jp.api.openai.com",
+            "https://example.org/us.api.openai.com",
+        ] {
+            assert!(!openai_fast_region_allows(
+                Some(url),
+                Some("gpt-6-luna"),
+                None
+            ));
+        }
+    }
 
     #[test]
     fn eligibility_preserves_proxy_and_excludes_eu_ultrafast() {

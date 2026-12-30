@@ -6,7 +6,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-fn canonical_dir(path: &Path) -> io::Result<PathBuf> {
+pub(crate) fn canonical_dir(path: &Path) -> io::Result<PathBuf> {
     let path = if let Ok(tail) = path.strip_prefix("~") {
         let home = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
             .map(PathBuf::from)

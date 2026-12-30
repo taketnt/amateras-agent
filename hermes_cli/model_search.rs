@@ -8,7 +8,9 @@ fn aliases(model: &str) -> Option<(&'static str, &'static str)> {
 }
 
 pub fn model_alias_canonical(model: &str) -> String {
-    let key = model.trim().to_lowercase();
+    let key = model
+        .trim_matches(super::input_sanitize::whitespace)
+        .to_lowercase();
     match aliases(&key) {
         Some((slug, _)) => slug.into(),
         None => key,
@@ -16,7 +18,7 @@ pub fn model_alias_canonical(model: &str) -> String {
 }
 
 pub fn model_search_text(model: &str) -> String {
-    let id = model.trim();
+    let id = model.trim_matches(super::input_sanitize::whitespace);
     if id.is_empty() {
         return model.into();
     }
@@ -29,6 +31,13 @@ pub fn model_search_text(model: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn separator_wrapped_alias_preserves_case() {
+        assert_eq!(model_search_text("\u{1f}K3\u{1c}"), "K3 kimi-k3 kimi");
+        assert_eq!(model_alias_canonical("\u{1d}K3"), "kimi-k3");
+        assert_eq!(model_search_text("\u{1e}"), "\u{1e}");
+    }
 
     #[test]
     fn deduplicate_bare_ids_but_preserve_search_case() {

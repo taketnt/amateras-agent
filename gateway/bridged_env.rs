@@ -86,3 +86,36 @@ pub fn follow_bridged_env(scope: &mut Environment, live: &Environment, grant: Op
         scope.remove(&key);
     }
 }
+
+#[test]
+fn snapshots_follow_only_matching_markers_and_retract_grants() {
+    use serde_json::json;
+    let pair = |value: &str| {
+        Environment::from([
+            ("A".into(), value.into()),
+            (
+                "AMATERAS_BRIDGED_A".into(),
+                bridged_env_digest(Some(value)).unwrap(),
+            ),
+        ])
+    };
+    let mut scope = pair("before");
+    let live = pair("after");
+    scope.insert("GATEWAY_ALLOW_ALL_USERS".into(), "1".into());
+    follow_bridged_env(&mut scope, &live, None);
+    assert_eq!(scope, live);
+    follow_bridged_env(&mut scope, &Environment::new(), None);
+    assert!(scope.is_empty());
+    scope = pair("before");
+    scope.insert("A".into(), "manual".into());
+    follow_bridged_env(&mut scope, &live, None);
+    drop_bridge_markers(&mut scope);
+    assert_eq!(scope, Environment::from([("A".into(), "manual".into())]));
+    let mut inherited = live;
+    drop_bridge_markers(&mut inherited);
+    assert!(inherited.is_empty());
+    assert_eq!(bridged_text(&json!(["a", true, null, 3])), "a,True,None,3");
+    assert!(check_bridged_env("a=b", &json!("value")).is_err());
+    assert!(check_bridged_env("A", &json!("a\0b")).is_err());
+    assert!(check_bridged_env("", &Value::Null).is_ok());
+}

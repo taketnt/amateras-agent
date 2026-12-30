@@ -97,3 +97,11 @@ pub fn play_prelude(
     }
     Ok(("run".into(), Value::Null))
 }
+
+#[test]
+fn prelude_id_uses_sorted_ascii_escaped_arguments() {
+    assert_eq!(
+        prelude_call_id("s", "lookup", &json!({"z":1,"a":"雪"}), 2),
+        "call_1ec4d6901033"
+    );
+}

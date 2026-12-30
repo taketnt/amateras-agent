@@ -121,3 +121,30 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[test]
+fn profiles_keep_separate_hold_windows_and_accept_bom() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "aa-holds-{}-{}-{}",
+        std::process::id(),
+        now_epoch(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir(&dir).unwrap();
+    let homes = [dir.join("a"), dir.join("b")];
+    note_held_profiles(&homes);
+    for home in homes {
+        let cron = home.join("cron");
+        let hold = read(&cron).unwrap();
+        assert_eq!(hold.since, hold.last);
+        note_dispatching(&cron);
+        fs::write(cron.join(FILE), "\u{feff}{\"since\":\"100\",\"last\":2000}").unwrap();
+        assert_eq!(grace_starts_at(&cron, 200., 0.), 2060.);
+        assert_eq!(grace_starts_at(&cron, 199., 0.), 199.);
+        fs::write(cron.join(FILE), "{}").unwrap();
+        assert_eq!(read(&cron), None);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

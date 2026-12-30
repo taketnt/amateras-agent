@@ -79,3 +79,55 @@ pub fn publish_selected_candidate(
     }
     selected.candidate
 }
+
+#[test]
+fn projection_recovers_absorbed_turn_without_mutating_worker() {
+    use serde_json::json;
+    let mut rows = vec![
+        json!({"role":"system"}),
+        json!({"role":"user","_absorbed_message_uids":["u"]}),
+        json!({"role":"tool","content":"long"}),
+    ];
+    let snapshot = WorkerSnapshot(rows.clone());
+    let mut lengths = vec![];
+    let selected = compress_keeping_turn(
+        &[],
+        Some(&snapshot),
+        Some("u"),
+        Some("t"),
+        Some("t"),
+        |v| {
+            lengths.push(v.len());
+            Ok::<_, ()>(Selected {
+                candidate: vec![json!({"role":"summary"})],
+                in_place: true,
+            })
+        },
+        |tail| tail[1]["content"] = json!("short"),
+    )
+    .unwrap();
+    assert_eq!(lengths, [3, 1]);
+    assert_eq!(selected.candidate[2]["content"], "short");
+    assert_eq!(snapshot.0, rows);
+    let mut flag = true;
+    let candidate = record_selection(Some(&mut flag), selected);
+    assert!(!flag);
+    publish_selected_candidate(
+        &mut rows,
+        Selected {
+            candidate: candidate.clone(),
+            in_place: true,
+        },
+        true,
+    );
+    assert_eq!(snapshot.0, rows);
+    publish_selected_candidate(
+        &mut rows,
+        Selected {
+            candidate: candidate.clone(),
+            in_place: true,
+        },
+        false,
+    );
+    assert_eq!(rows, candidate);
+}

@@ -59,10 +59,13 @@ pub fn save_manifest(root: &Path, recipe: &Value) -> io::Result<PathBuf> {
 
 #[test]
 fn saved_manifest_overrides_detection() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
     let root = std::env::temp_dir().join(format!(
-        "amateras-verify-{}-{}",
+        "amateras-verify-{}-{}-{}",
         std::process::id(),
-        now_epoch()
+        now_epoch(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
     ));
     fs::create_dir(&root).unwrap();
     fs::write(root.join("Cargo.toml"), "").unwrap();
@@ -70,5 +73,13 @@ fn saved_manifest_overrides_detection() {
     let (recipe, source) = load_or_detect(&root).unwrap();
     assert_eq!(source, "manifest");
     assert_eq!(recipe["test"], json!(["custom"]));
+    fs::write(
+        manifest_path(&root),
+        "\u{feff}{\"name\":\"legacy\",\"test\":[\"run\"]}",
+    )
+    .unwrap();
+    assert_eq!(load_manifest(&root).unwrap()["name"], "legacy");
+    fs::write(manifest_path(&root), "{").unwrap();
+    assert_eq!(load_or_detect(&root).unwrap().1, "detected");
     fs::remove_dir_all(root).unwrap();
 }

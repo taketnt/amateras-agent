@@ -69,7 +69,7 @@ pub fn turn_failure_text(stdout: &str, stderr: &str) -> String {
         .join("\n")
 }
 pub fn result_retry_action(v: &Value) -> &'static str {
-    if v["failed"] != true {
+    if !crate::native::json_truthy(&v["failed"]) {
         return RETRY_NONE;
     }
     retry_action(classify_agent_error(&turn_failure_text(
@@ -83,17 +83,21 @@ pub fn classify_agent_error(text: &str) -> &'static str {
     let mut codes = Vec::new();
     for marker in ["error code", "status", "http"] {
         for (_, tail) in s.match_indices(marker).map(|(i, m)| (i, &s[i + m.len()..])) {
-            let tail = tail.trim_start();
             let tail = if marker == "status" {
-                tail.strip_prefix("code").unwrap_or(tail)
+                tail.trim_start().strip_prefix("code").unwrap_or(tail)
             } else {
                 tail
             };
-            let tail = tail.trim_start_matches(':').trim_start();
+            let tail = if marker == "http" {
+                tail
+            } else {
+                tail.strip_prefix(':').unwrap_or(tail)
+            }
+            .trim_start();
             if tail
-                .as_bytes()
-                .get(3)
-                .is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_')
+                .get(3..)
+                .and_then(|t| t.chars().next())
+                .is_some_and(|c| c.is_alphanumeric() || c == '_')
             {
                 continue;
             }
@@ -102,8 +106,14 @@ pub fn classify_agent_error(text: &str) -> &'static str {
             }
         }
     }
-    if (s.contains("could not read this profile's ")
-        && s.contains("(an internal profile-scoping bug"))
+    if s.match_indices("could not read this profile's ")
+        .any(|(i, prefix)| {
+            s[i + prefix.len()..]
+                .split_once('(')
+                .is_some_and(|(field, reason)| {
+                    !field.is_empty() && reason.starts_with("an internal profile-scoping bug")
+                })
+        })
         || s.contains("served_profile_child_env(inherit_credentials=true)")
     {
         TARGET_SCOPE_UNRESOLVED
@@ -114,7 +124,13 @@ pub fn classify_agent_error(text: &str) -> &'static str {
         PROVIDER_AUTH_OR_ACCESS
     } else if codes.contains(&402) || has(&["out of funds", "quota", "balance"]) {
         PROVIDER_QUOTA_LIMIT
-    } else if codes.contains(&429) || has(&["ratelimit", "rate limit", "rate_limit", "rate-limit"])
+    } else if codes.contains(&429)
+        || s.match_indices("rate").any(|(i, _)| {
+            let rest = &s[i + 4..];
+            let mut chars = rest.chars();
+            rest.starts_with("limit")
+                || (chars.next().is_some_and(|c| c != '\n') && chars.as_str().starts_with("limit"))
+        })
     {
         PROVIDER_RATE_LIMIT
     } else if codes.iter().any(|c| (500..600).contains(c))
@@ -130,8 +146,11 @@ pub fn classify_agent_error(text: &str) -> &'static str {
     ]) {
         MISSING_CONFIG
     } else if s.contains("model_not_found")
-        || s.split_once("model ")
-            .is_some_and(|(_, rest)| rest.contains("not found") || rest.contains("does not exist"))
+        || s.split('\n').any(|line| {
+            line.split_once("model ").is_some_and(|(_, rest)| {
+                rest.contains("not found") || rest.contains("does not exist")
+            })
+        })
     {
         MODEL_UNAVAILABLE
     } else {
@@ -145,4 +164,41 @@ pub fn delivery_failure_reason<'a>(reason: &'a str, text: &str) -> &'a str {
     } else {
         classify_agent_error(text)
     }
+}
+
+#[test]
+fn classify_boundaries_priority_and_retry() {
+    use serde_json::json;
+    for (s, expected) in [
+        ("rate.limit", PROVIDER_RATE_LIMIT),
+        ("rate\nlimit", UNKNOWN),
+        ("HTTP: 503", UNKNOWN),
+        ("status code: 503", PROVIDER_SERVER_ERROR),
+        ("HTTP 429é", UNKNOWN),
+        ("model x\nnot found", UNKNOWN),
+        ("status: 401 quota", PROVIDER_AUTH_OR_ACCESS),
+        ("status 429 quota", PROVIDER_QUOTA_LIMIT),
+        ("model test not found", MODEL_UNAVAILABLE),
+        ("no access token", MISSING_CONFIG),
+    ] {
+        assert_eq!(classify_agent_error(s), expected, "{s}");
+    }
+    assert_eq!(
+        result_retry_action(&json!({"failed":1,"error":"maximum context"})),
+        RETRY_COMPRESS_THEN_RESUME
+    );
+    assert_eq!(
+        result_retry_action(&json!({"failed":true,"failure_reason":"overloaded"})),
+        RETRY_RESUME
+    );
+    assert_eq!(
+        delivery_failure_reason(" target_busy ", "quota"),
+        "target_busy"
+    );
+    assert_eq!(
+        delivery_failure_reason("bad", "quota"),
+        PROVIDER_QUOTA_LIMIT
+    );
+    assert_eq!(turn_failure_text(" a ", " b "), "a\nb");
+    assert_eq!(retry_action(QUEUED_EXPIRED), RETRY_NONE);
 }

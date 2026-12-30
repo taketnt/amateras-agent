@@ -8,7 +8,13 @@ pub fn profile_home(
     store
         .or(parent)
         .or_else(|| database.and_then(Path::parent))
-        .map(Path::to_owned)
+        .map(|p| {
+            if p.as_os_str().is_empty() {
+                PathBuf::from(".")
+            } else {
+                p.to_owned()
+            }
+        })
 }
 pub fn durable_owner_id<R: LineageRepository>(
     session: &str,
@@ -60,4 +66,45 @@ impl ExecutionOwner {
         }
         Ok(())
     }
+}
+
+#[test]
+fn database_without_parent_uses_current_directory() {
+    assert_eq!(
+        profile_home(None, None, Some(Path::new("state.db"))),
+        Some(PathBuf::from("."))
+    );
+}
+
+#[test]
+fn sqlite_owner_follows_compression_and_tool_rotation() {
+    use crate::persistence::sqlite::conversation::lineage::SQLiteLineageRepository;
+    let db = rusqlite::Connection::open_in_memory().unwrap();
+    let repo = SQLiteLineageRepository::new(&db);
+    assert_eq!(durable_owner_id("", &repo, true).unwrap(), "");
+    assert!(durable_owner_id("missing", &repo, true).is_err());
+    assert_eq!(
+        durable_owner_id("missing", &repo, false).unwrap(),
+        "missing"
+    );
+    db.execute_batch("CREATE TABLE sessions(id TEXT PRIMARY KEY,parent_session_id TEXT,source TEXT,created_source TEXT,model_config TEXT,end_reason TEXT,started_at REAL);
+    INSERT INTO sessions VALUES ('root',NULL,'cli',NULL,NULL,'compression',1),('child','root','cli',NULL,NULL,NULL,2),('tool1',NULL,'tool',NULL,NULL,'compression',3),('tool2','tool1','tool',NULL,NULL,NULL,4);").unwrap();
+    for (session, owner) in [
+        ("child", "root"),
+        ("tool2", "tool1"),
+        ("missing", "missing"),
+    ] {
+        assert_eq!(durable_owner_id(session, &repo, true).unwrap(), owner);
+    }
+    let store = Path::new("store");
+    let parent = Path::new("parent");
+    assert_eq!(
+        profile_home(Some(store), Some(parent), None).as_deref(),
+        Some(store)
+    );
+    assert_eq!(
+        profile_home(None, Some(parent), None).as_deref(),
+        Some(parent)
+    );
+    assert_eq!(profile_home(None, None, None), None);
 }

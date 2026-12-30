@@ -12,6 +12,18 @@ fn type_matches(t: &str, v: &Value) -> bool {
         _ => false,
     }
 }
+fn valid_type(v: &Value) -> bool {
+    matches!(
+        v.as_str(),
+        Some("array" | "object" | "null" | "boolean" | "string" | "number" | "integer")
+    )
+}
+fn unique_strings(items: &[Value]) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    items
+        .iter()
+        .all(|v| v.as_str().is_some_and(|s| seen.insert(s)))
+}
 fn check(s: &Value, depth: usize) -> Result<(), String> {
     if depth > 64 {
         return Err("schema nesting limit exceeded".into());
@@ -24,14 +36,14 @@ fn check(s: &Value, depth: usize) -> Result<(), String> {
         let valid = match k.as_str() {
             "title" | "description" | "$comment" | "$schema" | "$id" => x.is_string(),
             "examples" | "default" | "const" => true,
-            "type" => x.as_str().is_some_and(|t| {
-                matches!(
-                    t,
-                    "array" | "object" | "null" | "boolean" | "string" | "number" | "integer"
-                )
-            }),
+            "type" => {
+                valid_type(x)
+                    || x.as_array().is_some_and(|a| {
+                        !a.is_empty() && unique_strings(a) && a.iter().all(valid_type)
+                    })
+            }
             "enum" => x.as_array().is_some_and(|a| !a.is_empty()),
-            "required" => x.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
+            "required" => x.as_array().is_some_and(|a| unique_strings(a)),
             "minimum" | "maximum" | "exclusiveMinimum" | "exclusiveMaximum" => x.is_number(),
             "minLength" | "maxLength" | "minItems" | "maxItems" | "minProperties"
             | "maxProperties" => x.is_u64(),
@@ -115,6 +127,11 @@ fn visit(v: &Value, s: &Value, path: &str, errors: &mut Vec<String>) {
     }
     if s == false
         || s["type"].as_str().is_some_and(|t| !type_matches(t, v))
+        || s["type"].as_array().is_some_and(|types| {
+            !types
+                .iter()
+                .any(|t| t.as_str().is_some_and(|t| type_matches(t, v)))
+        })
         || s.get("const").is_some_and(|x| x != v)
         || s["enum"].as_array().is_some_and(|a| !a.contains(v))
     {
@@ -194,7 +211,13 @@ fn visit(v: &Value, s: &Value, path: &str, errors: &mut Vec<String>) {
 }
 pub fn validate_output(text: &str, schema: &Value) -> Result<Value, Vec<String>> {
     check(schema, 0).map_err(|e| vec![e])?;
-    let v: Value = serde_json::from_str(extract_json_candidate(text))
+    let candidate = extract_json_candidate(text);
+    if candidate.trim().is_empty() {
+        return Err(vec![
+            "Response was empty — expected a JSON object matching the schema.".into(),
+        ]);
+    }
+    let v: Value = serde_json::from_str(candidate)
         .map_err(|_| vec!["Response is not valid JSON".to_string()])?;
     let mut errors = Vec::new();
     visit(&v, schema, "$", &mut errors);
@@ -210,4 +233,23 @@ pub fn build_retry_message(errors: &[String]) -> String {
         "The output contract rejected the response.\n- {}\nReturn only the corrected JSON.",
         errors.join("\n- ")
     )
+}
+
+#[test]
+fn schema_union_and_empty_answer() {
+    use serde_json::json;
+    let schema = coerce_output_schema(&json!({"type":["string","null"]}))
+        .unwrap()
+        .unwrap();
+    assert!(validate_output("null", &schema).is_ok());
+    assert!(validate_output("\"abc\"", &schema).is_ok());
+    assert!(validate_output("5", &schema).is_err());
+    assert!(validate_output(" ", &schema).unwrap_err()[0].contains("empty"));
+    for bad in [
+        json!({"type":[]}),
+        json!({"type":["null","null"]}),
+        json!({"required":["a","a"]}),
+    ] {
+        assert!(coerce_output_schema(&bad).is_err());
+    }
 }

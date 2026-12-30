@@ -32,3 +32,26 @@ pub fn settle_batch(
     }
     json!({"answers":locked,"outcome":"cancelled"})
 }
+
+#[test]
+fn settle_merges_answers_and_prioritizes_external_end() {
+    let locked = json!({"a":1,"b":2});
+    let locked = locked.as_object().unwrap();
+    let frame = json!({"answers":{"b":3},"outcome":"unexpected","extra":true});
+    assert_eq!(
+        settle_batch(locked, Some(&frame), None),
+        json!({"answers":{"a":1,"b":3},"outcome":"submitted","extra":true})
+    );
+    for outcome in OUTCOMES {
+        let result = json!({"answers":locked,"outcome":outcome});
+        assert_eq!(settle_batch(locked, Some(&frame), Some(outcome)), result);
+        assert_eq!(settle_batch(locked, Some(&result), None), result);
+    }
+    for result in [
+        settle_batch(locked, None, None),
+        settle_batch(locked, Some(&frame), Some("unknown")),
+        settle_batch(locked, Some(&json!({"answers":[]})), None),
+    ] {
+        assert_eq!(result, json!({"answers":locked,"outcome":"cancelled"}));
+    }
+}

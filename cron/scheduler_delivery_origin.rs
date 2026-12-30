@@ -47,3 +47,15 @@ mod tests {
         assert_eq!(m["user_id"], r["user_id"]);
     }
 }
+
+#[test]
+fn fan_out_omits_origin_and_local_delivery_omits_relay_user() {
+    let (mut route, mut media) = (Map::new(), Map::new());
+    let origin = serde_json::json!({"scope_id":"local"});
+    stamp_origin_discriminators(false, &origin, false, Some("u"), &mut route, &mut media);
+    assert!(route.is_empty() && media.is_empty());
+    stamp_origin_discriminators(true, &origin, false, Some("u"), &mut route, &mut media);
+    assert_eq!(route, media);
+    assert_eq!(route["scope_id"], "local");
+    assert!(!media.contains_key("user_id"));
+}

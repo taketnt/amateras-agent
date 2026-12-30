@@ -29,22 +29,19 @@ pub fn external_worker_stderr_tail(path: &Path, redactor: ErrorRedactor) -> Stri
     if text.is_empty() {
         return String::new();
     }
-    // Redact before taking the tail so a secret spanning the boundary cannot
-    // escape detection after its prefix disappears.
-    let safe = redact(text, redactor);
-    let skip = safe
-        .chars()
-        .count()
-        .saturating_sub(WORKER_STDERR_TAIL_CHARS);
-    let ellipsis = if text.chars().count() > WORKER_STDERR_TAIL_CHARS || skip != 0 {
+    let tail = std::panic::catch_unwind(|| {
+        crate::agent::redaction::cut::hidden_tail(text, WORKER_STDERR_TAIL_CHARS, &|s| {
+            redactor(s).ok_or(REDACTION_FAILED)
+        })
+    })
+    .ok()
+    .and_then(Result::ok)
+    .unwrap_or_else(|| REDACTION_FAILED.into());
+    let ellipsis = if text.chars().count() > WORKER_STDERR_TAIL_CHARS {
         "…"
     } else {
         ""
     };
-    let tail = &safe[safe
-        .char_indices()
-        .nth(skip)
-        .map_or(safe.len(), |(index, _)| index)..];
     format!("; worker stderr: {ellipsis}{tail}")
 }
 
@@ -73,6 +70,18 @@ mod tests {
         let text = external_worker_stderr_tail(&p, |s| Some(s.replace("private-key", "*")));
         assert!(text.starts_with("; worker stderr: …"));
         assert!(!text.contains("key"));
+        assert_eq!(
+            external_worker_stderr_tail(&p, |_| None),
+            format!("; worker stderr: …{REDACTION_FAILED}")
+        );
+        fs::write(&p, format!("{} {}", "x".repeat(1500), "private-key")).unwrap();
+        assert_eq!(
+            external_worker_stderr_tail(&p, |s| Some(s.replace("private-key", "*")))
+                .chars()
+                .filter(|c| *c == 'x')
+                .count(),
+            1488
+        );
         fs::remove_file(p).unwrap();
     }
 }

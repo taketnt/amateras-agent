@@ -42,3 +42,31 @@ pub fn roll_back_allowlist(
     *config = restored;
     Ok(())
 }
+
+#[test]
+fn malformed_lists_and_concurrent_edits_fail_closed() {
+    assert!(allowlist_of(&json!({"command_allowlist":["a",1]})).is_empty());
+    let mut config = json!({"command_allowlist":["added"]});
+    let live = json!({"command_allowlist":["other"]});
+    assert!(roll_back_allowlist(
+        &mut config,
+        Some(&live),
+        None,
+        &["added".into()],
+        |_, _| panic!()
+    )
+    .is_err());
+    roll_back_allowlist(
+        &mut config,
+        None,
+        None,
+        &["added".into()],
+        |restored, expected| {
+            assert_eq!(expected, &json!(["added"]));
+            assert!(restored.get(KEY).is_none());
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert!(config.get(KEY).is_none());
+}

@@ -90,6 +90,7 @@ pub fn invalid_batch_arguments(calls: &[Value]) -> bool {
 /// token counts nor stream diagnostics are copied into replay messages.
 #[derive(Debug, Default)]
 pub struct TurnReply {
+    pub usage: super::turn_usage::ResponseUsage,
     pub message: Value,
     pub truncation: Option<LengthInfo>,
     /// Present for multi-step responses only, never serialized into history.
@@ -109,8 +110,17 @@ pub struct LengthInfo {
 
 impl TurnReply {
     pub fn single(message: Value) -> Self {
+        let usage = super::turn_usage::ResponseUsage::from_response(&message, &Value::Null);
+        Self::measured(message, usage)
+    }
+
+    pub(crate) fn measured(mut message: Value, usage: super::turn_usage::ResponseUsage) -> Self {
+        if let Some(row) = message.as_object_mut() {
+            row.remove("usage");
+        }
         Self {
             message,
+            usage,
             truncation: None,
             empty_context: None,
         }
@@ -126,6 +136,7 @@ impl TurnReply {
         if response["_overflow_terminal"] == true {
             return Err("context overflow after partial response".into());
         }
+        let measured = super::turn_usage::ResponseUsage::from_response(&response, options);
         let envelope = response.get("choices").is_some();
         let choice = &response["choices"][0];
         let row = if envelope {
@@ -151,10 +162,10 @@ impl TurnReply {
                 return Err("missing assistant message".into());
             }
             msg["finish_reason"] = "interrupted".into();
-            return Ok(Self::single(msg));
+            return Ok(Self::measured(msg, measured));
         }
         if row["finish_reason"] == "interrupted" || row["display_metadata"]["interrupted"] == true {
-            return Ok(Self::single(row.clone()));
+            return Ok(Self::measured(row.clone(), measured));
         }
         if meaningful(&response["error"]) || meaningful(&row["error"]) {
             return Err("provider returned an error".into());
@@ -203,11 +214,7 @@ impl TurnReply {
                         .to_owned()
                 })
                 .collect();
-            let usage = super::usage_pricing::normalize_usage(
-                &response["usage"],
-                options["provider"].as_str().unwrap_or(""),
-                mode,
-            );
+            let usage = &measured.usage;
             let window_filled = super::turn_truncation::prompt_filled_window(
                 usage.prompt_tokens().max(0) as u64,
                 options["context_length"].as_u64().unwrap_or_default(),
@@ -235,11 +242,9 @@ impl TurnReply {
                 response
             };
             message["finish_reason"] = "length".into();
-            return Ok(Self {
-                message,
-                truncation: Some(info),
-                empty_context: None,
-            });
+            let mut reply = Self::measured(message, measured);
+            reply.truncation = Some(info);
+            return Ok(reply);
         }
         // A nonblank plain-text answer cannot require the empty guard.
         let candidate = finish == "tool_calls"
@@ -250,11 +255,9 @@ impl TurnReply {
             && candidate
             && matches!(finish.as_str(), "" | "stop" | "end_turn" | "tool_calls"))
         .then(|| super::empty_response_guard::EmptyContext::from_response(&response, options));
-        Ok(Self {
-            message: assistant_choice(response)?,
-            truncation: None,
-            empty_context,
-        })
+        let mut reply = Self::measured(assistant_choice(response)?, measured);
+        reply.empty_context = empty_context;
+        Ok(reply)
     }
 }
 

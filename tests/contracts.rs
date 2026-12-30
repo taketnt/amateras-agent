@@ -113,14 +113,14 @@ fn reject_batch_before_mutation() {
 #[test]
 fn bounded_unknown_and_invalid() {
     let mut a = Agent::default();
+    // Unclosed arguments stop the whole batch before any call runs.
     let r = reply(vec![call("a", "shell", "{}"), call("b", "todo_list", "{")]);
     assert_eq!(
         a.turn("start", &mut Mock([r].into()), 1).unwrap_err(),
-        "step budget exhausted"
+        "truncated tool call arguments"
     );
-    for m in &a.history()[2..] {
-        assert!(m["content"].as_str().unwrap().contains("error"))
-    }
+    assert_eq!(a.history().len(), 1);
+    assert_eq!(a.todos.snapshot()["revision"], 0);
 }
 
 #[test]

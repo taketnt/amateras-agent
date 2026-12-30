@@ -1053,3 +1053,521 @@ mod empty_recovery {
         assert_eq!(s.agent().history().len(), 1);
     }
 }
+
+#[cfg(test)]
+mod validation_storage {
+    use super::*;
+    use rusqlite::Connection;
+    use std::collections::VecDeque;
+
+    struct Replies(VecDeque<Value>);
+    impl Provider for Replies {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            self.0.pop_front().ok_or_else(|| "end of replies".into())
+        }
+    }
+    fn drive(d: &Dir, replies: Vec<Value>) -> Result<String, String> {
+        let steps = replies.len();
+        d.session().turn("go", &mut Replies(replies.into()), steps)
+    }
+    fn connection(d: &Dir) -> Connection {
+        Connection::open(d.db()).unwrap()
+    }
+    fn sql_int(d: &Dir, sql: &str) -> i64 {
+        connection(d).query_row(sql, [], |row| row.get(0)).unwrap()
+    }
+    fn dispatches(d: &Dir) -> i64 {
+        if sql_int(
+            d,
+            "SELECT count(*) FROM sqlite_master WHERE name='tool_dispatch_attempts'",
+        ) == 0
+        {
+            return 0;
+        }
+        sql_int(d, "SELECT count(*) FROM tool_dispatch_attempts")
+    }
+    fn bill(mut reply: Value, model: &str, input: i64, output: i64) -> Value {
+        reply["model"] = json!(model);
+        reply["usage"] =
+            json!({"prompt_tokens":input,"completion_tokens":output,"cost_usd":"0.125"});
+        reply
+    }
+    fn done() -> Value {
+        answer().0
+    }
+    fn bad() -> Value {
+        let mut m = tool().0;
+        m["tool_calls"][0]["function"]["arguments"] = json!("{broken}");
+        m
+    }
+    fn unknown() -> Value {
+        let mut m = tool().0;
+        m["tool_calls"][0]["function"]["name"] = json!("unknown");
+        m
+    }
+    fn pair(mut a: Value, b: Value) -> Value {
+        let mut call = b["tool_calls"][0].clone();
+        call["id"] = json!("next");
+        a["tool_calls"].as_array_mut().unwrap().push(call);
+        a
+    }
+
+    #[test]
+    fn new_session_has_empty_totals() {
+        let d = Dir::new();
+        let s = d.session().status();
+        assert_eq!(s["usage"]["total_tokens"], 0);
+        assert_eq!(s["usage"]["api_call_count"], 0);
+        assert!(s["usage"]["estimated_cost_usd"].is_null());
+    }
+
+    #[test]
+    fn reopen_retains_tokens_and_cost() {
+        let d = Dir::new();
+        let mut s = d.session();
+        s.turn("go", &mut Mock(bill(done(), "local", 20, 7)), 1)
+            .unwrap();
+        let before = s.status();
+        drop(s);
+        let after = d.session().status();
+        assert_eq!(before, after);
+        assert_eq!(after["usage"]["total_tokens"], 27);
+        assert_eq!(after["usage"]["estimated_cost_usd"], 0.125);
+        assert_eq!(after["usage"]["cost_status"], "estimated");
+    }
+
+    #[test]
+    fn reopen_does_not_restore_context_from_lifetime_totals() {
+        let d = Dir::new();
+        drive(&d, vec![bill(done(), "A", 20, 7)]).unwrap();
+        let s = d.session();
+        assert_eq!(s.agent().usage.session_prompt_tokens, 20);
+        assert_eq!(s.agent().usage.last_prompt_size_tokens, 0);
+        assert!(s.agent().usage.last_turn_usage.is_none());
+    }
+
+    #[test]
+    fn same_database_separates_sessions() {
+        let d = Dir::new();
+        drive(&d, vec![bill(done(), "A", 10, 1)]).unwrap();
+        let mut other = Session::open(&d.db(), "other", true).unwrap();
+        other
+            .turn("other", &mut Mock(bill(done(), "B", 20, 2)), 1)
+            .unwrap();
+        assert_eq!(other.status()["usage"]["total_tokens"], 22);
+        assert_eq!(d.session().status()["usage"]["total_tokens"], 11);
+    }
+
+    #[test]
+    fn two_models_retain_separate_estimates() {
+        let d = Dir::new();
+        drive(
+            &d,
+            vec![bill(tool().0, "A", 10, 2), bill(done(), "B", 30, 3)],
+        )
+        .unwrap();
+        drive(&d, vec![bill(done(), "A", 4, 1)]).unwrap();
+        let db = connection(&d);
+        let read = |model: &str| {
+            db.query_row(
+            "SELECT api_call_count,input_tokens,output_tokens,cost_status,estimated_cost_usd FROM session_model_usage WHERE model=?1 AND task=''",
+            [model],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?,r.get::<_,String>(3)?,r.get::<_,f64>(4)?))).unwrap()
+        };
+        assert_eq!(read("A"), (2, 14, 3, "estimated".into(), 0.25));
+        assert_eq!(read("B"), (1, 30, 3, "estimated".into(), 0.125));
+        let usage = d.session().status()["usage"].clone();
+        assert_eq!(usage["total_tokens"], 50);
+        assert_eq!(usage["estimated_cost_usd"], 0.375);
+    }
+
+    #[test]
+    fn missing_model_follows_session_model_for_both_ledgers() {
+        let d = Dir::new();
+        drive(&d, vec![bill(tool().0, "A", 2, 2), bill(done(), "", 4, 3)]).unwrap();
+        assert_eq!(sql_int(&d, "SELECT count(*) FROM session_model_usage"), 1);
+        assert_eq!(
+            sql_int(
+                &d,
+                "SELECT api_call_count FROM session_model_usage WHERE model='A' AND cost_status='estimated'"
+            ),
+            2
+        );
+    }
+
+    #[test]
+    fn free_response_preserves_explicit_zero() {
+        let d = Dir::new();
+        let mut m = done();
+        m["usage"] = json!({"cost":0.0});
+        drive(&d, vec![m]).unwrap();
+        drive(&d, vec![done()]).unwrap();
+        let s = d.session().status();
+        assert_eq!(s["usage"]["estimated_cost_usd"], 0.);
+        assert_eq!(s["usage"]["cost_status"], "estimated");
+        assert_eq!(s["usage"]["api_call_count"], 2);
+    }
+
+    #[test]
+    fn rereading_status_never_recounts() {
+        let d = Dir::new();
+        drive(&d, vec![bill(done(), "A", 4, 1)]).unwrap();
+        for _ in 0..3 {
+            assert_eq!(d.session().status()["usage"]["api_call_count"], 1);
+        }
+        assert_eq!(
+            sql_int(&d, "SELECT api_call_count FROM session_model_usage"),
+            1
+        );
+    }
+
+    #[test]
+    fn cache_and_reasoning_survive_reopen() {
+        let d = Dir::new();
+        let mut m = done();
+        m["usage"] = json!({"prompt_tokens":80,"completion_tokens":12,
+          "prompt_tokens_details":{"cached_tokens":25,"cache_write_tokens":10},
+          "completion_tokens_details":{"reasoning_tokens":8}});
+        drive(&d, vec![m]).unwrap();
+        let s = d.session().agent().usage.snapshot();
+        assert_eq!(s["input_tokens"], 45);
+        assert_eq!(s["cache_read_tokens"], 25);
+        assert_eq!(s["cache_write_tokens"], 10);
+        assert_eq!(s["reasoning_tokens"], 8);
+        assert_eq!(s["total_tokens"], 92);
+    }
+
+    #[test]
+    fn usage_never_enters_sqlite_messages() {
+        let d = Dir::new();
+        let mut m = bill(tool().0, "A", 4, 1);
+        m["usage"]["private"] = json!("not-for-history");
+        drive(&d, vec![m, bill(done(), "B", 8, 2)]).unwrap();
+        assert_eq!(sql_int(&d,"SELECT count(*) FROM messages WHERE json_type(body,'$.usage') IS NOT NULL OR instr(body,'not-for-history')>0"),0);
+    }
+
+    #[test]
+    fn silent_retries_are_metered_without_tool_claims() {
+        let d = Dir::new();
+        let m = bill(bad(), "A", 10, 1);
+        drive(&d, vec![m.clone(), m, bill(done(), "A", 20, 3)]).unwrap();
+        let s = d.session();
+        assert_eq!(s.agent().history().len(), 2);
+        assert_eq!(s.status()["usage"]["api_call_count"], 3);
+        assert_eq!(s.status()["usage"]["total_tokens"], 45);
+        assert_eq!(dispatches(&d), 0);
+    }
+
+    #[test]
+    fn feedback_round_has_no_unmatched_calls() {
+        let d = Dir::new();
+        let mut replies = vec![pair(tool().0, bad()); 3];
+        replies.push(done());
+        drive(&d, replies).unwrap();
+        let s = d.session();
+        let h = s.agent().history();
+        assert_eq!(h.len(), 5);
+        assert_eq!(h[2]["tool_call_id"], h[1]["tool_calls"][0]["id"]);
+        assert_eq!(h[3]["tool_call_id"], h[1]["tool_calls"][1]["id"]);
+        assert_eq!(s.agent().todos.snapshot()["revision"], 0);
+        assert_eq!(dispatches(&d), 0);
+    }
+
+    #[test]
+    fn only_corrected_call_has_dispatch_evidence() {
+        let d = Dir::new();
+        let mut replies = vec![bad(); 3];
+        replies.extend([tool().0, done()]);
+        drive(&d, replies).unwrap();
+        let s = d.session();
+        assert_eq!(dispatches(&d), 1);
+        assert_eq!(sql_int(&d, "SELECT seq FROM tool_dispatch_attempts"), 3);
+        assert_eq!(s.agent().todos.snapshot()["revision"], 1);
+        assert_eq!(s.status()["usage"]["api_call_count"], 5);
+    }
+
+    #[test]
+    fn unknown_first_slot_does_not_shift_valid_dispatch() {
+        let d = Dir::new();
+        drive(&d, vec![pair(unknown(), tool().0), done()]).unwrap();
+        assert_eq!(dispatches(&d), 1);
+        assert_eq!(sql_int(&d, "SELECT slot FROM tool_dispatch_attempts"), 1);
+        assert_eq!(d.session().agent().todos.snapshot()["revision"], 1);
+    }
+
+    #[test]
+    fn only_a_read_survives_invalid_json() {
+        let d = Dir::new();
+        let mut read = tool().0;
+        read["tool_calls"][0]["function"]["arguments"] = Value::Null;
+        drive(&d, vec![pair(read, bad()), done()]).unwrap();
+        assert_eq!(dispatches(&d), 1);
+        assert_eq!(sql_int(&d, "SELECT slot FROM tool_dispatch_attempts"), 0);
+        assert_eq!(d.session().agent().todos.snapshot()["revision"], 0);
+    }
+
+    #[test]
+    fn third_bad_name_is_not_committed_as_a_tool_call() {
+        let d = Dir::new();
+        assert!(drive(&d, vec![unknown(); 3]).is_err());
+        let s = d.session();
+        assert_eq!(s.status()["phase"], "stopped");
+        assert_eq!(s.status()["usage"]["api_call_count"], 3);
+        assert_eq!(s.agent().history().len(), 5);
+        assert!(!s.verdict().eligible());
+        assert_eq!(dispatches(&d), 0);
+    }
+
+    #[test]
+    fn exhausted_arguments_leave_exactly_two_feedback_pairs() {
+        let d = Dir::new();
+        assert_eq!(
+            drive(&d, vec![bad(); 9]).unwrap_err(),
+            "malformed_tool_call"
+        );
+        let s = d.session();
+        assert_eq!(s.status()["phase"], "stopped");
+        assert_eq!(s.status()["usage"]["api_call_count"], 9);
+        assert_eq!(s.agent().history().len(), 5);
+        assert_eq!(dispatches(&d), 0);
+    }
+
+    #[test]
+    fn truncated_write_stops_without_storing_arguments() {
+        let d = Dir::new();
+        let mut m = tool().0;
+        m["tool_calls"][0]["function"]["arguments"] = json!("{\"private\":");
+        assert_eq!(
+            drive(&d, vec![m]).unwrap_err(),
+            "truncated tool call arguments"
+        );
+        let s = d.session();
+        assert_eq!(s.status()["phase"], "stopped");
+        assert_eq!(s.agent().history().len(), 1);
+        assert_eq!(dispatches(&d), 0);
+        assert_eq!(s.status()["usage"]["api_call_count"], 1);
+    }
+
+    #[test]
+    fn exhausted_silent_retry_is_not_resumable() {
+        let d = Dir::new();
+        assert_eq!(drive(&d, vec![bad()]).unwrap_err(), "step budget exhausted");
+        let mut s = d.session();
+        assert_eq!(s.status()["phase"], "stopped");
+        assert!(s.resume(&mut answer()).is_err());
+    }
+
+    #[test]
+    fn resume_updates_totals_without_dispatch() {
+        let d = Dir::new();
+        pause(&d);
+        d.session()
+            .resume(&mut Mock(bill(done(), "A", 4, 2)))
+            .unwrap();
+        let s = d.session();
+        assert_eq!(s.status()["usage"]["api_call_count"], 2);
+        assert_eq!(s.status()["usage"]["total_tokens"], 6);
+        assert_eq!(dispatches(&d), 1);
+    }
+
+    #[test]
+    fn rejected_resume_is_charged_once() {
+        let d = Dir::new();
+        pause(&d);
+        assert!(d
+            .session()
+            .resume(&mut Mock(bill(tool().0, "A", 12, 3)))
+            .is_err());
+        assert!(d.session().resume(&mut answer()).is_err());
+        assert_eq!(d.session().status()["usage"]["api_call_count"], 2);
+        assert_eq!(dispatches(&d), 1);
+    }
+
+    #[test]
+    fn answer_only_override_is_respected() {
+        struct AnswerOnly;
+        impl Provider for AnswerOnly {
+            fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+                panic!("ordinary completion")
+            }
+            fn answer_only(&mut self, _: &[Value]) -> Result<Value, String> {
+                Ok(bill(done(), "A", 5, 2))
+            }
+        }
+        let d = Dir::new();
+        pause(&d);
+        d.session().resume(&mut AnswerOnly).unwrap();
+        assert_eq!(d.session().status()["usage"]["total_tokens"], 7);
+    }
+
+    #[test]
+    fn cli_status_exposes_usage_not_payload() {
+        let d = Dir::new();
+        let input = json!({"choices":[{"message":done(),"finish_reason":"stop"}],
+          "usage":{"prompt_tokens":20,"completion_tokens":3,"cost":0.5,"private":"omit"}});
+        let out = d.command(
+            &["chat", "--session", "s", "go"],
+            d.0.to_str(),
+            &format!("{input}\n"),
+        );
+        assert!(out.status.success(), "{:?}", out.stderr);
+        let status = d.command(&["status", "s"], d.0.to_str(), "");
+        let s: Value = serde_json::from_slice(&status.stdout).unwrap();
+        assert_eq!(s["usage"]["total_tokens"], 23);
+        assert_eq!(s["usage"]["estimated_cost_usd"], 0.5);
+        assert!(!s.to_string().contains("omit"));
+    }
+
+    #[test]
+    fn cli_resume_preserves_envelope_usage() {
+        let d = Dir::new();
+        pause(&d);
+        let input = json!({"choices":[{"message":done(),"finish_reason":"stop"}],
+          "usage":{"prompt_tokens":10,"completion_tokens":4}});
+        let out = d.command(&["resume", "s"], d.0.to_str(), &format!("{input}\n"));
+        assert!(out.status.success(), "{:?}", out.stderr);
+        assert_eq!(d.session().status()["usage"]["total_tokens"], 14);
+        assert_eq!(dispatches(&d), 1);
+    }
+
+    #[test]
+    fn cli_sse_usage_trailer_is_counted_once() {
+        let d = Dir::new();
+        let input = concat!(
+            "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\n",
+            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":4}}\n\n",
+            "data: [DONE]\n\n"
+        );
+        let out = d.command(&["chat", "--session", "s", "go"], d.0.to_str(), input);
+        assert!(out.status.success(), "{:?}", out.stderr);
+        let s = d.session().status();
+        assert_eq!(s["usage"]["api_call_count"], 1);
+        assert_eq!(s["usage"]["total_tokens"], 16);
+    }
+
+    #[test]
+    fn stale_turn_cannot_charge_another_writer() {
+        struct Advance(PathBuf);
+        impl Provider for Advance {
+            fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+                Connection::open(&self.0)
+                    .unwrap()
+                    .execute("UPDATE sessions SET revision=revision+1 WHERE id='s'", [])
+                    .unwrap();
+                Ok(bill(tool().0, "A", 99, 2))
+            }
+        }
+        let d = Dir::new();
+        let error = d.session().turn("go", &mut Advance(d.db()), 2).unwrap_err();
+        assert!(error.contains("concurrently"));
+        assert_eq!(sql_int(&d, "SELECT api_call_count FROM sessions"), 0);
+        assert_eq!(sql_int(&d, "SELECT count(*) FROM session_model_usage"), 0);
+        assert_eq!(dispatches(&d), 0);
+    }
+
+    #[test]
+    fn deleted_session_is_not_recreated_by_late_reply() {
+        struct Delete(PathBuf);
+        impl Provider for Delete {
+            fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+                Connection::open(&self.0)
+                    .unwrap()
+                    .execute_batch("DELETE FROM messages;DELETE FROM sessions;")
+                    .unwrap();
+                Ok(bill(done(), "A", 8, 4))
+            }
+        }
+        let d = Dir::new();
+        assert!(d.session().turn("go", &mut Delete(d.db()), 1).is_err());
+        assert_eq!(sql_int(&d, "SELECT count(*) FROM sessions"), 0);
+    }
+
+    #[test]
+    fn model_ledger_failure_rolls_back_session_and_prevents_dispatch() {
+        let d = Dir::new();
+        let mut s = d.session();
+        connection(&d)
+            .execute_batch(
+                "CREATE TRIGGER no_model BEFORE INSERT ON session_model_usage
+            BEGIN SELECT raise(ABORT,'no model entry'); END;",
+            )
+            .unwrap();
+        let error = s
+            .turn("go", &mut Mock(bill(tool().0, "A", 9, 1)), 1)
+            .unwrap_err();
+        assert!(error.contains("no model entry"));
+        assert_eq!(s.agent().usage.session_api_calls, 0);
+        assert_eq!(d.session().status()["usage"]["api_call_count"], 0);
+        assert_eq!(dispatches(&d), 0);
+    }
+
+    #[test]
+    fn estimate_failure_rolls_back_both_ledgers() {
+        let d = Dir::new();
+        let mut s = d.session();
+        connection(&d).execute_batch("CREATE TRIGGER fail_cost BEFORE UPDATE OF estimated_cost_usd ON session_model_usage
+            BEGIN SELECT raise(ABORT,'no estimate'); END;").unwrap();
+        let error = s
+            .turn("go", &mut Mock(bill(tool().0, "A", 9, 1)), 1)
+            .unwrap_err();
+        assert!(error.contains("no estimate"));
+        assert_eq!(sql_int(&d, "SELECT api_call_count FROM sessions"), 0);
+        assert_eq!(sql_int(&d, "SELECT count(*) FROM session_model_usage"), 0);
+        assert_eq!(dispatches(&d), 0);
+    }
+
+    #[test]
+    fn overflow_never_converts_stored_integer_to_real() {
+        let d = Dir::new();
+        drive(&d, vec![bill(done(), "A", i64::MAX, 0)]).unwrap();
+        assert!(drive(&d, vec![bill(done(), "A", 1, 0)]).is_err());
+        assert_eq!(sql_int(&d, "SELECT input_tokens FROM sessions"), i64::MAX);
+        assert_eq!(
+            sql_int(&d, "SELECT input_tokens FROM session_model_usage"),
+            i64::MAX
+        );
+        assert_eq!(d.session().status()["usage"]["api_call_count"], 1);
+    }
+
+    #[test]
+    fn nonfinite_cost_sum_does_not_corrupt_database() {
+        let d = Dir::new();
+        let mut m = done();
+        m["usage"] = json!({"cost":f64::MAX});
+        drive(&d, vec![m.clone()]).unwrap();
+        assert!(drive(&d, vec![m]).is_err());
+        let s = d.session().status();
+        assert_eq!(s["usage"]["api_call_count"], 1);
+        assert_eq!(s["usage"]["estimated_cost_usd"], f64::MAX);
+    }
+
+    #[test]
+    fn prior_usage_schema_upgrades_without_repricing() {
+        let d = Dir::new();
+        drive(&d, vec![bill(done(), "A", 12, 4)]).unwrap();
+        connection(&d)
+            .execute_batch(
+                "
+            ALTER TABLE sessions DROP COLUMN estimated_cost_usd;
+            ALTER TABLE sessions DROP COLUMN cost_status;
+            ALTER TABLE session_model_usage DROP COLUMN estimated_cost_usd;
+            ALTER TABLE session_model_usage DROP COLUMN cost_status;
+        ",
+            )
+            .unwrap();
+        let old = d.session().status();
+        assert_eq!(old["usage"]["total_tokens"], 16);
+        assert!(old["usage"]["estimated_cost_usd"].is_null());
+        drive(&d, vec![bill(done(), "A", 5, 1)]).unwrap();
+        let s = d.session().status();
+        assert_eq!(s["usage"]["total_tokens"], 22);
+        assert_eq!(s["usage"]["api_call_count"], 2);
+        assert_eq!(s["usage"]["cost_status"], "estimated");
+        assert_eq!(
+            sql_int(
+                &d,
+                "SELECT count(*) FROM session_model_usage WHERE cost_status='estimated'"
+            ),
+            1
+        );
+    }
+}

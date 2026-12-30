@@ -184,3 +184,51 @@ pub fn normalize_usage(u: &Value, provider: &str, mode: &str) -> CanonicalUsage 
         cache_write_by_ttl,
     }
 }
+/// The request, rather than the model's generated text, supplies the rate
+/// card. Missing prices for nonzero token categories make the cost unknown.
+fn estimated_usd(
+    counts: &crate::persistence::conversation::usage::TokenCounts,
+    rates: &Value,
+) -> Option<f64> {
+    let mut total = 0.;
+    for (count, key) in [
+        (counts.input_tokens, "input_cost_per_million"),
+        (counts.output_tokens, "output_cost_per_million"),
+        (counts.cache_read_tokens, "cache_read_cost_per_million"),
+        (counts.cache_write_tokens, "cache_write_cost_per_million"),
+    ] {
+        if count <= 0 {
+            continue;
+        }
+        let rate = number(&rates[key])?;
+        if rate < 0. {
+            return None;
+        }
+        total += rate * (count as f64 / 1_000_000.);
+    }
+    (total.is_finite()).then_some(total)
+}
+fn number(value: &Value) -> Option<f64> {
+    value
+        .as_f64()
+        .or_else(|| value.as_str()?.trim().parse().ok())
+        .filter(|n| n.is_finite())
+}
+
+/// One estimate shared by the empty-response guard and the usage ledger.
+/// A free response with a quoted zero is distinct from an unknown price.
+pub(crate) fn response_cost(raw: &Value, usage: &CanonicalUsage, options: &Value) -> Option<f64> {
+    if let Some(amount) = ["cost_usd", "cost"]
+        .into_iter()
+        .find_map(|k| number(&raw[k]).filter(|v| *v >= 0.))
+    {
+        return Some(amount);
+    }
+    if usage.total_tokens() == 0 {
+        return None;
+    }
+    let rates = options
+        .get("pricing")
+        .unwrap_or(&options["profile"]["pricing"]);
+    estimated_usd(&usage.tokens, rates)
+}

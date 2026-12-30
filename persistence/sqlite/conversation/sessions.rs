@@ -56,6 +56,7 @@ impl Store {
             .optional()
             .map_err(err)?
             .ok_or("session not found or archived")?;
+        let usage = Self::load_usage(&tx, id)?;
         let history = read_resume(&tx, id, saved, limit)?;
         let todos = TodoStore::restore(
             &serde_json::from_str(&snapshot).map_err(|_| "invalid task snapshot")?,
@@ -71,11 +72,79 @@ impl Store {
                 phase,
             },
             Agent {
+                usage,
                 history,
                 todos,
                 ..Agent::default()
             },
         ))
+    }
+
+    fn load_usage(
+        db: &Connection,
+        id: &str,
+    ) -> Result<crate::agent::turn_usage::SessionUsage, String> {
+        use crate::agent::{turn_usage::SessionUsage, usage_pricing::CanonicalUsage};
+        use crate::persistence::conversation::usage::TokenCounts;
+        let (calls,tokens,cost,status) = db.query_row(
+            "SELECT api_call_count,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,coalesce(estimated_cost_usd,0),cost_status
+             FROM sessions WHERE id=?1", [id],|row| Ok((row.get::<_,u64>(0)?,TokenCounts {
+                input_tokens:row.get(1)?,output_tokens:row.get(2)?,cache_read_tokens:row.get(3)?,
+                cache_write_tokens:row.get(4)?,reasoning_tokens:row.get(5)?,
+            },row.get::<_,f64>(6)?,row.get::<_,Option<String>>(7)?))
+        ).map_err(err)?;
+        // The store keeps the upstream status, not a count: an estimate restores as one priced call.
+        let priced = u64::from(status.as_deref() == Some("estimated"));
+        tokens.validate()?;
+        if !cost.is_finite() || cost < 0. {
+            return Err("invalid stored cost estimate".into());
+        }
+        let mut usage = SessionUsage {
+            session_api_calls: calls,
+            estimated_cost_usd: cost,
+            priced_api_calls: priced,
+            ..Default::default()
+        };
+        usage.add_session_usage(&CanonicalUsage {
+            tokens,
+            ..Default::default()
+        });
+        Ok(usage)
+    }
+
+    /// Book even a response that will never be appended to the transcript.
+    /// Never recreate a deleted session or charge a stale turn to a new owner.
+    pub(crate) fn record_usage(
+        &mut self,
+        delta: &crate::persistence::conversation::usage::UsageDelta,
+        model: &str,
+        amount: Option<f64>,
+    ) -> Result<(), String> {
+        crate::persistence::core::io_guard::check_storage_io("record response usage")?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(err)?;
+        ensure_not_rotated(&tx, &self.id)?;
+        let current: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sessions WHERE id=?1 AND revision=?2 AND archived=0)",
+                params![self.id, self.revision],
+                |r| r.get(0),
+            )
+            .map_err(err)?;
+        if !current {
+            return Err("session changed concurrently".into());
+        }
+        super::_store::usage::update_token_counts(&tx, &self.id, delta, Some(model), false, false)
+            .map_err(err)?;
+        if let Some(amount) = amount {
+            super::_store::usage::add_response_cost(&tx, &self.id, model, amount).map_err(err)?;
+        }
+        // SQLite promotes overflowing integer sums to REAL. Roll back the
+        // whole receipt rather than leave a session that cannot be reopened.
+        Self::load_usage(&tx, &self.id)?;
+        tx.commit().map_err(err)
     }
 
     /// Commit the dispatch claim after approval but before entering the handler.

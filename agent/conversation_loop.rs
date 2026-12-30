@@ -24,6 +24,30 @@ pub(crate) fn run_with_compaction(
     prompt: &str,
     provider: &mut impl Provider,
     budget: usize,
+    store: Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,
+    compression: Option<&mut super::conversation_compression::Compression<'_>>,
+) -> Result<String, String> {
+    agent.retry_receipts = Default::default();
+    agent.last_retry_receipts.clear();
+    agent.turn_summary.begin();
+    agent.tool_tally.reset();
+    let outcome = drive(agent, prompt, provider, budget, store, compression);
+    let mut diagnostics = json!({
+        "completed":outcome.is_ok(),
+        "interrupted":matches!(&outcome, Err(e) if e=="turn interrupted")
+    });
+    agent.retry_receipts.export(&mut diagnostics);
+    if let Some(receipts) = diagnostics["retry_receipts"].as_array_mut() {
+        agent.last_retry_receipts = std::mem::take(receipts);
+    }
+    outcome
+}
+
+fn drive(
+    agent: &mut Agent,
+    prompt: &str,
+    provider: &mut impl Provider,
+    budget: usize,
     mut store: Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,
     mut compression: Option<&mut super::conversation_compression::Compression<'_>>,
 ) -> Result<String, String> {
@@ -41,7 +65,7 @@ pub(crate) fn run_with_compaction(
     if budget == 0 {
         return Err("empty step budget".into());
     }
-    agent.tool_tally.reset();
+    let mut validation = super::turn_tool_validation::Validation::default();
     agent.guardrails.reset_for_turn();
     if agent.interrupts.is_interrupt_requested() {
         return Err("turn interrupted".into());
@@ -74,6 +98,7 @@ pub(crate) fn run_with_compaction(
             save(&mut store, agent, "following")?;
         }
         agent.interrupts.set_active(true, false);
+        let started = std::time::Instant::now();
         let reply = match compression.as_deref_mut() {
             Some(controller) => super::conversation_compression::model_request(
                 agent,
@@ -94,6 +119,13 @@ pub(crate) fn run_with_compaction(
             None => recovery.request(agent, provider, &empty),
         };
         agent.interrupts.set_active(false, false);
+        if let Ok(response) = &reply {
+            agent.usage.book(
+                &response.usage,
+                started.elapsed().as_secs_f64(),
+                store.as_deref_mut(),
+            )?;
+        }
         if agent.interrupts.is_interrupt_requested() {
             stop_partial(&mut store, agent, &recovery)?;
             return Err("turn interrupted".into());
@@ -101,7 +133,7 @@ pub(crate) fn run_with_compaction(
         let reply = match reply {
             Ok(reply) => reply,
             Err(error) => {
-                if recovery.pending() || empty.pending() {
+                if recovery.pending() || empty.pending() || validation.pending() {
                     stop_partial(&mut store, agent, &recovery)?
                 }
                 return Err(error);
@@ -114,7 +146,7 @@ pub(crate) fn run_with_compaction(
         ) {
             Ok(calls) => calls,
             Err(error) => {
-                if recovery.pending() || empty.pending() {
+                if recovery.pending() || empty.pending() || validation.pending() {
                     stop_partial(&mut store, agent, &recovery)?
                 }
                 return Err(error);
@@ -178,6 +210,7 @@ pub(crate) fn run_with_compaction(
                     continue;
                 }
             }
+            agent.usage.accept(&reply.usage);
             empty.reset_streak();
             msg["content"] = text.clone().into();
             if matches!(
@@ -208,9 +241,28 @@ pub(crate) fn run_with_compaction(
             save(&mut store, agent, "complete")?;
             return Ok(text);
         }
-        super::turn_tool_validation::repair_turn_tool_ids(&mut msg, &agent.history, &[])?;
+        use super::turn_tool_validation::Decision;
+        let slots = match validation.prepare(&mut msg, &agent.history, &mut agent.retry_receipts) {
+            Ok(Decision::Retry) => {
+                if iterations.remaining() == 0 {
+                    save(&mut store, agent, "stopped")?;
+                }
+                continue;
+            }
+            Ok(Decision::Round(slots)) => slots,
+            Err(reason) => {
+                save(&mut store, agent, "stopped")?;
+                return Err(reason);
+            }
+        };
+        if slots
+            .iter()
+            .any(|s| matches!(s, super::turn_tool_validation::Slot::Run(_)))
+        {
+            agent.usage.accept(&reply.usage);
+        }
         agent.interrupts.set_active(false, true);
-        let round = super::turn_tool_round::run_tool_round(agent, msg, store.as_deref_mut());
+        let round = super::turn_tool_round::run_tool_round(agent, msg, slots, store.as_deref_mut());
         agent.interrupts.set_active(false, false);
         empty.tool_result(round?);
         had_tools = true;
@@ -783,7 +835,7 @@ mod empty_loop_tests {
     #[test]
     fn unsuccessful_tool_cannot_confirm_success() {
         let mut failed = call("Saved.");
-        failed["tool_calls"][0]["function"]["arguments"] = json!("{");
+        failed["tool_calls"][0]["function"]["arguments"] = json!(r#"{"todos":false}"#);
         let mut p = fixture(vec![failed, text(""), text("Not saved.")]);
         let mut a = Agent::default();
         assert_eq!(a.turn("go", &mut p, 3).unwrap(), "Not saved.");
@@ -845,5 +897,369 @@ mod empty_loop_tests {
             }
         }
         assert_eq!(Agent::default().turn("go", &mut Single, 1).unwrap(), "");
+    }
+}
+
+#[cfg(test)]
+mod validation_loop_tests {
+    use super::*;
+    use crate::agent::{
+        interrupt_control::InterruptControl, turn_response_check::TurnReply,
+        turn_truncation::RetryOptions,
+    };
+    use std::collections::VecDeque;
+
+    #[derive(Default)]
+    struct Script {
+        replies: VecDeque<Value>,
+        seen: Vec<Vec<Value>>,
+        cancel_at: Option<usize>,
+    }
+
+    impl Provider for Script {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            panic!("unexpected single request")
+        }
+        fn complete_for_turn(
+            &mut self,
+            history: &[Value],
+            control: &InterruptControl,
+            _: RetryOptions,
+        ) -> Result<TurnReply, String> {
+            self.seen.push(history.to_vec());
+            if self.cancel_at == Some(self.seen.len()) {
+                control.request(None, true, None, None);
+            }
+            let v = self.replies.pop_front().ok_or("no response")?;
+            TurnReply::from_response(v, &Value::Null, &Value::Null)
+        }
+        fn wait_for_empty_retry(&mut self, _: std::time::Duration, _: &InterruptControl) {}
+    }
+
+    fn script(replies: Vec<Value>) -> Script {
+        Script {
+            replies: replies.into(),
+            ..Default::default()
+        }
+    }
+    fn msg(text: &str) -> Value {
+        json!({"role":"assistant","content":text,"finish_reason":"stop"})
+    }
+    fn request(name: &str, args: Value) -> Value {
+        json!({"role":"assistant","tool_calls":[{"type":"function","id":"a","function":{"name":name,"arguments":args}}]})
+    }
+    fn write() -> Value {
+        request("todo", json!({"todos":[{"id":"1","content":"one"}]}))
+    }
+    fn bad() -> Value {
+        request("todo", json!("{bad}"))
+    }
+    fn unknown() -> Value {
+        request("external", json!({}))
+    }
+    fn combine(mut first: Value, second: Value) -> Value {
+        let mut c = second["tool_calls"][0].clone();
+        c["id"] = json!("b");
+        first["tool_calls"].as_array_mut().unwrap().push(c);
+        first
+    }
+    fn run(replies: Vec<Value>) -> Agent {
+        let mut a = Agent::default();
+        let n = replies.len();
+        assert_eq!(a.turn("go", &mut script(replies), n).unwrap(), "done");
+        a
+    }
+
+    #[test]
+    fn dictionary_write_reaches_local_handler() {
+        let a = run(vec![write(), msg("done")]);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+        let f = &a.history()[1]["tool_calls"][0]["function"];
+        assert_eq!(f["name"], "todo_list");
+        assert!(f["arguments"].is_string());
+        assert_eq!(a.turn_summary.tally.total_tools(), 1);
+    }
+
+    #[test]
+    fn empty_args_read_does_not_change_revision() {
+        let a = run(vec![request("TodoList", Value::Null), msg("done")]);
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+        assert_eq!(
+            a.history()[1]["tool_calls"][0]["function"]["arguments"],
+            "{}"
+        );
+        assert!(a.tool_tally.may_have_run());
+    }
+
+    #[test]
+    fn silent_retries_do_not_pollute_the_wire() {
+        let mut p = script(vec![bad(), bad(), write(), msg("done")]);
+        let mut a = Agent::default();
+        a.turn("go", &mut p, 4).unwrap();
+        assert_eq!(p.seen[0], p.seen[1]);
+        assert_eq!(p.seen[1], p.seen[2]);
+        assert_eq!(p.seen[3].len(), 3);
+        assert_eq!(a.tool_tally.attempted, 1);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+    }
+
+    #[test]
+    fn repaired_receipt_excludes_hidden_characters() {
+        let mut m = bad();
+        m["content"] = json!("<think>private</think>回答");
+        let a = run(vec![m, write(), msg("done")]);
+        assert_eq!(a.retry_receipts().len(), 1);
+        let r = &a.retry_receipts()[0];
+        assert_eq!(r["attempts"], 1);
+        assert_eq!(r["cause"], "invalid_tool_args");
+        assert_eq!(r["resolution"], "repaired");
+        assert_eq!(r["discarded_chars"], 2);
+        assert!(!r.to_string().contains("private"));
+    }
+
+    #[test]
+    fn answer_after_unknown_resolves_receipt() {
+        let a = run(vec![unknown(), msg("done")]);
+        assert_eq!(a.retry_receipts()[0]["cause"], "invalid_tool_name");
+        assert_eq!(a.retry_receipts()[0]["resolution"], "repaired");
+        assert_eq!(a.turn_summary.tally.total_tools(), 0);
+        assert_eq!(a.tool_tally.not_started, 1);
+    }
+
+    #[test]
+    fn third_unknown_stops_before_append() {
+        let mut p = script(vec![unknown(), unknown(), unknown(), write()]);
+        let mut a = Agent::default();
+        assert_eq!(
+            a.turn("go", &mut p, 20).unwrap_err(),
+            "invalid tool name retry limit reached"
+        );
+        assert_eq!(p.seen.len(), 3);
+        assert_eq!(a.history().len(), 5);
+        assert_eq!(a.retry_receipts()[0]["attempts"], 3);
+        assert_eq!(a.retry_receipts()[0]["resolution"], "exhausted");
+        assert!(!a.tool_tally.may_have_run());
+        assert_eq!(a.usage.session_api_calls, 3);
+    }
+
+    #[test]
+    fn valid_member_interrupts_unknown_streak() {
+        let a = run(vec![
+            unknown(),
+            unknown(),
+            combine(unknown(), write()),
+            unknown(),
+            msg("done"),
+        ]);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+        assert_eq!(a.retry_receipts().len(), 2);
+        assert_eq!(a.retry_receipts()[0]["attempts"], 2);
+        assert_eq!(a.retry_receipts()[1]["attempts"], 1);
+    }
+
+    #[test]
+    fn exhausted_arguments_never_trigger_dispatch() {
+        let mut a = Agent::default();
+        let mut p = script(vec![combine(write(), bad()); 10]);
+        assert_eq!(a.turn("go", &mut p, 12).unwrap_err(), "malformed_tool_call");
+        assert_eq!(p.seen.len(), 9);
+        assert_eq!(a.history().len(), 7);
+        assert_eq!(a.tool_tally.attempted, 4);
+        assert_eq!(a.tool_tally.not_started, 4);
+        assert_eq!(a.retry_receipts()[0]["attempts"], 9);
+        assert_eq!(a.retry_receipts()[0]["resolution"], "exhausted");
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+        assert_eq!(a.turn_summary.tally.total_tools(), 0);
+        assert_eq!(a.usage.session_api_calls, 9);
+    }
+
+    #[test]
+    fn feedback_preserves_call_result_pairing() {
+        let m = combine(write(), bad());
+        let mut p = script(vec![m.clone(), m.clone(), m, write(), msg("done")]);
+        let mut a = Agent::default();
+        a.turn("go", &mut p, 5).unwrap();
+        let h = &p.seen[3];
+        assert_eq!(h.len(), 4);
+        for i in 0..2 {
+            assert_eq!(h[i + 2]["role"], "tool");
+            assert_eq!(h[i + 2]["tool_call_id"], h[1]["tool_calls"][i]["id"]);
+            let error: Value = serde_json::from_str(h[i + 2]["content"].as_str().unwrap()).unwrap();
+            assert_eq!(error["executed"], false);
+        }
+        assert_ne!(a.history()[4]["tool_calls"][0]["id"], "a");
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+    }
+
+    #[test]
+    fn truncated_argument_stops_instead_of_retry() {
+        let mut a = Agent::default();
+        let mut p = script(vec![
+            combine(write(), request("todo", json!("{"))),
+            msg("done"),
+        ]);
+        assert_eq!(
+            a.turn("go", &mut p, 2).unwrap_err(),
+            "truncated tool call arguments"
+        );
+        assert_eq!(p.seen.len(), 1);
+        assert_eq!(a.history().len(), 1);
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+        assert!(a.retry_receipts().is_empty());
+    }
+
+    #[test]
+    fn silent_retry_consumes_last_step() {
+        let mut p = script(vec![bad(), write()]);
+        let mut a = Agent::default();
+        assert_eq!(
+            a.turn("go", &mut p, 1).unwrap_err(),
+            "step budget exhausted"
+        );
+        assert_eq!(p.seen.len(), 1);
+        assert_eq!(a.history().len(), 1);
+        assert_eq!(a.retry_receipts()[0]["resolution"], "exhausted");
+    }
+
+    #[test]
+    fn cancelled_retry_never_dispatches() {
+        let mut p = script(vec![bad(), write()]);
+        p.cancel_at = Some(2);
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 2).unwrap_err(), "turn interrupted");
+        assert_eq!(a.retry_receipts()[0]["resolution"], "stopped");
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+        assert_eq!(a.usage.session_api_calls, 2);
+    }
+
+    #[test]
+    fn transport_errors_are_not_returned_responses() {
+        let mut a = Agent::default();
+        assert_eq!(
+            a.turn("go", &mut script(vec![bad()]), 3).unwrap_err(),
+            "no response"
+        );
+        assert_eq!(a.usage.session_api_calls, 1);
+    }
+
+    #[test]
+    fn unknown_sibling_and_valid_write_keep_order() {
+        let a = run(vec![combine(unknown(), write()), msg("done")]);
+        assert_eq!(a.history()[2]["tool_call_id"], "a");
+        assert_eq!(a.history()[3]["tool_call_id"], "b");
+        assert_eq!(a.tool_tally.attempted, 2);
+        assert_eq!(a.tool_tally.not_started, 1);
+        assert_eq!(a.turn_summary.tally.total_tools(), 1);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+    }
+
+    #[test]
+    fn read_survives_closed_bad_json_sibling() {
+        let a = run(vec![
+            combine(bad(), request("todo", json!("{}"))),
+            msg("done"),
+        ]);
+        assert_eq!(a.tool_tally.not_started, 1);
+        assert_eq!(a.turn_summary.tally.total_tools(), 1);
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+        assert!(a.retry_receipts().is_empty());
+    }
+
+    #[test]
+    fn rejected_task_is_not_a_success_in_summary() {
+        let a = run(vec![request("todo", json!({"todos":false})), msg("done")]);
+        assert_eq!(a.turn_summary.tally.total_tools(), 0);
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+    }
+
+    #[test]
+    fn second_turn_resets_diagnostics_but_retains_usage() {
+        let mut a = run(vec![bad(), write(), msg("done")]);
+        a.turn("next", &mut script(vec![msg("ok")]), 1).unwrap();
+        assert!(a.retry_receipts().is_empty());
+        assert_eq!(a.turn_summary.tally.total_tools(), 0);
+        assert_eq!(a.tool_tally.attempted, 0);
+        assert_eq!(a.usage.session_api_calls, 4);
+    }
+
+    #[test]
+    fn silent_retries_count_tokens_but_do_not_calibrate() {
+        let mut m = bad();
+        m["usage"] = json!({"prompt_tokens":400,"completion_tokens":20});
+        let mut a = Agent::default();
+        a.turn("go", &mut script(vec![m]), 1).unwrap_err();
+        assert_eq!(a.usage.session_total_tokens, 420);
+        assert_eq!(a.usage.last_prompt_size_tokens, 0);
+        assert!(a.usage.last_turn_usage.is_none());
+    }
+
+    #[test]
+    fn only_last_accepted_response_sets_context() {
+        let mut m = write();
+        m["usage"] = json!({"prompt_tokens":50,"completion_tokens":10});
+        let mut b = bad();
+        b["usage"] = json!({"prompt_tokens":100,"completion_tokens":12});
+        let a = run(vec![m, b, msg("done")]);
+        assert_eq!(a.usage.session_total_tokens, 172);
+        assert_eq!(a.usage.last_prompt_size_tokens, 50);
+    }
+
+    #[test]
+    fn usage_never_reaches_history_or_next_request() {
+        let mut m = write();
+        m["usage"] = json!({"prompt_tokens":50,"irrelevant":"usage-marker"});
+        let mut p = script(vec![m, msg("done")]);
+        let mut a = Agent::default();
+        a.turn("go", &mut p, 2).unwrap();
+        assert!(a.history()[1].get("usage").is_none());
+        assert!(!json!(p.seen).to_string().contains("usage-marker"));
+    }
+
+    #[test]
+    fn length_retry_counts_both_responses() {
+        let mut first = msg("part");
+        first["finish_reason"] = json!("length");
+        first["usage"] = json!({"prompt_tokens":20,"completion_tokens":4});
+        let mut last = msg("done");
+        last["usage"] = json!({"prompt_tokens":25,"completion_tokens":5});
+        let mut a = Agent::default();
+        a.turn("go", &mut script(vec![first, last]), 2).unwrap();
+        assert_eq!(a.usage.session_total_tokens, 54);
+        assert_eq!(a.usage.last_prompt_size_tokens, 25);
+        assert_eq!(a.usage.session_api_calls, 2);
+    }
+
+    #[test]
+    fn empty_retry_cost_matches_ledger() {
+        let mut empty = msg("");
+        empty["usage"] = json!({"prompt_tokens":30,"completion_tokens":0,"cost_usd":"0.25"});
+        let a = run(vec![empty, msg("done")]);
+        assert_eq!(a.usage.estimated_cost_usd, 0.25);
+        assert_eq!(a.usage.session_api_calls, 2);
+        assert_eq!(a.usage.priced_api_calls, 1);
+        assert!(a.usage.last_turn_usage.is_none());
+    }
+
+    #[test]
+    fn filter_is_counted_but_does_not_calibrate() {
+        let mut filtered = msg("");
+        filtered["finish_reason"] = json!("content_filter");
+        filtered["usage"] = json!({"prompt_tokens":70});
+        let mut a = Agent::default();
+        assert!(a.turn("go", &mut script(vec![filtered]), 2).is_err());
+        assert_eq!(a.usage.session_prompt_tokens, 70);
+        assert!(a.usage.last_turn_usage.is_none());
+    }
+
+    #[test]
+    fn interrupted_finish_preserves_meter_without_replay() {
+        let mut interrupted = msg("partial");
+        interrupted["finish_reason"] = json!("interrupted");
+        interrupted["usage"] = json!({"completion_tokens":7});
+        let mut a = Agent::default();
+        assert!(a.turn("go", &mut script(vec![interrupted]), 1).is_err());
+        assert_eq!(a.usage.session_completion_tokens, 7);
+        assert!(a.history()[1].get("usage").is_none());
+        assert!(a.usage.last_turn_usage.is_none());
     }
 }

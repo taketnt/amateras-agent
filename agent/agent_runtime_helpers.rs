@@ -891,6 +891,36 @@ pub fn plan_cache_sections_for_destination(
     prompt_caching::plan_owned(messages, tools, &plan, &prefixes)
 }
 
+/// Match only a spelling of an available name. A similarity score is never
+/// authority to dispatch a different operation.
+pub(crate) fn repair_tool_call<'a>(raw: &str, available: &'a [&str]) -> Option<&'a str> {
+    let name = raw.split(['"', '\'', '<', '>']).next()?;
+    if name.is_empty() || name.len() > 128 || !name.is_ascii() {
+        return None;
+    }
+    let mut camel = String::new();
+    for (i, ch) in name.chars().enumerate() {
+        if i > 0 && ch.is_ascii_uppercase() {
+            camel.push('_');
+        }
+        camel.push(ch.to_ascii_lowercase());
+    }
+    let lower = name.to_ascii_lowercase();
+    let normalized = lower.replace([' ', '-'], "_");
+    let mut forms = [lower.as_str(), normalized.as_str(), camel.as_str()];
+    for _ in 0..=2 {
+        for form in &mut forms {
+            if let Some(&valid) = available.iter().find(|&&v| v == *form && !v.is_empty()) {
+                return Some(valid);
+            }
+            *form = form
+                .strip_suffix("tool")
+                .unwrap_or("")
+                .trim_end_matches(['_', '-']);
+        }
+    }
+    None
+}
 #[cfg(test)]
 mod repair_tests {
     use super::*;

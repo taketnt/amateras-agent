@@ -151,3 +151,171 @@ fn blocked_dispatch_never_changes_tasks() {
     );
     assert!(v["error"].is_string());
 }
+
+#[cfg(test)]
+mod validation_approval {
+    use super::*;
+    use std::collections::VecDeque;
+    use std::sync::{Arc, Mutex};
+
+    struct Script(VecDeque<Value>);
+    impl Provider for Script {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            self.0
+                .pop_front()
+                .ok_or_else(|| "unexpected provider request".into())
+        }
+    }
+    fn task(name: &str, args: Value) -> Value {
+        json!({"type":"function","id":"task","function":{"name":name,"arguments":args}})
+    }
+    fn write(name: &str) -> Value {
+        task(name, json!({"todos":[{"id":"1","content":"one"}]}))
+    }
+    fn batch(mut calls: Vec<Value>) -> Value {
+        for (i, c) in calls.iter_mut().enumerate() {
+            c["id"] = json!(format!("task-{i}"));
+        }
+        json!({"role":"assistant","tool_calls":calls})
+    }
+    fn finish(a: &mut Agent, mut steps: Vec<Value>) {
+        steps.push(json!({"role":"assistant","content":"done"}));
+        let budget = steps.len();
+        let mut p = Script(steps.into());
+        assert_eq!(a.turn("go", &mut p, budget).unwrap(), "done");
+    }
+    fn prompt_agent(choice: Choice) -> (Agent, Arc<Mutex<Vec<Value>>>) {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let record = seen.clone();
+        let mut agent = Agent::default();
+        agent.approvals = Gate::new(ask(), move |name, args, persistent| {
+            assert_eq!(name, "todo_list");
+            assert!(!persistent);
+            record.lock().unwrap().push(args.clone());
+            choice
+        });
+        (agent, seen)
+    }
+    #[test]
+    fn every_repaired_spelling_obeys_canonical_deny() {
+        for name in [
+            "TODO",
+            "todo-list",
+            "TodoList",
+            "todo list",
+            "TodoTool_tool",
+            "todo_list\" attr",
+        ] {
+            let mut a = Agent::default();
+            a.approvals.policy = Policy::parse(&json!({"todo_list":"deny"})).unwrap();
+            finish(&mut a, vec![batch(vec![write(name)])]);
+            assert_eq!(a.todos.snapshot()["revision"], 0, "{name}");
+            assert_eq!(a.tool_tally.refused, 1);
+            assert_eq!(a.turn_summary.tally.total_tools(), 0);
+        }
+    }
+    #[test]
+    fn final_dictionary_is_what_approval_sees() {
+        let (mut a, seen) = prompt_agent(Choice::Once);
+        let args = json!({"merge":true,"todos":[{"id":"1","content":"one"}]});
+        finish(&mut a, vec![batch(vec![task("TodoList", args.clone())])]);
+        assert_eq!(*seen.lock().unwrap(), vec![args]);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+    }
+    #[test]
+    fn nested_deny_is_evaluated_after_normalization() {
+        let mut a = Agent::default();
+        a.approvals.policy = Policy::parse(&json!({"todo_list(todos=one)":"deny"})).unwrap();
+        finish(&mut a, vec![batch(vec![write("todo-list")])]);
+        assert_eq!(a.tool_tally.refused, 1);
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+    }
+    #[test]
+    fn empty_args_are_presented_as_an_object() {
+        let (mut a, seen) = prompt_agent(Choice::Deny);
+        finish(&mut a, vec![batch(vec![task("todo", json!(" "))])]);
+        assert_eq!(*seen.lock().unwrap(), vec![json!({})]);
+        assert!(!a.tool_tally.may_have_run());
+    }
+    #[test]
+    fn invalid_name_never_prompts() {
+        let (mut a, seen) = prompt_agent(Choice::Once);
+        finish(&mut a, vec![batch(vec![write("todo_lists"), write("")])]);
+        assert!(seen.lock().unwrap().is_empty());
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+    }
+    #[test]
+    fn unknown_sibling_does_not_bypass_local_prompt() {
+        let (mut a, seen) = prompt_agent(Choice::Deny);
+        finish(&mut a, vec![batch(vec![write("external"), write("todo")])]);
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        assert_eq!(a.tool_tally.refused, 1);
+        assert_eq!(a.tool_tally.not_started, 1);
+        assert!(!a.tool_tally.may_have_run());
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+    }
+    #[test]
+    fn feedback_for_bad_sibling_has_no_authorization() {
+        let (mut a, seen) = prompt_agent(Choice::Once);
+        let invalid = batch(vec![write("todo_list"), task("todo", json!("[]"))]);
+        finish(&mut a, vec![invalid; 3]);
+        assert!(seen.lock().unwrap().is_empty());
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+        assert_eq!(a.tool_tally.not_started, 2);
+    }
+    #[test]
+    fn only_corrected_response_consumes_one_time_choice() {
+        let (mut a, seen) = prompt_agent(Choice::Once);
+        let invalid = batch(vec![write("todo"), task("todo", json!("{bad}"))]);
+        let mut steps = vec![invalid; 3];
+        steps.push(batch(vec![write("TodoList")]));
+        finish(&mut a, steps);
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+        assert_eq!(a.turn_summary.tally.total_tools(), 1);
+    }
+    #[test]
+    fn salvaged_read_still_needs_permission() {
+        let (mut a, seen) = prompt_agent(Choice::Deny);
+        finish(
+            &mut a,
+            vec![batch(vec![
+                task("todo", json!("{bad}")),
+                task("todo", json!("{}")),
+            ])],
+        );
+        assert_eq!(*seen.lock().unwrap(), vec![json!({})]);
+        assert_eq!(a.tool_tally.refused, 1);
+        assert_eq!(a.turn_summary.tally.total_tools(), 0);
+    }
+    #[test]
+    fn truncated_sibling_never_prompts_for_earlier_write() {
+        let (mut a, seen) = prompt_agent(Choice::Once);
+        let calls = batch(vec![write("todo"), task("todo", json!("{"))]);
+        assert!(a.turn("go", &mut Script([calls].into()), 1).is_err());
+        assert!(seen.lock().unwrap().is_empty());
+        assert_eq!(a.todos.snapshot()["revision"], 0);
+    }
+    #[test]
+    fn repaired_name_shares_grant_only_for_identical_arguments() {
+        let (mut a, seen) = prompt_agent(Choice::Session);
+        finish(&mut a, vec![batch(vec![write("TodoList")])]);
+        finish(&mut a, vec![batch(vec![write("todo")])]);
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        finish(
+            &mut a,
+            vec![batch(vec![task("todo_list", json!({"todos":[]}))])],
+        );
+        assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+    #[test]
+    fn changed_policy_overrides_earlier_repaired_grant() {
+        let (mut a, seen) = prompt_agent(Choice::Session);
+        finish(&mut a, vec![batch(vec![write("todo")])]);
+        a.approvals.policy = Policy::parse(&json!({"todo_list":"deny"})).unwrap();
+        finish(&mut a, vec![batch(vec![write("TodoList")])]);
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        assert_eq!(a.tool_tally.refused, 1);
+        assert_eq!(a.todos.snapshot()["revision"], 1);
+    }
+}

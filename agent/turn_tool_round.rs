@@ -1,7 +1,7 @@
 use super::{
     tool_attempts::Attempts,
     tool_guardrails::{toolguard_note, toolguard_synthetic_result},
-    turn_tool_validation::validate_tool_calls,
+    turn_tool_validation::{validate_tool_calls, Slot},
 };
 use crate::{
     persistence::sqlite::conversation::sessions::Store,
@@ -63,6 +63,7 @@ fn tool_reply(msg: &Value, successful: bool) -> ToolReply {
 pub(crate) fn run_tool_round(
     agent: &mut Agent,
     mut msg: Value,
+    slots: Vec<Slot>,
     mut store: Option<&mut Store>,
 ) -> Result<ToolReply, String> {
     stage_tool_call_message(&mut msg);
@@ -71,10 +72,9 @@ pub(crate) fn run_tool_round(
         .filter(|a| !a.is_empty())
         .ok_or("missing tool batch")?;
     validate_tool_calls(calls)?;
-    let parsed: Result<Vec<_>, _> = calls
-        .iter()
-        .map(|c| super::tool_executor::parse_tool_arguments(&c["function"]["arguments"]))
-        .collect();
+    if calls.len() != slots.len() {
+        return Err("mismatched tool validation slots".into());
+    }
     let mut attempts = Attempts::new(calls);
     let seq = agent.history.len();
     agent.history.push(msg.clone());
@@ -84,7 +84,7 @@ pub(crate) fn run_tool_round(
     let control = agent.interrupts.clone();
     let mut halted = false;
     let mut successful = true;
-    for (slot, c) in calls.iter().enumerate() {
+    for (slot, (c, action)) in calls.iter().zip(slots).enumerate() {
         let id = coalesce_tool_call_id(c);
         let function = &c["function"];
         let name = crate::session_rules::tool_call_entries::canonical_name(
@@ -93,53 +93,61 @@ pub(crate) fn run_tool_round(
         agent.tool_tally.count_attempt();
         let mut blocked = false;
         let mut entered = false;
-        let mut result = if parsed.is_err() {
-            agent.tool_tally.count_not_started();
-            json!({"error":"invalid tool call arguments in batch","executed":false}).to_string()
-        } else if halted || control.is_interrupt_requested() {
-            agent.tool_tally.count_not_started();
-            json!({"error":"turn stopped","executed":false}).to_string()
-        } else {
-            let args = parsed.as_ref().map_err(|_| "invalid arguments")?[slot].clone();
-            let before = agent.guardrails.before_call(name, &args);
-            if !before.allows_execution() {
-                blocked = true;
-                halted = before.should_halt();
-                toolguard_synthetic_result(&before)
-            } else {
-                let dispatched = crate::tools::calls::dispatch(agent, function, || {
-                    attempts.record(
-                        id,
-                        || control.is_interrupt_requested(),
-                        || {
-                            if let Some(db) = store.as_deref_mut() {
-                                db.record_dispatch(seq, slot, c)?
-                            }
-                            Ok(())
-                        },
-                    )?;
-                    entered = true;
-                    Ok(())
-                });
-                match dispatched {
-                    Err(e) => {
-                        agent.tool_tally.count_not_started();
-                        halted = true;
-                        e.to_string()
-                    }
-                    Ok(value) => {
-                        blocked = !entered;
-                        successful &= value["error"].is_null() && value["executed"] != false;
-                        let mut raw = value.to_string();
-                        let after = agent.guardrails.after_call(name, &args, Some(&raw), None);
-                        halted = after.should_halt();
-                        for note in [&before, &after] {
-                            if matches!(note.action, "warn" | "halt") && !note.message.is_empty() {
-                                raw.push_str("\n\n");
-                                raw.push_str(&toolguard_note(note));
-                            }
+        let mut result = match action {
+            Slot::Reject(reason) => {
+                agent.tool_tally.count_not_started();
+                reason.to_string()
+            }
+            Slot::Run(_) if halted || control.is_interrupt_requested() => {
+                agent.tool_tally.count_not_started();
+                json!({"error":"turn stopped","executed":false}).to_string()
+            }
+            Slot::Run(args) => {
+                let before = agent.guardrails.before_call(name, &args);
+                if !before.allows_execution() {
+                    blocked = true;
+                    halted = before.should_halt();
+                    toolguard_synthetic_result(&before)
+                } else {
+                    let dispatched = crate::tools::calls::dispatch(agent, function, || {
+                        attempts.record(
+                            id,
+                            || control.is_interrupt_requested(),
+                            || {
+                                if let Some(db) = store.as_deref_mut() {
+                                    db.record_dispatch(seq, slot, c)?
+                                }
+                                Ok(())
+                            },
+                        )?;
+                        entered = true;
+                        Ok(())
+                    });
+                    match dispatched {
+                        Err(e) => {
+                            agent.tool_tally.count_not_started();
+                            halted = true;
+                            e.to_string()
                         }
-                        raw
+                        Ok(value) => {
+                            blocked = !entered;
+                            let ok =
+                                entered && value["error"].is_null() && value["executed"] != false;
+                            successful &= ok;
+                            agent.turn_summary.record_tool(name, &value, !ok);
+                            let mut raw = value.to_string();
+                            let after = agent.guardrails.after_call(name, &args, Some(&raw), None);
+                            halted = after.should_halt();
+                            for note in [&before, &after] {
+                                if matches!(note.action, "warn" | "halt")
+                                    && !note.message.is_empty()
+                                {
+                                    raw.push_str("\n\n");
+                                    raw.push_str(&toolguard_note(note));
+                                }
+                            }
+                            raw
+                        }
                     }
                 }
             }

@@ -88,6 +88,14 @@ impl StreamingThinkScrubber {
         }
     }
     pub fn feed(&mut self, text: &str) -> String {
+        self.feed_inner(text, false)
+    }
+    // A preview cannot retract an inline span when its closing tag arrives
+    // later. Prefer withholding a literal tag to publishing private text.
+    pub(crate) fn preview(&mut self, text: &str) -> String {
+        self.feed_inner(text, true)
+    }
+    fn feed_inner(&mut self, text: &str, strict: bool) -> String {
         self.last_hidden.clear();
         if text.is_empty() {
             return String::new();
@@ -122,7 +130,7 @@ impl StreamingThinkScrubber {
                     .iter()
                     .filter_map(|tag| {
                         low.match_indices(*tag)
-                            .find(|(i, _)| boundary(self.newline, &s[..*i]))
+                            .find(|(i, _)| strict || boundary(self.newline, &s[..*i]))
                             .map(|(i, _)| (i, tag.len()))
                     })
                     .min();

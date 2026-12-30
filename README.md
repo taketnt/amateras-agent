@@ -72,6 +72,23 @@ CLIは30秒ごとに待ち時間を確認します。60秒以上進展がない�
 
 `-q` の `--quiet` 指定時、標準エラーが端末以外の場合、`TERM=dumb` の場合は表示しません。標準出力のJSONには通知を含めません。ライブラリでは `Stdio::with_wait_notices` に通知を受け取る関数を渡せます。空文字列は表示の解除を表します。
 
+### 応答の途中経過を受け取る
+
+`chat --stream-events PROMPT` はSSEの途中経過を標準エラーに1行ずつJSONで出力します。標準出力には従来どおり要求と最終結果が流れます。上の例で `chat --stream-events "挨拶して"` を使うと、回答の確定前に次の2行を受け取れます。
+
+```jsonl
+{"event":"text","text":"こんに"}
+{"event":"text","text":"ちは"}
+```
+
+- `text` は表示用の断片です。推論フィールド、思考タグの中身、行頭から始まる記憶ブロックを除きます。タグやSSE制御行の可能性がある断片は保留するため、入力との一対一の対応は保証されません。
+- `tool_started` の `name` は生成中のツール呼び出しの名前です。引数は含みません。実行前の検証で拒否される場合もあります。
+- `wait` の `text` は待機通知です。空文字列で表示を解除します。このオプションでは標準エラーがファイルやパイプでも通知します。
+
+途中経過は確定前の情報です。途中で失敗した場合も、すでに出力した断片は残ります。確定結果は終了状態と標準出力の `answer` で判断してください。失敗時には標準エラーに通常のエラー文も出ます。1行のJSON応答からは本文やツールの途中経過を生成しません。
+
+ライブラリでは `Stdio::with_stream_events` を使うと、呼び出し元のスレッドで `StreamEvent` を受け取れます。通知の処理中は次の断片を処理できないため、時間のかかる作業は別に行ってください。
+
 ### インストール済みの公式CLIを使う（実験機能）
 
 両ビルドに標準搭載しています。本人専用の信頼できる環境で、公式の `claude` がPATH上にあり、本人がログイン済みの場合のみ使用してください。次の指定でプロンプトが外部に送信され、本人の利用枠を消費します。追加利用料金の有無は契約と設定に依存します。
@@ -1144,7 +1161,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [api_error_summary](agent/api_error_summary.rs) | [`agent/api_error_summary.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/api_error_summary.py) | 1.0.6 | 一部対応 | エラー要約。機密情報の除去処理は外部から指定 |
 | [bounded_response](agent/bounded_response.rs) | [`agent/bounded_response.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/bounded_response.py) | 1.0.6 | 一部対応 | エラー本文のサイズ・時間制限 |
 | [chat_completion_headers](agent/chat_completion_headers.rs) | [`agent/chat_completion_headers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_headers.py) | 1.0.6 | 一部対応 | 通常要求のみ転送。Nous向けの課金ヘッダー取得は除外 |
-| [chat_completion_helpers](agent/chat_completion_helpers.rs) | [`agent/chat_completion_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_helpers.py) | 1.0.6 | 一部対応 | 標準入力のSSEから本文、拒否文、利用量、ツール呼び出しを復元。途中終了、停止要求、応答待ちの時間超過を検出。逐次表示と切断後の再試行は未対応 |
+| [chat_completion_helpers](agent/chat_completion_helpers.rs) | [`agent/chat_completion_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_helpers.py) | 1.0.6 | 一部対応 | 標準入力のSSEから本文、拒否文、利用量、ツール呼び出しを復元。途中終了、停止要求、応答待ちの時間超過を検出。本文とツール生成開始を逐次通知。切断後の再試行は未対応 |
 | [chat_completion_helpers_tool_calls](agent/chat_completion_helpers_tool_calls.rs) | [`agent/chat_completion_helpers_tool_calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_helpers_tool_calls.py) | 1.0.6 | 一部対応 | 分割引数・同一インデックスの呼び出し復元 |
 | [chat_completion_local](agent/chat_completion_local.rs) | [`agent/chat_completion_local.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_local.py) | 1.0.6 | 一部対応 | ループバックの判定 |
 | [chat_completion_nonstream](agent/chat_completion_nonstream.rs) | [`agent/chat_completion_nonstream.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_nonstream.py) | 1.0.6 | 一部対応 | 非ストリーミング要求の制御。通信は呼び出し側が提供 |

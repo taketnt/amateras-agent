@@ -30,3 +30,54 @@ pub fn tool_call_projection(options: &Value) -> impl Fn(&mut Value) {
         }
     }
 }
+
+/// Map result aliases before projection removes provider-specific call IDs.
+/// Restrict matching to the immediately preceding batch of parallel calls.
+pub fn align_result_ids(rows: &mut [Value]) {
+    use crate::session_rules::turns::{
+        coalesce_tool_call_id, tool_call_id_variants, tool_result_id_variants,
+    };
+    use std::collections::HashMap;
+    let mut aliases: HashMap<String, Option<String>> = HashMap::new();
+    for row in rows {
+        if row["role"] == "tool" {
+            let mut candidates = tool_result_id_variants(&row["tool_call_id"])
+                .into_iter()
+                .filter_map(|key| aliases.get(key));
+            if let Some(Some(id)) = candidates.next() {
+                if candidates.all(|other| other.as_ref() == Some(id)) {
+                    row["tool_call_id"] = Value::String(id.clone());
+                }
+            }
+            continue;
+        }
+        aliases.clear();
+        if row["role"] != "assistant" {
+            continue;
+        }
+        for call in row
+            .get_mut("tool_calls")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            let id = call["id"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| coalesce_tool_call_id(call))
+                .to_owned();
+            if id.is_empty() {
+                continue;
+            }
+            for key in tool_call_id_variants(call) {
+                let entry = aliases
+                    .entry(key.to_owned())
+                    .or_insert_with(|| Some(id.clone()));
+                if entry.as_ref() != Some(&id) {
+                    *entry = None;
+                }
+            }
+            call["id"] = Value::String(id);
+        }
+    }
+}

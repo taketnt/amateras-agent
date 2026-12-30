@@ -115,6 +115,37 @@ let mut provider = Stdio::with_request_options(options, |_| {});
 - 画像入力は可能でもツール結果に画像を含められない場合は `supports_vision_tool_messages` を `false` にします。ツール結果はテキストまたは要約に変換します。
 - `profile.message_carrier_opaque` と `profile.message_carrier_text` に送信先が受け取る推論用のフィールド名を指定します。過去の送信先で使ったフィールド名は `profiles` にプロファイルの配列として渡せます。保存用の記録は要求から除きます。ツール呼び出しと関数の署名は、それぞれ `profile.replays_tool_call_signatures` と `profile.replays_function_thought_signature` で指定します。
 
+送信時には過去のツール呼び出しも確認します。引数が空なら `{}` にそろえ、壊れたJSONなら `{}` に置き換えて対応する結果に修復の注記を付けます。結果がなければ注記だけの結果を補います。元の履歴は変更せず、修復した呼び出しを再実行することもありません。
+
+### 会話履歴を学習用のJSONLに変換する
+
+ライブラリの `agent::trajectory::Sample::jsonl` は ShareGPT 形式の会話とメタデータを、改行付きの1行で返します。履歴の先頭は最初の質問として扱い、本文には `user_query` を使います。以下の例は架空の識別子を伏せます。
+
+```rust
+use amateras_agent::agent::trajectory::Sample;
+use serde_json::json;
+
+fn main() -> Result<(), String> {
+    let history = [
+        json!({"role":"user","content":"注文例123の状況は？"}),
+        json!({"role":"assistant","content":"発送済みです。"}),
+    ];
+    let sample = Sample {
+        history: &history,
+        user_query: "注文例123の状況は？",
+        tools: &[],
+        model: "local",
+        timestamp: "2026-01-01T00:00:00",
+        completed: true,
+    };
+    let line = sample.jsonl(&|text| Ok(text.replace("注文例123", "***")))?;
+    assert!(!line.contains("注文例123"));
+    Ok(())
+}
+```
+
+画像の添付部分は要約または `[screenshot]` に置き換えます。ツール引数・結果の機密項目や既知のトークン形式を伏せますが、会話には推論文や自由記述も含まれます。利用環境固有の情報は引数の関数で除去してください。この関数がエラーを返した場合や、文中の `<tool_call>`・`<tool_response>` のJSONや終了タグが不完全な場合は、行を返しません。ファイルへの保存と複数の書き込み元の排他制御は呼び出し側で行います。
+
 ### インストール済みの公式CLIを使う（実験機能）
 
 両ビルドに標準搭載しています。本人専用の信頼できる環境で、公式の `claude` がPATH上にあり、本人がログイン済みの場合のみ使用してください。次の指定でプロンプトが外部に送信され、本人の利用枠を消費します。追加利用料金の有無は契約と設定に依存します。
@@ -1227,7 +1258,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tool_attempts](agent/tool_attempts.rs) | [`agent/tool_attempts.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_attempts.py) | 1.0.6 | 一部対応 | 実行直前の記録と失敗時の停止 |
 | [tool_batch_publication](agent/tool_batch_publication.rs) | [`agent/tool_batch_publication.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_batch_publication.py) | 1.0.6 | 一部対応 | 並列処理結果の順序制御。永続化は呼び出し側が指定 |
 | [tool_dispatch_evidence](agent/tool_dispatch_evidence.rs) | [`agent/tool_dispatch_evidence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_dispatch_evidence.py) | 1.0.6 | 一部対応 | 中断・実行記録失敗時の拒否 |
-| [tool_dispatch_helpers](agent/tool_dispatch_helpers.rs) | [`agent/tool_dispatch_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_dispatch_helpers.py) | 1.0.6 | 一部対応 | パス競合と並列実行の可否判定 |
+| [tool_dispatch_helpers](agent/tool_dispatch_helpers.rs) | [`agent/tool_dispatch_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_dispatch_helpers.py) | 1.0.6 | 一部対応 | パス競合と並列実行の可否判定、学習用の画像部分の置換 |
 | [tool_executor_deadline](agent/tool_executor_deadline.rs) | [`agent/tool_executor_deadline.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_executor_deadline.py) | 1.0.6 | 一部対応 | 宣言された実行期限の下限 |
 | [tool_guardrails](agent/tool_guardrails.rs) | [`agent/tool_guardrails.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_guardrails.py) | 1.0.6 | 一部対応 | ツール無効時の履歴のテキスト変換 |
 | [tool_history_as_text](agent/tool_history_as_text.rs) | [`agent/tool_history_as_text.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_history_as_text.py) | 1.0.6 | 一部対応 | 同一処理・失敗の反復検出と制限 |
@@ -1254,7 +1285,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_truncation](agent/turn_truncation.rs) | [`agent/turn_truncation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_truncation.py) | 1.0.6 | 一部対応 | 途中で切れた応答の再構成と継続可否 |
 | [turn_wait_evidence](agent/turn_wait_evidence.rs) | [`agent/turn_wait_evidence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_wait_evidence.py) | 1.0.6 | 一部対応 | 待機状態の記録と解除 |
 | [activity_tracking](agent/activity_tracking.rs) | [`agent/activity_tracking.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/activity_tracking.py) | 1.0.6 | 一部対応 | セッション活動時刻と表示ラベルの更新 |
-| [agent_runtime_helpers](agent/agent_runtime_helpers.rs) | [`agent/agent_runtime_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_runtime_helpers.py) | 1.0.6 | 一部対応 | 思考専用行の除去・ユーザー入力の結合とキャッシュ設定 |
+| [agent_runtime_helpers](agent/agent_runtime_helpers.rs) | [`agent/agent_runtime_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_runtime_helpers.py) | 1.0.6 | 一部対応 | 思考専用行の除去、ユーザー入力の結合、キャッシュ設定、ツール引数の修復と会話履歴の変換 |
 | [agent_runtime_helpers_dead_connections](agent/agent_runtime_helpers_dead_connections.rs) | [`agent/agent_runtime_helpers_dead_connections.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_runtime_helpers_dead_connections.py) | 1.0.6 | 一部対応 | 切断済みソケット判定。非ブロッキング接続を使うホスト向け |
 | [agent_runtime_helpers_placeholders](agent/agent_runtime_helpers_placeholders.rs) | [`agent/agent_runtime_helpers_placeholders.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/agent_runtime_helpers_placeholders.py) | 1.0.6 | 一部対応 | 中断応答の非表示行 |
 | [api_request_hooks](agent/api_request_hooks.rs) | [`agent/api_request_hooks.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/api_request_hooks.py) | 1.0.6 | 一部対応 | APIフック用データの機密項目除去とサイズ制限 |
@@ -1269,7 +1300,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [prompt_cache_boundary](agent/prompt_cache_boundary.rs) | [`agent/prompt_cache_boundary.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/prompt_cache_boundary.py) | 1.0.6 | 一部対応 | 安定したプロンプト接頭辞の最長一致 |
 | [prompt_refresh](agent/prompt_refresh.rs) | [`agent/prompt_refresh.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/prompt_refresh.py) | 1.0.6 | 一部対応 | プロンプト再構築の世代管理 |
 | [request_compat](agent/request_compat.rs) | [`agent/request_compat.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/request_compat.py) | 1.0.6 | 一部対応 | モデルごとの要求パラメーター選択 |
-| [request_tool_rows](agent/request_tool_rows.rs) | [`agent/request_tool_rows.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/request_tool_rows.py) | 1.0.6 | 一部対応 | 送信用のツール署名・結果行の調整 |
+| [request_tool_rows](agent/request_tool_rows.rs) | [`agent/request_tool_rows.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/request_tool_rows.py) | 1.0.6 | 一部対応 | 送信用のツール署名・結果行の調整と呼び出しIDの照合 |
 | [tool_executor](agent/tool_executor.rs) | [`agent/tool_executor.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_executor.py) | 1.0.6 | 一部対応 | 並列実行の調整、順序付き結果保存。実行と中止はホストが提供 |
 | [agent/memory_caller_scope](agent/memory_caller_scope.rs) | [agent/memory_caller_scope.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/memory_caller_scope.py) | 1.0.6 | 一部対応 | 記憶の参照元とプロファイルの照合 |
 | [agent/memory_context](agent/memory_context.rs) | [agent/memory_context.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/memory_context.py) | 1.0.6 | 一部対応 | 履歴から記憶タグと表示情報を分離 |
@@ -1349,6 +1380,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [agent/transports/types](agent/transports/types.rs) | [agent/transports/types.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/transports/types.py) | 1.0.6 | 一部対応 | ツール呼び出しと使用量の共通型 |
 | [agent/transports/video_read](agent/transports/video_read.rs) | [agent/transports/video_read.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/transports/video_read.py) | 1.0.6 | 一部対応 | 動画入力の形式検査 |
 | [tool_snapshot](agent/tool_snapshot.rs) | [`agent/tool_snapshot.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_snapshot.py) | 1.0.6 | 一部対応 | ツール定義の保持、許可済み定義の更新・取消とセッション別の復元 |
+| [trajectory](agent/trajectory.rs) | [`agent/trajectory.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/trajectory.py) | 1.0.6 | 一部対応 | 思考タグの変換、機密項目のマスクとJSONLの生成。ファイルへの追記と排他制御は呼び出し側 |
 | [turn_api_call](agent/turn_api_call.rs) | [`agent/turn_api_call.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_api_call.py) | 1.0.6 | 一部対応 | API要求の検証と中断処理 |
 | [turn_api_error](agent/turn_api_error.rs) | [`agent/turn_api_error.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_api_error.py) | 1.0.6 | 一部対応 | 応答エラーによる復旧方針。追加推論なし |
 | [turn_api_request](agent/turn_api_request.rs) | [`agent/turn_api_request.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_api_request.py) | 1.0.6 | 一部対応 | 要求の構成と検証。標準入出力に接続 |
@@ -1359,7 +1391,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_failure_copy](agent/turn_failure_copy.rs) | [`agent/turn_failure_copy.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_failure_copy.py) | 1.0.6 | 一部対応 | 失敗時の表示と再試行案内 |
 | [turn_iteration_prep](agent/turn_iteration_prep.rs) | [`agent/turn_iteration_prep.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_iteration_prep.py) | 1.0.6 | 一部対応 | 反復開始と再試行時の準備 |
 | [turn_preload](agent/turn_preload.rs) | [`agent/turn_preload.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_preload.py) | 1.0.6 | 一部対応 | 明示的な初期化と再利用 |
-| [turn_request_assembly](agent/turn_request_assembly.rs) | [`agent/turn_request_assembly.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_request_assembly.py) | 1.0.6 | 一部対応 | 送信先に応じて画像・推論情報を変換し、送信内容のトークン数を推定 |
+| [turn_request_assembly](agent/turn_request_assembly.rs) | [`agent/turn_request_assembly.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_request_assembly.py) | 1.0.6 | 一部対応 | ツール引数の修復、送信先に応じた画像・推論情報の変換とトークン数の推定 |
 | [turn_scripted_prelude](agent/turn_scripted_prelude.rs) | [`agent/turn_scripted_prelude.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_scripted_prelude.py) | 1.0.6 | 一部対応 | 引数順に依存しないツール要求 ID を生成。実行ループへの接続は未対応 |
 | [turn_usage](agent/turn_usage.rs) | [`agent/turn_usage.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_usage.py) | 1.0.6 | 一部対応 | 応答の使用量とコンテキスト調整の判定 |
 | [usage_pricing](agent/usage_pricing.rs) | [`agent/usage_pricing.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/usage_pricing.py) | 1.0.6 | 一部対応 | 入力・出力トークンの正規化。料金計算なし |

@@ -560,6 +560,7 @@ pub mod agent {
     pub mod tool_guardrails;
     pub mod tool_history_as_text;
     pub mod tool_snapshot;
+    pub mod trajectory;
     pub mod turn_api_call;
     pub mod turn_api_error;
     pub mod turn_api_request;

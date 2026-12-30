@@ -363,3 +363,39 @@ pub fn should_parallelize_tool_batch(
         [Segment { parallel: true, .. }]
     )
 }
+
+/// Project only the content needed for training, without cloning image bytes.
+pub fn trajectory_content(content: &Value) -> Value {
+    if let Some(parts) = content["content"]
+        .as_array()
+        .filter(|_| content["_multimodal"] == true)
+    {
+        if let Some(summary) = content["text_summary"].as_str().filter(|s| !s.is_empty()) {
+            return json!(summary);
+        }
+        let text: Vec<_> = parts
+            .iter()
+            .filter(|p| p["type"] == "text")
+            .filter_map(|p| p["text"].as_str())
+            .collect();
+        return if text.is_empty() {
+            json!("[multimodal tool result]")
+        } else {
+            json!(text.join("\n"))
+        };
+    }
+    if let Some(parts) = content.as_array() {
+        return Value::Array(
+            parts
+                .iter()
+                .map(|part| match part["type"].as_str() {
+                    Some("image" | "input_image" | "image_url") => {
+                        json!({"type":"text","text":"[screenshot]"})
+                    }
+                    _ => part.clone(),
+                })
+                .collect(),
+        );
+    }
+    content.clone()
+}

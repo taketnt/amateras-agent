@@ -19,6 +19,7 @@ pub fn assemble_api_request(
     options: &Value,
 ) -> AssembledRequest {
     let mut rows = history.to_vec();
+    super::agent_runtime_helpers::sanitize_tool_call_arguments(&mut rows);
     if let Some(system) = options["active_system_prompt"]
         .as_str()
         .filter(|s| !s.is_empty())
@@ -35,6 +36,11 @@ pub fn assemble_api_request(
     }
     if !options.is_null() {
         request_tool_rows::drop_results_without_ids(&mut rows);
+        if options["sanitize_tool_calls"] == true
+            || super::chat_completion_helpers::has_route(options)
+        {
+            request_tool_rows::align_result_ids(&mut rows);
+        }
         let project = request_tool_rows::tool_call_projection(options);
         let mut clean: Vec<Value> = Vec::with_capacity(rows.len());
         for mut row in rows {

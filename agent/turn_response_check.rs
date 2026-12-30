@@ -48,6 +48,11 @@ pub fn assistant_choice(response: Value) -> Result<Value, String> {
     {
         return Err("incomplete streamed tool calls".into());
     }
+    if response["_clean_eof"] == true
+        || response["id"] == super::chat_completion_helpers::PARTIAL_STREAM_STUB_ID
+    {
+        return Err("stream ended before completion".into());
+    }
     let choice = &response["choices"][0];
     let mut msg = choice["message"].clone();
     if !msg.is_object() {
@@ -56,6 +61,18 @@ pub fn assistant_choice(response: Value) -> Result<Value, String> {
     if let Some(reason) = choice["finish_reason"].as_str() {
         if msg["finish_reason"] != "interrupted" {
             msg["finish_reason"] = reason.into()
+        }
+    }
+    if msg["refusal"]
+        .as_str()
+        .is_some_and(|s| !s.trim().is_empty())
+        && msg["content"].as_str().is_none_or(|s| s.trim().is_empty())
+        && msg["content"].as_array().is_none_or(Vec::is_empty)
+        && msg["tool_calls"].as_array().is_none_or(Vec::is_empty)
+    {
+        msg["content"] = msg["refusal"].clone();
+        if msg["finish_reason"].is_null() || msg["finish_reason"] == "stop" {
+            msg["finish_reason"] = "content_filter".into();
         }
     }
     Ok(msg)

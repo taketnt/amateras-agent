@@ -537,6 +537,7 @@ pub mod agent {
     pub mod reasoning_carriers;
     pub mod reasoning_effort;
     pub mod reasoning_promotion;
+    pub mod reasoning_summaries;
     pub mod repetition_guard;
     pub mod reply_quote;
     pub mod request_compat;

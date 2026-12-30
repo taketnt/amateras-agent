@@ -205,80 +205,334 @@ pub struct ChatStream {
     pub usage: Value,
     pub finish_reason: Option<String>,
     pub tools: ToolCallAccumulator,
+    pub provider: Option<String>,
+    pub refusal: String,
+    pub reasoning_details: Vec<Value>,
+    pub carriers: super::reasoning_carriers::StreamCarriers,
+    failure: Option<ProviderStreamError>,
 }
+
+pub const PARTIAL_STREAM_STUB_ID: &str = "partial-stream-stub";
+
+impl ProviderStreamError {
+    fn from_payload(payload: &Value) -> Self {
+        let status_code = payload_status(payload);
+        Self {
+            status_code,
+            body: error_body(payload, status_code),
+            raw_text: String::new(),
+        }
+    }
+    fn invalid(code: &str, message: &str) -> Self {
+        Self::from_payload(&json!({"code":code,"message":message}))
+    }
+}
+
 impl ChatStream {
-    /// Names of newly started calls, once per accumulated slot.
+    pub fn failure(&self) -> Option<&ProviderStreamError> {
+        self.failure.as_ref()
+    }
+
+    /// A terminal provider error invalidates even previously assembled calls.
     pub fn feed(&mut self, chunk: &Value) -> Vec<String> {
-        if let Some(id) = chunk["id"].as_str() {
-            self.id = id.to_owned();
+        use super::reasoning_carriers::{field, route_google_thought};
+        use super::reasoning_summaries::{
+            append_streamed_reasoning_detail, separate_glued_reasoning_blocks,
+        };
+        if self.failure.is_some() {
+            return vec![];
         }
-        if let Some(m) = chunk["model"].as_str() {
-            self.model = m.to_owned();
+        let string = |k: &str| chunk[k].as_str().filter(|v| !v.is_empty());
+        if self.id.is_empty() {
+            if let Some(v) = string("id") {
+                self.id = v.into();
+            }
         }
-        if !chunk["usage"].is_null() {
-            self.usage = chunk["usage"].clone();
+        if self.provider.is_none() {
+            self.provider = string("provider").map(String::from);
+        }
+        if let Some(m) = string("model") {
+            self.model = m.into();
+        }
+        let usage = &chunk["usage"];
+        if usage.as_object().is_some_and(|m| !m.is_empty())
+            && (self.usage.is_null() || super::usage_pricing::has_chat_usage_counts(usage))
+        {
+            self.usage = usage.clone();
+        }
+        if !chunk["error"].is_null() {
+            self.failure = Some(ProviderStreamError::from_payload(chunk));
+            return vec![];
+        }
+        if !chunk["error_type"].is_null() || !chunk["error_message"].is_null() {
+            let code = chunk
+                .get("error_type")
+                .filter(|v| !v.is_null() && *v != "")
+                .cloned()
+                .unwrap_or_else(|| "provider_in_stream_error".into());
+            self.failure = Some(ProviderStreamError::from_payload(
+                &json!({"code":code,"message":chunk["error_message"]}),
+            ));
+            return vec![];
+        }
+        if !chunk.is_object() || (!chunk["choices"].is_null() && !chunk["choices"].is_array()) {
+            self.failure = Some(ProviderStreamError::invalid(
+                "invalid_chunk",
+                "Malformed chat stream chunk.",
+            ));
+            return vec![];
         }
         let choice = &chunk["choices"][0];
-        if let Some(f) = choice["finish_reason"].as_str().filter(|s| !s.is_empty()) {
-            self.finish_reason = Some(f.into());
+        if choice.is_null() {
+            return vec![];
         }
         let delta = &choice["delta"];
-        if let Some(t) = delta["content"]
-            .as_str()
-            .or_else(|| delta["refusal"].as_str())
+        // Never accept another delta after a terminal choice. Usage-only
+        // frames have no choices and were already handled above.
+        if self.finish_reason.is_some()
+            || !choice.is_object()
+            || (!delta.is_null() && !delta.is_object())
+            || (!delta["role"].is_null() && delta["role"] != "assistant")
+            || !delta["function_call"].is_null()
+            || (!delta["tool_calls"].is_null() && !delta["tool_calls"].is_array())
         {
-            self.text.push_str(t);
+            self.failure = Some(ProviderStreamError::invalid(
+                "invalid_delta",
+                "Unexpected chat stream delta.",
+            ));
+            return vec![];
         }
-        if let Some(r) = delta["reasoning_content"]
-            .as_str()
-            .or_else(|| delta["reasoning"].as_str())
-        {
-            self.reasoning.push_str(r);
+        if let Some(f) = choice["finish_reason"].as_str().filter(|s| !s.is_empty()) {
+            self.finish_reason = Some(super::message_sanitization::normalize_finish_reason(f));
         }
-        delta["tool_calls"]
+        let reasoning = ["reasoning_content", "reasoning"]
+            .into_iter()
+            .find_map(|key| field(delta, key).as_str().filter(|v| !v.is_empty()))
+            .map(String::from);
+        let (text, reasoning) = route_google_thought(delta, &delta["content"], reasoning);
+        self.text.push_str(&text);
+        if let Some(r) = self.carriers.feed(delta, reasoning) {
+            self.reasoning
+                .push_str(&separate_glued_reasoning_blocks(&self.reasoning, &r));
+        }
+        if let Some(r) = field(delta, "refusal").as_str() {
+            self.refusal.push_str(r);
+        }
+        for detail in field(delta, "reasoning_details")
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|tc| self.tools.feed(tc))
-            .collect()
+        {
+            append_streamed_reasoning_detail(&mut self.reasoning_details, detail);
+        }
+        let mut started = vec![];
+        for tc in delta["tool_calls"].as_array().into_iter().flatten() {
+            if !tc.is_object()
+                || (!tc["index"].is_null() && tc["index"].as_u64().is_none_or(|i| i >= 32))
+                || (!tc["type"].is_null() && tc["type"] != "function")
+                || (!tc["function"].is_null() && !tc["function"].is_object())
+                || ["name", "arguments"]
+                    .iter()
+                    .any(|&k| !tc["function"][k].is_null() && !tc["function"][k].is_string())
+            {
+                self.failure = Some(ProviderStreamError::invalid(
+                    "invalid_tool_delta",
+                    "Invalid tool call fragment.",
+                ));
+                return vec![];
+            }
+            if let Some(name) = self.tools.feed(tc) {
+                started.push(name);
+            }
+        }
+        started
     }
-    /// Never publish a partially assembled tool call as executable.
+
+    /// Keep partial text for recovery but never return a subset of a tool batch.
     pub fn finish(mut self) -> Result<Value, ProviderStreamError> {
+        if let Some(err) = self.failure {
+            return Err(err);
+        }
         if let Some(err) =
             provider_stream_error_from_text(&self.text, self.finish_reason.as_deref())
         {
             return Err(err);
         }
+        let rows = self.tools.materialize();
+        let no_finish = self.finish_reason.is_none();
+        let has_text = !self.text.is_empty() || !self.reasoning.is_empty();
+        if no_finish && !has_text && self.refusal.is_empty() && rows.is_empty() {
+            return Err(ProviderStreamError::invalid(
+                "empty_stream",
+                "No content or finish reason in stream.",
+            ));
+        }
+        let incomplete = !rows.is_empty()
+            && (!matches!(self.finish_reason.as_deref(), Some("tool_calls" | "stop"))
+                || !self.refusal.is_empty()
+                || rows.values().any(|call| {
+                    let f = &call["function"];
+                    f["name"].as_str().is_none_or(|s| s.trim().is_empty())
+                        || !f["arguments"].as_str().is_some_and(|s| {
+                            serde_json::from_str::<Value>(s).is_ok_and(|v| v.is_object())
+                        })
+                }));
+        let clean_eof = no_finish
+            && (incomplete
+                || (has_text && !super::usage_pricing::has_chat_usage_counts(&self.usage)));
         let mut calls = vec![];
         let mut dropped = vec![];
-        for call in self.tools.materialize().values() {
-            let name = call["function"]["name"].as_str().unwrap_or_default();
-            let args = call["function"]["arguments"].as_str().unwrap_or_default();
-            if name.trim().is_empty()
-                || !matches!(
-                    self.finish_reason.as_deref(),
-                    Some("tool_calls" | "stop" | "function_call")
-                )
-                || !serde_json::from_str::<Value>(args).is_ok_and(|v| v.is_object())
-            {
-                dropped.push(name.to_owned());
-                continue;
+        for call in rows.values() {
+            if incomplete {
+                dropped.push(
+                    call["function"]["name"]
+                        .as_str()
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or("?"),
+                );
+            } else {
+                let mut entry = call.clone();
+                if let Some(sig) = call["thought_signature"].as_str() {
+                    entry["function"]["thought_signature"] = sig.into();
+                }
+                calls.push(entry);
             }
-            let mut entry = call.clone();
-            if let Some(sig) = call["thought_signature"].as_str() {
-                entry["function"]["thought_signature"] = sig.into();
-            }
-            calls.push(entry);
         }
-        if !dropped.is_empty() {
-            calls.clear();
-            self.finish_reason = Some("length".into());
-        }
-        let message = json!({"role":"assistant","content":self.text,"reasoning_content":self.reasoning,
+        let finish = if incomplete || clean_eof {
+            "length"
+        } else {
+            self.finish_reason.as_deref().unwrap_or("stop")
+        };
+        let mut message = json!({"role":"assistant","content":(!self.text.is_empty()).then_some(self.text),
+            "reasoning_content":(!self.reasoning.is_empty()).then_some(self.reasoning),
+            "refusal":(!self.refusal.is_empty()).then_some(self.refusal),
             "tool_calls":(!calls.is_empty()).then_some(calls)});
-        Ok(
-            json!({"model":self.model,"id":self.id,"usage":self.usage,"_dropped_tool_names":(!dropped.is_empty()).then_some(dropped),
-            "choices":[{"index":0,"message":message,"finish_reason":self.finish_reason}]}),
-        )
+        if !self.reasoning_details.is_empty() {
+            message["reasoning_details"] = self.reasoning_details.into();
+        }
+        let mut response = json!({"model":self.model,"id":if clean_eof{PARTIAL_STREAM_STUB_ID}else{&self.id},
+            "usage":self.usage,"provider":self.provider,"_clean_eof":clean_eof,
+            "_dropped_tool_names":(!dropped.is_empty()).then_some(dropped),
+            "choices":[{"index":0,"message":message,"finish_reason":finish}]});
+        if super::transports::chat_completions::is_router_timeout_shim(&response) {
+            return Err(ProviderStreamError::invalid(
+                "router_timeout",
+                "Provider connection timed out.",
+            ));
+        }
+        self.carriers.apply(&mut response);
+        Ok(response)
+    }
+}
+
+#[cfg(test)]
+mod chat_recovery_tests {
+    use super::*;
+    fn feed(s: &mut ChatStream, delta: Value, finish: Option<&str>) -> Vec<String> {
+        s.feed(&json!({"choices":[{"delta":delta,"finish_reason":finish}]}))
+    }
+    #[test]
+    fn empty_and_early_eof() {
+        assert!(ChatStream::default().finish().is_err());
+        for part in [json!({"content":"partial"}), json!({"reasoning":"thought"})] {
+            let mut s = ChatStream::default();
+            feed(&mut s, part, None);
+            let r = s.finish().unwrap();
+            assert_eq!(r["id"], "partial-stream-stub");
+            assert_eq!(r["_clean_eof"], true);
+            assert_eq!(r["choices"][0]["finish_reason"], "length");
+            assert!(crate::agent::turn_response_check::assistant_choice(r).is_err());
+        }
+    }
+    #[test]
+    fn stable_identity_and_usage() {
+        let mut s = ChatStream::default();
+        s.feed(&json!({"id":"first","provider":"serving","model":"before","choices":[{"delta":{"content":"ok"}}]}));
+        s.feed(&json!({"id":"last","provider":"other","model":"after","choices":[],"usage":{"completion_tokens":2}}));
+        s.feed(&json!({"model":"","choices":[],"usage":{}}));
+        let r = s.finish().unwrap();
+        assert_eq!(r["id"], "first");
+        assert_eq!(r["provider"], "serving");
+        assert_eq!(r["model"], "after");
+        assert_eq!(r["usage"]["completion_tokens"], 2);
+        assert_eq!(r["choices"][0]["finish_reason"], "stop");
+    }
+    #[test]
+    fn choices_absent_error_wins() {
+        let mut s = ChatStream::default();
+        feed(&mut s, json!({"content":"not final"}), None);
+        s.feed(&json!({"choices":null,"error_type":"HTTP_STATUS/422","error_message":"invalid request"}));
+        feed(&mut s, json!({"content":"ignored"}), Some("stop"));
+        let e = s.finish().unwrap_err();
+        assert_eq!(e.status_code, Some(422));
+        assert_eq!(e.body["error"]["message"], "invalid request");
+    }
+    #[test]
+    fn separate_refusal_and_thought() {
+        let mut s = ChatStream::default();
+        feed(
+            &mut s,
+            json!({"content":"hidden","extra_content":{"google":{"thought":true}}}),
+            None,
+        );
+        feed(&mut s, json!({"refusal":"no "}), None);
+        feed(
+            &mut s,
+            json!({"model_extra":{"refusal":"thanks"}}),
+            Some("end"),
+        );
+        let r = s.finish().unwrap();
+        let m = &r["choices"][0]["message"];
+        assert!(m["content"].is_null());
+        assert_eq!(m["reasoning_content"], "hidden");
+        assert_eq!(m["refusal"], "no thanks");
+        assert_eq!(r["choices"][0]["finish_reason"], "stop");
+    }
+    #[test]
+    fn details_keep_signature_and_opaque_boundaries() {
+        let mut s = ChatStream::default();
+        feed(
+            &mut s,
+            json!({"reasoning":"**One**","reasoning_details":[{"type":"reasoning.text","text":"a","index":0}]}),
+            None,
+        );
+        feed(
+            &mut s,
+            json!({"model_extra":{"reasoning_content":"**Two**","reasoning_details":[{"type":"reasoning.text","text":"b","signature":"sig","index":1},{"type":"reasoning.encrypted","data":"opaque"},{"type":"reasoning.text","text":"c"}]},"content":"answer"}),
+            Some("stop"),
+        );
+        let r = s.finish().unwrap();
+        let m = &r["choices"][0]["message"];
+        assert_eq!(m["reasoning_content"], "**One**\n\n**Two**");
+        assert_eq!(
+            m["reasoning_details"],
+            json!([{"type":"reasoning.text","text":"ab","index":0,"signature":"sig"},{"type":"reasoning.encrypted","data":"opaque"},{"type":"reasoning.text","text":"c"}])
+        );
+    }
+    #[test]
+    fn incomplete_batch_never_runs() {
+        for reason in [None, Some("length"), Some("tool_calls")] {
+            let mut s = ChatStream::default();
+            assert_eq!(
+                feed(
+                    &mut s,
+                    json!({"tool_calls":[{"index":0,"function":{"name":"valid","arguments":"{}"}},{"index":1,"function":{"name":"broken","arguments":"{"}}]}),
+                    reason
+                ),
+                ["valid", "broken"]
+            );
+            let r = s.finish().unwrap();
+            assert!(r["choices"][0]["message"]["tool_calls"].is_null());
+            assert_eq!(r["_dropped_tool_names"], json!(["valid", "broken"]));
+            assert_eq!(r["_clean_eof"], reason.is_none());
+        }
+    }
+    #[test]
+    fn error_events_require_error_finish() {
+        let text=": HTTP_STATUS/429\r\nevent: error\r\ndata: {\"error_code\":\"busy\",\r\ndata: \"message\":\"later\"}\r\n\r\n";
+        assert!(provider_stream_error_from_text(text, Some("stop")).is_none());
+        let e = provider_stream_error_from_text(text, Some("error_finish")).unwrap();
+        assert_eq!(e.status_code, Some(429));
+        assert_eq!(e.body["error"]["code"], "busy");
     }
 }

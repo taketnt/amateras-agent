@@ -21,3 +21,19 @@ pub fn prepare_profile_runtime_scope<S>(
     }
     Ok((handle, scope))
 }
+
+#[test]
+fn runtime_scope_checks_home_before_loading_and_after_entering() {
+    use crate::terminal_backends::terminal_scope::default_terminal_scope;
+    use serde_json::json;
+    let home = std::env::temp_dir().canonicalize().unwrap();
+    let enter = |p: &Path, _: &()| default_terminal_scope(p, &json!({}), &json!({}));
+    assert!(prepare_profile_runtime_scope(Path::new("."), |_| panic!(), enter).is_err());
+    assert!(prepare_profile_runtime_scope(&home, |_| Ok(()), enter).is_ok());
+    assert!(prepare_profile_runtime_scope(
+        &home,
+        |_| Ok(()),
+        |_, handle| enter(home.parent().unwrap(), handle)
+    )
+    .is_err());
+}

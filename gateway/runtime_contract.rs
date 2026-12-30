@@ -30,3 +30,33 @@ pub fn next_start_action(obs: &RuntimeObservation) -> &'static str {
         RuntimeState::Absent => "spawn-unmanaged",
     }
 }
+
+#[test]
+fn update_pause_precedes_every_owner_and_service_state() {
+    use RuntimeState::*;
+    for (state, action) in [
+        (Absent, "wait-service"),
+        (Starting, "wait-owner"),
+        (Ready, "attach"),
+        (Draining, "wait-owner"),
+        (Incompatible, "reject-version"),
+        (Inaccessible, "reject-access"),
+        (Conflict, "reject-conflict"),
+    ] {
+        let mut obs = RuntimeObservation {
+            state,
+            installed_service: true,
+            service_may_start: true,
+            update_paused: true,
+        };
+        assert_eq!(next_start_action(&obs), "wait-update");
+        obs.update_paused = false;
+        assert_eq!(next_start_action(&obs), action);
+        if state == Absent {
+            obs.service_may_start = false;
+            assert_eq!(next_start_action(&obs), "start-service");
+            obs.installed_service = false;
+            assert_eq!(next_start_action(&obs), "spawn-unmanaged");
+        }
+    }
+}

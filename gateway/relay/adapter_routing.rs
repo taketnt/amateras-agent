@@ -48,14 +48,21 @@ impl ScopeCache {
             ("platform", key.platform()),
             ("chat_id", chat),
         ] {
-            if meta.get(k).is_some_and(|m| m != v) {
+            if meta
+                .get(k)
+                .is_some_and(|m| m != v && !(k == "profile" && (m.is_null() || m == "")))
+            {
                 return None;
             }
         }
         let cached = self.entries.get(&(key.clone(), chat.to_owned()));
-        let mut result = json!({"profile":key.profile()});
+        let mut result = Value::Object(meta.clone());
+        result["profile"] = json!(key.profile());
         for k in ["scope_id", "user_id", "thread_id", "reply_to"] {
-            if let Some(v) = meta.get(k).or_else(|| cached?.get(k)) {
+            let supplied = meta
+                .get(k)
+                .filter(|v| !matches!(k, "scope_id" | "user_id") || !(v.is_null() || *v == ""));
+            if let Some(v) = supplied.or_else(|| cached?.get(k)) {
                 result[k] = json!(v.as_str().filter(|s| valid(s))?);
             }
         }
@@ -64,4 +71,30 @@ impl ScopeCache {
     pub fn forget(&mut self, key: &AdapterKey) {
         self.entries.retain(|(adapter, _), _| adapter != key);
     }
+}
+
+#[test]
+fn fill_missing_scope_without_dropping_caller_metadata() {
+    let key = AdapterKey::new("p", "slack").unwrap();
+    let mut cache = ScopeCache::default();
+    assert!(cache.capture_scope(
+        &key,
+        &json!({"platform":"slack","profile":"p","chat_id":"c","scope_id":"s","user_id":"u"}),
+        false
+    ));
+    let meta = json!({"scope_id":"","user_id":"other","notify":false,"thread_id":"t"});
+    assert_eq!(
+        cache.with_cached_scope(&key, "c", Some(&meta)),
+        Some(
+            json!({"profile":"p","scope_id":"s","user_id":"other","notify":false,"thread_id":"t"})
+        )
+    );
+    assert!(cache
+        .with_cached_scope(&key, "c", Some(&json!({"profile":"wrong"})))
+        .is_none());
+    cache.forget(&key);
+    assert_eq!(
+        cache.with_cached_scope(&key, "c", None),
+        Some(json!({"profile":"p"}))
+    );
 }

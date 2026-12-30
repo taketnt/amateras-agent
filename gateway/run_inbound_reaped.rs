@@ -66,3 +66,29 @@ pub fn evict_if_reaped(
     evict(&slot.key, EVICTION_REASON);
     true
 }
+
+#[test]
+fn eviction_requires_the_same_agent_and_generation() {
+    let mut state = SessionState::default();
+    assert!(RunningSlot::snapshot(&state, "key", "session", 1, 2).is_none());
+    state.turn.agent = Some(serde_json::json!({}));
+    let slot = RunningSlot::snapshot(&state, "key", "session", 1, 2).unwrap();
+    let replaced = RunningSlot::snapshot(&state, "key", "session", 1, 3);
+    assert!(!evict_if_reaped(
+        Some(slot.clone()),
+        replaced.as_ref(),
+        |_, _| panic!()
+    ));
+    state.persistent.run_generation += 1;
+    let later = RunningSlot::snapshot(&state, "key", "session", 1, 2);
+    assert!(!evict_if_reaped(
+        Some(slot.clone()),
+        later.as_ref(),
+        |_, _| panic!()
+    ));
+    assert!(evict_if_reaped(
+        Some(slot.clone()),
+        Some(&slot),
+        |key, reason| assert_eq!((key, reason), ("key", "reaped_session_eviction"))
+    ));
+}

@@ -72,3 +72,28 @@ pub fn localize_inbound_media(
     }
     missing
 }
+
+#[test]
+fn missing_files_keep_parallel_flags_and_legacy_absence() {
+    let client = RelayMediaClient::new("wss://relay.example/relay").unwrap();
+    let mut event = json!({"text":"note","media_urls":["https://relay.example/relay/media/a","https://relay.example/relay/media/b","local"],"media_types":["a","b","c"],"media_filenames":["one","two","three"],"media_text_inlined":[true,false]});
+    assert_eq!(
+        localize_inbound_media(&mut event, Some(&client), |url, name| {
+            url.ends_with("/b")
+                .then(|| ("saved".into(), name.to_owned()))
+        }),
+        1
+    );
+    assert_eq!(event["media_urls"], json!(["saved", "local"]));
+    assert_eq!(event["media_filenames"], json!(["two", "three"]));
+    assert_eq!(event["media_types"], json!(["b", "c"]));
+    assert_eq!(event["media_text_inlined"], json!([false, null]));
+    assert_eq!(event["text"], format!("note\n{MISSING}"));
+    let mut legacy = json!({"media_urls":["local","https://relay.example/relay/media/x"]});
+    assert_eq!(
+        localize_inbound_media(&mut legacy, None, |_, _| panic!()),
+        1
+    );
+    assert_eq!(legacy["media_text_inlined"], json!([]));
+    assert_eq!(legacy["media_urls"], json!(["local"]));
+}

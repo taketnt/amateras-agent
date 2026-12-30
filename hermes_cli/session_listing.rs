@@ -36,7 +36,11 @@ pub fn subagent_listing_scope(
 pub fn parse_session_listing_parts(parts: &[&str]) -> (bool, bool, String, Option<String>) {
     let (mut all, mut full) = (false, false);
     for (i, part) in parts.iter().enumerate() {
-        match part.trim().to_lowercase().as_str() {
+        match part
+            .trim_matches(super::input_sanitize::whitespace)
+            .to_lowercase()
+            .as_str()
+        {
             "list" | "ls" | "browse" => {}
             "all" | "--all" => all = true,
             "full" | "--full" => full = true,
@@ -45,10 +49,25 @@ pub fn parse_session_listing_parts(parts: &[&str]) -> (bool, bool, String, Optio
                     all,
                     full,
                     String::new(),
-                    Some(parts[i + 1..].join(" ").trim().to_owned()),
+                    Some(
+                        parts[i + 1..]
+                            .join(" ")
+                            .trim_matches(super::input_sanitize::whitespace)
+                            .to_owned(),
+                    ),
                 )
             }
-            _ => return (all, full, parts[i..].join(" ").trim().into(), None),
+            _ => {
+                return (
+                    all,
+                    full,
+                    parts[i..]
+                        .join(" ")
+                        .trim_matches(super::input_sanitize::whitespace)
+                        .into(),
+                    None,
+                )
+            }
         }
     }
     (all, full, String::new(), None)
@@ -83,7 +102,9 @@ impl Default for Listing<'_> {
 }
 impl Listing<'_> {
     fn search(&self) -> Option<&str> {
-        self.search_query.map(str::trim).filter(|s| !s.is_empty())
+        self.search_query
+            .map(|s| s.trim_matches(super::input_sanitize::whitespace))
+            .filter(|s| !s.is_empty())
     }
     pub fn query(&self) -> (SessionQuery, SessionWindow) {
         let query = SessionQuery {
@@ -159,7 +180,7 @@ pub fn format_gateway_session_listing(
     let mut lines = vec![format!("📋 **{title}**"), String::new()];
     let mut number = 0;
     for row in rows {
-        let current = row["is_current_session"] == true;
+        let current = crate::native::json_truthy(&row["is_current_session"]);
         let mark = if current {
             "•".into()
         } else {
@@ -204,6 +225,20 @@ pub fn format_gateway_session_listing(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn separators_around_search_are_not_part_of_the_query() {
+        assert_eq!(
+            parse_session_listing_parts(&["\u{1c}all", "find", " term\u{1e}"]),
+            (true, false, String::new(), Some("term".into()))
+        );
+        let listing = Listing {
+            search_query: Some("\u{1f}"),
+            ..Default::default()
+        };
+        assert_eq!(listing.query().0.search_text, None);
+        assert!(listing.select([json!({"id":"unnamed"})]).is_empty());
+    }
+
     #[test]
     fn flags_and_numbering() {
         assert_eq!(

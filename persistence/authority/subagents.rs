@@ -257,6 +257,37 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test]
+    fn sqlite_ledger_rejects_stale_writes_and_strips_claims() {
+        use crate::persistence::sqlite::authority::subagents::SQLiteSubagentLedger;
+        let ledger =
+            SQLiteSubagentLedger::new(rusqlite::Connection::open_in_memory().unwrap()).unwrap();
+        let mut write = SubagentWrite {
+            state: SubagentState::Resumable,
+            pinned: false,
+            stop_cause: None,
+            owner_pid: None,
+            owner_started_at: None,
+            expires_at: None,
+            document: Object::new(),
+        };
+        write.document.insert("auto_promised".into(), json!(true));
+        write.document.insert("auto_claim".into(), json!("unused"));
+        assert!(ledger
+            .put_subagent("a", &write, None, None, Some(1.))
+            .unwrap());
+        let first = ledger.get_subagent("a").unwrap().unwrap();
+        assert!(first.owed());
+        assert!(!first.document.contains_key("auto_claim"));
+        write.pinned = true;
+        assert!(ledger
+            .put_subagent("a", &write, Some(&first), None, Some(2.))
+            .unwrap());
+        assert!(!ledger
+            .put_subagent("a", &write, Some(&first), None, Some(3.))
+            .unwrap());
+        assert_eq!(ledger.get_subagent("a").unwrap().unwrap().updated_at, 2.);
+    }
+    #[test]
     fn promised_report_remains_owed_until_explicit_give_up() {
         let mut row = SubagentRecord {
             subagent_id: "a".into(),

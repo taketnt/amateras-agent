@@ -131,3 +131,34 @@ pub enum Surface {
     Redaction(RedactionPatterns),
     Env(SessionEnv),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn approvals_require_a_matching_live_request() {
+        let request = ApprovalRequest {
+            schema_version: 1,
+            request_id: "r".into(),
+            digest: "first".into(),
+            command: "example".into(),
+            description: String::new(),
+            pattern_key: String::new(),
+            pattern_keys: vec![],
+            surface: "cli".into(),
+            timeout_seconds: 5.,
+            allowed_choices: vec![ApprovalChoice::Once],
+        };
+        let mut decision = request.respond(ApprovalChoice::Once);
+        assert_eq!(request.verify(&decision, 4.), ApprovalChoice::Once);
+        for elapsed in [5., -1., f64::NAN] {
+            assert_eq!(request.verify(&decision, elapsed), ApprovalChoice::Deny);
+        }
+        decision.request_digest = "other".into();
+        assert_eq!(request.verify(&decision, 0.), ApprovalChoice::Deny);
+        assert_eq!(
+            request.respond(ApprovalChoice::Always).choice,
+            ApprovalChoice::Deny
+        );
+    }
+}

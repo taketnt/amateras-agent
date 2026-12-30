@@ -59,3 +59,34 @@ impl CommandContext<'_> {
         Ok(answer.filter(|value| choices.iter().any(|choice| choice.value == *value)))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn missing_bindings_and_live_interruption() {
+        let stopped = std::cell::Cell::new(false);
+        let tool = ToolCall {
+            invocation: Invocation {
+                services: None,
+                session: None,
+            },
+            session_id: "".into(),
+            task_id: None,
+            conversation_id: None,
+            user_task: None,
+            interrupted: &|| stopped.get(),
+        };
+        assert_eq!(
+            tool.invocation.services().err(),
+            Some("No profile services bound to this invocation")
+        );
+        assert_eq!(
+            tool.invocation.session().err(),
+            Some("No session bound to this invocation")
+        );
+        assert!(!tool.interrupted());
+        stopped.set(true);
+        assert!(tool.interrupted());
+    }
+}

@@ -1,4 +1,5 @@
 //! CLI and worker exit policy. Worker identity is supplied by the caller.
+use crate::native::json_truthy;
 use serde_json::Value;
 use std::collections::HashSet;
 
@@ -75,10 +76,13 @@ pub fn turn_exit_code_with(
             1
         };
     }
-    if result["interrupted"] == true {
+    if json_truthy(&result["interrupted"]) {
         return 130;
     }
-    if result["failed"] != true && result["partial"] != true && result["completed"] != false {
+    if !json_truthy(&result["failed"])
+        && !json_truthy(&result["partial"])
+        && result["completed"] != false
+    {
         return 0;
     }
     let reason = result["failure_reason"].as_str().unwrap_or_default();
@@ -95,6 +99,18 @@ pub fn turn_exit_code_with(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn non_boolean_outcomes_are_not_silent_successes() {
+        let code = |row| turn_exit_code(&row, true, CredentialFlags::default());
+        assert_eq!(
+            code(json!({"failed":"provider error","failure_reason":"timeout"})),
+            75
+        );
+        assert_eq!(code(json!({"partial":[1]})), 1);
+        assert_eq!(code(json!({"interrupted":1,"failed":true})), 130);
+        assert_eq!(code(json!({"failed":[],"partial":"","completed":0})), 0);
+    }
 
     #[test]
     fn interruptions_take_priority_and_only_workers_use_retry_codes() {

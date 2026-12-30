@@ -10,22 +10,29 @@ pub fn pop_pending_steer(result: &mut Value, into: &mut Vec<String>) {
         .as_object_mut()
         .and_then(|m| m.remove("pending_steer"))
     {
-        if !text.trim().is_empty() {
+        if !text
+            .trim_matches(super::input_sanitize::whitespace)
+            .is_empty()
+        {
             into.push(text);
         }
     }
 }
 
 pub fn drain_buffered_steer(drain: impl FnOnce() -> Option<String>, into: &mut Vec<String>) {
-    if let Some(text) = drain().filter(|text| !text.trim().is_empty()) {
+    if let Some(text) = drain().filter(|text| {
+        !text
+            .trim_matches(super::input_sanitize::whitespace)
+            .is_empty()
+    }) {
         into.push(text);
     }
 }
 
 pub fn may_run_steer_turns(result: &Value, kanban_task: Option<&str>) -> bool {
-    kanban_task.is_none_or(|s| s.trim().is_empty())
+    kanban_task.is_none_or(|s| s.trim_matches(super::input_sanitize::whitespace).is_empty())
         && result.is_object()
-        && result["failed"] != true
+        && !crate::native::json_truthy(&result["failed"])
 }
 
 pub fn report_undelivered_steers(steers: &[String], stderr: &mut impl Write) -> io::Result<()> {
@@ -89,6 +96,21 @@ mod tests {
             self.0.push("left".into());
             true
         }
+    }
+
+    #[test]
+    fn failed_turn_does_not_accept_followups() {
+        assert!(!may_run_steer_turns(
+            &serde_json::json!({"failed":"error"}),
+            None
+        ));
+        let mut pending = vec![];
+        pop_pending_steer(
+            &mut serde_json::json!({"pending_steer":"\u{1f}"}),
+            &mut pending,
+        );
+        drain_buffered_steer(|| Some("\u{1c}".into()), &mut pending);
+        assert!(pending.is_empty());
     }
 
     #[test]

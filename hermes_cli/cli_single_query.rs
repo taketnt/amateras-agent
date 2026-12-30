@@ -127,7 +127,7 @@ fn query(options: &Options<'_>, provider: &mut impl Provider) -> Result<String, 
 
 pub fn run(words: &[&str]) -> Result<String, (i32, String)> {
     let options = parse(words).map_err(|e| (2, e.to_string()))?;
-    let mut stdio = Stdio;
+    let mut stdio = Stdio::terminal(options.quiet);
     let mut provider = OneReply {
         provider: &mut stdio,
         calls: 0,

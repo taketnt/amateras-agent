@@ -102,11 +102,30 @@ pub fn local_stream_deadlines(
     )
 }
 
+struct WaitLine<'a> {
+    notify: &'a mut dyn FnMut(&str),
+    visible: bool,
+}
+impl WaitLine<'_> {
+    fn update(&mut self, text: &str) {
+        if self.visible || !text.is_empty() {
+            self.visible = !text.is_empty();
+            (self.notify)(text);
+        }
+    }
+}
+impl Drop for WaitLine<'_> {
+    fn drop(&mut self) {
+        self.update("");
+    }
+}
+
 /// The reader owns its input until the current response has drained. Each
 /// attempt gets a private channel, so a late result can never reach a retry.
 pub(crate) fn interruptible_streaming_api_call(
     control: &super::interrupt_control::InterruptControl,
     (stale, lifetime): (f64, f64),
+    notify: &mut dyn FnMut(&str),
     read: impl FnOnce(&dyn Fn() -> bool) -> Result<Value, String> + Send + 'static,
 ) -> Result<Value, String> {
     use super::chat_completion_stream_monitor::{MonitorEvent, StreamingWaitMonitor};
@@ -123,7 +142,11 @@ pub(crate) fn interruptible_streaming_api_call(
         return Err("turn interrupted".into());
     }
     let start = Instant::now();
-    let mut monitor = StreamingWaitMonitor::new("stdio".into(), stale, lifetime, 0.);
+    let mut monitor = StreamingWaitMonitor::stdio(stale, lifetime);
+    let mut line = WaitLine {
+        notify,
+        visible: false,
+    };
     let (tx, rx) = sync_channel(1);
     std::thread::Builder::new()
         .name("chat-input".into())
@@ -147,6 +170,11 @@ pub(crate) fn interruptible_streaming_api_call(
         };
         let now = at.as_secs_f64();
         for signal in monitor.poll(now, control.is_interrupt_requested()) {
+            if let MonitorEvent::Notice(text) = &signal {
+                if event.is_none() {
+                    line.update(text);
+                }
+            }
             if let MonitorEvent::Cancel { reason, .. } = signal {
                 return Err(match reason {
                     "interrupt_abort" => "turn interrupted".into(),
@@ -165,6 +193,7 @@ pub(crate) fn interruptible_streaming_api_call(
             Some(Event::Ready(permit)) => permit.send(()).map_err(|_| "response reader stopped")?,
             Some(Event::Complete(result)) => return result,
             Some(Event::Progress) => {
+                line.update("");
                 monitor.accept(monitor.attempt(), now, &Value::Null, true);
             }
             None => {}
@@ -684,10 +713,11 @@ mod stream_wait_tests {
         let control = InterruptControl::default();
         control.request(None, true, None, None);
         let (tx, rx) = mpsc::channel();
-        let result = interruptible_streaming_api_call(&control, (10., 0.), move |_| {
-            tx.send(()).unwrap();
-            Ok(json!("late"))
-        });
+        let result =
+            interruptible_streaming_api_call(&control, (10., 0.), &mut |_| {}, move |_| {
+                tx.send(()).unwrap();
+                Ok(json!("late"))
+            });
         assert_eq!(result, Err("turn interrupted".into()));
         assert!(rx.try_recv().is_err());
     }
@@ -696,11 +726,31 @@ mod stream_wait_tests {
         let control = Arc::new(InterruptControl::default());
         let stop = control.clone();
         assert_eq!(
-            interruptible_streaming_api_call(&control, (10., 0.), move |_| {
+            interruptible_streaming_api_call(&control, (10., 0.), &mut |_| {}, move |_| {
                 stop.request(None, true, None, None);
                 Ok(json!("late"))
             }),
             Err("turn interrupted".into())
         );
+    }
+}
+
+#[cfg(test)]
+mod notice_tests {
+    use super::WaitLine;
+    #[test]
+    fn progress_and_scope_exit_clear_once_only() {
+        let mut lines = Vec::new();
+        {
+            let mut notify = |s: &str| lines.push(s.to_owned());
+            let mut line = WaitLine {
+                notify: &mut notify,
+                visible: false,
+            };
+            for text in ["", "first", "", "", "next"] {
+                line.update(text);
+            }
+        }
+        assert_eq!(lines, ["first", "", "next", ""]);
     }
 }

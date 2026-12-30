@@ -92,6 +92,8 @@ pub fn invalid_batch_arguments(calls: &[Value]) -> bool {
 pub struct TurnReply {
     pub message: Value,
     pub truncation: Option<LengthInfo>,
+    /// Present for multi-step responses only, never serialized into history.
+    pub empty_context: Option<super::empty_response_guard::EmptyContext>,
 }
 
 #[derive(Debug, Default)]
@@ -110,6 +112,7 @@ impl TurnReply {
         Self {
             message,
             truncation: None,
+            empty_context: None,
         }
     }
 
@@ -153,6 +156,15 @@ impl TurnReply {
         if row["finish_reason"] == "interrupted" || row["display_metadata"]["interrupted"] == true {
             return Ok(Self::single(row.clone()));
         }
+        if meaningful(&response["error"]) || meaningful(&row["error"]) {
+            return Err("provider returned an error".into());
+        }
+        if meaningful(&row["refusal"])
+            && row["content"].as_str().is_none_or(|s| s.trim().is_empty())
+            && row["content"].as_array().is_none_or(Vec::is_empty)
+        {
+            return Err("provider filtered this response".into());
+        }
         if stub || dropped.is_some() || finish == "length" || (finish == "incomplete" && calls) {
             if !matches!(
                 mode,
@@ -162,7 +174,6 @@ impl TurnReply {
             }
             if !row.is_object()
                 || meaningful(&row["refusal"])
-                || meaningful(&response["error"])
                 || matches!(
                     row["finish_reason"].as_str(),
                     Some("content_filter" | "error" | "error_finish")
@@ -227,9 +238,23 @@ impl TurnReply {
             return Ok(Self {
                 message,
                 truncation: Some(info),
+                empty_context: None,
             });
         }
-        assistant_choice(response).map(Self::single)
+        // A nonblank plain-text answer cannot require the empty guard.
+        let candidate = finish == "tool_calls"
+            || row["content"]
+                .as_str()
+                .is_none_or(|s| s.trim().is_empty() || s.contains('<'));
+        let empty_context = (!calls
+            && candidate
+            && matches!(finish.as_str(), "" | "stop" | "end_turn" | "tool_calls"))
+        .then(|| super::empty_response_guard::EmptyContext::from_response(&response, options));
+        Ok(Self {
+            message: assistant_choice(response)?,
+            truncation: None,
+            empty_context,
+        })
     }
 }
 
@@ -328,6 +353,22 @@ mod length_choice_tests {
         let mut r = envelope("length");
         r["_overflow_terminal"] = json!(true);
         assert!(read(r).unwrap_err().contains("context overflow"));
+    }
+    #[test]
+    fn empty_intake_rejects_direct_refusals_and_errors() {
+        for key in ["refusal", "error"] {
+            let mut row = json!({"role":"assistant","content":"   "});
+            row[key] = json!("private");
+            for r in [
+                row.clone(),
+                json!({"choices":[{"message":row,"finish_reason":"stop"}]}),
+            ] {
+                assert!(!read(r).unwrap_err().contains("private"));
+            }
+        }
+        let mut r = envelope("stop");
+        r["error"] = json!({"message":"private"});
+        assert_eq!(read(r).unwrap_err(), "provider returned an error");
     }
     #[test]
     fn refusals_and_errors_suppress_recovery() {

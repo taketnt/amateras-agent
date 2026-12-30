@@ -22,11 +22,49 @@ pub fn stage_tool_call_message(msg: &mut Value) {
         }
     }
 }
+/// A line beside a housekeeping call may be the actual answer. Do not
+/// promote narration from a failed, blocked or substantive round.
+#[derive(Debug, PartialEq)]
+pub(crate) enum ToolReply {
+    Clear,
+    Preserve,
+    Answer(String),
+}
+
+fn tool_reply(msg: &Value, successful: bool) -> ToolReply {
+    let Some(calls) = msg["tool_calls"]
+        .as_array()
+        .filter(|calls| !calls.is_empty())
+    else {
+        return ToolReply::Clear;
+    };
+    let mut housekeeping = true;
+    for call in calls {
+        match crate::session_rules::tool_call_entries::canonical_name(
+            call["function"]["name"].as_str().unwrap_or_default(),
+        ) {
+            "todo_list" | "memory" | "skill_manage" | "session_search" => {}
+            "setup_beat" => housekeeping = false,
+            _ => return ToolReply::Clear,
+        }
+    }
+    if !successful {
+        return ToolReply::Clear;
+    }
+    let visible =
+        super::think_scrubber::strip_think_blocks(msg["content"].as_str().unwrap_or_default());
+    match visible.trim() {
+        "" if housekeeping => ToolReply::Preserve,
+        "" => ToolReply::Clear,
+        text => ToolReply::Answer(text.to_owned()),
+    }
+}
+
 pub(crate) fn run_tool_round(
     agent: &mut Agent,
     mut msg: Value,
     mut store: Option<&mut Store>,
-) -> Result<(), String> {
+) -> Result<ToolReply, String> {
     stage_tool_call_message(&mut msg);
     let calls = msg["tool_calls"]
         .as_array()
@@ -45,6 +83,7 @@ pub(crate) fn run_tool_round(
     }
     let control = agent.interrupts.clone();
     let mut halted = false;
+    let mut successful = true;
     for (slot, c) in calls.iter().enumerate() {
         let id = coalesce_tool_call_id(c);
         let function = &c["function"];
@@ -90,6 +129,7 @@ pub(crate) fn run_tool_round(
                     }
                     Ok(value) => {
                         blocked = !entered;
+                        successful &= value["error"].is_null() && value["executed"] != false;
                         let mut raw = value.to_string();
                         let after = agent.guardrails.after_call(name, &args, Some(&raw), None);
                         halted = after.should_halt();
@@ -104,6 +144,7 @@ pub(crate) fn run_tool_round(
                 }
             }
         };
+        successful &= entered && !blocked;
         agent.tool_tally.note_result(name, blocked, &result);
         let mut row = json!({"role":"tool","tool_call_id":id});
         row["content"] = Value::String(std::mem::take(&mut result));
@@ -129,5 +170,69 @@ pub(crate) fn run_tool_round(
     if halted {
         return Err("tool round stopped".into());
     }
-    Ok(())
+    Ok(tool_reply(&msg, successful))
+}
+
+#[cfg(test)]
+mod empty_tool_reply_tests {
+    use super::*;
+    fn row(names: &[&str], text: &str) -> Value {
+        let calls: Vec<_> = names
+            .iter()
+            .map(|name| json!({"function":{"name":name}}))
+            .collect();
+        json!({"role":"assistant","content":text,"tool_calls":calls})
+    }
+    #[test]
+    fn all_housekeeping_tools_can_supply_reply() {
+        for name in [
+            "todo",
+            "todo_list",
+            "memory",
+            "session_search",
+            "skill_manage",
+            "setup_beat",
+        ] {
+            assert_eq!(
+                tool_reply(&row(&[name], " ok "), true),
+                ToolReply::Answer("ok".into())
+            );
+        }
+    }
+    #[test]
+    fn mixed_batches_are_not_answers() {
+        assert_eq!(
+            tool_reply(&row(&["todo", "run"], "I will inspect"), true),
+            ToolReply::Clear
+        );
+        assert_eq!(tool_reply(&row(&[], "done"), true), ToolReply::Clear);
+    }
+    #[test]
+    fn unsuccessful_batch_clears_old_answer() {
+        assert_eq!(
+            tool_reply(&row(&["todo_list"], "Done."), false),
+            ToolReply::Clear
+        );
+    }
+    #[test]
+    fn empty_housekeeping_preserves_prior_line() {
+        assert_eq!(
+            tool_reply(&row(&["memory"], "<think>hidden</think>"), true),
+            ToolReply::Preserve
+        );
+        assert_eq!(
+            tool_reply(&row(&["setup_beat"], ""), true),
+            ToolReply::Clear
+        );
+    }
+    #[test]
+    fn visible_part_only() {
+        assert_eq!(
+            tool_reply(
+                &row(&["memory", "todo_list"], "<think>hidden</think>answer"),
+                true
+            ),
+            ToolReply::Answer("answer".into())
+        );
+    }
 }

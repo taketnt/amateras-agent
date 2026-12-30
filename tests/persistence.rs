@@ -864,3 +864,192 @@ fn length_stream_events_never_preview_private_continuation() {
     let answer: Value = serde_json::from_str(stdout.lines().last().unwrap()).unwrap();
     assert_eq!(answer["answer"], "first\nlast");
 }
+
+#[cfg(test)]
+mod empty_recovery {
+    use super::*;
+
+    fn blank() -> Value {
+        json!({"role":"assistant","content":null,"finish_reason":"stop"})
+    }
+    fn done() -> Value {
+        json!({"role":"assistant","content":"done","finish_reason":"stop"})
+    }
+    fn transcript(replies: &[Value]) -> String {
+        use std::fmt::Write;
+        let mut input = String::new();
+        for reply in replies {
+            writeln!(input, "{reply}").unwrap();
+        }
+        input
+    }
+    fn turn(d: &Dir, replies: &[Value]) -> (Vec<Value>, String) {
+        let input = transcript(replies);
+        let out = d.command(&["chat", "--stream-events", "go"], d.0.to_str(), &input);
+        let stderr = String::from_utf8(out.stderr).unwrap();
+        assert!(out.status.success(), "{stderr}");
+        let rows = std::str::from_utf8(&out.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        (rows, stderr)
+    }
+    fn session(d: &Dir, replies: &[Value]) -> Vec<Value> {
+        let input = transcript(replies);
+        let out = d.command(&["chat", "--session", "s", "go"], d.0.to_str(), &input);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        std::str::from_utf8(&out.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+    #[test]
+    fn local_budget_and_cost_warning() {
+        let d = Dir::new();
+        fs::write(
+            d.0.join("config.yaml"),
+            r#"{"agent":{"empty_response_guard":{"cost_threshold_usd":0.10}}}"#,
+        )
+        .unwrap();
+        let first = json!({"choices":[{"message":blank(),"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":500,"completion_tokens":2,"cost_usd":0.12}});
+        let (rows, stderr) = turn(&d, &[first.clone(), first, done()]);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[2]["answer"], "(empty)");
+        let events: Vec<Value> = stderr
+            .lines()
+            .map(|s| serde_json::from_str(s).unwrap())
+            .collect();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0]["event"], "warning");
+        assert!(events[0]["text"].as_str().unwrap().contains("1/1"));
+        assert!(events[1]["text"].as_str().unwrap().contains("0.2400 USD"));
+        assert!(!json!(rows).to_string().contains("cost_usd"));
+    }
+    #[test]
+    fn structured_reasoning_never_reaches_request_or_disk() {
+        let d = Dir::new();
+        let mut first = blank();
+        first["reasoning_content"] = json!("private reasoning");
+        let rows = session(&d, &[first, done()]);
+        assert_eq!(rows.len(), 3);
+        assert!(rows[1]["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("Do not keep thinking"));
+        assert!(!json!(rows).to_string().contains("private reasoning"));
+        let s = d.session();
+        assert_eq!(s.agent().history().len(), 2);
+        assert_eq!(s.agent().history()[0]["content"], "go");
+        assert_eq!(s.agent().history()[1]["content"], "done");
+        assert!(!json!(s.agent().history())
+            .to_string()
+            .contains("private reasoning"));
+    }
+    #[test]
+    fn inline_thought_is_not_a_final_answer() {
+        let d = Dir::new();
+        let mut first = blank();
+        first["content"] = json!("<think>private</think>");
+        let (rows, stderr) = turn(&d, &[first, done()]);
+        assert_eq!(rows[2]["answer"], "done");
+        assert!(stderr.is_empty());
+        assert!(!json!(rows).to_string().contains("private"));
+    }
+    #[test]
+    fn housekeeping_answer_after_reopen() {
+        let d = Dir::new();
+        let mut first = tool().0;
+        first["content"] = json!("Review started.");
+        let rows = session(&d, &[first, blank()]);
+        assert_eq!(rows[2]["answer"], "Review started.");
+        let s = d.session();
+        assert_eq!(s.status()["phase"], "complete");
+        assert_eq!(s.agent().history()[3]["content"], "Review started.");
+        assert_eq!(s.agent().todos.snapshot()["revision"], 1);
+    }
+    #[test]
+    fn tool_hint_is_outbound_only() {
+        let d = Dir::new();
+        let rows = session(&d, &[tool().0, blank(), done()]);
+        let req = &rows[2]["messages"][2];
+        assert_eq!(req["role"], "tool");
+        assert!(req["content"]
+            .as_str()
+            .unwrap()
+            .contains("process the tool results"));
+        let s = d.session();
+        assert_eq!(s.agent().history().len(), 4);
+        assert_eq!(s.agent().todos.snapshot()["revision"], 1);
+        assert!(!s.agent().history()[2]["content"]
+            .as_str()
+            .unwrap()
+            .contains("process the tool results"));
+    }
+    #[test]
+    fn missing_call_repair_is_not_persisted() {
+        let d = Dir::new();
+        let mut missing = done();
+        missing["content"] = json!("Starting task.");
+        missing["finish_reason"] = json!("tool_calls");
+        let rows = session(&d, &[missing, tool().0, done()]);
+        assert!(rows[1]["messages"][2]["content"]
+            .as_str()
+            .unwrap()
+            .contains("issue the actual tool call"));
+        assert_eq!(rows[2]["messages"].as_array().unwrap().len(), 3);
+        assert_eq!(d.session().agent().history().len(), 4);
+    }
+    #[test]
+    fn terminal_sentinel_is_not_replayed_after_reopen() {
+        let d = Dir::new();
+        let first = json!({"role":"assistant","content":"","finish_reason":"stop","usage":{"prompt_tokens":3,"completion_tokens":0}});
+        let rows = session(&d, &[first.clone(), first]);
+        assert_eq!(rows[2]["answer"], "(empty)");
+        let s = d.session();
+        assert_eq!(s.agent().history()[1]["_empty_terminal_sentinel"], true);
+        assert_eq!(s.status()["phase"], "complete");
+        let next = session(&d, &[done()]);
+        assert!(!next[0]["messages"].to_string().contains("(empty)"));
+        assert_eq!(next[1]["answer"], "done");
+        assert_eq!(d.session().agent().history().len(), 4);
+    }
+    #[test]
+    fn interrupted_retry_is_stopped_without_synthetic_rows() {
+        use amateras_agent::agent::{
+            interrupt_control::InterruptControl, turn_response_check::TurnReply,
+            turn_truncation::RetryOptions,
+        };
+        struct Interrupt;
+        impl Provider for Interrupt {
+            fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+                panic!("unexpected")
+            }
+            fn complete_for_turn(
+                &mut self,
+                _: &[Value],
+                _: &InterruptControl,
+                _: RetryOptions,
+            ) -> Result<TurnReply, String> {
+                TurnReply::from_response(blank(), &Value::Null, &Value::Null)
+            }
+            fn wait_for_empty_retry(&mut self, _: std::time::Duration, c: &InterruptControl) {
+                c.request(None, true, None, None);
+            }
+        }
+        let d = Dir::new();
+        assert_eq!(
+            d.session().turn("go", &mut Interrupt, 4).unwrap_err(),
+            "turn interrupted"
+        );
+        let s = d.session();
+        assert_eq!(s.status()["phase"], "stopped");
+        assert_eq!(s.agent().history().len(), 1);
+    }
+}

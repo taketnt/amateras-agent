@@ -243,13 +243,11 @@ impl ProviderTransport for CodexTransport {
             out["tool_choice"] = json!("auto");
             out["parallel_tool_calls"] = json!(true);
         }
-        let scope = cache_scope_from_session_id(
-            p["cache_scope_id"]
-                .as_str()
-                .or_else(|| p["session_id"].as_str())
-                .unwrap_or(""),
-        );
         if p["supports_prompt_cache_key"] != false {
+            let logical_scope =
+                crate::agent::chat_completion_helpers::prompt_cache_scope_for_agent(p)
+                    .unwrap_or_default();
+            let scope = cache_scope_from_session_id(&logical_scope);
             let key = p["request_overrides"]["prompt_cache_key"]
                 .as_str()
                 .and_then(bounded_prompt_cache_key)

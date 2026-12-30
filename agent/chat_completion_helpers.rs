@@ -625,6 +625,41 @@ impl ChatStream {
     }
 }
 
+/// Resolve only from a caller-authorized session snapshot. The raw session
+/// metadata is not copied into the request.
+pub fn prompt_cache_scope_for_agent(options: &Value) -> Option<String> {
+    use super::prompt_cache_scope::{resolve_prompt_cache_scope_safe, ScopeInput};
+    if let Some(id) = options["cache_scope_id"]
+        .as_str()
+        .filter(|id| !id.is_empty())
+    {
+        return Some(id.into());
+    }
+    let snap = &options["cache_scope"];
+    let field = |key: &str| snap[key].as_str().unwrap_or_default();
+    let input = ScopeInput {
+        session_id: options["session_id"].as_str().unwrap_or_default(),
+        platform: options["platform"].as_str(),
+        gateway_session_key: field("gateway_session_key"),
+        inherited_scope: field("inherited_scope"),
+        inherited_conversation_id: field("inherited_conversation_id"),
+        persist_disabled: snap["persist_disabled"] == true,
+        has_store: snap["has_store"] == true,
+        is_fork_child: snap["is_fork_child"].as_bool(),
+        row_source: field("row_source"),
+        generation: snap["generation"].as_i64(),
+        generation_read_failed: snap["generation_read_failed"] == true,
+        lineage_root: snap["lineage_root"].as_str(),
+        tool_rotation_root: snap["tool_rotation_root"].as_str(),
+        provider: options["provider"].as_str().unwrap_or_default(),
+        model: options["model"].as_str().unwrap_or_default(),
+        base_url: options["base_url"].as_str().unwrap_or_default(),
+        compression_count: snap["compression_count"].as_u64().unwrap_or_default(),
+        fork_tag: field("fork_tag"),
+    };
+    resolve_prompt_cache_scope_safe(&input, &options["env"])
+}
+
 #[cfg(test)]
 mod chat_recovery_tests {
     use super::*;

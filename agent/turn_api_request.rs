@@ -46,8 +46,8 @@ pub fn build_planned_kwargs(plan: AssembledRequest, options: &Value) -> Value {
         };
         request[compat.max_tokens_param.as_deref().unwrap_or(default)] = json!(n);
     }
-    if compat.prompt_cache_key && options["prompt_cache_key"].is_string() {
-        request["prompt_cache_key"] = options["prompt_cache_key"].clone();
+    if compat.prompt_cache_key && !compat.unsupported_params.contains("prompt_cache_key") {
+        super::transports::chat_completions::add_prompt_cache_key(&mut request, options, true);
     }
     if let Some(map) = request.as_object_mut() {
         map.retain(|key, _| !compat.unsupported_params.contains(key));
@@ -277,5 +277,100 @@ mod history_repair_tests {
             .as_str()
             .unwrap()
             .contains("corrupted"));
+    }
+}
+
+#[cfg(test)]
+mod cache_request_tests {
+    use super::*;
+
+    #[test]
+    fn splits_user_prefix_after_retry_and_before_middleware() {
+        let opt = json!({"model":"anthropic/claude","base_url":"https://openrouter.ai/api/v1","retry_hint":"!","stable_user_prefixes":["fixed ","fixed prefix"],"config":{"prompt_caching":{"cache_ttl":"1h"}}});
+        let history = [json!({"role":"user","content":"fixed prefix: body"})];
+        build_request_payload(&history, &[], &opt, |req| {
+            let parts = &req["messages"][0]["content"];
+            assert_eq!(parts[0]["text"], "fixed prefix");
+            assert_eq!(parts[0]["cache_control"]["ttl"], "1h");
+            assert_eq!(parts[1]["text"], ": body!");
+            assert!(parts[1].get("cache_control").is_none());
+            Ok(())
+        })
+        .unwrap();
+        assert!(history[0]["content"].is_string());
+    }
+
+    #[test]
+    fn cache_replanning_is_idempotent() {
+        let opts = json!({"provider":"anthropic","base_url":"https://api.anthropic.com","model":"claude","api_mode":"anthropic_messages","static_system_prefix":"static"});
+        let first = build_api_request(
+            &[
+                json!({"role":"system","content":"static suffix"}),
+                json!({"role":"user","content":"hello"}),
+            ],
+            &[json!({"type":"function","function":{"name":"lookup"}})],
+            &opts,
+        )
+        .unwrap();
+        let next = build_api_request(
+            first["messages"].as_array().unwrap(),
+            first["tools"].as_array().unwrap(),
+            &opts,
+        )
+        .unwrap();
+        assert_eq!(first, next);
+        assert_eq!(next["tools"][0]["cache_control"]["type"], "ephemeral");
+    }
+
+    #[test]
+    fn switching_routes_removes_stale_markers_before_middleware() {
+        let rows = [
+            json!({"role":"system","content":[{"type":"text","text":"rules","cache_control":{"type":"ephemeral"}}]}),
+            json!({"role":"user","content":"hello","cache_control":{"type":"ephemeral"}}),
+        ];
+        let tools = [
+            json!({"type":"function","function":{"name":"lookup"},"cache_control":{"type":"ephemeral"}}),
+        ];
+        build_request_payload(
+            &rows,
+            &tools,
+            &json!({"provider":"openai","model":"gpt-5"}),
+            |req| {
+                assert!(!req.to_string().contains("cache_control"));
+                assert_eq!(req["messages"][0]["content"], "rules");
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert!(rows[0].to_string().contains("cache_control"));
+        assert!(tools[0].get("cache_control").is_some());
+    }
+
+    #[test]
+    fn scoped_key_uses_static_prefix_only() {
+        let request = |id: &str, query: &str| {
+            build_api_request(
+                &[
+                    json!({"role":"system","content":"rules"}),
+                    json!({"role":"user","content":query}),
+                ],
+                &[],
+                &json!({"supports_prompt_cache_key":true,"session_id":id}),
+            )
+            .unwrap()
+        };
+        let a = request("one", "first");
+        assert!(a["prompt_cache_key"]
+            .as_str()
+            .unwrap_or_default()
+            .starts_with("pck_"));
+        assert_eq!(
+            a["prompt_cache_key"],
+            request("one", "second")["prompt_cache_key"]
+        );
+        assert_ne!(
+            a["prompt_cache_key"],
+            request("two", "first")["prompt_cache_key"]
+        );
     }
 }

@@ -1,4 +1,5 @@
 pub use crate::agent::chat_completion_helpers::StreamEvent;
+use crate::agent::chat_completion_helpers::{ReaderUpdate, REPETITION_ERROR};
 use crate::agent::interrupt_control::InterruptControl;
 use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
@@ -255,9 +256,49 @@ impl Preview {
 fn read_response(input: &mut impl BufRead) -> Result<Value, String> {
     read_monitored(input, &|_| true, false)
 }
+// The producer may continue indefinitely after the caller has stopped.
+// Keep ownership until the terminator, without assembling more JSON or
+// charging discarded bytes against the next response.
+fn discard_repeating_reply(input: &mut impl BufRead) -> io::Result<()> {
+    let mut line = Vec::new();
+    let mut done = false;
+    let mut other_data = false;
+    loop {
+        line.clear();
+        if input.take(8192).read_until(b'\n', &mut line)? == 0 {
+            return Ok(());
+        }
+        if !line.ends_with(b"\n") {
+            input.skip_until(b'\n')?;
+            other_data = true;
+            continue;
+        }
+        if line == b"\n" || line == b"\r\n" {
+            if done && !other_data {
+                return Ok(());
+            }
+            done = false;
+            other_data = false;
+            continue;
+        }
+        if let Some((key, value)) = std::str::from_utf8(&line)
+            .ok()
+            .and_then(|s| s.split_once(':'))
+        {
+            if key.trim().eq_ignore_ascii_case("data") && !value.trim().is_empty() {
+                if !done && value.trim() == "[DONE]" {
+                    done = true;
+                } else {
+                    other_data = true;
+                }
+            }
+        }
+    }
+}
+
 fn read_monitored(
     input: &mut impl BufRead,
-    progress: &dyn Fn(Vec<StreamEvent>) -> bool,
+    progress: &dyn Fn(ReaderUpdate) -> bool,
     enabled: bool,
 ) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{parse_provider_sse_events, ChatStream};
@@ -313,6 +354,15 @@ fn read_monitored(
                     Ok(chunk) => {
                         let offset = stream.text.len();
                         let tools = stream.feed(&chunk);
+                        if stream.runaway() {
+                            // Return the error to the caller immediately. The reader
+                            // retains the input lease while discarding the old reply.
+                            progress(ReaderUpdate::Runaway);
+                            if n != 0 {
+                                let _ = discard_repeating_reply(reader.into_inner());
+                            }
+                            return Err(REPETITION_ERROR.into());
+                        }
                         failure = stream.failure().map(stream_error);
                         if failure.is_none() && chunk["choices"][0].is_object() {
                             let events = if !enabled
@@ -328,7 +378,7 @@ fn read_monitored(
                                     stream.finish_reason.is_some(),
                                 )
                             };
-                            if !progress(events) {
+                            if !progress(ReaderUpdate::Progress(events)) {
                                 failure = Some("turn interrupted".into());
                             }
                         }
@@ -465,7 +515,9 @@ mod stream_wait_tests {
             interruptible_streaming_api_call(&control, (10., 0.), &mut |_| {}, move |progress| {
                 stop.request(None, true, None, None);
                 blocked.recv_timeout(Duration::from_secs(5)).unwrap();
-                let accepted = progress(vec![StreamEvent::Text("late".into())]);
+                let accepted = progress(ReaderUpdate::Progress(vec![StreamEvent::Text(
+                    "late".into(),
+                )]));
                 drop(lease);
                 done.send(accepted).unwrap();
                 Ok(serde_json::json!({"role":"assistant","content":"late"}))
@@ -528,7 +580,9 @@ mod preview_tests {
         let result = read_monitored(
             &mut input.as_bytes(),
             &|e| {
-                events.borrow_mut().extend(e);
+                if let super::ReaderUpdate::Progress(events_in) = e {
+                    events.borrow_mut().extend(events_in);
+                }
                 true
             },
             true,
@@ -633,5 +687,61 @@ mod preview_tests {
         ]);
         assert!(result.is_err());
         assert!(events.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod repetition_tests {
+    use super::*;
+    use crate::agent::chat_completion_helpers::interruptible_streaming_api_call;
+    use serde_json::json;
+    use std::{cell::Cell, sync::mpsc, time::Duration};
+
+    #[test]
+    fn discard_oversized_remainder_before_accepting_next_reply() {
+        let first = json!({"choices":[{"delta":{"content":"x".repeat(16000),"tool_calls":[{"function":{"name":"todo_list","arguments":"{}"}}]}}]});
+        let raw=format!("data: {first}\n\ndata: {}\n\ndata: invalid\ndata: [DONE]\n\n:ping\r\ndata: [DONE]\r\n\r\n{{\"role\":\"assistant\",\"content\":\"next\"}}\n","z".repeat(1_100_000));
+        let mut input = raw.as_bytes();
+        let cuts = Cell::new(0);
+        let result = read_monitored(
+            &mut input,
+            &|event| {
+                assert!(matches!(event, ReaderUpdate::Runaway));
+                cuts.set(cuts.get() + 1);
+                true
+            },
+            true,
+        );
+        assert_eq!(result, Err(REPETITION_ERROR.into()));
+        assert_eq!(cuts.get(), 1);
+        assert_eq!(read_response(&mut input).unwrap()["content"], "next");
+    }
+
+    #[test]
+    fn notify_before_the_reader_finishes_draining() {
+        let (release, wait) = mpsc::channel();
+        let (done, drained) = mpsc::channel();
+        let result = interruptible_streaming_api_call(
+            &InterruptControl::default(),
+            (10., 0.),
+            &mut |_| panic!("no preview"),
+            move |notify| {
+                assert!(notify(ReaderUpdate::Runaway));
+                wait.recv_timeout(Duration::from_secs(5)).unwrap();
+                done.send(()).unwrap();
+                Ok(json!("late"))
+            },
+        );
+        assert_eq!(result, Err(REPETITION_ERROR.into()));
+        release.send(()).unwrap();
+        drained.recv_timeout(Duration::from_secs(5)).unwrap();
+    }
+
+    #[test]
+    fn provider_error_code_cannot_trigger_local_cut() {
+        let mut input =
+            b"data: {\"error\":{\"code\":\"runaway_repetition\"}}\n\ndata: [DONE]\n\n".as_slice();
+        let result = read_monitored(&mut input, &|_| panic!("unexpected progress"), true);
+        assert_eq!(result, Err("invalid or empty provider stream".into()));
     }
 }

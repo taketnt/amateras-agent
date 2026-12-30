@@ -1,5 +1,6 @@
 //! Provider-neutral request accounting, SSE errors and chat delta assembly.
 use super::chat_completion_helpers_tool_calls::ToolCallAccumulator;
+use super::repetition_guard::RunawayStreamWatch;
 use serde_json::{json, Value};
 pub const HIGH_EFFORT_SILENCE_FLOOR_SECONDS: f64 = 300.;
 pub const CODEX_FIRST_PROGRESS_TIMEOUT_SECONDS: f64 = 300.;
@@ -128,13 +129,19 @@ impl Drop for WaitLine<'_> {
     }
 }
 
+pub(crate) const REPETITION_ERROR: &str = "runaway repetition in model response";
+pub(crate) enum ReaderUpdate {
+    Progress(Vec<StreamEvent>),
+    Runaway,
+}
+
 /// The reader owns its input until the current response has drained. Each
 /// attempt gets a private channel, so a late result can never reach a retry.
 pub(crate) fn interruptible_streaming_api_call(
     control: &super::interrupt_control::InterruptControl,
     (stale, lifetime): (f64, f64),
     notify: &mut dyn FnMut(StreamEvent),
-    read: impl FnOnce(&dyn Fn(Vec<StreamEvent>) -> bool) -> Result<Value, String> + Send + 'static,
+    read: impl FnOnce(&dyn Fn(ReaderUpdate) -> bool) -> Result<Value, String> + Send + 'static,
 ) -> Result<Value, String> {
     use super::chat_completion_stream_monitor::{MonitorEvent, StreamingWaitMonitor};
     use std::{
@@ -143,7 +150,7 @@ pub(crate) fn interruptible_streaming_api_call(
     };
     enum Event {
         Ready(std::sync::mpsc::SyncSender<()>),
-        Progress(Vec<StreamEvent>),
+        Update(ReaderUpdate),
         Complete(Result<Value, String>),
     }
     if control.is_interrupt_requested() {
@@ -165,7 +172,7 @@ pub(crate) fn interruptible_streaming_api_call(
             if tx.send((start.elapsed(), Event::Ready(permit))).is_err() || ready.recv().is_err() {
                 return;
             }
-            let progress = |events| tx.send((start.elapsed(), Event::Progress(events))).is_ok();
+            let progress = |events| tx.send((start.elapsed(), Event::Update(events))).is_ok();
             let result = read(&progress);
             let _ = tx.send((start.elapsed(), Event::Complete(result)));
         })
@@ -200,7 +207,8 @@ pub(crate) fn interruptible_streaming_api_call(
         match event {
             Some(Event::Ready(permit)) => permit.send(()).map_err(|_| "response reader stopped")?,
             Some(Event::Complete(result)) => return result,
-            Some(Event::Progress(events)) => {
+            Some(Event::Update(ReaderUpdate::Runaway)) => return Err(REPETITION_ERROR.into()),
+            Some(Event::Update(ReaderUpdate::Progress(events))) => {
                 line.update("");
                 monitor.accept(monitor.attempt(), now, &Value::Null, true);
                 for event in events {
@@ -355,6 +363,10 @@ pub struct ChatStream {
     pub reasoning_details: Vec<Value>,
     pub carriers: super::reasoning_carriers::StreamCarriers,
     failure: Option<ProviderStreamError>,
+    content_watch: RunawayStreamWatch,
+    reasoning_watch: RunawayStreamWatch,
+    detail_watch: RunawayStreamWatch,
+    runaway: bool,
 }
 
 pub const PARTIAL_STREAM_STUB_ID: &str = "partial-stream-stub";
@@ -374,6 +386,10 @@ impl ProviderStreamError {
 }
 
 impl ChatStream {
+    pub(crate) fn runaway(&self) -> bool {
+        self.runaway
+    }
+
     pub fn failure(&self) -> Option<&ProviderStreamError> {
         self.failure.as_ref()
     }
@@ -383,6 +399,7 @@ impl ChatStream {
         use super::reasoning_carriers::{field, route_google_thought};
         use super::reasoning_summaries::{
             append_streamed_reasoning_detail, separate_glued_reasoning_blocks,
+            streamed_reasoning_detail_text,
         };
         if self.failure.is_some() {
             return vec![];
@@ -455,19 +472,36 @@ impl ChatStream {
             .find_map(|key| field(delta, key).as_str().filter(|v| !v.is_empty()))
             .map(String::from);
         let (text, reasoning) = route_google_thought(delta, &delta["content"], reasoning);
-        self.text.push_str(&text);
-        if let Some(r) = self.carriers.feed(delta, reasoning) {
-            self.reasoning
-                .push_str(&separate_glued_reasoning_blocks(&self.reasoning, &r));
+        let reasoning = self
+            .carriers
+            .feed(delta, reasoning)
+            .map(|r| separate_glued_reasoning_blocks(&self.reasoning, &r))
+            .unwrap_or_default();
+        let details = field(delta, "reasoning_details")
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        // Count each readable delta once, before merging it into the replay
+        // blocks. A provider can mirror reasoning in both representations.
+        let detail: String = details.iter().map(streamed_reasoning_detail_text).collect();
+        let detail = separate_glued_reasoning_blocks(self.detail_watch.tail(), &detail);
+        if self.reasoning_watch.feed(&reasoning)
+            || self.detail_watch.feed(&detail)
+            || self.content_watch.feed(&text)
+        {
+            self.runaway = true;
+            self.failure = Some(ProviderStreamError::invalid(
+                "runaway_repetition",
+                REPETITION_ERROR,
+            ));
+            return vec![];
         }
+        self.text.push_str(&text);
+        self.reasoning.push_str(&reasoning);
         if let Some(r) = field(delta, "refusal").as_str() {
             self.refusal.push_str(r);
         }
-        for detail in field(delta, "reasoning_details")
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
+        for detail in details {
             append_streamed_reasoning_detail(&mut self.reasoning_details, detail);
         }
         let mut started = vec![];
@@ -795,10 +829,10 @@ mod preview_tests {
                 ack.send(()).unwrap();
             },
             move |progress| {
-                assert!(progress(vec![
+                assert!(progress(super::ReaderUpdate::Progress(vec![
                     StreamEvent::Text("early".into()),
                     StreamEvent::ToolStarted("late".into())
-                ]));
+                ])));
                 wait.recv_timeout(std::time::Duration::from_secs(5))
                     .unwrap();
                 Ok(serde_json::json!("complete"))
@@ -806,5 +840,66 @@ mod preview_tests {
         );
         assert_eq!(result, Err("turn interrupted".into()));
         assert_eq!(received, [StreamEvent::Text("early".into())]);
+    }
+}
+
+#[cfg(test)]
+mod repetition_tests {
+    use super::*;
+    use crate::agent::repetition_guard::STOP_PATH_MIN_CHARS;
+
+    fn frame(delta: Value) -> Value {
+        json!({"choices":[{"delta":delta}]})
+    }
+
+    #[test]
+    fn cut_each_channel_before_another_tool_can_start() {
+        let repeated = "あ".repeat(STOP_PATH_MIN_CHARS);
+        for mut delta in [
+            json!({"content":repeated}),
+            json!({"reasoning_content":repeated}),
+            json!({"content":repeated,"extra_content":{"google":{"thought":true}}}),
+            json!({"model_extra":{"reasoning":repeated}}),
+            json!({"reasoning_details":[{"type":"reasoning.text","text":repeated}]}),
+            json!({"model_extra":{"reasoning_details":[{"type":"reasoning.summary","summary":repeated}]}}),
+        ] {
+            let mut s = ChatStream::default();
+            delta["tool_calls"] =
+                json!([{"id":"call","function":{"name":"todo_list","arguments":"{}"}}]);
+            assert!(s.feed(&frame(delta)).is_empty());
+            assert!(s.failure().is_some());
+            assert!(s.feed(&frame(json!({"content":"later"}))).is_empty());
+            let error = s.finish().unwrap_err();
+            assert_eq!(error.body["error"]["code"], "runaway_repetition");
+            assert!(error.raw_text.is_empty());
+        }
+    }
+
+    #[test]
+    fn mirrored_short_channels_and_opaque_payloads_do_not_combine() {
+        let part = "字".repeat(8000);
+        let mut s = ChatStream::default();
+        s.feed(&frame(json!({"content":part,"reasoning_content":part,
+          "reasoning_details":[{"type":"reasoning.text","text":part},
+            {"type":"reasoning.encrypted","data":"x".repeat(32000)}]})));
+        s.feed(&json!({"choices":[{"delta":{},"finish_reason":"stop"}]}));
+        assert_eq!(
+            s.finish().unwrap()["choices"][0]["message"]["content"],
+            part
+        );
+    }
+
+    #[test]
+    fn fragmented_details_count_each_delta_once() {
+        let mut s = ChatStream::default();
+        let chunk = frame(
+            json!({"reasoning_details":[{"type":"reasoning.summary","summary":"x".repeat(1000)}]}),
+        );
+        for _ in 0..15 {
+            s.feed(&chunk);
+            assert!(s.failure().is_none());
+        }
+        s.feed(&chunk);
+        assert!(s.failure().is_some());
     }
 }

@@ -12,7 +12,7 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
         '\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}',
         '\u{2029}',
     ])
-    .map(str::trim)
+    .map(|line| line.trim_matches(crate::utils::text::whitespace))
     .filter(|s| !s.is_empty())
 }
 pub fn is_repetition_dominated(text: &str) -> bool {
@@ -100,6 +100,9 @@ impl RunawayStreamWatch {
     pub fn new() -> Self {
         Self::default()
     }
+    pub(super) fn tail(&self) -> &str {
+        &self.tail
+    }
     pub fn feed(&mut self, text: &str) -> bool {
         if text.is_empty() {
             return false;
@@ -114,5 +117,76 @@ impl RunawayStreamWatch {
             self.tail = self.tail[i..].into();
         }
         is_runaway_repetition(&self.tail)
+    }
+}
+
+#[cfg(test)]
+mod repetition_tests {
+    use super::*;
+
+    #[test]
+    fn unicode_thresholds_and_bounded_tail() {
+        let mut watch = RunawayStreamWatch::new();
+        assert!(!watch.feed(&"字".repeat(STOP_PATH_MIN_CHARS - 1)));
+        assert!(!watch.feed(""));
+        assert!(watch.feed("字"));
+        assert_eq!(watch.next_check, 32000);
+        assert!(!watch.feed(&"字".repeat(15999)));
+        assert!(watch.feed("字"));
+        assert_eq!(watch.next_check, 64000);
+        assert!(watch.feed(&"字".repeat(32000)));
+        assert!(watch.feed(&"字".repeat(TAIL)));
+        assert_eq!(watch.next_check, 192000);
+        assert_eq!(watch.tail().chars().count(), TAIL);
+    }
+
+    #[test]
+    fn distinct_batch_rows_survive_until_a_late_loop_dominates() {
+        use std::fmt::Write;
+        let mut batch = String::new();
+        let prefix = "common template ".repeat(6);
+        for i in 0..200 {
+            writeln!(batch, "{prefix} {i:04}").unwrap();
+        }
+        assert!(is_repetition_dominated(&batch));
+        assert!(!is_runaway_repetition(&batch));
+        let mut watch = RunawayStreamWatch::new();
+        assert!(!watch.feed(&batch));
+        assert!(watch.feed(&"a".repeat(TAIL)));
+    }
+
+    #[test]
+    fn normalized_lines_and_fragment_threshold() {
+        assert!(!is_repetition_dominated(&"a".repeat(399)));
+        assert!(is_repetition_dominated(&"a".repeat(400)));
+        let repeated = format!("{}\u{1f}\u{2028}", "abc".repeat(30)).repeat(5);
+        assert!(is_runaway_repetition(&repeated));
+        assert!(is_runaway_repetition(&format!("{}1\n2\n3\n", repeated)));
+        assert!(!is_runaway_repetition(&format!("{}1\n2\n3\n4\n", repeated)));
+    }
+
+    #[test]
+    fn long_period_needs_five_complete_copies() {
+        let unit: String = (0..240)
+            .map(|i| char::from_u32(0x4e00 + i).unwrap())
+            .collect();
+        assert!(!is_repetition_dominated(&unit.repeat(4)));
+        assert!(is_repetition_dominated(&unit.repeat(5)));
+    }
+
+    #[test]
+    fn interrupted_checkpoint_does_not_replay_loop() {
+        let mut rows = Vec::new();
+        let answer = crate::agent::turn_api_call::handle_api_interrupt(
+            &mut rows,
+            &"retry".repeat(120),
+            3.,
+            |saved| {
+                assert_eq!(saved[0]["content"], "");
+                assert_eq!(saved[0]["display_metadata"]["hidden"], true);
+                assert!(saved[0].get("api_content").is_none());
+            },
+        );
+        assert_eq!(answer, REPETITION_LOOP_INTERRUPTED);
     }
 }

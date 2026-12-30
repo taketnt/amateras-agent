@@ -1,5 +1,21 @@
 //! JSON-RPC framing over a caller-authorized, already bound gateway transport.
-use super::{gateway_cli_commands, gateway_mutations};
+
+use crate::contracts::{
+    base::{Request, PROTOCOL},
+    canonical::RuntimeDescribe,
+};
+use std::{
+    net::{SocketAddr, TcpStream, ToSocketAddrs},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc, Arc,
+    },
+    time::{Duration, Instant},
+};
+use tungstenite::{
+    client::IntoClientRequest, client_tls_with_config, protocol::WebSocketConfig, Message,
+};
+
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 
@@ -102,17 +118,6 @@ pub trait BoundTransport: Transport {
     fn owner_epoch(&self) -> u64;
 }
 
-impl<T: BoundTransport> super::gateway_agent::Authorized for GatewayClient<T> {
-    fn permits(&self, method: &str, args: &Value) -> bool {
-        self.transport.owner_epoch() != 0
-            && !sensitive(args)
-            && self.transport.authorize(method, args)
-    }
-    fn epoch(&self) -> u64 {
-        self.transport.owner_epoch()
-    }
-}
-
 pub struct GatewayClient<T> {
     pub transport: T,
     sequence: u64,
@@ -122,7 +127,7 @@ pub struct GatewayClient<T> {
     pub observe_computer_supported: bool,
 }
 
-fn sensitive(v: &Value) -> bool {
+pub fn sensitive(v: &Value) -> bool {
     match v {
         Value::Array(a) => a.iter().any(sensitive),
         Value::Object(m) => m.iter().any(|(k, v)| {
@@ -212,10 +217,10 @@ impl<T: Transport> GatewayClient<T> {
                     }
                     let frame: Value =
                         serde_json::from_slice(raw).map_err(|_| Failure::Disconnected)?;
-                    if frame["id"] == id {
+                    if frame.get("method").is_none() && frame["id"] == id {
                         answer = Some(match frame.get("error") {
                             Some(e) => Err(rpc_error(e)),
-                            None => Ok(frame.get("result").cloned().unwrap_or_else(|| json!({}))),
+                            None => frame.get("result").cloned().ok_or(Failure::Disconnected),
                         });
                         return Ok(true);
                     }
@@ -236,33 +241,271 @@ impl<T: Transport> GatewayClient<T> {
     }
 }
 
-impl<T: Transport> gateway_mutations::Client for GatewayClient<T> {
-    fn authorize(&self, session: &str, operation: &str) -> bool {
-        self.transport.authorize(
-            "session.mutate",
-            &json!({"session_id":session,"operation":operation}),
-        )
+/// One WebSocket per owner. No HTTP proxy, redirect, or automatic retransmission.
+pub struct Socket {
+    incoming: mpsc::Receiver<String>,
+    outgoing: mpsc::SyncSender<WriteRequest>,
+    queued: Arc<AtomicUsize>,
+    owner: Option<Value>,
+    next: u64,
+    negotiated: bool,
+}
+struct WriteRequest {
+    text: String,
+    sent: mpsc::Sender<()>,
+}
+impl Socket {
+    /// An explicit URL gets neither a local ticket nor a fallback to local discovery.
+    pub fn explicit(url: &str) -> Result<Self, Failure> {
+        Self::open(url, None)
     }
-    fn request_id(&mut self) -> String {
-        self.transport.request_id()
+    pub(crate) fn open(url: &str, ticket: Option<&str>) -> Result<Self, Failure> {
+        let mut req = url.into_client_request().map_err(|_| Failure::NotSent)?;
+        let uri = req.uri();
+        let port = match uri.scheme_str() {
+            Some("ws") => 80,
+            Some("wss") => 443,
+            _ => return Err(Failure::NotSent),
+        };
+        let authority = uri
+            .authority()
+            .filter(|a| !a.as_str().contains('@'))
+            .ok_or(Failure::NotSent)?;
+        let host = authority.host().trim_matches(['[', ']']);
+        let address = if let Some(t) = ticket {
+            let addr = url
+                .strip_prefix("ws://")
+                .and_then(|s| s.strip_suffix("/api/ws"))
+                .and_then(|s| s.parse().ok())
+                .filter(|a: &SocketAddr| a.ip().is_loopback())
+                .ok_or(Failure::NotSent)?;
+            req.headers_mut().insert(
+                "Sec-WebSocket-Protocol",
+                format!("{PROTOCOL}, {t}")
+                    .parse()
+                    .map_err(|_| Failure::NotSent)?,
+            );
+            addr
+        } else {
+            (host, authority.port_u16().unwrap_or(port))
+                .to_socket_addrs()
+                .map_err(|_| Failure::NotSent)?
+                .next()
+                .ok_or(Failure::NotSent)?
+        };
+        let timeout = Duration::from_secs(10);
+        let tcp = TcpStream::connect_timeout(&address, timeout).map_err(|_| Failure::NotSent)?;
+        tcp.set_read_timeout(Some(timeout))
+            .and_then(|_| tcp.set_write_timeout(Some(timeout)))
+            .map_err(|_| Failure::NotSent)?;
+        let control = tcp.try_clone().map_err(|_| Failure::NotSent)?;
+        let config = WebSocketConfig::default()
+            .max_message_size(Some(DEFAULT_MAX_FRAME_BYTES))
+            .max_frame_size(Some(DEFAULT_MAX_FRAME_BYTES));
+        let (mut stream, res) =
+            client_tls_with_config(req, tcp, Some(config), None).map_err(|_| Failure::NotSent)?;
+        if ticket.is_some()
+            && res
+                .headers()
+                .get("Sec-WebSocket-Protocol")
+                .map(|h| h.as_bytes())
+                != Some(PROTOCOL.as_bytes())
+        {
+            return Err(Failure::NotSent);
+        }
+        control
+            .set_read_timeout(Some(Duration::from_millis(20)))
+            .map_err(|_| Failure::NotSent)?;
+        let (outgoing, writes) = mpsc::sync_channel::<WriteRequest>(1);
+        let (events, incoming) = mpsc::sync_channel(EVENT_OVERFLOW_FRAMES);
+        let queued = Arc::new(AtomicUsize::new(0));
+        let bytes = queued.clone();
+        // Keep reading while the terminal is idle. A full queue closes this connection
+        // rather than discarding a prompt or retaining an unbounded transcript.
+        std::thread::Builder::new()
+            .name("gateway-ws".into())
+            .spawn(move || loop {
+                match writes.try_recv() {
+                    Ok(w) => {
+                        if stream.send(Message::text(w.text)).is_err() {
+                            break;
+                        }
+                        let _ = w.sent.send(());
+                    }
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        let _ = stream.close(None);
+                        break;
+                    }
+                    Err(mpsc::TryRecvError::Empty) => {}
+                }
+                match stream.read() {
+                    Ok(Message::Text(t)) => {
+                        if bytes.fetch_add(t.len(), Ordering::Relaxed) + t.len()
+                            > EVENT_OVERFLOW_BYTES
+                            || events.try_send(t.to_string()).is_err()
+                        {
+                            break;
+                        }
+                    }
+                    Ok(Message::Ping(_)) => {
+                        if stream.flush().is_err() {
+                            break;
+                        }
+                    }
+                    Ok(Message::Pong(_)) => (),
+                    Err(tungstenite::Error::Io(e))
+                        if matches!(
+                            e.kind(),
+                            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                        ) => {}
+                    _ => break,
+                }
+            })
+            .map_err(|_| Failure::NotSent)?;
+        Ok(Self {
+            incoming,
+            outgoing,
+            queued,
+            owner: None,
+            next: 0,
+            negotiated: false,
+        })
     }
-    fn rpc(&mut self, method: &str, params: &Value, timeout: Option<u64>) -> Result<Value, String> {
-        self.call(method, params.clone(), timeout)
-            .map_err(|e| e.reason().into())
+    pub(crate) fn bind(mut self, owner: &Value) -> Self {
+        self.owner = Some(json!([
+            owner["instance_id"],
+            owner["profile_id"],
+            owner["authority_epoch"]
+        ]));
+        self
+    }
+    fn read_until(&mut self, deadline: Instant) -> Result<Option<String>, Failure> {
+        match self
+            .incoming
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+        {
+            Ok(raw) => {
+                self.queued.fetch_sub(raw.len(), Ordering::Relaxed);
+                Ok(Some(raw))
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => Ok(None),
+            Err(mpsc::RecvTimeoutError::Disconnected) => Err(Failure::Disconnected),
+        }
+    }
+    fn send(&mut self, v: &Value) -> Result<(), Failure> {
+        let text = v.to_string();
+        if text.len() > DEFAULT_MAX_FRAME_BYTES {
+            return Err(Failure::NotSent);
+        }
+        let (sent, ack) = mpsc::channel();
+        self.outgoing
+            .send(WriteRequest { text, sent })
+            .map_err(|_| Failure::NotSent)?;
+        ack.recv().map_err(|_| Failure::Disconnected)
     }
 }
-
-impl<T: Transport> gateway_cli_commands::Connection for GatewayClient<T> {
-    fn call(
+impl Transport for Socket {
+    fn authorize(&self, method: &str, _: &Value) -> bool {
+        method == "runtime.describe"
+            || (self.negotiated
+                && matches!(
+                    method,
+                    "session.create"
+                        | "prompt.submit"
+                        | "prompt.cancel"
+                        | "session.transcript"
+                        | "approval.respond"
+                        | "client.capabilities"
+                        | "client.hello"
+                ))
+    }
+    fn request_id(&mut self) -> String {
+        self.next += 1;
+        format!(
+            "{}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos(),
+            self.next
+        )
+    }
+    fn exchange(
         &mut self,
-        method: &str,
-        args: Value,
-    ) -> Result<Value, gateway_cli_commands::GatewayClientError> {
-        self.call(method, args, None)
-            .map_err(|e| gateway_cli_commands::GatewayClientError {
-                message: e.reason().into(),
-                detail: None,
-            })
+        request: &Value,
+        timeout: u64,
+        receive: &mut dyn FnMut(&[u8]) -> Result<bool, Failure>,
+    ) -> Result<(), Failure> {
+        let end = Instant::now()
+            .checked_add(Duration::from_secs(timeout))
+            .ok_or(Failure::NotSent)?;
+        self.send(request)?;
+        loop {
+            let raw = self.read_until(end)?.ok_or(Failure::Timeout)?;
+            if receive(raw.as_bytes())? {
+                return Ok(());
+            }
+        }
+    }
+}
+impl GatewayClient<Socket> {
+    pub fn receive(&mut self, timeout: Duration) -> Result<Option<Value>, Failure> {
+        if let Some(frame) = self.pop_event() {
+            return Ok(Some(frame));
+        }
+        let deadline = Instant::now()
+            .checked_add(timeout)
+            .ok_or(Failure::NotSent)?;
+        while let Some(raw) = self.transport.read_until(deadline)? {
+            let v: Value = serde_json::from_str(&raw).map_err(|_| Failure::Disconnected)?;
+            if v["method"].is_string() {
+                self.receive_event(v)?;
+                return Ok(self.pop_event());
+            }
+        }
+        Ok(None)
+    }
+    pub fn request<T: Request>(&mut self, request: &T) -> Result<Value, Failure> {
+        self.call(
+            T::METHOD,
+            serde_json::to_value(request).map_err(|_| Failure::NotSent)?,
+            None,
+        )
+    }
+    pub fn reply(&mut self, id: &Value, result: Value) -> Result<(), Failure> {
+        if !self.transport.negotiated || !(id.is_string() || id.is_number()) {
+            return Err(Failure::NotSent);
+        }
+        self.transport
+            .send(&json!({"jsonrpc":"2.0","id":id,"result":result}))
+    }
+    pub fn negotiate(&mut self) -> Result<RuntimeDescribe, Failure> {
+        let ready = self
+            .receive(Duration::from_secs(10))?
+            .ok_or(Failure::Timeout)?;
+        if ready["method"] != "event"
+            || ready["params"]["type"] != "gateway.ready"
+            || ready["params"]["payload"]["session_authority"] != true
+        {
+            return Err(rpc_error(&json!({"message":"session_authority_required"})));
+        }
+        let info: RuntimeDescribe =
+            serde_json::from_value(self.call("runtime.describe", json!({}), None)?)
+                .map_err(|_| Failure::Disconnected)?;
+        if self
+            .transport
+            .owner
+            .as_ref()
+            .is_some_and(|o| *o != json!([info.instance_id, info.profile_id, info.authority_epoch]))
+        {
+            return Err(rpc_error(&json!({"message":"owner_mismatch"})));
+        }
+        if !info.supports_tui() {
+            return Err(rpc_error(&json!({"message":"unsupported_tui"})));
+        }
+        self.transport.negotiated = true;
+        Ok(info)
     }
 }
 
@@ -278,5 +521,138 @@ mod tests {
         assert!(err.unknown_method());
         assert!(sensitive(&json!({"policy":{"api_key":"excluded"}})));
         assert!(!sensitive(&json!({"session_id":"a","text":"hello"})));
+    }
+
+    fn peer(authority: bool) -> (Socket, std::thread::JoinHandle<()>) {
+        use tungstenite::handshake::server::{Request as Upgrade, Response};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/api/ws", listener.local_addr().unwrap());
+        let handle = std::thread::spawn(move || {
+            let (tcp, _) = listener.accept().unwrap();
+            tcp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            let mut ws = tungstenite::accept_hdr(tcp, |req: &Upgrade, mut res: Response| {
+                assert_eq!(
+                    req.headers()["sec-websocket-protocol"],
+                    "hermes-gateway-v1, hermes-gateway-ticket.fixture"
+                );
+                res.headers_mut()
+                    .insert("sec-websocket-protocol", PROTOCOL.parse().unwrap());
+                Ok(res)
+            })
+            .unwrap();
+            let frame = |v: Value| Message::text(v.to_string());
+            ws.send(frame(json!({"method":"event","params":{"type":"gateway.ready","payload":{"session_authority":authority}}}))).unwrap();
+            if !authority {
+                return;
+            }
+            let call: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
+            assert_eq!(call["method"], "runtime.describe");
+            ws.send(frame(
+                json!({"id":call["id"],"method":"approval","params":{"session_id":"s"}}),
+            ))
+            .unwrap();
+            ws.send(frame(json!({"id":call["id"],"result":{"instance_id":"i","profile_id":"p","authority_epoch":7,
+                "capabilities":["durable-admission-v1","local-cli-create-v1"],"session_create":{"sources":["tui"],"parameters":[]}}}))).unwrap();
+            let _=ws.send(frame(json!({"method":"event","params":{"type":"message.delta","payload":{"text":"受信"}}})));
+        });
+        (
+            Socket::open(&url, Some("hermes-gateway-ticket.fixture")).unwrap(),
+            handle,
+        )
+    }
+
+    #[test]
+    fn server_request_sharing_rpc_id_and_idle_event_survive() {
+        let (socket, handle) = peer(true);
+        let mut client = GatewayClient::new(socket);
+        assert_eq!(
+            client.call("session.create", json!({}), None),
+            Err(Failure::NotSent)
+        );
+        assert_eq!(client.negotiate().unwrap().authority_epoch, 7);
+        assert_eq!(
+            client.receive(Duration::ZERO).unwrap().unwrap()["method"],
+            "approval"
+        );
+        assert_eq!(
+            client.receive(Duration::from_secs(2)).unwrap().unwrap()["params"]["payload"]["text"],
+            "受信"
+        );
+        handle.join().unwrap();
+    }
+
+    #[test]
+    fn missing_authority_and_changed_owner_refuse_without_fallback() {
+        for (authority, reason) in [
+            (false, "session_authority_required"),
+            (true, "owner_mismatch"),
+        ] {
+            let (socket, handle) = peer(authority);
+            let mut client = GatewayClient::new(
+                socket.bind(&json!({"instance_id":"other","profile_id":"p","authority_epoch":7})),
+            );
+            assert_eq!(client.negotiate().err().unwrap().reason(), reason);
+            assert_eq!(
+                client.call("prompt.submit", json!({}), None),
+                Err(Failure::NotSent)
+            );
+            handle.join().unwrap();
+        }
+    }
+    #[test]
+    fn reject_nonlocal_and_credential_urls_before_dial() {
+        for url in [
+            "ws://192.0.2.1:80/api/ws",
+            "ws://127.0.0.1:80/api/ws?ticket=x",
+            "ws://user@127.0.0.1:80/api/ws",
+        ] {
+            assert!(matches!(
+                Socket::open(url, Some("hermes-gateway-ticket.fixture")),
+                Err(Failure::NotSent)
+            ));
+        }
+    }
+    #[test]
+    fn explicit_url_never_sends_grant_and_reads_while_idle() {
+        use tungstenite::handshake::server::{Request as Upgrade, Response};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/custom", listener.local_addr().unwrap());
+        let (tx, rx) = mpsc::channel();
+        let peer = std::thread::spawn(move || {
+            let (tcp, _) = listener.accept().unwrap();
+            tcp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            let mut ws = tungstenite::accept_hdr(tcp, |req: &Upgrade, res: Response| {
+                assert_eq!(req.uri().path(), "/custom");
+                assert!(!req.headers().contains_key("sec-websocket-protocol"));
+                Ok(res)
+            })
+            .unwrap();
+            ws.send(Message::Ping(vec![1].into())).unwrap();
+            assert!(matches!(ws.read().unwrap(), Message::Pong(_)));
+            tx.send(()).unwrap();
+            let frame = |v: Value| Message::text(v.to_string());
+            ws.send(frame(json!({"method":"event","params":{"type":"gateway.ready","payload":{"session_authority":true}}}))).unwrap();
+            let call: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
+            ws.send(frame(json!({"id":call["id"],"result":{"instance_id":"i","profile_id":"p","authority_epoch":7,
+                "capabilities":["durable-admission-v1","local-cli-create-v1"],"session_create":{"sources":["tui"],"parameters":[]}}}))).unwrap();
+            ws.send(frame(
+                json!({"jsonrpc":"2.0","method":"clarify","id":"q","params":{"session_id":"s"}}),
+            ))
+            .unwrap();
+            let answer: Value =
+                serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
+            assert_eq!(
+                answer,
+                json!({"jsonrpc":"2.0","id":"q","result":{"answers":{"token":"skip"}}})
+            );
+        });
+        let mut client = GatewayClient::new(Socket::explicit(&url).unwrap());
+        rx.recv_timeout(Duration::from_secs(4)).unwrap();
+        client.negotiate().unwrap();
+        let incoming = client.receive(Duration::from_secs(2)).unwrap().unwrap();
+        client
+            .reply(&incoming["id"], json!({"answers":{"token":"skip"}}))
+            .unwrap();
+        peer.join().unwrap();
     }
 }

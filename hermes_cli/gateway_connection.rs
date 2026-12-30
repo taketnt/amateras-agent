@@ -260,6 +260,21 @@ impl GatewayConnection {
     }
 }
 
+impl GatewayConnection {
+    pub fn connect(
+        &mut self,
+        client: &mut super::gateway_client::GatewayClient<super::gateway_client::Socket>,
+    ) -> Result<(u64, crate::contracts::canonical::RuntimeDescribe), super::gateway_client::Failure>
+    {
+        let info = client.negotiate()?;
+        let epoch = self
+            .attach()
+            .ok_or(super::gateway_client::Failure::NotSent)?;
+        self.declare_attachments(epoch, true);
+        Ok((epoch, info))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

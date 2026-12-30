@@ -13,6 +13,7 @@ path = "cli.rs"
 path = "lib.rs"
 
 [dependencies]
+amateras-terminal = { path = "native/terminal" }
 serde_json = "1"
 rusqlite = { version = "0.32.1", features = ["backup", "hooks"] }
 tiny_http = "0.12.0"
@@ -21,3 +22,7 @@ sha2 = "0.10.9"
 [features]
 default = ["extended"]
 extended = []
+
+[workspace]
+members = ["native/terminal"]
+resolver = "2"

@@ -1951,9 +1951,60 @@ pub mod hermes_cli {
     pub mod gateway_chat_startup;
     pub mod gateway_chat_view;
     pub mod gateway_cli_commands;
-    pub mod gateway_client;
+    pub use amateras_terminal::{gateway_client, gateway_connection, gateway_side};
+    mod client_adapters {
+        use super::gateway_client::{sensitive, BoundTransport, GatewayClient, Transport};
+        use super::{gateway_cli_commands, gateway_mutations};
+        use serde_json::{json, Value};
+        impl<T: BoundTransport> super::gateway_agent::Authorized for GatewayClient<T> {
+            fn permits(&self, method: &str, args: &Value) -> bool {
+                self.transport.owner_epoch() != 0
+                    && !sensitive(args)
+                    && self.transport.authorize(method, args)
+            }
+            fn epoch(&self) -> u64 {
+                self.transport.owner_epoch()
+            }
+        }
+
+        impl<T: Transport> gateway_mutations::Client for GatewayClient<T> {
+            fn authorize(&self, session: &str, operation: &str) -> bool {
+                self.transport.authorize(
+                    "session.mutate",
+                    &json!({"session_id":session,"operation":operation}),
+                )
+            }
+            fn request_id(&mut self) -> String {
+                self.transport.request_id()
+            }
+            fn rpc(
+                &mut self,
+                method: &str,
+                params: &Value,
+                timeout: Option<u64>,
+            ) -> Result<Value, String> {
+                self.call(method, params.clone(), timeout)
+                    .map_err(|e| e.reason().into())
+            }
+        }
+
+        impl<T: Transport> gateway_cli_commands::Connection for GatewayClient<T> {
+            fn call(
+                &mut self,
+                method: &str,
+                args: Value,
+            ) -> Result<Value, gateway_cli_commands::GatewayClientError> {
+                self.call(method, args, None).map_err(|e| {
+                    gateway_cli_commands::GatewayClientError {
+                        message: e.reason().into(),
+                        detail: None,
+                    }
+                })
+            }
+        }
+    }
     pub mod gateway_command_errors;
-    pub mod gateway_connection;
+
     pub mod gateway_connections;
     pub mod gateway_connections_normalize;
     pub mod gateway_connections_probe;
@@ -2008,7 +2059,7 @@ pub mod hermes_cli {
     pub mod gateway_setting_commands;
     pub mod gateway_setup_service;
     pub mod gateway_setup_wizard;
-    pub mod gateway_side;
+
     pub mod gateway_start_refusal;
     pub mod gateway_status_notes;
     pub mod gateway_supervised_restart;
@@ -2587,6 +2638,7 @@ pub mod hermes_platform {
 }
 pub use hermes_platform as amateras_platform;
 pub mod tui_gateway {
+    pub use amateras_terminal::contracts;
     pub mod _env;
     pub mod checkpoints;
     pub mod display_bounds;

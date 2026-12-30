@@ -3,6 +3,7 @@ use super::gateway_lock_repair::Decision;
 use crate::gateway::{
     control_socket::PeerSubject, drain_control::RESTART_WAIT_REASON, runtime_bootstrap::TicketStore,
 };
+pub use amateras_terminal::attach;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

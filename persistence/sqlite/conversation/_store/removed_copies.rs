@@ -81,3 +81,24 @@ impl DigestCopies {
         }
     }
 }
+
+#[cfg(test)]
+mod sqlite_tests {
+    use super::*;
+    #[test]
+    fn carried_ids_reserve_slots_before_equal_messages() {
+        let mut copies = DigestCopies::default();
+        copies.reserve_carried([("carry", "a"), ("carry", "b")]);
+        let digest = b"text";
+        let parent = copies.copies(digest, "a", Some("carry"), false);
+        let extra = copies.copies(digest, "b", Some("extra"), false);
+        assert_ne!(parent[0], extra[0]);
+        assert_eq!(copies.copies(digest, "b", Some("carry"), true), parent[..1]);
+        assert!(copies.removed[digest.as_slice()]);
+        assert_eq!(
+            copies.copies(digest, "c", None, false),
+            vec![CopyKey::Digest(digest.to_vec()), parent[1].clone()]
+        );
+        assert!(!copies.removed[digest.as_slice()]);
+    }
+}

@@ -76,9 +76,7 @@ pub fn insert_session_row_in_transaction(
         chat_type=coalesce(sessions.chat_type,excluded.chat_type),parent_session_id=coalesce(sessions.parent_session_id,excluded.parent_session_id)"#,
         params![sid,source,fields["user_id"].as_str(),fields["session_key"].as_str(),fields["chat_id"].as_str(),fields["chat_type"].as_str(),
             fields["model"].as_str(),config,hash,parent,now])?;
-    if let Some(h) = hash {
-        tx.execute("DELETE FROM system_prompts WHERE hash=?1 AND NOT EXISTS(SELECT 1 FROM sessions WHERE system_prompt_hash=?1)",[h])?;
-    }
+    super::prompt_refs::drop_prompts_if_unreferenced(tx, &[hash.as_deref()])?;
     tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS session_lifecycle(
         id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,metadata TEXT NOT NULL)",
@@ -140,4 +138,43 @@ pub fn insert_session_row_in_transaction(
     }
     tx.execute("INSERT INTO session_lifecycle(id,metadata) VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET metadata=excluded.metadata",params![sid,meta.to_string()])?;
     Ok(())
+}
+
+#[cfg(test)]
+mod sqlite_tests {
+    use super::*;
+    #[test]
+    fn worker_upsert_preserves_prompt_used_as_tools() -> Result<()> {
+        let mut db = rusqlite::Connection::open_in_memory()?;
+        let tx = db.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE sessions(id TEXT PRIMARY KEY,revision,phase,row_count,todos);",
+        )?;
+        let insert = |sid, prompt| {
+            insert_session_row_in_transaction(
+                &tx,
+                sid,
+                "cli",
+                &serde_json::json!({"system_prompt":prompt}),
+                "test",
+                1.,
+            )
+        };
+        insert("a", "shared")?;
+        insert("b", "own")?;
+        tx.execute("UPDATE sessions SET tool_names=system_prompt_hash,system_prompt_hash=NULL WHERE id='a'",[])?;
+        insert("b", "shared")?;
+        assert_eq!(
+            tx.query_row("SELECT count(*) FROM system_prompts", [], |r| r
+                .get::<_, i64>(0))?,
+            2
+        );
+        super::super::prompt_refs::point_session_at_stored_text(&tx, "a", "tool_names", None)?;
+        assert_eq!(
+            tx.query_row("SELECT prompt FROM system_prompts", [], |r| r
+                .get::<_, String>(0))?,
+            "own"
+        );
+        Ok(())
+    }
 }

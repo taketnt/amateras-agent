@@ -59,3 +59,31 @@ pub fn project_compression_tips(
         row["continuation_kind"] = "compression".into();
     }
 }
+
+#[cfg(test)]
+mod sqlite_tests {
+    use super::*;
+    #[test]
+    fn projection_preserves_root_order_and_uses_nearest_title() {
+        let mut rows = [
+            json!({"id":"a","started_at":1,"title":"first","end_reason":"compression"}),
+            json!({"id":"other"}),
+        ];
+        let chains = HashMap::from([("a".into(), vec!["a".into(), "b".into(), "c".into()])]);
+        let tips = HashMap::from([(
+            "c".into(),
+            json!({"id":"c","title":null,"started_at":3,"preview":"new","end_reason":null}),
+        )]);
+        project_compression_tips(
+            &mut rows,
+            &chains,
+            &tips,
+            &HashMap::from([("b".into(), "middle".into())]),
+        );
+        assert_eq!(rows[0]["id"], "c");
+        assert_eq!(rows[0]["started_at"], 1);
+        assert_eq!(rows[0]["title"], "middle");
+        assert_eq!(rows[0]["_lineage_ids"], json!(["a", "b", "c"]));
+        assert_eq!(rows[1], json!({"id":"other"}));
+    }
+}

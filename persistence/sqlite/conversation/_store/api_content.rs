@@ -35,7 +35,7 @@ fn write(
         .query_row(
             "SELECT rowid, body FROM messages WHERE session_id=?1
         AND (?2 IS NULL OR rowid=?2) AND json_extract(body,'$.role')='user'
-        AND COALESCE(json_extract(body,'$.active'),1)=1 ORDER BY seq DESC LIMIT 1",
+        AND COALESCE(json_extract(body,'$.active'),1)=1 ORDER BY rowid DESC LIMIT 1",
             params![sid, row_id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
@@ -55,4 +55,57 @@ fn write(
     )?;
     tx.commit()?;
     Ok(changed)
+}
+
+#[cfg(test)]
+mod sqlite_tests {
+    use super::*;
+    #[test]
+    fn latest_uses_row_id_and_exact_writes_never_drift() -> Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        db.execute_batch(
+            r#"CREATE TABLE messages(session_id,seq,body);
+INSERT INTO messages VALUES
+('s',9,'{"role":"user","content":"same"}'),
+('s',1,'{"role":"user","content":"same"}'),
+('s',10,'{"role":"user","content":"same","active":false}'),
+('s',11,'{"role":"assistant","content":"same"}');"#,
+        )?;
+        let content = Value::from("same");
+        assert_eq!(
+            set_latest_user_api_content(&mut db, "s", &content, "last")?,
+            1
+        );
+        assert_eq!(
+            db.query_row(
+                "SELECT rowid FROM messages WHERE json_extract(body,'$.api_content')='last'",
+                [],
+                |r| r.get::<_, i64>(0)
+            )?,
+            2
+        );
+        assert_eq!(
+            set_message_api_content(&mut db, "s", 1, &content, "first")?,
+            1
+        );
+        for (sid, id) in [("s", 0), ("s", 3), ("s", 4), ("other", 2)] {
+            assert_eq!(
+                set_message_api_content(&mut db, sid, id, &content, "wrong")?,
+                0
+            );
+        }
+        assert_eq!(
+            set_message_api_content(&mut db, "s", 2, &Value::Null, "wrong")?,
+            0
+        );
+        db.execute(
+            "UPDATE messages SET body=json_set(body,'$.content','changed') WHERE rowid=2",
+            [],
+        )?;
+        assert_eq!(
+            set_latest_user_api_content(&mut db, "s", &content, "wrong")?,
+            0
+        );
+        Ok(())
+    }
 }

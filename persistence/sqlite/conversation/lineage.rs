@@ -184,6 +184,54 @@ impl<'a> SQLiteLineageRepository<'a> {
         Ok(())
     }
 }
+// Walk only the newest eligible child, including empty intermediate sessions.
+// Older databases lack created_source and must stay readable without migration.
+fn resume_descendant(db: &Connection, tip: &SessionId) -> Result<SessionId> {
+    use crate::persistence::sqlite::_state::common::RESET_END_REASONS;
+    let old = sql_common::absent_optional_columns(db, "sessions", &["created_source"])?
+        .contains("created_source");
+    let worker_filter = if old {
+        ""
+    } else {
+        "
+AND NOT (coalesce(c.created_source,'')='subagent'
+ AND json_extract(CASE WHEN json_valid(c.model_config) THEN c.model_config END,'$._chat_adopted') IS NULL
+ AND NOT EXISTS (SELECT 1 FROM sessions w WHERE w.id=c.parent_session_id AND w.end_reason='compression'
+ AND (w.created_source='subagent' OR w.source='subagent' OR
+ coalesce(json_extract(CASE WHEN json_valid(w.model_config) THEN w.model_config END,'$._delegate_from'),'')!='')
+ AND json_extract(CASE WHEN json_valid(w.model_config) THEN w.model_config END,'$._chat_adopted') IS NULL))"
+    };
+    let reasons = serde_json::to_string(RESET_END_REASONS).expect("static reset reasons");
+    let mut child=db.prepare(&format!("SELECT c.id FROM sessions c WHERE c.parent_session_id=?1
+ AND coalesce(c.source,'')!='tool'
+ AND CASE WHEN json_valid(c.model_config) THEN
+ json_extract(c.model_config,'$._branched_from') IS NULL AND json_extract(c.model_config,'$._delegate_from') IS NULL
+ AND json_extract(c.model_config,'$._reset_from') IS NULL ELSE 1 END
+ AND NOT EXISTS (SELECT 1 FROM sessions p WHERE p.id=c.parent_session_id AND p.end_reason IN (SELECT value FROM json_each(?2))
+ AND c.session_key!='' AND c.session_key=p.session_key)
+ {worker_filter} ORDER BY c.started_at DESC,c.id DESC LIMIT 1"))?;
+    let mut has_rows = db.prepare("SELECT EXISTS(SELECT 1 FROM messages WHERE session_id=?)")?;
+    let mut current = tip.0.clone();
+    let mut best = tip.clone();
+    let mut seen = HashSet::new();
+    for _ in 0..32 {
+        if current.is_empty() || !seen.insert(current.clone()) {
+            break;
+        }
+        if has_rows.query_row([&current], |r| r.get::<_, bool>(0))? {
+            best = SessionId(current.clone());
+        }
+        let Some(next) = child
+            .query_row(params![current, reasons], |r| r.get::<_, String>(0))
+            .optional()?
+        else {
+            break;
+        };
+        current = next;
+    }
+    Ok(best)
+}
+
 impl LineageRepository for SQLiteLineageRepository<'_> {
     type Error = Error;
     fn publish_compression_child(
@@ -454,10 +502,31 @@ impl LineageRepository for SQLiteLineageRepository<'_> {
         let Some(parent) = child.parent_session_id else {
             return Ok(false);
         };
-        self.db.query_row(&format!("SELECT EXISTS(SELECT 1 FROM sessions p JOIN sessions c ON c.parent_session_id=p.id WHERE p.id=? AND c.id=? AND {CONTINUATION_EDGE})"),params![parent.0,child.session_id.0],|r|r.get(0))
+        if parent.0.is_empty()
+            || child.source == "tool"
+            || ["_branched_from", "_delegate_from", "_reset_from"]
+                .iter()
+                .any(|key| {
+                    child.model_config.get(*key).and_then(Value::as_str) == Some(parent.0.as_str())
+                })
+        {
+            return Ok(false);
+        }
+        self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND end_reason='compression')",
+            [parent.0],
+            |r| r.get(0),
+        )
     }
     fn resolve_resume_target(&self, sid: SessionId) -> Result<SessionId> {
-        self.tip(sid)
+        if sid.0.is_empty() {
+            return Ok(sid);
+        }
+        Ok(in_one_read(self.db, |db| {
+            let tip = self.tip(sid.clone()).unwrap_or_else(|_| sid.clone());
+            Ok(resume_descendant(db, &tip).unwrap_or(tip))
+        })
+        .unwrap_or(sid))
     }
     fn resume_lineage_ids(&self, sid: SessionId) -> Result<Vec<SessionId>> {
         in_one_read(self.db, |db| {
@@ -562,5 +631,55 @@ impl LineageRepository for SQLiteLineageRepository<'_> {
             )
             .optional()?
             .unwrap_or_default())
+    }
+}
+
+#[cfg(test)]
+mod sqlite_tests {
+    use super::*;
+    #[test]
+    fn resume_without_created_source_is_bounded_and_read_only() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("CREATE TABLE sessions(id PRIMARY KEY,parent_session_id,source,model_config,end_reason,started_at,session_key);
+CREATE TABLE messages(session_id);
+WITH RECURSIVE path(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM path WHERE n<34)
+INSERT INTO sessions SELECT CAST(n AS TEXT),CAST(n-1 AS TEXT),'cli',NULL,NULL,n,NULL FROM path;
+INSERT INTO messages SELECT id FROM sessions; PRAGMA query_only=ON;")?;
+        let repo = SQLiteLineageRepository::new(&db);
+        assert_eq!(
+            repo.resolve_resume_target("0".into())?,
+            SessionId("31".into())
+        );
+        assert_eq!(
+            repo.resolve_resume_target("missing".into())?,
+            SessionId("missing".into())
+        );
+        Ok(())
+    }
+    #[test]
+    fn resume_follows_latest_continuation_with_rows() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(r#"CREATE TABLE sessions(id PRIMARY KEY,parent_session_id,source,created_source,model_config,end_reason,started_at,ended_at,last_activity_at,last_active,updated_at,session_key);
+CREATE TABLE messages(session_id,body);
+INSERT INTO sessions(id,parent_session_id,source,created_source,model_config,end_reason,started_at,session_key) VALUES
+('root',NULL,'cli',NULL,NULL,'compression',1,'k'),
+('tip','root','cli',NULL,NULL,NULL,2,'k'),
+('next','tip','cli',NULL,NULL,'idle',3,'k'),
+('reset','next','cli',NULL,NULL,NULL,4,'k'),
+('tool','tip','tool',NULL,NULL,NULL,5,'k'),
+('branch','tip','cli',NULL,'{"_branched_from":"tip"}',NULL,6,'k'),
+('delegate','tip','cli','subagent',NULL,NULL,7,'k');
+INSERT INTO messages(session_id) VALUES('tip'),('next'),('reset'),('tool'),('branch'),('delegate');"#)?;
+        let repo = SQLiteLineageRepository::new(&db);
+        assert_eq!(
+            repo.resolve_resume_target("root".into())?,
+            SessionId("next".into())
+        );
+        db.execute("DELETE FROM messages WHERE session_id='next'", [])?;
+        assert_eq!(
+            repo.resolve_resume_target("root".into())?,
+            SessionId("tip".into())
+        );
+        Ok(())
     }
 }

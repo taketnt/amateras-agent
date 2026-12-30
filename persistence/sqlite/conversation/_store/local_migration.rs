@@ -29,3 +29,39 @@ pub fn legacy_lineage_root<'a>(
     }
     Ok(root)
 }
+
+#[cfg(test)]
+mod sqlite_tests {
+    use super::*;
+    #[test]
+    fn legacy_root_requires_exact_owner_record() {
+        let db = Connection::open_in_memory().unwrap();
+        assert_eq!(
+            legacy_lineage_root(&db, &json!({"session_id":"s"})),
+            Ok("s")
+        );
+        db.execute_batch("CREATE TABLE state_meta(key PRIMARY KEY,value)")
+            .unwrap();
+        let mut receipt = json!({"session_id":"s","legacy_session_id":"s","profile_id":"p","principal_id":"owner"});
+        assert_eq!(
+            legacy_lineage_root(&db, &receipt),
+            Err("storage_unavailable")
+        );
+        db.execute(
+            "INSERT INTO state_meta VALUES(?,?)",
+            [format!("{LEGACY_PREFIX}s"), receipt.to_string()],
+        )
+        .unwrap();
+        assert_eq!(legacy_lineage_root(&db, &receipt), Ok("s"));
+        receipt["principal_id"] = "other".into();
+        assert_eq!(
+            legacy_lineage_root(&db, &receipt),
+            Err("storage_unavailable")
+        );
+        receipt["legacy_session_id"] = "other".into();
+        assert_eq!(
+            legacy_lineage_root(&db, &receipt),
+            Err("storage_unavailable")
+        );
+    }
+}

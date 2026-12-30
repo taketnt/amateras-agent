@@ -8,6 +8,12 @@ use super::super::{
     gateway::_routes::ROUTE_FENCE_PREFIX,
 };
 use rusqlite::{params, Error, Result, Transaction};
+pub fn prune_after_retry_horizon(tx: &Transaction<'_>) -> Result<()> {
+    prune_retired_tombstones(
+        tx,
+        crate::persistence::authority::vocabulary::RETRY_HORIZON_S as f64,
+    )
+}
 pub fn prune_retired_tombstones(tx: &Transaction<'_>, older_than: f64) -> Result<()> {
     if !older_than.is_finite() || older_than < 0.0 {
         return Err(Error::InvalidQuery);
@@ -47,4 +53,51 @@ pub fn prune_retired_tombstones(tx: &Transaction<'_>, older_than: f64) -> Result
         tx.execute("DELETE FROM state_meta WHERE key GLOB ? AND CASE WHEN json_valid(value) THEN json_extract(value,'$.retired_at')<? AND (? OR json_extract(value,'$.expires')) ELSE 0 END",params![format!("{prefix}*"),cutoff,prefix==WORKER_PREFIX])?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod sqlite_tests {
+    use super::*;
+    #[test]
+    fn prune_preserves_permanent_fences_and_stamps_legacy_workers() -> Result<()> {
+        let mut db = rusqlite::Connection::open_in_memory()?;
+        let tx = db.transaction()?;
+        tx.execute_batch("CREATE TABLE state_meta(key PRIMARY KEY,value)")?;
+        let put = |key: String, v: &str| {
+            tx.execute("INSERT INTO state_meta VALUES(?,?)", params![key, v])
+        };
+        put(
+            format!("{ADMISSION_PREFIX}id"),
+            r#"{"admission_id":"id","principal_id":"p","target_session_id":"s","request_id":"r","retired_at":1}"#,
+        )?;
+        for key in [
+            identity_key("p", "s", "r"),
+            steer_evidence_key("id"),
+            format!("{RESULT_PREFIX}id"),
+            format!("{WORKER_PREFIX}legacy"),
+        ] {
+            put(key, "{}")?;
+        }
+        put(format!("{RETIRED_PREFIX}permanent"), r#"{"retired_at":1}"#)?;
+        for prefix in [WORKER_PREFIX, RETIRED_PREFIX, ROUTE_FENCE_PREFIX] {
+            put(format!("{prefix}old"), r#"{"expires":true,"retired_at":1}"#)?;
+        }
+        prune_after_retry_horizon(&tx)?;
+        assert_eq!(
+            tx.query_row("SELECT count(*) FROM state_meta", [], |r| r
+                .get::<_, i64>(0))?,
+            2
+        );
+        for key in [
+            format!("{RETIRED_PREFIX}permanent"),
+            format!("{WORKER_PREFIX}legacy"),
+        ] {
+            assert!(tx.query_row(
+                "SELECT json_extract(value,'$.retired_at')>0 FROM state_meta WHERE key=?",
+                [key],
+                |r| r.get::<_, bool>(0)
+            )?);
+        }
+        Ok(())
+    }
 }

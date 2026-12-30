@@ -134,7 +134,7 @@ pub(crate) fn model_request(
             }
         }
         calls += 1;
-        match provider.complete(&replay(agent.history())) {
+        match provider.complete_interruptible(&replay(agent.history()), &agent.interrupts) {
             Ok(reply) => return Ok((reply, calls)),
             Err(error)
                 if calls < budget

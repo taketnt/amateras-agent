@@ -164,7 +164,8 @@ impl StreamingWaitMonitor {
                 events.push(Heartbeat);
             }
         }
-        let lifetime = self.lifetime > 0. && now - self.started > self.lifetime;
+        let lifetime =
+            super::stream_max_lifetime::lifetime_exceeded(now - self.started, self.lifetime);
         if silence > self.stale || lifetime {
             self.kills += 1;
             self.last_chunk = now;
@@ -185,5 +186,49 @@ impl StreamingWaitMonitor {
             }
         }
         events
+    }
+}
+
+#[cfg(test)]
+mod stream_wait_tests {
+    use super::*;
+    #[test]
+    fn progress_does_not_reset_lifetime() {
+        let mut monitor = StreamingWaitMonitor::new("test".into(), 5., 10., 0.);
+        let first = monitor.attempt();
+        for now in [4., 8., 10.] {
+            assert!(monitor.poll(now, false).is_empty());
+            assert!(monitor.accept(first, now, &Value::Null, true));
+        }
+        assert_eq!(
+            monitor.poll(10.1, false),
+            [MonitorEvent::Cancel {
+                attempt: first,
+                reason: "stream_max_lifetime_kill"
+            }]
+        );
+        assert!(!monitor.accept(first, 11., &Value::Null, true));
+        let next = monitor.begin_retry(12.).unwrap();
+        assert!(!monitor.accept(first, 16., &Value::Null, true));
+        assert_eq!(
+            monitor.poll(17.1, false),
+            [MonitorEvent::Cancel {
+                attempt: next,
+                reason: "stale_stream_kill"
+            }]
+        );
+    }
+    #[test]
+    fn usage_without_content_is_not_progress() {
+        let mut monitor = StreamingWaitMonitor::new("test".into(), 5., 0., 0.);
+        let id = monitor.attempt();
+        let frame = serde_json::json!({"choices":[],"usage":{"completion_tokens":3}});
+        assert!(monitor.accept(id, 4., &frame, false));
+        assert!(matches!(
+            monitor.poll(6., false).as_slice(),
+            [MonitorEvent::Cancel { .. }]
+        ));
+        assert_eq!(monitor.finish(false)[&id], frame["usage"]);
+        assert!(monitor.finish(false).is_empty());
     }
 }

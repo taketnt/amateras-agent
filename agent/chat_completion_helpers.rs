@@ -102,15 +102,23 @@ pub fn local_stream_deadlines(
     )
 }
 
+/// Provisional updates only. A tool name signals generation, never execution.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StreamEvent {
+    Wait(String),
+    Text(String),
+    ToolStarted(String),
+}
+
 struct WaitLine<'a> {
-    notify: &'a mut dyn FnMut(&str),
+    notify: &'a mut dyn FnMut(StreamEvent),
     visible: bool,
 }
 impl WaitLine<'_> {
     fn update(&mut self, text: &str) {
         if self.visible || !text.is_empty() {
             self.visible = !text.is_empty();
-            (self.notify)(text);
+            (self.notify)(StreamEvent::Wait(text.into()));
         }
     }
 }
@@ -125,8 +133,8 @@ impl Drop for WaitLine<'_> {
 pub(crate) fn interruptible_streaming_api_call(
     control: &super::interrupt_control::InterruptControl,
     (stale, lifetime): (f64, f64),
-    notify: &mut dyn FnMut(&str),
-    read: impl FnOnce(&dyn Fn() -> bool) -> Result<Value, String> + Send + 'static,
+    notify: &mut dyn FnMut(StreamEvent),
+    read: impl FnOnce(&dyn Fn(Vec<StreamEvent>) -> bool) -> Result<Value, String> + Send + 'static,
 ) -> Result<Value, String> {
     use super::chat_completion_stream_monitor::{MonitorEvent, StreamingWaitMonitor};
     use std::{
@@ -135,7 +143,7 @@ pub(crate) fn interruptible_streaming_api_call(
     };
     enum Event {
         Ready(std::sync::mpsc::SyncSender<()>),
-        Progress,
+        Progress(Vec<StreamEvent>),
         Complete(Result<Value, String>),
     }
     if control.is_interrupt_requested() {
@@ -157,7 +165,7 @@ pub(crate) fn interruptible_streaming_api_call(
             if tx.send((start.elapsed(), Event::Ready(permit))).is_err() || ready.recv().is_err() {
                 return;
             }
-            let progress = || tx.send((start.elapsed(), Event::Progress)).is_ok();
+            let progress = |events| tx.send((start.elapsed(), Event::Progress(events))).is_ok();
             let result = read(&progress);
             let _ = tx.send((start.elapsed(), Event::Complete(result)));
         })
@@ -192,9 +200,15 @@ pub(crate) fn interruptible_streaming_api_call(
         match event {
             Some(Event::Ready(permit)) => permit.send(()).map_err(|_| "response reader stopped")?,
             Some(Event::Complete(result)) => return result,
-            Some(Event::Progress) => {
+            Some(Event::Progress(events)) => {
                 line.update("");
                 monitor.accept(monitor.attempt(), now, &Value::Null, true);
+                for event in events {
+                    if control.is_interrupt_requested() {
+                        return Err("turn interrupted".into());
+                    }
+                    (line.notify)(event);
+                }
             }
             None => {}
         }
@@ -742,7 +756,11 @@ mod notice_tests {
     fn progress_and_scope_exit_clear_once_only() {
         let mut lines = Vec::new();
         {
-            let mut notify = |s: &str| lines.push(s.to_owned());
+            let mut notify = |event| {
+                if let super::StreamEvent::Wait(s) = event {
+                    lines.push(s)
+                }
+            };
             let mut line = WaitLine {
                 notify: &mut notify,
                 visible: false,
@@ -752,5 +770,41 @@ mod notice_tests {
             }
         }
         assert_eq!(lines, ["first", "", "next", ""]);
+    }
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::{interruptible_streaming_api_call, StreamEvent};
+    use crate::agent::interrupt_control::InterruptControl;
+    use std::sync::mpsc::channel;
+
+    #[test]
+    fn callback_runs_before_completion_and_can_cancel_the_batch() {
+        let control = InterruptControl::default();
+        let caller = std::thread::current().id();
+        let mut received = vec![];
+        let (ack, wait) = channel();
+        let result = interruptible_streaming_api_call(
+            &control,
+            (10., 0.),
+            &mut |event| {
+                assert_eq!(std::thread::current().id(), caller);
+                received.push(event);
+                control.request(None, true, None, None);
+                ack.send(()).unwrap();
+            },
+            move |progress| {
+                assert!(progress(vec![
+                    StreamEvent::Text("early".into()),
+                    StreamEvent::ToolStarted("late".into())
+                ]));
+                wait.recv_timeout(std::time::Duration::from_secs(5))
+                    .unwrap();
+                Ok(serde_json::json!("complete"))
+            },
+        );
+        assert_eq!(result, Err("turn interrupted".into()));
+        assert_eq!(received, [StreamEvent::Text("early".into())]);
     }
 }

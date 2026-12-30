@@ -1133,7 +1133,7 @@ mod validation_storage {
         assert_eq!(before, after);
         assert_eq!(after["usage"]["total_tokens"], 27);
         assert_eq!(after["usage"]["estimated_cost_usd"], 0.125);
-        assert_eq!(after["usage"]["priced_api_calls"], 1);
+        assert_eq!(after["usage"]["cost_status"], "estimated");
     }
 
     #[test]
@@ -1170,11 +1170,11 @@ mod validation_storage {
         let db = connection(&d);
         let read = |model: &str| {
             db.query_row(
-            "SELECT api_call_count,input_tokens,output_tokens,priced_api_calls,estimated_cost_usd FROM session_model_usage WHERE model=?1 AND task=''",
-            [model],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?,r.get::<_,i64>(3)?,r.get::<_,f64>(4)?))).unwrap()
+            "SELECT api_call_count,input_tokens,output_tokens,cost_status,estimated_cost_usd FROM session_model_usage WHERE model=?1 AND task=''",
+            [model],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?,r.get::<_,String>(3)?,r.get::<_,f64>(4)?))).unwrap()
         };
-        assert_eq!(read("A"), (2, 14, 3, 2, 0.25));
-        assert_eq!(read("B"), (1, 30, 3, 1, 0.125));
+        assert_eq!(read("A"), (2, 14, 3, "estimated".into(), 0.25));
+        assert_eq!(read("B"), (1, 30, 3, "estimated".into(), 0.125));
         let usage = d.session().status()["usage"].clone();
         assert_eq!(usage["total_tokens"], 50);
         assert_eq!(usage["estimated_cost_usd"], 0.375);
@@ -1188,7 +1188,7 @@ mod validation_storage {
         assert_eq!(
             sql_int(
                 &d,
-                "SELECT priced_api_calls FROM session_model_usage WHERE model='A'"
+                "SELECT api_call_count FROM session_model_usage WHERE model='A' AND cost_status='estimated'"
             ),
             2
         );
@@ -1203,7 +1203,7 @@ mod validation_storage {
         drive(&d, vec![done()]).unwrap();
         let s = d.session().status();
         assert_eq!(s["usage"]["estimated_cost_usd"], 0.);
-        assert_eq!(s["usage"]["priced_api_calls"], 1);
+        assert_eq!(s["usage"]["cost_status"], "estimated");
         assert_eq!(s["usage"]["api_call_count"], 2);
     }
 
@@ -1548,9 +1548,9 @@ mod validation_storage {
             .execute_batch(
                 "
             ALTER TABLE sessions DROP COLUMN estimated_cost_usd;
-            ALTER TABLE sessions DROP COLUMN priced_api_calls;
+            ALTER TABLE sessions DROP COLUMN cost_status;
             ALTER TABLE session_model_usage DROP COLUMN estimated_cost_usd;
-            ALTER TABLE session_model_usage DROP COLUMN priced_api_calls;
+            ALTER TABLE session_model_usage DROP COLUMN cost_status;
         ",
             )
             .unwrap();
@@ -1561,9 +1561,12 @@ mod validation_storage {
         let s = d.session().status();
         assert_eq!(s["usage"]["total_tokens"], 22);
         assert_eq!(s["usage"]["api_call_count"], 2);
-        assert_eq!(s["usage"]["priced_api_calls"], 1);
+        assert_eq!(s["usage"]["cost_status"], "estimated");
         assert_eq!(
-            sql_int(&d, "SELECT priced_api_calls FROM session_model_usage"),
+            sql_int(
+                &d,
+                "SELECT count(*) FROM session_model_usage WHERE cost_status='estimated'"
+            ),
             1
         );
     }

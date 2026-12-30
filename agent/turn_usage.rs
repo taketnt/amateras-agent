@@ -10,6 +10,8 @@ use std::collections::VecDeque;
 #[derive(Default, Debug)]
 pub struct SessionUsage {
     pub estimated_cost_usd: f64,
+    /// Priced responses counted by this process. A reopened session with a stored
+    /// estimate starts at 1; only `cost_status` is persisted.
     pub priced_api_calls: u64,
     pub session_api_calls: u64,
     pub session_prompt_tokens: i64,
@@ -172,7 +174,7 @@ impl SessionUsage {
         serde_json::json!({
             "api_call_count":self.session_api_calls,
             "estimated_cost_usd":(self.priced_api_calls>0).then_some(self.estimated_cost_usd),
-            "priced_api_calls":self.priced_api_calls,
+            "cost_status":if self.priced_api_calls>0 {"estimated"} else {"unknown"},
             "input_tokens":t.input_tokens,
             "output_tokens":t.output_tokens,
             "cache_read_tokens":t.cache_read_tokens,
@@ -390,7 +392,7 @@ mod response_ledger_tests {
         assert!(record(Value::Null).snapshot()["estimated_cost_usd"].is_null());
         let a = record(json!({"cost":0})).snapshot();
         assert_eq!(a["estimated_cost_usd"], 0.);
-        assert_eq!(a["priced_api_calls"], 1);
+        assert_eq!(a["cost_status"], "estimated");
     }
 
     #[test]
@@ -453,7 +455,8 @@ mod response_ledger_tests {
         a.book(&measured(json!({"cost_usd":0.5})), 0., None)
             .unwrap();
         let s = a.snapshot();
-        assert_eq!(s["priced_api_calls"], 2);
+        assert_eq!(a.priced_api_calls, 2);
+        assert_eq!(s["cost_status"], "estimated");
         assert_eq!(s["api_call_count"], 3);
         assert_eq!(s["estimated_cost_usd"], 0.75);
     }

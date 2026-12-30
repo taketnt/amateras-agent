@@ -86,13 +86,15 @@ impl Store {
     ) -> Result<crate::agent::turn_usage::SessionUsage, String> {
         use crate::agent::{turn_usage::SessionUsage, usage_pricing::CanonicalUsage};
         use crate::persistence::conversation::usage::TokenCounts;
-        let (calls,tokens,cost,priced) = db.query_row(
-            "SELECT api_call_count,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,coalesce(estimated_cost_usd,0),priced_api_calls
+        let (calls,tokens,cost,status) = db.query_row(
+            "SELECT api_call_count,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,coalesce(estimated_cost_usd,0),cost_status
              FROM sessions WHERE id=?1", [id],|row| Ok((row.get::<_,u64>(0)?,TokenCounts {
                 input_tokens:row.get(1)?,output_tokens:row.get(2)?,cache_read_tokens:row.get(3)?,
                 cache_write_tokens:row.get(4)?,reasoning_tokens:row.get(5)?,
-            },row.get::<_,f64>(6)?,row.get::<_,u64>(7)?))
+            },row.get::<_,f64>(6)?,row.get::<_,Option<String>>(7)?))
         ).map_err(err)?;
+        // The store keeps the upstream status, not a count: an estimate restores as one priced call.
+        let priced = u64::from(status.as_deref() == Some("estimated"));
         tokens.validate()?;
         if !cost.is_finite() || cost < 0. {
             return Err("invalid stored cost estimate".into());

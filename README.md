@@ -44,6 +44,23 @@ cargo run --locked -- chat Review < examples/replies.jsonl
 
 この回答文はサンプルに含まれています。通常の `chat` は呼び出し側が推論結果を渡します。
 
+### 分割された応答を読み込む
+
+標準入力には1行のJSONに加え、Chat Completions形式のSSEも渡せます。次の例では2つの断片を結合し、最後に `{"answer":"こんにちは"}` を出力します。
+
+```sh
+cargo run --locked -- chat "挨拶して" <<'EOF_SSE'
+data: {"choices":[{"delta":{"content":"こんに"}}]}
+
+data: {"choices":[{"delta":{"content":"ちは"},"finish_reason":"stop"}]}
+
+data: [DONE]
+
+EOF_SSE
+```
+
+各イベントは空行で区切ります。続けて別の応答を送る場合は、エラー時も含めて `data: [DONE]` と空行で1件を閉じてください。1件の上限は区切りを含めて1 MiBです。応答を最後まで受け取ってから処理し、終了理由がないツール呼び出しや、引数が不完全な呼び出しを含む一括処理は実行しません。
+
 ### インストール済みの公式CLIを使う（実験機能）
 
 両ビルドに標準搭載しています。本人専用の信頼できる環境で、公式の `claude` がPATH上にあり、本人がログイン済みの場合のみ使用してください。次の指定でプロンプトが外部に送信され、本人の利用枠を消費します。追加利用料金の有無は契約と設定に依存します。
@@ -1112,7 +1129,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [api_error_summary](agent/api_error_summary.rs) | [`agent/api_error_summary.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/api_error_summary.py) | 1.0.6 | 一部対応 | エラー要約。機密情報の除去処理は外部から指定 |
 | [bounded_response](agent/bounded_response.rs) | [`agent/bounded_response.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/bounded_response.py) | 1.0.6 | 一部対応 | エラー本文のサイズ・時間制限 |
 | [chat_completion_headers](agent/chat_completion_headers.rs) | [`agent/chat_completion_headers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_headers.py) | 1.0.6 | 一部対応 | 通常要求のみ転送。Nous向けの課金ヘッダー取得は除外 |
-| [chat_completion_helpers](agent/chat_completion_helpers.rs) | [`agent/chat_completion_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_helpers.py) | 1.0.6 | 一部対応 | ストリームの復元・不完全なツール呼び出しの破棄 |
+| [chat_completion_helpers](agent/chat_completion_helpers.rs) | [`agent/chat_completion_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_helpers.py) | 1.0.6 | 一部対応 | 標準入力のSSEから本文、拒否文、利用量、ツール呼び出しを復元。途中終了を検出。逐次表示と通信切断後の再試行は未対応 |
 | [chat_completion_helpers_tool_calls](agent/chat_completion_helpers_tool_calls.rs) | [`agent/chat_completion_helpers_tool_calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_helpers_tool_calls.py) | 1.0.6 | 一部対応 | 分割引数・同一インデックスの呼び出し復元 |
 | [chat_completion_local](agent/chat_completion_local.rs) | [`agent/chat_completion_local.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_local.py) | 1.0.6 | 一部対応 | ループバックの判定 |
 | [chat_completion_nonstream](agent/chat_completion_nonstream.rs) | [`agent/chat_completion_nonstream.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_nonstream.py) | 1.0.6 | 一部対応 | 非ストリーミング要求の制御。通信は呼び出し側が提供 |
@@ -1129,6 +1146,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [message_sanitization](agent/message_sanitization.rs) | [`agent/message_sanitization.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/message_sanitization.py) | 1.0.6 | 一部対応 | 呼び出しIDと履歴の整合。モデル別の推論経路は未接続 |
 | [reasoning_carriers](agent/reasoning_carriers.rs) | [`agent/reasoning_carriers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/reasoning_carriers.py) | 1.0.6 | 一部対応 | 推論ブロックの分類 |
 | [reasoning_promotion](agent/reasoning_promotion.rs) | [`agent/reasoning_promotion.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/reasoning_promotion.py) | 1.0.6 | 一部対応 | 署名付き推論を区別しカスタムプロバイダーの識別子を照合。実行中の接続先とモデル設定の取得は呼び出し側に委ねる |
+| [reasoning_summaries](agent/reasoning_summaries.rs) | [`agent/reasoning_summaries.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/reasoning_summaries.py) | 1.0.6 | 一部対応 | 推論要約を結合し、署名や暗号化された詳細を保持。標準入力のSSEでは組み込みの規則で署名のない推論文をマスク。設定と秘密値一覧の連携は未対応 |
 | [repetition_guard](agent/repetition_guard.rs) | [`agent/repetition_guard.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/repetition_guard.py) | 1.0.6 | 一部対応 | 過剰な繰り返しの検出 |
 | [retry_utils](agent/retry_utils.rs) | [`agent/retry_utils.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/retry_utils.py) | 1.0.6 | 一部対応 | Retry-Afterの秒数・GMT日時とバックオフ計算 |
 | [stream_delivery](agent/stream_delivery.rs) | [`agent/stream_delivery.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/stream_delivery.py) | 1.0.6 | 一部対応 | 引き継ぎ文の一時保留と表示制御 |

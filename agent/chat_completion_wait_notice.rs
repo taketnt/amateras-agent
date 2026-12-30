@@ -33,6 +33,22 @@ pub fn wait_notice_text(
     }
     out
 }
+// Local input has no reconnect policy. Keep the terminal status short and
+// do not include any request or provider-controlled text.
+pub(crate) fn stdio_notice(silence: f64, seen: bool, watchdog: Option<Watchdog>) -> String {
+    let phase = if seen { "next chunk" } else { "first reply" };
+    let lead = if near(watchdog) {
+        "Still waiting"
+    } else {
+        "Waiting"
+    };
+    let mut line = format!("{lead} for {phase} ({}s)", silence as u64);
+    if let Some((kind, left)) = watchdog {
+        let limit = if kind == "total" { "total" } else { "idle" };
+        line.push_str(&format!(" — {limit} timeout in {}s", left.max(0.) as u64));
+    }
+    line
+}
 #[derive(Clone, Copy, Debug)]
 pub struct Deadlines {
     pub stale_timeout: f64,
@@ -107,5 +123,92 @@ impl WaitNoticeState {
         self.watchdog_label = label;
         self.near_shown |= near(watchdog);
         emit
+    }
+}
+
+#[cfg(test)]
+mod notice_tests {
+    use super::*;
+    #[test]
+    fn phases_and_remaining_seconds() {
+        for (phase, description) in [
+            ("first_event", "62s waiting for the first provider event"),
+            (
+                "reconnect",
+                "62s waiting for the first provider event after reconnect",
+            ),
+            (
+                "pre_progress",
+                "provider stream open; 62s without substantive model progress",
+            ),
+            (
+                "post_event",
+                "provider stream active; 62s without stream events",
+            ),
+            ("first_chunk", "62s waiting for the first stream chunk"),
+            ("post_chunk", "stream open; 62s without stream output"),
+        ] {
+            assert_eq!(
+                wait_notice_text("test", 62.8, phase, None),
+                format!("⏳ waiting on test — {description}")
+            );
+            assert_eq!(wait_notice_text("test",62.8,phase,Some(("TTFB",-2.))),format!("⏳ still waiting on test — {description} (auto-reconnect: TTFB watchdog in 0s)"));
+        }
+    }
+    #[test]
+    fn only_phase_deadline_or_first_near_transition_rewrites() {
+        let mut s = WaitNoticeState::default();
+        assert!(s.should_emit("first_event", None));
+        assert!(!s.should_emit("first_event", None));
+        assert!(s.should_emit("reconnect", None));
+        assert!(s.should_emit("reconnect", Some(("TTFB", 50.))));
+        assert!(!s.should_emit("reconnect", Some(("TTFB", 15.01))));
+        assert!(s.should_emit("reconnect", Some(("TTFB", 15.))));
+        assert!(!s.should_emit("reconnect", Some(("TTFB", 5.))));
+        assert!(s.should_emit("reconnect", Some(("wall-clock stale", 4.))));
+        s.reset();
+        assert!(s.should_emit("reconnect", Some(("wall-clock stale", 4.))));
+    }
+    #[test]
+    fn earliest_enabled_deadline_uses_attempt_and_event_offsets() {
+        let mut d = Deadlines::default();
+        let mut c = Clock {
+            call_start: 100.,
+            retry_started: Some(125.),
+            ..Clock::default()
+        };
+        assert_eq!(codex_watchdog_deadline(d, c, 0.), None);
+        d.ttfb_timeout = Some(50.);
+        d.stale_timeout = 75.;
+        assert_eq!(
+            codex_watchdog_deadline(d, c, 35.),
+            Some(("wall-clock stale", 40.))
+        );
+        d.stale_timeout = 120.;
+        assert_eq!(codex_watchdog_deadline(d, c, 35.), Some(("TTFB", 40.)));
+        assert_eq!(codex_watchdog_deadline(d, c, 75.), None);
+        c.last_event = Some(140.);
+        d.idle_timeout = Some(15.);
+        d.progress_timeout = 45.;
+        assert_eq!(
+            codex_watchdog_deadline(d, c, 43.),
+            Some(("first progress", 27.))
+        );
+        d.progress_timeout = 0.;
+        d.idle_requires_progress = true;
+        assert_eq!(
+            codex_watchdog_deadline(d, c, 43.),
+            Some(("wall-clock stale", 77.))
+        );
+        c.last_progress = Some(139.);
+        assert_eq!(
+            codex_watchdog_deadline(d, c, 43.),
+            Some(("stream idle", 12.))
+        );
+        d.idle_timeout = Some(f64::INFINITY);
+        assert_eq!(
+            codex_watchdog_deadline(d, c, 43.),
+            Some(("wall-clock stale", 77.))
+        );
     }
 }

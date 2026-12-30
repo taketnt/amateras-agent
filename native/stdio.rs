@@ -31,6 +31,50 @@ pub trait Provider {
 }
 
 pub struct Stdio;
+impl Stdio {
+    /// Receives status on the calling thread. An empty line clears the status.
+    pub fn with_wait_notices(notify: impl FnMut(&str)) -> impl Provider {
+        ObservedStdio(notify)
+    }
+    pub fn terminal(quiet: bool) -> impl Provider {
+        use std::io::IsTerminal;
+        let enabled =
+            !quiet && io::stderr().is_terminal() && std::env::var("TERM").as_deref() != Ok("dumb");
+        Self::with_wait_notices(move |line| {
+            if enabled {
+                let _ = write!(io::stderr(), "\r\x1b[2K{line}");
+            }
+        })
+    }
+}
+struct ObservedStdio<F>(F);
+impl<F: FnMut(&str)> Provider for ObservedStdio<F> {
+    fn complete(&mut self, history: &[Value]) -> Result<Value, String> {
+        self.complete_interruptible(history, &InterruptControl::default())
+    }
+    fn answer_only(&mut self, history: &[Value]) -> Result<Value, String> {
+        self.answer_only_interruptible(history, &InterruptControl::default())
+    }
+    fn complete_interruptible(
+        &mut self,
+        history: &[Value],
+        control: &InterruptControl,
+    ) -> Result<Value, String> {
+        exchange(
+            history,
+            &[crate::tools::todo_tool::schema()],
+            control,
+            &mut self.0,
+        )
+    }
+    fn answer_only_interruptible(
+        &mut self,
+        history: &[Value],
+        control: &InterruptControl,
+    ) -> Result<Value, String> {
+        exchange(history, &[], control, &mut self.0)
+    }
+}
 impl Provider for Stdio {
     fn complete(&mut self, history: &[Value]) -> Result<Value, String> {
         self.complete_interruptible(history, &InterruptControl::default())
@@ -43,23 +87,31 @@ impl Provider for Stdio {
         history: &[Value],
         control: &InterruptControl,
     ) -> Result<Value, String> {
-        exchange(history, &[crate::tools::todo_tool::schema()], control)
+        exchange(
+            history,
+            &[crate::tools::todo_tool::schema()],
+            control,
+            &mut |_| {},
+        )
     }
     fn answer_only_interruptible(
         &mut self,
         history: &[Value],
         control: &InterruptControl,
     ) -> Result<Value, String> {
-        exchange(history, &[], control)
+        exchange(history, &[], control, &mut |_| {})
     }
 }
 fn exchange(
     history: &[Value],
     tools: &[Value],
     control: &InterruptControl,
+    notify: &mut dyn FnMut(&str),
 ) -> Result<Value, String> {
     let request = crate::agent::turn_api_request::build_api_request(history, tools, &Value::Null)?;
-    crate::agent::turn_api_call::perform_api_call(&request, |request| send(request, control))
+    crate::agent::turn_api_call::perform_api_call(&request, |request| {
+        send(request, control, notify)
+    })
 }
 
 // stdin is a single ordered stream. Never write another request while a
@@ -78,7 +130,11 @@ impl Drop for InputLease {
     }
 }
 
-fn send(request: &Value, control: &InterruptControl) -> Result<Value, String> {
+fn send(
+    request: &Value,
+    control: &InterruptControl,
+    notify: &mut dyn FnMut(&str),
+) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{
         interruptible_streaming_api_call, local_stream_deadlines,
     };
@@ -92,7 +148,7 @@ fn send(request: &Value, control: &InterruptControl) -> Result<Value, String> {
         return Err("turn interrupted".into());
     }
     let request = request.to_string();
-    interruptible_streaming_api_call(control, deadlines, move |progress| {
+    interruptible_streaming_api_call(control, deadlines, notify, move |progress| {
         let _lease = lease;
         let mut out = io::stdout().lock();
         writeln!(out, "{request}")
@@ -292,23 +348,27 @@ mod stream_wait_tests {
         let (release, blocked) = mpsc::channel();
         let (done, drained) = mpsc::channel();
         let lease = InputLease::acquire(&BUSY).unwrap();
-        let result = interruptible_streaming_api_call(&control, (10., 0.), move |progress| {
-            stop.request(None, true, None, None);
-            blocked.recv_timeout(Duration::from_secs(5)).unwrap();
-            let accepted = progress();
-            drop(lease);
-            done.send(accepted).unwrap();
-            Ok(serde_json::json!({"role":"assistant","content":"late"}))
-        });
+        let result =
+            interruptible_streaming_api_call(&control, (10., 0.), &mut |_| {}, move |progress| {
+                stop.request(None, true, None, None);
+                blocked.recv_timeout(Duration::from_secs(5)).unwrap();
+                let accepted = progress();
+                drop(lease);
+                done.send(accepted).unwrap();
+                Ok(serde_json::json!({"role":"assistant","content":"late"}))
+            });
         assert_eq!(result, Err("turn interrupted".into()));
         assert!(InputLease::acquire(&BUSY).is_err());
         release.send(()).unwrap();
         assert!(!drained.recv_timeout(Duration::from_secs(5)).unwrap());
         let _next = InputLease::acquire(&BUSY).unwrap();
         assert_eq!(
-            interruptible_streaming_api_call(&InterruptControl::default(), (10., 0.), move |_| Ok(
-                Value::from("next")
-            ))
+            interruptible_streaming_api_call(
+                &InterruptControl::default(),
+                (10., 0.),
+                &mut |_| {},
+                move |_| Ok(Value::from("next"))
+            )
             .unwrap(),
             "next"
         );

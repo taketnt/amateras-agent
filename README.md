@@ -68,6 +68,10 @@ EOF_SSE
 
 ライブラリから停止を要求した場合や期限を超えた場合は、遅れて届いた応答を破棄します。標準入力の読み取り自体は強制終了できないため、同じプロセスでは前の応答の終端を読み終えるまで次の要求を受け付けません。自動で再送はしません。
 
+CLIは30秒ごとに待ち時間を確認します。60秒以上進展がないと、最初の応答と次の断片のどちらを待っているか、無応答と総時間のうち先に来る期限までの秒数を標準エラーの端末に表示します。秒数は通知時点の値で、期限まで15秒以内になったことを確認したときに一度更新します。応答が進むか待機が終わると表示を消します。
+
+`-q` の `--quiet` 指定時、標準エラーが端末以外の場合、`TERM=dumb` の場合は表示しません。標準出力のJSONには通知を含めません。ライブラリでは `Stdio::with_wait_notices` に通知を受け取る関数を渡せます。空文字列は表示の解除を表します。
+
 ### インストール済みの公式CLIを使う（実験機能）
 
 両ビルドに標準搭載しています。本人専用の信頼できる環境で、公式の `claude` がPATH上にあり、本人がログイン済みの場合のみ使用してください。次の指定でプロンプトが外部に送信され、本人の利用枠を消費します。追加利用料金の有無は契約と設定に依存します。
@@ -1140,8 +1144,8 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [chat_completion_helpers_tool_calls](agent/chat_completion_helpers_tool_calls.rs) | [`agent/chat_completion_helpers_tool_calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_helpers_tool_calls.py) | 1.0.6 | 一部対応 | 分割引数・同一インデックスの呼び出し復元 |
 | [chat_completion_local](agent/chat_completion_local.rs) | [`agent/chat_completion_local.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_local.py) | 1.0.6 | 一部対応 | ループバックの判定 |
 | [chat_completion_nonstream](agent/chat_completion_nonstream.rs) | [`agent/chat_completion_nonstream.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_nonstream.py) | 1.0.6 | 一部対応 | 非ストリーミング要求の制御。通信は呼び出し側が提供 |
-| [chat_completion_stream_monitor](agent/chat_completion_stream_monitor.rs) | [`agent/chat_completion_stream_monitor.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_stream_monitor.py) | 1.0.6 | 一部対応 | 標準入力で無応答・総時間・中断を監視。待機通知と再試行は未接続 |
-| [chat_completion_wait_notice](agent/chat_completion_wait_notice.rs) | [`agent/chat_completion_wait_notice.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_wait_notice.py) | 1.0.6 | 一部対応 | 応答待ち通知 |
+| [chat_completion_stream_monitor](agent/chat_completion_stream_monitor.rs) | [`agent/chat_completion_stream_monitor.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_stream_monitor.py) | 1.0.6 | 一部対応 | 標準入力で無応答・総時間・中断を監視。待機通知を端末に表示。再試行は未接続 |
+| [chat_completion_wait_notice](agent/chat_completion_wait_notice.rs) | [`agent/chat_completion_wait_notice.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/chat_completion_wait_notice.py) | 1.0.6 | 対応 | 待機段階ごとの通知、最も早い期限の選択、重複抑制と再開時の解除 |
 | [error_classifier](agent/error_classifier.rs) | [`agent/error_classifier.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/error_classifier.py) | 1.0.6 | 一部対応 | 通信障害・制限・拒否の分類 |
 | [error_classifier_missing_model](agent/error_classifier_missing_model.rs) | [`agent/error_classifier_missing_model.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/error_classifier_missing_model.py) | 1.0.6 | 対応 | モデル未検出を表す定型句と引用符付きモデル名の判定 |
 | [error_surface](agent/error_surface.rs) | [`agent/error_surface.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/error_surface.py) | 1.0.6 | 一部対応 | エラーの表示判定 |

@@ -15,6 +15,7 @@ pub struct StreamingWaitMonitor {
     pub model: String,
     pub stale: f64,
     pub lifetime: f64,
+    local_input: bool,
     current: u64,
     started: f64,
     last_chunk: f64,
@@ -33,6 +34,7 @@ impl StreamingWaitMonitor {
             model,
             stale,
             lifetime,
+            local_input: false,
             current: 1,
             started: now,
             last_chunk: now,
@@ -44,6 +46,12 @@ impl StreamingWaitMonitor {
             notice: WaitNoticeState::default(),
             shown: false,
             held: BTreeMap::new(),
+        }
+    }
+    pub(crate) fn stdio(stale: f64, lifetime: f64) -> Self {
+        Self {
+            local_input: true,
+            ..Self::new("stdio".into(), stale, lifetime, 0.)
         }
     }
     pub fn attempt(&self) -> u64 {
@@ -148,18 +156,27 @@ impl StreamingWaitMonitor {
             } else {
                 "first_chunk"
             };
-            let watchdog = self
+            let mut watchdog = self
                 .stale
                 .is_finite()
                 .then_some(("stream stale", self.stale - silence));
-            if silence >= 60. && self.notice.should_emit(phase, watchdog) {
-                events.push(Notice(wait_notice_text(
-                    &self.model,
-                    silence,
-                    phase,
-                    watchdog,
-                )));
+            if self.local_input && self.lifetime > 0. {
+                let left = self.lifetime - (now - self.started);
+                if watchdog.is_none_or(|(_, t)| left < t) {
+                    watchdog = Some(("total", left));
+                }
+            }
+            if silence >= 60.
+                && watchdog.is_none_or(|(_, left)| left > 0.)
+                && self.notice.should_emit(phase, watchdog)
+            {
                 self.shown = true;
+                let text = if self.local_input {
+                    super::chat_completion_wait_notice::stdio_notice(silence, self.seen, watchdog)
+                } else {
+                    wait_notice_text(&self.model, silence, phase, watchdog)
+                };
+                events.push(Notice(text));
             } else {
                 events.push(Heartbeat);
             }
@@ -230,5 +247,58 @@ mod stream_wait_tests {
         ));
         assert_eq!(monitor.finish(false)[&id], frame["usage"]);
         assert!(monitor.finish(false).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod notice_tests {
+    use super::{MonitorEvent::*, StreamingWaitMonitor};
+    use serde_json::Value;
+    #[test]
+    fn quiet_heartbeats_then_one_near_timeout_update() {
+        let mut m = StreamingWaitMonitor::stdio(135., 0.);
+        assert_eq!(m.poll(30., false), [Heartbeat]);
+        assert_eq!(
+            m.poll(60., false),
+            [Notice(
+                "Waiting for first reply (60s) — idle timeout in 75s".into()
+            )]
+        );
+        assert_eq!(m.poll(90., false), [Heartbeat]);
+        assert_eq!(
+            m.poll(120., false),
+            [Notice(
+                "Still waiting for first reply (120s) — idle timeout in 15s".into()
+            )]
+        );
+        assert!(matches!(
+            m.poll(136., false).as_slice(),
+            [Cancel {
+                reason: "stale_stream_kill",
+                ..
+            }]
+        ));
+    }
+    #[test]
+    fn resumed_input_clears_status_then_total_limit_wins() {
+        let mut m = StreamingWaitMonitor::stdio(120., 135.);
+        assert!(matches!(m.poll(60., false).as_slice(), [Notice(_)]));
+        assert!(m.accept(m.attempt(), 65., &Value::Null, true));
+        assert_eq!(m.poll(65., false), [Notice(String::new())]);
+        assert_eq!(
+            m.poll(125., false),
+            [Notice(
+                "Still waiting for next chunk (60s) — total timeout in 10s".into()
+            )]
+        );
+    }
+    #[test]
+    fn no_notice_at_expiry_and_no_local_wording_for_remote() {
+        let mut m = StreamingWaitMonitor::stdio(60., 0.);
+        assert!(!m.poll(61., false).iter().any(|e| matches!(e, Notice(_))));
+        let mut remote = StreamingWaitMonitor::new("remote".into(), 120., 0., 0.);
+        assert!(
+            matches!(remote.poll(60.,false).as_slice(),[Notice(s)] if s.contains("auto-reconnect: stream stale watchdog in 60s"))
+        );
     }
 }

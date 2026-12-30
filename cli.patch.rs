@@ -52,7 +52,7 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         }
         [cmd, id, prompt] if cmd == "step" => {
             let mut session = super::open_session(id, true)?;
-            match session.turn(prompt, &mut super::Stdio, 1) {
+            match session.turn(prompt, &mut super::Stdio::terminal(false), 1) {
                 Ok(answer) => println!("{}", json!({"answer":answer})),
                 Err(e)
                     if e == "step budget exhausted" && session.status()["phase"] == "results" =>

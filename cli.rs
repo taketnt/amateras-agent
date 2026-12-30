@@ -51,7 +51,7 @@ fn selected_chat(flag: &str, args: &[String]) -> Result<(), String> {
     let id = resolve_resume(name.as_deref(), continuing)?;
     let mut session = open_session(&id, false)?;
     if let Some(prompt) = prompt {
-        let answer = session.turn(prompt, &mut Stdio, 12)?;
+        let answer = session.turn(prompt, &mut Stdio::terminal(false), 12)?;
         println!("{}", json!({"answer":answer}));
         drop(session);
         finish_cli_session(&id, std::io::stderr().is_terminal());
@@ -190,7 +190,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             finish_cli_session(session_id, std::io::stderr().is_terminal());
         }
         [cmd, flag, id, prompt] if cmd == "chat" && flag == "--session" => {
-            let answer = open_session(id, true)?.turn(prompt, &mut Stdio, 12)?;
+            let answer = open_session(id, true)?.turn(prompt, &mut Stdio::terminal(false), 12)?;
             println!("{}", json!({"answer":answer}));
             finish_cli_session(id, std::io::stderr().is_terminal());
         }
@@ -258,12 +258,12 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("{}", json!({"applied":apply,"sessions":ids}));
         }
         [cmd, id] if cmd == "resume" => {
-            let answer = open_session(id, false)?.resume(&mut Stdio)?;
+            let answer = open_session(id, false)?.resume(&mut Stdio::terminal(false))?;
             println!("{}", json!({"answer":answer}));
             finish_cli_session(id, std::io::stderr().is_terminal());
         }
         [cmd, prompt] if cmd == "chat" => {
-            let answer = Agent::default().turn(prompt, &mut Stdio, 12)?;
+            let answer = Agent::default().turn(prompt, &mut Stdio::terminal(false), 12)?;
             println!("{}", json!({"answer":answer}));
         }
         [cmd] if cmd == "--help" => {

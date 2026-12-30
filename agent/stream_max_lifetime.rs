@@ -16,9 +16,31 @@ pub struct StreamLifetimeExceeded {
     pub elapsed: f64,
     pub cap: f64,
 }
+// General format with six significant digits. Choose the notation after
+// rounding so a carry across a power of ten changes the exponent too.
+fn format_cap(value: f64) -> String {
+    let scientific = format!("{value:.5e}");
+    let Some((mantissa, exponent)) = scientific.split_once('e') else {
+        return scientific;
+    };
+    let exp: i32 = exponent.parse().expect("formatted decimal exponent");
+    if !(-4..6).contains(&exp) {
+        let digits = mantissa.trim_end_matches('0').trim_end_matches('.');
+        return format!("{digits}e{exp:+03}");
+    }
+    let decimal = format!("{value:.precision$}", precision = (5 - exp) as usize);
+    if decimal.contains('.') {
+        decimal
+            .trim_end_matches('0')
+            .trim_end_matches('.')
+            .to_owned()
+    } else {
+        decimal
+    }
+}
 impl std::fmt::Display for StreamLifetimeExceeded {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f,"Response still streaming after {:.0}s, cut by agent.stream_max_lifetime ({}s). Raise agent.stream_max_lifetime, or set it to 0 to turn the cap off, if this model legitimately streams this long.",self.elapsed,self.cap)
+        write!(f,"Response still streaming after {:.0}s, cut by agent.stream_max_lifetime ({}s). Raise agent.stream_max_lifetime, or set it to 0 to turn the cap off, if this model legitimately streams this long.",self.elapsed,format_cap(self.cap))
     }
 }
 impl std::error::Error for StreamLifetimeExceeded {}
@@ -112,5 +134,25 @@ mod stream_wait_tests {
                 && message.contains("agent.stream_max_lifetime (10s)")
                 && message.contains("set it to 0")
         );
+    }
+}
+
+#[cfg(test)]
+mod notice_tests {
+    use super::*;
+    #[test]
+    fn cap_uses_six_significant_digits() {
+        for (cap, formatted) in [
+            (1234.5678, "1234.57"),
+            (1e7, "1e+07"),
+            (0.00001, "1e-05"),
+            (0.0001, "0.0001"),
+            (999999.9, "1e+06"),
+            (900., "900"),
+            (1.23, "1.23"),
+        ] {
+            let message = StreamLifetimeExceeded { elapsed: 5., cap }.to_string();
+            assert!(message.contains(&format!("({formatted}s)")), "{message}");
+        }
     }
 }

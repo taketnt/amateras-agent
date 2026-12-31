@@ -1,6 +1,4 @@
 //! plugins argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -32,7 +30,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--ref"
             ],
-            "help": "Install exactly one immutable 40-character Git commit SHA"
+            "help": "Install exactly one immutable 40-character Git commit SHA",
+            "metavar": "COMMIT_SHA"
           },
           {
             "key": "allow_removed",
@@ -188,7 +187,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--catalog-entry"
             ],
-            "help": "The plugin-catalog entry being admitted: its maintainer-reviewed scanner findings (reviewed_scan_findings) apply when the directory is checked out at the entry's sha"
+            "help": "The plugin-catalog entry being admitted: its maintainer-reviewed scanner findings (reviewed_scan_findings) apply when the directory is checked out at the entry's sha",
+            "metavar": "ENTRY_YAML"
           },
           {
             "key": "require_sdk",
@@ -536,14 +536,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--pause"
             ],
-            "help": "Stop running TASK until resumed"
+            "help": "Stop running TASK until resumed",
+            "metavar": "TASK"
           },
           {
             "key": "resume",
             "flags": [
               "--resume"
             ],
-            "help": "Resume a paused TASK"
+            "help": "Resume a paused TASK",
+            "metavar": "TASK"
           }
         ],
         "children": [],
@@ -721,11 +723,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid plugins argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

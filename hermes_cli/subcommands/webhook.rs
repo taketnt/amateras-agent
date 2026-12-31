@@ -1,6 +1,4 @@
 //! webhook argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -88,7 +86,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--route-profile"
             ],
-            "help": "Bind the route to a multiplexed profile: only POSTs to /p/PROFILE/webhooks/<name> are accepted and the agent runs as that profile (default: default; kept on update). Changing an existing route's profile rotates its HMAC secret unless a different --secret is supplied. Distinct from the global -p/--profile, which picks the gateway whose subscriptions file is written."
+            "help": "Bind the route to a multiplexed profile: only POSTs to /p/PROFILE/webhooks/<name> are accepted and the agent runs as that profile (default: default; kept on update). Changing an existing route's profile rotates its HMAC secret unless a different --secret is supplied. Distinct from the global -p/--profile, which picks the gateway whose subscriptions file is written.",
+            "metavar": "PROFILE"
           },
           {
             "key": "deliver_only",
@@ -126,7 +125,8 @@ const SPEC: &str = r###"[
               "--batch-window"
             ],
             "type": "float",
-            "help": "With --cron-job: queue distinct events and fire the job ONCE for all of them after SECONDS without a new event (default off: every event fires the job)."
+            "help": "With --cron-job: queue distinct events and fire the job ONCE for all of them after SECONDS without a new event (default off: every event fires the job).",
+            "metavar": "SECONDS"
           },
           {
             "key": "batch_max",
@@ -134,7 +134,8 @@ const SPEC: &str = r###"[
               "--batch-max"
             ],
             "type": "int",
-            "help": "With --cron-job: start the queued run as soon as EVENTS events are waiting (default 20)."
+            "help": "With --cron-job: start the queued run as soon as EVENTS events are waiting (default 20).",
+            "metavar": "EVENTS"
           }
         ],
         "children": [],
@@ -258,11 +259,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid webhook argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

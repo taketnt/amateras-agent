@@ -1,6 +1,4 @@
 //! update argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -85,7 +83,8 @@ const SPEC: &str = r###"[
         "flags": [
           "--branch"
         ],
-        "help": "Update against this branch instead of the default (main). If the local checkout is on a different branch, amateras will switch to the requested branch first (auto-stashing any uncommitted changes)."
+        "help": "Update against this branch instead of the default (main). If the local checkout is on a different branch, amateras will switch to the requested branch first (auto-stashing any uncommitted changes).",
+        "metavar": "NAME"
       },
       {
         "key": "switch_branch",
@@ -116,7 +115,8 @@ const SPEC: &str = r###"[
           "--set-channel"
         ],
         "type": "validate_name",
-        "help": "Persist the update channel for THIS install (recorded per install in config.yaml under update.installs). Names are resolved from the release archive, not a built-in list. Official source checkouts default to 'stable' (the latest published vX.Y.Z release, exact commit); 'main' follows the source branch. Package channels are baked into their identities."
+        "help": "Persist the update channel for THIS install (recorded per install in config.yaml under update.installs). Names are resolved from the release archive, not a built-in list. Official source checkouts default to 'stable' (the latest published vX.Y.Z release, exact commit); 'main' follows the source branch. Package channels are baked into their identities.",
+        "metavar": "CHANNEL"
       },
       {
         "key": "install_id",
@@ -132,7 +132,8 @@ const SPEC: &str = r###"[
           "--channel"
         ],
         "type": "validate_name",
-        "help": "Track CHANNEL for this run only (transient override; --set-channel persists). 'stable' and 'canary' select published releases, 'main' the branch tip. Source installs only."
+        "help": "Track CHANNEL for this run only (transient override; --set-channel persists). 'stable' and 'canary' select published releases, 'main' the branch tip. Source installs only.",
+        "metavar": "CHANNEL"
       },
       {
         "key": "no_gateway_restart",
@@ -168,11 +169,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid update argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

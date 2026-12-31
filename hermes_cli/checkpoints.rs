@@ -19,6 +19,11 @@ use std::{
 type Output = Result<String, (i32, String)>;
 
 pub fn parse(words: &[&str]) -> ParseResult {
+    _shared::parse(commands(), words)
+}
+pub(super) fn commands() -> &'static [Value] {
+    static COMMANDS: std::sync::OnceLock<[Value; 1]> = std::sync::OnceLock::new();
+    COMMANDS.get_or_init(||{
     let limit = json!({"key":"limit","flags":["--limit"],"type":"_non_negative_keep"});
     let force = json!({"key":"force","flags":["-f","--force"],"action":"store_true"});
     let spec = json!({
@@ -38,7 +43,7 @@ pub fn parse(words: &[&str]) -> ParseResult {
             {"name":"clear-legacy","help":"Delete only legacy migration archives","args":[force]}
         ]
     });
-    _shared::parse(&[spec], words)
+    [spec]})
 }
 
 fn age(ts: &Value, now: f64) -> String {

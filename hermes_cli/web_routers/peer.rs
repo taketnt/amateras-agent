@@ -1,25 +1,17 @@
 use crate::hermes_cli::web_server::{Kind, Param, Route};
 pub const ROUTER: &[Route] = &[
-    Route::new("GET", "/api/peer/{path:path}", "peer_forward").params(&[Param::new(
-        "path",
-        Kind::Str,
-        true,
-    )]),
-    Route::new("POST", "/api/peer/{path:path}", "peer_forward").params(&[Param::new(
-        "path",
-        Kind::Str,
-        true,
-    )]),
-    Route::new("PATCH", "/api/peer/{path:path}", "peer_forward").params(&[Param::new(
-        "path",
-        Kind::Str,
-        true,
-    )]),
-    Route::new("DELETE", "/api/peer/{path:path}", "peer_forward").params(&[Param::new(
-        "path",
-        Kind::Str,
-        true,
-    )]),
+    Route::new("GET", "/api/peer/{path:path}", "peer_forward")
+        .router("peer")
+        .params(&[Param::new("path", Kind::Str, true)]),
+    Route::new("POST", "/api/peer/{path:path}", "peer_forward")
+        .router("peer")
+        .params(&[Param::new("path", Kind::Str, true)]),
+    Route::new("PATCH", "/api/peer/{path:path}", "peer_forward")
+        .router("peer")
+        .params(&[Param::new("path", Kind::Str, true)]),
+    Route::new("DELETE", "/api/peer/{path:path}", "peer_forward")
+        .router("peer")
+        .params(&[Param::new("path", Kind::Str, true)]),
 ];
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]

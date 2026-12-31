@@ -1,98 +1,110 @@
 use crate::hermes_cli::web_server::{Kind, Param, Route};
-pub const ROUTER: &[Route] =
-    &[
-        Route::new(
-            "POST",
-            "/api/messaging/whatsapp/onboarding/start",
-            "start_whatsapp_onboarding",
-        )
-        .body("WhatsAppOnboardingStart", true)
+pub const ROUTER: &[Route] = &[
+    Route::new(
+        "POST",
+        "/api/messaging/whatsapp/onboarding/start",
+        "start_whatsapp_onboarding",
+    )
+    .router("messaging")
+    .body("WhatsAppOnboardingStart", true)
+    .params(&[Param::new("profile", Kind::Str, false)]),
+    Route::new(
+        "GET",
+        "/api/messaging/whatsapp/onboarding/{pairing_id}",
+        "get_whatsapp_onboarding_status",
+    )
+    .router("messaging")
+    .params(&[Param::new("pairing_id", Kind::Str, true)]),
+    Route::new(
+        "POST",
+        "/api/messaging/whatsapp/onboarding/{pairing_id}/apply",
+        "apply_whatsapp_onboarding",
+    )
+    .router("messaging")
+    .body("WhatsAppOnboardingApply", true)
+    .params(&[
+        Param::new("pairing_id", Kind::Str, true),
+        Param::new("profile", Kind::Str, false),
+    ]),
+    Route::new(
+        "DELETE",
+        "/api/messaging/whatsapp/onboarding/{pairing_id}",
+        "cancel_whatsapp_onboarding",
+    )
+    .router("messaging")
+    .params(&[Param::new("pairing_id", Kind::Str, true)]),
+    Route::new(
+        "POST",
+        "/api/messaging/telegram/onboarding/start",
+        "start_telegram_onboarding",
+    )
+    .router("messaging")
+    .body("TelegramOnboardingStart", true),
+    Route::new(
+        "GET",
+        "/api/messaging/telegram/onboarding/{pairing_id}",
+        "get_telegram_onboarding_status",
+    )
+    .router("messaging")
+    .params(&[Param::new("pairing_id", Kind::Str, true)]),
+    Route::new(
+        "POST",
+        "/api/messaging/telegram/onboarding/{pairing_id}/apply",
+        "apply_telegram_onboarding",
+    )
+    .router("messaging")
+    .body("TelegramOnboardingApply", true)
+    .params(&[
+        Param::new("pairing_id", Kind::Str, true),
+        Param::new("profile", Kind::Str, false),
+    ]),
+    Route::new(
+        "DELETE",
+        "/api/messaging/telegram/onboarding/{pairing_id}",
+        "cancel_telegram_onboarding",
+    )
+    .router("messaging")
+    .params(&[Param::new("pairing_id", Kind::Str, true)]),
+    Route::new("GET", "/api/messaging/platforms", "get_messaging_platforms")
+        .router("messaging")
         .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new(
-            "GET",
-            "/api/messaging/whatsapp/onboarding/{pairing_id}",
-            "get_whatsapp_onboarding_status",
-        )
-        .params(&[Param::new("pairing_id", Kind::Str, true)]),
-        Route::new(
-            "POST",
-            "/api/messaging/whatsapp/onboarding/{pairing_id}/apply",
-            "apply_whatsapp_onboarding",
-        )
-        .body("WhatsAppOnboardingApply", true)
-        .params(&[
-            Param::new("pairing_id", Kind::Str, true),
-            Param::new("profile", Kind::Str, false),
-        ]),
-        Route::new(
-            "DELETE",
-            "/api/messaging/whatsapp/onboarding/{pairing_id}",
-            "cancel_whatsapp_onboarding",
-        )
-        .params(&[Param::new("pairing_id", Kind::Str, true)]),
-        Route::new(
-            "POST",
-            "/api/messaging/telegram/onboarding/start",
-            "start_telegram_onboarding",
-        )
-        .body("TelegramOnboardingStart", true),
-        Route::new(
-            "GET",
-            "/api/messaging/telegram/onboarding/{pairing_id}",
-            "get_telegram_onboarding_status",
-        )
-        .params(&[Param::new("pairing_id", Kind::Str, true)]),
-        Route::new(
-            "POST",
-            "/api/messaging/telegram/onboarding/{pairing_id}/apply",
-            "apply_telegram_onboarding",
-        )
-        .body("TelegramOnboardingApply", true)
-        .params(&[
-            Param::new("pairing_id", Kind::Str, true),
-            Param::new("profile", Kind::Str, false),
-        ]),
-        Route::new(
-            "DELETE",
-            "/api/messaging/telegram/onboarding/{pairing_id}",
-            "cancel_telegram_onboarding",
-        )
-        .params(&[Param::new("pairing_id", Kind::Str, true)]),
-        Route::new("GET", "/api/messaging/platforms", "get_messaging_platforms")
-            .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new(
-            "GET",
-            "/api/messaging/platforms/signature",
-            "get_messaging_platforms_signature",
-        )
-        .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new(
-            "POST",
-            "/api/messaging/catalog/{name}/install",
-            "install_messaging_catalog_platform",
-        )
-        .body("MessagingCatalogInstall", true)
-        .params(&[
-            Param::new("name", Kind::Str, true),
-            Param::new("profile", Kind::Str, false),
-        ]),
-        Route::new(
-            "PUT",
-            "/api/messaging/platforms/{platform_id}",
-            "update_messaging_platform",
-        )
-        .body("MessagingPlatformUpdate", true)
-        .params(&[
-            Param::new("platform_id", Kind::Str, true),
-            Param::new("profile", Kind::Str, false),
-        ]),
-        Route::new(
-            "POST",
-            "/api/messaging/platforms/{platform_id}/test",
-            "test_messaging_platform",
-        )
-        .params(&[
-            Param::new("platform_id", Kind::Str, true),
-            Param::new("profile", Kind::Str, false),
-        ]),
-    ];
+    Route::new(
+        "GET",
+        "/api/messaging/platforms/signature",
+        "get_messaging_platforms_signature",
+    )
+    .router("messaging")
+    .params(&[Param::new("profile", Kind::Str, false)]),
+    Route::new(
+        "POST",
+        "/api/messaging/catalog/{name}/install",
+        "install_messaging_catalog_platform",
+    )
+    .router("messaging")
+    .body("MessagingCatalogInstall", true)
+    .params(&[
+        Param::new("name", Kind::Str, true),
+        Param::new("profile", Kind::Str, false),
+    ]),
+    Route::new(
+        "PUT",
+        "/api/messaging/platforms/{platform_id}",
+        "update_messaging_platform",
+    )
+    .router("messaging")
+    .body("MessagingPlatformUpdate", true)
+    .params(&[
+        Param::new("platform_id", Kind::Str, true),
+        Param::new("profile", Kind::Str, false),
+    ]),
+    Route::new(
+        "POST",
+        "/api/messaging/platforms/{platform_id}/test",
+        "test_messaging_platform",
+    )
+    .router("messaging")
+    .params(&[
+        Param::new("platform_id", Kind::Str, true),
+        Param::new("profile", Kind::Str, false),
+    ]),
+];

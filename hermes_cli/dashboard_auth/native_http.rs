@@ -5,6 +5,23 @@ pub fn check_profile_scope(p: &Principal, m: &Matched, body: Option<&Value>) -> 
     let Some(own) = p.profile.as_deref() else {
         return Ok(());
     };
+    // A collection can default to all profiles. An ordinary scoped grant must
+    // explicitly select its own home. Match the resolved pattern and method,
+    // since profile names can also be "active" or "sessions".
+    if let Some(key) = collection_selector(m.route) {
+        if m.query.get(key).map(String::as_str) != Some(own) || own == "all" {
+            return Err(403);
+        }
+    }
+    if matches!(
+        (m.route.method, m.route.pattern),
+        (
+            "POST",
+            "/api/profiles" | "/api/profiles/active" | "/api/profiles/import"
+        ) | ("PATCH" | "DELETE", "/api/profiles/{name}")
+    ) {
+        return Err(403);
+    }
     for key in [
         "profile",
         "profile_id",
@@ -29,4 +46,13 @@ pub fn check_profile_scope(p: &Principal, m: &Matched, body: Option<&Value>) -> 
         return Err(403);
     }
     Ok(())
+}
+
+pub fn collection_selector(route: &crate::hermes_cli::web_server::Route) -> Option<&'static str> {
+    match (route.method, route.pattern) {
+        ("GET", "/api/profiles/sessions/sidebar") => Some("recents_profile"),
+        ("GET", "/api/profiles/sessions" | "/api/profiles/projects/tree")
+        | ("POST", "/api/profiles/sessions/pull-requests") => Some("profile"),
+        _ => None,
+    }
 }

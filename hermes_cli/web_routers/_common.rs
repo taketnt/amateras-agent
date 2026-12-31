@@ -55,3 +55,19 @@ pub fn parse_target(raw: &str, prefix: &str) -> Result<(String, Fields), u16> {
     }
     Ok((path, pairs))
 }
+
+/// Bind only declared fields. Unknown query keys remain available in the raw request.
+pub fn bind(
+    fields: &[crate::hermes_cli::web_server::Param],
+    values: &Fields,
+) -> Result<serde_json::Value, u16> {
+    let mut out = serde_json::json!({});
+    for p in fields {
+        if let Some(s) = values.get(p.name).map(String::as_str).or(p.default) {
+            out[p.name] = p.decode(s).ok_or(422u16)?;
+        } else if p.required {
+            return Err(422);
+        }
+    }
+    Ok(out)
+}

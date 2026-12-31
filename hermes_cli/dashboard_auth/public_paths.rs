@@ -30,3 +30,7 @@ pub fn login_entry(method: &str, path: &str) -> bool {
         )
     )
 }
+
+pub fn anonymous(method: &str, path: &str) -> bool {
+    public_read(method, path) || login_entry(method, path)
+}

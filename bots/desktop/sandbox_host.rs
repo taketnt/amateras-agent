@@ -77,6 +77,18 @@ pub fn parse_published(text: &str) -> BTreeMap<String, String> {
 pub fn missing_binaries(found: impl Fn(&str) -> bool) -> Vec<&'static str> {
     REQUIRED.into_iter().filter(|b| !found(b)).collect()
 }
+pub fn matches_published_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "DISPLAY"
+            | "XAUTHORITY"
+            | "DBUS_SESSION_BUS_ADDRESS"
+            | "XDG_CONFIG_HOME"
+            | "XDG_CACHE_HOME"
+            | "XDG_DATA_HOME"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

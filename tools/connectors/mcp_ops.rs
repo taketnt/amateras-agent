@@ -171,3 +171,14 @@ crate::native::records::record! {
         registration_error: String => "",
     }
 }
+
+pub fn lookup_approval_verbs(key: &str) -> Option<&'static str> {
+    match key {
+        "install" => Some("Install MCP server"),
+        "enable" => Some("Enable MCP server"),
+        "disable" => Some("Disable MCP server"),
+        "remove" => Some("Remove MCP server"),
+        "authorize" => Some("Authorize MCP server"),
+        _ => None,
+    }
+}

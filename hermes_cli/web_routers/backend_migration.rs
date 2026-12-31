@@ -56,3 +56,26 @@ crate::native::records::record! {
 crate::native::failure::named! {
     UnknownProfile: ["Exception"],
 }
+
+pub const ORDERED_BACKEND_FIELDS: &[&str] = &[
+    "supervisor",
+    "unit",
+    "scope",
+    "pid",
+    "unit_file_state",
+    "was_active",
+];
+
+pub const ORDERED_REPORT_FIELDS: &[&str] = &[
+    "supervisor",
+    "running",
+    "pid",
+    "unit",
+    "scope",
+    "state",
+    "this_home",
+    "not_applied",
+    "notes",
+];
+
+pub const ORDERED_ROLLBACK_SUFFIXES: &[&str] = &["; rolled back", "; rollback incomplete"];

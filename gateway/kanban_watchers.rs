@@ -219,3 +219,9 @@ crate::hermes_cli::config::readers! {
         dispatch_in_gateway => true,
     }
 }
+
+pub fn matches_video_exts(value: &str) -> bool {
+    matches!(value, ".mp4" | ".mov" | ".avi" | ".mkv" | ".webm" | ".3gp")
+}
+
+pub const ORDERED_IMAGE_EXTS: &[&str] = &[".png", ".jpg", ".jpeg", ".gif", ".webp"];

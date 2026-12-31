@@ -786,3 +786,11 @@ pub fn calibrate_from_usage(
 ) -> Option<usize> {
     calibrate_from_usage_with(home, state, messages, prompt_tokens, estimate)
 }
+
+pub fn lookup_vocabulary_keys(key: &str) -> Option<&'static str> {
+    match key {
+        "USAGE_ANCHOR_MODEL_CONFIG_KEY" => Some("_usage_anchor"),
+        "CONTEXT_ROUTE_MODEL_CONFIG_KEY" => Some("_context_route"),
+        _ => None,
+    }
+}

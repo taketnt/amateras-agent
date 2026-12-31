@@ -179,6 +179,25 @@ pub fn check_state_compat_for_running_build(profiles: &[(String, PathBuf)]) -> S
     evaluate_profiles(profiles, Some(&running_release()))
 }
 
+pub fn matches_regular_git_modes(value: &str) -> bool {
+    matches!(value, "100644" | "100755")
+}
+
+pub fn matches_set_mutators(value: &str) -> bool {
+    matches!(
+        value,
+        "add"
+            | "clear"
+            | "difference_update"
+            | "discard"
+            | "intersection_update"
+            | "pop"
+            | "remove"
+            | "symmetric_difference_update"
+            | "update"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

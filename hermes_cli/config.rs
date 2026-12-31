@@ -133,6 +133,130 @@ crate::native::failure::named! {
     InvalidUserConfigError: ["RuntimeError", "Exception"],
 }
 
+pub fn suffix_platform_secret_env_suffixes(value: &str) -> bool {
+    ["_TOKEN", "_SECRET", "_KEY", "_PASSWORD", "_JSON"]
+        .iter()
+        .any(|part| value.ends_with(part))
+}
+
+pub fn suffix_non_secret_key_suffixes(value: &str) -> bool {
+    ["_url", "_host", "_user", "_id", "_domain", "_scheme"]
+        .iter()
+        .any(|part| value.ends_with(part))
+}
+
+pub fn matches_secret_config_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "api_key"
+            | "apikey"
+            | "key"
+            | "token"
+            | "access_token"
+            | "refresh_token"
+            | "id_token"
+            | "secret"
+            | "client_secret"
+            | "password"
+            | "passwd"
+            | "authorization"
+            | "private_key"
+            | "bearer"
+            | "jwt"
+    )
+}
+
+pub fn matches_supported_install_methods(value: &str) -> bool {
+    matches!(
+        value,
+        "apt" | "docker" | "nix" | "nixos" | "home-manager" | "git" | "unknown"
+    )
+}
+
+pub fn matches_custom_provider_like_fields(value: &str) -> bool {
+    matches!(
+        value,
+        "base_url" | "api_key" | "rate_limit_delay" | "api_mode"
+    )
+}
+
+pub fn lookup_known_container_types(key: &str) -> Option<&'static str> {
+    match key {
+        "custom_providers"
+        | "plugins.enabled"
+        | "plugins.disabled"
+        | "model_catalog.excluded_providers" => Some("list"),
+        "providers" | "model.aliases" | "model_aliases" => Some("mapping"),
+        _ => None,
+    }
+}
+
+pub fn matches_nix_managed_systems(value: &str) -> bool {
+    matches!(value, "nixos" | "home-manager")
+}
+
+pub fn matches_env_config_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "OPENROUTER_API_KEY"
+            | "OPENAI_API_KEY"
+            | "ANTHROPIC_API_KEY"
+            | "VOICE_TOOLS_OPENAI_KEY"
+            | "EXA_API_KEY"
+            | "PARALLEL_API_KEY"
+            | "FIRECRAWL_API_KEY"
+            | "FIRECRAWL_API_URL"
+            | "FIRECRAWL_GATEWAY_URL"
+            | "TOOL_GATEWAY_URL"
+            | "CONNECTOR_GATEWAY_URL"
+            | "TOOL_GATEWAY_DOMAIN"
+            | "TOOL_GATEWAY_SCHEME"
+            | "TOOL_GATEWAY_USER_TOKEN"
+            | "TAVILY_API_KEY"
+            | "PERPLEXITY_API_KEY"
+            | "API_SERVER_KEY"
+            | "BROWSERBASE_API_KEY"
+            | "BROWSERBASE_PROJECT_ID"
+            | "BROWSER_USE_API_KEY"
+            | "FAL_KEY"
+            | "TELEGRAM_BOT_TOKEN"
+            | "DISCORD_BOT_TOKEN"
+            | "TERMINAL_SSH_HOST"
+            | "TERMINAL_SSH_USER"
+            | "TERMINAL_SSH_KEY"
+            | "SUDO_PASSWORD"
+            | "SLACK_BOT_TOKEN"
+            | "SLACK_APP_TOKEN"
+            | "GITHUB_TOKEN"
+    )
+}
+
+pub fn prefix_env_var_name_deny_prefixes(value: &str) -> bool {
+    ["LD_", "DYLD_", "GIT_CONFIG_"]
+        .iter()
+        .any(|part| value.starts_with(part))
+}
+
+pub fn suffix_secret_config_key_suffixes(value: &str) -> bool {
+    [
+        "_api_key",
+        "_token",
+        "_secret",
+        "_password",
+        "_key",
+        "_access_key",
+    ]
+    .iter()
+    .any(|part| value.ends_with(part))
+}
+
+pub fn matches_unlimited_spellings(value: &str) -> bool {
+    matches!(
+        value,
+        "none" | "null" | "unlimited" | "infinite" | "infinity" | "inf" | "∞" | "-1" | "0"
+    )
+}
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();
@@ -176,9 +300,56 @@ pub fn coerce_config_set_value(key: &str, value: &str, default: &Value) -> Resul
     Ok(json!(value))
 }
 
+pub fn is_env_config_key(key: &str) -> bool {
+    if key.contains('.') {
+        return false;
+    }
+    let name = key.to_ascii_uppercase();
+    matches_env_config_keys(&name)
+        || name.starts_with("TERMINAL_SSH")
+        || ["_API_KEY", "_TOKEN", "_SECRET"]
+            .iter()
+            .any(|suffix| name.ends_with(suffix))
+}
+pub fn is_secret_config_key(key: &str) -> bool {
+    let leaf = key
+        .rsplit('.')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+        .replace('-', "_");
+    if is_env_config_key(key) {
+        !suffix_non_secret_key_suffixes(&leaf)
+    } else {
+        matches_secret_config_keys(&leaf) || suffix_secret_config_key_suffixes(&leaf)
+    }
+}
+pub const TURN_LIMIT_UNLIMITED: usize = isize::MAX as usize;
+pub fn resolve_turn_limit(raw: &Value, default: usize) -> usize {
+    let n = match raw {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => {
+            let s = s.trim().to_ascii_lowercase();
+            if matches_unlimited_spellings(&s) {
+                return TURN_LIMIT_UNLIMITED;
+            }
+            if let Ok(n) = s.parse::<usize>() {
+                return if n == 0 { TURN_LIMIT_UNLIMITED } else { n };
+            }
+            s.parse::<f64>().ok()
+        }
+        _ => None,
+    };
+    match n.filter(|v| v.is_finite()) {
+        Some(v) if v < 1. => TURN_LIMIT_UNLIMITED,
+        Some(v) => v as usize,
+        None => default,
+    }
+}
 fn sensitive(key: &str) -> bool {
     key.replace("\\.", ".").split('.').any(|name| {
         is_sensitive_key(name)
+            || is_secret_config_key(name)
             || matches!(
                 name.to_ascii_lowercase().as_str(),
                 "headers"

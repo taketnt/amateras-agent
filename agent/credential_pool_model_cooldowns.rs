@@ -46,3 +46,12 @@ impl Cooldowns {
         row
     }
 }
+
+pub const ORDERED_USAGE_LIMIT_MESSAGE_TOKENS: &[&str] =
+    &["usage limit reached", "usage limit has been reached"];
+
+pub fn matches_account_wide_plan_windows(value: &str) -> bool {
+    matches!(value, "five_hour" | "seven_day")
+}
+
+pub const ORDERED_USAGE_LIMIT_REASON_TOKENS: &[&str] = &["usage_limit_reached", "gousagelimit"];

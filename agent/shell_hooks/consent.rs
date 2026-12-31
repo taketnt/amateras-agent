@@ -126,6 +126,44 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_launchers(value: &str) -> bool {
+    matches!(
+        value,
+        "env" | "nohup" | "nice" | "timeout" | "time" | "sudo" | "uv"
+    )
+}
+
+pub fn matches_truthy(value: &str) -> bool {
+    matches!(value, "1" | "true" | "yes" | "on")
+}
+
+pub fn matches_shells(value: &str) -> bool {
+    matches!(value, "sh" | "bash" | "zsh" | "dash" | "ksh" | "fish")
+}
+
+pub fn matches_interpreters(value: &str) -> bool {
+    matches!(
+        value,
+        "python"
+            | "pythonw"
+            | "py"
+            | "pypy"
+            | "node"
+            | "deno"
+            | "bun"
+            | "tsx"
+            | "ts-node"
+            | "ruby"
+            | "perl"
+            | "lua"
+            | "php"
+            | "rscript"
+            | "osascript"
+            | "pwsh"
+            | "powershell"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

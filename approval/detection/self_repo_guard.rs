@@ -320,3 +320,5 @@ crate::native::records::record! {
         body: Vec<String> => [],
     }
 }
+
+pub const ORDERED_SHELL_EXECUTABLES: &[&str] = &["bash", "dash", "ksh", "sh", "zsh"];

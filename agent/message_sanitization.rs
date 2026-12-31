@@ -484,3 +484,11 @@ pub fn rejected_reasoning_fields(body: &str, messages: &[Value]) -> HashSet<&'st
     }
     HashSet::new()
 }
+
+pub fn lookup_json_closers(key: &str) -> Option<&'static str> {
+    match key {
+        "{" => Some("}"),
+        "[" => Some("]"),
+        _ => None,
+    }
+}

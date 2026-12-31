@@ -413,3 +413,21 @@ crate::hermes_cli::config::readers! {
         streaming => "true",
     }
 }
+
+pub fn matches_runtime_first_provider_ids(value: &str) -> bool {
+    matches!(
+        value,
+        "auto" | "moa" | "vertex" | "google-vertex" | "vertex-ai" | "gcp-vertex" | "vertexai"
+    )
+}
+
+pub fn matches_explicit_api_modes(value: &str) -> bool {
+    matches!(
+        value,
+        "chat_completions"
+            | "codex_responses"
+            | "anthropic_messages"
+            | "bedrock_converse"
+            | "codex_app_server"
+    )
+}

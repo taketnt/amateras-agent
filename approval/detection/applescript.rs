@@ -178,3 +178,38 @@ pub fn requires_review(command: &str) -> bool {
         .map(|v| !v.is_empty())
         .unwrap_or(true)
 }
+
+pub fn matches_carriers(value: &str) -> bool {
+    matches!(
+        value,
+        "sh" | "bash"
+            | "zsh"
+            | "ksh"
+            | "dash"
+            | "fish"
+            | "csh"
+            | "tcsh"
+            | "ash"
+            | "eval"
+            | "source"
+            | "."
+            | "xargs"
+            | "parallel"
+            | "ssh"
+            | "doas"
+            | "su"
+            | "watch"
+            | "script"
+            | "launchctl"
+            | "caffeinate"
+            | "arch"
+            | "sandbox-exec"
+            | "unbuffer"
+            | "perl"
+            | "ruby"
+            | "php"
+            | "node"
+            | "nodejs"
+            | "automator"
+    )
+}

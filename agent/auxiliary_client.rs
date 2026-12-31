@@ -207,6 +207,131 @@ crate::native::records::record! {
     }
 }
 
+pub fn lookup_local_server_aliases(key: &str) -> Option<&'static str> {
+    match key {
+        "ollama" | "vllm" | "llamacpp" | "llama.cpp" | "llama-cpp" => Some("custom"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_MAIN_RUNTIME_FIELDS: &[&str] = &[
+    "provider",
+    "model",
+    "base_url",
+    "api_key",
+    "api_mode",
+    "auth_mode",
+];
+
+pub const ORDERED_FAST_MODEL_EXCLUDE: &[&str] = &[
+    "thinking",
+    "reason",
+    "-r1",
+    "minilm",
+    ":batch",
+    ":free",
+    "o1-",
+    "o3-",
+    "o4-",
+    "codex",
+    "audio",
+    "-vl",
+    "embed",
+    "-tts",
+    "-transcribe",
+    "-realtime",
+    "-image",
+    "-search-preview",
+];
+
+pub fn matches_timeout_no_retry_tasks(value: &str) -> bool {
+    matches!(value, "compression" | "vision" | "title_generation")
+}
+
+pub fn lookup_provider_vision_models(key: &str) -> Option<&'static str> {
+    match key {
+        "xiaomi" => Some("mimo-v2.5"),
+        "zai" => Some("glm-5.3-flash"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_REASONING_DETAIL_TEXT_FIELDS: &[&str] =
+    &["summary", "thinking", "content", "text"];
+
+pub fn matches_nvidia_provider_names(value: &str) -> bool {
+    matches!(
+        value,
+        "nvidia" | "nvidia-nim" | "nim" | "build-nvidia" | "nemotron"
+    )
+}
+
+/// Select only from the host's already filtered catalog. Preserve catalog order inside each family.
+pub fn fast_catalog_model<'a>(ids: &'a [&str]) -> Option<&'a str> {
+    let candidates: Vec<_> = ids
+        .iter()
+        .map(|&id| (id, id.to_ascii_lowercase()))
+        .filter(|(_, lower)| {
+            !ORDERED_FAST_MODEL_EXCLUDE
+                .iter()
+                .any(|pattern| lower.contains(pattern))
+        })
+        .collect();
+    ORDERED_FAST_MODEL_FAMILIES.iter().find_map(|family| {
+        candidates
+            .iter()
+            .find(|(_, lower)| lower.contains(family))
+            .map(|(id, _)| *id)
+    })
+}
+
+pub const ORDERED_FAST_MODEL_FAMILIES: &[&str] = &[
+    "gpt-mini-latest",
+    "gpt-nano-latest",
+    "claude-haiku-latest",
+    "gemini-flash-latest",
+    "gpt-5.4-nano",
+    "gpt-5.4-mini",
+    "gpt-5-mini",
+    "haiku-4.5",
+    "gemini-3.6-flash",
+    "flash-lite",
+    "-nano",
+    "-mini",
+    "-flash",
+    "haiku",
+];
+
+pub fn matches_providers_without_vision(value: &str) -> bool {
+    matches!(value, "kimi-coding-cn")
+}
+
+pub fn matches_anthropic_compat_providers(value: &str) -> bool {
+    matches!(value, "minimax" | "minimax-oauth" | "minimax-cn")
+}
+
+pub fn lookup_api_key_provider_aux_models_fallback(key: &str) -> Option<&'static str> {
+    match key {
+        "gemini" => Some("gemini-3.6-flash"),
+        "zai" => Some("glm-4.5-flash"),
+        "kimi-coding" | "kimi-coding-cn" => Some("kimi-k2-turbo-preview"),
+        "stepfun" => Some("step-3.5-flash"),
+        "gmi" => Some("google/gemini-3.1-flash-lite-preview"),
+        "anthropic" => Some("claude-haiku-4-5-20251001"),
+        "ai-gateway" => Some("google/gemini-3-flash"),
+        "opencode-zen" => Some("gemini-3-flash"),
+        "opencode-go" => Some("glm-5"),
+        "kilocode" => Some("google/gemini-3.6-flash"),
+        "ollama-cloud" => Some("nemotron-3-nano:30b"),
+        "tencent-tokenhub" | "tencent-tokenplan" => Some("hy4-preview"),
+        _ => None,
+    }
+}
+
+pub fn matches_fast_model_tasks(value: &str) -> bool {
+    matches!(value, "title_generation")
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

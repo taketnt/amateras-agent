@@ -382,3 +382,11 @@ crate::native::records::record! {
         auto_approve_apply_patch: bool => false,
     }
 }
+
+pub fn lookup_approval_choice_to_decision(key: &str) -> Option<&'static str> {
+    match key {
+        "once" => Some("accept"),
+        "session" | "always" => Some("acceptForSession"),
+        _ => None,
+    }
+}

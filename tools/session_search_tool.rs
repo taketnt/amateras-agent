@@ -101,3 +101,21 @@ crate::hermes_cli::config::readers! {
         group_sessions_recall_operators ["group_sessions", "recall_operators"],
     }
 }
+
+pub fn matches_recall_tool_names(value: &str) -> bool {
+    matches!(value, "session_search" | "tool_search")
+}
+
+pub fn prefix_compaction_prefixes(value: &str) -> bool {
+    ["[CONTEXT COMPACTION", "[CONTEXT SUMMARY]:"]
+        .iter()
+        .any(|part| value.starts_with(part))
+}
+
+pub fn matches_hidden_session_sources(value: &str) -> bool {
+    matches!(value, "kanban" | "subagent" | "tool")
+}
+
+pub fn matches_demoted_session_sources(value: &str) -> bool {
+    matches!(value, "cron")
+}

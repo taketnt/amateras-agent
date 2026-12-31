@@ -79,6 +79,34 @@ pub fn normalize_model_for_provider(input: &str, provider: &str) -> String {
     }
 }
 
+pub fn matches_matching_prefix_strip_providers(value: &str) -> bool {
+    matches!(
+        value,
+        "zai"
+            | "kimi-coding"
+            | "kimi-coding-cn"
+            | "minimax"
+            | "minimax-oauth"
+            | "minimax-cn"
+            | "alibaba"
+            | "qwen-oauth"
+            | "xiaomi"
+            | "arcee"
+            | "ollama-cloud"
+            | "nebius-token-factory"
+            | "custom"
+            | "gemini"
+            | "xai"
+    )
+}
+
+pub fn lookup_deepseek_retired_aliases(key: &str) -> Option<&'static str> {
+    match key {
+        "deepseek-chat" | "deepseek-reasoner" => Some("deepseek-flash"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

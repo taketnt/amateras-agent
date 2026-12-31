@@ -322,3 +322,22 @@ crate::hermes_cli::config::readers! {
         gateway => {},
     }
 }
+
+pub const ORDERED_SELECTION_KEYS: &[&str] = &[
+    "default",
+    "provider",
+    "base_url",
+    "api_mode",
+    "selection_profile",
+    "api_key_from",
+    "key_env",
+    "api_key_env",
+];
+
+pub const ORDERED_FOLLOW_AGENT_KEYS: &[&str] = &[
+    "reasoning_effort",
+    "reasoning_overrides",
+    "service_tier",
+    "disabled_toolsets",
+    "coding_context",
+];

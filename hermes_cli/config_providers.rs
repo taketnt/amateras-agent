@@ -447,6 +447,20 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn lookup_camel_aliases(key: &str) -> Option<&'static str> {
+    match key {
+        "apiKey" => Some("api_key"),
+        "baseUrl" => Some("base_url"),
+        "apiMode" => Some("api_mode"),
+        "keyEnv" | "apiKeyEnv" => Some("key_env"),
+        "defaultModel" => Some("default_model"),
+        "contextLength" => Some("context_length"),
+        "rateLimitDelay" => Some("rate_limit_delay"),
+        "sessionAffinityHeader" => Some("session_affinity_header"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

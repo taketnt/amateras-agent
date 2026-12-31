@@ -74,3 +74,20 @@ crate::hermes_cli::config::readers! {
         model,
     }
 }
+
+pub const ORDERED_HEALTHY_PLATFORM_STATES: &[&str] = &["connected", "running", "ok"];
+
+pub const ORDERED_WEBAPP_SIGNED_OUT_STATUS_KEYS: &[&str] = &[
+    "version",
+    "release_date",
+    "gateway_running",
+    "gateway_state",
+    "overall",
+    "components",
+    "auth_required",
+    "auth_providers",
+    "auth_flows",
+    "peer_access",
+    "bound_host",
+    "auth_provider_issuers",
+];

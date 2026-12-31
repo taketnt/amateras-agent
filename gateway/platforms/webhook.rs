@@ -254,3 +254,19 @@ crate::native::records::record! {
         delivery_id: String,
     }
 }
+
+pub const ORDERED_GH_TOKEN_VARS: &[&str] = &["GH_TOKEN", "GITHUB_TOKEN"];
+
+pub fn matches_loopback_hosts(value: &str) -> bool {
+    matches!(
+        value,
+        "127.0.0.1" | "localhost" | "::1" | "ip6-localhost" | "ip6-loopback"
+    )
+}
+
+pub const ORDERED_DELIVERY_ID_HEADERS: &[&str] =
+    &["X-GitHub-Delivery", "svix-id", "webhook-id", "X-Request-ID"];
+
+pub fn matches_pre_upgrade_families(value: &str) -> bool {
+    matches!(value, "v2" | "github" | "linear" | "gitlab")
+}

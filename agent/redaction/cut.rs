@@ -118,3 +118,5 @@ fn unicode_cut() {
     assert_eq!(hidden_head("品 abcdef end", 5, &hide).unwrap(), "品 ");
     assert_eq!(hidden_tail("品 abcdef end", 7, &hide).unwrap(), " end");
 }
+
+pub const ORDERED_PRIVATE_KEY_CUES: &[&str] = &["PRIVATE KEY", "Private-Lines:"];

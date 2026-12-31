@@ -474,3 +474,7 @@ crate::native::records::record! {
         scope_block: Option<String>,
     }
 }
+
+pub fn matches_sequential_deadline_exempt_tools(value: &str) -> bool {
+    matches!(value, "delegate_task" | "manage_connections")
+}

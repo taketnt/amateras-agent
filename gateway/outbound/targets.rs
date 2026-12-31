@@ -134,3 +134,7 @@ impl Resolver<'_> {
             .map(|t| (t, true))
     }
 }
+
+pub fn matches_phone_platforms(value: &str) -> bool {
+    matches!(value, "photon" | "signal" | "sms" | "whatsapp")
+}

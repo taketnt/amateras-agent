@@ -79,6 +79,14 @@ crate::native::records::record! {
     }
 }
 
+pub fn lookup_update_kind(key: &str) -> Option<&'static str> {
+    match key {
+        "catalog" => Some("catalog re-pin"),
+        "git" => Some("git pull"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

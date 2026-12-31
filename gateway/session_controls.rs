@@ -295,3 +295,7 @@ impl AuthorityConnection {
             .map_err(AuthorityRefusal::new)
     }
 }
+
+pub fn matches_connection_local_methods(value: &str) -> bool {
+    matches!(value, "client.capabilities" | "client.activity")
+}

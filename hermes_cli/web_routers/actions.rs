@@ -18,3 +18,16 @@ pub const STATUS_ROUTER: &[Route] =
                 Param::new("profile", Kind::Str, false),
             ]),
     ];
+
+pub fn lookup_update_refusal_error_codes(key: &str) -> Option<&'static str> {
+    match key {
+        "docker" | "image-marker" | "image-marker-invalid" => Some("docker_update_unsupported"),
+        "apt" => Some("apt_update_required"),
+        "nix" => Some("nix_update_unsupported"),
+        _ => None,
+    }
+}
+
+pub fn matches_allowed_update_channels(value: &str) -> bool {
+    matches!(value, "stable" | "canary" | "main")
+}

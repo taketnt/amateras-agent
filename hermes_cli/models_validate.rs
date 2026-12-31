@@ -157,6 +157,21 @@ crate::native::records::record! {
     }
 }
 
+pub fn lookup_static_labels(key: &str) -> Option<&'static str> {
+    match key {
+        "openai-codex" => Some("OpenAI Codex"),
+        "xai-oauth" => Some("xAI Grok OAuth (SuperGrok / Premium+)"),
+        _ => None,
+    }
+}
+
+pub fn matches_self_hosted_providers(value: &str) -> bool {
+    matches!(
+        value,
+        "lmstudio" | "ollama" | "local" | "vllm" | "llamacpp" | "llama.cpp" | "llama-cpp"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

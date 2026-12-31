@@ -928,3 +928,10 @@ crate::native::records::record! {
         tool_overrides => {},
     }
 }
+
+pub fn matches_archive_publishing_backends(value: &str) -> bool {
+    matches!(
+        value,
+        "docker" | "modal" | "ssh" | "daytona" | "vercel_sandbox"
+    )
+}

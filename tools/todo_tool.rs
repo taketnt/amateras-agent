@@ -198,3 +198,13 @@ impl TodoStore {
         })
     }
 }
+
+pub fn lookup_status_markers(key: &str) -> Option<&'static str> {
+    match key {
+        "completed" => Some("[x]"),
+        "in_progress" => Some("[>]"),
+        "pending" => Some("[ ]"),
+        "cancelled" => Some("[~]"),
+        _ => None,
+    }
+}

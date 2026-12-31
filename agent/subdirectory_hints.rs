@@ -245,3 +245,10 @@ impl SubdirectoryHintTracker {
         (!hints.is_empty()).then_some(hints)
     }
 }
+
+pub fn matches_shell_operators(value: &str) -> bool {
+    matches!(
+        value,
+        "&&" | "||" | "|" | ";" | "&" | ";;" | "|&" | "(" | ")"
+    )
+}

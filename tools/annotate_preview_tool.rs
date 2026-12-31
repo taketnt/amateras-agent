@@ -51,3 +51,12 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+pub fn lookup_wire(key: &str) -> Option<&'static str> {
+    match key {
+        "add" => Some("pin"),
+        "hold" => Some("hold"),
+        "remove" | "clear" => Some("unpin"),
+        _ => None,
+    }
+}

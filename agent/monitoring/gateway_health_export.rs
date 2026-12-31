@@ -104,6 +104,16 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+pub fn lookup_severity_names(key: &str) -> Option<&'static str> {
+    match key {
+        "critical" | "fatal" => Some("FATAL"),
+        "error" => Some("ERROR"),
+        "info" | "information" => Some("INFO"),
+        "debug" => Some("DEBUG"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

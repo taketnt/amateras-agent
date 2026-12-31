@@ -141,3 +141,7 @@ crate::hermes_cli::config::readers! {
         kanban_auto_subscribe_on_create ["kanban", "auto_subscribe_on_create"] => true,
     }
 }
+
+pub fn matches_goal_mode_block_allowed_kinds(value: &str) -> bool {
+    matches!(value, "dependency" | "needs_input")
+}

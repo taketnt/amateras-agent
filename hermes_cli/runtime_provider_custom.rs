@@ -177,6 +177,10 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_llamacpp_aliases(value: &str) -> bool {
+    matches!(value, "llamacpp" | "llama.cpp" | "llama-cpp")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

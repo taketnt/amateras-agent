@@ -25,3 +25,5 @@ pub fn manifest_secret_names(manifests: &[Value]) -> Result<BTreeSet<String>, &'
     }
     Ok(keys)
 }
+
+pub const ORDERED_MANIFEST_FILES: &[&str] = &["plugin.yaml", "plugin.yml", "plugin.json"];

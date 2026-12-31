@@ -115,3 +115,12 @@ crate::hermes_cli::config::readers! {
         servers,
     }
 }
+
+pub fn lookup_status_markers(key: &str) -> Option<&'static str> {
+    match key {
+        "installed" => Some("✓"),
+        "missing" => Some("·"),
+        "manual-only" => Some("?"),
+        _ => None,
+    }
+}

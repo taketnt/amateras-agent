@@ -807,3 +807,22 @@ fn base64(input: &[u8]) -> String {
     }
     out
 }
+
+pub fn lookup_approval_label_keys(key: &str) -> Option<&'static str> {
+    match key {
+        "once" => Some("platform.teams.approval.resolved_once"),
+        "session" => Some("platform.teams.approval.resolved_session"),
+        "always" => Some("platform.teams.approval.resolved_always"),
+        "deny" => Some("platform.teams.approval.resolved_deny"),
+        _ => None,
+    }
+}
+
+pub fn lookup_chat_types(key: &str) -> Option<&'static str> {
+    match key {
+        "personal" => Some("dm"),
+        "groupChat" => Some("group"),
+        "channel" => Some("channel"),
+        _ => None,
+    }
+}

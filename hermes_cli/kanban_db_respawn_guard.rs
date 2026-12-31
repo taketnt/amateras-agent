@@ -703,6 +703,14 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+pub fn lookup_guard_time_cols(key: &str) -> Option<&'static str> {
+    match key {
+        "task_runs" => Some("ended_at"),
+        "task_events" | "task_comments" => Some("created_at"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

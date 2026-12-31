@@ -408,6 +408,29 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_gemini_signature_providers(value: &str) -> bool {
+    matches!(value, "gemini" | "vertex")
+}
+
+pub const ORDERED_RESPONSES_TOOL_CALL_FIELDS: &[&str] =
+    &["call_id", "response_item_id", "_codex_output_index"];
+
+pub const ORDERED_MISTRAL_MODEL_MARKERS: &[&str] = &[
+    "mistral",
+    "magistral",
+    "mixtral",
+    "devstral",
+    "codestral",
+    "ministral",
+    "pixtral",
+    "voxtral",
+];
+
+pub const ORDERED_GEMINI_SIGNATURE_HOSTS: &[&str] = &[
+    "generativelanguage.googleapis.com",
+    "aiplatform.googleapis.com",
+];
+
 #[cfg(test)]
 mod cache_scope_tests {
     use super::*;

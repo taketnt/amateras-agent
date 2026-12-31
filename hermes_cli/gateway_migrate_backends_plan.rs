@@ -368,6 +368,25 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn prefix_env_signals(value: &str) -> bool {
+    ["--block-signal", "--default-signal", "--ignore-signal"]
+        .iter()
+        .any(|part| value.starts_with(part))
+}
+
+pub fn prefix_system_launchd_dirs(value: &str) -> bool {
+    ["/Library/LaunchDaemons/", "/System/Library/LaunchDaemons/"]
+        .iter()
+        .any(|part| value.starts_with(part))
+}
+
+pub fn matches_env_inert(value: &str) -> bool {
+    matches!(
+        value,
+        "-0" | "--null" | "-v" | "--debug" | "--list-signal-handling"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -240,3 +240,11 @@ crate::hermes_cli::config::readers! {
         platforms_telegram ["platforms", "telegram"],
     }
 }
+
+pub const ORDERED_PROMPT_STATE_FIELDS: &[&str] = &[
+    "_cached_system_prompt",
+    "_cached_system_prompt_static",
+    "_static_rebuild_failed_for",
+    "_plugin_system_prompt_sections_snapshot",
+    "_plugin_system_prompt_sections_previous",
+];

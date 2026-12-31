@@ -90,3 +90,79 @@ pub fn sanitize_borrowed(payload: &Value, provider: &str) -> Value {
     }
     out
 }
+
+pub fn matches_secret_value_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "access_token"
+            | "refresh_token"
+            | "agent_key"
+            | "api_key"
+            | "apikey"
+            | "api_token"
+            | "auth_token"
+            | "authorization"
+            | "bearer_token"
+            | "client_secret"
+            | "credential"
+            | "credentials"
+            | "id_token"
+            | "oauth_token"
+            | "private_key"
+            | "secret_key"
+            | "session_token"
+            | "password"
+            | "secret"
+            | "token"
+            | "tokens"
+    )
+}
+
+pub fn suffix_secret_value_suffixes(value: &str) -> bool {
+    [
+        "_api_key",
+        "_api_token",
+        "_access_token",
+        "_auth_token",
+        "_refresh_token",
+        "_bearer_token",
+        "_client_secret",
+        "_id_token",
+        "_oauth_token",
+        "_private_key",
+        "_session_token",
+        "_secret_key",
+        "_password",
+        "_secret",
+        "_token",
+        "_key",
+    ]
+    .iter()
+    .any(|part| value.ends_with(part))
+}
+
+pub fn matches_safe_secretish_metadata_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "secret_fingerprint"
+            | "secret_source"
+            | "token_type"
+            | "scope"
+            | "client_id"
+            | "agent_key_id"
+            | "agent_key_expires_at"
+            | "agent_key_expires_in"
+            | "agent_key_reused"
+            | "agent_key_obtained_at"
+            | "expires_at"
+            | "expires_at_ms"
+            | "expires_in"
+            | "last_refresh"
+            | "last_status"
+            | "last_status_at"
+            | "last_error_code"
+            | "last_error_reason"
+            | "last_error_message"
+            | "last_error_reset_at"
+    )
+}

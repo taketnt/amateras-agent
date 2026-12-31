@@ -105,6 +105,19 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub const ORDERED_TERMINAL_DEFAULTS_BRIDGED: &[&str] = &[
+    "cwd",
+    "home_mode",
+    "lifetime_seconds",
+    "docker_image",
+    "docker_forward_env",
+    "modal_image",
+    "daytona_image",
+    "docker_volumes",
+    "docker_mount_cwd_to_workspace",
+    "docker_shared_container_key",
+];
+
 #[cfg(test)]
 mod tests {
     use super::super::config_env_refs::Environment;

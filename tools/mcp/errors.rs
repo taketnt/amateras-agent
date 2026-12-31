@@ -483,3 +483,24 @@ crate::native::failure::named! {
     InvalidMcpUrlError: ["ValueError", "Exception"],
     NonMcpEndpointError: ["ConnectionError", "OSError", "Exception"],
 }
+
+pub fn matches_tracked_rpc_methods(value: &str) -> bool {
+    matches!(
+        value,
+        "ping"
+            | "tools/call"
+            | "resources/list"
+            | "resources/read"
+            | "prompts/list"
+            | "prompts/get"
+    )
+}
+
+pub fn lookup_availability_problems(key: &str) -> Option<&'static str> {
+    match key {
+        "missing_app" | "unsupported_os" => Some("missing_app"),
+        "unsupported_gpu" => Some("unsupported_gpu"),
+        "version_too_old" => Some("version_too_old"),
+        _ => None,
+    }
+}

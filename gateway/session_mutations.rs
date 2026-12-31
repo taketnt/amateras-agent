@@ -149,3 +149,11 @@ pub fn mutate_session(
     }
     Ok(MutationResponse::Committed(result))
 }
+
+pub fn matches_cache_rewrites(value: &str) -> bool {
+    matches!(value, "model" | "reset" | "compress")
+}
+
+pub fn matches_metadata(value: &str) -> bool {
+    matches!(value, "rename" | "archive" | "sidebar")
+}

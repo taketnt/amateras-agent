@@ -126,3 +126,173 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_REDACT_SECRETS", InputType::Flag, None)]
 };
+
+pub fn matches_key_secret_qualifiers(value: &str) -> bool {
+    matches!(
+        value,
+        "secret"
+            | "private"
+            | "signing"
+            | "encryption"
+            | "encrypt"
+            | "master"
+            | "hmac"
+            | "symmetric"
+            | "access"
+    )
+}
+
+pub const ORDERED_HOME_PREFIXES: &[&str] = &["$HOME/", "${HOME}/"];
+
+pub fn matches_shell_rc_basenames(value: &str) -> bool {
+    matches!(
+        value,
+        ".bashrc"
+            | ".bash_profile"
+            | ".bash_login"
+            | ".profile"
+            | ".zshrc"
+            | ".zprofile"
+            | ".zlogin"
+            | ".zshenv"
+    )
+}
+
+pub fn suffix_python_repr_credential_suffixes(value: &str) -> bool {
+    [
+        "apikey",
+        "api_key",
+        "token",
+        "secret",
+        "password",
+        "passwd",
+        "credential",
+        "credentials",
+    ]
+    .iter()
+    .any(|part| value.ends_with(part))
+}
+
+pub fn matches_python_repr_secret_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "access_token"
+            | "refresh_token"
+            | "id_token"
+            | "auth_token"
+            | "token"
+            | "api_key"
+            | "apikey"
+            | "client_secret"
+            | "secret"
+            | "password"
+            | "passwd"
+            | "private_key"
+            | "credential"
+            | "credentials"
+            | "authorization"
+            | "bearer"
+            | "secret_value"
+            | "raw_secret"
+            | "secret_input"
+            | "key_material"
+    )
+}
+
+pub fn matches_env_dump_commands(value: &str) -> bool {
+    matches!(value, "env" | "printenv" | "set" | "export" | "declare")
+}
+
+pub fn suffix_python_repr_env_suffixes(value: &str) -> bool {
+    [
+        "_API_KEY",
+        "_TOKEN",
+        "_SECRET",
+        "_PASSWORD",
+        "_PASSWD",
+        "_CREDENTIAL",
+        "_CREDENTIALS",
+    ]
+    .iter()
+    .any(|part| value.ends_with(part))
+}
+
+pub fn matches_hash_algo_names(value: &str) -> bool {
+    matches!(
+        value,
+        "md5"
+            | "sha1"
+            | "sha224"
+            | "sha256"
+            | "sha384"
+            | "sha512"
+            | "sha3-224"
+            | "sha3-256"
+            | "sha3-384"
+            | "sha3-512"
+            | "blake2b"
+            | "blake2s"
+            | "ripemd160"
+            | "crc32"
+            | "crc32c"
+    )
+}
+
+pub fn matches_pattern_first_commands(value: &str) -> bool {
+    matches!(value, "grep" | "awk" | "sed")
+}
+
+pub fn matches_config_literal_values(value: &str) -> bool {
+    matches!(
+        value,
+        "true" | "false" | "yes" | "no" | "on" | "off" | "null" | "none"
+    )
+}
+
+pub fn matches_sensitive_query_params(value: &str) -> bool {
+    matches!(
+        value,
+        "access_token"
+            | "refresh_token"
+            | "id_token"
+            | "token"
+            | "api_key"
+            | "apikey"
+            | "client_secret"
+            | "password"
+            | "auth"
+            | "jwt"
+            | "session"
+            | "secret"
+            | "key"
+            | "code"
+            | "signature"
+            | "x-amz-signature"
+            | "x-goog-signature"
+            | "sig"
+            | "usertoken"
+    )
+}
+
+pub fn matches_file_read_commands(value: &str) -> bool {
+    matches!(
+        value,
+        "cat"
+            | "head"
+            | "tail"
+            | "type"
+            | "bat"
+            | "less"
+            | "more"
+            | "nl"
+            | "zcat"
+            | "tac"
+            | "view"
+            | "batcat"
+            | "grep"
+            | "awk"
+            | "sed"
+            | "get-content"
+            | "gc"
+    )
+}

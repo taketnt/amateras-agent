@@ -215,3 +215,12 @@ crate::native::records::record! {
         auto_background_command: Option<String> => null,
     }
 }
+
+pub fn lookup_image_key_by_backend(key: &str) -> Option<&'static str> {
+    match key {
+        "docker" => Some("docker_image"),
+        "modal" => Some("modal_image"),
+        "daytona" => Some("daytona_image"),
+        _ => None,
+    }
+}

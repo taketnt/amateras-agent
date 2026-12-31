@@ -604,3 +604,20 @@ crate::hermes_cli::config::readers! {
         external_dirs,
     }
 }
+
+pub fn lookup_platform_map(key: &str) -> Option<&'static str> {
+    match key {
+        "macos" => Some("darwin"),
+        "linux" => Some("linux"),
+        "windows" => Some("win32"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_CONDITION_KEYS: &[&str] = &[
+    "fallback_for_toolsets",
+    "requires_toolsets",
+    "fallback_for_tools",
+    "requires_tools",
+    "session_platforms",
+];

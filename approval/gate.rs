@@ -174,3 +174,25 @@ crate::native::records::record! {
         smart_log: String,
     }
 }
+
+pub fn matches_consent_answers(value: &str) -> bool {
+    matches!(value, "once" | "session" | "always")
+}
+
+pub fn matches_user_summary_outcomes(value: &str) -> bool {
+    matches!(
+        value,
+        "denied" | "timeout" | "notify_failed" | "cancelled" | "blocked" | "preapproved"
+    )
+}
+
+pub fn matches_user_summary_nouns(value: &str) -> bool {
+    matches!(value, "command" | "code" | "action")
+}
+
+pub fn lookup_choice_aliases(key: &str) -> Option<&'static str> {
+    match key {
+        "approve" | "approved" | "allow" => Some("once"),
+        _ => None,
+    }
+}

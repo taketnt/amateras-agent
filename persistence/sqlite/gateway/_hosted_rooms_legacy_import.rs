@@ -88,3 +88,10 @@ pub fn copy_rows(
     }
     Ok(copied)
 }
+
+pub fn matches_skip_tables(value: &str) -> bool {
+    matches!(
+        value,
+        "hosted_room_driver_leases" | "hosted_room_router_claims"
+    )
+}

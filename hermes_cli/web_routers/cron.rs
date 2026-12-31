@@ -105,3 +105,9 @@ pub const ROUTER: &[Route] = &[
     .body("AutomationBlueprintInstantiate", true)
     .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+pub fn matches_labels_with_reason(value: &str) -> bool {
+    matches!(value, "FAILED" | "CANCELLED" | "MISSED")
+}
+
+pub const ORDERED_OUTCOME_STATES: &[&str] = &["completed", "failed", "cancelled", "missed"];

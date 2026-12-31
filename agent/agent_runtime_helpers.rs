@@ -930,6 +930,29 @@ pub(crate) fn pending_steer_for_request(agent: &crate::Agent, request: &[Value])
     agent.interrupts.take_steer_for_dispatch()
 }
 
+pub const ORDERED_TOOL_CALL_TAG_NAMES: &[&str] = &[
+    "tool_call",
+    "tool_calls",
+    "tool_result",
+    "function_call",
+    "function_calls",
+    "toolcall",
+];
+
+pub fn matches_transient_transport_errors(value: &str) -> bool {
+    matches!(
+        value,
+        "ReadTimeout"
+            | "ConnectTimeout"
+            | "PoolTimeout"
+            | "ConnectError"
+            | "ReadError"
+            | "RemoteProtocolError"
+            | "APIConnectionError"
+            | "APITimeoutError"
+    )
+}
+
 #[cfg(test)]
 mod repair_tests {
     use super::*;

@@ -103,6 +103,23 @@ pub fn add_column_if_missing(
     }
 }
 
+pub const ORDERED_WAL_INCOMPAT_MARKERS: &[&str] =
+    &["locking protocol", "not authorized", "disk i/o error"];
+
+pub fn matches_cross_vm_fstypes(value: &str) -> bool {
+    matches!(
+        value,
+        "virtiofs" | "fuse.virtiofs" | "9p" | "9p2000" | "9p2000.l" | "9p2000.u"
+    )
+}
+
+pub fn matches_network_fs_fstypes(value: &str) -> bool {
+    matches!(
+        value,
+        "nfs" | "nfs4" | "cifs" | "smb" | "smb2" | "smb3" | "sshfs" | "fuse.sshfs"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

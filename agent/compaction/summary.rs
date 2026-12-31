@@ -875,6 +875,18 @@ crate::native::failure::named! {
     StaleHeldHistory: ["RuntimeError", "Exception"],
 }
 
+pub const ORDERED_SUMMARY_PERMANENT_QUOTA_MARKERS: &[&str] = &[
+    "insufficient_quota",
+    "quota exceeded",
+    "quota_exceeded",
+    "out of funds",
+    "out of credits",
+    "out of credit",
+    "out of extra usage",
+];
+
+pub const ORDERED_STALE_REPLAY_PRUNE_KEYS: &[&str] = &["codex_reasoning_items"];
+
 #[cfg(test)]
 mod tests {
     use super::*;

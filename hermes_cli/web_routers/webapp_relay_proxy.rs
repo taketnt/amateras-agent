@@ -89,3 +89,25 @@ pub const ROUTER: &[Route] = &[
         Param::new("path", Kind::Str, true),
     ]),
 ];
+
+pub const ORDERED_KEEP_RESPONSE: &[&str] = &[
+    "content-type",
+    "content-length",
+    "content-encoding",
+    "content-language",
+    "content-disposition",
+    "content-range",
+    "accept-ranges",
+    "vary",
+    "retry-after",
+];
+
+pub fn matches_dot_dot(value: &str) -> bool {
+    matches!(value, ".." | ".%2e" | "%2e." | "%2e%2e")
+}
+
+pub fn matches_dot(value: &str) -> bool {
+    matches!(value, "." | "%2e")
+}
+
+pub const ORDERED_CREDENTIAL_QUERY: &[&str] = &["relay_ticket", "ticket", "token"];

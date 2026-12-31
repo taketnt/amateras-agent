@@ -141,3 +141,32 @@ pub fn sidecar_steer_text(row: &Value) -> Option<&str> {
     }
     steer_marker_text(sidecar)
 }
+
+pub const ORDERED_COMPACTION_INTERNAL_FIELDS: &[&str] = &[
+    "tool_calls",
+    "finish_reason",
+    "reasoning",
+    "reasoning_content",
+    "reasoning_details",
+    "codex_reasoning_items",
+    "codex_message_items",
+];
+
+pub const ORDERED_PARAPHRASED_HANDOFF_TOKENS: &[&str] = &["compacted", "handoff"];
+
+pub const ORDERED_EPHEMERAL_SCAFFOLDING_FLAGS: &[&str] = &[
+    "_empty_recovery_synthetic",
+    "_empty_terminal_sentinel",
+    "_thinking_prefill",
+    "_verification_stop_synthetic",
+    "_pre_verify_synthetic",
+    "_kanban_stop_synthetic",
+    "_dropped_toolcall_nudge",
+];
+
+pub const ORDERED_SUMMARY_CARRIER_DURABLE_DISPLAY_METADATA_KEYS: &[&str] =
+    &["reactions", "presentation"];
+
+pub fn matches_open_turn_tail_roles(value: &str) -> bool {
+    matches!(value, "user" | "tool")
+}

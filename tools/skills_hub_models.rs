@@ -57,3 +57,10 @@ pub fn is_bytecode_path(path: &str) -> bool {
             .next_back()
             .is_some_and(|p| p.ends_with(".pyc") || p.ends_with(".pyo"))
 }
+
+pub fn matches_allowed_support_dirs(value: &str) -> bool {
+    matches!(
+        value,
+        "references" | "templates" | "scripts" | "assets" | "examples"
+    )
+}

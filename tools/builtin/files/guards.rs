@@ -121,3 +121,16 @@ crate::hermes_cli::config::readers! {
         container_persistent => true,
     }
 }
+
+pub fn prefix_sensitive_path_prefixes(value: &str) -> bool {
+    [
+        "/etc/",
+        "/boot/",
+        "/usr/lib/systemd/",
+        "/private/etc/",
+        "/private/var/db/",
+        "/private/var/root/",
+    ]
+    .iter()
+    .any(|part| value.starts_with(part))
+}

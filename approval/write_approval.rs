@@ -431,3 +431,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_PLATFORM", InputType::Text, None)]
 };
+
+pub fn lookup_gist_templates(key: &str) -> Option<&'static str> {
+    match key {
+        "write_file" => Some("write {file_path} in '{name}'"),
+        "remove_file" => Some("remove {file_path} from '{name}'"),
+        "delete" => Some("delete skill '{name}'"),
+        _ => None,
+    }
+}

@@ -203,6 +203,10 @@ crate::native::failure::named! {
     UninspectableEvent: ["ValueError", "Exception"],
 }
 
+pub fn matches_priced(value: &str) -> bool {
+    matches!(value, "post_api_request" | "post_auxiliary_call")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -55,3 +55,47 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+pub fn matches_cdp_private_page_allowed_methods(value: &str) -> bool {
+    matches!(
+        value,
+        "Browser.getVersion"
+            | "Target.getTargets"
+            | "Target.attachToTarget"
+            | "Target.detachFromTarget"
+            | "Target.createTarget"
+            | "Target.activateTarget"
+            | "Target.closeTarget"
+            | "Page.navigate"
+            | "Page.reload"
+            | "Page.stopLoading"
+    )
+}
+
+pub fn matches_cdp_non_fetching_methods(value: &str) -> bool {
+    matches!(
+        value,
+        "Network.setBlockedURLs"
+            | "Network.setRequestInterception"
+            | "Fetch.enable"
+            | "Page.handleJavaScriptDialog"
+            | "Network.setCookie"
+            | "Network.setCookies"
+            | "Network.deleteCookies"
+            | "Storage.setCookies"
+    )
+}
+
+pub fn prefix_originless_page_prefixes(value: &str) -> bool {
+    [
+        "about:",
+        "chrome:",
+        "chrome-untrusted:",
+        "chrome-search:",
+        "devtools:",
+        "edge:",
+        "brave:",
+    ]
+    .iter()
+    .any(|part| value.starts_with(part))
+}

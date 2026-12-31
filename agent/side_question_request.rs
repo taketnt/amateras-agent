@@ -59,3 +59,11 @@ impl Capture<'_> {
         Ok(body)
     }
 }
+
+pub fn matches_configuration_update_families(value: &str) -> bool {
+    matches!(value, "gpt-6")
+}
+
+pub fn matches_at_most_low(value: &str) -> bool {
+    matches!(value, "none" | "minimal" | "low")
+}

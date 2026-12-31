@@ -28,3 +28,28 @@ pub fn admission_display(payload: &Value) -> Value {
     }
     card
 }
+
+pub const ORDERED_ROUTE_WAKE_PRODUCERS: &[&str] = &["kanban-wake", "loop-tick"];
+
+pub fn lookup_identity_origins(key: &str) -> Option<&'static str> {
+    match key {
+        "async_delegation" => Some("delegation_result"),
+        "completion" | "watch_match" | "watch_disabled" | "heartbeat" => {
+            Some("process_notification")
+        }
+        "kanban-wake" => Some("kanban_wake"),
+        _ => None,
+    }
+}
+
+pub fn identity_origin(descriptor: &Value) -> Option<&'static str> {
+    let parts: Vec<Value> = serde_json::from_str(descriptor["identity"].as_str()?).ok()?;
+    if parts.len() != 3 {
+        return None;
+    }
+    let kind = parts[0].as_str()?;
+    if kind == "heartbeat" && descriptor.get("tick").is_none() {
+        return None;
+    }
+    lookup_identity_origins(kind)
+}

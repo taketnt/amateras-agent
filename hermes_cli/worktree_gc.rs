@@ -165,6 +165,10 @@ crate::native::records::record! {
     }
 }
 
+pub fn matches_protected_branches(value: &str) -> bool {
+    matches!(value, "main" | "master" | "develop" | "dev" | "trunk")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

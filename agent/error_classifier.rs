@@ -954,3 +954,79 @@ pub fn classify_api_error(e: &Value, provider: &str, model: &str, now: f64) -> C
             && !(reason == FormatError && malformed),
     }
 }
+
+pub const ORDERED_HINT_FLAGS: &[&str] = &[
+    "retryable",
+    "should_compress",
+    "should_rotate_credential",
+    "should_fallback",
+];
+
+pub const ORDERED_RESET_HEADERS: &[&str] = &[
+    "retry-after",
+    "Retry-After",
+    "x-ratelimit-reset",
+    "X-RateLimit-Reset",
+];
+
+pub const ORDERED_UNSUPPORTED_PARAM_MARKERS: &[&str] = &[
+    "unsupported parameter",
+    "unsupported_parameter",
+    "not supported",
+    "does not support",
+    "doesn't support",
+    "is deprecated for this model",
+    "unknown parameter",
+    "unrecognized request argument",
+    "unrecognized parameter",
+    "invalid parameter",
+    "extra inputs are not permitted",
+    "invalid option: expected one of",
+];
+
+pub fn matches_transport_error_types(value: &str) -> bool {
+    matches!(
+        value,
+        "ReadTimeout"
+            | "ConnectTimeout"
+            | "PoolTimeout"
+            | "ConnectError"
+            | "RemoteProtocolError"
+            | "ConnectionError"
+            | "ConnectionResetError"
+            | "ConnectionAbortedError"
+            | "BrokenPipeError"
+            | "TimeoutError"
+            | "ReadError"
+            | "ServerDisconnectedError"
+            | "SSLError"
+            | "SSLZeroReturnError"
+            | "SSLWantReadError"
+            | "SSLWantWriteError"
+            | "SSLEOFError"
+            | "SSLSyscallError"
+            | "APIConnectionError"
+            | "APITimeoutError"
+    )
+}
+
+pub const ORDERED_FREE_TIER_REFUSAL_PATTERNS: &[&str] = &[
+    "model_not_supported_on_free_tier",
+    "not available on the free tier",
+    "isn't available on the free tier",
+];
+
+pub const ORDERED_MOA_ADAPTER_SHAPE_BUGS: &[&str] = &[
+    "'types.SimpleNamespace' object is not iterable",
+    "'types.SimpleNamespace' object has no attribute 'index'",
+];
+
+pub fn lookup_provider_code_families(key: &str) -> Option<&'static str> {
+    match key {
+        "openai-codex" => Some("openai"),
+        "google" | "google-gemini" | "google-ai-studio" | "vertex" | "google-vertex" => {
+            Some("gemini")
+        }
+        _ => None,
+    }
+}

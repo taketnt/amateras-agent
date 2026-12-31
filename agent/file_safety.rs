@@ -43,3 +43,77 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         None,
     )]
 };
+
+pub fn suffix_blocked_proc_suffixes(value: &str) -> bool {
+    [
+        "/fd/0",
+        "/fd/1",
+        "/fd/2",
+        "/environ",
+        "/cmdline",
+        "/maps",
+        "/smaps",
+        "/smaps_rollup",
+        "/numa_maps",
+        "/mem",
+        "/auxv",
+        "/pagemap",
+    ]
+    .iter()
+    .any(|part| value.ends_with(part))
+}
+
+pub fn matches_blocked_device_paths(value: &str) -> bool {
+    matches!(
+        value,
+        "/dev/zero"
+            | "/dev/random"
+            | "/dev/urandom"
+            | "/dev/full"
+            | "/dev/stdin"
+            | "/dev/tty"
+            | "/dev/console"
+            | "/dev/stdout"
+            | "/dev/stderr"
+            | "/dev/fd/0"
+            | "/dev/fd/1"
+            | "/dev/fd/2"
+    )
+}
+
+pub fn matches_blocked_project_env_basenames(value: &str) -> bool {
+    matches!(
+        value,
+        ".env"
+            | ".env.local"
+            | ".env.development"
+            | ".env.production"
+            | ".env.test"
+            | ".env.staging"
+            | ".envrc"
+    )
+}
+
+pub fn matches_loopback_share_hosts(value: &str) -> bool {
+    matches!(value, "localhost" | "[::1]" | "0--1.ipv6-literal.net")
+}
+
+pub const ORDERED_SHELL_RC_FILES: &[&str] = &[
+    ".bashrc",
+    ".zshrc",
+    ".profile",
+    ".bash_profile",
+    ".zprofile",
+];
+
+pub const ORDERED_HOME_CREDENTIAL_DIRS: &[&str] = &[
+    ".ssh",
+    ".aws",
+    ".gnupg",
+    ".kube",
+    ".docker",
+    ".azure",
+    ".codex",
+    ".config/gh",
+    ".config/gcloud",
+];

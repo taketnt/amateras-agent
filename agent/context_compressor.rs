@@ -256,6 +256,10 @@ impl EngineAdapter for SummaryEngine<'_> {
         })
     }
 }
+pub const ORDERED_PINNED_ROUTE_FIELDS: &[&str] = &[
+    "provider", "model", "base_url", "api_key", "api_mode", "timeout",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

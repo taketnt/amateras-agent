@@ -33,3 +33,23 @@ pub fn mask(line: &str) -> String {
     }
     AUTH.replace_all(line, "$1 ***").into_owned()
 }
+
+pub const ORDERED_SECRET_READ_OPERATIONS: &[&str] = &[
+    "cat",
+    "printenv",
+    "op read",
+    "op item get",
+    "pass show",
+    "gopass show",
+    "gcloud secrets versions access",
+    "gcloud auth print-access-token",
+    "gcloud auth print-identity-token",
+    "gcloud auth application-default print-access-token",
+    "gh auth token",
+    "vault kv get",
+    "vault read",
+    "vault print token",
+    "security find-generic-password",
+    "security find-internet-password",
+    "secret-tool lookup",
+];

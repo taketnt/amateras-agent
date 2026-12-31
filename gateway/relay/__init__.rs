@@ -93,3 +93,5 @@ crate::hermes_cli::config::readers! {
 crate::native::failure::named! {
     ProvisionRefused: ["RuntimeError", "Exception"],
 }
+
+pub const ORDERED_IDP_KEYS: &[&str] = &["token_url", "client_id", "client_secret", "scope"];

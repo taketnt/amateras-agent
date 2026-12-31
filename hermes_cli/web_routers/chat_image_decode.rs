@@ -36,3 +36,7 @@ pub fn extension(bytes: &[u8]) -> Option<&'static str> {
     }
     None
 }
+
+pub fn matches_chat_image_allowed_extensions(value: &str) -> bool {
+    matches!(value, ".png" | ".jpg" | ".jpeg" | ".gif" | ".webp" | ".bmp")
+}

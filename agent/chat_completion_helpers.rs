@@ -845,6 +845,19 @@ crate::native::records::record! {
     }
 }
 
+pub const ORDERED_SSE_CONN_PHRASES: &[&str] = &[
+    "connection lost",
+    "connection reset",
+    "connection closed",
+    "connection terminated",
+    "network error",
+    "network connection",
+    "terminated",
+    "peer closed",
+    "broken pipe",
+    "upstream connect error",
+];
+
 #[cfg(test)]
 mod chat_recovery_tests {
     use super::*;

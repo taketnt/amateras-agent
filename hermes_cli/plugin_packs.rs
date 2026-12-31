@@ -189,6 +189,10 @@ crate::native::failure::named! {
     PackError: ["Exception"],
 }
 
+pub fn matches_reserved_entry_keys(value: &str) -> bool {
+    matches!(value, "granted_capabilities" | "capabilities_consent")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

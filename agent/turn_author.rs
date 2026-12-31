@@ -72,3 +72,5 @@ pub fn a2a_key(author: &Value) -> Option<String> {
     let id = author["id"].as_str()?;
     (author["is_bot"] == true && !id.is_empty()).then(|| format!("a2a:{id}"))
 }
+
+pub const ORDERED_DROPPED_CATEGORIES: &[&str] = &["Cc", "Cs", "Cn", "Co"];

@@ -338,6 +338,24 @@ impl Admission {
         Ok(result)
     }
 }
+pub const ORDERED_APPROVAL_FRAME_FIELDS: &[&str] = &[
+    "request_id",
+    "command",
+    "description",
+    "allow_session",
+    "allow_permanent",
+    "smart_denied",
+    "edit",
+    "runs_on",
+    "boundary",
+    "why",
+    "effect",
+    "kind",
+    "jobs",
+    "optional",
+    "file_diff",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

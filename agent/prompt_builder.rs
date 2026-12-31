@@ -583,3 +583,22 @@ pub fn format_steer_marker(text: &str) -> String {
 pub fn steer_user_row(text: &str) -> serde_json::Value {
     serde_json::json!({"role":"user","content":format_steer_marker(text).trim_start(),"display_kind":crate::session_rules::turns::STEER_DISPLAY_KIND})
 }
+
+pub fn lookup_backend_fallback_descriptions(key: &str) -> Option<&'static str> {
+    match key {
+        "docker" => Some("a Docker container (Linux)"),
+        "modal" => Some("a Modal sandbox (Linux)"),
+        "managed_modal" => Some("a managed Modal sandbox (Linux)"),
+        "daytona" => Some("a Daytona workspace (Linux)"),
+        "vercel_sandbox" => Some("a Vercel sandbox (Linux)"),
+        "ssh" => Some("a remote host reached over SSH (likely Linux)"),
+        _ => None,
+    }
+}
+
+pub fn matches_remote_terminal_backends(value: &str) -> bool {
+    matches!(
+        value,
+        "docker" | "modal" | "daytona" | "ssh" | "vercel_sandbox" | "managed_modal"
+    )
+}

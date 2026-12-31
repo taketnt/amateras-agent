@@ -155,6 +155,15 @@ pub fn kill<H: ProcessHost>(
     registry.kill_process(caller, id)
 }
 
+pub fn lookup_verdict_keys(key: &str) -> Option<&'static str> {
+    match key {
+        "done" | "failed" => Some("cli.dock.exit_code"),
+        "killed" => Some("cli.dock.verdict_killed"),
+        "lost" => Some("cli.dock.verdict_lost"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

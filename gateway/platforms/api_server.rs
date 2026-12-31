@@ -277,3 +277,61 @@ crate::hermes_cli::config::readers! {
         provider,
     }
 }
+
+pub fn matches_true_request_bool_strings(value: &str) -> bool {
+    matches!(value, "1" | "true" | "yes" | "on")
+}
+
+pub fn lookup_media_mime(key: &str) -> Option<&'static str> {
+    match key {
+        ".png" => Some("image/png"),
+        ".jpg" | ".jpeg" => Some("image/jpeg"),
+        ".gif" => Some("image/gif"),
+        ".webp" => Some("image/webp"),
+        ".bmp" => Some("image/bmp"),
+        _ => None,
+    }
+}
+
+pub fn lookup_security_headers(key: &str) -> Option<&'static str> {
+    match key {
+        "Content-Security-Policy" => Some("default-src 'none'; frame-ancestors 'none'"),
+        "Permissions-Policy" => Some("camera=(), microphone=(), geolocation=()"),
+        "Strict-Transport-Security" => Some("max-age=31536000; includeSubDomains"),
+        "X-Content-Type-Options" => Some("nosniff"),
+        "X-Frame-Options" => Some("DENY"),
+        "X-XSS-Protection" => Some("0"),
+        "Referrer-Policy" => Some("no-referrer"),
+        _ => None,
+    }
+}
+
+pub fn matches_text_part_types(value: &str) -> bool {
+    matches!(value, "text" | "input_text" | "output_text")
+}
+
+pub const ORDERED_RUNTIME_AGENT_OVERRIDE_KEYS: &[&str] = &[
+    "api_key",
+    "base_url",
+    "provider",
+    "api_mode",
+    "command",
+    "args",
+    "credential_pool",
+    "capabilities",
+    "request_overrides",
+];
+
+pub fn matches_false_request_bool_strings(value: &str) -> bool {
+    matches!(value, "0" | "false" | "no" | "off")
+}
+
+pub fn matches_file_part_types(value: &str) -> bool {
+    matches!(value, "file" | "input_file")
+}
+
+pub fn matches_image_part_types(value: &str) -> bool {
+    matches!(value, "image_url" | "input_image")
+}
+
+pub const ORDERED_USAGE_TOKEN_KEYS: &[&str] = &["input_tokens", "output_tokens", "total_tokens"];

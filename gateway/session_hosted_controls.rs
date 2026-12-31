@@ -179,3 +179,10 @@ impl CanonicalHostedRoomService<'_> {
         result.map(Value::Object).map_err(fault)
     }
 }
+
+pub fn matches_grant_errors(value: &str) -> bool {
+    matches!(
+        value,
+        "invalid_room_grant" | "room_reauthorization_required"
+    )
+}

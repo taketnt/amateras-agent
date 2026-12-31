@@ -187,6 +187,27 @@ pub fn local_machine_display_name(root: &Path) -> Option<String> {
     Some(label.to_owned())
 }
 
+pub const ORDERED_SERVER_FIELDS: &[&str] = &[
+    "cloudAccountId",
+    "cloudMachineId",
+    "autoDiscovered",
+    "cloudSelfAccountId",
+    "cloudSelfLabel",
+    "portalAgentId",
+];
+
+pub const ORDERED_CARRIED_KEYS: &[&str] = &["importedFrom", "importNotices", "quarantinedOverflow"];
+
+pub const ORDERED_REGISTRY_KEYS: &[&str] = &[
+    "version",
+    "primary",
+    "launchMode",
+    "lastUsed",
+    "connections",
+    "quarantined",
+    "disconnectedCloudMachines",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

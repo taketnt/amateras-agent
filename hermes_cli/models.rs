@@ -110,6 +110,27 @@ crate::native::records::record! {
     }
 }
 
+pub fn lookup_opencode_family_paths(key: &str) -> Option<&'static str> {
+    match key {
+        "opencode-zen" => Some("/zen"),
+        "opencode-go" => Some("/zen/go"),
+        _ => None,
+    }
+}
+
+pub fn matches_relay_aware_catalog_fetchers(value: &str) -> bool {
+    matches!(value, "openai" | "openai-api")
+}
+
+pub fn matches_deepinfra_surface_tags(value: &str) -> bool {
+    matches!(
+        value,
+        "chat" | "embed" | "image-gen" | "tts" | "stt" | "video-gen"
+    )
+}
+
+pub const ORDERED_OPENCODE_FAMILIES: &[&str] = &["opencode-go", "opencode-zen"];
+
 #[cfg(test)]
 mod tests {
     use super::*;

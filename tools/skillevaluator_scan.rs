@@ -60,3 +60,16 @@ crate::native::records::record! {
         suggestion: String => "",
     }
 }
+
+pub fn matches_secrets_class_checks(value: &str) -> bool {
+    matches!(
+        value,
+        "database_credentials"
+            | "hardcoded_secrets"
+            | "jwt_tokens"
+            | "webhook_urls"
+            | "aws_identifiers"
+            | "github_tokens"
+            | "private_keys"
+    )
+}

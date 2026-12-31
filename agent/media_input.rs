@@ -351,6 +351,57 @@ crate::native::failure::named! {
     MediaUnavailable: ["Exception"],
 }
 
+pub fn lookup_passthrough_formats(key: &str) -> Option<&'static str> {
+    match key {
+        ".wav" => Some("wav"),
+        ".mp3" => Some("mp3"),
+        _ => None,
+    }
+}
+
+pub fn matches_valid_modes(value: &str) -> bool {
+    matches!(value, "auto" | "native" | "text")
+}
+
+pub fn matches_video_extensions(value: &str) -> bool {
+    matches!(
+        value,
+        ".mp4"
+            | ".mov"
+            | ".m4v"
+            | ".mkv"
+            | ".avi"
+            | ".mpeg"
+            | ".mpg"
+            | ".3gp"
+            | ".wmv"
+            | ".flv"
+            | ".webm"
+    )
+}
+
+pub fn matches_ambiguous_extensions(value: &str) -> bool {
+    matches!(value, ".webm" | ".mp4" | ".ogg" | ".3gp" | ".mkv")
+}
+
+pub fn matches_audio_extensions(value: &str) -> bool {
+    matches!(
+        value,
+        ".wav"
+            | ".mp3"
+            | ".m4a"
+            | ".aac"
+            | ".ogg"
+            | ".oga"
+            | ".opus"
+            | ".flac"
+            | ".weba"
+            | ".aiff"
+            | ".aif"
+            | ".amr"
+    )
+}
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

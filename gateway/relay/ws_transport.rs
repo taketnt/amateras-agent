@@ -350,3 +350,14 @@ crate::native::records::record! {
         profile: Option<String> => null,
     }
 }
+
+pub fn matches_ambiguous_on_reader_exit_ops(value: &str) -> bool {
+    matches!(value, "send_media")
+}
+
+pub fn matches_reconnect_delivery_ops(value: &str) -> bool {
+    matches!(
+        value,
+        "send" | "send_media" | "follow_up" | "edit" | "prompt"
+    )
+}

@@ -58,3 +58,7 @@ crate::native::records::record! {
         url: String,
     }
 }
+
+pub fn matches_api_source_ids(value: &str) -> bool {
+    matches!(value, "github" | "lobehub" | "well-known")
+}

@@ -38,6 +38,39 @@ crate::native::records::record! {
     }
 }
 
+pub const ORDERED_DANGEROUS_CONFIRMATION_PATTERNS: &[&str] = &[
+    "confirm forced restart",
+    "confirm forced reboot",
+    "confirm shutdown",
+    "confirm reboot",
+    "confirm power off",
+    "yes, delete everything",
+    "confirm wipe",
+    "confirm factory reset",
+    "確認強制重開機",
+    "確認強制重開",
+    "確認重啟",
+];
+
+pub fn matches_non_final_finish_reasons(value: &str) -> bool {
+    matches!(
+        value,
+        "incomplete"
+            | "length"
+            | "tool_calls"
+            | "verification_required"
+            | "verify_hook_continue"
+            | "background_completion_pending"
+            | "kanban_terminal_required"
+    )
+}
+
+pub const ORDERED_INTERIM_ASSISTANT_FLAGS: &[&str] = &[
+    "_length_continuation_fragment",
+    "_dropped_toolcall_nudge",
+    "_kanban_stop_synthetic",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

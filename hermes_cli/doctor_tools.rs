@@ -156,6 +156,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_builtin_terminal_backends(value: &str) -> bool {
+    matches!(
+        value,
+        "local" | "docker" | "modal" | "managed_modal" | "daytona" | "vercel_sandbox" | "ssh"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

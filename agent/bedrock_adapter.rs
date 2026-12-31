@@ -174,12 +174,10 @@ pub fn normalize_converse_response(response: &Value) -> Result<NormalizedRespons
             total_tokens: u["totalTokens"].as_u64().unwrap_or_default(),
             cached_tokens: u["cacheReadInputTokens"].as_u64().unwrap_or_default(),
         });
-    let finish = match response["stopReason"].as_str() {
-        Some("tool_use") => "tool_calls",
-        Some("max_tokens") => "length",
-        Some("guardrail_intervened" | "content_filtered") => "content_filter",
-        _ => "stop",
-    };
+    let finish = response["stopReason"]
+        .as_str()
+        .and_then(lookup_stop_reason_to_finish_reason)
+        .unwrap_or("stop");
     Ok(NormalizedResponse {
         content: (!text.is_empty()).then_some(text),
         reasoning: (!reasoning.is_empty()).then_some(reasoning),
@@ -204,5 +202,164 @@ crate::hermes_cli::config::readers! {
     ReasoningConfig {
         enabled,
         effort => "medium",
+    }
+}
+
+pub const ORDERED_CONVERSE_REPLAY_ISSUER_PATTERNS: &[&str] = &["openai.gpt-6"];
+
+pub const ORDERED_CONVERSE_REPLAY_STRIP_PATTERNS: &[&str] =
+    &["deepseek.r1", "deepseek-r1", "moonshotai.kimi-k3"];
+
+pub fn lookup_stop_reason_to_finish_reason(key: &str) -> Option<&'static str> {
+    match key {
+        "end_turn" | "stop_sequence" => Some("stop"),
+        "tool_use" => Some("tool_calls"),
+        "max_tokens" => Some("length"),
+        "content_filtered" | "guardrail_intervened" => Some("content_filter"),
+        _ => None,
+    }
+}
+
+pub fn lookup_nova_effort(key: &str) -> Option<&'static str> {
+    match key {
+        "minimal" | "low" => Some("low"),
+        "medium" => Some("medium"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_BEDROCK_OPENAI_RESPONSES_MODEL_IDS: &[&str] = &[
+    "openai.gpt-6-astra",
+    "openai.gpt-6.1-sol",
+    "openai.gpt-6.1-terra",
+    "openai.gpt-6-sol",
+    "openai.gpt-6-luna",
+    "openai.gpt-5.5",
+    "openai.gpt-5.6-sol",
+    "openai.gpt-5.6-terra",
+    "openai.gpt-5.6-luna",
+    "openai.gpt-5.4",
+];
+
+pub const ORDERED_NON_TOOL_CALLING_PATTERNS: &[&str] = &[
+    "deepseek.r1",
+    "deepseek-r1",
+    "stability.",
+    "cohere.embed",
+    "amazon.titan-embed",
+];
+
+pub const ORDERED_CACHE_POINT_PLACEMENTS: &[&str] = &["tools", "system", "messages"];
+
+pub const ORDERED_CACHE_POINT_PATTERNS: &[&str] = &["anthropic.claude", "amazon.nova"];
+
+fn model_contains(model: &str, patterns: &[&str]) -> bool {
+    let name = model.to_ascii_lowercase();
+    patterns.iter().any(|pattern| name.contains(pattern))
+}
+pub fn model_supports_tool_use(model: &str) -> bool {
+    !model_contains(model, ORDERED_NON_TOOL_CALLING_PATTERNS)
+}
+/// Pass the resolved model id for inference profiles.
+pub fn model_supports_prompt_cache(model: &str) -> bool {
+    model_contains(model, ORDERED_CACHE_POINT_PATTERNS)
+}
+pub fn converse_replay_policy(model: Option<&str>) -> &'static str {
+    let Some(model) = model else { return "signed" };
+    if model_contains(model, &["claude"]) {
+        "signed"
+    } else if model_contains(model, ORDERED_CONVERSE_REPLAY_ISSUER_PATTERNS) {
+        "issuer"
+    } else if model_contains(model, ORDERED_CONVERSE_REPLAY_STRIP_PATTERNS) {
+        "strip"
+    } else {
+        "unsigned"
+    }
+}
+pub fn cache_point_rejection_placement(message: &str) -> Option<&'static str> {
+    let lower = message.to_ascii_lowercase();
+    if !lower.contains("cachepoint")
+        || !(lower.contains("not permitted") || lower.contains("extraneous"))
+    {
+        return None;
+    }
+    let path = lower
+        .split_once("#/")
+        .map(|(_, rest)| {
+            rest.split(|c: char| !(c.is_ascii_alphanumeric() || "_./[]-".contains(c)))
+                .next()
+                .unwrap_or_default()
+        })
+        .unwrap_or_default();
+    Some(if path.contains("toolconfig") || path.contains("tools") {
+        "tools"
+    } else if path.contains("system") {
+        "system"
+    } else if path.contains("messages") {
+        "messages"
+    } else {
+        "tools"
+    })
+}
+fn remove_markers(blocks: Option<&mut Value>) -> bool {
+    let Some(items) = blocks.and_then(Value::as_array_mut) else {
+        return false;
+    };
+    let n = items.len();
+    items.retain(|b| {
+        !b.as_object()
+            .is_some_and(|m| m.len() == 1 && m.contains_key("cachePoint"))
+    });
+    n != items.len()
+}
+pub fn strip_cache_points(request: &mut Value, placement: &str) -> bool {
+    match placement {
+        "tools" => remove_markers(request.pointer_mut("/toolConfig/tools")),
+        "system" => remove_markers(request.get_mut("system")),
+        "messages" => {
+            let mut changed = false;
+            if let Some(messages) = request.get_mut("messages").and_then(Value::as_array_mut) {
+                for m in messages {
+                    changed |= remove_markers(m.get_mut("content"));
+                }
+            }
+            changed
+        }
+        _ => false,
+    }
+}
+
+/// Keep per-model placement failures local to the calling client.
+#[derive(Default)]
+pub struct CachePointRejections(BTreeSet<(String, String)>);
+impl CachePointRejections {
+    pub fn allowed(&self, model: &str, placement: &str) -> bool {
+        !self
+            .0
+            .contains(&(model.to_ascii_lowercase(), placement.into()))
+    }
+    pub fn reset(&mut self) {
+        self.0.clear()
+    }
+    pub fn prepare(&self, request: &mut Value) {
+        let model = request["modelId"].as_str().unwrap_or_default().to_owned();
+        for &placement in ORDERED_CACHE_POINT_PLACEMENTS {
+            if !self.allowed(&model, placement) {
+                strip_cache_points(request, placement);
+            }
+        }
+    }
+    pub fn recover(&mut self, message: &str, request: &Value) -> Option<Value> {
+        let placement = cache_point_rejection_placement(message)?;
+        let mut retry = request.clone();
+        if !strip_cache_points(&mut retry, placement) {
+            return None;
+        }
+        let model = request["modelId"]
+            .as_str()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        self.0.insert((model, placement.into()));
+        Some(retry)
     }
 }

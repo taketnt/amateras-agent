@@ -160,6 +160,16 @@ pub fn quiescent_home<H: Holders>(host: &H, home: &Path, machine: &Path) -> io::
     Ok(lease)
 }
 
+pub fn lookup_owner_stop_hints(key: &str) -> Option<&'static str> {
+    match key {
+        "systemd" => Some("stop its systemd unit with systemctl before retrying"),
+        "launchd" => Some("stop its LaunchAgent with launchctl before retrying"),
+        "desktop" => Some("quit the owning desktop app before retrying"),
+        "external" => Some("stop the gateway through its external supervisor before retrying"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

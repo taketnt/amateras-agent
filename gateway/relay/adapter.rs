@@ -168,3 +168,7 @@ crate::native::records::record! {
         reason: String,
     }
 }
+
+pub fn matches_truthy(value: &str) -> bool {
+    matches!(value, "1" | "true" | "yes" | "on")
+}

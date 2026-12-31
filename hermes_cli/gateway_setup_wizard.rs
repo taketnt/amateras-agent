@@ -153,6 +153,24 @@ pub fn gateway_setup(
     }
 }
 
+pub fn lookup_wizard_backend_labels(key: &str) -> Option<&'static str> {
+    match key {
+        "systemd" => Some("systemd"),
+        "launchd" => Some("launchd"),
+        "windows" => Some("Scheduled Task"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_WIZARD_BANNER: &[&str] = &[
+    "┌─────────────────────────────────────────────────────────┐",
+    "│             ☤ Gateway Setup                            │",
+    "├─────────────────────────────────────────────────────────┤",
+    "│  Configure messaging platforms and the gateway service. │",
+    "│  Press Ctrl+C at any time to exit.                     │",
+    "└─────────────────────────────────────────────────────────┘",
+];
+
 #[cfg(test)]
 mod tests {
     use super::super::gateway_setup_service::Backend;

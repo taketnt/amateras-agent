@@ -180,3 +180,22 @@ crate::hermes_cli::config::readers! {
         display,
     }
 }
+
+pub fn lookup_exit_reason_explanations(key: &str) -> Option<&'static str> {
+    match key {
+        "empty_response_exhausted" => Some("explainer.empty_response"),
+        "all_retries_exhausted_no_response" => {
+            Some("explainer.exit.all_retries_exhausted_no_response")
+        }
+        "partial_stream_recovery" => Some("explainer.exit.partial_stream_recovery"),
+        "fallback_prior_turn_content" => Some("explainer.exit.fallback_prior_turn_content"),
+        "redirect_restart_limit_exceeded" => Some("explainer.exit.redirect_restart_limit_exceeded"),
+        "rebuilt_restart_limit_exceeded" => Some("explainer.exit.rebuilt_restart_limit_exceeded"),
+        "budget_exhausted" => Some("explainer.exit.budget_exhausted"),
+        "ollama_runtime_context_too_small" => {
+            Some("explainer.exit.ollama_runtime_context_too_small")
+        }
+        "pending_tool_result" => Some("explainer.exit.pending_tool_result"),
+        _ => None,
+    }
+}

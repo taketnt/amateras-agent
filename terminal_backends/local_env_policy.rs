@@ -192,3 +192,11 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("BUZZ_MANAGED_AGENT", InputType::Text, None)]
 };
+
+pub fn prefix_terminal_first_party_env_prefixes(value: &str) -> bool {
+    ["BUZZ_"].iter().any(|part| value.starts_with(part))
+}
+
+pub fn matches_op_vault_auth_env(value: &str) -> bool {
+    matches!(value, "OP_CONNECT_HOST" | "OP_CONNECT_TOKEN" | "OP_SESSION")
+}

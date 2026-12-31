@@ -203,6 +203,16 @@ pub fn cmd_adopt<G: NativeGateway>(
     Ok(())
 }
 
+pub fn lookup_skip_hints(key: &str) -> Option<&'static str> {
+    match key {
+        "launch_credentials_unavailable" => {
+            Some("its saved model route is gone; open it once and pick a model")
+        }
+        "not_found" => Some("not adoptable here (another identity or profile owns it)"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

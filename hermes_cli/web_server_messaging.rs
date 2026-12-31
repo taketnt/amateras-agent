@@ -29,3 +29,22 @@ crate::native::records::record! {
         owner_user_id: Option<String> => null,
     }
 }
+
+pub const ORDERED_WHATSAPP_PAYLOAD_FIELDS: &[&str] = &[
+    "status",
+    "qr_payload",
+    "expires_at",
+    "mode",
+    "allowed_users",
+    "account_id",
+    "account_name",
+    "account_phone",
+    "error",
+];
+
+pub fn matches_messaging_keys_page_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "GATEWAY_ALLOW_ALL_USERS" | "GATEWAY_PROXY_KEY" | "GATEWAY_PROXY_URL"
+    )
+}

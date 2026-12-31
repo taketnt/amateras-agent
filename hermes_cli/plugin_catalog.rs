@@ -236,6 +236,10 @@ crate::native::records::record! {
     }
 }
 
+pub fn matches_image_hosts(value: &str) -> bool {
+    matches!(value, "raw.githubusercontent.com" | "github.com")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

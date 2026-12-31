@@ -146,6 +146,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+pub fn matches_user_env_categories(value: &str) -> bool {
+    matches!(value, "provider" | "tool" | "messaging" | "skill")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

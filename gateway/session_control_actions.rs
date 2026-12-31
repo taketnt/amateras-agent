@@ -193,3 +193,12 @@ impl ControlPublisher {
         )
     }
 }
+
+pub fn lookup_heartbeat_actions(key: &str) -> Option<&'static str> {
+    match key {
+        "heartbeat.pause" => Some("pause"),
+        "heartbeat.resume" => Some("resume"),
+        "heartbeat.clear" => Some("stop"),
+        _ => None,
+    }
+}

@@ -27,3 +27,6 @@ pub fn ws_ping_strikes(ping: Option<(f64, f64)>) -> usize {
         1
     }
 }
+
+pub const ORDERED_KEEPALIVE_HOOKS: &[&str] =
+    &["send_keepalive_ping", "keepalive_timeout", "handle_pong"];

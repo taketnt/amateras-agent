@@ -127,3 +127,12 @@ pub fn prompt_reason(
     }
     out
 }
+
+pub fn lookup_scope_phrases(key: &str) -> Option<&'static str> {
+    match key {
+        "allowlist" => Some("the command_allowlist entry `{rule}` in config.yaml"),
+        "permanent" => Some("an 'always' approval the user saved earlier"),
+        "session" => Some("an approval the user gave earlier in this session"),
+        _ => None,
+    }
+}

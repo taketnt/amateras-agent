@@ -438,3 +438,58 @@ pub const COMMAND_REGISTRY: &[CommandDef<'static>] = &[
         gateway_config_gate: None,
     },
 ];
+
+pub fn lookup_retired_commands(key: &str) -> Option<&'static str> {
+    match key {
+        "set-home" => Some("sethome"),
+        "platform" | "gateway" => Some("platforms"),
+        "snapshot" | "snap" => Some("backup snapshot"),
+        "export" => Some("backup export"),
+        "import" => Some("backup import"),
+        "sessions" | "session" | "switch" => Some("resume"),
+        "reload-mcp" => Some("reload mcp"),
+        "reload-skills" => Some("reload skills"),
+        "focus" => Some("verbose focus"),
+        "battery" => Some("statusbar battery"),
+        "indicator" => Some("statusbar indicator"),
+        "egress" => Some("status"),
+        "codex-runtime" => Some("model --runtime"),
+        "hatch" | "generate-pet" => Some("pet hatch"),
+        "subgoal" => Some("goal add"),
+        "commands" => Some("help"),
+        "topup" => Some("billing topup"),
+        "subscription" | "upgrade" => Some("billing upgrade"),
+        "heartbeat" | "hb" => Some("loop … --later --forever"),
+        "proactive" => Some("loop"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_PROSE_HINTS: &[&str] =
+    &["<prompt>", "[text", "instructions", "[interval]", "<what"];
+
+pub fn lookup_category_slugs(key: &str) -> Option<&'static str> {
+    match key {
+        "Session" => Some("session"),
+        "Configuration" => Some("configuration"),
+        "Info" => Some("info"),
+        "Tools & Skills" => Some("tools_skills"),
+        "Plugins" => Some("plugins"),
+        "Exit" => Some("exit"),
+        "Context" => Some("context"),
+        "Background & Automation" => Some("background_automation"),
+        _ => None,
+    }
+}
+
+pub fn lookup_folded_permission_forms(key: &str) -> Option<&'static str> {
+    match key {
+        "goal-add" => Some("/goal add|remove|subgoals"),
+        "model-runtime" => Some("/model --runtime"),
+        "status-egress" => Some("/status (egress)"),
+        "help-pages" => Some("/help <page>"),
+        "reload-mcp" => Some("/reload mcp"),
+        "reload-skills" => Some("/reload skills"),
+        _ => None,
+    }
+}

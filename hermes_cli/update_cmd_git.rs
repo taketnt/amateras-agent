@@ -229,6 +229,14 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn lookup_parked_skip_why(key: &str) -> Option<&'static str> {
+    match key {
+        "dirty" => Some("the working tree has uncommitted changes"),
+        "disabled" => Some("updates.auto_switch_parked_branch is set to false in config.yaml"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

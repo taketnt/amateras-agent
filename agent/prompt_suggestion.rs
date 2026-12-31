@@ -42,3 +42,7 @@ crate::hermes_cli::config::readers! {
         display_prompt_suggestions ["display", "prompt_suggestions"] => true,
     }
 }
+
+pub fn matches_no_answer(value: &str) -> bool {
+    matches!(value, "none" | "no suggestion" | "nothing" | "n/a")
+}

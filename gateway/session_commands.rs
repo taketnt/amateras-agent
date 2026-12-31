@@ -272,3 +272,18 @@ pub fn execute_command(
     }
     Ok(result)
 }
+
+pub fn matches_setting_commands(value: &str) -> bool {
+    matches!(
+        value,
+        "reasoning"
+            | "voice"
+            | "approvals"
+            | "footer"
+            | "busy"
+            | "verbose"
+            | "yolo"
+            | "fast"
+            | "personality"
+    )
+}

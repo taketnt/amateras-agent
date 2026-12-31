@@ -119,3 +119,86 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("TERMINAL_CWD", InputType::Text, None)]
 };
+
+pub fn lookup_media_content_types(key: &str) -> Option<&'static str> {
+    match key {
+        ".png" => Some("image/png"),
+        ".jpg" | ".jpeg" => Some("image/jpeg"),
+        ".gif" => Some("image/gif"),
+        ".webp" => Some("image/webp"),
+        ".svg" => Some("image/svg+xml"),
+        ".bmp" => Some("image/bmp"),
+        ".ico" => Some("image/x-icon"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_HOME_ONLY_STORES: &[&str] = &["backend_migration", "backend_migration.json"];
+
+pub fn lookup_chat_media_mimes(key: &str) -> Option<&'static str> {
+    match key {
+        ".wav" => Some("audio/wav"),
+        ".mp3" => Some("audio/mpeg"),
+        ".m4a" => Some("audio/mp4"),
+        ".aac" => Some("audio/aac"),
+        ".ogg" | ".oga" | ".opus" => Some("audio/ogg"),
+        ".flac" => Some("audio/flac"),
+        ".weba" => Some("audio/webm"),
+        ".mp4" | ".m4v" => Some("video/mp4"),
+        ".mov" => Some("video/quicktime"),
+        ".webm" => Some("video/webm"),
+        ".mkv" => Some("video/x-matroska"),
+        ".avi" => Some("video/x-msvideo"),
+        ".mpeg" | ".mpg" => Some("video/mpeg"),
+        _ => None,
+    }
+}
+
+pub fn matches_streamable_media_extensions(value: &str) -> bool {
+    matches!(
+        value,
+        ".avi"
+            | ".flac"
+            | ".m4a"
+            | ".mkv"
+            | ".mov"
+            | ".mp3"
+            | ".mp4"
+            | ".ogg"
+            | ".opus"
+            | ".wav"
+            | ".webm"
+    )
+}
+
+pub const ORDERED_MEDIA_PROXY_ALLOWED_HOSTS: &[&str] = &[
+    "fal.media",
+    "fal.run",
+    "v3.fal.media",
+    "storage.googleapis.com",
+    "*.fal.media",
+    "*.fal.run",
+];
+
+pub fn lookup_fs_mime_types(key: &str) -> Option<&'static str> {
+    match key {
+        ".avi" => Some("video/x-msvideo"),
+        ".bmp" => Some("image/bmp"),
+        ".flac" => Some("audio/flac"),
+        ".gif" => Some("image/gif"),
+        ".jpeg" | ".jpg" => Some("image/jpeg"),
+        ".m4a" => Some("audio/mp4"),
+        ".mkv" => Some("video/x-matroska"),
+        ".mov" => Some("video/quicktime"),
+        ".mp3" => Some("audio/mpeg"),
+        ".mp4" => Some("video/mp4"),
+        ".ogg" => Some("audio/ogg"),
+        ".opus" => Some("audio/ogg; codecs=opus"),
+        ".png" => Some("image/png"),
+        ".svg" => Some("image/svg+xml"),
+        ".wav" => Some("audio/wav"),
+        ".webm" => Some("video/webm"),
+        ".webp" => Some("image/webp"),
+        _ => None,
+    }
+}

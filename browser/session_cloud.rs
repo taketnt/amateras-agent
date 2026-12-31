@@ -78,3 +78,7 @@ pub fn browser_backend_name<'a>(
         _ => Err("browser provider unavailable"),
     }
 }
+
+pub fn matches_unregistered_choices(value: &str) -> bool {
+    matches!(value, "local" | "camofox")
+}

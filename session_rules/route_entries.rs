@@ -133,3 +133,11 @@ crate::native::records::labels! {
         Relay => "relay",
     }
 }
+
+pub fn lookup_chat_type_prefix(key: &str) -> Option<&'static str> {
+    match key {
+        "group" => Some("group: "),
+        "channel" => Some("channel: "),
+        _ => None,
+    }
+}

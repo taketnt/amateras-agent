@@ -95,3 +95,10 @@ pub fn classify_persistence_error(code: Option<i32>, message: &str) -> &'static 
 pub fn sqlite_cause(e: &rusqlite::Error) -> &'static str {
     classify_persistence_error(e.sqlite_error().map(|v| v.extended_code), &e.to_string())
 }
+
+pub const ORDERED_DB_CORRUPTION_MARKERS: &[&str] = &[
+    "malformed",
+    "file is not a database",
+    "not a database",
+    "database corruption",
+];

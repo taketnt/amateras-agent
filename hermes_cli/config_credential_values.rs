@@ -172,6 +172,13 @@ pub fn normalize_env_value_for_write(key: &str, value: &str) -> Result<String, S
     Ok(out)
 }
 
+pub fn matches_bare_masks(value: &str) -> bool {
+    matches!(
+        value,
+        "[redacted]" | "<redacted>" | "(redacted)" | "redacted"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

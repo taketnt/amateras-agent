@@ -183,6 +183,21 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_bytecode_compile_skip_dirs(value: &str) -> bool {
+    matches!(value, "tests" | "evals" | "venv" | "node_modules")
+}
+
+pub const ORDERED_SQLITE_FILE_SUFFIXES: &[&str] = &["", "-wal", "-shm", "-journal"];
+
+pub fn lookup_backup_mode_aliases(key: &str) -> Option<&'static str> {
+    match key {
+        "off" | "false" | "none" | "disabled" => Some("off"),
+        "full" | "zip" | "true" => Some("full"),
+        "quick" => Some("quick"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

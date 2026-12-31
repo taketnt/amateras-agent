@@ -126,3 +126,5 @@ pub fn web_extract_schema() -> Value {
         "parameters":{"type":"object","properties":{"urls":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":5},
             "char_limit":{"type":"integer","minimum":2000,"maximum":500000,"default":15000}},"required":["urls"]}})
 }
+
+pub const ORDERED_WEB_CHECK_SKIP: &[&str] = &["xai"];

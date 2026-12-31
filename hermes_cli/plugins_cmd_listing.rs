@@ -88,6 +88,15 @@ pub fn cmd_show(
     Some(row)
 }
 
+pub fn lookup_status_markup(key: &str) -> Option<&'static str> {
+    match key {
+        "disabled" => Some("[red]disabled[/red]"),
+        "enabled" => Some("[green]enabled[/green]"),
+        "invalid manifest" => Some("[red]invalid manifest[/red]"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

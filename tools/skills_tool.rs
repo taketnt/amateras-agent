@@ -198,3 +198,20 @@ crate::hermes_cli::config::readers! {
         disabled => [],
     }
 }
+
+pub fn matches_local_posix_filesystems(value: &str) -> bool {
+    matches!(
+        value,
+        "ext2"
+            | "ext3"
+            | "ext4"
+            | "xfs"
+            | "btrfs"
+            | "zfs"
+            | "tmpfs"
+            | "overlay"
+            | "apfs"
+            | "hfs"
+            | "ufs"
+    )
+}

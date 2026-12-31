@@ -150,6 +150,10 @@ pub fn desktop_review_findings(source: &str) -> Vec<Hit> {
     collect(source, true)
 }
 
+pub fn matches_markup_rules(value: &str) -> bool {
+    matches!(value, "script injection")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -13,3 +13,11 @@ pub fn truncate_token(raw: &str, visible: usize) -> String {
     }
     format!("…{}", tail.chars().skip(len - visible).collect::<String>())
 }
+
+pub fn lookup_device_login_endings(key: &str) -> Option<&'static str> {
+    match key {
+        "denied" => Some("Authorization was denied."),
+        "expired" => Some("Device code expired before approval"),
+        _ => None,
+    }
+}

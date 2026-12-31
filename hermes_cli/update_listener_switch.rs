@@ -170,6 +170,10 @@ pub fn replace_isolated_listener(
     }
 }
 
+pub fn matches_regular_git_modes(value: &str) -> bool {
+    matches!(value, "100644" | "100755")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

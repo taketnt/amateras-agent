@@ -344,6 +344,23 @@ pub fn validate_mcp_server_entry(name: &str, entry: &Value) -> Vec<String> {
     }
     issues
 }
+pub fn matches_shell_interpreters(value: &str) -> bool {
+    matches!(
+        value,
+        "bash"
+            | "sh"
+            | "zsh"
+            | "dash"
+            | "fish"
+            | "cmd"
+            | "cmd.exe"
+            | "powershell"
+            | "powershell.exe"
+            | "pwsh"
+            | "pwsh.exe"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

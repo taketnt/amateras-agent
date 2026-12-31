@@ -108,3 +108,6 @@ crate::native::failure::named! {
     PreDialError: ["ValueError", "Exception"],
     MailboxUnusable: ["PermissionError", "OSError", "Exception"],
 }
+
+pub const ORDERED_OWNER_KEYS: &[&str] =
+    &["profile_home", "session_id", "lease_id", "live_session_id"];

@@ -217,3 +217,20 @@ pub fn auxiliary_usage_by_task(
     })?;
     rows.collect()
 }
+
+pub const ORDERED_MODEL_USAGE_FIELDS: &[&str] = &[
+    "model",
+    "billing_provider",
+    "billing_base_url",
+    "billing_mode",
+    "input_tokens",
+    "output_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+    "reasoning_tokens",
+    "estimated_cost_usd",
+    "actual_cost_usd",
+    "cost_status",
+    "cost_source",
+    "api_call_count",
+];

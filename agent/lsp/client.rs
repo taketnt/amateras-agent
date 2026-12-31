@@ -185,3 +185,7 @@ crate::native::records::record! {
         seed_seen: bool => false,
     }
 }
+
+pub fn matches_live_states(value: &str) -> bool {
+    matches!(value, "starting" | "running")
+}

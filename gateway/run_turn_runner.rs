@@ -77,3 +77,27 @@ crate::hermes_cli::config::readers! {
         default,
     }
 }
+
+pub const ORDERED_LEDGER_PASSTHROUGH_KEYS: &[&str] = &[
+    "estimated_cost_usd",
+    "cost_status",
+    "cost_source",
+    "cache_read_tokens",
+    "cache_write_tokens",
+    "reasoning_tokens",
+    "total_tokens",
+    "provider",
+    "turn_exit_reason",
+    "service_tier",
+];
+
+pub const ORDERED_FAILURE_DESCRIPTOR_KEYS: &[&str] = &[
+    "auth_kind",
+    "free_tier",
+    "free_plan_limit",
+    "failure_retryable",
+    "failure_resets_at",
+    "usage_window_message",
+    "primary_auth_failure",
+    "tools_may_have_run",
+];

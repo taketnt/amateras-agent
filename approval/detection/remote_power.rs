@@ -144,3 +144,10 @@ pub fn detect_remote_power(command: &str) -> Result<Option<PowerAction>, Incompl
 pub fn requires_review(command: &str) -> bool {
     !matches!(detect_remote_power(command), Ok(None))
 }
+
+pub const ORDERED_POWER_DESCRIPTIONS: &[&str] = &[
+    "system shutdown/reboot",
+    "init 0/6 (shutdown/reboot)",
+    "systemctl poweroff/reboot",
+    "telinit 0/6 (shutdown/reboot)",
+];

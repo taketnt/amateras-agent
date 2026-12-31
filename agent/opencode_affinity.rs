@@ -30,3 +30,10 @@ pub fn headers(provider: &str, url: &str, key: &str) -> Option<(&'static str, St
     };
     Some((name, session_id(key)))
 }
+
+pub fn matches_commandcode_providers(value: &str) -> bool {
+    matches!(
+        value,
+        "commandcode" | "commandcode-chat" | "commandcode-anthropic" | "commandcode-claude"
+    )
+}

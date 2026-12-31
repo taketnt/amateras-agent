@@ -129,6 +129,56 @@ crate::native::records::record! {
     }
 }
 
+pub fn lookup_surface_labels(key: &str) -> Option<&'static str> {
+    match key {
+        "capabilities" => Some("host capabilities"),
+        "tools" => Some("tools"),
+        "hooks" => Some("hooks"),
+        "middleware" => Some("middleware"),
+        "model_providers" => Some("model provider packages"),
+        "python_dependencies" => Some("Python dependencies"),
+        "desktop" => Some("Desktop UI half"),
+        "requires_auth" => Some("your sign-in for"),
+        "oauth" => Some("your OAuth sign-in for"),
+        "requires_env" => Some("required environment variables"),
+        "mcp_servers" => Some("MCP servers it starts or calls"),
+        _ => None,
+    }
+}
+
+pub fn matches_no_git_revision_extensions(value: &str) -> bool {
+    matches!(value, ".mjs" | ".cjs" | ".jsx" | ".tsx")
+}
+
+pub fn matches_no_git_revision_files(value: &str) -> bool {
+    matches!(
+        value,
+        "plugin.yaml"
+            | "plugin.yml"
+            | "plugin.json"
+            | "mcp.json"
+            | "pyproject.toml"
+            | "package.json"
+            | "package-lock.json"
+            | "uv.lock"
+    )
+}
+
+pub fn matches_presence_surfaces(value: &str) -> bool {
+    matches!(value, "desktop")
+}
+
+pub fn matches_no_git_revision_dirs(value: &str) -> bool {
+    matches!(
+        value,
+        "dashboard" | "desktop" | "skills" | "sidecar" | "node_modules"
+    )
+}
+
+pub fn matches_login_backend_tiers(value: &str) -> bool {
+    matches!(value, "official" | "verified")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

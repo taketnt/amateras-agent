@@ -648,6 +648,13 @@ pub fn rmtree_readonly(path: &Path, ignore_errors: bool) -> io::Result<()> {
     }
 }
 
+pub fn matches_yaml11_ambiguous_words(value: &str) -> bool {
+    matches!(
+        value,
+        "y" | "n" | "yes" | "no" | "true" | "false" | "on" | "off" | "null" | "~"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

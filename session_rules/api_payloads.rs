@@ -132,3 +132,13 @@ pub fn compacted_api_payload(payload: &Value, request_id: &str) -> Option<Value>
     }
     (out != *payload).then_some(out)
 }
+
+pub fn lookup_mime_ext(key: &str) -> Option<&'static str> {
+    match key {
+        "image/png" => Some(".png"),
+        "image/jpeg" => Some(".jpg"),
+        "image/gif" => Some(".gif"),
+        "image/webp" => Some(".webp"),
+        _ => None,
+    }
+}

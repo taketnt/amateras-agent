@@ -219,3 +219,10 @@ impl EditReview<'_> {
         }
     }
 }
+
+pub fn matches_sensitive_auto_approve_names(value: &str) -> bool {
+    matches!(
+        value,
+        ".env" | ".env.local" | ".env.production" | "id_rsa" | "id_ed25519"
+    )
+}

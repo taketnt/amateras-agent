@@ -10,3 +10,7 @@ pub fn mask(line: &str) -> String {
         line.into()
     }
 }
+
+pub fn matches_netrc_keywords(value: &str) -> bool {
+    matches!(value, "machine" | "login" | "password" | "account" | "port")
+}

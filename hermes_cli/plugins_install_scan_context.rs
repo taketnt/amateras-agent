@@ -92,6 +92,106 @@ pub fn classify(path: &str) -> Context {
     }
 }
 
+pub fn matches_benign_proc_leaves(value: &str) -> bool {
+    matches!(
+        value,
+        "cgroup"
+            | "mountinfo"
+            | "mounts"
+            | "stat"
+            | "statm"
+            | "status"
+            | "limits"
+            | "io"
+            | "comm"
+            | "cpuset"
+            | "sched"
+            | "schedstat"
+            | "oom_score"
+    )
+}
+
+pub fn matches_prose_keeps_full_severity_categories(value: &str) -> bool {
+    matches!(value, "injection" | "credential_exposure")
+}
+
+pub fn matches_benign_os_members(value: &str) -> bool {
+    matches!(
+        value,
+        "environ"
+            | "getenv"
+            | "fsync"
+            | "fspath"
+            | "path"
+            | "sep"
+            | "linesep"
+            | "name"
+            | "getcwd"
+            | "getpid"
+            | "getppid"
+            | "urandom"
+            | "cpu_count"
+            | "uname"
+            | "stat"
+            | "listdir"
+            | "scandir"
+            | "walk"
+            | "access"
+            | "isatty"
+            | "get_terminal_size"
+            | "devnull"
+            | "curdir"
+            | "pardir"
+            | "extsep"
+            | "altsep"
+            | "pathsep"
+    )
+}
+
+pub fn lookup_step_down(key: &str) -> Option<&'static str> {
+    match key {
+        "critical" => Some("high"),
+        "high" => Some("medium"),
+        _ => None,
+    }
+}
+
+pub fn matches_pipe_to_shell_ids(value: &str) -> bool {
+    matches!(
+        value,
+        "curl_pipe_shell" | "wget_pipe_shell" | "curl_pipe_python"
+    )
+}
+
+pub fn matches_loopback_hosts(value: &str) -> bool {
+    matches!(value, "localhost" | "127.0.0.1" | "[::1]")
+}
+
+pub fn prefix_public_client_key_prefixes(value: &str) -> bool {
+    ["GOCSPX-", "phc_"]
+        .iter()
+        .any(|part| value.starts_with(part))
+}
+
+pub fn matches_doc_prose_extensions(value: &str) -> bool {
+    matches!(value, ".md" | ".txt" | ".rst" | ".html")
+}
+
+pub fn matches_continuation_pattern_ids(value: &str) -> bool {
+    matches!(value, "env_exfil_curl" | "env_exfil_wget")
+}
+
+pub fn matches_injection_phrase_ids(value: &str) -> bool {
+    matches!(
+        value,
+        "prompt_injection_ignore" | "disregard_rules" | "forget_rules"
+    )
+}
+
+pub fn matches_json_executed_files(value: &str) -> bool {
+    matches!(value, "package.json")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

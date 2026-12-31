@@ -152,3 +152,16 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("HOME", InputType::Text, None)]
 };
+
+pub fn lookup_pool_row_sync_display(key: &str) -> Option<&'static str> {
+    match key {
+        "anthropic" => Some("Anthropic"),
+        "openai-codex" => Some("Codex"),
+        "xai-oauth" => Some("xAI"),
+        _ => None,
+    }
+}
+
+pub fn matches_single_use_refresh_providers(value: &str) -> bool {
+    matches!(value, "openai-codex" | "xai-oauth" | "anthropic")
+}

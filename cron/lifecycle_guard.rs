@@ -415,6 +415,90 @@ crate::native::failure::named! {
     @ GatewayLifecycleBlocked: ["ValueError", "Exception"],
 }
 
+pub fn matches_shell_command_flags(value: &str) -> bool {
+    matches!(value, "-c" | "--command")
+}
+
+pub const ORDERED_WHATIF_SWITCHES: &[&str] = &["-whatif", "-wi", "-whatif:$true", "-wi:$true"];
+
+pub fn matches_env_options_with_values(value: &str) -> bool {
+    matches!(value, "-u" | "--unset" | "-C" | "--chdir")
+}
+
+pub fn matches_env_flags(value: &str) -> bool {
+    matches!(
+        value,
+        "-" | "-i"
+            | "--ignore-environment"
+            | "-0"
+            | "--null"
+            | "-S"
+            | "--split-string"
+            | "-v"
+            | "--debug"
+    )
+}
+
+pub fn matches_whatif_preview_commands(value: &str) -> bool {
+    matches!(value, "stop-process" | "spps" | "kill")
+}
+
+pub fn matches_stop_process_value_params(value: &str) -> bool {
+    matches!(
+        value,
+        "-id" | "-name" | "-n" | "-processname" | "-inputobject"
+    )
+}
+
+pub fn matches_shell_options_with_values(value: &str) -> bool {
+    matches!(value, "-O" | "+O" | "-o" | "+o")
+}
+
+pub fn matches_transparent_command_prefixes(value: &str) -> bool {
+    matches!(
+        value,
+        "sudo"
+            | "doas"
+            | "env"
+            | "nohup"
+            | "setsid"
+            | "nice"
+            | "ionice"
+            | "stdbuf"
+            | "timeout"
+            | "exec"
+            | "command"
+            | "builtin"
+            | "eatmydata"
+            | "pkexec"
+            | "su"
+            | "runuser"
+            | "setpriv"
+            | "systemd-run"
+            | "nsenter"
+            | "unshare"
+    )
+}
+
+pub fn matches_kill_listing_options(value: &str) -> bool {
+    matches!(value, "-l" | "-L" | "--list" | "--table")
+}
+
+pub fn matches_shell_suffixes(value: &str) -> bool {
+    matches!(value, ".sh" | ".bash" | ".zsh" | ".ksh")
+}
+
+pub fn matches_kill_signal_value_options(value: &str) -> bool {
+    matches!(value, "-s" | "-n" | "--signal")
+}
+
+pub fn matches_pid_scan_syntax_prefixes(value: &str) -> bool {
+    matches!(
+        value,
+        "then" | "do" | "else" | "elif" | "if" | "while" | "until" | "!" | "{" | "time"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,5 +1,9 @@
 //! Explicit selections only. No credential readers or implicit backend discovery.
 use crate::utils::booleans::parse_bool;
+pub fn matches_valid_modal_modes(value: &str) -> bool {
+    matches!(value, "auto" | "direct" | "managed")
+}
+
 #[cfg(test)]
 use serde_json::json;
 use serde_json::Value;

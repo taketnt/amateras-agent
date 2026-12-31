@@ -54,3 +54,7 @@ impl Grants {
         Ok(())
     }
 }
+
+pub fn matches_event_platforms(value: &str) -> bool {
+    matches!(value, "cron" | "subagent" | "webhook" | "msgraph_webhook")
+}

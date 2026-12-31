@@ -410,6 +410,9 @@ pub fn run(words: &[&str], host: &mut dyn SuggestionHost) -> Result<String, (i32
     suggest(words, host).map_err(|e| (1, e))
 }
 
+pub const ORDERED_SYSTEM_BIN_DIRS: &[&str] =
+    &["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/snap/bin"];
+
 #[cfg(test)]
 mod tests {
     use super::*;

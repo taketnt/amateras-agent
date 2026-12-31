@@ -311,6 +311,30 @@ fn collect(
     }
     Ok(())
 }
+pub const ORDERED_GH_GITHUB_LOGIN_KEYS: &[&str] = &["GH_TOKEN", "GITHUB_TOKEN", "GH_CONFIG_DIR"];
+
+pub const ORDERED_GH_TRANSPORT_KEYS: &[&str] = &[
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    "https_proxy",
+    "http_proxy",
+    "all_proxy",
+    "no_proxy",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+];
+
+pub const ORDERED_GH_LOGIN_KEYS: &[&str] = &[
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_ENTERPRISE_TOKEN",
+    "GITHUB_ENTERPRISE_TOKEN",
+    "GH_HOST",
+    "GH_CONFIG_DIR",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

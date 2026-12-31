@@ -105,6 +105,19 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn lookup_provider_marker_sections(key: &str) -> Option<&'static str> {
+    match key {
+        "tts_provider" => Some("tts"),
+        "stt_provider" => Some("stt"),
+        "x_search_provider" => Some("x_search"),
+        "browser_provider" => Some("browser"),
+        "web_backend" => Some("web"),
+        "image_gen_plugin_name" | "imagegen_backend" => Some("image_gen"),
+        "video_gen_plugin_name" => Some("video_gen"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -122,3 +122,7 @@ crate::hermes_cli::config::readers! {
         agent_agent_cache ["agent", "agent_cache"],
     }
 }
+
+pub fn matches_off_words(value: &str) -> bool {
+    matches!(value, "" | "off" | "none" | "false" | "disabled")
+}

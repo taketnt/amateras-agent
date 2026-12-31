@@ -149,6 +149,29 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+pub fn matches_declarations(value: &str) -> bool {
+    matches!(value, "export" | "declare" | "typeset" | "readonly")
+}
+
+pub fn matches_command_leaders(value: &str) -> bool {
+    matches!(
+        value,
+        "!" | "{"
+            | "if"
+            | "elif"
+            | "then"
+            | "else"
+            | "do"
+            | "while"
+            | "until"
+            | "time"
+            | "and"
+            | "or"
+            | "not"
+            | "begin"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

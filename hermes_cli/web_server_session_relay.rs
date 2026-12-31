@@ -30,3 +30,10 @@ impl EarlyFrames {
 crate::native::failure::named! {
     TicketProfileMismatch: ["RuntimeError", "Exception"],
 }
+
+pub const ORDERED_SHAPE_METHODS: &[&str] = &[
+    "prompt.submit",
+    "session.create",
+    "session.resume",
+    "session.activate",
+];

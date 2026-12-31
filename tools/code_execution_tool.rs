@@ -58,3 +58,7 @@ crate::hermes_cli::config::readers! {
         kernel_idle_timeout => 1800,
     }
 }
+
+pub fn matches_execution_modes(value: &str) -> bool {
+    matches!(value, "project" | "strict")
+}

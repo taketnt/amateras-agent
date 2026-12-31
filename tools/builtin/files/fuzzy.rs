@@ -197,6 +197,8 @@ pub fn fuzzy_find_and_replace(
         correction,
     })
 }
+pub const ORDERED_SIMILARITY_STRATEGIES: &[&str] = &["block_anchor", "context_aware"];
+
 #[cfg(test)]
 mod tests {
     use super::*;

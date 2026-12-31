@@ -178,6 +178,65 @@ pub fn should_allow_plugin_install(result: &ScanResult, force: bool) -> Option<b
     }
 }
 
+pub fn matches_code_exempt_pattern_ids(value: &str) -> bool {
+    matches!(
+        value,
+        "python_environ_get_secret"
+            | "python_getenv_secret"
+            | "python_os_environ"
+            | "node_process_env"
+            | "ruby_env_secret"
+            | "env_exfil_httpx"
+            | "env_exfil_requests"
+            | "env_exfil_fetch"
+            | "env_exfil_curl"
+            | "env_exfil_wget"
+            | "context_exfil"
+            | "send_to_url"
+            | "fake_policy"
+            | "agent_config_mod"
+            | "agent_config_contract"
+            | "encoded_exfil"
+    )
+}
+
+pub fn lookup_comment_severity_cap(key: &str) -> Option<&'static str> {
+    match key {
+        "critical" => Some("high"),
+        "high" => Some("medium"),
+        _ => None,
+    }
+}
+
+pub fn lookup_main_guard_demotions(key: &str) -> Option<&'static str> {
+    match key {
+        "hardcoded_secret" => Some("high"),
+        _ => None,
+    }
+}
+
+pub fn lookup_js_capability_remap(key: &str) -> Option<&'static str> {
+    match key {
+        "dns_exfil" | "ssh_backdoor" => Some("high"),
+        _ => None,
+    }
+}
+
+pub fn lookup_doc_prose_demotions(key: &str) -> Option<&'static str> {
+    match key {
+        "agent_config_mod" | "hardcoded_secret" => Some("high"),
+        _ => None,
+    }
+}
+
+pub fn matches_changelog_filenames(value: &str) -> bool {
+    matches!(value, "changelog.md")
+}
+
+pub fn suffix_bytecode_suffixes(value: &str) -> bool {
+    [".pyc", ".pyo"].iter().any(|part| value.ends_with(part))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

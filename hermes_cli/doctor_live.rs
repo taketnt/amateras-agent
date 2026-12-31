@@ -145,6 +145,13 @@ crate::native::records::record! {
     }
 }
 
+pub fn matches_local_audio_providers(value: &str) -> bool {
+    matches!(
+        value,
+        "" | "local" | "edge" | "neutts" | "kittentts" | "piper"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

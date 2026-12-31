@@ -251,3 +251,75 @@ impl SlackAdapter {
         card.pending.resolve(&sender.actor(), choice)
     }
 }
+
+pub fn matches_wrong_workspace_token_errors(value: &str) -> bool {
+    matches!(
+        value,
+        "invalid_auth"
+            | "not_authed"
+            | "token_revoked"
+            | "account_inactive"
+            | "not_in_channel"
+            | "channel_not_found"
+    )
+}
+
+pub const ORDERED_SLACK_PROXY_HOSTS: &[&str] =
+    &["slack.com", "files.slack.com", "wss-primary.slack.com"];
+
+pub fn matches_bool_words(value: &str) -> bool {
+    matches!(
+        value,
+        "1" | "0" | "true" | "false" | "yes" | "no" | "on" | "off"
+    )
+}
+
+pub fn lookup_slack_html_entities(key: &str) -> Option<&'static str> {
+    match key {
+        "amp" => Some("&"),
+        "lt" => Some("<"),
+        "gt" => Some(">"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_TRANSIENT_UPLOAD_MARKERS: &[&str] = &[
+    "rate_limited",
+    "ratelimited",
+    "429",
+    "connection reset",
+    "service unavailable",
+    "temporarily unavailable",
+];
+
+pub fn matches_slack_stt_supported_exts(value: &str) -> bool {
+    matches!(
+        value,
+        ".mp3" | ".mp4" | ".mpeg" | ".mpga" | ".m4a" | ".wav" | ".webm" | ".ogg" | ".aac" | ".flac"
+    )
+}
+
+pub fn lookup_slack_audio_mime_to_ext(key: &str) -> Option<&'static str> {
+    match key {
+        "audio/ogg" | "audio/opus" => Some(".ogg"),
+        "audio/mpeg" | "audio/mp3" => Some(".mp3"),
+        "audio/wav" | "audio/x-wav" => Some(".wav"),
+        "audio/webm" => Some(".webm"),
+        "audio/mp4" | "audio/x-m4a" | "audio/m4a" | "audio/aac" => Some(".m4a"),
+        "audio/flac" | "audio/x-flac" => Some(".flac"),
+        _ => None,
+    }
+}
+
+pub fn lookup_slack_ext_to_audio_mime(key: &str) -> Option<&'static str> {
+    match key {
+        ".mp4" | ".m4a" => Some("audio/mp4"),
+        ".mp3" | ".mpeg" | ".mpga" => Some("audio/mpeg"),
+        ".wav" => Some("audio/wav"),
+        ".webm" => Some("audio/webm"),
+        ".ogg" => Some("audio/ogg"),
+        ".aac" => Some("audio/aac"),
+        ".flac" => Some("audio/flac"),
+        _ => None,
+    }
+}

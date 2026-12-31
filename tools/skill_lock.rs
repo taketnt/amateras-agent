@@ -25,3 +25,86 @@ pub fn safe_relative(path: &str) -> bool {
                 && s.len() <= 255
         })
 }
+
+pub fn matches_wrappers(value: &str) -> bool {
+    matches!(
+        value,
+        "sudo"
+            | "env"
+            | "command"
+            | "builtin"
+            | "exec"
+            | "nohup"
+            | "setsid"
+            | "time"
+            | "nice"
+            | "xargs"
+    )
+}
+
+pub fn matches_recursive(value: &str) -> bool {
+    matches!(
+        value,
+        "rm" | "mv" | "chmod" | "chown" | "chgrp" | "chattr" | "setfacl" | "rsync" | "find"
+    )
+}
+
+pub fn matches_git_mutations(value: &str) -> bool {
+    matches!(
+        value,
+        "add"
+            | "am"
+            | "apply"
+            | "checkout"
+            | "clean"
+            | "commit"
+            | "merge"
+            | "mv"
+            | "pull"
+            | "rebase"
+            | "reset"
+            | "restore"
+            | "revert"
+            | "rm"
+            | "stash"
+            | "switch"
+            | "cherry-pick"
+    )
+}
+
+pub fn matches_writes_last_operand(value: &str) -> bool {
+    matches!(value, "cp" | "install" | "ln" | "rsync" | "scp")
+}
+
+pub fn matches_writes_every_operand(value: &str) -> bool {
+    matches!(
+        value,
+        "rm" | "rmdir"
+            | "unlink"
+            | "truncate"
+            | "shred"
+            | "touch"
+            | "chmod"
+            | "chown"
+            | "chgrp"
+            | "chattr"
+            | "setfacl"
+            | "mkdir"
+            | "mv"
+            | "patch"
+            | "dos2unix"
+            | "unix2dos"
+            | "xattr"
+            | "ed"
+            | "ex"
+            | "vi"
+            | "vim"
+            | "nvim"
+            | "nano"
+            | "emacs"
+    )
+}
+
+pub fn matches_inplace_editors(value: &str) -> bool {
+    matches!(value, "sed" | "perl" | "ruby")
+}

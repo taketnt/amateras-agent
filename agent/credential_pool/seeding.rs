@@ -50,3 +50,7 @@ crate::hermes_cli::config::readers! {
         base_url,
     }
 }
+
+pub fn matches_env_seed_profile_base_url(value: &str) -> bool {
+    matches!(value, "kimi-coding" | "zai")
+}

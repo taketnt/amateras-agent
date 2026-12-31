@@ -110,3 +110,14 @@ crate::hermes_cli::config::readers! {
         local_runtime_enabled ["local_runtime", "enabled"],
     }
 }
+
+pub fn matches_download_phases(value: &str) -> bool {
+    matches!(
+        value,
+        "starting" | "installing-runtime" | "downloading-runtime" | "downloading"
+    )
+}
+
+pub fn matches_llamacpp_providers(value: &str) -> bool {
+    matches!(value, "llamacpp" | "llama.cpp" | "llama-cpp")
+}

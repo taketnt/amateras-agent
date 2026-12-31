@@ -217,3 +217,11 @@ pub fn live_writer_holds_db(path: &Path) -> bool {
     })();
     probe.is_err()
 }
+
+pub fn matches_state_db_names(value: &str) -> bool {
+    matches!(value, "state.db" | "state.db-wal" | "state.db-shm")
+}
+
+pub fn matches_python_short_options_with_operands(value: &str) -> bool {
+    matches!(value, "Q" | "W" | "X")
+}

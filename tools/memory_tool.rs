@@ -107,3 +107,5 @@ crate::hermes_cli::config::readers! {
         memory,
     }
 }
+
+pub const ORDERED_BG_DELETE_ACTIONS: &[&str] = &["replace", "remove", "patch"];

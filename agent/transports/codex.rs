@@ -432,3 +432,29 @@ crate::hermes_cli::config::readers! {
         effort,
     }
 }
+
+pub fn matches_openai_responses_hosts(value: &str) -> bool {
+    matches!(value, "api.openai.com" | "chatgpt.com")
+}
+
+pub fn matches_public_openai_responses_hosts(value: &str) -> bool {
+    matches!(
+        value,
+        "api.openai.com" | "us.api.openai.com" | "eu.api.openai.com"
+    )
+}
+
+pub const ORDERED_EXTENDED_PROMPT_CACHE_MODELS: &[&str] = &[
+    "gpt-5.5-pro",
+    "gpt-5.5",
+    "gpt-5.4",
+    "gpt-5.2",
+    "gpt-5.1-codex-max",
+    "gpt-5.1-codex-mini",
+    "gpt-5.1-chat-latest",
+    "gpt-5.1-codex",
+    "gpt-5.1",
+    "gpt-5-codex",
+    "gpt-5",
+    "gpt-4.1",
+];

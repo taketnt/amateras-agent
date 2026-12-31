@@ -269,6 +269,21 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn lookup_platform_env_vars(key: &str) -> Option<&'static str> {
+    match key {
+        "telegram" => Some("TELEGRAM_BOT_TOKEN"),
+        "discord" => Some("DISCORD_BOT_TOKEN"),
+        "slack" => Some("SLACK_BOT_TOKEN"),
+        "whatsapp" => Some("WHATSAPP_ENABLED"),
+        "signal" => Some("SIGNAL_HTTP_URL"),
+        "email" => Some("EMAIL_ADDRESS"),
+        "sms" => Some("TWILIO_ACCOUNT_SID"),
+        "matrix" => Some("MATRIX_HOMESERVER_URL"),
+        "mattermost" => Some("MATTERMOST_URL"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

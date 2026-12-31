@@ -16,3 +16,5 @@ pub fn mask(line: &str) -> String {
     }
     line.into()
 }
+
+pub const ORDERED_CODE_KEYWORDS: &[&str] = &["none", "null", "true", "false", "nil", "undefined"];

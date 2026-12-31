@@ -200,3 +200,17 @@ impl WaitPolicy<'_> {
         Ok(cap_to_run_budget(t, self.remaining))
     }
 }
+
+pub fn matches_basic_toolsets(value: &str) -> bool {
+    matches!(
+        value,
+        "web" | "terminal" | "vision" | "creative" | "reasoning"
+    )
+}
+
+pub fn matches_composite_toolsets(value: &str) -> bool {
+    matches!(
+        value,
+        "research" | "development" | "analysis" | "content_creation" | "full_stack"
+    )
+}

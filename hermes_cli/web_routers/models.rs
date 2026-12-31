@@ -60,3 +60,21 @@ crate::hermes_cli::config::readers! {
         moa,
     }
 }
+
+pub const ORDERED_CAPABILITY_FIELDS: &[&str] = &[
+    "supports_tools",
+    "supports_vision",
+    "supports_reasoning",
+    "context_window",
+    "max_output_tokens",
+    "model_family",
+];
+
+pub const ORDERED_MOA_PRESET_FIELDS: &[&str] = &[
+    "reference_temperature",
+    "aggregator_temperature",
+    "reference_timeout",
+    "degraded_reference_policy",
+    "fanout",
+    "enabled",
+];

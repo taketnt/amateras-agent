@@ -174,3 +174,7 @@ pub fn maintain_after_commit(
         merge();
     }
 }
+
+pub fn matches_wrapper_names(value: &str) -> bool {
+    matches!(value, "_write_sql" | "_write_rowcount")
+}

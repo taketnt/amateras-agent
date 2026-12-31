@@ -99,3 +99,30 @@ crate::native::records::record! {
         crop_offset: serde_json::Map<String, serde_json::Value>,
     }
 }
+
+pub fn lookup_video_mime_types(key: &str) -> Option<&'static str> {
+    match key {
+        ".mp4" | ".avi" | ".mkv" => Some("video/mp4"),
+        ".webm" => Some("video/webm"),
+        ".mov" => Some("video/mov"),
+        ".mpeg" | ".mpg" => Some("video/mpeg"),
+        _ => None,
+    }
+}
+
+pub fn matches_gemini_providers(value: &str) -> bool {
+    matches!(
+        value,
+        "google" | "gemini" | "google-gemini" | "google-vertex-gemini"
+    )
+}
+
+pub const ORDERED_SIZE_ERROR_HINTS: &[&str] = &[
+    "too large",
+    "payload",
+    "413",
+    "content_too_large",
+    "request_too_large",
+    "exceeds",
+    "size limit",
+];

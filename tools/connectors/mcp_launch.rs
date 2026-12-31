@@ -147,3 +147,32 @@ crate::hermes_cli::config::readers! {
         cwd,
     }
 }
+
+pub fn matches_wrappers(value: &str) -> bool {
+    matches!(
+        value,
+        "env"
+            | "sudo"
+            | "doas"
+            | "nohup"
+            | "setsid"
+            | "nice"
+            | "ionice"
+            | "time"
+            | "timeout"
+            | "stdbuf"
+            | "command"
+            | "exec"
+            | "busybox"
+            | "chroot"
+            | "xargs"
+            | "uv"
+            | "uvx"
+            | "npx"
+            | "pnpm"
+            | "bunx"
+            | "pipx"
+            | "poetry"
+            | "yarn"
+    )
+}

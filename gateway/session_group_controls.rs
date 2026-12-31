@@ -330,3 +330,5 @@ pub fn list_all_groups(
         .collect();
     Ok(json!({"rooms":page,"next_offset":next,"unread_profiles":unread}))
 }
+
+pub const ORDERED_ASSET_EXTS: &[&str] = &["png", "jpg", "webp"];

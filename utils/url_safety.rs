@@ -440,6 +440,30 @@ crate::native::failure::named! {
     SSRFConnectionBlocked: ["ValueError", "Exception"],
 }
 
+pub const ORDERED_METADATA_V4: &[&str] = &[
+    "169.254.169.254",
+    "169.254.170.2",
+    "169.254.169.253",
+    "100.100.100.200",
+];
+
+pub const ORDERED_PROXY_ENV_VARS: &[&str] = &[
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+];
+
+pub fn matches_http_schemes(value: &str) -> bool {
+    matches!(value, "http" | "https")
+}
+
+pub fn matches_trusted_private_ip_hosts(value: &str) -> bool {
+    matches!(value, "multimedia.nt.qq.com.cn")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

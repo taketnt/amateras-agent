@@ -241,3 +241,41 @@ crate::native::records::record! {
         delegate_owner: Option<String> => null,
     }
 }
+
+pub fn lookup_chat_type_prefix(key: &str) -> Option<&'static str> {
+    match key {
+        "group" => Some("group: "),
+        "channel" => Some("channel: "),
+        _ => None,
+    }
+}
+
+pub fn source_description(source: &Value) -> String {
+    if read(source, "platform") == "local" {
+        return "CLI terminal".into();
+    }
+    let kind = read(source, "chat_type");
+    let label = |keys: [&str; 2]| {
+        keys.into_iter()
+            .map(|key| read(source, key))
+            .find(|s| !s.is_empty())
+    };
+    let mut desc = if kind == "dm" {
+        format!(
+            "DM with {}",
+            label(["user_name", "user_id"]).unwrap_or("user")
+        )
+    } else {
+        format!(
+            "{}{}",
+            lookup_chat_type_prefix(kind).unwrap_or_default(),
+            label(["chat_name", "chat_id"]).unwrap_or_default()
+        )
+    };
+    let thread = read(source, "thread_id");
+    if !thread.is_empty() {
+        desc.push_str(", thread: ");
+        desc.push_str(thread)
+    }
+    desc
+}

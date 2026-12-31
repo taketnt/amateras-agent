@@ -39,3 +39,7 @@ pub fn ensure_compression_schema(conn: &mut Connection) -> Result<()> {
  conversation_id TEXT PRIMARY KEY,holder TEXT NOT NULL,acquired_at REAL NOT NULL,expires_at REAL NOT NULL);")?;
     tx.commit()
 }
+
+pub const ORDERED_FTS5_SHADOW_SUFFIXES: &[&str] = &["content", "data", "docsize", "idx", "config"];
+
+pub const ORDERED_FTS_TRIGRAM_EXCLUDED_SOURCES: &[&str] = &["cron", "subagent"];

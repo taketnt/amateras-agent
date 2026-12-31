@@ -118,3 +118,61 @@ crate::native::records::record! {
         previous_names: Vec<String> => [],
     }
 }
+
+pub const ORDERED_DEFAULT_EXPORT_INCLUDE_ROOT: &[&str] = &[
+    "config.yaml",
+    "SOUL.md",
+    "MEMORY.md",
+    "USER.md",
+    "todo.json",
+    "system_prompt.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".cursorrules",
+    "desktop.json",
+    "skills",
+    "cron",
+    "scripts",
+    "sessions",
+    "plugins",
+    "memories",
+    "knowledge",
+    "preferences",
+];
+
+pub const ORDERED_CLONE_ALL_STRIP: &[&str] = &[
+    "gateway.pid",
+    "gateway_state.json",
+    "processes.json",
+    "bot-desktop/launcher.pid",
+    "bot-desktop/env",
+    "bot-desktop/rfb.sock",
+    "bot-desktop/lease.json",
+    "bot-desktop/lease.lock",
+    "bot-desktop/browser-profile/DevToolsActivePort",
+    "bot-desktop/browser-profile/SingletonLock",
+    "bot-desktop/browser-profile/SingletonCookie",
+    "bot-desktop/browser-profile/SingletonSocket",
+];
+
+pub const ORDERED_CLONE_SUBDIR_FILES: &[&str] = &[
+    "memories/MEMORY.md",
+    "memories/USER.md",
+    "cache/revoked-skills.json",
+];
+
+pub const ORDERED_CLONE_CONFIG_FILES: &[&str] = &["config.yaml", ".env", "SOUL.md"];
+
+pub const ORDERED_CLONE_MATERIALIZE: &[&str] = &[".env", "config.yaml", "auth.json", "SOUL.md"];
+
+pub const ORDERED_PROFILE_DIRS: &[&str] = &[
+    "memories",
+    "sessions",
+    "skills",
+    "skins",
+    "logs",
+    "plans",
+    "workspace",
+    "cron",
+    "home",
+];

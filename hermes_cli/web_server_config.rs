@@ -92,3 +92,20 @@ crate::hermes_cli::config::readers! {
         model,
     }
 }
+
+pub fn matches_aux_task_slots(value: &str) -> bool {
+    matches!(
+        value,
+        "vision"
+            | "compression"
+            | "approval"
+            | "mcp"
+            | "title_generation"
+            | "review"
+            | "voice_chat"
+            | "triage_specifier"
+            | "kanban_decomposer"
+            | "profile_describer"
+            | "curator"
+    )
+}

@@ -14,3 +14,10 @@ pub fn strip_gateway_credentials(headers: &mut Fields, query: &mut Fields) {
     super::web_server_chat::strip_credentials(query);
     query.retain(|k, _| !k.eq_ignore_ascii_case("profile"));
 }
+
+pub fn matches_gateway_query_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "token" | "ticket" | "internal" | "display_ticket" | "attach" | "profile"
+    )
+}

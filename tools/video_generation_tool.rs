@@ -82,3 +82,12 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+pub fn lookup_reference_descriptions(key: &str) -> Option<&'static str> {
+    match key {
+        "image" => Some("Reference images (subjects, characters, style)"),
+        "video" => Some("Reference video clips (motion, camera, appearance)"),
+        "audio" => Some("Reference audio clips (voice, music, rhythm)"),
+        _ => None,
+    }
+}

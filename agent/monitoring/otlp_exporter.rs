@@ -82,3 +82,5 @@ pub fn project_batch(events: &[MonitoringEvent]) -> Vec<Value> {
 crate::native::failure::named! {
     OTLPUnavailable: ["RuntimeError", "Exception"],
 }
+
+pub const ORDERED_SIGNAL_SUFFIXES: &[&str] = &["/v1/traces", "/v1/metrics"];

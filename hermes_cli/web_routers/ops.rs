@@ -129,3 +129,7 @@ crate::hermes_cli::config::readers! {
         hooks,
     }
 }
+
+pub fn matches_form_true(value: &str) -> bool {
+    matches!(value, "1" | "true" | "on" | "yes")
+}

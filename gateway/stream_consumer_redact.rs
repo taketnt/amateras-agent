@@ -69,3 +69,6 @@ pub fn redact_settled(
     output.push_str(&text[end..]);
     (output, settled)
 }
+
+pub const ORDERED_UNANCHORED_LITERALS: &[&str] =
+    &["eyJ", "LS0tLS1CRUdJTi", "AGE-SECRET-KEY-1", "mfa."];

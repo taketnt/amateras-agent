@@ -23,6 +23,18 @@ pub fn display_language_error(value: &str, catalog: &mut impl Languages) -> Opti
     ))
 }
 
+impl Languages for crate::agent::i18n_layers::Catalog {
+    fn discover_plugins(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+    fn reset_cache(&mut self) {}
+    fn resolve(&self, value: &str) -> Option<String> {
+        self.resolve_language_id(value)
+    }
+    fn supported(&self) -> Vec<String> {
+        self.languages().into_iter().map(str::to_owned).collect()
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

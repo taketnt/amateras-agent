@@ -1,0 +1,27 @@
+use super::{i18n_layers::Catalog, review_signals::ReviewSignals};
+pub fn classify_review_result(catalog: &Catalog, lang: &str, actions: &[String]) -> ReviewSignals {
+    let label = |key: &str| {
+        catalog
+            .t(
+                lang,
+                &format!("display.review.label.{key}"),
+                &Default::default(),
+            )
+            .to_lowercase()
+    };
+    let labels = [label("skill"), label("memory"), label("user")];
+    let mut done = ReviewSignals::default();
+    for line in actions {
+        let text = line
+            .trim_start()
+            .trim_start_matches('📝')
+            .trim_start()
+            .to_lowercase();
+        done.skills |= text.starts_with("skill") || text.starts_with(&labels[0]);
+        done.memory |= text.starts_with("memory")
+            || text.starts_with("user profile")
+            || text.starts_with(&labels[1])
+            || text.starts_with(&labels[2]);
+    }
+    done
+}

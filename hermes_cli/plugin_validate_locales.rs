@@ -16,17 +16,7 @@ pub struct Report {
     pub warnings: Vec<String>,
 }
 
-fn valid_id(id: &str) -> bool {
-    let mut parts = id.split('-');
-    let head = parts.next().unwrap_or_default();
-    (2..=3).contains(&head.len())
-        && head.bytes().all(|b| b.is_ascii_lowercase())
-        && parts.all(|p| {
-            (2..=8).contains(&p.len())
-                && p.bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
-        })
-}
+use crate::agent::i18n_layers::valid_id;
 
 fn flatten(doc: &Value, prefix: &str, keys: &mut Keys, bad: &mut Keys) {
     match doc {

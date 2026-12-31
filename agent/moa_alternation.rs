@@ -1,0 +1,30 @@
+use serde_json::Value;
+pub fn destination_key(runtime: &Value) -> (&str, &str) {
+    let route = runtime["base_url"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .or_else(|| runtime["provider"].as_str())
+        .unwrap_or_default();
+    (
+        route.trim().trim_end_matches('/'),
+        runtime["model"].as_str().unwrap_or_default().trim(),
+    )
+}
+pub fn merge_same_role_messages(messages: &[Value]) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for msg in messages {
+        if let Some(prev) = out
+            .last_mut()
+            .filter(|last| last["role"] == "user" && msg["role"] == "user")
+        {
+            if let Some(content) =
+                super::agent_runtime_helpers::merge_user_content(&prev["content"], &msg["content"])
+            {
+                prev["content"] = content;
+                continue;
+            }
+        }
+        out.push(msg.clone());
+    }
+    out
+}

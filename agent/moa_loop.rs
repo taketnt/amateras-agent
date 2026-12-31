@@ -1,0 +1,72 @@
+//! Prepare advisor results for a host-supplied aggregator. No calls or trace uploads.
+use super::{moa_accounting::Spend, moa_trace::slot_metrics, redact::Policy};
+use crate::hermes_cli::moa_config::Privacy;
+use serde_json::Value;
+pub struct Reference<'a> {
+    pub label: &'a str,
+    pub text: &'a str,
+    pub usage: &'a Value,
+}
+pub struct Guidance {
+    pub prompt: String,
+    pub metrics: Vec<Value>,
+    pub spend: Spend,
+    pub all_failed: bool,
+}
+pub fn guidance_inputs(
+    outputs: &[Reference<'_>],
+    privacy: Privacy,
+    silent: bool,
+    policy: &Policy,
+) -> Guidance {
+    let mut good = Vec::new();
+    let mut failed = Vec::new();
+    let mut metrics = Vec::new();
+    let mut spend = Spend::default();
+    for reference in outputs {
+        let Reference { label, text, usage } = *reference;
+        spend.record(usage);
+        let displayed = if privacy == Privacy::Off {
+            text.into()
+        } else {
+            redact_reference_text(policy, text)
+        };
+        metrics.push(slot_metrics(label, usage, Some(&displayed)));
+        let prefix = text.trim_start().to_ascii_lowercase();
+        if prefix.starts_with("[failed:") || prefix.starts_with("[skipped:") {
+            failed.push(label);
+            continue;
+        }
+        let body = if privacy == Privacy::Full {
+            &displayed
+        } else {
+            text
+        };
+        good.push(format!("Reference {} — {label}:\n{body}", good.len() + 1));
+    }
+    let all_failed = !outputs.is_empty() && good.is_empty();
+    if !silent && !failed.is_empty() {
+        good.push(format!(
+            "[Reference models unavailable: {}]",
+            failed.join(", ")
+        ))
+    }
+    Guidance {
+        prompt: good.join("\n\n"),
+        metrics,
+        spend,
+        all_failed,
+    }
+}
+fn redact_reference_text(policy: &Policy, text: &str) -> String {
+    use regex_lite::Regex;
+    use std::sync::LazyLock;
+    static EMAIL: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b").expect("email")
+    });
+    static PHONE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\+?[0-9][0-9(). -]{7,}[0-9]").expect("phone"));
+    let masked = policy.text(text);
+    let clean = EMAIL.replace_all(&masked, "[redacted email]");
+    PHONE.replace_all(&clean, "[redacted phone]").into_owned()
+}

@@ -520,6 +520,12 @@ assert_eq!(result["ok"], true);
 
 `plugins::__init__::refresh_model_providers` は明示的に有効にした組み込みプロバイダーをまとめて読み込みます。更新に失敗した場合は直前の設定を保持します。
 
+## 言語設定と会話処理
+
+`agent::i18n_layers::Catalog` はプロファイルごとに作成し、呼び出し側が用意した辞書を読み込ませます。組み込み、個別の上書き、言語パックの順に適用します。言語名の一覧は辞書の登録状況を反映します。翻訳ファイルの自動探索は行いません。
+
+レビュー、入力の読み込み進捗、会話途中の質問、複数モデルの結果集約はライブラリとして利用できます。呼び出し側が会話ごとの状態を保持し、権限確認とモデルの実行を担当します。
+
 ## ローカルGateway
 
 両版の `amateras gateway PORT` は 127.0.0.1 のみで待ち受けます。単一利用者向けの接続検証用です。外部へ公開しないでください。空白を含まない印字可能なASCIIの秘密値を `AMATERAS_API_SERVER_KEY` に設定してください。全リクエストでBearer認証が必要です。
@@ -2793,7 +2799,27 @@ fn run_report(
 | [hermes_cli/config_defaults_auxiliary](hermes_cli/config_defaults_auxiliary.rs) | [hermes_cli/config_defaults_auxiliary.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_defaults_auxiliary.py) | 1.0.6 | 一部対応 | 補助モデルの初期値と上書き。推論は起動しない |
 | [hermes_cli/config_issues](hermes_cli/config_issues.rs) | [hermes_cli/config_issues.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_issues.py) | 1.0.6 | 一部対応 | 設定診断の重大度・説明・対処の共通形式 |
 | [hermes_cli/config_key_notices](hermes_cli/config_key_notices.rs) | [hermes_cli/config_key_notices.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_key_notices.py) | 1.0.6 | 対応 | 未定義の設定キーの拒否理由と修正候補を端末の色設定に従って表示 |
-| [hermes_cli/config_language](hermes_cli/config_language.rs) | [hermes_cli/config_language.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_language.py) | 1.0.6 | 一部対応 | 言語パックの検出とキャッシュ再読込、言語選択の検証。辞書はホスト提供 |
+| [hermes_cli/config_language](hermes_cli/config_language.rs) | [hermes_cli/config_language.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_language.py) | 1.0.6 | 一部対応 | 言語パックの検出とキャッシュ再読込、言語選択の検証。辞書はホスト提供。登録済みの辞書に対する言語設定の解決 |
+| [agent/background_review](agent/background_review.rs) | [agent/background_review.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/background_review.py) | 1.0.6 | 一部対応 | 現在の言語と英語のラベルからレビュー結果を分類 |
+| [agent/i18n](agent/i18n.rs) | [agent/i18n.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/i18n.py) | 1.0.6 | 一部対応 | 言語別名、地域指定、英語へのフォールバックと名前付き置換 |
+| [agent/i18n_languages](agent/i18n_languages.rs) | [agent/i18n_languages.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/i18n_languages.py) | 1.0.6 | 一部対応 | 各言語の自称、文字方向、利用可能な表示先の一覧 |
+| [agent/i18n_layers](agent/i18n_layers.rs) | [agent/i18n_layers.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/i18n_layers.py) | 1.0.6 | 一部対応 | YAML辞書の展開、上書きとパックの登録・解除 |
+| [agent/idle_schedule](agent/idle_schedule.rs) | [agent/idle_schedule.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/idle_schedule.py) | 1.0.6 | 一部対応 | 初回の基準時刻設定と実行間隔の判定 |
+| [agent/kanban_stop](agent/kanban_stop.rs) | [agent/kanban_stop.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/kanban_stop.py) | 1.0.6 | 一部対応 | 作業の引き渡し操作と再通知の判定 |
+| [agent/kanban_turn_recovery](agent/kanban_turn_recovery.rs) | [agent/kanban_turn_recovery.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/kanban_turn_recovery.py) | 1.0.6 | 一部対応 | 再試行可能な失敗の選別と待機時間 |
+| [agent/local_prompt_progress](agent/local_prompt_progress.rs) | [agent/local_prompt_progress.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/local_prompt_progress.py) | 1.0.6 | 一部対応 | 入力読み込み専用チャンクの判別と経過時間の集計 |
+| [agent/moa_accounting](agent/moa_accounting.rs) | [agent/moa_accounting.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/moa_accounting.py) | 1.0.6 | 一部対応 | 参照モデルのトークンと費用の集計・取り出し |
+| [agent/moa_alternation](agent/moa_alternation.rs) | [agent/moa_alternation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/moa_alternation.py) | 1.0.6 | 一部対応 | 集約先の識別と連続した利用者発言の結合 |
+| [agent/moa_loop](agent/moa_loop.rs) | [agent/moa_loop.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/moa_loop.py) | 1.0.6 | 一部対応 | 失敗した参照結果の除外、通知と個人情報のマスク |
+| [agent/moa_trace](agent/moa_trace.rs) | [agent/moa_trace.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/moa_trace.py) | 1.0.6 | 一部対応 | 参照モデルごとの使用量と出力の整形 |
+| [agent/oneshot_footprint](agent/oneshot_footprint.rs) | [agent/oneshot_footprint.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/oneshot_footprint.py) | 1.0.6 | 一部対応 | 単発実行時に委譲の継続操作を除外 |
+| [agent/prompt_suggestion](agent/prompt_suggestion.rs) | [agent/prompt_suggestion.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/prompt_suggestion.py) | 1.0.6 | 一部対応 | 候補の採用判定と利用頻度の調整 |
+| [agent/review_idle_queue](agent/review_idle_queue.rs) | [agent/review_idle_queue.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/review_idle_queue.py) | 1.0.6 | 一部対応 | 同じセッションのレビューの統合と待機期限 |
+| [agent/review_signals](agent/review_signals.rs) | [agent/review_signals.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/review_signals.py) | 1.0.6 | 一部対応 | メモリとスキルのレビュー時期の判定 |
+| [agent/side_question](agent/side_question.rs) | [agent/side_question.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/side_question.py) | 1.0.6 | 一部対応 | 未完了の会話末尾の除外と履歴の要約 |
+| [agent/side_question_lease](agent/side_question_lease.rs) | [agent/side_question_lease.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/side_question_lease.py) | 1.0.6 | 一部対応 | プロファイルとターンを指定した期限付きの一回限りの許可 |
+| [agent/side_question_request](agent/side_question_request.rs) | [agent/side_question_request.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/side_question_request.py) | 1.0.6 | 一部対応 | 外部ツールを含む要求の拒否とテキスト専用の要求構築 |
+| [hermes_cli/moa_config](hermes_cli/moa_config.rs) | [hermes_cli/moa_config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/moa_config.py) | 1.0.6 | 一部対応 | 参照モデルの出力をマスクする範囲の正規化 |
 | [hermes_cli/config_secret_display](hermes_cli/config_secret_display.rs) | [hermes_cli/config_secret_display.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_secret_display.py) | 1.0.6 | 一部対応 | 数値を含む秘密値のマスクと環境変数参照の保持。拡張版では[深さ20超を非表示](hermes_cli/config_secret_display.patch.rs) |
 | [hermes_cli/config_turn_limit](hermes_cli/config_turn_limit.rs) | [hermes_cli/config_turn_limit.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_turn_limit.py) | 1.0.6 | 対応 | 解決済みのターン上限を数値で表示し、上限なしを表す値だけを unlimited と表示 |
 | [hermes_cli/config_defaults_env](hermes_cli/config_defaults_env.rs) | [hermes_cli/config_defaults_env.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_defaults_env.py) | 1.0.6 | 一部対応 | 環境設定の項目生成、遅延読込と再入・再試行制御。挿入順保持なし |
@@ -3140,7 +3166,7 @@ fn run_report(
 | [hermes_cli/machine_notes](hermes_cli/machine_notes.rs) | [hermes_cli/machine_notes.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/machine_notes.py) | 1.0.6 | 一部対応 | machine_factsと共通の正規化を使用してメモを原子的に保存。共有ロックはホスト側 |
 | [hermes_cli/npm_engine](hermes_cli/npm_engine.rs) | [hermes_cli/npm_engine.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/npm_engine.py) | 1.0.6 | 一部対応 | 廃止したnpm再試行を停止処理へ引き渡す。旧更新プロセスの終了はホスト側 |
 | [hermes_cli/plugin_rpc](hermes_cli/plugin_rpc.rs) | [hermes_cli/plugin_rpc.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/plugin_rpc.py) | 1.0.6 | 一部対応 | 呼出権限と待ち時間を検査し、不正な要求は配信前に拒否。実際のクライアントとの通信はホスト側 |
-| [hermes_cli/plugin_validate_locales](hermes_cli/plugin_validate_locales.rs) | [hermes_cli/plugin_validate_locales.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/plugin_validate_locales.py) | 1.0.6 | 一部対応 | ローカルの翻訳リソースとキーを照合。YAMLデコーダはホスト側 |
+| [hermes_cli/plugin_validate_locales](hermes_cli/plugin_validate_locales.rs) | [hermes_cli/plugin_validate_locales.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/plugin_validate_locales.py) | 1.0.6 | 一部対応 | ローカルの翻訳リソースとキーを照合。YAMLデコーダはホスト側。辞書登録と共通のID検査 |
 | [hermes_cli/plugin_cards](hermes_cli/plugin_cards.rs) | [hermes_cli/plugin_cards.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/plugin_cards.py) | 1.0.6 | 一部対応 | カード投稿の権限判定とGateway接続。イベント実行はホスト側 |
 | [hermes_cli/plugin_catalog](hermes_cli/plugin_catalog.rs) | [hermes_cli/plugin_catalog.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/plugin_catalog.py) | 1.0.6 | 一部対応 | ローカルカタログのキャッシュ照合、検索と撤回判定。外部取得なし |
 | [hermes_cli/plugin_events](hermes_cli/plugin_events.rs) | [hermes_cli/plugin_events.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/plugin_events.py) | 1.0.6 | 一部対応 | セッション単位のイベント配信と利用可否。非同期処理は未接続 |

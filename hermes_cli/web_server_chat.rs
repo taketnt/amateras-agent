@@ -13,3 +13,11 @@ pub fn is_transport_field(key: &str) -> bool {
 pub fn matches_wildcard_hosts(value: &str) -> bool {
     matches!(value, "0.0.0.0" | "::")
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        bytes,
+        text,
+        type_field ["type"],
+    }
+}

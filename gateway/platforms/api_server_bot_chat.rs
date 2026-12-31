@@ -204,3 +204,11 @@ pub fn await_peer_receipt(
         std::thread::sleep(Duration::from_millis(5).min(timeout.saturating_sub(start.elapsed())));
     }
 }
+
+crate::native::inputs::fields! {
+    Body {
+        id,
+        session_id,
+        title || "",
+    }
+}

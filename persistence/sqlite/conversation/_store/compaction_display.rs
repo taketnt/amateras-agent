@@ -313,3 +313,15 @@ pub fn later_copy_ids(rows: &[Value], display: bool) -> HashSet<i64> {
     }
     skip
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        compressed_summary ["_compressed_summary"],
+        content,
+        display_kind,
+        display_metadata || {},
+        role,
+        row_id ["_row_id"],
+        tool_calls,
+    }
+}

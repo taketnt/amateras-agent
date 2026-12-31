@@ -93,6 +93,12 @@ pub fn apply_device_parameter(
     }
     out
 }
+crate::native::inputs::fields! {
+    Params {
+        properties || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -266,3 +266,10 @@ pub fn note_tool_call<R: SessionRepository>(
     }
     Ok(())
 }
+
+crate::native::inputs::fields! {
+    Args {
+        command,
+        workdir,
+    }
+}

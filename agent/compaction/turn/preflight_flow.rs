@@ -566,3 +566,9 @@ crate::native::records::snapshot! {
 crate::native::patterns::compiled!(PATH_TOKEN_SEPARATORS_PATTERN, r#"([\s\"']+)"#);
 
 crate::native::patterns::compiled!(PNG_SUFFIX_PATTERN, r#"(?i)\.png"#);
+
+crate::native::inputs::fields! {
+    Msg {
+        timestamp,
+    }
+}

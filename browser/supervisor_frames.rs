@@ -161,3 +161,14 @@ impl Frames {
         json!({"top":top.view(),"children":children,"truncated":truncated})
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        frame || {},
+        frame_id ["frameId"],
+        parent_frame_id ["parentFrameId"],
+        reason || "remove",
+        session_id ["sessionId"],
+        target_info ["targetInfo"] || {},
+    }
+}

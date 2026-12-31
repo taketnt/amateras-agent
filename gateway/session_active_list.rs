@@ -79,3 +79,9 @@ pub fn active_list(
     }
     Ok(json!({"sessions":rows}))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        current_session_id || "",
+    }
+}

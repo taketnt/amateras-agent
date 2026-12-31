@@ -70,3 +70,9 @@ fn cooldown_precedence_and_caps() {
     assert_eq!(rate_limit_wait(&Value::Null, 1, 1.), Some(1.5));
     assert_eq!(rate_limit_wait(&Value::Null, 64, 0.), Some(4.));
 }
+
+crate::native::inputs::fields! {
+    Response {
+        response_metadata ["ResponseMetadata"] => {},
+    }
+}

@@ -164,3 +164,14 @@ pub fn collect_auto_append_media_tags(
     }
     (tags, voice)
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        call_id || "",
+        role,
+        tool_call_id,
+    }
+    Payload {
+        success,
+    }
+}

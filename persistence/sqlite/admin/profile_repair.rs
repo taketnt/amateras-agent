@@ -559,3 +559,14 @@ impl ProfileRepairAdmin for SQLiteProfileRepairAdmin {
         .collect())
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        messages || [],
+        origin,
+        profile,
+        system_prompt,
+        tool_pin,
+        usage || [],
+    }
+}

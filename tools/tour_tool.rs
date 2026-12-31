@@ -117,3 +117,9 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+crate::native::inputs::fields! {
+    Args {
+        action => "",
+    }
+}

@@ -165,3 +165,12 @@ crate::hermes_cli::config::readers! {
         platforms,
     }
 }
+
+crate::native::inputs::fields! {
+    ExistingExtra {
+        enabled_explicit ["_enabled_explicit"] => false,
+    }
+    Extra {
+        enabled_explicit ["_enabled_explicit"] => false,
+    }
+}

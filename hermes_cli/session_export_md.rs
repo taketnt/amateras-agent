@@ -440,6 +440,18 @@ crate::native::patterns::compiled!(
     r#"- SHA256 of exported body: `([0-9a-f]{64})`"#
 );
 
+crate::native::inputs::fields! {
+    Message {
+        content,
+        created_at,
+        name,
+        role || "message",
+        timestamp,
+        tool_calls,
+        tool_name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

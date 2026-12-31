@@ -110,3 +110,18 @@ pub(super) fn narrow(schema: &mut serde_json::Value, max: usize, independent: bo
 }
 
 pub const ORDERED_MODEL_HIDDEN_TASK_FIELDS: &[&str] = &["acp_command", "acp_args"];
+
+crate::native::inputs::fields! {
+    Args {
+        action,
+        context,
+        goal,
+        images,
+        max_iterations,
+        message,
+        output_schema,
+        role,
+        subagent_id,
+        tasks,
+    }
+}

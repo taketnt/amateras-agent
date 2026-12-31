@@ -43,3 +43,11 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+crate::native::inputs::fields! {
+    Args {
+        emoji => "",
+        message_row_id,
+        messages_back,
+    }
+}

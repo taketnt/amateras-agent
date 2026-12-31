@@ -35,6 +35,13 @@ pub fn may_reuse(
         && session.get("real_profile_choice").is_none()
 }
 
+crate::native::inputs::fields! {
+    Msg {
+        id,
+        result || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

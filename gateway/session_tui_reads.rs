@@ -112,3 +112,24 @@ fn project_reading(usage: &Value, stats: &Value, estimate: &Value, window: u64) 
         .map_err(|_| AuthorityRefusal::new("invalid_context_breakdown"))?;
     Ok(result)
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        role || "unknown",
+    }
+    Payload {
+        context_max,
+        context_source,
+        context_used,
+        estimated_total || 0,
+    }
+    Usage {
+        context_estimated => false,
+        context_max || 0,
+        context_percent || 0,
+        context_source,
+        context_used || 0,
+        model || "",
+        usage,
+    }
+}

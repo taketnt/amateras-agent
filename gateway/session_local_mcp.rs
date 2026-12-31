@@ -127,3 +127,9 @@ pub fn private_mutation_payload(
     let servers = separate(&mut payload["mcp_servers"])?;
     Ok((payload, Some(servers)))
 }
+
+crate::native::inputs::fields! {
+    Request {
+        editor || {},
+    }
+}

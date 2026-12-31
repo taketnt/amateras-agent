@@ -200,3 +200,10 @@ fn blake2b_128(input: &[u8]) -> [u8; 16] {
     out[8..].copy_from_slice(&h[1].to_le_bytes());
     out
 }
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        model,
+        model_id ["modelId"],
+    }
+}

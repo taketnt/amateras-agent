@@ -165,6 +165,26 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Params {
+        args || [],
+        body,
+        entrypoint,
+        forward,
+        kwargs || {},
+        load,
+        manifest,
+        name,
+        promote,
+        query || "",
+        ref_field ["ref"],
+        refs,
+        report_delivery,
+        revision || "",
+        value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

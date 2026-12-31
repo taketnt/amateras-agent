@@ -341,3 +341,21 @@ pub const ORDERED_FOLLOW_AGENT_KEYS: &[&str] = &[
     "disabled_toolsets",
     "coding_context",
 ];
+
+crate::native::inputs::fields! {
+    Params {
+        base_url,
+        checkpoints,
+        cwd_explicit,
+        editor,
+        follow_profile_config,
+        ignore_user_config => false,
+        project_id,
+        provider,
+        row_cwd,
+        safe_mode => false,
+        skills => [],
+        source => "cli",
+        toolsets,
+    }
+}

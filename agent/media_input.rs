@@ -404,6 +404,17 @@ pub fn matches_audio_extensions(value: &str) -> bool {
 
 crate::native::patterns::compiled!(DURATION_PATTERN, r#"^(?:(\d+)m)?(\d+(?:\.\d+)?)s$"#);
 
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        output,
+    }
+    Payload {
+        data || "",
+        format || "",
+    }
+}
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

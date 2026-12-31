@@ -101,6 +101,13 @@ pub fn normalize_tool_call_entries(args: &Value) -> Result<Vec<Entry>, String> {
         .collect()
 }
 
+crate::native::inputs::fields! {
+    Args {
+        arguments,
+        calls,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

@@ -49,3 +49,9 @@ crate::native::patterns::compiled!(
     MEMORY_PROVIDER_NAME_PATTERN,
     r#"\A(?:^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$)\z"#
 );
+
+crate::native::inputs::fields! {
+    Kwargs {
+        shell,
+    }
+}

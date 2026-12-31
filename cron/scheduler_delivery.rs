@@ -856,6 +856,13 @@ pub fn lookup_thread_reply_chat_type(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    Extra {
+        cron_continuable_surface,
+        cron_fresh_thread_per_run => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{

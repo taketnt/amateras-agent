@@ -147,6 +147,13 @@ pub fn takeover(
 
 crate::native::patterns::compiled!(SHA_PATTERN, r#"\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z"#);
 
+crate::native::inputs::fields! {
+    Request {
+        gateway_mode,
+        receipt || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

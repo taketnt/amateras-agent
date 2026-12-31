@@ -8,3 +8,15 @@ pub const ROUTER: &[Route] = &[
 ];
 
 crate::native::patterns::compiled!(VALID_CHANNEL_PATTERN, r#"^[A-Za-z0-9._-]{1,128}$"#);
+
+crate::native::inputs::fields! {
+    Msg {
+        bytes,
+        text,
+        type_field ["type"],
+    }
+    Payload {
+        line,
+        type_field ["type"] || "",
+    }
+}

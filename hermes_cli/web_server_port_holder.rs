@@ -17,3 +17,10 @@ crate::native::records::snapshot! {
         listener_address: String,
     }
 }
+
+crate::native::inputs::fields! {
+    Response {
+        ok,
+        result,
+    }
+}

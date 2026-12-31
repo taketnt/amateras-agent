@@ -721,3 +721,9 @@ crate::native::records::snapshot! {
 }
 
 crate::native::patterns::compiled!(TOKEN_PATTERN, r#"[A-Za-z0-9]+"#);
+
+crate::native::inputs::fields! {
+    Params {
+        properties,
+    }
+}

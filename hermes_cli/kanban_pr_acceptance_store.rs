@@ -119,6 +119,12 @@ pub fn record_acceptance(tx: &Transaction<'_>, id: &str, prepared: Prepared) -> 
     }
     Ok(true)
 }
+crate::native::inputs::fields! {
+    Metadata {
+        published_pr,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::kanban_pr_acceptance::Failure;

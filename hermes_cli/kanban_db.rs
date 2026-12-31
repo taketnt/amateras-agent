@@ -488,6 +488,15 @@ crate::native::patterns::compiled!(BOARD_SLUG_PATTERN, r#"^[a-z0-9][a-z0-9\-_]{0
 
 crate::native::patterns::compiled!(TASK_ID_PROSE_PATTERN, r#"\bt_[a-f0-9]{8,}\b"#);
 
+crate::native::inputs::fields! {
+    Metadata {
+        artifacts,
+    }
+    Payload {
+        source_status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

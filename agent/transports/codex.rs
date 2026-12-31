@@ -460,3 +460,41 @@ pub const ORDERED_EXTENDED_PROMPT_CACHE_MODELS: &[&str] = &[
 ];
 
 crate::native::patterns::compiled!(CRON_SESSION_ID_PATTERN, r#"^(cron_.+)_\d{8}_\d{6}$"#);
+
+crate::native::inputs::fields! {
+    Kwargs {
+        base_url,
+        client_video_read,
+        context_management,
+        endpoint,
+        include,
+        is_xai_responses,
+        issuer_kind,
+        issuer_model,
+        model,
+        reasoning,
+        replay_encrypted_reasoning => true,
+        service_tier,
+        tools,
+    }
+    Msg {
+        codex_reasoning_items,
+        role,
+        tool_call_id,
+        tool_calls || [],
+    }
+    Params {
+        cache_scope_id,
+        context_management,
+        instructions => "",
+        is_codex_backend,
+        max_tokens,
+        profile_reasoning,
+        reasoning_config,
+        replay_encrypted_reasoning => true,
+        request_overrides || {},
+        session_id,
+        text_verbosity,
+        timeout,
+    }
+}

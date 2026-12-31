@@ -96,3 +96,24 @@ crate::native::patterns::compiled!(
     MOA_EMAIL_PATTERN,
     r#"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"#
 );
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        extra_body,
+        max_tokens,
+        messages || [],
+        stream,
+        stream_options,
+        temperature,
+        timeout,
+        tools,
+    }
+    Message {
+        content,
+    }
+    Msg {
+        content,
+        role,
+        tool_calls,
+    }
+}

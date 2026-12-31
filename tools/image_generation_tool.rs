@@ -82,3 +82,16 @@ pub fn lookup_size_key_by_style(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        image_url,
+        prompt => "",
+        reference_image_urls,
+        upscale,
+    }
+    Payload {
+        image,
+        success,
+    }
+}

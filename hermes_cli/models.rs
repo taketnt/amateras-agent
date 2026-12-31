@@ -131,6 +131,12 @@ pub fn matches_deepinfra_surface_tags(value: &str) -> bool {
 
 pub const ORDERED_OPENCODE_FAMILIES: &[&str] = &["opencode-go", "opencode-zen"];
 
+crate::native::inputs::fields! {
+    Metadata {
+        tags,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

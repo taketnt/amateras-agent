@@ -67,3 +67,15 @@ pub fn matches_configuration_update_families(value: &str) -> bool {
 pub fn matches_at_most_low(value: &str) -> bool {
     matches!(value, "none" | "minimal" | "low")
 }
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        extra_body,
+        input,
+        messages,
+        model,
+        plugins,
+        reasoning,
+        tools,
+    }
+}

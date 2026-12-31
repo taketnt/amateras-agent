@@ -233,6 +233,12 @@ pub fn run_remote(
         })
         .collect()
 }
+crate::native::inputs::fields! {
+    Payload {
+        schemas,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

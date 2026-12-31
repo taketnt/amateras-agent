@@ -65,3 +65,13 @@ pub(super) fn read_resume(
     }
     Ok(result)
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        display_metadata,
+        timestamp,
+        tool_call_uid ["_tool_call_uid"],
+        tool_call_uids ["_tool_call_uids"],
+        tool_calls,
+    }
+}

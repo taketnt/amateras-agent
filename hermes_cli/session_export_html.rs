@@ -147,6 +147,17 @@ pub fn generate_html_export(session: &Value) -> String {
     generate_multi_session_html_export(std::slice::from_ref(session))
 }
 
+crate::native::inputs::fields! {
+    Msg {
+        content || "",
+        reasoning,
+        reasoning_content,
+        role => "unknown",
+        timestamp => 0,
+        tool_calls,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

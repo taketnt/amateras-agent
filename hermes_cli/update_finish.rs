@@ -73,6 +73,20 @@ pub fn finish_update(
     }
 }
 
+crate::native::inputs::fields! {
+    Request {
+        desktop,
+        gateway_mode,
+        plan,
+        pm_receipt,
+        pre_update_snapshot_id,
+        pre_update_version,
+        receipt,
+        restart_update => false,
+        windows_resume,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -102,3 +102,11 @@ fn append(
     tx.execute("UPDATE sessions SET row_count=row_count+1,revision=revision+1,updated_at=cast(?2 AS INTEGER),last_active=?2 WHERE id=?1",params![sid,now])?;
     Ok(rowid)
 }
+
+crate::native::inputs::fields! {
+    Metadata {
+        delegation_id,
+        delivery_notice => "",
+        presentation_suppressed,
+    }
+}

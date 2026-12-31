@@ -111,3 +111,9 @@ pub fn matches_labels_with_reason(value: &str) -> bool {
 }
 
 pub const ORDERED_OUTCOME_STATES: &[&str] = &["completed", "failed", "cancelled", "missed"];
+
+crate::native::inputs::fields! {
+    Body {
+        fire_at,
+    }
+}

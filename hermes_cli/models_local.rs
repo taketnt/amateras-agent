@@ -282,6 +282,12 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        models,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

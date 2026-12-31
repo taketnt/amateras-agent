@@ -192,3 +192,14 @@ fn names() {
     assert_eq!(app_title("googlecalendar"), "Google Calendar");
     assert_eq!(action("MY_TOOL_FETCH_DATA", "my-tool"), "fetch data");
 }
+
+crate::native::inputs::fields! {
+    Args {
+        calls,
+        names,
+        queries,
+    }
+    Arguments {
+        connector_alias,
+    }
+}

@@ -395,3 +395,9 @@ pub fn carry_unadmitted_user_message(result: &mut Value, input: &Value, options:
         rows.push(row);
     }
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        tool_call_id,
+    }
+}

@@ -325,6 +325,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Msg {
+        role,
+        tool_calls,
+    }
+}
+
 #[cfg(test)]
 mod validation_batch_tests {
     use super::*;

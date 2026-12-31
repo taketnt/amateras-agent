@@ -191,3 +191,11 @@ impl ProfileReconciler {
         Ok(result)
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        follow,
+        new_value ["new"] || "",
+        old || "",
+    }
+}

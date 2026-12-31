@@ -96,3 +96,15 @@ pub fn hud_tab_result(
     }
     out
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        persist_user_platform_id,
+        persist_user_timestamp,
+        task_id,
+    }
+    Payload {
+        surface_v1 || {},
+        text,
+    }
+}

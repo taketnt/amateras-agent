@@ -540,3 +540,12 @@ crate::native::records::snapshot! {
 }
 
 crate::native::patterns::compiled!(ID_FAMILY_PATTERN, r#"^([A-Za-z]+)[-_]"#);
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        extra_body,
+    }
+    Options {
+        ttl,
+    }
+}

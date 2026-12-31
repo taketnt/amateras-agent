@@ -426,6 +426,18 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Extra {
+        google,
+        thought,
+    }
+    Msg {
+        reasoning_details,
+        role,
+        tool_calls,
+    }
+}
+
 #[cfg(test)]
 mod wire_tests {
     use super::*;

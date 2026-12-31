@@ -36,3 +36,9 @@ impl Attempts {
         r
     }
 }
+
+crate::native::inputs::fields! {
+    Request {
+        tool_calls,
+    }
+}

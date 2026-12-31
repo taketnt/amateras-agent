@@ -536,3 +536,11 @@ pub fn replay_compression_warning(
         let _ = callback("lifecycle", message);
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        role,
+        tool_calls,
+    }
+}

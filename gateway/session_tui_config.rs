@@ -209,3 +209,10 @@ pub fn config_set(
     result["key"] = json!(key);
     Ok(result)
 }
+
+crate::native::inputs::fields! {
+    Params {
+        scope => "session",
+        value,
+    }
+}

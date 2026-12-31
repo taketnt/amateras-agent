@@ -137,3 +137,11 @@ pub fn pending_calls(history: &[Value]) -> Vec<(&Value, String)> {
     }
     pending
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        role,
+        tool_call_id,
+        tool_calls,
+    }
+}

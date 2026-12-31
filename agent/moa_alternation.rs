@@ -28,3 +28,10 @@ pub fn merge_same_role_messages(messages: &[Value]) -> Vec<Value> {
     }
     out
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content => "",
+        role,
+    }
+}

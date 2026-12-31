@@ -48,3 +48,13 @@ pub const ROUTER: &[Route] = &[
     .surface("gateway_connections")
     .params(&[Param::new("connection_id", Kind::Str, true)]),
 ];
+
+crate::native::inputs::fields! {
+    Body {
+        id || "",
+        mode || "",
+    }
+    Payload {
+        id,
+    }
+}

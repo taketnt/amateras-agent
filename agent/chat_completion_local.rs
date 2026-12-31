@@ -113,3 +113,9 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Some("5"),
     )]
 };
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        model => "",
+    }
+}

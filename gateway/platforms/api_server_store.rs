@@ -168,3 +168,10 @@ pub fn read_session_single_message_response(
         read.before_cursor = Some(next);
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        display_metadata,
+        role,
+    }
+}

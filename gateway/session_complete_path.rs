@@ -25,3 +25,9 @@ pub fn complete_path<'a>(
         .unwrap_or_default();
     Ok(json!({"items":items}))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        word => "",
+    }
+}

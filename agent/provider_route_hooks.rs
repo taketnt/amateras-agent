@@ -46,3 +46,9 @@ pub fn matches_pure_hooks(value: &str) -> bool {
             | "replays_function_thought_signature"
     )
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        base_url || "",
+    }
+}

@@ -86,3 +86,16 @@ impl HygieneFailure {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        role,
+    }
+    Response {
+        failed,
+        final_response || "",
+        response_previewed,
+        response_transformed,
+    }
+}

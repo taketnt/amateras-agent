@@ -182,3 +182,10 @@ pub fn update_manifest_statuses(
         }
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        duration_seconds,
+        summary,
+    }
+}

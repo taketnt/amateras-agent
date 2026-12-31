@@ -118,3 +118,9 @@ pub fn release_scoped_lock(
         && start_time(record).is_some_and(|t| start_times_agree(t, owner_start))
         && remove_if_unchanged(record)
 }
+
+crate::native::inputs::fields! {
+    Metadata {
+        owner_kind,
+    }
+}

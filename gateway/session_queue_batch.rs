@@ -413,3 +413,15 @@ pub fn claim_ready(
     live.returned_generation = None;
     Ok(Some((claim, compiled)))
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        attachments_v1,
+        cli_turn_v1 => {},
+        display_v1 || {},
+        finite,
+        local_operator_v1,
+        surface_v1,
+        unattended,
+    }
+}

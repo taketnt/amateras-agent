@@ -96,6 +96,15 @@ pub fn install(
     }
     Runner::prepare(op, entries)
 }
+crate::native::inputs::fields! {
+    Args {
+        action,
+        items,
+        kind,
+        query || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

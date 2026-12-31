@@ -113,3 +113,9 @@ pub fn apply_chat_compress(
     publish(chat.owner, "session.updated", &saved);
     Ok(saved)
 }
+
+crate::native::inputs::fields! {
+    Params {
+        expected_generation,
+    }
+}

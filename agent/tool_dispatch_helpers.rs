@@ -461,3 +461,12 @@ crate::native::patterns::compiled!(
 );
 
 crate::native::patterns::compiled!(DELIMITER_TOKEN_PATTERN, r#"(?i)untrusted_tool_result"#);
+
+crate::native::inputs::fields! {
+    Args {
+        path,
+    }
+    Msg {
+        content,
+    }
+}

@@ -274,3 +274,19 @@ pub fn matches_pre_upgrade_families(value: &str) -> bool {
 crate::native::patterns::compiled!(TEMPLATE_KEY_PATTERN, r#"\{([a-zA-Z0-9_.]+)\}"#);
 
 crate::native::patterns::compiled!(REPO_PATTERN, r#"\A(?:[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)\z"#);
+
+crate::native::inputs::fields! {
+    Extra {
+        chat_id => "",
+        message_thread_id,
+        pr_number => "",
+        rate_limit => 30,
+        repo => "",
+        routes => {},
+        thread_id,
+    }
+    Payload {
+        event_type => "",
+        type_field ["type"] => "",
+    }
+}

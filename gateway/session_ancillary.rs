@@ -401,3 +401,16 @@ crate::hermes_cli::config::readers! {
         agent_disabled_toolsets ["agent", "disabled_toolsets"],
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        data_url => "",
+        name => "",
+        path => "",
+        process_id,
+        request_id,
+        rev,
+        staged_upload,
+        subagent_id,
+    }
+}

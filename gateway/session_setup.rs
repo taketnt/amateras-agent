@@ -91,3 +91,10 @@ impl Setup {
         )
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        assume_fresh,
+        sessionless,
+    }
+}

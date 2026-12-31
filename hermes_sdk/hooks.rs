@@ -422,3 +422,10 @@ pub fn handler(
         lower(h, run(h.snapshot(payload, schema)?)?)
     })
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        interrupted,
+        turn_id,
+    }
+}

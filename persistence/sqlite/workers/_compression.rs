@@ -632,6 +632,25 @@ pub(super) fn handle(
         _ => Err(invalid()),
     }
 }
+crate::native::inputs::fields! {
+    Msg {
+        role,
+    }
+    Params {
+        operation,
+    }
+    Payload {
+        carried_messages || [],
+        covered_ids,
+        excluded_tail_ids,
+        excluded_tail_uids,
+        held_for_cas,
+        system_prompt,
+        ttl_seconds => 300.0,
+        unresolved_held,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::_receipt::{

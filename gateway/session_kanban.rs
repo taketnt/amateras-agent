@@ -255,3 +255,11 @@ impl Claim {
         Ok(self.worker_result(db)?["exit_code"].as_i64().unwrap_or(1))
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        board,
+        run_id,
+        task_id,
+    }
+}

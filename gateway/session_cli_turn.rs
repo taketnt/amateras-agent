@@ -252,3 +252,17 @@ pub fn take_cli_result_fields(result: &mut Value) -> Value {
     out["pending_steer"] = m.remove("pending_steer").unwrap_or(Value::Null);
     out
 }
+
+crate::native::inputs::fields! {
+    Params {
+        clarify_batch,
+        finite,
+        goal_resume,
+        model_override,
+        observe_computer,
+    }
+    RuntimeKwargs {
+        base_url || "",
+        provider || "",
+    }
+}

@@ -52,3 +52,15 @@ crate::native::records::snapshot! {
         link: Option<std::path::PathBuf>,
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        tool_call_id,
+    }
+    Payload {
+        name,
+        readiness_status,
+        setup_needed,
+    }
+}

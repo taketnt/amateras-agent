@@ -110,3 +110,9 @@ pub fn matches_watchdog_exit_reasons(value: &str) -> bool {
 pub fn matches_drainable_gateway_states(value: &str) -> bool {
     matches!(value, "running" | "degraded")
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        gateway_state,
+    }
+}

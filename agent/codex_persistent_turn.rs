@@ -231,3 +231,14 @@ pub const ORDERED_CODEX_ONLY_TOOLS: &[&str] = &[
     "send_message_to_user_async",
     "send_user_message_async",
 ];
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        input,
+        model,
+    }
+    Kwargs {
+        reasoning,
+        tools,
+    }
+}

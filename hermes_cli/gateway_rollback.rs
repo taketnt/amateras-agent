@@ -214,6 +214,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("TERMINAL_CWD", InputType::Text, None)]
 };
 
+crate::native::inputs::fields! {
+    Params {
+        file_path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

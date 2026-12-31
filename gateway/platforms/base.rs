@@ -653,3 +653,17 @@ pub const ORDERED_IMAGE_URL_MARKERS: &[&str] = &[
     "fal-cdn",
     "replicate.delivery",
 ];
+
+crate::native::inputs::fields! {
+    ConfigExtra {
+        channel_prompts || {},
+        channel_skill_bindings || [],
+    }
+    Extra {
+        group_sessions_per_user => true,
+        thread_sessions_per_user => false,
+    }
+    Msg {
+        role,
+    }
+}

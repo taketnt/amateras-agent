@@ -471,3 +471,21 @@ crate::native::patterns::compiled!(
     V4A_MOVE_HEADER_PATTERN,
     r#"(?m)^(\*\*\*\s*Move\s+File:\s*)(.+?)\s*->\s*(.+)$"#
 );
+
+crate::native::inputs::fields! {
+    Args {
+        context => 0,
+        cross_profile => false,
+        file_glob,
+        limit => 50,
+        mode,
+        new_string,
+        old_string,
+        order => "discovery",
+        output_mode => "content",
+        patch,
+        pattern || "",
+        replace_all => false,
+        target => "content",
+    }
+}

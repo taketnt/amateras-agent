@@ -314,3 +314,11 @@ impl Spool {
         })
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        reason,
+        source,
+        ts,
+    }
+}

@@ -416,6 +416,21 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Message {
+        content,
+        role,
+    }
+    Payload {
+        cwd,
+        id,
+        name,
+        session_id,
+        tool || "tool",
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

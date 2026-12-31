@@ -91,3 +91,15 @@ impl SupervisorRegistry {
         self.tasks.clear();
     }
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        method,
+        params => {},
+        session_id ["sessionId"],
+    }
+    Response {
+        error,
+        result => {},
+    }
+}

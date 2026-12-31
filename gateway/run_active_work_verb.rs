@@ -57,3 +57,9 @@ pub fn active_work_verb(
     }
     Ok(json!({"active_agents":snapshot.count,"active_work":snapshot.units,"pid":pid}))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        profile,
+    }
+}

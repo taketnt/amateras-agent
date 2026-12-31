@@ -81,3 +81,11 @@ pub fn react<R: MessageRepository>(
         .collect();
     Ok(json!({"row_id":row,"reactions":items}))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        emoji,
+        newest_role,
+        row_id,
+    }
+}

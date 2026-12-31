@@ -106,3 +106,9 @@ fn control_workers_isolate_verbs_and_preserve_raw_input() {
     }
     dispatcher.close();
 }
+
+crate::native::inputs::fields! {
+    Request {
+        verb,
+    }
+}

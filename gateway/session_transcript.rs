@@ -155,3 +155,18 @@ impl TranscriptQueue {
         self.failures.get(sid).copied().unwrap_or_default() >= 3
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        display_kind,
+        display_metadata,
+        message_id,
+        observed,
+        platform_message_id,
+        timestamp,
+        tool_call_id,
+        tool_calls,
+        tool_name,
+    }
+}

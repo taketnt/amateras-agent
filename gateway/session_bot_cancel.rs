@@ -89,3 +89,10 @@ pub fn cancel<A: CancelAuthority>(
     let saved = store.write_receipt(&updated, revision, now)?;
     Ok(json!({"delivery_id":key,"status":status,"receipt_status":saved.value["status"]}))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        id,
+        profile,
+    }
+}

@@ -196,6 +196,15 @@ impl<W: Write, E: Write> StreamJsonEmitter<W, E> {
     }
 }
 
+crate::native::inputs::fields! {
+    Kwargs {
+        duration,
+        is_error => false,
+        result || "",
+        tool_call_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

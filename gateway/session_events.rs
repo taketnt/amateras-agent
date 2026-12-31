@@ -303,3 +303,12 @@ pub fn read_then_lock<T, U>(
 crate::native::failure::named! {
     Overtaken: ["Exception"],
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        is_error,
+        kind,
+        name || "",
+        tool_id || "",
+    }
+}

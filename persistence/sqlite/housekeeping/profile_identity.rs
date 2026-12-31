@@ -502,6 +502,15 @@ impl ProfileIdentityRepository for SQLiteProfileIdentityRepository<'_> {
     }
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        entry,
+        policy,
+        profile,
+        route,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

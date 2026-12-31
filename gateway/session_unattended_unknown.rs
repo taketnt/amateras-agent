@@ -134,3 +134,9 @@ crate::hermes_cli::config::readers! {
         room_dispatch,
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        native_text_v1 || {},
+    }
+}

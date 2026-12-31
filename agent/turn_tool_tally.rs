@@ -60,3 +60,12 @@ impl ToolTally {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    Body {
+        approval_pending,
+        exit_code,
+        output,
+        status,
+    }
+}

@@ -116,3 +116,10 @@ pub fn rewind_user_turn(db: &mut Connection, plan: RewindPlan) -> Result<RewindO
 crate::native::failure::named! {
     RewindTargetUnavailableError: ["ValueError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        role || "",
+    }
+}

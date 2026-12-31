@@ -130,3 +130,9 @@ pub fn lookup_reload_keys(key: &str) -> Option<&'static str> {
 pub fn matches_whatsapp_platforms(value: &str) -> bool {
     matches!(value, "whatsapp" | "whatsapp_cloud")
 }
+
+crate::native::inputs::fields! {
+    Extra {
+        group_user_allowed_commands,
+    }
+}

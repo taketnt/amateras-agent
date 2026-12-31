@@ -151,3 +151,10 @@ impl DeviceEnvironment {
         Ok(data)
     }
 }
+
+crate::native::inputs::fields! {
+    Chunk {
+        output || "",
+        returncode,
+    }
+}

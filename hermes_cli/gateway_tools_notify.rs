@@ -286,6 +286,23 @@ impl Notifications {
     }
 }
 
+crate::native::inputs::fields! {
+    Params {
+        admission_id,
+        execution_generation,
+        payload,
+        session_id,
+        type_field ["type"],
+    }
+    Payload {
+        display_kind,
+        display_text,
+        duration_s,
+        name,
+        tool_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

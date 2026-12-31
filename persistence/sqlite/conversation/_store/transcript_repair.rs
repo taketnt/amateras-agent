@@ -132,3 +132,11 @@ pub fn resolve_and_repair_transcript_batch(
 }
 
 pub const ORDERED_LIVE_MISSING_METADATA: &[&str] = &["display_kind", "display_metadata"];
+
+crate::native::inputs::fields! {
+    Msg {
+        codex_reasoning_items,
+        content,
+        row_id ["_row_id"],
+    }
+}

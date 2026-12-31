@@ -263,6 +263,26 @@ impl Session {
     }
 }
 
+crate::native::inputs::fields! {
+    Msg {
+        compressed_summary_has_user_turn ["_compressed_summary_has_user_turn"],
+        content,
+        display_kind,
+        effect_disposition,
+        finish_reason,
+        message_id,
+        name,
+        observed,
+        platform_message_id,
+        projected_orphan ["_projected_orphan"],
+        row_id ["_row_id"],
+        timestamp,
+        tool_call_id,
+        tool_calls,
+        tool_name,
+    }
+}
+
 #[cfg(test)]
 mod session_diagnostic_tests {
     use super::*;

@@ -35,3 +35,9 @@ pub fn chat_metadata(mut metadata: Value) -> Value {
     }
     metadata
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        model,
+    }
+}

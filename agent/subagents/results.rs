@@ -264,3 +264,12 @@ pub fn finalize_child_results(
     apply_summary_budget(&mut out, share, ceiling);
     out
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        content || "",
+        role,
+        tool_call_id || "",
+        tool_calls,
+    }
+}

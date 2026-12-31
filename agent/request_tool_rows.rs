@@ -81,3 +81,9 @@ pub fn align_result_ids(rows: &mut [Value]) {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        tool_calls,
+    }
+}

@@ -99,3 +99,21 @@ pub fn prefix_originless_page_prefixes(value: &str) -> bool {
     .iter()
     .any(|part| value.starts_with(part))
 }
+
+crate::native::inputs::fields! {
+    Args {
+        frame_id,
+        method => "",
+        params,
+        target_id,
+        timeout => 30.0,
+    }
+    Msg {
+        id,
+        result => {},
+    }
+    Params {
+        expression || "",
+        url || "",
+    }
+}

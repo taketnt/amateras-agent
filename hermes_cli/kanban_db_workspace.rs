@@ -700,6 +700,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::native::inputs::fields! {
+    Metadata {
+        artifacts,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -417,6 +417,14 @@ crate::native::patterns::compiled!(
     r#"(?i)\A(?:(?:-[a-z]*c|/c|-command))\z"#
 );
 
+crate::native::inputs::fields! {
+    Args {
+        kind || "all",
+        query,
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

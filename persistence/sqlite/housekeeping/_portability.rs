@@ -763,3 +763,11 @@ pub fn import_foreign_history(
         already_imported: false,
     })
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        active,
+        compacted,
+        tool_calls,
+    }
+}

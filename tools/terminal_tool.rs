@@ -224,3 +224,17 @@ pub fn lookup_image_key_by_backend(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        command,
+        heartbeat || 0,
+        notify,
+        notify_on_complete => false,
+        persist_on_release => false,
+        pty => false,
+        timeout,
+        watch_patterns,
+        workdir,
+    }
+}

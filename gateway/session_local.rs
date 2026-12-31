@@ -160,3 +160,14 @@ crate::hermes_cli::config::readers! {
         effort,
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        model,
+        project_id,
+    }
+    Request {
+        follow_profile_config,
+        source => "cli",
+    }
+}

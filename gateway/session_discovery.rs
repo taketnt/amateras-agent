@@ -92,3 +92,11 @@ json!({"key":t["key"],"label":t["label"],"description":t["description"].as_str()
         json!({"plugins":plugins,"toolsets":toolsets,"portable_mcp_servers":inv.portable_mcp_servers}),
     )
 }
+
+crate::native::inputs::fields! {
+    Params {
+        profile,
+        session_id,
+        text => "",
+    }
+}

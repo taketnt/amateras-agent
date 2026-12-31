@@ -233,3 +233,12 @@ pub fn register(host: &mut impl PeerService, p: &Value) -> ControlResult {
         json!({"registered":true,"mode":if relay{"relay"}else{"direct"},"transport_security":security,"target_install_id":route.target_install_id,"target_profile":profile}),
     )
 }
+
+crate::native::inputs::fields! {
+    Params {
+        catalog,
+        connection_id,
+        grant,
+        target_url,
+    }
+}

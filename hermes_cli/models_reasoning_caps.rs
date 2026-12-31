@@ -78,6 +78,12 @@ pub fn openrouter_model_reasoning_capabilities<'a>(
         .filter(|v| v["supports_reasoning"].is_boolean())
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        data,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

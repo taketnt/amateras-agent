@@ -338,6 +338,14 @@ crate::native::records::labels! {
     }
 }
 
+crate::native::inputs::fields! {
+    Message {
+        content,
+        role,
+        tool_calls,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

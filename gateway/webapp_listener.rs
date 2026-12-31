@@ -104,3 +104,10 @@ crate::native::failure::named! {
     ListenAddressError: ["ValueError", "Exception"],
     BrowserCredentialError: ["OSError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    Params {
+        pool,
+        profile,
+    }
+}

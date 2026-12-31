@@ -369,3 +369,9 @@ crate::native::failure::named! {
 pub fn matches_capacity_releasable(value: &str) -> bool {
     matches!(value, "compression.archive")
 }
+
+crate::native::inputs::fields! {
+    Params {
+        pid,
+    }
+}

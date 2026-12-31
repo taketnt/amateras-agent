@@ -204,3 +204,15 @@ pub fn drain_control(home: &Path, verb: &str, params: &Value, peer: &str) -> io:
         json!({"ok":true,"action":"drain","requested_at":payload["requested_at"],"draining":drain_requested(home),"suppress_notification":suppress}),
     )
 }
+
+crate::native::inputs::fields! {
+    Body {
+        epoch,
+        principal,
+        requested_at,
+        suppress_notification,
+    }
+    Params {
+        suppress_notification => false,
+    }
+}

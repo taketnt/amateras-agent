@@ -214,3 +214,13 @@ pub fn call_with_arg_checks(
         result
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        additional_properties ["additionalProperties"],
+        required,
+    }
+    Payload {
+        warning ["_warning"],
+    }
+}

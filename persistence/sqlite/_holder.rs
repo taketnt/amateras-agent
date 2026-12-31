@@ -476,3 +476,9 @@ impl StoreHolder {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        absolute,
+    }
+}

@@ -91,3 +91,15 @@ pub fn forgotten_reply(result: &Value, record: &Value) -> Option<String> {
         .map_or(0, |n| n + 1);
     last_words(&messages[start..], &sender).map(|s| format!("{FORGOTTEN_REPLY_PREFIX}{s}"))
 }
+
+crate::native::inputs::fields! {
+    Args {
+        message || "",
+        target || "",
+    }
+    Message {
+        content,
+        role,
+        tool_calls || [],
+    }
+}

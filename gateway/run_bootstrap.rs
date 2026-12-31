@@ -147,6 +147,18 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    Params {
+        force,
+        only_if_draining,
+        pid,
+        started,
+    }
+    Payload {
+        state,
+    }
+}
+
 #[cfg(test)]
 mod identify_tests {
     use super::*;

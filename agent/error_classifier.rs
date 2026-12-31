@@ -1055,3 +1055,22 @@ crate::native::patterns::compiled!(
     CONNECT_TO_UPSTREAM_PATTERN,
     r#"\b(?:cannot|can't|could not|couldn't|unable to|failed to) connect to (?:the )?(?:upstream|backend|host|server|origin|endpoint|deployment)\b"#
 );
+
+crate::native::inputs::fields! {
+    Args {
+        reason,
+    }
+    Body {
+        code,
+        error,
+        error_args ["errorArgs"],
+        error_message ["errorMessage"],
+    }
+    Metadata {
+        provider_name,
+        raw,
+    }
+    Payload {
+        error => {},
+    }
+}

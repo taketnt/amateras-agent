@@ -124,3 +124,10 @@ pub fn note_if_unviewed<R: MessageRepository>(
     .map_err(NoteError::Store)?;
     Ok(true)
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        local_automation_v1,
+        native_text_v1 || {},
+    }
+}

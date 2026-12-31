@@ -151,3 +151,9 @@ pub fn get_latest_todo_result(
         Ok(None)
     })
 }
+
+crate::native::inputs::fields! {
+    Arguments {
+        calls,
+    }
+}

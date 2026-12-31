@@ -925,6 +925,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    Event {
+        session_id => "",
+        type_field ["type"] => "completion",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

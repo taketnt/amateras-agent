@@ -683,3 +683,16 @@ pub fn ensure_last_reply_with(
     }
     (!restored.is_empty()).then_some(restored)
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        role,
+        row_id ["_row_id"],
+        tool_call_id,
+        tool_calls,
+    }
+    Msg {
+        role,
+    }
+}

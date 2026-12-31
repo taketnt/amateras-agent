@@ -319,3 +319,18 @@ pub fn transcript(
         read_transcript(db, &target, &lineage, params, summary, project)
     })
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        message_uid,
+    }
+    Params {
+        cursor,
+        inline_images => false,
+        limit => 100,
+        order => "oldest",
+        session_id,
+        subagent_id,
+    }
+}

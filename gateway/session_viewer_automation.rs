@@ -159,3 +159,20 @@ impl ViewerAutomation {
         Ok(out)
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        contract,
+        count_reply_misses => true,
+        submitted_at,
+        user_initiated,
+        user_message || "",
+        verify_at || 0.0,
+    }
+    Params {
+        args || [],
+        call,
+        kind,
+        kwargs || {},
+    }
+}

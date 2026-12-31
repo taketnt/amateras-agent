@@ -252,3 +252,27 @@ crate::native::patterns::compiled!(
     DEVELOPER_INSTRUCTIONS_MODEL_PATTERN,
     r#"(?:^|[/:.])gpt-(?:6\.(?:[2-9]|[1-9]\d+)|[7-9]|[1-9]\d+)(?:[-.]|$)"#
 );
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        input,
+        instructions,
+        reasoning,
+        store => false,
+        stream,
+        tools,
+    }
+    Kwargs {
+        input,
+        instructions,
+    }
+    Msg {
+        codex_message_items,
+        codex_reasoning_items,
+        codex_reasoning_trimmed,
+        phase,
+        role,
+        tool_call_id,
+        tool_calls,
+    }
+}

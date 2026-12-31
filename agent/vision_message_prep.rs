@@ -249,6 +249,12 @@ pub fn lookup_data_url_suffixes(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    Msg {
+        content,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

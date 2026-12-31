@@ -911,3 +911,28 @@ impl CompletionRequest {
         Ok(wire)
     }
 }
+
+crate::native::inputs::fields! {
+    Body {
+        conversation,
+        input,
+        instructions,
+        messages,
+        model,
+        previous_response_id,
+        store,
+        stream,
+        truncation,
+    }
+    Msg {
+        reasoning,
+        tool_call_id => "",
+        tool_calls,
+    }
+    Payload {
+        arguments => {},
+        name => "",
+        result => "",
+        tool_call_id,
+    }
+}

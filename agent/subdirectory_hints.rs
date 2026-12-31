@@ -252,3 +252,9 @@ pub fn matches_shell_operators(value: &str) -> bool {
         "&&" | "||" | "|" | ";" | "&" | ";;" | "|&" | "(" | ")"
     )
 }
+
+crate::native::inputs::fields! {
+    Args {
+        command => "",
+    }
+}

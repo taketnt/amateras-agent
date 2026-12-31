@@ -148,3 +148,10 @@ pub fn lookup_openers(key: &str) -> Option<&'static str> {
 }
 
 crate::native::patterns::compiled!(WHITESPACE_PATTERN, r#"\s"#);
+
+crate::native::inputs::fields! {
+    Payload {
+        error,
+        results => [],
+    }
+}

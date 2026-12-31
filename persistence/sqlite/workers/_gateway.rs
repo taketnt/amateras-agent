@@ -293,3 +293,16 @@ pub fn persist_worker_delegation(
         Ok(json!({"value":changed==1}))
     })
 }
+
+crate::native::inputs::fields! {
+    Event {
+        completed_at,
+        delegation_id,
+        status,
+        type_field ["type"],
+    }
+    Payload {
+        delivery => "pending",
+        refusal_receipt,
+    }
+}

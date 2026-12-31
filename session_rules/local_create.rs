@@ -196,3 +196,9 @@ pub fn refused_retry_detail(saved: &Value, retry: &str, params: &Value) -> Strin
         fields.join(", ")
     )
 }
+
+crate::native::inputs::fields! {
+    Request {
+        route_derived,
+    }
+}

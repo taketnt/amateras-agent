@@ -245,3 +245,9 @@ crate::hermes_cli::config::readers! {
         memory_provider ["memory", "provider"],
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        name,
+    }
+}

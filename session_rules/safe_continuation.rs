@@ -143,3 +143,18 @@ crate::native::records::labels! {
         NoVerifiedToolResult => "no_verified_tool_result",
     }
 }
+
+crate::native::inputs::fields! {
+    Metadata {
+        interrupted,
+    }
+    Msg {
+        content,
+        display_kind,
+        display_metadata,
+        finish_reason,
+        role,
+        tool_call_id || "",
+        tool_calls,
+    }
+}

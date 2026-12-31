@@ -128,3 +128,11 @@ pub fn lookup_text_slot_owner(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        content,
+        new_string,
+        old_string,
+    }
+}

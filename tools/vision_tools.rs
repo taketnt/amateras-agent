@@ -126,3 +126,12 @@ pub const ORDERED_SIZE_ERROR_HINTS: &[&str] = &[
     "exceeds",
     "size limit",
 ];
+
+crate::native::inputs::fields! {
+    Args {
+        image_url => "",
+        question => "",
+        region,
+        video_url => "",
+    }
+}

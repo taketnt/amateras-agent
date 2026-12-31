@@ -186,3 +186,19 @@ crate::native::records::labels! {
         CouldNotOpen => "could-not-open",
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        boot_epoch ["bootEpoch"] || "",
+        create_time ["createTime"],
+        home || "",
+        host || "",
+        pid,
+        port,
+        profiles,
+        protocol_version ["protocolVersion"],
+        role,
+        start_time ["startTime"],
+        updated_at ["updatedAt"] || "",
+    }
+}

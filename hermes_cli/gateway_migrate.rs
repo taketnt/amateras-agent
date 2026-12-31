@@ -176,6 +176,16 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_HOME", InputType::Text, None)]
 };
 
+crate::native::inputs::fields! {
+    Extra {
+        app_id,
+        bot_id,
+        client_id,
+        host,
+        port,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

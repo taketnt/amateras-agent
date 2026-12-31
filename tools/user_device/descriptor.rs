@@ -144,3 +144,9 @@ impl BuildScope {
             .filter(|v| v.is_object())
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        device,
+    }
+}

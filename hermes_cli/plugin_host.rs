@@ -200,6 +200,25 @@ impl PluginHost {
     }
 }
 
+crate::native::inputs::fields! {
+    Kwargs {
+        hook_name,
+        source,
+    }
+    Params {
+        args || [],
+        event,
+        facade || "",
+        kwargs || {},
+        load,
+        method || "",
+        payload,
+        plugin_id,
+        probe,
+        session_id => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

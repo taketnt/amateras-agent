@@ -178,6 +178,17 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    Message {
+        timestamp,
+    }
+    Msg {
+        content,
+        role => "unknown",
+        tool_calls || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

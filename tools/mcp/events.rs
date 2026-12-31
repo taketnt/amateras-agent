@@ -331,3 +331,11 @@ impl EventRegistry {
 }
 
 crate::native::patterns::compiled!(ROUTE_SLUG_PATTERN, r#"[^a-z0-9_-]+"#);
+
+crate::native::inputs::fields! {
+    Args {
+        deliver || "log",
+        deliver_chat_id,
+        name,
+    }
+}

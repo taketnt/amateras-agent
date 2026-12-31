@@ -100,3 +100,11 @@ crate::native::patterns::compiled!(
     STALE_TOOL_CALL_MARKER_PATTERN,
     r#"\A(?:^\[[A-Za-z_][A-Za-z0-9_.-]*\]$)\z"#
 );
+
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        role,
+        tool_calls,
+    }
+}

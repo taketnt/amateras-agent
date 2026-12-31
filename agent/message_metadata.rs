@@ -111,6 +111,17 @@ pub(crate) fn prepare_accounting_copy(row: &mut Value) {
     }
 }
 
+crate::native::inputs::fields! {
+    Message {
+        display_metadata,
+        timestamp,
+    }
+    Msg {
+        compressed_summary ["_compressed_summary"],
+        display_metadata,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

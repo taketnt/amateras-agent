@@ -794,3 +794,9 @@ pub fn lookup_vocabulary_keys(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        role,
+    }
+}

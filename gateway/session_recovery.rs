@@ -467,3 +467,9 @@ pub fn finish_route_transition(
     }
     Ok(())
 }
+
+crate::native::inputs::fields! {
+    CreateKwargs {
+        session_id,
+    }
+}

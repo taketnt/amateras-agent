@@ -280,6 +280,15 @@ impl OutboundMedia {
     }
 }
 
+crate::native::inputs::fields! {
+    Body {
+        error,
+    }
+    Msg {
+        content,
+    }
+}
+
 #[cfg(test)]
 mod outbound_audio_tests {
     use super::*;

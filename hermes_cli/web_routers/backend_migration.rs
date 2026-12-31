@@ -79,3 +79,10 @@ pub const ORDERED_REPORT_FIELDS: &[&str] = &[
 ];
 
 pub const ORDERED_ROLLBACK_SUFFIXES: &[&str] = &["; rolled back", "; rollback incomplete"];
+
+crate::native::inputs::fields! {
+    Payload {
+        manual_steps || [],
+        refused,
+    }
+}

@@ -125,3 +125,13 @@ crate::native::patterns::compiled!(RELATIVE_BOUND_PATTERN, r#"(?i)\A(?:^(\d+)\s*
 crate::native::patterns::compiled!(DATA_URL_PATTERN, r#"\A(?:data:[^\s,]*;base64,)"#);
 
 crate::native::patterns::compiled!(SNIPPET_MARK_PATTERN, r#"(?s)>>>(.*?)<<<"#);
+
+crate::native::inputs::fields! {
+    Args {
+        calls,
+        detail => "adaptive",
+        limit,
+        query || "",
+        window => 5,
+    }
+}

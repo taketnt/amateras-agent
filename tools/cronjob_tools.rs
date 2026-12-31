@@ -184,3 +184,14 @@ crate::hermes_cli::config::readers! {
         platforms_api_server_extra_host ["platforms", "api_server", "extra", "host"] => "",
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        action => "",
+        include_disabled => true,
+        monitor,
+        monitor_script,
+        monitor_url,
+        paused => false,
+    }
+}

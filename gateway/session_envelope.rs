@@ -358,3 +358,11 @@ pub fn check_native_route(
     let e = restore_native(host, payload, session_id, available_source, adapter)?;
     Ok((e["source"].clone(), host.route(&e["source"])?))
 }
+
+crate::native::inputs::fields! {
+    Metadata {
+        whatsapp_from_owner,
+        whatsapp_native,
+        whatsapp_native_type,
+    }
+}

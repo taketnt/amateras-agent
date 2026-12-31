@@ -68,3 +68,11 @@ pub fn project_entries(
         })
         .collect()
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        message_uid || null,
+        timestamp,
+    }
+}

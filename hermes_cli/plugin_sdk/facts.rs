@@ -212,6 +212,19 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        base_url,
+        model,
+        provider || "",
+        response_model,
+        usage,
+    }
+    Usage {
+        cache_write_by_ttl,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -612,3 +612,17 @@ pub fn recover_bot_deliveries(
     }
     Ok(out)
 }
+
+crate::native::inputs::fields! {
+    Params {
+        agents,
+        desktop,
+        error => "",
+        id,
+        message,
+        presentation,
+        profile,
+        reason => "",
+        reply => "",
+    }
+}

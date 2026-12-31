@@ -177,3 +177,10 @@ fn private_notice_never_falls_back_to_public_send() {
         "not_found"
     );
 }
+
+crate::native::inputs::fields! {
+    Event {
+        inherit_channel_pin,
+        message_id,
+    }
+}

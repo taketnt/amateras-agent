@@ -351,3 +351,72 @@ crate::native::patterns::compiled!(
 );
 
 crate::native::patterns::compiled!(SLACK_HTML_ENTITY_PATTERN, r#"&(amp|lt|gt);"#);
+
+crate::native::inputs::fields! {
+    Body {
+        team_id,
+    }
+    Event {
+        app_id,
+        assistant_thread || {},
+        blocks,
+        client_msg_id,
+        file || {},
+        file_id,
+        files,
+        item || {},
+        message,
+        reaction || "",
+        slack_changed_event_ts ["_slack_changed_event_ts"],
+        subtype,
+        tab,
+        team,
+        team_id || "",
+        text => "",
+        type_field ["type"],
+        user_profile,
+        user_team => "",
+    }
+    Extra {
+        streaming,
+    }
+    Kwargs {
+        blocks,
+    }
+    Message {
+        blocks => [],
+        thread_ts,
+        ts => "",
+    }
+    Metadata {
+        context_channel_id || null,
+        message_id,
+        source,
+        thread_id,
+        user_id => "",
+    }
+    Msg {
+        attachments || [],
+        blocks,
+        files,
+        team,
+        text || "",
+        ts => "",
+        user => "",
+        username || "bot",
+    }
+    Payload {
+        channel || {},
+        file || {},
+        ok,
+        team,
+        team_id,
+        ts,
+    }
+    Response {
+        needed => "",
+        ok,
+        provided => "",
+        ts,
+    }
+}

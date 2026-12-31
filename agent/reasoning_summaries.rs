@@ -119,3 +119,9 @@ fn summary_boundaries() {
     );
     assert!(streamed_reasoning_detail_text(&parts[1]).is_empty());
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        reasoning_details,
+    }
+}

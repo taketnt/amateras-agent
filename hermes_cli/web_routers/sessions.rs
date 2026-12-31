@@ -219,3 +219,12 @@ pub const ORDERED_PRUNE_NUM_FILTERS: &[&str] = &[
     "min_tool_calls",
     "max_tool_calls",
 ];
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        display_kind,
+        role,
+        tool_calls,
+    }
+}

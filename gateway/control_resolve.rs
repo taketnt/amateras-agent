@@ -91,3 +91,14 @@ pub fn resolve_profile_handler(
 "endpoint":verdict["endpoint"],"install_code_sha":host.installed_sha()}),
     )
 }
+
+crate::native::inputs::fields! {
+    Params {
+        home,
+    }
+    Request {
+        id,
+        params,
+        protocol,
+    }
+}

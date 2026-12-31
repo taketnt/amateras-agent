@@ -162,3 +162,10 @@ pub fn repair_reply_hold(
     v["display_metadata"] = Value::Object(md);
     save(tx, sid, id, &v)
 }
+
+crate::native::inputs::fields! {
+    Metadata {
+        pending_silence_turn,
+        settled_silence_turn,
+    }
+}

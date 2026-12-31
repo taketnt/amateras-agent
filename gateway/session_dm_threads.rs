@@ -19,3 +19,9 @@ pub fn session_db_for_source<T, E>(
     }
     scoped()
 }
+
+crate::native::inputs::fields! {
+    Extra {
+        dm_topics,
+    }
+}

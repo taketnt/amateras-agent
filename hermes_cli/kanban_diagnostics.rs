@@ -724,6 +724,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        pid,
+        started_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -212,3 +212,10 @@ impl ManagedWorker {
 crate::native::failure::named! {
     ManagedExecutionUnknown: ["RuntimeError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    Request {
+        base_url,
+        provider,
+    }
+}

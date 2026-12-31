@@ -103,6 +103,13 @@ pub fn plan_git(
     })
 }
 
+crate::native::inputs::fields! {
+    Kwargs {
+        creationflags => 0,
+        cwd,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

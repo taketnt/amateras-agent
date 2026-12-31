@@ -366,3 +366,10 @@ crate::native::patterns::compiled!(
 );
 
 crate::native::patterns::compiled!(SHA256_NAME_PATTERN, r#"\A(?:[0-9a-f]{64})\z"#);
+
+crate::native::inputs::fields! {
+    Payload {
+        native_text_v1 => {},
+        text,
+    }
+}

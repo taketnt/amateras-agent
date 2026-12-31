@@ -947,3 +947,17 @@ crate::native::patterns::compiled!(
     PERSISTED_PATH_PATTERN,
     r#"(?m)^Full output saved to: (.+)$"#
 );
+
+crate::native::inputs::fields! {
+    Msg {
+        content => "",
+        name,
+        role,
+        tool_call_id || "",
+        tool_calls || [],
+    }
+    Payload {
+        result,
+        total_count,
+    }
+}

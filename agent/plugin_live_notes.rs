@@ -46,3 +46,10 @@ impl Notices {
         true
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        tool_call_id,
+    }
+}

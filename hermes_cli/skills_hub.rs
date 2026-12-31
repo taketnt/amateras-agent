@@ -247,6 +247,12 @@ crate::native::patterns::compiled!(VALID_NAME_PATTERN, r#"^[a-z][a-z0-9_-]*$"#);
 
 crate::native::patterns::compiled!(VALID_CATEGORY_PATTERN, r#"^[a-z][a-z0-9_/-]*$"#);
 
+crate::native::inputs::fields! {
+    Extra {
+        security_audits,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

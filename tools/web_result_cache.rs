@@ -98,3 +98,10 @@ impl SearchMemo {
         slice_search_response(result, limit)
     }
 }
+
+crate::native::inputs::fields! {
+    Response {
+        data => {},
+        success,
+    }
+}

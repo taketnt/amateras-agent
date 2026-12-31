@@ -60,3 +60,15 @@ pub const ROUTER: &[Route] = &[
     .router("transfer")
     .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+crate::native::inputs::fields! {
+    Body {
+        action_id || "",
+        archive || "",
+        data || "",
+        offset,
+        profiles,
+        size,
+        upload_id || "",
+    }
+}

@@ -403,3 +403,11 @@ pub fn typed_summary_messages(
     }
     chat.out
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        role,
+        tool_call_id,
+        tool_calls,
+    }
+}

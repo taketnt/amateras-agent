@@ -85,3 +85,14 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+crate::native::inputs::fields! {
+    Args {
+        beat,
+        options,
+        question || "",
+        skip,
+        suggest,
+        value,
+    }
+}

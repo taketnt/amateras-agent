@@ -822,6 +822,12 @@ pub fn lookup_welcome_surface_kinds(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    ApiKwargs {
+        messages,
+    }
+}
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

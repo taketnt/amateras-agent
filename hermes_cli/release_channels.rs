@@ -200,6 +200,24 @@ crate::native::failure::named! {
     ChannelNotFound: ["ChannelError", "ValueError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    Request {
+        archive_ref ["archiveRef"],
+        build_id ["buildId"],
+        bundle_env ["bundleEnv"],
+        channel,
+        commit,
+        identity,
+        public_base ["publicBase"],
+        release_tag ["releaseTag"],
+        repository,
+        sequence,
+        source_version ["sourceVersion"],
+        version,
+        windows_version ["windowsVersion"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

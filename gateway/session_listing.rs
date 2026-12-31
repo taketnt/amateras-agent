@@ -293,3 +293,11 @@ pub fn stored_picker_sessions(
         json!({"sessions":sessions,"scope":"stored","next_cursor":(!exhausted).then(||encode_cursor(offset,&binding))}),
     )
 }
+
+crate::native::inputs::fields! {
+    Params {
+        cursor,
+        query,
+        scope,
+    }
+}

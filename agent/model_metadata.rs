@@ -580,6 +580,24 @@ crate::native::patterns::compiled!(
 
 crate::native::patterns::compiled!(CODEX_900K_SNAPSHOT_PATTERN, r#"^\d{4}-\d{2}-\d{2}$"#);
 
+crate::native::inputs::fields! {
+    Metadata {
+        pricing,
+    }
+    Msg {
+        anthropic_content_blocks ["_anthropic_content_blocks"],
+        content,
+        output,
+        reasoning_content,
+        role,
+    }
+    Payload {
+        data => [],
+        max_tokens,
+        metadata,
+    }
+}
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

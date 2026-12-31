@@ -189,3 +189,10 @@ fn comment_snapshot_keeps_only_repository_and_number() {
         assert!(validate_destination(&input).is_err());
     }
 }
+
+crate::native::inputs::fields! {
+    Extra {
+        pr_number,
+        repo,
+    }
+}

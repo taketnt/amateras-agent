@@ -316,3 +316,9 @@ impl PendingControls {
         Ok(json!({"status":if resolved{"resolved"}else{"already_resolved"},"prompt_id":id}))
     }
 }
+
+crate::native::inputs::fields! {
+    Response {
+        choice,
+    }
+}

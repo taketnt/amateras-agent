@@ -112,6 +112,15 @@ impl CatalogCache {
     }
 }
 
+crate::native::inputs::fields! {
+    Metadata {
+        pricing,
+    }
+    Payload {
+        usage_basis,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

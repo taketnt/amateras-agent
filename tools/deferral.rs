@@ -995,6 +995,15 @@ pub fn matches_schema_literal_keys(value: &str) -> bool {
     matches!(value, "const" | "default" | "enum" | "example" | "examples")
 }
 
+crate::native::inputs::fields! {
+    Args {
+        limit,
+    }
+    Params {
+        required,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

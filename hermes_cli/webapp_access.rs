@@ -30,3 +30,11 @@ crate::native::failure::named! {
 pub fn matches_loopback_hosts(value: &str) -> bool {
     matches!(value, "127.0.0.1" | "::1" | "localhost")
 }
+
+crate::native::inputs::fields! {
+    Response {
+        error || "",
+        ok,
+        result,
+    }
+}

@@ -258,6 +258,12 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Request {
+        extra_body,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

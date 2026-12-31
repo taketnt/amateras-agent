@@ -287,3 +287,10 @@ crate::native::patterns::compiled!(
     DAMAGED_MARKER_SHAPE_PATTERN,
     r#"\A(?:\[\s*([^\s\[\]]*)\s*(\]?))\z"#
 );
+
+crate::native::inputs::fields! {
+    Metadata {
+        display_kind,
+        display_text,
+    }
+}

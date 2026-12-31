@@ -1870,6 +1870,16 @@ crate::native::records::labels! {
     }
 }
 
+crate::native::inputs::fields! {
+    Message {
+        content,
+    }
+    Metadata {
+        delegation_id,
+        delivery_notice => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

@@ -152,6 +152,13 @@ crate::native::patterns::compiled!(
     r#"\A(?:^(?P<room>[A-Za-z0-9][A-Za-z0-9._:-]*)(?:@(?P<profile>[A-Za-z0-9_-]+))?$)\z"#
 );
 
+crate::native::inputs::fields! {
+    Event {
+        idempotent,
+        seq,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

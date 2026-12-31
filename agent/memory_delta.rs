@@ -328,3 +328,15 @@ pub fn stage_memory_note(
         format!("{HEAD}{lines}")
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        operations,
+    }
+    Message {
+        content,
+        role,
+        tool_call_id,
+        tool_calls,
+    }
+}

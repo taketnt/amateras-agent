@@ -96,3 +96,10 @@ pub fn matches_body_headers(value: &str) -> bool {
         "content-length" | "content-type" | "content-encoding"
     )
 }
+
+crate::native::inputs::fields! {
+    Body {
+        session_id,
+        title || "",
+    }
+}

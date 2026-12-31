@@ -228,3 +228,11 @@ pub const ORDERED_ALLOWED_SUBDIRS: &[&str] = &["references", "templates", "scrip
 crate::native::patterns::compiled!(VALID_NAME_PATTERN, r#"^[a-z0-9][a-z0-9._-]*$"#);
 
 crate::native::patterns::compiled!(FRONTMATTER_END_PATTERN, r#"\n---\s*\n"#);
+
+crate::native::inputs::fields! {
+    Payload {
+        action => "",
+        name => "",
+        replace_all => false,
+    }
+}

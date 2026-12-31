@@ -179,6 +179,12 @@ pub fn start_idle_watchdog(
         })
 }
 
+crate::native::inputs::fields! {
+    Message {
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

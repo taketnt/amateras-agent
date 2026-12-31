@@ -212,3 +212,12 @@ impl<'a> Scheduler<'a> {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        fire_at,
+        force,
+        home,
+        job_id,
+    }
+}

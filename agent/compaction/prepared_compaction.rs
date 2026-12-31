@@ -1026,3 +1026,16 @@ pub fn allow_tool_jump(agent: &Value, pressure: u64, cache_warm: bool) -> bool {
         && read <= c["last_prompt_tokens"].as_u64().unwrap_or(0)
         && u128::from(read) * 4 >= u128::from(pressure) * 3
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        role || "",
+        tool_call_id || "",
+        tool_calls || [],
+    }
+    Usage {
+        cache_read_tokens,
+        prompt_tokens,
+    }
+}

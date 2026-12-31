@@ -105,3 +105,10 @@ pub fn messages_carry_audio(messages: &[Value]) -> bool {
 pub fn audio_refusal(messages: &[Value], native: impl FnOnce() -> Option<bool>) -> Option<Value> {
     (messages_carry_audio(messages) && native()!=Some(true)).then(||json!({"error":{"type":"invalid_request_error","code":"unsupported_content_type","message":"The selected route does not accept inline audio."}}))
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        data,
+        format || "",
+    }
+}

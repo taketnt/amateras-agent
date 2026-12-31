@@ -246,6 +246,12 @@ pub fn collapse_units_to_host_processes(
     (restart, covered)
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        version,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

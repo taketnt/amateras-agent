@@ -138,3 +138,9 @@ pub fn lookup_transport_routes(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        data,
+    }
+}

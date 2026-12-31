@@ -138,6 +138,14 @@ pub fn compact_result(result: &Value, user_message: &Value) -> Value {
     out
 }
 
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        display_kind,
+        role,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

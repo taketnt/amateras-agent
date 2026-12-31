@@ -68,3 +68,11 @@ pub fn render_history_seed(messages: &[Value]) -> String {
     }
     format!("{HEADER}\n\n{body}")
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        role,
+        tool_calls,
+    }
+}

@@ -229,3 +229,11 @@ pub fn discard_lost_turns(
         .filter(|(id, g)| resolve_as_owner(sid, id, *g))
         .count())
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        name,
+        role => "user",
+        tool_name,
+    }
+}

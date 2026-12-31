@@ -311,12 +311,13 @@ fn status(v: &Value) -> Option<u16> {
         .find(|n| (100..600).contains(n))
 }
 fn payload_status(p: &Value) -> Option<u16> {
+    let payload = wire_inputs::Payload(p);
     let keys = ["status_code", "status", "http_status"];
     keys.iter()
         .find_map(|&k| status(&p[k]))
-        .or_else(|| keys.iter().find_map(|&k| status(&p["error"][k])))
-        .or_else(|| status(&p["error"]["code"]))
-        .or_else(|| status(&p["code"]))
+        .or_else(|| keys.iter().find_map(|&k| status(&payload.error()[k])))
+        .or_else(|| status(&payload.error()["code"]))
+        .or_else(|| status(payload.code()))
 }
 /// Check only the new line suffix of a pending control block. Long JSON
 /// payloads can arrive one character at a time.
@@ -502,30 +503,63 @@ pub struct ProviderStreamError {
     pub raw_text: String,
 }
 fn error_body(p: &Value, code: Option<u16>) -> Value {
-    if p["error"].is_object() {
+    let payload = wire_inputs::Payload(p);
+    if payload.error().is_object() {
         return p.clone();
     }
-    let first = |keys: &[&str]| {
-        keys.iter().find_map(|&k| match &p[k] {
-            Value::Null => None,
-            Value::String(s) if s.is_empty() => None,
-            Value::String(s) => Some(s.clone()),
-            v => Some(v.to_string()),
-        })
+    let first = |values: [&Value; 3]| {
+        values
+            .into_iter()
+            .find(|v| crate::native::json_truthy(v))
+            .map(|v| match v {
+                Value::String(s) => s.clone(),
+                _ => v.to_string(),
+            })
     };
-    let code = first(&["code", "error_code", "type"]).unwrap_or_else(|| {
-        code.map_or_else(|| "provider_stream_error".into(), |n| format!("HTTP_{n}"))
-    });
-    let msg = first(&["message", "error_description", "error"])
-        .unwrap_or_else(|| "Provider stream returned an error event.".into());
+    let code =
+        first([payload.code(), payload.error_code(), payload.type_field()]).unwrap_or_else(|| {
+            code.map_or_else(|| "provider_stream_error".into(), |n| format!("HTTP_{n}"))
+        });
+    let msg = first([
+        payload.message(),
+        payload.error_description(),
+        payload.error(),
+    ])
+    .unwrap_or_else(|| "Provider stream returned an error event.".into());
     let mut err = json!({"message":msg,"code":code});
     for k in ["request_id", "param", "type"] {
-        if !p[k].is_null() {
+        if crate::native::json_truthy(&p[k]) {
             err[k] = p[k].clone();
         }
     }
     json!({"error":err})
 }
+const PROVIDER_STREAM_ERROR_TEXT_LIMIT: usize = 4096;
+
+/// Convert a rejected SSE data field to a bounded diagnostic. Redaction
+/// must precede truncation so a split credential cannot escape masking.
+pub fn provider_stream_decode_error(data: &str) -> ProviderStreamError {
+    let data = data.trim();
+    if data.is_empty() {
+        return ProviderStreamError::invalid(
+            "provider_stream_empty_frame",
+            "Provider stream returned an empty SSE data frame (keepalive with no payload).",
+        );
+    }
+    let safe: String = super::redact::diagnostic(data)
+        .chars()
+        .take(PROVIDER_STREAM_ERROR_TEXT_LIMIT)
+        .collect();
+    let message = if safe.is_empty() {
+        "Provider stream returned non-JSON SSE data."
+    } else {
+        &safe
+    };
+    let mut error = ProviderStreamError::invalid("provider_stream_non_json_data", message);
+    error.raw_text = safe;
+    error
+}
+
 pub fn provider_stream_error_from_text(
     text: &str,
     finish: Option<&str>,
@@ -538,33 +572,41 @@ pub fn provider_stream_error_from_text(
     {
         return None;
     }
-    let parse = |s: &str| {
-        serde_json::from_str::<Value>(s)
-            .ok()
-            .filter(Value::is_object)
-            .unwrap_or_else(|| json!({}))
-    };
     let error = |p: &Value, code| ProviderStreamError {
         status_code: code,
         body: error_body(p, code),
-        raw_text: text.chars().take(4096).collect(),
+        raw_text: super::redact::diagnostic(text)
+            .chars()
+            .take(PROVIDER_STREAM_ERROR_TEXT_LIMIT)
+            .collect(),
     };
     for event in parse_provider_sse_events(text) {
-        let p = parse(event["data"].as_str().unwrap_or_default());
-        let code = status(&event["status_code"]).or_else(|| payload_status(&p));
+        let event = wire_inputs::Event(&event);
+        let data = event.data().as_str().unwrap_or_default();
+        let parsed = serde_json::from_str::<Value>(data);
+        let malformed = parsed.is_err();
+        let p = parsed.unwrap_or(Value::Null);
+        let payload = wire_inputs::Payload(&p);
+        let code = status(event.status_code()).or_else(|| payload_status(&p));
         if code.is_some_and(|n| n >= 400)
-            || event["event"]
+            || event
+                .event()
                 .as_str()
                 .is_some_and(|v| v.eq_ignore_ascii_case("error"))
-            || p["error"].is_string()
-            || p["error"].is_object()
-            || (!p["message"].is_null()
-                && (!p["code"].is_null() || !p["error_code"].is_null() || code.is_some()))
+            || payload.error().is_string()
+            || payload.error().is_object()
+            || (!payload.message().is_null()
+                && (!payload.code().is_null() || !payload.error_code().is_null() || code.is_some()))
         {
+            if !data.trim().is_empty() && malformed {
+                let mut failure = provider_stream_decode_error(data);
+                failure.status_code = code;
+                return Some(failure);
+            }
             return Some(error(&p, code));
         }
     }
-    let p = parse(text);
+    let p = serde_json::from_str::<Value>(text).unwrap_or(Value::Null);
     Some(error(&p, payload_status(&p)))
 }
 #[derive(Default)]
@@ -985,6 +1027,22 @@ pub const ORDERED_SSE_CONN_PHRASES: &[&str] = &[
     "broken pipe",
     "upstream connect error",
 ];
+
+crate::native::inputs::fields! {
+    Event {
+        data || "",
+        event || "",
+        status_code,
+    }
+    Payload {
+        code,
+        error,
+        error_code,
+        error_description,
+        message,
+        type_field ["type"],
+    }
+}
 
 #[cfg(test)]
 mod chat_recovery_tests {

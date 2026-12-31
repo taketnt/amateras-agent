@@ -215,3 +215,11 @@ pub fn matches_local_posix_filesystems(value: &str) -> bool {
             | "ufs"
     )
 }
+
+crate::native::inputs::fields! {
+    Args {
+        category,
+        file_path,
+        name => "",
+    }
+}

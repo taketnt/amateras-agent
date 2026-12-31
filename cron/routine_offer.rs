@@ -308,6 +308,12 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Message {
+        tool_calls,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

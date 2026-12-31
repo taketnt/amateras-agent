@@ -303,6 +303,13 @@ pub fn managed_run_exit_code(
     }
     Ok(result["exit_code"].as_i64())
 }
+crate::native::inputs::fields! {
+    Payload {
+        pid,
+        started_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

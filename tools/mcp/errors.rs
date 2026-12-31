@@ -511,3 +511,10 @@ crate::native::patterns::compiled!(
     ABI_VERSIONS_PATTERN,
     r#"(?s)using\s+NODE_MODULE_VERSION (\d+)\..*?requires\s+NODE_MODULE_VERSION (\d+)"#
 );
+
+crate::native::inputs::fields! {
+    Body {
+        id,
+        method,
+    }
+}

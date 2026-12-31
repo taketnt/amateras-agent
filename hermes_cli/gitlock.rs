@@ -225,6 +225,12 @@ pub fn repaired_shallow_boundaries(
     (next.len() != original.len()).then_some(next)
 }
 
+crate::native::inputs::fields! {
+    RunKwargs {
+        creationflags => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

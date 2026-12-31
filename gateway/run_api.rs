@@ -185,3 +185,10 @@ impl GatewayApiHandle {
         crate::tui_gateway::ws::Socket::accept(stream, tickets)
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        more_body => false,
+        type_field ["type"],
+    }
+}

@@ -349,3 +349,16 @@ impl PluginRouteDispatcher {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    Extra {
+        allow_from,
+        dm_policy,
+        group_allow_from,
+        group_policy,
+    }
+    Metadata {
+        interim_send ["_interim_send"],
+        thread_id,
+    }
+}

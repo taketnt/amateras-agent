@@ -411,3 +411,9 @@ pub fn matches_image_exts(value: &str) -> bool {
 pub fn matches_self_clearing_storage_causes(value: &str) -> bool {
     matches!(value, "compression" | "compression_closed" | "turn_lease")
 }
+
+crate::native::inputs::fields! {
+    AdapterExtra {
+        notice_delivery,
+    }
+}

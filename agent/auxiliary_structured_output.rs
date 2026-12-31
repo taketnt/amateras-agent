@@ -106,3 +106,16 @@ pub fn without_structured_output_format(request: &Value) -> Option<Value> {
     }
     changed.then_some(out)
 }
+
+crate::native::inputs::fields! {
+    RejectedKwargs {
+        model || "",
+    }
+    RequestKwargs {
+        extra_body,
+        response_format,
+    }
+    RetryKwargs {
+        extra_body,
+    }
+}

@@ -240,6 +240,15 @@ crate::native::patterns::compiled!(END_MARKER_PATTERN, r#"^\*\*\*\s*End\s+Patch\
 
 crate::native::patterns::compiled!(HINT_PATTERN, r#"\A(?:@@\s*(.+?)\s*@@)"#);
 
+crate::native::inputs::fields! {
+    Args {
+        mode,
+        old_string,
+        patch,
+        path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

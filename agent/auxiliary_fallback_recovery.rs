@@ -180,3 +180,11 @@ impl CandidateLadder {
             .map_or(Recovery::Propagate, Recovery::Quarantine)
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        max_completion_tokens,
+        max_tokens,
+        model,
+    }
+}

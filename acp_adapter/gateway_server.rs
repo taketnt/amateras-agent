@@ -232,3 +232,26 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("AMATERAS_MODEL", InputType::Text, None),
     ]
 };
+
+crate::native::inputs::fields! {
+    Event {
+        admission_id,
+        payload => {},
+        replay_epoch,
+        session_id,
+        type_field ["type"],
+    }
+    Message {
+        method,
+        params,
+    }
+    Payload {
+        already_streamed,
+        confirm,
+        edit_approval_policy,
+        mcp_servers || [],
+        operation,
+        status,
+        title,
+    }
+}

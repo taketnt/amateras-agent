@@ -321,6 +321,28 @@ pub fn commit_compaction(
     })
 }
 
+crate::native::inputs::fields! {
+    Kwargs {
+        covered_ids,
+        lock_holder,
+        model_config_patch,
+        tail_count => 0,
+        watermark,
+    }
+    Message {
+        content,
+        db_row_snapshot ["_db_row_snapshot"],
+        message_uid,
+        projected_orphan ["_projected_orphan"],
+        role,
+        row_id ["_row_id"],
+        timestamp,
+        tool_call_id,
+        tool_call_ids,
+        tool_calls,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

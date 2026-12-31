@@ -192,3 +192,9 @@ impl Reply<'_> {
         Ok(json!({"status":"resolved","prompt_id":self.prompt}))
     }
 }
+
+crate::native::inputs::fields! {
+    Response {
+        include,
+    }
+}

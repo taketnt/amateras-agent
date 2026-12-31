@@ -189,3 +189,17 @@ crate::native::records::snapshot! {
 pub fn matches_live_states(value: &str) -> bool {
     matches!(value, "starting" | "running")
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        method => "",
+        params,
+        result,
+    }
+    Params {
+        diagnostics || [],
+        items || [],
+        uri,
+        version,
+    }
+}

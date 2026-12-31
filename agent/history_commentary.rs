@@ -175,3 +175,16 @@ pub fn project_history_commentary(
         })
         .collect()
 }
+
+crate::native::inputs::fields! {
+    Message {
+        codex_message_items,
+        display_kind,
+        display_metadata || {},
+        reasoning,
+        reasoning_content,
+        reasoning_details,
+        role,
+        text,
+    }
+}

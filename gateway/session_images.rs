@@ -174,3 +174,11 @@ pub fn attach_bytes(
     }
     Ok(result)
 }
+
+crate::native::inputs::fields! {
+    Params {
+        content_base64,
+        data || "",
+        ext => "",
+    }
+}

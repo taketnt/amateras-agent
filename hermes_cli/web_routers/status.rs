@@ -91,3 +91,9 @@ pub const ORDERED_WEBAPP_SIGNED_OUT_STATUS_KEYS: &[&str] = &[
     "bound_host",
     "auth_provider_issuers",
 ];
+
+crate::native::inputs::fields! {
+    Body {
+        action,
+    }
+}

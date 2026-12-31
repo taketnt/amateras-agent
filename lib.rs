@@ -1036,6 +1036,7 @@ pub mod tools {
 pub mod native {
     pub(crate) mod base64;
     pub mod failure;
+    pub(crate) mod inputs;
     pub(crate) mod patterns;
     pub mod records;
     pub(crate) fn json_truthy(v: &serde_json::Value) -> bool {

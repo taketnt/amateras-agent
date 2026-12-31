@@ -241,6 +241,16 @@ pub fn lookup_uncertain_link_hints(key: &str) -> Option<&'static str> {
 
 crate::native::patterns::compiled!(QUOTABLE_CODE_PATTERN, r#"\A(?:[A-Z][A-Z0-9_]{0,63})\z"#);
 
+crate::native::inputs::fields! {
+    Body {
+        code,
+        error,
+        message || "",
+        request_id ["requestId"],
+        retry_after_ms ["retryAfterMs"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

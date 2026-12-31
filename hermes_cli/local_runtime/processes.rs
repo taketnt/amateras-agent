@@ -90,6 +90,12 @@ pub fn spawn_server<H: ProcessHost>(
     }
     Ok((child, Some(job)))
 }
+crate::native::inputs::fields! {
+    Kwargs {
+        creationflags => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

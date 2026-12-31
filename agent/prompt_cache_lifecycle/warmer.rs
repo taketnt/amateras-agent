@@ -183,3 +183,11 @@ crate::native::records::snapshot! {
         ended: bool => false,
     }
 }
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        messages || [],
+        system || [],
+        tools || [],
+    }
+}

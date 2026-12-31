@@ -127,3 +127,9 @@ crate::hermes_cli::config::readers! {
         providers,
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        providers || [],
+    }
+}

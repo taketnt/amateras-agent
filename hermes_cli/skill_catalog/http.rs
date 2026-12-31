@@ -377,6 +377,22 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    Body {
+        acknowledgements => [],
+        action,
+        identifier,
+        name,
+        profile,
+        version,
+    }
+    Params {
+        cursor,
+        limit => "20",
+        source => "all",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

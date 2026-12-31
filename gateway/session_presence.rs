@@ -237,3 +237,14 @@ pub fn active_clients(transports: &[Transport<'_>], now: f64) -> Vec<Value> {
         .map(|t| entry(t, t.presence.read_client(now)))
         .collect()
 }
+
+crate::native::inputs::fields! {
+    Params {
+        away => false,
+        basis,
+        can_alert,
+        idle_seconds,
+        session_id,
+        sessions,
+    }
+}

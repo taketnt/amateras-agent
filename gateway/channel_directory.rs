@@ -299,3 +299,12 @@ pub fn prefix_slack_raw_id_prefixes(value: &str) -> bool {
         .iter()
         .any(|part| value.starts_with(part))
 }
+
+crate::native::inputs::fields! {
+    Response {
+        channels => [],
+        error => "unknown",
+        ok,
+        response_metadata || {},
+    }
+}

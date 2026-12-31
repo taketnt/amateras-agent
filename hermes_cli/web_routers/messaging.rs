@@ -134,3 +134,19 @@ pub fn matches_whatsapp_onboarding_terminal_statuses(value: &str) -> bool {
 }
 
 crate::native::patterns::compiled!(TELEGRAM_USER_ID_PATTERN, r#"\A(?:\d+)\z"#);
+
+crate::native::inputs::fields! {
+    Payload {
+        account,
+        bot_username || "",
+        error || "WhatsApp pairing failed.",
+        error_message,
+        event || "",
+        me,
+        owner_user_id,
+        qr || "",
+        qr_payload,
+        status || "",
+        user,
+    }
+}

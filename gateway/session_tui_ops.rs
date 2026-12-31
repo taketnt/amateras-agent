@@ -177,3 +177,16 @@ pub fn rollback(
     }
     Ok(out)
 }
+
+crate::native::inputs::fields! {
+    Params {
+        all,
+        file_path || "",
+        format => "json",
+        paused => true,
+        profile,
+        redact => false,
+        undo_message_id,
+        undo_since,
+    }
+}

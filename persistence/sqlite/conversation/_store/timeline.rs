@@ -178,3 +178,9 @@ pub fn get_later_prompts(
             .collect())
     })
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+    }
+}

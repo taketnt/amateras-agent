@@ -452,3 +452,11 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 pub fn matches_sentence_end(value: &str) -> bool {
     matches!(value, "." | "!" | "?" | "。" | "！" | "？" | "`" | ")")
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        reasoning,
+        role,
+    }
+}

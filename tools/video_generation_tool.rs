@@ -91,3 +91,21 @@ pub fn lookup_reference_descriptions(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        aspect_ratio,
+        audio,
+        camera_motion,
+        duration,
+        end_image_url,
+        image_url,
+        model_options,
+        negative_prompt || "",
+        prompt || "",
+        resolution,
+        seed,
+        upscale,
+        video_url,
+    }
+}

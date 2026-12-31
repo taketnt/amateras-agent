@@ -264,3 +264,9 @@ crate::hermes_cli::config::readers! {
 pub fn matches_dm_chat_types(value: &str) -> bool {
     matches!(value, "dm" | "private" | "direct" | "")
 }
+
+crate::native::inputs::fields! {
+    Extra {
+        allow_silence,
+    }
+}

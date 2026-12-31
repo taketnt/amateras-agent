@@ -78,3 +78,9 @@ pub const ORDERED_MOA_PRESET_FIELDS: &[&str] = &[
     "fanout",
     "enabled",
 ];
+
+crate::native::inputs::fields! {
+    Payload {
+        providers => [],
+    }
+}

@@ -96,3 +96,16 @@ pub fn lookup_audio_mime_extensions(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        bytes,
+        text,
+        type_field ["type"],
+    }
+    Payload {
+        error || "",
+        file_path,
+        success,
+    }
+}

@@ -250,3 +250,29 @@ pub fn lookup_preview_fields(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        input,
+    }
+    Args {
+        command,
+    }
+    Message {
+        content,
+        display_kind,
+        role,
+    }
+    Params {
+        delta,
+        item,
+        text,
+    }
+    Usage {
+        cache_write_input_tokens ["cacheWriteInputTokens"],
+        cached_input_tokens ["cachedInputTokens"],
+        output_tokens ["outputTokens"],
+        reasoning_output_tokens ["reasoningOutputTokens"],
+        total_tokens ["totalTokens"],
+    }
+}

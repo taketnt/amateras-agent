@@ -327,3 +327,9 @@ fn inline_image(url: &str) -> bool {
             && data.is_ascii()
     })
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        role,
+    }
+}

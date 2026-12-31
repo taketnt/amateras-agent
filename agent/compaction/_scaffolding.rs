@@ -192,6 +192,12 @@ pub fn todo_snapshot_is_only_content(content: &Value, stripped: &Value) -> bool 
         || (content.is_array() && stripped.as_array().is_some_and(Vec::is_empty))
 }
 
+crate::native::inputs::fields! {
+    Message {
+        content,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

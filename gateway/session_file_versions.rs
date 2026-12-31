@@ -133,3 +133,9 @@ pub fn file_restore<'a>(
     let file = access(sid, path)?;
     Ok(restore(&file, manager, hash, current))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        hash,
+    }
+}

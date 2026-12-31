@@ -429,6 +429,23 @@ pub fn default_save_filename(id: &str, fmt: &str) -> Result<String> {
     ))
 }
 
+crate::native::inputs::fields! {
+    Message {
+        content,
+        event_id,
+        id,
+        name || "tool",
+        platform_message_id,
+        timestamp,
+        tool_name,
+    }
+    Msg {
+        role || "unknown",
+        timestamp,
+        tool_calls,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

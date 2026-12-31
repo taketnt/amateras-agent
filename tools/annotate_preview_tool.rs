@@ -60,3 +60,12 @@ pub fn lookup_wire(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        action => "add",
+        label,
+        ref_field ["ref"],
+        selector,
+    }
+}

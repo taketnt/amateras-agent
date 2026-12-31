@@ -402,6 +402,17 @@ pub const ORDERED_CTX_FIELDS: &[&str] = &[
     "_spoken_reply_note",
 ];
 
+crate::native::inputs::fields! {
+    ApiKwargs {
+        instructions,
+        system,
+    }
+    Msg {
+        content => "",
+        role,
+    }
+}
+
 #[cfg(test)]
 mod continuation_loop_tests {
     use super::*;

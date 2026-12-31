@@ -39,8 +39,9 @@ pub fn auto_truncate_response_history(history: &mut Vec<Value>, limit: usize) {
 pub const RESPONSES_AUTO_TRUNCATION_HISTORY_LIMIT: usize = 100;
 
 pub fn project_client_message(message: &Value) -> Value {
-    if message["display_kind"] == "hidden"
-        && message["display_metadata"]["notification_category"] == "diagnostic"
+    let fields = wire_inputs::Message(message);
+    if fields.display_kind() == "hidden"
+        && fields.display_metadata()["notification_category"] == "diagnostic"
     {
         let mut out = json!({"content":""});
         for key in [
@@ -436,3 +437,72 @@ pub fn matches_image_part_types(value: &str) -> bool {
 }
 
 pub const ORDERED_USAGE_TOKEN_KEYS: &[&str] = &["input_tokens", "output_tokens", "total_tokens"];
+
+crate::native::inputs::fields! {
+    Body {
+        deliver => "local",
+        end_reason,
+        id,
+        input,
+        instructions,
+        message,
+        metadata,
+        model,
+        model_id,
+        model_options,
+        name || "",
+        provider,
+        provider_id,
+        repeat,
+        require_model_lock,
+        schedule || "",
+        session_id,
+        skills,
+        source || "api_server",
+        system_message,
+        system_prompt,
+        title,
+    }
+    Event {
+        allow_permanent,
+        allow_session,
+        smart_denied,
+    }
+    Extra {
+        direct_model_requests,
+        model_routes,
+        port,
+        tool_progress_events,
+    }
+    Kwargs {
+        is_error,
+        tool_call_id,
+    }
+    Message {
+        display_kind,
+        display_metadata || {},
+    }
+    ModelOptions {
+        fast,
+        reasoning,
+        service_tier,
+    }
+    Payload {
+        effective_model,
+        effective_provider,
+        model,
+        model_id,
+        model_lock,
+        provider,
+        provider_id,
+        requested,
+        route_source,
+    }
+    RuntimeKwargs {
+        provider,
+    }
+    Usage {
+        runtime || {},
+        total_tokens || 0,
+    }
+}

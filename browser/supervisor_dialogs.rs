@@ -109,3 +109,14 @@ impl Dialogs {
         v
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        default_prompt ["defaultPrompt"] || "",
+        frame_id ["frameId"],
+        message || "",
+        request => {},
+        request_id ["requestId"],
+        type_field ["type"] || "",
+    }
+}

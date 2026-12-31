@@ -81,6 +81,12 @@ pub fn get_dialog_policy_config(config: &Value) -> (DialogPolicy, f64) {
     )
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        web_socket_debugger_url ["webSocketDebuggerUrl"] || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

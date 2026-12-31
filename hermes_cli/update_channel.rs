@@ -346,6 +346,14 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    Request {
+        channel,
+        channel_retirement,
+        identity,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

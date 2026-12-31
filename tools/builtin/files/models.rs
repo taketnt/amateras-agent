@@ -166,6 +166,9 @@ pub struct SearchResult {
     pub total_count: usize,
     pub truncated: bool,
     pub warning: Option<String>,
+    pub limit_reason: Option<String>,
+    pub complete: Option<String>,
+    pub next_offset: Option<usize>,
 }
 impl SearchResult {
     pub fn to_dict(&self, densify: bool) -> Value {
@@ -199,6 +202,16 @@ impl SearchResult {
         if self.truncated {
             v["truncated"] = json!(true);
             v["total_count_is_lower_bound"] = json!(true);
+        }
+        if let Some(reason) = &self.limit_reason {
+            v["limit_reason"] = json!(reason);
+            v["_hint"] =
+                json!("Narrow the path, pattern or file_glob to stay within the search budget.");
+        } else if let Some(next) = self.next_offset {
+            v["_hint"] = json!(format!("Results truncated. Use offset={next} to see more, or narrow with a more specific pattern or file_glob."));
+        }
+        if let Some(note) = &self.complete {
+            v["complete"] = json!(note);
         }
         if let Some(w) = &self.warning {
             v["warning"] = json!(w);

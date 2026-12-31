@@ -304,6 +304,7 @@ pub mod agent {
     pub mod relay_compaction;
     pub mod replay_cleanup;
     pub mod runtime_cwd;
+    pub mod search_policy;
     pub mod session_activity;
     pub mod subdirectory_hints;
     pub mod system_prompt;

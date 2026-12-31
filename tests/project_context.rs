@@ -720,3 +720,65 @@ fn reading_gateway_authorized_manifest_excludes_content() {
     assert_eq!(idle["context_percent"], 50);
     assert!(idle.get("context_files").is_none())
 }
+
+#[test]
+fn hints_shared_policy_excludes_each_subtree() {
+    use amateras_agent::agent::search_policy::SEARCH_PRUNE_DIR_NAMES;
+    let p = Project::new();
+    let mut h = p.hints();
+    for name in SEARCH_PRUNE_DIR_NAMES {
+        let dir = format!("src/{name}/retired");
+        p.write(&format!("repo/{dir}/AGENTS.md"), format!("stale {name}"));
+        assert!(
+            h.check_tool_call("read_file", &json!({"path":format!("{dir}/file.rs")}))
+                .is_none(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn hints_shared_policy_checks_ancestors_independently() {
+    let p = Project::new();
+    p.write("repo/src/AGENTS.md", "live rules");
+    p.write("repo/src/.archive/plugin/AGENTS.md", "obsolete");
+    let mut h = p.hints();
+    let hint = h
+        .check_tool_call("terminal", &json!({"command":"cd src/.archive/plugin"}))
+        .unwrap();
+    assert!(hint.contains("live rules") && !hint.contains("obsolete"));
+}
+
+#[test]
+fn hints_shared_policy_is_case_sensitive_and_component_based() {
+    let p = Project::new();
+    let mut h = p.hints();
+    for dir in [
+        "Vendor",
+        "BUILD",
+        ".trash",
+        "Backup",
+        ".Archive",
+        "build-tools",
+        "outdated",
+        "backup.txt",
+    ] {
+        p.write(&format!("repo/{dir}/AGENTS.md"), format!("rules for {dir}"));
+        assert!(h
+            .check_tool_call("read_file", &json!({"path":format!("{dir}/main.rs")}))
+            .unwrap()
+            .contains(&format!("rules for {dir}")));
+    }
+}
+
+#[test]
+fn hints_shared_policy_exempts_the_selected_working_directory() {
+    let p = Project::new();
+    p.write("repo/vendor/pkg/AGENTS.md", "chosen workspace");
+    let mut h = p.hints();
+    assert!(h.rebind_working_dir(&p.0.join("repo/vendor")));
+    assert!(h
+        .check_tool_call("read_file", &json!({"path":"pkg/file.rs"}))
+        .unwrap()
+        .contains("chosen workspace"));
+}

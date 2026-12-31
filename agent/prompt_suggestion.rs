@@ -1,0 +1,38 @@
+#[derive(Default)]
+pub struct Backoff {
+    offered: Option<String>,
+    misses: usize,
+    skipped: usize,
+}
+pub fn taken(text: &str, offered: &str) -> bool {
+    !offered.is_empty()
+        && text
+            .to_lowercase()
+            .strip_prefix(&offered.to_lowercase())
+            .is_some_and(|tail| tail.chars().next().is_none_or(|c| !c.is_alphanumeric()))
+}
+impl Backoff {
+    pub fn publish(&mut self, s: &str) {
+        self.offered = (!s.is_empty()).then(|| s.into())
+    }
+    pub fn score(&mut self, next_user_text: &str) {
+        if let Some(guess) = self.offered.take() {
+            if taken(next_user_text, &guess) {
+                self.misses = 0;
+                self.skipped = 0
+            } else {
+                self.misses = self.misses.saturating_add(1)
+            }
+        }
+    }
+    pub fn eligible(&mut self, platform: &str, interactive: bool, finite: bool) -> bool {
+        if !interactive || finite || !matches!(platform, "cli" | "desktop" | "tui") {
+            return false;
+        }
+        if self.misses < 20 {
+            return true;
+        }
+        self.skipped = (self.skipped + 1) % 10;
+        self.skipped == 0
+    }
+}

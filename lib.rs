@@ -218,6 +218,25 @@ pub mod persistence {
     }
 }
 pub mod agent {
+    pub mod background_review;
+    pub mod i18n;
+    pub mod i18n_languages;
+    pub mod i18n_layers;
+    pub mod idle_schedule;
+    pub mod kanban_stop;
+    pub mod kanban_turn_recovery;
+    pub mod local_prompt_progress;
+    pub mod moa_accounting;
+    pub mod moa_alternation;
+    pub mod moa_loop;
+    pub mod moa_trace;
+    pub mod oneshot_footprint;
+    pub mod prompt_suggestion;
+    pub mod review_idle_queue;
+    pub mod review_signals;
+    pub mod side_question;
+    pub mod side_question_lease;
+    pub mod side_question_request;
     pub mod secret_sources {
         pub mod _cache;
         pub mod base;
@@ -1777,6 +1796,7 @@ pub mod hermes_cli {
     pub mod debug;
     pub mod debug_redaction;
     pub mod debug_summary;
+    pub mod moa_config;
     pub mod secret_snapshot;
     pub mod subcommands {
         pub mod _registry;

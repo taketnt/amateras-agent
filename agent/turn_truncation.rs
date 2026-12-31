@@ -323,7 +323,7 @@ impl LengthRecovery {
         empty: &super::turn_empty_response::EmptyTurn,
         patch: &mut super::turn_recovery::RetryPatch,
     ) -> Result<super::turn_api_error::Attempt, String> {
-        let mut history = crate::session_rules::tool_result_order::replay(agent.history());
+        let mut history = agent.model_history()?;
         patch.payload.apply(&mut history);
         empty.prepare(&mut history);
         if !self.overlay.is_empty() {

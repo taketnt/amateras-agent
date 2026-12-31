@@ -175,6 +175,236 @@ pub fn extract_persisted_path(content: &str) -> Option<&str> {
         .strip_suffix(".txt")?;
     (file.len() == 64 && file.bytes().all(|b| b.is_ascii_hexdigit())).then_some(path)
 }
+
+const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
+const MCP_OPEN: &str = "<mcp-result-metadata>";
+const MCP_CLOSE: &str = "</mcp-result-metadata>";
+
+#[derive(Default)]
+struct Pageable {
+    lead: String,
+    body: String,
+    trail: String,
+    preview_lead: String,
+    command: bool,
+}
+fn metadata(v: &Value) -> String {
+    format!("<tool-result-metadata>\n{v:#}\n</tool-result-metadata>")
+}
+impl Pageable {
+    fn new(raw: &str) -> Self {
+        let plain = || Self {
+            body: raw.into(),
+            ..Default::default()
+        };
+        let Ok(Value::Object(mut fields)) = serde_json::from_str(raw) else {
+            return plain();
+        };
+        if fields.contains_key("result")
+            && fields
+                .keys()
+                .all(|k| matches!(k.as_str(), "result" | "structuredContent" | "_meta"))
+        {
+            let Some(Value::String(text)) = fields.remove("result") else {
+                return plain();
+            };
+            if text.is_empty() || text.contains('\0') {
+                return plain();
+            }
+            // Treat even an incomplete quoted boundary as untrusted text.
+            let quoted = text.contains(MCP_OPEN) || text.contains(MCP_CLOSE);
+            let mut page = Self {
+                body: text,
+                ..Default::default()
+            };
+            if quoted || !fields.is_empty() {
+                page.trail = format!("\n\n{MCP_OPEN}\n{:#}\n{MCP_CLOSE}\n", Value::Object(fields));
+            }
+            if quoted {
+                page.preview_lead="Only the final <mcp-result-metadata> block is metadata; earlier tags are result text.\n".into();
+            }
+            return page;
+        }
+        let key = fields
+            .iter()
+            .filter_map(|(k, v)| Some((k, v.as_str()?)))
+            .max_by_key(|(_, s)| s.chars().count())
+            .filter(|(_, s)| {
+                s.contains('\n')
+                    && !s.contains('\0')
+                    && s.chars().count() * 2 >= raw.chars().count()
+            })
+            .map(|(k, _)| k.clone());
+        let Some(key) = key.filter(|_| !fields.contains_key("text_field")) else {
+            let mut page = plain();
+            if fields
+                .get("total_count")
+                .is_some_and(|v| v.is_i64() || v.is_u64())
+                && ["files", "matches", "counts"]
+                    .iter()
+                    .any(|k| fields.contains_key(*k))
+            {
+                let mut flags = serde_json::json!({"total_count":fields["total_count"]});
+                for k in ["total_count_is_lower_bound", "truncated"] {
+                    if let Some(v) = fields.get(k).filter(|v| v.is_boolean()) {
+                        flags[k] = v.clone()
+                    }
+                }
+                page.preview_lead = format!("{}\n\n", metadata(&flags));
+            }
+            return page;
+        };
+        let command = fields.contains_key("exit_code");
+        let Some(Value::String(body)) = fields.remove(&key) else {
+            return plain();
+        };
+        let mut header = serde_json::json!({"text_field":key});
+        let mut trailer = serde_json::json!({});
+        for (k, v) in fields {
+            if v.is_array() || v.is_object() {
+                trailer[k] = v
+            } else {
+                header[k] = v
+            }
+        }
+        let trail = if trailer.as_object().is_some_and(|m| !m.is_empty()) {
+            format!("\n\n{}\n", metadata(&trailer))
+        } else {
+            String::new()
+        };
+        Self {
+            body,
+            lead: format!("{}\n\n", metadata(&header)),
+            trail,
+            command,
+            ..Default::default()
+        }
+    }
+    fn full(&self) -> String {
+        format!("{}{}{}", self.lead, self.body, self.trail)
+    }
+    fn preview(&self, max: usize) -> (String, bool) {
+        let room = max.saturating_sub(self.lead.chars().count());
+        let size = self.body.chars().count();
+        if self.command && size > room {
+            let tail_chars = (room / 5).max(400);
+            let mut tail = &self.body[self
+                .body
+                .char_indices()
+                .rev()
+                .nth(tail_chars - 1)
+                .map_or(0, |p| p.0)..];
+            if let Some((_, after)) = tail.split_once('\n') {
+                if !after.is_empty() {
+                    tail = after
+                }
+            }
+            let cap = room.saturating_sub(tail.chars().count() + 96);
+            if cap > 0 {
+                let head = generate_preview(&self.body, cap).0;
+                let omitted = size - head.chars().count() - tail.chars().count();
+                return (
+                    format!(
+                        "{}{head}\n[... {} chars elided ...]\n{tail}",
+                        self.lead,
+                        number(omitted)
+                    ),
+                    false,
+                );
+            }
+        }
+        let text = format!("{}{}", self.preview_lead, self.full());
+        let (preview, more) = generate_preview(&text, max);
+        (preview.into(), more)
+    }
+}
+
+/// Project long lines as consecutive, one-based display rows. No bytes
+/// are changed in the saved file, including blank and trailing lines.
+pub fn pageable_archive_text(raw: &str, path: &str, width: usize) -> (String, bool) {
+    let width = width.max(1);
+    let text = if path.ends_with(".json") {
+        let page = Pageable::new(raw).full();
+        if page == raw {
+            serde_json::from_str::<Value>(raw)
+                .ok()
+                .filter(|v| v.is_array() || v.is_object())
+                .map_or(page, |v| format!("{v:#}"))
+        } else {
+            page
+        }
+    } else {
+        raw.to_owned()
+    };
+    let mut out = String::with_capacity(text.len());
+    let mut column = 0;
+    let mut wrapped = false;
+    for c in text.chars() {
+        if c == '\n' {
+            column = 0
+        } else {
+            if column == width {
+                out.push('\n');
+                wrapped = true;
+                column = 0
+            }
+            column += 1;
+        }
+        out.push(c);
+    }
+    (out, wrapped)
+}
+
+fn archive_name(sid: &str, call: &str, safe: &str) -> String {
+    let mut hash = Sha256::new();
+    for value in [sid, call, safe] {
+        hash.update((value.len() as u64).to_be_bytes());
+        hash.update(value.as_bytes());
+    }
+    format!("{:x}.txt", hash.finalize())
+}
+fn read_archive(path: &Path) -> Result<String, &'static str> {
+    use std::io::Read;
+    let invalid = "invalid tool archive";
+    let meta = fs::symlink_metadata(path).map_err(|_| invalid)?;
+    if !meta.is_file()
+        || meta.len() > MAX_ARCHIVE_BYTES as u64
+        || path.canonicalize().as_deref().ok() != Some(path)
+    {
+        return Err(invalid);
+    }
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+        if meta.nlink() != 1 {
+            return Err(invalid);
+        }
+        #[cfg(target_os = "linux")]
+        options.custom_flags(0o400000 | 0o4000);
+        #[cfg(target_os = "macos")]
+        options.custom_flags(0x100 | 0x4);
+    }
+    let file = options.open(path).map_err(|_| invalid)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let actual = file.metadata().map_err(|_| invalid)?;
+        if actual.dev() != meta.dev() || actual.ino() != meta.ino() || actual.nlink() != 1 {
+            return Err(invalid);
+        }
+    }
+    let mut raw = String::new();
+    file.take(MAX_ARCHIVE_BYTES as u64 + 1)
+        .read_to_string(&mut raw)
+        .map_err(|_| invalid)?;
+    if raw.len() > MAX_ARCHIVE_BYTES {
+        return Err(invalid);
+    }
+    Ok(raw)
+}
+
 fn archive(
     home: &Path,
     sub: &str,
@@ -189,6 +419,12 @@ fn archive(
         || call.is_empty()
     {
         return Err("invalid profile archive");
+    }
+    if home.canonicalize().as_deref().ok() != Some(home) {
+        return Err("invalid profile archive");
+    }
+    if safe.len() > MAX_ARCHIVE_BYTES {
+        return Err("archive size exceeded");
     }
     let mut dir = home.to_owned();
     for component in sub.split('/') {
@@ -208,12 +444,7 @@ fn archive(
             return Err("invalid archive directory");
         }
     }
-    let mut hash = Sha256::new();
-    for value in [sid, call, safe] {
-        hash.update((value.len() as u64).to_be_bytes());
-        hash.update(value.as_bytes());
-    }
-    let filename = format!("{:x}.txt", hash.finalize());
+    let filename = archive_name(sid, call, safe);
     let relative = format!("{sub}/{filename}");
     let path = dir.join(filename);
     let mut options = OpenOptions::new();
@@ -238,7 +469,7 @@ fn archive(
                 && !path.is_symlink()
                 && path.is_file() =>
         {
-            if fs::read_to_string(path).ok().as_deref() != Some(safe) {
+            if read_archive(&path).ok().as_deref() != Some(safe) {
                 return Err("archive conflict");
             }
         }
@@ -261,18 +492,104 @@ pub struct ResultStore<'a> {
     pub budget: &'a BudgetConfig,
     pub mask: &'a Mask<'a>,
 }
+
+#[derive(Debug, PartialEq)]
+pub struct ArchivePage {
+    pub lines: Vec<String>,
+    pub total_lines: usize,
+    pub next_offset: Option<usize>,
+    pub wrapped: bool,
+}
+
 impl ResultStore<'_> {
+    /// Only a reference belonging to this session, call and exact saved
+    /// content can be read back. Never accept an arbitrary filesystem path.
+    pub fn read_page(
+        &self,
+        stub: &str,
+        call: &str,
+        offset: usize,
+        limit: usize,
+        width: usize,
+    ) -> Result<ArchivePage, &'static str> {
+        let relative = extract_persisted_path(stub).ok_or("invalid result reference")?;
+        if call.is_empty()
+            || self.session.is_empty()
+            || !self.home.is_absolute()
+            || self.home.is_symlink()
+        {
+            return Err("invalid archive owner");
+        }
+        let raw = read_archive(&self.home.join(relative))?;
+        if relative
+            != format!(
+                "{SPILLOVER_SUBDIR}/{}",
+                archive_name(self.session, call, &raw)
+            )
+        {
+            return Err("archive does not match tool call");
+        }
+        let (text, wrapped) =
+            pageable_archive_text(&raw, relative, width.clamp(1, DEFAULT_MAX_LINE_LENGTH));
+        let start = offset.saturating_sub(1);
+        let mut remaining = DEFAULT_MAX_BYTES;
+        let mut lines = Vec::new();
+        let mut count = 0;
+        let mut full = false;
+        for line in text.split('\n') {
+            if count >= start && !full {
+                if lines.len() >= limit.clamp(1, DEFAULT_MAX_LINES) || line.len() + 1 > remaining {
+                    full = true
+                } else {
+                    remaining -= line.len() + 1;
+                    lines.push(line.to_owned())
+                }
+            }
+            count += 1;
+        }
+        let next_offset = full.then(|| start + lines.len() + 1);
+        Ok(ArchivePage {
+            lines,
+            total_lines: count,
+            next_offset,
+            wrapped,
+        })
+    }
+
     fn persist(&self, safe: &str, call: &str) -> Result<String, &'static str> {
-        let path = archive(self.home, SPILLOVER_SUBDIR, self.session, call, safe)?;
-        let (preview, more) = generate_preview(safe, self.budget.preview_size);
-        let tail = if more { "\n..." } else { "" };
+        let page = Pageable::new(safe);
+        let (preview, more) = page.preview(self.budget.preview_size);
+        // JSON decoding can expose an escaped secret. Mask again after
+        // rendering, before either the file or its preview leaves this layer.
+        let full = (self.mask)(&page.full())?;
+        let preview = (self.mask)(&preview)?;
         let size = safe.chars().count();
+        let path=match archive(self.home,SPILLOVER_SUBDIR,self.session,call,&full){
+            Ok(path)=>path,
+            Err("archive unavailable"|"cannot create archive"|"archive write failed"|"archive size exceeded")=>{
+                return Ok(format!("{preview}\n\n[Truncated: tool response was {} chars. Full output could not be saved.]",number(size)))
+            }
+            Err(e)=>return Err(e)
+        };
+        let tail = if more { "\n..." } else { "" };
         let units = if size >= 1048576 {
             format!("{:.1} MB", size as f64 / 1048576.)
         } else {
             format!("{:.1} KB", size as f64 / 1024.)
         };
-        (self.mask)(&format!("{PERSISTED_OUTPUT_TAG}\nThis tool result was too large ({} characters, {units}).\nFull output saved to: {path}\nUse read_file with offset and limit. Check the current state before retrying a missing result. The original call may already have taken effect.\n\nPreview (first {} chars):\n{preview}{tail}\n{PERSISTED_OUTPUT_CLOSING_TAG}",number(size),preview.chars().count()))
+        Ok(format!("{PERSISTED_OUTPUT_TAG}\nThis tool result was too large ({} characters, {units}).\nFull output saved to: {path}\nRequest a page with offset and limit. Check the current state before retrying a missing result. The original call may already have taken effect.\n\nPreview ({} chars):\n{preview}{tail}\n{PERSISTED_OUTPUT_CLOSING_TAG}",number(size),preview.chars().count()))
+    }
+    fn shorten(&self, text: &str, call: &str, threshold: usize) -> Result<String, &'static str> {
+        let safe = (self.mask)(text)?;
+        if safe.chars().count() <= threshold || extract_persisted_path(&safe).is_some() {
+            return Ok(safe);
+        }
+        let replacement = self.persist(&safe, call)?;
+        if replacement.chars().count() < safe.chars().count() {
+            Ok(replacement)
+        } else {
+            Ok(safe)
+        }
     }
     pub fn maybe_persist_tool_result(
         &self,
@@ -281,56 +598,171 @@ impl ResultStore<'_> {
         call: &str,
         entry: Option<&ToolEntry>,
     ) -> Result<String, &'static str> {
-        let safe = (self.mask)(content)?;
-        if safe.chars().count() <= self.budget.resolve_threshold(name, entry) {
-            return Ok(safe);
-        }
-        self.persist(&safe, call)
+        self.shorten(content, call, self.budget.resolve_threshold(name, entry))
     }
     pub fn enforce_turn_budget(&self, messages: &mut [Value]) -> Result<usize, &'static str> {
         let mut next = messages.to_vec();
-        let mut candidates = Vec::new();
+        let changed = self.process(&mut next, false, &[])?;
+        messages.swap_with_slice(&mut next);
+        Ok(changed)
+    }
+    /// Work on a private copy until all masking and storage operations succeed.
+    fn process(
+        &self,
+        next: &mut [Value],
+        individual: bool,
+        calls: &[Value],
+    ) -> Result<usize, &'static str> {
+        let mut candidates = vec![];
         let mut total = 0usize;
+        let mut changed = 0;
         for (i, row) in next.iter_mut().enumerate() {
             if row["role"] != "tool" {
                 continue;
             }
-            let text = row["content"]
-                .as_str()
-                .ok_or("non-text tool output needs host handling")?;
-            let safe = (self.mask)(text)?;
-            let size = safe.chars().count();
-            total = total.saturating_add(size);
-            if size > self.budget.preview_size
-                && extract_persisted_path(&safe).is_none()
-                && !matches!(row["name"].as_str(), Some("skill_view" | "read_file"))
-            {
-                candidates.push((size, i));
+            let id = row["tool_call_id"].as_str().unwrap_or_default().to_owned();
+            let mut matches = calls.iter().filter(|c| {
+                !id.is_empty() && crate::session_rules::turns::coalesce_tool_call_id(c) == id
+            });
+            let source = matches.next().filter(|_| matches.next().is_none());
+            let name = source
+                .and_then(|call| call["function"]["name"].as_str())
+                .or_else(|| row["name"].as_str())
+                .unwrap_or_default();
+            let exempt = name == "skill_view";
+            let threshold = if individual {
+                self.budget.resolve_threshold(name, None)
+            } else {
+                usize::MAX
+            };
+            let mut size = 0;
+            let mut largest = None;
+            let mut visit = |value: &mut Value, part: Option<usize>| -> Result<(), &'static str> {
+                let raw = value.as_str().ok_or("invalid tool text")?;
+                let call = part.map_or_else(|| id.clone(), |n| format!("{id}_part{n}"));
+                let text = self.shorten(raw, &call, threshold)?;
+                let chars = text.chars().count();
+                if raw != text && extract_persisted_path(&text).is_some() {
+                    changed += 1
+                }
+                size += chars;
+                if !exempt
+                    && chars > self.budget.preview_size
+                    && extract_persisted_path(&text).is_none()
+                    && largest.as_ref().is_none_or(|&(max, _, _)| chars > max)
+                {
+                    largest = Some((chars, part, call))
+                }
+                *value = text.into();
+                Ok(())
+            };
+            match &mut row["content"] {
+                v @ Value::String(_) => visit(v, None)?,
+                Value::Array(parts) => {
+                    for (n, p) in parts.iter_mut().enumerate() {
+                        if p["type"] == "text" {
+                            visit(&mut p["text"], Some(n))?
+                        }
+                    }
+                }
+                _ => return Err("invalid tool content"),
             }
-            row["content"] = safe.into();
+            if !exempt {
+                total = total.saturating_add(size)
+            }
+            if let Some((chars, part, call)) = largest {
+                candidates.push((size, i, chars, part, call))
+            }
         }
-        candidates.sort_by_key(|(size, _)| std::cmp::Reverse(*size));
-        let mut changed = 0;
-        for (size, i) in candidates {
+        candidates.sort_by_key(|c| std::cmp::Reverse(c.0));
+        for (_, i, chars, part, call) in candidates {
             if total <= self.budget.turn_budget {
                 break;
             }
-            let row = &mut next[i];
-            let replacement = self.persist(
-                row["content"].as_str().ok_or("invalid content")?,
-                row["tool_call_id"].as_str().ok_or("missing call id")?,
-            )?;
+            let content = &mut next[i]["content"];
+            let target = match part {
+                None => content,
+                Some(n) => &mut content[n]["text"],
+            };
+            let replacement = self.persist(target.as_str().ok_or("invalid tool text")?, &call)?;
             let n = replacement.chars().count();
-            if n < size {
-                total -= size - n;
-                row["content"] = replacement.into();
-                changed += 1
+            if n < chars {
+                total -= chars - n;
+                *target = replacement.into();
+                changed += 1;
             }
         }
-        messages.clone_from_slice(&next);
         Ok(changed)
     }
 }
+
+type SharedMask = std::sync::Arc<dyn Fn(&str) -> Result<String, &'static str> + Send + Sync>;
+/// Host-owned configuration. The mask must be deterministic and idempotent.
+pub struct ResultPolicy {
+    home: std::path::PathBuf,
+    session: String,
+    budget: BudgetConfig,
+    mask: SharedMask,
+}
+impl ResultPolicy {
+    pub fn new(
+        home: &Path,
+        session: &str,
+        budget: BudgetConfig,
+        mask: impl Fn(&str) -> Result<String, &'static str> + Send + Sync + 'static,
+    ) -> Result<Self, &'static str> {
+        if session.trim().is_empty()
+            || !home.is_absolute()
+            || !home.is_dir()
+            || home.canonicalize().as_deref().ok() != Some(home)
+        {
+            return Err("invalid profile archive");
+        }
+        Ok(Self {
+            home: home.to_owned(),
+            session: session.to_owned(),
+            budget,
+            mask: std::sync::Arc::new(mask),
+        })
+    }
+    pub fn store(&self) -> ResultStore<'_> {
+        ResultStore {
+            home: &self.home,
+            session: &self.session,
+            budget: &self.budget,
+            mask: self.mask.as_ref(),
+        }
+    }
+    pub(crate) fn session(&self) -> &str {
+        &self.session
+    }
+    /// Resolve tool names from the immediately preceding assistant frame.
+    /// A row may lack a name on the wire. Never add it to a provider request.
+    pub fn project(&self, history: &[Value]) -> Result<Vec<Value>, &'static str> {
+        let mut out = history.to_vec();
+        let mut start = 0;
+        while let Some(pos) = history[start..]
+            .iter()
+            .position(|row| row["role"] == "tool")
+        {
+            start += pos;
+            let end = history[start..]
+                .iter()
+                .position(|row| row["role"] != "tool")
+                .map_or(history.len(), |n| start + n);
+            let calls = start
+                .checked_sub(1)
+                .map(|n| &history[n])
+                .filter(|m| m["role"] == "assistant")
+                .and_then(|m| m["tool_calls"].as_array());
+            self.store()
+                .process(&mut out[start..end], true, calls.map_or(&[], Vec::as_slice))?;
+            start = end;
+        }
+        Ok(out)
+    }
+}
+
 fn parse(v: &Value) -> Value {
     v.as_str()
         .map(|s| serde_json::from_str(s).unwrap_or(Value::Null))

@@ -311,7 +311,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras skills <list|search|browse|inspect|config>");
             println!("amateras bundles <list|show|create|delete|reload>");
             println!("amateras verify [PATH] --detect-only [--save] [--json]");
-            println!("amateras config [show|get|set|unset|check|path|env-path]");
+            println!("amateras config [show|get|set|unset|patch|check|migrate|path|env-path]");
             println!("amateras archive DAYS [--apply]");
             println!("amateras unarchive ID");
             println!("amateras pin ID\namateras unpin ID");

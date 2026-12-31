@@ -630,143 +630,9 @@ pub(super) fn valid_name(name: &str) -> bool {
             .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.'))
 }
 
-fn scalar(s: &str) -> Result<Value, String> {
-    let s = s.trim();
-    if s.is_empty() || s.starts_with('#') {
-        return Ok(json!({}));
-    }
-    if let Some(t) = s.strip_prefix('\'') {
-        let (v, tail) = t.rsplit_once('\'').ok_or("unclosed string")?;
-        if tail.trim().is_empty() || tail.trim().starts_with('#') {
-            return Ok(Value::String(v.replace("''", "'")));
-        }
-        return Err("unsupported quoted value".into());
-    }
-    if s.starts_with(['"', '[', '{']) {
-        let mut stream = serde_json::Deserializer::from_str(s).into_iter::<Value>();
-        if let Some(Ok(value)) = stream.next() {
-            let rest = s[stream.byte_offset()..].trim();
-            if rest.is_empty() || rest.starts_with('#') {
-                return Ok(value);
-            }
-        }
-        return Err("unsupported YAML flow value".into());
-    }
-    if s.starts_with(['&', '*', '!', '|', '>']) {
-        return Err("unsupported YAML scalar".into());
-    }
-    let s = s.split_once(" #").map_or(s, |v| v.0).trim();
-    Ok(serde_json::from_str(s).unwrap_or_else(|_| Value::String(s.into())))
-}
-
-// Accept JSON documents and ordinary YAML mappings. Track source lines to
-// preserve comments and unrelated config blocks during one-field edits.
-#[derive(Default)]
-pub(super) struct Document {
-    pub data: Value,
-    pub json: bool,
-    pub rows: BTreeMap<(String, String), usize>,
-}
-
-pub(super) fn document(raw: &str, config: bool) -> Result<Document, String> {
-    let raw = raw.trim_start_matches('\u{feff}');
-    let mut doc = Document {
-        data: json!({}),
-        ..Default::default()
-    };
-    if raw.trim_start().starts_with('{') {
-        doc.data = serde_json::from_str(raw).map_err(|_| "invalid JSON mapping")?;
-        doc.json = true;
-        return Ok(doc);
-    }
-    let mut section = String::new();
-    let mut indent = 0;
-    let lines: Vec<_> = raw.lines().collect();
-    let mut skip = 0;
-    for (i, line) in lines.iter().enumerate() {
-        if i < skip || line.trim().is_empty() || line.trim_start().starts_with('#') {
-            continue;
-        }
-        let spaces = line.len() - line.trim_start_matches(' ').len();
-        if spaces > 0 && ((config && section != "display") || (indent > 0 && spaces > indent)) {
-            continue;
-        }
-        let (k, val) = line
-            .trim_start_matches(' ')
-            .split_once(':')
-            .ok_or("expected mapping")?;
-        let key = k.trim_end().trim_matches(['\'', '"']);
-        if !valid_name(key) {
-            return Err("unsupported YAML key".into());
-        }
-        let slot = if spaces == 0 {
-            section = key.to_owned();
-            indent = 0;
-            (section.clone(), String::new())
-        } else {
-            if section.is_empty()
-                || (indent > 0 && indent != spaces)
-                || !doc.data[&section].is_object()
-            {
-                return Err("invalid nested mapping".into());
-            }
-            indent = spaces;
-            (section.clone(), key.to_owned())
-        };
-        if doc.rows.insert(slot, i).is_some() {
-            return Err("duplicate YAML key".into());
-        }
-        if config && section != "display" {
-            continue;
-        }
-        if config && spaces > 0 && key != "skin" {
-            continue;
-        }
-        let value = if !config && matches!(val.trim(), "|" | "|-" | "|+" | ">" | ">-") {
-            let mut block = Vec::new();
-            for (j, row) in lines.iter().enumerate().skip(i + 1) {
-                if !row.trim().is_empty() && row.len() - row.trim_start().len() <= spaces {
-                    break;
-                }
-                block.push(*row);
-                skip = j + 1;
-            }
-            let width = block
-                .iter()
-                .filter(|r| !r.trim().is_empty())
-                .map(|r| r.len() - r.trim_start_matches(' ').len())
-                .min()
-                .unwrap_or(0);
-            let mut text = block
-                .iter()
-                .map(|r| r.get(width..).unwrap_or(""))
-                .collect::<Vec<_>>()
-                .join(if val.trim().starts_with('>') {
-                    " "
-                } else {
-                    "\n"
-                });
-            if !val.trim().ends_with('-') {
-                text.push('\n');
-            }
-            Value::String(text)
-        } else {
-            scalar(val)?
-        };
-        if spaces == 0 {
-            doc.data[key] = value;
-        } else {
-            doc.data[&section][key] = value;
-        }
-    }
-    Ok(doc)
-}
-
 fn from_file(path: &Path) -> Option<Value> {
-    if path.is_symlink() || !path.is_file() {
-        return None;
-    }
-    let data = document(&fs::read_to_string(path).ok()?, false).ok()?.data;
+    let bytes = super::config_backend::snapshot(path).ok()??;
+    let data = super::config_backend::parse(std::str::from_utf8(&bytes).ok()?).ok()?;
     valid_name(data["name"].as_str()?).then_some(data)
 }
 
@@ -854,16 +720,8 @@ pub fn configured_skin_name(config: &Value) -> &str {
 }
 
 pub fn get_active_skin(home: &Path) -> SkinConfig {
-    let path = home.join("config.yaml");
-    let config = if !path.is_symlink() && path.is_file() {
-        fs::read_to_string(path)
-            .ok()
-            .and_then(|s| document(&s, true).ok())
-            .map(|d| d.data)
-    } else {
-        None
-    };
-    load_skin(home, configured_skin_name(&config.unwrap_or_default()))
+    let cfg = super::config_backend::read_config_doc(home).unwrap_or_default();
+    load_skin(home, configured_skin_name(&cfg))
 }
 
 pub fn get_spinner_wings(skin: &Value) -> Vec<(String, String)> {
@@ -1034,6 +892,6 @@ mod tests {
             configured_skin_name(&json!({"display":{"skin":true}})),
             "default"
         );
-        assert!(document("name: red\nname: blue", false).is_err());
+        assert!(super::super::config_backend::parse("name: red\nname: blue").is_err());
     }
 }

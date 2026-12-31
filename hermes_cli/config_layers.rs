@@ -1,24 +1,19 @@
 //! Local-only configuration layers. No backend initialization, writes or remote lookups.
 use super::config_env_refs::{expand_env_vars, EnvRefs};
 use serde_json::{json, Value};
-use std::{fs, io, path::Path};
+use std::path::Path;
 
 fn read_layer(
     path: &Path,
     parse: &impl Fn(&str) -> Result<Value, String>,
 ) -> Result<Value, String> {
-    let metadata = match fs::metadata(path) {
-        Ok(metadata) => metadata,
-        Err(e) if e.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
-            return Ok(json!({}));
-        }
-        Err(e) => return Err(format!("{}: {e}", path.display())),
+    let Some(bytes) =
+        super::config_backend::snapshot(path).map_err(|e| format!("{}: {e}", path.display()))?
+    else {
+        return Ok(json!({}));
     };
-    if !metadata.is_file() {
-        return Err(format!("{} is not a configuration file", path.display()));
-    }
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    let text = std::str::from_utf8(&bytes).map_err(|_| "invalid UTF-8 in configuration layer")?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     if text.trim().is_empty() {
         return Ok(json!({}));
     }
@@ -29,17 +24,7 @@ fn read_layer(
     }
 }
 
-fn merge(base: &mut Value, overlay: Value) {
-    match (base, overlay) {
-        (Value::Object(map), Value::Object(fields)) => {
-            for (key, value) in fields {
-                merge(map.entry(key).or_insert(Value::Null), value);
-            }
-        }
-        (Value::Object(_), Value::Null) => {}
-        (slot, value) => *slot = value,
-    }
-}
+use super::config_effective::merge;
 
 fn promote(model: &mut Value) {
     if let Some(name) = model.as_str() {
@@ -82,6 +67,7 @@ pub fn read_yaml_layers(
 mod tests {
     use super::super::config_env_refs::Environment;
     use super::*;
+    use std::{fs, io};
 
     #[test]
     fn absent_user_still_honors_policy_and_invalid_input_fails() -> io::Result<()> {

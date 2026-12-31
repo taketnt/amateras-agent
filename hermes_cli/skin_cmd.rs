@@ -1,90 +1,68 @@
 //! Local skin CLI. No background watcher or network access.
-use super::skin_engine::{configured_skin_name, document, list_skins, load_skin, valid_name};
+use super::config_backend::{self, encode, parse, read_versioned, update_config};
+use super::skin_engine::{configured_skin_name, list_skins, load_skin, valid_name};
 use super::subcommands::{_shared::Parsed, skin};
-use crate::utils::files::atomic_write_text;
+use crate::utils::files::{atomic_write, WriteOptions};
 use serde_json::{json, Value};
-use std::{fs, io, path::Path, sync::Mutex};
+use std::{
+    io::{self, Write},
+    path::Path,
+    sync::Mutex,
+};
 
 fn read(path: &Path) -> Result<Option<String>, String> {
-    match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => fs::read_to_string(path)
-            .map(Some)
-            .map_err(|e| e.to_string()),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.to_string()),
-        _ => Err("expected regular file, refusing symlink or directory".into()),
-    }
+    config_backend::snapshot(path)
+        .map_err(|e| e.to_string())?
+        .map(|b| String::from_utf8(b).map_err(|_| "invalid skin UTF-8".to_string()))
+        .transpose()
 }
 
 fn write(path: &Path, old: Option<&str>, new: &str) -> Result<(), String> {
-    if read(path)?.as_deref() != old {
-        return Err("file changed during skin edit".into());
-    }
-    atomic_write_text(path, new).map_err(|e| e.to_string())
+    let unchanged = || {
+        if config_backend::snapshot(path)?.as_deref() != old.map(str::as_bytes) {
+            return Err(io::Error::other("file changed during skin edit"));
+        }
+        Ok(())
+    };
+    let options = WriteOptions {
+        before_replace: Some(&unchanged),
+        create_mode: Some(0o600),
+        fsync_dir: true,
+        ..Default::default()
+    };
+    atomic_write(path, &options, |file| file.write_all(new.as_bytes())).map_err(|e| e.to_string())
 }
 
 fn edit(raw: &str, section: &str, key: &str, value: &str) -> Result<String, String> {
-    let config = section == "display";
-    let mut doc = document(raw, config)?;
-    if !doc.data[section].is_null() && !doc.data[section].is_object() {
+    let old = parse(raw)?;
+    if !old[section].is_null() && !old[section].is_object() {
         return Err(format!("{section} must be a mapping"));
     }
-    let encoded = Value::from(value);
-    if doc.json {
-        doc.data[section][key] = encoded;
-        return serde_json::to_string_pretty(&doc.data).map_err(|e| e.to_string());
+    if old[section][key].is_object() || old[section][key].is_array() {
+        return Err("cannot replace nested field".into());
     }
-    let newline = if raw.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut lines: Vec<_> = raw.lines().map(str::to_owned).collect();
-    let row = doc.rows.get(&(section.into(), String::new())).copied();
-    let field = doc.rows.get(&(section.into(), key.into())).copied();
-    let indent = |i: usize| lines[i].len() - lines[i].trim_start_matches(' ').len();
-    if let Some(i) = field {
-        let spaces = indent(i);
-        if lines[i + 1..]
-            .iter()
-            .find(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
-            .is_some_and(|l| l.len() - l.trim_start().len() > spaces)
-        {
-            return Err("cannot replace nested field".into());
-        }
-        lines[i] = format!("{}{key}: {encoded}", " ".repeat(spaces));
-    } else if let Some(i) = row {
-        let tail = lines[i].split_once(':').unwrap().1.trim();
-        if !tail.is_empty() && !tail.starts_with('#') {
-            doc.data[section][key] = encoded;
-            lines[i] = format!("{section}: {}", doc.data[section]);
-        } else {
-            let spaces = doc
-                .rows
-                .iter()
-                .find(|((group, name), _)| group == section && !name.is_empty())
-                .map(|(_, n)| indent(*n))
-                .unwrap_or(2);
-            lines.insert(i + 1, format!("{}{key}: {encoded}", " ".repeat(spaces)));
-        }
-    } else {
-        lines.push(format!("{section}:"));
-        lines.push(format!("  {key}: {encoded}"));
-    }
-    let result = lines.join(newline) + newline;
-    if document(&result, config)?.data[section][key] != value {
-        return Err("could not verify skin edit".into());
-    }
-    Ok(result)
+    let mut next = old.clone();
+    next[section][key] = json!(value);
+    encode(Some(raw.as_bytes()), &old, &next).map(|(text, _)| text)
 }
 
 fn execute(home: &Path, args: &Value) -> Result<String, String> {
     static EDIT: Mutex<()> = Mutex::new(());
     let _guard = EDIT.lock().map_err(|_| "skin lock unavailable")?;
-    let config = home.join("config.yaml");
-    let raw = read(&config)?;
-    let source = raw.as_deref().unwrap_or("");
-    let cfg = document(source, true)?.data;
+    let (source, version) = read_versioned(home)?;
+    let cfg = parse(&source)?;
     let active = configured_skin_name(&cfg);
     let activate = |name: &str| {
-        let next = edit(source, "display", "skin", name)?;
-        write(&config, raw.as_deref(), &next)
+        update_config(home, version, |doc| {
+            if !doc["display"].is_null() && !doc["display"].is_object() {
+                return Err("invalid display section".into());
+            }
+            if !doc["display"]["skin"].is_null() && !doc["display"]["skin"].is_string() {
+                return Err("invalid skin name".into());
+            }
+            doc["display"]["skin"] = json!(name);
+            Ok(())
+        })
     };
     match args["skin_command"].as_str().unwrap_or("list") {
         "list" => Ok(list_skins(home)
@@ -143,14 +121,11 @@ fn execute(home: &Path, args: &Value) -> Result<String, String> {
             };
             let next = if let Some(existing) = &data {
                 let mut updated = edit(existing, "colors", key, value)?;
-                if document(existing, false)?.data.get("name").is_none() {
-                    let mut doc = document(&updated, false)?;
-                    if doc.json {
-                        doc.data["name"] = Value::from(target.as_str());
-                        updated = doc.data.to_string();
-                    } else {
-                        updated.push_str(&format!("name: {}\n", Value::from(target.as_str())));
-                    }
+                let old = parse(&updated)?;
+                if old.get("name").is_none() {
+                    let mut next = old.clone();
+                    next["name"] = json!(target);
+                    updated = encode(Some(updated.as_bytes()), &old, &next)?.0;
                 }
                 updated
             } else {
@@ -164,7 +139,7 @@ fn execute(home: &Path, args: &Value) -> Result<String, String> {
                 serde_json::to_string_pretty(&copy).map_err(|e| e.to_string())?
             };
             if target != name {
-                edit(source, "display", "skin", &target)?;
+                edit(&source, "display", "skin", &target)?;
             }
             write(&path, data.as_deref(), &next)?;
             if target != name {
@@ -190,6 +165,7 @@ pub fn run(words: &[&str]) -> Result<String, (i32, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn only_change_one_color() {

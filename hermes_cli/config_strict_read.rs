@@ -62,7 +62,9 @@ pub fn require_readable_strict_config(
     if !metadata.is_file() {
         return Err(refusal(path, "not a regular file", true));
     }
-    let bytes = fs::read(path).map_err(|_| refusal(path, "cannot be read", true))?;
+    let bytes = super::config_backend::snapshot(path)
+        .map_err(|_| refusal(path, "cannot be read safely", true))?
+        .ok_or_else(|| refusal(path, "file disappeared", true))?;
     let version = Version {
         modified: metadata.modified().ok(),
         length: metadata.len(),

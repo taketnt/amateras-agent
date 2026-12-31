@@ -157,6 +157,129 @@ pub fn validate_quoted_containers(
     }
 }
 
+fn populated(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::String(s) => !s.trim().is_empty(),
+        Value::Number(n) => n.as_f64() != Some(0.0),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(m) => !m.is_empty(),
+    }
+}
+
+fn validate_entry(entry: &Value, label: &str, provider: bool, issues: &mut Vec<ConfigIssue>) {
+    let (fields, severity, hint) = if provider {
+        (
+            ["name", "base_url"],
+            "warning",
+            "Provide a name and base_url for each custom provider",
+        )
+    } else {
+        (
+            ["provider", "model"],
+            "error",
+            "Provide a provider and model for each fallback",
+        )
+    };
+    if !entry.is_object() {
+        issue(
+            issues,
+            severity,
+            &format!("{label} should be a mapping"),
+            hint,
+        );
+        return;
+    }
+    for field in fields {
+        if !populated(&entry[field]) {
+            issue(
+                issues,
+                "warning",
+                &format!("{label} is missing '{field}'"),
+                hint,
+            )
+        }
+    }
+}
+
+/// Diagnostics contain fixed field names and numeric offsets only.
+pub fn validate_config_structure(config: &Value, defaults: &Value) -> Vec<ConfigIssue> {
+    let mut issues = Vec::new();
+    if !config.is_object() {
+        issue(
+            &mut issues,
+            "error",
+            "Configuration must be a mapping",
+            "Use key: value entries",
+        );
+        return issues;
+    }
+    validate_voice(config, &mut issues);
+    validate_timezone(config, &mut issues);
+    issues.extend(super::config_schema::validate_registered_sections(config));
+    let cp = &config["custom_providers"];
+    let fields = ["base_url", "api_key", "rate_limit_delay", "api_mode"];
+    if let Some(items) = cp.as_array() {
+        for (i, item) in items.iter().enumerate() {
+            validate_entry(item, &format!("custom_providers[{i}]"), true, &mut issues)
+        }
+    } else if !cp.is_null() {
+        issue(
+            &mut issues,
+            "error",
+            "custom_providers must be a YAML list",
+            "Start each entry with '- name:'",
+        );
+        if fields.iter().any(|f| cp.get(f).is_some()) {
+            issue(
+                &mut issues,
+                "warning",
+                "Provider fields occur outside a list item",
+                "Indent provider fields under the corresponding list item",
+            )
+        }
+    }
+    let fallback = &config["fallback_model"];
+    if let Some(items) = fallback.as_array() {
+        for (i, item) in items.iter().enumerate() {
+            validate_entry(item, &format!("fallback_model[{i}]"), false, &mut issues)
+        }
+    } else if !fallback.is_null() && (!fallback.is_object() || populated(fallback)) {
+        validate_entry(fallback, "fallback_model", false, &mut issues)
+    }
+    if cp.get("fallback_model").is_some() && config.get("fallback_model").is_none() {
+        issue(
+            &mut issues,
+            "error",
+            "fallback_model nested inside custom_providers",
+            "Move fallback_model to the root",
+        )
+    }
+    if populated(cp) && !populated(&config["model"]) {
+        issue(
+            &mut issues,
+            "warning",
+            "custom_providers defined without a model",
+            "Set model.provider and model.default",
+        )
+    }
+    for field in fields {
+        if config.get(field).is_some() && defaults.get(field).is_none() {
+            issue(
+                &mut issues,
+                "warning",
+                &format!("Misplaced root field '{field}'"),
+                "Move it under model or the corresponding provider",
+            )
+        }
+    }
+    validate_quoted_containers(config, defaults, &mut issues, |s| {
+        super::config_backend::parse_value(s).ok()
+    });
+    issues
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

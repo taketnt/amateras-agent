@@ -135,7 +135,22 @@ pub fn scrub_export_secrets(
             }
             let source = fs::read_to_string(&path)?;
             let text = source.strip_prefix('\u{feff}').unwrap_or(&source);
-            let redacted = redact(&mask_secret_envelopes(text), true)?;
+            let lower = name.to_ascii_lowercase();
+            let masked = if lower == "config.yaml" || lower.starts_with("config.yaml.") {
+                // Config backups may have arbitrary suffixes. Resolve aliases
+                // before redacting and never retain comments containing secrets.
+                let doc = super::config_backend::parse_value(text).map_err(io::Error::other)?;
+                if doc.is_object() {
+                    serde_json::to_string_pretty(&super::config::safe_display(&doc))?
+                } else if lower == "config.yaml" && !doc.is_null() {
+                    return Err(io::Error::other("invalid export configuration"));
+                } else {
+                    mask_secret_envelopes(text)
+                }
+            } else {
+                mask_secret_envelopes(text)
+            };
+            let redacted = redact(&masked, true)?;
             if redacted != text {
                 // atomic_write_text resolves links. Remove the staged link first.
                 if kind.is_symlink() {

@@ -144,12 +144,26 @@ const SPEC: &str = r###"[
         "groups": []
       },
       {
+        "name": "patch",
+        "aliases": [],
+         "help": "Preview a local YAML patch or commit it with --apply",
+        "args": [
+          {"key": "patch", "flags": [], "n": "?"},
+          {"key": "apply", "flags": ["--apply"], "action": "store_true"},
+          {"key": "force", "flags": ["--force"], "action": "store_true"}
+        ],
+        "children": [],
+        "defaults": {"patch": null, "apply": false, "force": false},
+        "dest": "",
+        "groups": []
+      },
+      {
         "name": "migrate",
         "aliases": [],
-        "help": "Update config with new options",
-        "args": [],
+        "help": "Preview configuration migration or commit reviewed steps with --apply",
+        "args": [{"key": "apply", "flags": ["--apply"], "action": "store_true"}],
         "children": [],
-        "defaults": {},
+        "defaults": {"apply": false},
         "dest": "",
         "groups": []
       }

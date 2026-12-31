@@ -1,0 +1,28 @@
+pub fn split_repo_id(id: &str) -> Option<(&str, &str)> {
+    let (owner, tail) = id.split_once('/')?;
+    let (repo, path) = tail.split_once('/')?;
+    if ![owner, repo].into_iter().all(|s| {
+        !s.is_empty()
+            && !s.starts_with('.')
+            && !s.ends_with('.')
+            && s.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
+    }) {
+        return None;
+    }
+    if !path.is_empty() {
+        super::skills_hub_official::clean_rel_parts(path)?;
+    }
+    Some((&id[..owner.len() + 1 + repo.len()], path))
+}
+pub fn skill_file_path(path: &str, file: &str) -> Option<String> {
+    let raw = if path.is_empty() {
+        file.to_owned()
+    } else {
+        format!("{path}/{file}")
+    };
+    Some(super::skills_hub_official::clean_rel_parts(&raw)?.join("/"))
+}
+pub fn rate_limited(status: u16, remaining: Option<&str>) -> bool {
+    status == 429 || status == 403 && remaining == Some("0")
+}

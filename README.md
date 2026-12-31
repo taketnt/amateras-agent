@@ -538,6 +538,12 @@ assert_eq!(result["ok"], true);
 
 ヘルプは登録済みの引数定義から生成します。実際に利用できる操作は、実行先が備える機能と権限によって決まります。
 
+## スキルの検索と一括編集
+
+`amateras skills search` はローカルの一覧から検索します。`tools::skill_manager_batch::plan` は与えられたスキルに最大20操作を仮適用し、変更案を返します。重複したファイル名、曖昧な置換、ロックされたスキルへの変更が含まれていれば全体を拒否します。
+
+配布物や検査結果は呼び出し側から受け取ります。検査は既知のパターンを対象とします。実行許可の判断、失効情報の取得と照合、変更案の保存は呼び出し側で行います。外部サイトへの接続や自動インストールは行いません。
+
 ## ローカルGateway
 
 両版の `amateras gateway PORT` は 127.0.0.1 のみで待ち受けます。単一利用者向けの接続検証用です。外部へ公開しないでください。空白を含まない印字可能なASCIIの秘密値を `AMATERAS_API_SERVER_KEY` に設定してください。全リクエストでBearer認証が必要です。
@@ -3347,7 +3353,33 @@ fn run_report(
 | [agent/skill_commands](agent/skill_commands.rs) | [agent/skill_commands.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/skill_commands.py) | 1.0.6 | 一部対応 | 別名、連続呼び出し、事前読み込みとバンドルの展開。自動登録は未対応 |
 | [agent/skill_preprocessing](agent/skill_preprocessing.rs) | [agent/skill_preprocessing.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/skill_preprocessing.py) | 1.0.6 | 一部対応 | ディレクトリとセッションの変数展開。シェル実行なし |
 | [agent/skills_index_delta](agent/skills_index_delta.rs) | [agent/skills_index_delta.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/skills_index_delta.py) | 1.0.6 | 一部対応 | 固定した索引に対する追加・削除の通知。再探索は呼び出し側で実施 |
-| [tools/skills_tool](tools/skills_tool.rs) | [tools/skills_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_tool.py) | 1.0.6 | 一部対応 | 一覧、本文、関連ファイルの参照。ツールの自動登録は未対応 |
+| [tools/skills_tool](tools/skills_tool.rs) | [tools/skills_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_tool.py) | 1.0.6 | 一部対応 | 一覧、本文、関連ファイルの参照。ツールの自動登録は未対応。必要な環境変数の名前を表示 |
+| [tools/skill_ledger](tools/skill_ledger.rs) | [tools/skill_ledger.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skill_ledger.py) | 1.0.6 | 一部対応 | 書き込み元と変更前後の内容識別子の記録 |
+| [tools/skill_linter](tools/skill_linter.rs) | [tools/skill_linter.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skill_linter.py) | 1.0.6 | 一部対応 | 名前、説明、メタデータと本文の検査 |
+| [tools/skill_lock](tools/skill_lock.rs) | [tools/skill_lock.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skill_lock.py) | 1.0.6 | 一部対応 | ロックとファイル名の検査 |
+| [tools/skill_manager_batch](tools/skill_manager_batch.rs) | [tools/skill_manager_batch.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skill_manager_batch.py) | 1.0.6 | 一部対応 | 最大20操作の一括編集案と部分変更の防止 |
+| [tools/skill_manager_guards](tools/skill_manager_guards.rs) | [tools/skill_manager_guards.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skill_manager_guards.py) | 1.0.6 | 一部対応 | 固定・保管・自動レビュー時の事前確認 |
+| [tools/skill_manager_scan](tools/skill_manager_scan.rs) | [tools/skill_manager_scan.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skill_manager_scan.py) | 1.0.6 | 一部対応 | 変更前と比較して新たに生じた指摘を件数込みで抽出 |
+| [tools/skill_provenance](tools/skill_provenance.rs) | [tools/skill_provenance.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skill_provenance.py) | 1.0.6 | 一部対応 | 対話、自動レビューと整理処理の識別 |
+| [tools/skill_revocation](tools/skill_revocation.rs) | [tools/skill_revocation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skill_revocation.py) | 1.0.6 | 一部対応 | 配布元・内容識別子による失効情報の照合 |
+| [tools/skill_usage](tools/skill_usage.rs) | [tools/skill_usage.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skill_usage.py) | 1.0.6 | 一部対応 | 最終利用日時、読み込み回数と保管状態 |
+| [tools/skillevaluator_scan](tools/skillevaluator_scan.rs) | [tools/skillevaluator_scan.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skillevaluator_scan.py) | 1.0.6 | 一部対応 | 外部の検査結果の集計と未完了の識別 |
+| [tools/skills_guard](tools/skills_guard.rs) | [tools/skills_guard.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_guard.py) | 1.0.6 | 一部対応 | 正規化したファイル集合の内容識別子と警告の収集 |
+| [tools/skills_hub](tools/skills_hub.rs) | [tools/skills_hub.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_hub.py) | 1.0.6 | 一部対応 | 提供済みの一覧の読み取りとローカル検索 |
+| [tools/skills_hub_clawhub](tools/skills_hub_clawhub.rs) | [tools/skills_hub_clawhub.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_hub_clawhub.py) | 1.0.6 | 一部対応 | ClawHubの語句・名前・識別子による順位付け |
+| [tools/skills_hub_github](tools/skills_hub_github.rs) | [tools/skills_hub_github.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_hub_github.py) | 1.0.6 | 一部対応 | リポジトリとスキル内パスの分離、利用制限の判定 |
+| [tools/skills_hub_install](tools/skills_hub_install.rs) | [tools/skills_hub_install.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_hub_install.py) | 1.0.6 | 一部対応 | メモリ上の配布物のパス、重複、件数と合計サイズの検査 |
+| [tools/skills_hub_models](tools/skills_hub_models.rs) | [tools/skills_hub_models.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_hub_models.py) | 1.0.6 | 一部対応 | スキル情報、タグ検索、バイトコードの判定 |
+| [tools/skills_hub_official](tools/skills_hub_official.rs) | [tools/skills_hub_official.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_hub_official.py) | 1.0.6 | 一部対応 | 配布元の接頭辞と相対パスの処理 |
+| [tools/skills_hub_search](tools/skills_hub_search.rs) | [tools/skills_hub_search.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_hub_search.py) | 1.0.6 | 一部対応 | 一覧の期限、再確認、重複排除と配布元の絞り込み |
+| [tools/skills_hub_skillssh](tools/skills_hub_skillssh.rs) | [tools/skills_hub_skillssh.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_hub_skillssh.py) | 1.0.6 | 一部対応 | skills.shの識別子と標準配置候補の展開 |
+| [tools/skills_hub_sources](tools/skills_hub_sources.rs) | [tools/skills_hub_sources.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_hub_sources.py) | 1.0.6 | 一部対応 | Well-Knownの一覧と個別ファイルの識別子の解析 |
+| [tools/skills_sync](tools/skills_sync.rs) | [tools/skills_sync.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_sync.py) | 1.0.6 | 一部対応 | 配布済みの版と利用者の変更を考慮した更新判定 |
+| [tools/skills_sync_bundled_ops](tools/skills_sync_bundled_ops.rs) | [tools/skills_sync_bundled_ops.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_sync_bundled_ops.py) | 1.0.6 | 一部対応 | ファイル単位の追加、削除、変更の比較 |
+| [tools/skills_sync_optional](tools/skills_sync_optional.rs) | [tools/skills_sync_optional.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_sync_optional.py) | 1.0.6 | 一部対応 | 生成キャッシュと利用者が保持するファイルの区別 |
+| [tools/skills_tool_dedup](tools/skills_tool_dedup.rs) | [tools/skills_tool_dedup.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_tool_dedup.py) | 1.0.6 | 一部対応 | タスク別の重複表示の判定と置き換え時の解除 |
+| [tools/skills_tool_plugin](tools/skills_tool_plugin.rs) | [tools/skills_tool_plugin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_tool_plugin.py) | 1.0.6 | 一部対応 | 公開用のメタデータと検査済みの関連ファイルの参照 |
+| [tools/skills_tool_setup](tools/skills_tool_setup.rs) | [tools/skills_tool_setup.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_tool_setup.py) | 1.0.6 | 一部対応 | 必要な環境変数名の統合と不足名の抽出 |
 | [agent/verification_evidence](agent/verification_evidence.rs) | [agent/verification_evidence.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/verification_evidence.py) | 1.0.6 | 一部対応 | 明示有効時に検証結果をSQLiteへ記録。端末コマンド分類・編集追跡は未対応 |
 | [agent/verify/environment](agent/verify/environment.rs) | [agent/verify/environment.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/verify/environment.py) | 1.0.6 | 一部対応 | 保存済みの検証定義を優先し、不正な場合は再検出。リンク経由の読み書きは対象外 |
 | [agent/verify/recipes](agent/verify/recipes.rs) | [agent/verify/recipes.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/verify/recipes.py) | 1.0.6 | 一部対応 | Node・Python・Go・Rust・Java・Make・Composeの検出。リンク先の本文は読込対象外 |
@@ -3356,7 +3388,7 @@ fn run_report(
 | [hermes_cli/commands_completion](hermes_cli/commands_completion.rs) | [hermes_cli/commands_completion.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/commands_completion.py) | 1.0.6 | 一部対応 | スラッシュコマンド・別名とスキル・MCP・ファイル候補。索引は外部入力 |
 | [hermes_cli/completion](hermes_cli/completion.rs) | [hermes_cli/completion.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/completion.py) | 1.0.6 | 一部対応 | Bash・Zsh・Fish用の補完生成とプロファイル候補。引数解析のみの候補を含む |
 | [hermes_cli/skills_config](hermes_cli/skills_config.rs) | [hermes_cli/skills_config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/skills_config.py) | 1.0.6 | 一部対応 | 全体と採用5種の無効設定管理。保存時はYAML文書の他の項目を保持 |
-| [hermes_cli/skills_hub](hermes_cli/skills_hub.rs) | [hermes_cli/skills_hub.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/skills_hub.py) | 1.0.6 | 一部対応 | 一覧・検索・閲覧・詳細と設定をCLIに接続。保存時に変更を検知。外部取得なし |
+| [hermes_cli/skills_hub](hermes_cli/skills_hub.rs) | [hermes_cli/skills_hub.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/skills_hub.py) | 1.0.6 | 一部対応 | 一覧・検索・閲覧・詳細と設定をCLIに接続。保存時に変更を検知。外部取得なし。スキル情報の共通検索を使用 |
 | [hermes_cli/skin_cmd](hermes_cli/skin_cmd.rs) | [hermes_cli/skin_cmd.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/skin_cmd.py) | 1.0.6 | 一部対応 | スキン一覧・選択・複製・色の変更と原子置換。ライブ反映は未対応 |
 | [hermes_cli/skin_engine](hermes_cli/skin_engine.rs) | [hermes_cli/skin_engine.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/skin_engine.py) | 1.0.6 | 一部対応 | 組み込み9種、色・表示設定とプロファイル別のYAML読込 |
 | [hermes_cli/source_completion](hermes_cli/source_completion.rs) | [hermes_cli/source_completion.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/source_completion.py) | 1.0.6 | 一部対応 | ソース導入後の排他・工程記録とスタンプ。ビルドはホスト側 |

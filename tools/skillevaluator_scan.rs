@@ -1,0 +1,44 @@
+//! Interpret externally supplied advisory reports without launching an evaluator.
+use serde_json::Value;
+#[derive(Default)]
+pub struct Report {
+    pub incomplete: Vec<String>,
+    pub failed: bool,
+    pub findings: Vec<(String, String, String)>,
+}
+impl Report {
+    pub fn passed(&self) -> bool {
+        !self.failed && self.findings.is_empty() && self.incomplete.is_empty()
+    }
+}
+pub fn parse_report(doc: &Value) -> Option<Report> {
+    let mut result = Report::default();
+    let rows = doc["results"].as_array()?;
+    if rows.is_empty() {
+        return None;
+    }
+    for row in rows {
+        let validator = row["validator"].as_str()?;
+        if row["status"]
+            .as_str()
+            .is_some_and(|s| s.eq_ignore_ascii_case("incomplete"))
+        {
+            result.incomplete.push(validator.into())
+        } else if row["passed"] != true {
+            result.failed = true
+        }
+        if let Some(raw) = row.get("findings") {
+            for item in raw.as_array()? {
+                result.findings.push((
+                    validator.into(),
+                    item["check_name"].as_str()?.into(),
+                    item["severity"]
+                        .as_str()
+                        .unwrap_or("info")
+                        .to_ascii_lowercase(),
+                ));
+            }
+        }
+    }
+    Some(result)
+}

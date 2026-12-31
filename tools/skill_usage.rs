@@ -1,0 +1,35 @@
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    #[default]
+    Active,
+    Stale,
+    Archived,
+}
+#[derive(Default, Clone, Debug)]
+pub struct Usage {
+    pub state: State,
+    pub locked: bool,
+    pub pinned: bool,
+    pub loaded: u64,
+    pub last_used: Option<u64>,
+}
+impl Usage {
+    pub fn record_load(&mut self, now: u64) {
+        self.loaded = self.loaded.saturating_add(1);
+        self.last_used = Some(now.max(self.last_used.unwrap_or(0)));
+        if self.state == State::Stale {
+            self.state = State::Active
+        }
+    }
+    pub fn mark_stale(&mut self, cutoff: u64) -> bool {
+        if self.locked
+            || self.pinned
+            || self.state != State::Active
+            || self.last_used.is_none_or(|n| n >= cutoff)
+        {
+            return false;
+        }
+        self.state = State::Stale;
+        true
+    }
+}

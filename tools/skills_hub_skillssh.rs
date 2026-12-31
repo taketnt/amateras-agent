@@ -1,0 +1,16 @@
+pub fn normalize_identifier(raw: &str) -> &str {
+    ["skills-sh/", "skills.sh/", "skils-sh/", "skils.sh/"]
+        .iter()
+        .find_map(|p| raw.strip_prefix(p))
+        .unwrap_or(raw)
+}
+pub fn candidate_identifiers(id: &str) -> Vec<String> {
+    let id = normalize_identifier(id);
+    let Some((repo, path)) = super::skills_hub_github::split_repo_id(id) else {
+        return vec![id.into()];
+    };
+    ["", "skills/", ".agents/skills/", ".claude/skills/"]
+        .iter()
+        .map(|prefix| format!("{repo}/{prefix}{path}"))
+        .collect()
+}

@@ -473,6 +473,7 @@ fn conversation_changes_require_revision_and_known_fields() {
 }
 
 const COMMAND_METHODS: &[&str] = &[
+    "config.show",
     "image.attach_bytes",
     "session.export",
     "session.worktrees",

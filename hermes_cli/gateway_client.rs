@@ -433,6 +433,7 @@ impl Transport for Socket {
                     "session.create"
                         | "prompt.submit"
                         | "prompt.cancel"
+                        | "prompt.resolve_unknown"
                         | "session.transcript"
                         | "approval.respond"
                         | "clarify.respond"

@@ -103,6 +103,17 @@ pub fn status_template_to_regex(mut template: &str) -> String {
     out
 }
 
+/// Accept only typed progress. An arbitrary diagnostic cannot opt itself into delivery.
+pub fn compression_progress_for_surface(
+    platform: &str,
+    config: &Value,
+    progress: crate::agent::conversation_compression::CompressionProgress,
+) -> Option<String> {
+    (super::run::matches_gateway_raw_text_platforms(&platform.trim().to_ascii_lowercase())
+        || super::run::compression_progress_notices_enabled(config))
+    .then(|| progress.render())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

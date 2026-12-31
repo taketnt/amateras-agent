@@ -313,3 +313,26 @@ pub fn matches_transient_network_error_class_names(value: &str) -> bool {
             | "ClientOSError"
     )
 }
+
+/// Consecutive failures back off across turns and transcript rotations.
+pub fn hygiene_cooldown_for_failure(streak: u64, base: f64) -> f64 {
+    let multiplier = match streak {
+        0 | 1 => 1.,
+        2 => 3.,
+        _ => 9.,
+    };
+    (base * multiplier).min(3600.)
+}
+pub const HYGIENE_TURNHOLD_RETRY_SECONDS: f64 = 60.;
+
+pub fn compression_progress_notices_enabled(config: &Value) -> bool {
+    let setting = &config["compression"]["progress_notices"];
+    setting == true
+        || setting.as_u64() == Some(1)
+        || setting.as_str().is_some_and(|s| {
+            matches!(
+                s.trim().to_ascii_lowercase().as_str(),
+                "true" | "1" | "yes" | "on"
+            )
+        })
+}

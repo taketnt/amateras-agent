@@ -122,3 +122,12 @@ crate::native::records::record! {
         exhaustion_replayed => null,
     }
 }
+
+impl PersistentState {
+    pub fn owns_hygiene_attempt(&self, generation: u64) -> bool {
+        self.run_generation == generation
+    }
+    pub fn next_hygiene_failure(&self) -> u64 {
+        self.hygiene_failure_streak.saturating_add(1)
+    }
+}

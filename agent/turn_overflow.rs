@@ -92,6 +92,26 @@ pub struct Pass {
     pub new_tokens: u64,
 }
 
+impl Pass {
+    pub fn progress(&self) -> Option<super::conversation_compression::CompressionProgress> {
+        use super::conversation_compression::CompressionProgress;
+        if self.interrupted || self.locked || self.aborted || self.timed_out || self.transient {
+            return None;
+        }
+        if self.new_count < self.old_count {
+            return Some(CompressionProgress::Messages {
+                before: self.old_count,
+                after: self.new_count,
+            });
+        }
+        (self.new_tokens > 0
+            && u128::from(self.new_tokens) * 100 < u128::from(self.old_tokens) * 95)
+            .then_some(CompressionProgress::Tokens {
+                before: self.old_tokens,
+                after: self.new_tokens,
+            })
+    }
+}
 impl Recovery {
     fn failure(&self, proved: bool) -> OverflowVerdict {
         let user = self.payload && self.user_dominates;
@@ -197,16 +217,13 @@ impl Recovery {
             let fits =
                 declared.is_some_and(|n| pass.new_bytes < n) && pass.new_bytes < pass.old_bytes;
             if pass.new_bytes > 0
-                && (fits || (pass.new_bytes as f64) < pass.old_bytes as f64 * 0.95)
+                && (fits || (pass.new_bytes as u128) * 100 < (pass.old_bytes as u128) * 95)
             {
                 return Restart;
             }
             return StripToolImages;
         }
-        if self.reduced_context
-            || pass.new_count < pass.old_count
-            || pass.new_tokens < pass.old_tokens
-        {
+        if self.reduced_context || pass.progress().is_some() {
             self.provider_overflow_pending = true;
             Restart
         } else {

@@ -327,3 +327,33 @@ crate::hermes_cli::config::readers! {
         gateway_runtime,
     }
 }
+
+impl Route {
+    /// Bind the rotation-stable key only after resolving the live session.
+    pub fn prepare_hygiene<'a>(
+        &self,
+        store:&'a crate::persistence::sqlite::authority::coordination::SQLiteCoordinationRepository,
+        entry: &'a Value,
+        key: &'a str,
+        state: &SessionState,
+        config: &Value,
+        same_endpoint: bool,
+    ) -> Result<super::run_turn_hygiene::HygieneSession<'a>, PrepareError> {
+        let sid = entry["session_id"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or(PrepareError::RouteMoved)?;
+        if key.is_empty() || entry["session_key"] != key {
+            return Err(PrepareError::RouteMoved);
+        }
+        let mut settings = super::run_turn_hygiene::hygiene_settings(config);
+        self.apply_to_hygiene(&mut settings, same_endpoint);
+        Ok(super::run_turn_hygiene::HygieneSession {
+            store,
+            key,
+            sid,
+            generation: state.persistent.run_generation,
+            settings,
+        })
+    }
+}

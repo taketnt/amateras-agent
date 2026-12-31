@@ -471,7 +471,7 @@ impl StoreAdmin for AdminFile {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct TeardownProgress {
         table: String => "",
         table_index: i64 => 0,

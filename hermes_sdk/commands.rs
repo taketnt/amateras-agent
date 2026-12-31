@@ -344,7 +344,7 @@ pub enum Extension {
     Idle(IdleTask),
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     AuxiliaryTask {
         name,
         display_name,
@@ -354,7 +354,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Skill {
         name,
         path,
@@ -362,7 +362,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     LocaleDir {
         name,
         path,

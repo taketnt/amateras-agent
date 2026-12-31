@@ -103,7 +103,7 @@ fn boundaries() {
     );
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     BatteryStatus {
         available,
         percent => null,

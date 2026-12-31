@@ -146,3 +146,92 @@ fn conversion_pairs() {
     assert_eq!(t.env["MODE"], "local");
     assert!(McpTarget::try_from(json!({"name":"demo","env":[["bad"]]})).is_err());
 }
+
+use amateras_agent::native::records::LocalRecord;
+
+#[test]
+fn snapshot_atomic_update() {
+    let mut profile = ContextProfile::try_from(json!({"name":"a","model_hint":"fast"})).unwrap();
+    let before = profile.to_record().unwrap();
+    for invalid in [
+        json!(null),
+        json!({"name":"b","guidance":false}),
+        json!({"name":"b","extra":1}),
+    ] {
+        assert!(profile.update_fields(invalid).is_err());
+        assert_eq!(profile.to_record().unwrap(), before);
+    }
+    profile
+        .update_fields(json!({"name":"b","model_hint":null}))
+        .unwrap();
+    assert_eq!(profile.name, "b");
+    assert!(profile.model_hint.is_none());
+    assert_eq!(before["model_hint"], "fast");
+}
+
+#[test]
+fn snapshot_identifier_lists() {
+    let mut lineage = LocalLineage::try_from(json!({"owner":"a","lineage":["a","b"]})).unwrap();
+    lineage.update_fields(json!({"lineage":["x","y"]})).unwrap();
+    let data = lineage.to_record().unwrap();
+    assert_eq!(data["owner"], "a");
+    assert_eq!(data["lineage"], json!(["x", "y"]));
+    assert_eq!(
+        LocalLineage::try_from(data.clone())
+            .unwrap()
+            .to_record()
+            .unwrap(),
+        data
+    );
+}
+
+#[test]
+fn nested_runtime_mode() {
+    use amateras_agent::agent::coding_context::RuntimeMode;
+    let mut mode=RuntimeMode::try_from(json!({"profile":{"name":"coding","toolset":"coding","guidance":"brief","compact_skill_categories":["x"]},"cwd":".","surface":"cli","config_mode":"focus","model":"gpt","instructions":"x"})).unwrap();
+    assert_eq!(mode.toolset_selection(&json!({})).unwrap(), ["coding"]);
+    assert!(mode.compact_skill_categories().contains("x"));
+    let (brief, workspace, tail) = mode.system_prompt_parts(None, "workspace");
+    assert!(brief[0].contains("V4A"));
+    assert_eq!(workspace, ["workspace"]);
+    assert!(tail[0].contains('x'));
+    assert_eq!(
+        mode.update_fields(json!({"profile":{"name":2}})),
+        Err(RecordError::Invalid("profile"))
+    );
+    assert_eq!(mode.to_record().unwrap()["profile"]["name"], "coding");
+    mode.update_fields(json!({"profile":{"name":"chat"},"config_mode":"auto"}))
+        .unwrap();
+    assert!(mode.toolset_selection(&json!({})).is_none());
+    assert_eq!(
+        mode.system_prompt_parts(None, "workspace"),
+        Default::default()
+    );
+}
+
+#[test]
+fn nested_rate_windows() {
+    use amateras_agent::agent::rate_limit_tracker::RateLimitState;
+    let mut state = RateLimitState::from_headers(
+        &json!({"x-ratelimit-limit-requests":"100","x-ratelimit-remaining-requests":"40"}),
+        "p",
+        100.,
+    )
+    .unwrap();
+    assert_eq!(state.age_seconds(120.), 20.);
+    assert_eq!(state.requests_min.usage_pct(), 60.);
+    let data = state.to_record().unwrap();
+    assert_eq!(data["requests_min"]["remaining"], 40);
+    assert_eq!(
+        RateLimitState::try_from(data.clone())
+            .unwrap()
+            .to_record()
+            .unwrap(),
+        data
+    );
+    assert!(state
+        .update_fields(json!({"tokens_min":{"remaining":"bad"}}))
+        .is_err());
+    state.captured_at = f64::NAN;
+    assert_eq!(state.to_record(), Err(RecordError::Invalid("captured_at")));
+}

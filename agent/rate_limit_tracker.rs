@@ -62,11 +62,67 @@ impl State {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RateLimitBucket {
         limit: i64 => 0,
         remaining: i64 => 0,
         reset_seconds: f64 => 0.0,
         captured_at: f64 => 0.0,
+    }
+}
+
+crate::native::records::snapshot! {
+    pub struct RateLimitState {
+        requests_min [nested]: RateLimitBucket => {},
+        requests_hour [nested]: RateLimitBucket => {},
+        tokens_min [nested]: RateLimitBucket => {},
+        tokens_hour [nested]: RateLimitBucket => {},
+        captured_at:f64 => 0.0,
+        provider: String => "",
+    }
+}
+impl RateLimitBucket {
+    pub fn used(&self) -> i64 {
+        self.limit.saturating_sub(self.remaining).max(0)
+    }
+    pub fn usage_pct(&self) -> f64 {
+        if self.limit > 0 {
+            self.used() as f64 / self.limit as f64 * 100.
+        } else {
+            0.
+        }
+    }
+    pub fn remaining_seconds_now(&self, now: f64) -> f64 {
+        (self.reset_seconds - (now - self.captured_at)).max(0.)
+    }
+}
+impl RateLimitState {
+    pub fn has_data(&self) -> bool {
+        self.captured_at > 0.
+    }
+    pub fn age_seconds(&self, now: f64) -> f64 {
+        if self.has_data() {
+            now - self.captured_at
+        } else {
+            f64::INFINITY
+        }
+    }
+    pub fn from_headers(headers: &Value, provider: &str, now: f64) -> Option<Self> {
+        let data = parse(headers, provider, now)?;
+        let [requests_min, requests_hour, tokens_min, tokens_hour] =
+            data.buckets.map(|b| RateLimitBucket {
+                limit: b.limit.min(i64::MAX as u64) as i64,
+                remaining: b.remaining.min(i64::MAX as u64) as i64,
+                reset_seconds: b.reset_seconds,
+                captured_at: data.captured_at,
+            });
+        Some(Self {
+            requests_min,
+            requests_hour,
+            tokens_min,
+            tokens_hour,
+            captured_at: data.captured_at,
+            provider: data.provider,
+        })
     }
 }

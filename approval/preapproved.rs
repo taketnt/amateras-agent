@@ -167,7 +167,7 @@ pub fn format_skipped(report: &Skipped) -> String {
     out
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Skipped {
         items => [],
         total => 0,

@@ -371,7 +371,7 @@ impl<'a> CheckpointedFile<'a> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     FileVersion {
         hash,
         timestamp,

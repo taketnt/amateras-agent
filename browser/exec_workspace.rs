@@ -113,7 +113,7 @@ impl WorkspaceSnapshot {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct LoadedFile {
         path: std::path::PathBuf,
         role: String,

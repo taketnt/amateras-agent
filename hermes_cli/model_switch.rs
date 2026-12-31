@@ -316,7 +316,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ModelFlagParseResult {
         model_input: String,
         explicit_provider: String => "",
@@ -353,7 +353,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ModelIdentity {
         vendor: String,
         family: String,

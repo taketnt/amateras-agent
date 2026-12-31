@@ -181,7 +181,7 @@ pub fn classify_user_row_provenance(
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     UserRowProvenance {
         is_synthetic,
         human_text,

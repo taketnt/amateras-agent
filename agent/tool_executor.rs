@@ -454,7 +454,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ToolCallRef {
         name: String,
         args: serde_json::Map<String, serde_json::Value>,
@@ -464,7 +464,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ParsedCall {
         tool_call: serde_json::Value,
         name: String,

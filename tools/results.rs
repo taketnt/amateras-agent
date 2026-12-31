@@ -919,7 +919,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     BudgetConfig {
         default_result_size => DEFAULT_RESULT_SIZE_CHARS,
         turn_budget => DEFAULT_TURN_BUDGET_CHARS,

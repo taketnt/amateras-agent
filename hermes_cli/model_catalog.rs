@@ -129,7 +129,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Changed {
         body: std::collections::BTreeMap<String, serde_json::Value>,
         etag: String,
@@ -137,7 +137,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Validator {
         url: String,
         etag: String,

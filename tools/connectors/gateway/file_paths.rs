@@ -182,7 +182,7 @@ pub fn require_target(
         )),
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Location {
         visible,
         host,

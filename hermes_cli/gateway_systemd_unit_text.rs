@@ -287,7 +287,7 @@ pub fn repair_command(
     Some(argv)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SystemIdentity {
         username,
         group,

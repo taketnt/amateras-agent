@@ -209,7 +209,7 @@ pub fn filter_entries(entries: &[Value], query: &str) -> Vec<Value> {
         .collect()
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RemovedEntry {
         name: String,
         repo: String => "",
@@ -218,7 +218,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct CatalogCapabilities {
         provides_tools: Vec<String> => [],
         provides_hooks: Vec<String> => [],
@@ -227,7 +227,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ReviewedScanFinding {
         pattern_id: String,
         file: String,

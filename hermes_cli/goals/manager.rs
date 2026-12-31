@@ -430,7 +430,7 @@ impl GoalManager {
         Ok(false)
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct GoalContract {
         outcome: String => "",
         verification: String => "",

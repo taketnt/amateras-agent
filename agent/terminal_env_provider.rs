@@ -256,7 +256,7 @@ pub use crate::terminal_backends::{
     streams::ProcessHandle,
 };
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ShellScript {
         script: String,
         login: bool,

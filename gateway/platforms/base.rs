@@ -593,7 +593,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("HOME", InputType::Text, None)]
 };
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct CachedMedia {
         path: String,
         media_type: String,
@@ -602,7 +602,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ExtractedResponse {
         text_content: String,
         images: Vec<serde_json::Value>,

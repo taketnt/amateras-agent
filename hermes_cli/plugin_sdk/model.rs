@@ -251,7 +251,7 @@ pub fn apply_effort(request: &mut Value, edit: &Value, original: &Value) -> Resu
     }
     Ok(())
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ReplyView {
         remaining => 32768,
         characters => 1048576,

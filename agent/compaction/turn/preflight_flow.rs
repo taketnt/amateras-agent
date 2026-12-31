@@ -531,7 +531,7 @@ pub fn compress_after_tool_results(
     Action::Fallthrough
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     CompactionOutcome {
         messages,
         active_system_prompt,
@@ -542,7 +542,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     IdleAdmission {
         tokens,
         floor_tokens,
@@ -550,7 +550,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct PostToolCompressionVerdict {
         end_turn: bool,
         messages: Vec<std::collections::BTreeMap<String, serde_json::Value>>,

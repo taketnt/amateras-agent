@@ -825,7 +825,7 @@ pub fn session_fingerprints(
     Ok(out)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PruneCriteria {
         last_active_before => null,
         last_active_after => null,
@@ -855,7 +855,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PruneCandidate {
         session_id [one SessionId],
         source,
@@ -869,7 +869,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PruneResult {
         count,
         deleted_ids [many SessionId] => [],
@@ -877,7 +877,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PruneReclaimEstimate {
         prunable,
         total,
@@ -886,7 +886,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionExportRow {
         id [one SessionId],
         runtime_revision,
@@ -962,14 +962,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ForeignImportResult {
         session_id [one SessionId],
         already_imported,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ImportResult {
         ok,
         imported,
@@ -981,7 +981,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     TreeServeFacts {
         served,
         chat_ids => [],

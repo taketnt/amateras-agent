@@ -399,7 +399,7 @@ pub fn detect_recipe(root: &Path) -> Option<Value> {
     )
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Recipe {
         name: String,
         kind: String => "unknown",

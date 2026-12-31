@@ -60,7 +60,7 @@ impl BackendIdentity {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     BackendIdentity {
         provider => "",
         model => "",

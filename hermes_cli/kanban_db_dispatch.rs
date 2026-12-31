@@ -170,7 +170,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct DispatchResult {
         reclaimed: i64 => 0,
         promoted: i64 => 0,
@@ -192,7 +192,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct DeadWorker {
         kind: String,
         code: Option<i64>,

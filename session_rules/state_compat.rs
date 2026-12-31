@@ -139,7 +139,7 @@ pub fn require_compatible(verdict: CompatVerdict) -> Result<CompatVerdict, Compa
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     StateRelease {
         version,
         schema_version,

@@ -42,7 +42,7 @@ impl Index {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Validator {
         url: String,
         etag: String,
@@ -51,7 +51,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Changed {
         body: serde_json::Map<String, serde_json::Value>,
         etag: String,

@@ -130,7 +130,7 @@ pub fn validate_opening(
     Ok(())
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Teardown {
         prefix: Vec<String>,
         client_env: std::collections::BTreeMap<String, String>,

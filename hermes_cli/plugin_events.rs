@@ -91,7 +91,7 @@ pub fn inventory(services: Services<'_>) -> Result<Value, &'static str> {
     Ok(view)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SessionSummary {
         session_id: String,
         title: Option<String>,
@@ -100,7 +100,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RegisteredTool {
         name: String,
         toolset: String,
@@ -108,7 +108,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RegisteredPlugin {
         key: String,
         name: String,
@@ -118,7 +118,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RegisteredPlatform {
         name: String,
         plugin_name: String => "",

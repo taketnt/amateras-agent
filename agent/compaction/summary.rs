@@ -858,7 +858,7 @@ pub fn build_static_fallback_summary(
     )
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SummaryFailureKind {
         model_not_found: bool,
         timeout: bool,

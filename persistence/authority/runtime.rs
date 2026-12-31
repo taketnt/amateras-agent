@@ -740,7 +740,7 @@ pub fn parse_mutation(
     Ok(command)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ChatPickParams {
         request_id,
         operation,
@@ -750,14 +750,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionRuntimeState {
         revision,
         generation,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     LocalSnapshot {
         receipt,
         target,
@@ -765,14 +765,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionGone {
         session_ids,
         reason,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     HistoryActor {
         profile_id,
         subject,
@@ -781,27 +781,27 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     StoredDeferredPick {
         pick,
         stored,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PinnedIdentity {
         principal_id,
         request_id,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ApiGenerations {
         session_id,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     LocalGenerations {
         profile_id,
         principal_id,
@@ -809,7 +809,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     GenerationRow {
         title,
         source,
@@ -817,7 +817,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     DeleteFootprint {
         targets [many SessionId],
         children [many SessionId],

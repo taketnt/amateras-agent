@@ -520,7 +520,7 @@ pub fn render_prompt_cache_line(view: &CacheWindow, now: f64) -> Value {
     json!({"key":format!("gateway.context.{key}"),"until":until,"remaining_seconds":until.map(|x|x-now),"window":view})
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Ctx {
         route_class: String,
         requested_ttl: Option<String>,
@@ -531,7 +531,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Verdict {
         tiers: Vec<String>,
         confidence: String,

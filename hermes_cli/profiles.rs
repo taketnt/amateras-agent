@@ -95,7 +95,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ProfileInfo {
         name: String,
         path: std::path::PathBuf,

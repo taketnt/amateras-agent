@@ -219,7 +219,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None)]
 };
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct IterationPrep {
         action: String,
         messages: serde_json::Value,
@@ -229,14 +229,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ApiCallAnnouncement {
         action: String,
         thinking_spinner: serde_json::Value,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct IterationStart {
         action: String,
         original_user_message: serde_json::Value,
@@ -246,7 +246,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RetryRestartVerdict {
         action: String,
         current_turn_user_idx: serde_json::Value,

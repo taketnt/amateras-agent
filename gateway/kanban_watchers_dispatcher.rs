@@ -218,7 +218,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct DispatcherSettings {
         interval: f64,
         max_spawn: serde_json::Value,

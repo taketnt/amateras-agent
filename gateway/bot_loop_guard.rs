@@ -255,7 +255,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     BotLoopGuardSettings {
         enabled => true,
         max_events => 20,

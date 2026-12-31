@@ -180,14 +180,14 @@ impl PluginMedia<'_> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Transcript {
         text,
         provider,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     NativeImage {
         text,
         data_url,

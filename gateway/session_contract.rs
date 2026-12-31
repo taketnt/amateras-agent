@@ -233,7 +233,7 @@ fn wire_states_and_actor_capabilities_are_profile_scoped() {
     );
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionActor {
         subject,
         profile_id,
@@ -242,14 +242,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionRef {
         profile_id,
         session_id,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     DetachedHoldWindow {
         first_detected_at,
         check_deadline_at,

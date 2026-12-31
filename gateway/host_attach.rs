@@ -192,7 +192,7 @@ pub fn decide(
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     HostGateway {
         pid,
         home,

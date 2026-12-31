@@ -304,7 +304,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct OsvCacheEntry {
         verdict: Option<String>,
         soft_expiry: f64,

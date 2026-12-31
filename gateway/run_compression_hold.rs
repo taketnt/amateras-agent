@@ -270,7 +270,7 @@ impl CompressionHold {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     CompressionLockRead {
         active,
         holder => null,

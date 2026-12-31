@@ -755,7 +755,7 @@ impl WireRepair {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ClassifiedErrorVerdict {
         action: String,
         result: Option<std::collections::BTreeMap<String, serde_json::Value>>,

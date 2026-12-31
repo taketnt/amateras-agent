@@ -5,7 +5,7 @@ pub fn summary(log: &str, config: &Value, defaults: &Value) -> Value {
     json!({"logs":log_counts(log,&["agent","gateway","tools","api"]),"config":config_shape(config,defaults)})
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct LogSnapshot {
         path: Option<std::path::PathBuf>,
         tail_text: String,
@@ -13,7 +13,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct DebugShareResult {
         urls: serde_json::Map<String, serde_json::Value>,
         failures: Vec<serde_json::Value>,

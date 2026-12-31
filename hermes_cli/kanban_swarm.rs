@@ -300,7 +300,7 @@ fn create_swarm_uncommitted(
     )?;
     Ok(created)
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SwarmWorkerSpec {
         profile,
         title,
@@ -311,7 +311,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SwarmCreated {
         root_id,
         worker_ids,

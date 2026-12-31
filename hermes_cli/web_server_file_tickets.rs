@@ -193,7 +193,7 @@ impl FileTickets {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     FileAuthority {
         target,
         homes,

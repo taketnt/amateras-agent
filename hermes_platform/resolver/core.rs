@@ -204,7 +204,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("PATHEXT", InputType::Text, None)]
 };
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Candidate {
         value,
         source,

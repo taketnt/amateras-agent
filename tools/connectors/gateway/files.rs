@@ -277,7 +277,7 @@ pub fn execute_with_files(
         }
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct FileSchema {
         schema: serde_json::Map<String, serde_json::Value>,
         downloadable: Option<bool>,

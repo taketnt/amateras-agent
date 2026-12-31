@@ -87,7 +87,7 @@ pub fn run_verify(
     Ok(json!({"recipe":recipe["name"],"ok":ok,"phases":phases,"readiness":ready}))
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct PhaseResult {
         phase: String,
         command: String,
@@ -98,7 +98,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ReadinessResult {
         url: String,
         ready: bool,

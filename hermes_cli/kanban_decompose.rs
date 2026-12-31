@@ -400,7 +400,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     DecomposeOutcome {
         task_id,
         ok,
@@ -411,7 +411,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Routing {
         orchestrator,
         default_assignee,

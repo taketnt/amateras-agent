@@ -182,7 +182,7 @@ pub fn assemble_results(total: usize, groups: &[&[Value]]) -> Value {
     let errors = results.iter().filter(|v| v.get("error").is_some()).count();
     json!({"results":results,"success_count":total-errors,"error_count":errors,"total_count":total})
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PlannedCall {
         position,
         name,
@@ -192,7 +192,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     CallTrace {
         earlier_may_have_run => false,
         final_unresolved => false,

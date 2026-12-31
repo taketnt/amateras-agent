@@ -342,7 +342,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ChannelOverride {
         model: Option<String> => null,
         provider: Option<String> => null,

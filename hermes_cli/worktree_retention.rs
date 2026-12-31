@@ -358,7 +358,7 @@ pub fn removal_blocker(
     })
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Scan {
         embedded => [],
         entries => 0,

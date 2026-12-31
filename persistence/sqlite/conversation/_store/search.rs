@@ -425,7 +425,7 @@ pub fn search_messages(
     })
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct BackfillProgress {
         phase: String,
         total: i64 => 0,

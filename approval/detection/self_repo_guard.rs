@@ -312,7 +312,7 @@ pub fn requires_review(command: &str) -> bool {
     )
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Heredoc {
         delimiter: String,
         strip_tabs: bool,

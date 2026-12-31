@@ -281,7 +281,7 @@ pub fn match_runtime_outcomes(plan: &UpdatePlan, evidence: &Evidence) -> Vec<Val
         .collect()
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RuntimeRecord {
         kind: String,
         profile: String,

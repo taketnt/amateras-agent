@@ -68,7 +68,7 @@ pub fn worker_config_snapshot() -> Result<Option<Value>, &'static str> {
     read(|s| s.map(|p| p.config.clone()))
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SafeWorkerPolicy {
         pid: i64,
         safe_mode: bool,

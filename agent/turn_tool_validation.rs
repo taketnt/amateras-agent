@@ -317,7 +317,7 @@ impl Validation {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ToolValidationVerdict {
         action: String,
         result: Option<std::collections::BTreeMap<String, serde_json::Value>>,

@@ -241,7 +241,7 @@ pub fn is_coding_context(cwd: &Path, platform: &str, mode: &str) -> bool {
             .is_some_and(|p| Some(p.as_path()) != home().as_deref() && has_code(&p))
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ContextProfile {
         name: String,
         toolset: Option<String> => null,
@@ -251,12 +251,98 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ProjectFacts {
         manifests,
         package_managers,
         verify_commands,
         context_files,
+    }
+}
+
+crate::native::records::snapshot! {
+    pub struct RuntimeMode {
+        profile [nested]: ContextProfile,
+        surface: String,
+        cwd: std::path::PathBuf,
+        config_mode: String => "auto",
+        model: Option<String> => null,
+        instructions: String => "",
+    }
+}
+
+impl RuntimeMode {
+    pub fn is_coding(&self) -> bool {
+        self.profile.name == "coding"
+    }
+    pub fn toolset_selection(&self, config: &Value) -> Option<Vec<String>> {
+        if self.config_mode != "focus" {
+            return None;
+        }
+        let mut names: Vec<_> = crate::tools::toolsets::enabled_mcp_server_names(config)
+            .into_iter()
+            .collect();
+        names.sort();
+        names.insert(0, self.profile.toolset.clone()?);
+        Some(names)
+    }
+    pub fn compact_skill_categories(&self) -> std::collections::BTreeSet<&str> {
+        if !self.is_coding() || self.config_mode != "focus" {
+            return Default::default();
+        }
+        self.profile
+            .compact_skill_categories
+            .iter()
+            .map(String::as_str)
+            .collect()
+    }
+    /// Keep the session's pinned workspace separate from the cacheable brief.
+    pub fn system_prompt_parts(
+        &self,
+        tools: Option<&[&str]>,
+        workspace: &str,
+    ) -> (Vec<String>, Vec<String>, Vec<String>) {
+        if !self.is_coding() {
+            return Default::default();
+        }
+        let mut prefix = vec![];
+        let mut brief = self.profile.guidance.clone();
+        if !brief.is_empty() {
+            if tools.is_some_and(|items| !items.contains(&"todo_list")) {
+                brief=brief.replace("- Track multi-step work with `todo_list`. Reference code as `path:line` instead of pasting whole files.","- Reference code as `path:line` instead of pasting whole files.");
+            }
+            let model = self
+                .model
+                .as_deref()
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if ["gpt", "codex"].iter().any(|s| model.contains(s)) {
+                brief.push_str("\n- Edit format: author new files with `write_file`; for edits to existing code send `patch` a V4A diff in its `patch` argument — including single-file edits. It's the edit format you handle most reliably.");
+            } else if [
+                "claude", "sonnet", "opus", "haiku", "gemini", "gemma", "deepseek", "qwen", "kimi",
+                "glm", "grok", "hermes", "llama", "mistral", "devstral", "minimax",
+            ]
+            .iter()
+            .any(|s| model.contains(s))
+            {
+                brief.push_str("\n- Edit format: author new files with `write_file`; for edits to existing code prefer `patch` with `old_string`/`new_string` — match a unique snippet and swap it. Reach for a V4A diff in its `patch` argument only when an edit genuinely spans several files at once.");
+            }
+            prefix.push(brief);
+        }
+        let snapshot = (!workspace.is_empty())
+            .then(|| workspace.to_owned())
+            .into_iter()
+            .collect();
+        let trailing = (!self.instructions.is_empty())
+            .then(|| {
+                format!(
+                    "Operator instructions (from config):\n{}",
+                    self.instructions
+                )
+            })
+            .into_iter()
+            .collect();
+        (prefix, snapshot, trailing)
     }
 }
 

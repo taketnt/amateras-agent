@@ -404,7 +404,7 @@ pub fn import_foreign_session(
     Ok(sid)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ForeignSession {
         source: String,
         path: std::path::PathBuf,

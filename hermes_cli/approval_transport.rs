@@ -280,7 +280,7 @@ pub fn tool_gate(
     })
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ApprovalDecision {
         request_id,
         request_digest,

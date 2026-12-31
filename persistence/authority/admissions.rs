@@ -445,7 +445,7 @@ pub trait AdmissionRepository {
     fn retired_candidates(&self, kind: RetiredKind) -> ResultRow<Vec<(String, Value)>>;
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     GateRefusal {
         reason,
         field => null,
@@ -453,7 +453,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     TurnBoundary {
         notice,
         replace_after => null,
@@ -461,34 +461,34 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     QueuedReplacement {
         admission_id,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     AdmissionHold {
         held => false,
         kept => false,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     QueuedFold {
         admission_id,
         skip_ids,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ApiTargetClaim {
         settings,
         client_key,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct CarrierRewind {
         session_id: String,
         target_row_id: i64,
@@ -497,7 +497,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ActiveReplace {
         session_id: String,
         messages: Vec<std::collections::BTreeMap<String, serde_json::Value>>,
@@ -505,7 +505,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     UnheldMedia {
         candidates,
         held,

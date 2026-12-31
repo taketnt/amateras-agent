@@ -479,7 +479,7 @@ pub fn read_preset_decisions(path: &Path) -> BTreeMap<String, PresetEntry> {
         .and_then(|s| parse_presets(&s))
         .unwrap_or_default()
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Companions {
         mmproj: Option<std::path::PathBuf> => null,
         mtp_head: Option<std::path::PathBuf> => null,

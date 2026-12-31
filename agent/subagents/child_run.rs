@@ -84,7 +84,7 @@ impl ChildRun {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SchemaOutcome {
         schema: Option<std::collections::BTreeMap<String, serde_json::Value>>,
         valid: Option<bool>,

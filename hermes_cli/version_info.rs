@@ -151,7 +151,7 @@ pub fn amateras_user_agent(product: &str) -> String {
     format!("{product}/{}", get_version_info(false).base_version)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     VersionInfo {
         base_version,
         derived_version,

@@ -141,7 +141,7 @@ pub fn resolve_route(
     resolve_identity(primary, source.adapter_profile, target, multiplexed, lookup)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ProfileRoute {
         name,
         platform,

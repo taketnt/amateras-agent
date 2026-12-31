@@ -31,7 +31,7 @@ pub fn decide(
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SyncState {
         manifest: std::collections::BTreeMap<String, String>,
         quiet: bool,

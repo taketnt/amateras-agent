@@ -40,7 +40,7 @@ pub fn lint_content(
     Ok(warnings)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct LintFinding {
         severity: String,
         rule: String,

@@ -550,7 +550,7 @@ pub trait SessionBindingRepository: Send + Sync {
     fn boot_session_ids(&self) -> BindingResult<Vec<SessionId>>;
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionBinding {
         profile_id,
         principal_id,
@@ -564,14 +564,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     LocalLineage {
         owner [one SessionId],
         lineage [many SessionId],
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     BindingMarks {
         policy,
         legacy,
@@ -579,7 +579,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     LegacyAdoptionScan {
         session_ids [many SessionId],
         marked,

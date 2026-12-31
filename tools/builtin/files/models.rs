@@ -219,7 +219,7 @@ impl SearchResult {
         v
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ReadResult {
         content: String => "",
         total_lines: i64 => 0,
@@ -242,7 +242,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct WriteResult {
         bytes_written: i64 => 0,
         dirs_created: bool => false,
@@ -255,7 +255,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SearchMatch {
         path: String,
         line_number: i64,
@@ -264,7 +264,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct LintResult {
         success: bool => true,
         skipped: bool => false,
@@ -273,7 +273,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ExecuteResult {
         stdout: String => "",
         exit_code: i64 => 0,

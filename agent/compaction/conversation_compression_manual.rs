@@ -230,7 +230,7 @@ pub fn render_compress_result(
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     CompressRequest {
         preview => false,
         aggressive => false,

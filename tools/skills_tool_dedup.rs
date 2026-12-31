@@ -42,7 +42,7 @@ impl Views {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct View {
         comparison: String,
         call_id: String,

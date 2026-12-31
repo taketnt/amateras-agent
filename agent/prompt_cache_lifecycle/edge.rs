@@ -132,7 +132,7 @@ impl EdgeFacts {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Spent {
         due_at,
         tier_s,

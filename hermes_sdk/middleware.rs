@@ -117,7 +117,7 @@ pub trait Handler<S, T> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Trace {
         source => null,
         reason => null,
@@ -125,7 +125,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     BlockRequest {
         message,
     }

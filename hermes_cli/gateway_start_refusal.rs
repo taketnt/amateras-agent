@@ -49,7 +49,7 @@ pub fn start_refusal_since(home: &Path, asked_at: f64) -> Option<StartRefusal> {
     parse(&text, asked_at, now()?)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     StartRefusal {
         reason_code,
         detail,

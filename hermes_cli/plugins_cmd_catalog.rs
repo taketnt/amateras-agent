@@ -120,7 +120,7 @@ pub fn capability_changes(before: &Value, after: &Value) -> Value {
     result
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RepinResult {
         sha: String,
         changed: bool,

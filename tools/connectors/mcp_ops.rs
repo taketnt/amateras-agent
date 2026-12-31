@@ -164,7 +164,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct McpInstallOutcome {
         probed_tools: Vec<String>,
         registered: bool,

@@ -184,7 +184,7 @@ pub fn commit_staged_monitor_state(
     true
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct MonitorOutcome {
         ok: bool,
         changed: bool => false,

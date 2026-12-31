@@ -29,7 +29,7 @@ impl ObserveWatch {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Admission {
         expires: f64,
         api_origin: String,

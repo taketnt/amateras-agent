@@ -547,13 +547,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct PrintNotice {
         message: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ClearEnv {
         names: Vec<String>,
         notice_template: String,
@@ -561,13 +561,13 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct StripSoulProtocol {
         quiet: bool => false,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RemoveEnvIfEquals {
         name: String,
         value: String,

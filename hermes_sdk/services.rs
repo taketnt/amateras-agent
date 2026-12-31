@@ -157,14 +157,14 @@ pub struct Services<'a> {
     pub redact: &'a dyn Fn(&str) -> String,
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Profiles {
         names,
         active,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     McpResult {
         ok,
         result => null,
@@ -174,7 +174,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SkillInfo {
         name,
         description,
@@ -192,7 +192,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SessionInfo {
         session_id: String,
         source: String,
@@ -209,7 +209,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SessionMessage {
         role: String,
         text: String,
@@ -219,7 +219,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SessionUsage {
         session_id: String,
         model: Option<String>,
@@ -233,7 +233,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SessionHit {
         session_id: String,
         role: String,
@@ -242,7 +242,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct CronJob {
         id: String,
         name: String,
@@ -260,7 +260,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Choice {
         value,
         label,
@@ -268,7 +268,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionOrigin {
         platform,
         chat_id,
@@ -279,7 +279,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ClientInfo {
         name => null,
         version => null,
@@ -287,7 +287,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ClientPresence {
         name => null,
         kind => null,
@@ -298,7 +298,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct BackendInfo {
         name: String,
         label: String,

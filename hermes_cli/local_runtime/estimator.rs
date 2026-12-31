@@ -313,7 +313,7 @@ impl policy::Estimator for ModelProfile {
         refusal(self, p, b, w, flash, overhead).map_or(Ok(()), |e| Err(e.message))
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     HardwareBudget {
         usable_vram_bytes,
         total_device_bytes,
@@ -328,7 +328,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PhysicsRefusal {
         needed_bytes,
         available_bytes,

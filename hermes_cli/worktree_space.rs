@@ -213,7 +213,7 @@ pub fn anyway_flag(rest: &str) -> (bool, String) {
     (anyway, kept.join(" "))
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     WorktreeSpaceShortfall {
         path,
         free_bytes,

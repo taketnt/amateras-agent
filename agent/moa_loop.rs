@@ -78,7 +78,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RefAccounting {
         usage: serde_json::Value,
         cost_usd: serde_json::Value => null,

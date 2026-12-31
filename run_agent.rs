@@ -13,6 +13,7 @@ pub struct Agent {
     pub approvals: crate::approval::gate::Gate,
     pub todos: TodoStore,
     pub(crate) history: Vec<Value>,
+    pub(crate) result_policy: Option<crate::tools::results::ResultPolicy>,
 }
 impl Agent {
     /// Diagnostics for the last completed or stopped turn. No message text.
@@ -22,6 +23,23 @@ impl Agent {
     /// Normalized failure decisions for the last turn, excluding provider text.
     pub fn provider_failures(&self) -> &[Value] {
         &self.provider_failures
+    }
+    /// Affects outgoing tool results only. Local recovery history is unchanged.
+    pub fn set_result_policy(&mut self, policy: Option<crate::tools::results::ResultPolicy>) {
+        self.result_policy = policy;
+    }
+    pub fn result_store(&self) -> Option<crate::tools::results::ResultStore<'_>> {
+        self.result_policy.as_ref().map(|p| p.store())
+    }
+    pub fn model_history(&self) -> Result<std::borrow::Cow<'_, [Value]>, String> {
+        let replay = crate::session_rules::tool_result_order::replay(self.history());
+        match &self.result_policy {
+            Some(policy) => policy
+                .project(&replay)
+                .map(std::borrow::Cow::Owned)
+                .map_err(|_| "tool result projection failed".to_owned()),
+            None => Ok(replay),
+        }
     }
     pub fn history(&self) -> &[Value] {
         &self.history

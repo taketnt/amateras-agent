@@ -1,5 +1,4 @@
 //! Persistence boundaries for the local, synchronous agent.
-use crate::session_rules::tool_result_order::replay;
 use crate::{
     persistence::sqlite::conversation::sessions::Store,
     session_rules::{
@@ -94,6 +93,19 @@ impl Session {
     }
     pub fn approvals_mut(&mut self) -> &mut crate::approval::gate::Gate {
         &mut self.agent.approvals
+    }
+    pub fn set_result_policy(
+        &mut self,
+        policy: Option<crate::tools::results::ResultPolicy>,
+    ) -> Result<(), String> {
+        if policy
+            .as_ref()
+            .is_some_and(|p| p.session() != self.store.session_id())
+        {
+            return Err("result archive belongs to another session".into());
+        }
+        self.agent.set_result_policy(policy);
+        Ok(())
     }
     pub fn agent(&self) -> &Agent {
         &self.agent
@@ -191,12 +203,11 @@ impl Session {
         if self.store.phase != "results" || !v.eligible() {
             return Err(format!("resume refused: {}", v.reason));
         }
+        let history = self.agent.model_history()?;
         let turn = SessionTurn::begin(provider, &self.diagnostic_key);
         self.store.flush(&self.agent, "following")?;
         let started = std::time::Instant::now();
-        let reply = turn
-            .provider
-            .answer_only_reply(&replay(self.agent.history()))?;
+        let reply = turn.provider.answer_only_reply(&history)?;
         self.agent.usage.book(
             &reply.usage,
             started.elapsed().as_secs_f64(),

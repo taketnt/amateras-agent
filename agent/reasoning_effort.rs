@@ -34,6 +34,19 @@ fn variant(model: &str) -> String {
     id.strip_suffix("-900k").unwrap_or(&id).to_owned()
 }
 
+pub fn high_effort_enabled(config: &serde_json::Value) -> bool {
+    if config["enabled"] == false {
+        return false;
+    }
+    let Some(effort) = config["effort"].as_str() else {
+        return false;
+    };
+    EFFORT_LADDER
+        .iter()
+        .skip_while(|level| **level != "high")
+        .any(|level| level.eq_ignore_ascii_case(effort.trim()))
+}
+
 pub fn is_astra_model(model: &str) -> bool {
     variant(model) == "gpt-6-astra"
 }

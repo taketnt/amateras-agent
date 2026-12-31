@@ -104,3 +104,99 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("TERMINAL_ENV", InputType::Text, None),
     ]
 };
+
+/// All deadlines are seconds. The host takes one snapshot for a physical
+/// request, so a profile switch cannot change a retry in progress.
+pub struct WaitPolicy<'a> {
+    pub timeouts: crate::hermes_cli::timeouts::Timeouts<'a>,
+    pub env: &'a std::collections::BTreeMap<String, String>,
+    pub transport: crate::agent::process_transport::Transport,
+    pub remaining: Option<f64>,
+    pub codex_responses: bool,
+    pub openai_codex_backend: bool,
+    pub reasoning: &'a Value,
+}
+impl WaitPolicy<'_> {
+    pub(crate) fn seconds(&self, key: &str) -> Option<f64> {
+        self.env
+            .get(key)?
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|s| s.is_finite())
+    }
+    pub(crate) fn effort_floor(&self) -> f64 {
+        if self.codex_responses
+            && crate::agent::reasoning_effort::high_effort_enabled(self.reasoning)
+        {
+            crate::agent::chat_completion_helpers::HIGH_EFFORT_SILENCE_FLOOR_SECONDS
+        } else {
+            0.
+        }
+    }
+    pub fn stream_stale(&self, request: &Value) -> f64 {
+        use crate::agent::chat_completion_helpers::{cap_to_run_budget, cloud_stale_timeout};
+        if let Some(s) = self.timeouts.get_provider_stale_timeout() {
+            return s;
+        }
+        if let Some(base) = self
+            .seconds("AMATERAS_STREAM_STALE_TIMEOUT")
+            .filter(|v| *v > 0.)
+        {
+            return cloud_stale_timeout(base, request);
+        }
+        if crate::agent::process_transport::waits_like_local(self.transport) {
+            return self.timeouts.local_stale(self.env);
+        }
+        let base = self
+            .timeouts
+            .get_provider_default_stale_timeout(false)
+            .unwrap_or(180.);
+        cap_to_run_budget(cloud_stale_timeout(base, request), self.remaining)
+    }
+    pub fn non_stream_stale(&self, request: &Value) -> Result<f64, String> {
+        use crate::agent::{
+            chat_completion_helpers::{cap_to_run_budget, estimate_request_context_tokens},
+            output_budget_timeout::output_budget_stale_multiplier,
+            process_transport::implicit_non_stream_stale_timeout,
+            reasoning_timeouts::get_reasoning_stale_timeout_floor,
+        };
+        if let Some(s) = self.timeouts.get_provider_stale_timeout() {
+            return Ok(s);
+        }
+        if self.env.contains_key("AMATERAS_API_CALL_STALE_TIMEOUT") {
+            return self
+                .seconds("AMATERAS_API_CALL_STALE_TIMEOUT")
+                .ok_or_else(|| "invalid AMATERAS_API_CALL_STALE_TIMEOUT".into());
+        }
+        let provider = self.timeouts.get_provider_default_stale_timeout(false);
+        let floor = self
+            .timeouts
+            .model
+            .and_then(get_reasoning_stale_timeout_floor);
+        let base = provider.into_iter().chain(floor).reduce(f64::max);
+        let request_timeout = self
+            .timeouts
+            .get_provider_request_timeout(false)
+            .or_else(|| self.seconds("AMATERAS_API_TIMEOUT"))
+            .unwrap_or(1800.);
+        if let Some(t) = implicit_non_stream_stale_timeout(
+            self.transport,
+            base.is_none(),
+            false,
+            provider,
+            request_timeout,
+            self.remaining,
+        ) {
+            return Ok(t);
+        }
+        let tier = match estimate_request_context_tokens(request) {
+            100001.. => 240.,
+            50001.. => 150.,
+            _ => 0.,
+        };
+        let t = base.unwrap_or(90.).max(tier).max(self.effort_floor())
+            * output_budget_stale_multiplier(request) as f64;
+        Ok(cap_to_run_budget(t, self.remaining))
+    }
+}

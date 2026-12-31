@@ -138,7 +138,8 @@ EOF_RETRY
 
 - 通常のタイムアウト、混雑、サーバー障害、利用回数の制限は初回を含めて標準で3回まで試します。`$AMATERAS_HOME/config.yaml` の `agent.api_max_retries` で指定します。正の `Retry-After` は秒数またはHTTP日時で読み、最大600秒待ちます。指定がなければ2秒、4秒と基準を倍にし、最大60秒の基準に0〜50%のばらつきを加えます。利用枠の回復時刻は案内にだけ使います。
 - `null` や空の `choices` など応答自体が欠けた場合は、5秒から始めて基準を最大120秒にします。本文のない有効な回答は下記の空応答の処理に進みます。
-- `agent.auto_recovery_cycles` は通常の試行を使い切った後、タイムアウト・混雑・サーバー障害で追加する復旧回数です。標準は0です。復旧の待機は15秒から始め、明示された待機時間は最大120秒に制限します。ステップの上限は変わりません。
+- `agent.auto_recovery_cycles` は通常の試行を使い切った後、タイムアウト・混雑・サーバー障害で追加する復旧回数です。標準は5回で、0を指定すると追加の復旧を行いません。復旧の待機は15秒から始め、明示された待機時間は最大120秒に制限します。ステップの上限は変わりません。
+- セッションを保存しているときは、同じ経路の最初の自動復旧から1時間を期限とし、待機前に残り回数を減らします。再起動しても回数は戻りません。使い切った場合は、正常な応答を受け取るか、打ち切りから1時間が経過すると新しい復旧枠を使えます。標準入出力以外の実装は `Provider::outage_route` で経路を通知できます。経路がない場合、復旧回数はターン内だけで管理します。
 - 部分的な回答、ツール呼び出しや拒否が届いた後の失敗は再送しません。SSEのエラーを再試行するには、その応答の `data: [DONE]` と空行が必要です。認証エラー、不正なJSON、通信の中断、回答だけを取得する `resume` はこの再要求の対象外です。完了したツールの結果は次の要求に引き継ぎます。
 - プロバイダーが許容する出力数を示した場合は、実際に指定した上限だけを引き下げます。出力上限の補正は最大3回、残高不足による補正は1回です。推論強度、拒否された推論情報、ツール定義の書式などの修正も送信するコピーに限ります。
 - Rustの `Provider::attempt_for_turn` で構造化した応答を返せます。通常の `Err` の文字列から再送の可否を推測しません。`Agent::provider_failures()` は直近のターンの分類、HTTP状態、選んだ処理と予定待機秒数を返します。接続回復待ちは接続状態を返す実装と `agent.offline_wait_minutes` の設定が必要です。標準入出力では外部への接続確認を行いません。
@@ -201,6 +202,42 @@ EOF_LENGTH
 途中経過は確定前の情報です。途中で失敗した場合も、すでに出力した断片は残ります。確定結果は終了状態と標準出力の `answer` で判断してください。失敗時には標準エラーに通常のエラー文も出ます。1行のJSON応答からは本文やツールの途中経過を生成しません。
 
 ライブラリでは `Stdio::with_stream_events` を使うと、呼び出し元のスレッドで `StreamEvent` を受け取れます。通知の処理中は次の断片を処理できないため、時間のかかる作業は別に行ってください。
+
+### プロジェクトの指示を会話に含める
+
+Rustライブラリでは、ホストがセッション用の作業場所とプロファイルを指定します。通常の `chat` は作業場所のファイルを自動では読みません。
+
+```rust
+use amateras_agent::agent::{
+    prompt_builder::ContextConfig,
+    runtime_cwd::RuntimeCwd,
+    system_prompt::{PromptInput, SystemPrompt},
+};
+use amateras_agent::native::stdio::Stdio;
+
+let input = PromptInput {
+    files: ContextConfig {
+        cwd: RuntimeCwd::local(Some(workspace), None),
+        profile: Some(profile_home),
+        context_length: 128_000,
+        ..Default::default()
+    },
+    identity: "開発を支援します。".into(),
+    ..Default::default()
+};
+let mut prompt = SystemPrompt::build(&input);
+for warning in prompt.drain_truncation_warnings() {
+    eprintln!("{warning}");
+}
+let opts = prompt.request_options(&serde_json::Value::Null, "");
+let provider = Stdio::with_request_options(opts, |_| {});
+```
+
+- `workspace` と `profile_home` はホストが信頼するローカルの絶対パス（`PathBuf`）です。リモートの作業場所を扱う場合は `hosted: true` にしてホスト側の探索を止めます。
+- 最寄りの `.hermes.md` または `HERMES.md`、Gitのルートから現在のディレクトリまでの `AGENTS.md`、現在の `CLAUDE.md`、`.cursorrules` と `.cursor/rules/*.mdc` の順で、最初に本文が見つかった種類を使います。Git管理外では親を探索しません。各階層で `AGENTS.override.md` が優先されます。プロファイルの `SOUL.md` は独立に読みます。
+- 指示本文は送信前に検査します。個人の `SOUL.md` に検出がある場合は `flagged` として使用し、`distribution.yaml` がある場合は配布物としてブロックします。リンクや特殊ファイルは除外します。macOS・Linuxでの通常ファイルを対象に、1件2 MiB、プロジェクト全体8 MiB、Cursorのルールディレクトリは256項目までとします。
+- 文字数の目安はモデルの入力枠の6%を1トークン4文字で換算し、2万〜50万文字に収めます。`context_file_max_chars` で変更できます。超過時は先頭と末尾を残し、省略した見出しを表示します。`prompt.files().sources` で採否を、`prompt.context_lines` で使用量と内訳を確認できます。
+- `SubdirectoryHintTracker` は許可済みのツール呼び出しに対してホストが利用します。新たに訪れた下位ディレクトリの指示を最大5階層まで探し、同じ内容を二重に返しません。コマンドは実行しません。
 
 ### ライブラリで送信先に合わせて履歴を整える
 
@@ -716,6 +753,12 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [gateway/session_detached_workers](gateway/session_detached_workers.rs) | [gateway/session_detached_workers.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_detached_workers.py) | 1.0.6 | 一部対応 | 切断時のワーカー状態 |
 | [gateway/session_server_requests](gateway/session_server_requests.rs) | [gateway/session_server_requests.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_server_requests.py) | 1.0.6 | 一部対応 | 質問の再表示・回答権限と終了処理 |
 | [agent/context_references](agent/context_references.rs) | [agent/context_references.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/context_references.py) | 1.0.6 | 一部対応 | 参照構文の解釈とパスの表示 |
+| [agent/runtime_cwd](agent/runtime_cwd.rs) | [agent/runtime_cwd.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/runtime_cwd.py) | 1.0.6 | 一部対応 | セッションと端末の作業場所の解決、起動場所の制限。環境の取得はホスト側 |
+| [agent/prompt_builder](agent/prompt_builder.rs) | [agent/prompt_builder.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/prompt_builder.py) | 1.0.6 | 一部対応 | 優先順位に沿った指示の探索、検査と省略。スキル索引と環境の自動取得は未対応 |
+| [agent/context_file_sources](agent/context_file_sources.rs) | [agent/context_file_sources.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/context_file_sources.py) | 1.0.6 | 一部対応 | 読み込み状況と推定トークン数。重複を区別し、読み込み時の一覧を保持 |
+| [agent/subdirectory_hints](agent/subdirectory_hints.rs) | [agent/subdirectory_hints.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/subdirectory_hints.py) | 1.0.6 | 一部対応 | ツール引数と端末の移動先からの初回探索。シェル展開は行わない |
+| [agent/system_prompt](agent/system_prompt.rs) | [agent/system_prompt.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/system_prompt.py) | 1.0.6 | 一部対応 | 固定部分、作業場所と可変部分の組み立てと復元。外部連携の内容は呼び出し側が指定 |
+| [agent/provider_outage_budget](agent/provider_outage_budget.rs) | [agent/provider_outage_budget.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/provider_outage_budget.py) | 1.0.6 | 一部対応 | セッションと経路ごとの期限、残り回数、復旧と停止。保存には既存のSQLiteを使用し、接続先URLはダイジェストのみ保存 |
 | [agent/reply_quote](agent/reply_quote.rs) | [agent/reply_quote.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/reply_quote.py) | 1.0.6 | 一部対応 | 返信引用の検査とモデル入力の整形 |
 | [gateway/session_automation](gateway/session_automation.rs) | [gateway/session_automation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_automation.py) | 1.0.6 | 一部対応 | 完了受付の照会と通知の表示 |
 | [gateway/session_busy_controls](gateway/session_busy_controls.rs) | [gateway/session_busy_controls.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_busy_controls.py) | 1.0.6 | 一部対応 | 実行中の操作権限 |
@@ -1298,7 +1341,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [gateway/session_sudo_prompt](gateway/session_sudo_prompt.rs) | [gateway/session_sudo_prompt.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_sudo_prompt.py) | 1.0.6 | 一部対応 | ローカル昇格UIの許可・中止判定 |
 | [gateway/session_tui_config](gateway/session_tui_config.rs) | [gateway/session_tui_config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_tui_config.py) | 1.0.6 | 一部対応 | セッション・表示設定の一括検証 |
 | [gateway/session_tui_ops](gateway/session_tui_ops.rs) | [gateway/session_tui_ops.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_tui_ops.py) | 1.0.6 | 一部対応 | SQLite履歴の保存・出力と復元権限 |
-| [gateway/session_tui_reads](gateway/session_tui_reads.rs) | [gateway/session_tui_reads.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_tui_reads.py) | 1.0.6 | 一部対応 | コンテキスト使用率 |
+| [gateway/session_tui_reads](gateway/session_tui_reads.rs) | [gateway/session_tui_reads.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_tui_reads.py) | 1.0.6 | 一部対応 | コンテキスト使用率と認可済みセッションの指示ファイル一覧 |
 | [gateway/session_tui_side](gateway/session_tui_side.rs) | [gateway/session_tui_side.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_tui_side.py) | 1.0.6 | 一部対応 | 明示された補助タスクの受付・中止・世代管理 |
 | [gateway/session_vault_code_card](gateway/session_vault_code_card.rs) | [gateway/session_vault_code_card.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_vault_code_card.py) | 1.0.6 | 一部対応 | 確認コードの完了・取消・期限切れの単回受付 |
 | [gateway/session_vault_prompt](gateway/session_vault_prompt.rs) | [gateway/session_vault_prompt.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_vault_prompt.py) | 1.0.6 | 一部対応 | 保管庫の提供元・操作・セッション照合 |
@@ -1553,7 +1596,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tool_snapshot](agent/tool_snapshot.rs) | [`agent/tool_snapshot.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_snapshot.py) | 1.0.6 | 一部対応 | ツール定義の保持、許可済み定義の更新・取消とセッション別の復元 |
 | [trajectory](agent/trajectory.rs) | [`agent/trajectory.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/trajectory.py) | 1.0.6 | 一部対応 | 思考タグの変換、機密項目のマスクとJSONLの生成。ファイルへの追記と排他制御は呼び出し側 |
 | [turn_api_call](agent/turn_api_call.rs) | [`agent/turn_api_call.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_api_call.py) | 1.0.6 | 一部対応 | API要求の検証と中断処理 |
-| [turn_api_error](agent/turn_api_error.rs) | [`agent/turn_api_error.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_api_error.py) | 1.0.6 | 一部対応 | エラー応答の分類、待機と再要求、打ち切りの判断、診断の記録 |
+| [turn_api_error](agent/turn_api_error.rs) | [`agent/turn_api_error.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_api_error.py) | 1.0.6 | 一部対応 | エラー応答の分類、待機と再要求、復旧期限と残り回数の再確認、打ち切りの判断、診断の記録 |
 | [turn_api_request](agent/turn_api_request.rs) | [`agent/turn_api_request.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_api_request.py) | 1.0.6 | 一部対応 | 要求の構成と検証、対応モデルのキャッシュキー生成。標準入出力に接続 |
 | [turn_context](agent/turn_context.rs) | [`agent/turn_context.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_context.py) | 1.0.6 | 一部対応 | ターンの入力とAPI用メッセージの構築 |
 | [turn_explainers](agent/turn_explainers.rs) | [`agent/turn_explainers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_explainers.py) | 1.0.6 | 一部対応 | 処理結果の説明文 |
@@ -2096,7 +2139,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [回答の再開判定](session_rules/safe_continuation.rs) | [`session_rules/safe_continuation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/safe_continuation.py) | 1.0.6 | 一部対応 | 保存済みの直列呼び出しと結果を照合。並列・不明・回答開始済みは拒否 |
 | [内部通知](session_rules/display_kinds.rs) | [`session_rules/display_kinds.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_rules/display_kinds.py) | 1.0.6 | 対応 | 内部通知と利用者入力の表示判定、生成元と表示メタデータの処理 |
 | [セッション復旧](agent/session_persistence.rs) | [`agent/session_persistence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/session_persistence.py) | 1.0.6 | 一部対応 | 保存した履歴、タスク、利用量を復元。ツール呼び出し前の入力だけなら同じ入力で再試行可能。同じセッションでの処理の重複を警告 |
-| [セッション保存](persistence/sqlite/conversation/sessions.rs) | [`persistence/sqlite/conversation/sessions.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/sessions.py) | 1.0.6 | 一部対応 | 専用SQLite形式でセッションごとに版を管理し、接続と保存時にメモリロックの保持を検査。利用量の保存時に版を照合。上流DBの直接利用は対象外 |
+| [セッション保存](persistence/sqlite/conversation/sessions.rs) | [`persistence/sqlite/conversation/sessions.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/conversation/sessions.py) | 1.0.6 | 一部対応 | 専用SQLite形式でセッションごとに版を管理し、接続と保存時にメモリロックの保持を検査。利用量と復旧記録の保存時に版を照合。上流DBの直接利用は対象外 |
 | [セッション保持](session_retention.rs) | [`session_retention.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_retention.py) | 1.0.6 | 一部対応 | 単独の完了済みセッションを日数で選択。手動・自動を区別して復元。系譜単位の処理と削除は未対応 |
 | [整理対象の選択](persistence/sqlite/housekeeping/maintenance.rs) | [`persistence/sqlite/housekeeping/maintenance.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/housekeeping/maintenance.py) | 1.0.6 | 一部対応 | 固定済み・未完了・更新日時不明を除外。ID順に取得 |
 | [保守情報](persistence/sqlite/housekeeping/state_meta.rs) | [`persistence/sqlite/housekeeping/state_meta.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/sqlite/housekeeping/state_meta.py) | 1.0.6 | 対応 | 初回登録順の保持、複数キー取得、条件付き更新、接頭辞検索。受付境界の記録にはsession_admissions表が必要 |
@@ -2187,7 +2230,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [agent/compaction/turn/preflight_flow](agent/compaction/turn/preflight_flow.rs) | [agent/compaction/turn/preflight_flow.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compaction/turn/preflight_flow.py) | 1.0.6 | 一部対応 | 送信前の圧縮判定と上限管理。モデル実行は呼出側で指定 |
 | [agent/compaction/turn_context_compaction](agent/compaction/turn_context_compaction.rs) | [agent/compaction/turn_context_compaction.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compaction/turn_context_compaction.py) | 1.0.6 | 一部対応 | 旧モジュール名からの転送。対応範囲は転送先に準拠 |
 | [agent/compaction/turn_preflight](agent/compaction/turn_preflight.rs) | [agent/compaction/turn_preflight.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compaction/turn_preflight.py) | 1.0.6 | 一部対応 | 旧モジュール名からの転送。対応範囲は転送先に準拠 |
-| [agent/compaction/ui/display](agent/compaction/ui/display.rs) | [agent/compaction/ui/display.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compaction/ui/display.py) | 1.0.6 | 一部対応 | 圧縮イベントとコンテキスト利用量の表示。外部への自動送信なし |
+| [agent/compaction/ui/display](agent/compaction/ui/display.rs) | [agent/compaction/ui/display.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compaction/ui/display.py) | 1.0.6 | 一部対応 | 圧縮イベント、ターン開始時と直近の利用量に基づくコンテキスト表示。外部への自動送信なし |
 | [agent/compaction_display](agent/compaction_display.rs) | [agent/compaction_display.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compaction_display.py) | 1.0.6 | 一部対応 | 旧モジュール名からの転送。対応範囲は転送先に準拠 |
 | [agent/compaction_events](agent/compaction_events.rs) | [agent/compaction_events.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compaction_events.py) | 1.0.6 | 一部対応 | 旧モジュール名からの転送。対応範囲は転送先に準拠 |
 | [agent/compression_marker](agent/compression_marker.rs) | [agent/compression_marker.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/compression_marker.py) | 1.0.6 | 一部対応 | 旧モジュール名からの転送。対応範囲は転送先に準拠 |
@@ -2355,7 +2398,7 @@ fn run_report(
 | [hermes_cli/config](hermes_cli/config.rs) | [hermes_cli/config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config.py) | 1.0.6 | 一部対応 | config の表示・取得・登録済みスカラー更新・削除・検査。参照展開と対話操作は未対応 |
 | [hermes_cli/config_backend](hermes_cli/config_backend.rs) | [hermes_cli/config_backend.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_backend.py) | 1.0.6 | 一部対応 | JSON構文のconfig.yamlを排他・変更検知付きで原子的に保存。一般YAMLと外部ストア未対応 |
 | [hermes_cli/config_credential_values](hermes_cli/config_credential_values.rs) | [hermes_cli/config_credential_values.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_credential_values.py) | 1.0.6 | 一部対応 | 伏字の書戻し拒否・環境値正規化。認証ストア未接続 |
-| [hermes_cli/config_defaults](hermes_cli/config_defaults.rs) | [hermes_cli/config_defaults.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_defaults.py) | 1.0.6 | 一部対応 | 設定版63の採用範囲と環境変数メタデータ。補助推論は既定無効 |
+| [hermes_cli/config_defaults](hermes_cli/config_defaults.rs) | [hermes_cli/config_defaults.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_defaults.py) | 1.0.6 | 一部対応 | 設定版63の採用範囲と環境変数メタデータ。補助推論は既定無効。自動復旧は標準5回 |
 | [hermes_cli/config_defaults_voice](hermes_cli/config_defaults_voice.rs) | [hermes_cli/config_defaults_voice.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_defaults_voice.py) | 1.0.6 | 一部対応 | 録音・下書き・音声設定。ライブ接続なし |
 | [hermes_cli/config_env_routing](hermes_cli/config_env_routing.rs) | [hermes_cli/config_env_routing.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_env_routing.py) | 1.0.6 | 一部対応 | 環境変数名・ローカル経路判定。プロセス書換えなし |
 | [hermes_cli/config_migrations](hermes_cli/config_migrations.rs) | [hermes_cli/config_migrations.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_migrations.py) | 1.0.6 | 一部対応 | 版12〜63の移行計画。未対応手順は要確認とし自動保存なし |

@@ -136,7 +136,17 @@ fn drive(
         let reply = match reply {
             Ok(Attempt::Reply(reply)) => *reply,
             Ok(Attempt::Failed(failure)) => {
-                let decision = sequence.handle(agent, provider, &failure, iterations.remaining());
+                let mut outage = store
+                    .as_deref_mut()
+                    .zip(provider.outage_route())
+                    .map(|(db, route)| super::provider_outage_budget::Budget::new(db, route));
+                let decision = sequence.handle(
+                    agent,
+                    provider,
+                    &failure,
+                    iterations.remaining(),
+                    outage.as_mut(),
+                );
                 if agent.interrupts.is_interrupt_requested() {
                     stop_partial(&mut store, agent, &recovery)?;
                     return Err("turn interrupted".into());
@@ -213,6 +223,14 @@ fn drive(
             agent.history.push(msg);
             save(&mut store, agent, "stopped")?;
             return Err("turn interrupted".into());
+        }
+        if let Some((db, route)) = store.as_deref_mut().zip(provider.outage_route()) {
+            if super::provider_outage_budget::Budget::new(db, route)
+                .finish(false)
+                .is_err()
+            {
+                provider.session_warning("復旧記録を更新できませんでした。".into());
+            }
         }
         sequence.received(agent);
         empty.received();
@@ -1462,13 +1480,13 @@ mod provider_attempt_tests {
             let mut p = host(vec![fail(503); 5]);
             let mut a = Agent::default();
             assert!(a.turn("go", &mut p, budget).is_err());
-            assert_eq!(p.seen.len(), budget.min(3));
-            assert_eq!(p.delays.len(), budget.min(3) - 1);
+            assert_eq!(p.seen.len(), budget);
+            assert_eq!(p.delays.len(), budget - 1);
             assert_eq!(a.provider_failures().last().unwrap()["action"], "stop");
             assert_eq!(a.history().len(), 1);
             if budget > 1 {
                 assert_eq!(a.retry_receipts()[0]["resolution"], "exhausted");
-                assert_eq!(a.retry_receipts()[0]["attempts"], budget.min(3) - 1);
+                assert_eq!(a.retry_receipts()[0]["attempts"], budget - 1);
             }
         }
     }
@@ -1633,6 +1651,7 @@ mod provider_attempt_tests {
     #[test]
     fn offline_wait_is_capped() {
         let mut p = host(vec![disconnected(), done()]);
+        p.policy.cycles = 0;
         p.policy.attempts = 1;
         p.policy.offline_seconds = 0.75;
         p.network = [false, false, true].into();
@@ -1640,6 +1659,17 @@ mod provider_attempt_tests {
         assert!(a.turn("go", &mut p, 2).is_err());
         assert_eq!(p.delays, [0.75]);
         assert_eq!(p.seen.len(), 1);
+    }
+    #[test]
+    fn offline_limit_then_default_cycle() {
+        let mut p = host(vec![disconnected(), done()]);
+        p.policy.attempts = 1;
+        p.policy.offline_seconds = 0.75;
+        p.network = [false, false, true].into();
+        let a = successful(&mut p);
+        assert_eq!(p.delays[0], 0.75);
+        assert!((15.0..=18.0).contains(&p.delays[1]));
+        assert_eq!(a.provider_failures()[0]["action"], "auto_recovery");
     }
     #[test]
     fn no_external_probe_without_transport_evidence() {

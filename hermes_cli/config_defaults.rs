@@ -38,7 +38,7 @@ const DEFAULTS: &str = r#"{
     "build_wait_timeout": 600,
     "api_max_retries": 3,
     "codex_request_compression": true,
-    "auto_recovery_cycles": 0,
+    "auto_recovery_cycles": 5,
     "offline_wait_minutes": 360,
     "stream_drain_timeout": 2,
     "fast_auto_seconds": 60,

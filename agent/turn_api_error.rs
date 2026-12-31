@@ -495,7 +495,7 @@ impl Default for ProviderPolicy {
     fn default() -> Self {
         Self {
             attempts: 3,
-            cycles: 0,
+            cycles: 5,
             attended: false,
             free_tier: false,
             offline_seconds: 0.,
@@ -528,7 +528,7 @@ impl ProviderPolicy {
             attempts: integer("api_max_retries", 3).clamp(1, u32::MAX as i64) as u32,
             cycles: super::turn_recovery_autorecover::auto_recovery_cycles(integer(
                 "auto_recovery_cycles",
-                0,
+                i64::from(Self::default().cycles),
             )),
             attended,
             free_tier: options["provider"]
@@ -782,6 +782,7 @@ impl Sequence {
         provider: &mut impl crate::Provider,
         f: &ProviderFailure,
         remaining: usize,
+        mut outage: Option<&mut super::provider_outage_budget::Budget<'_>>,
     ) -> Result<Next, String> {
         let policy = *self
             .policy
@@ -806,6 +807,33 @@ impl Sequence {
             }
             action = self.after_network(f, policy, jitter);
         }
+        let mut charged = None;
+        if let Some(budget) = outage
+            .as_deref_mut()
+            .filter(|_| !f.connect || f.status.is_some())
+        {
+            if matches!(action, Next::Cycle(_)) {
+                if let Some(grant) = budget.charge(policy.cycles)? {
+                    let delay = super::turn_recovery_autorecover::ladder_wait_seconds(
+                        grant.attempt,
+                        f.retry_after,
+                        jitter,
+                    );
+                    action = Next::Cycle(budget.wait(grant, delay)?);
+                    charged = Some(grant);
+                } else {
+                    provider.session_warning(
+                        "このセッションの自動復旧が上限または期限に達しました。".into(),
+                    );
+                    action = Next::Stop;
+                }
+            } else if action == Next::Stop
+                && policy.cycles > 0
+                && self.ladder.cycles_used >= policy.cycles
+            {
+                budget.close_spent()?;
+            }
+        }
         agent
             .provider_failures
             .push(f.report(self.failures, action));
@@ -813,7 +841,10 @@ impl Sequence {
             Next::Wait(delay) | Next::Cycle(delay) => {
                 let reason = match action {
                     Next::Cycle(_) => {
-                        format!("自動復旧 {}/{}", self.ladder.cycles_used, policy.cycles)
+                        let (number, total) = charged
+                            .map(|g| (g.attempt, g.total))
+                            .unwrap_or((self.ladder.cycles_used, policy.cycles));
+                        format!("自動復旧 {number}/{total}")
                     }
                     _ => format!("再要求 {} 回目", self.attempt),
                 };
@@ -831,7 +862,18 @@ impl Sequence {
                     }
                 }
                 provider.session_warning(warning);
-                Self::pause(agent, provider, delay, "provider_delay")?;
+                let waited = Self::pause(agent, provider, delay, "provider_delay");
+                if let (Some(budget), Some(grant)) = (outage, charged) {
+                    if waited.is_err() {
+                        let _ = budget.finish(true);
+                    } else if !budget.recheck(grant)? {
+                        if let Some(last) = agent.provider_failures.last_mut() {
+                            last["action"] = json!("stop")
+                        }
+                        return Ok(Next::Stop);
+                    }
+                }
+                waited?;
             }
             Next::Repair(key) => {
                 let field = match key {
@@ -937,14 +979,46 @@ mod provider_plan_tests {
         );
     }
     #[test]
+    fn default_recovery_budget() {
+        let config = crate::hermes_cli::config_defaults::default_config();
+        let policy = ProviderPolicy::from_options(&Value::Null, &config, false);
+        assert_eq!(policy.cycles, 5);
+        assert_eq!(policy.cycles, ProviderPolicy::default().cycles);
+        assert_eq!(config["agent"]["auto_recovery_cycles"], 5);
+        let once = ProviderPolicy {
+            attempts: 1,
+            ..policy
+        };
+        assert_eq!(
+            steps(&http(503), once, 6),
+            [
+                Cycle(15.),
+                Cycle(30.),
+                Cycle(60.),
+                Cycle(60.),
+                Cycle(60.),
+                Stop
+            ]
+        );
+        for code in [401, 402, 403, 422, 429] {
+            assert_eq!(steps(&http(code), once, 1), [Stop]);
+        }
+        let off = ProviderPolicy::from_options(
+            &json!({"config":{"agent":{"auto_recovery_cycles":0}}}),
+            &config,
+            false,
+        );
+        assert_eq!(steps(&http(503), off, 3), [Wait(2.), Wait(4.), Stop]);
+    }
+    #[test]
     fn configuration_boundaries() {
         for (v, a, c, s) in [
             (json!(-1), 1, 0, 0.),
             (json!(0), 1, 0, 0.),
-            (json!("NaN"), 3, 0, 0.),
-            (json!("inf"), 3, 0, 0.),
-            (json!(true), 3, 0, 0.),
-            (json!(1.5), 3, 0, 90.),
+            (json!("NaN"), 3, 5, 0.),
+            (json!("inf"), 3, 5, 0.),
+            (json!(true), 3, 5, 0.),
+            (json!(1.5), 3, 5, 90.),
             (json!(4294967296u64), u32::MAX, u32::MAX, 257698037760.),
         ] {
             let p = ProviderPolicy::from_options(
@@ -961,7 +1035,14 @@ mod provider_plan_tests {
             let f = http(code);
             assert_eq!(f.status, Some(code));
             assert_eq!(
-                steps(&f, ProviderPolicy::default(), 3),
+                steps(
+                    &f,
+                    ProviderPolicy {
+                        cycles: 0,
+                        ..Default::default()
+                    },
+                    3
+                ),
                 [Wait(2.), Wait(4.), Stop],
                 "{code}"
             );

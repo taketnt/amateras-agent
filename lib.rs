@@ -219,6 +219,7 @@ pub mod persistence {
 }
 pub mod agent {
     pub mod background_review;
+    pub mod estop;
     pub mod i18n;
     pub mod i18n_languages;
     pub mod i18n_layers;
@@ -231,12 +232,16 @@ pub mod agent {
     pub mod moa_loop;
     pub mod moa_trace;
     pub mod oneshot_footprint;
+    pub mod plugin_live_notes;
+    pub mod plugin_stream_hooks;
     pub mod prompt_suggestion;
     pub mod review_idle_queue;
     pub mod review_signals;
     pub mod side_question;
     pub mod side_question_lease;
     pub mod side_question_request;
+    pub mod status_output;
+    pub mod thread_scoped_output;
     pub mod secret_sources {
         pub mod _cache;
         pub mod base;

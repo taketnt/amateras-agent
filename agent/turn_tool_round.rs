@@ -125,6 +125,7 @@ pub(crate) fn run_tool_round(
         agent.tool_tally.count_attempt();
         let mut blocked = false;
         let mut entered = false;
+        halted |= agent.check_paused().is_err();
         let mut result = match action {
             Slot::Reject(reason) => {
                 agent.tool_tally.count_not_started();
@@ -188,6 +189,7 @@ pub(crate) fn run_tool_round(
         agent.tool_tally.note_result(name, blocked, &result);
         let mut row = json!({"role":"tool","tool_call_id":id});
         row["content"] = Value::String(std::mem::take(&mut result));
+        agent.plugin_notices.attach(&mut row);
         agent.history.push(row);
         if let Some(db) = store.as_deref_mut() {
             let phase = if slot + 1 < calls.len() {
@@ -829,7 +831,10 @@ impl RegisteredRound<'_, '_> {
         }
         let base = self.seq + 1;
         let saved = self.agent.history.len() - base;
-        self.agent.history.extend(rows.into_iter().skip(saved));
+        for mut row in rows.into_iter().skip(saved) {
+            self.agent.plugin_notices.attach(&mut row);
+            self.agent.history.push(row)
+        }
         let interrupted = self.agent.interrupts.is_interrupt_requested();
         let stopped = interrupted || self.halted || result.is_err();
         if self.save_error.is_none() && self.stop != Some(StopReason::Persistence) {
@@ -866,7 +871,9 @@ impl ExecutionHost for RegisteredRound<'_, '_> {
         Some(self.tools().image_limit)
     }
     fn interrupted(&self) -> bool {
-        self.halted || self.agent.interrupts.is_interrupt_requested()
+        self.halted
+            || self.agent.interrupts.is_interrupt_requested()
+            || self.agent.check_paused().is_err()
     }
     fn stopped(&mut self, reason: StopReason, started: &[bool]) {
         self.stop = Some(reason);
@@ -898,6 +905,7 @@ impl ExecutionHost for RegisteredRound<'_, '_> {
         args: &Value,
         deadline: Option<Instant>,
     ) -> Result<Admission, String> {
+        self.agent.check_paused()?;
         let call = &self.calls[i];
         let id = coalesce_tool_call_id(call);
         let original = call["function"]["name"]
@@ -1021,6 +1029,9 @@ impl PublicationHost for RegisteredRound<'_, '_> {
             return false;
         }
         let n = self.agent.history.len() - self.seq - 1;
+        for row in &mut rows[n..] {
+            self.agent.plugin_notices.attach(row);
+        }
         self.agent.history.extend_from_slice(&rows[n..]);
         self.save_error = db.flush(self.agent, "calling").err();
         self.save_error.is_none()

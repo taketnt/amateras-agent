@@ -153,6 +153,7 @@ impl Drop for WaitLine<'_> {
 
 pub(crate) const REPETITION_ERROR: &str = "runaway repetition in model response";
 pub(crate) enum ReaderUpdate {
+    Reading(Value),
     Progress(Vec<StreamEvent>),
     Runaway,
 }
@@ -230,6 +231,11 @@ pub(crate) fn interruptible_streaming_api_call(
             Some(Event::Ready(permit)) => permit.send(()).map_err(|_| "response reader stopped")?,
             Some(Event::Complete(result)) => return result,
             Some(Event::Update(ReaderUpdate::Runaway)) => return Err(REPETITION_ERROR.into()),
+            Some(Event::Update(ReaderUpdate::Reading(chunk))) => {
+                if let Some(text) = monitor.accept_reading(now, &chunk) {
+                    line.update(&text)
+                }
+            }
             Some(Event::Update(ReaderUpdate::Progress(events))) => {
                 line.update("");
                 monitor.accept(monitor.attempt(), now, &Value::Null, true);

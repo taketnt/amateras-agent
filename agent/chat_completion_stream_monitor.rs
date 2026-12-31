@@ -21,6 +21,8 @@ pub struct StreamingWaitMonitor {
     last_chunk: f64,
     last_heartbeat: f64,
     seen: bool,
+    reading: super::local_prompt_progress::PromptReadingClock,
+    last_reading_notice: Option<f64>,
     released: bool,
     kills: u8,
     done: bool,
@@ -40,6 +42,8 @@ impl StreamingWaitMonitor {
             last_chunk: now,
             last_heartbeat: now,
             seen: false,
+            reading: super::local_prompt_progress::PromptReadingClock::new(now),
+            last_reading_notice: None,
             released: false,
             kills: 0,
             done: false,
@@ -69,6 +73,8 @@ impl StreamingWaitMonitor {
         self.last_chunk = now;
         self.last_heartbeat = now;
         self.seen = false;
+        self.reading = super::local_prompt_progress::PromptReadingClock::new(now);
+        self.last_reading_notice = None;
         self.released = false;
         self.kills = 0;
         self.notice.reset();
@@ -79,6 +85,25 @@ impl StreamingWaitMonitor {
             self.last_chunk = (self.last_chunk + slept).min(now);
             self.last_heartbeat = (self.last_heartbeat + slept).min(now);
         }
+    }
+    /// Only advancing prompt counters refresh the stale clock. A request's
+    /// lifetime is independent from the number of incoming progress frames.
+    pub(crate) fn accept_reading(&mut self, now: f64, progress: &Value) -> Option<String> {
+        if self.seen || self.done || self.released || self.kills != 0 {
+            return None;
+        }
+        self.reading.tick(progress, now)?;
+        self.last_chunk = now;
+        if self.last_reading_notice.is_some_and(|at| now - at < 1.) {
+            return None;
+        }
+        self.last_reading_notice = Some(now);
+        Some(
+            match super::local_prompt_progress::prompt_progress_percent(progress) {
+                Some(pct) => format!("Reading prompt ({pct}%)"),
+                None => "Reading prompt…".to_owned(),
+            },
+        )
     }
     pub fn accept(&mut self, attempt: u64, now: f64, chunk: &Value, progress: bool) -> bool {
         if self.done || attempt != self.current || self.released || self.kills != 0 {
@@ -300,5 +325,47 @@ mod notice_tests {
         assert!(
             matches!(remote.poll(60.,false).as_slice(),[Notice(s)] if s.contains("auto-reconnect: stream stale watchdog in 60s"))
         );
+    }
+}
+
+#[cfg(test)]
+mod prompt_reading_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn reading_advances_but_stalls_and_retries_are_separate() {
+        let mut monitor = StreamingWaitMonitor::stdio(5., 60.);
+        let p = json!({"processed":1,"total":4});
+        assert_eq!(
+            monitor.accept_reading(3., &p).as_deref(),
+            Some("Reading prompt (25%)")
+        );
+        assert_eq!(monitor.accept_reading(4., &p), None);
+        assert!(monitor.poll(7., false).is_empty());
+        assert!(monitor
+            .poll(9., false)
+            .iter()
+            .any(|v| matches!(v, MonitorEvent::Cancel { .. })));
+        assert!(monitor.accept_reading(9.1, &p).is_none());
+        monitor.begin_retry(10.).unwrap();
+        assert!(monitor.accept_reading(11., &p).is_some());
+        monitor.accept(monitor.attempt(), 12., &Value::Null, true);
+        assert!(monitor
+            .accept_reading(15., &json!({"processed":2}))
+            .is_none());
+    }
+    #[test]
+    fn reading_never_moves_total_deadline() {
+        let mut monitor = StreamingWaitMonitor::stdio(5., 10.);
+        for n in 1..10 {
+            monitor.accept_reading(n as f64, &json!({"processed":n}));
+        }
+        assert!(monitor.poll(11., false).iter().any(|v| matches!(
+            v,
+            MonitorEvent::Cancel {
+                reason: "stream_max_lifetime_kill",
+                ..
+            }
+        )));
     }
 }

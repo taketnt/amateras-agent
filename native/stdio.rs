@@ -546,6 +546,8 @@ fn send(
         interruptible_streaming_api_call, local_stream_deadlines,
     };
     static BUSY: AtomicBool = AtomicBool::new(false);
+    let home = crate::amateras_constants::get_amateras_home()?;
+    crate::agent::estop::Boundary::new(home, None).check()?;
     let lease = InputLease::acquire(&BUSY)?;
     let config = crate::amateras_constants::get_amateras_home()
         .and_then(|home| crate::hermes_cli::config_backend::read_config_doc(&home))
@@ -829,6 +831,20 @@ fn read_frames(
                             rejected = Some(chunk);
                             failure = Some("provider returned a stream error".into());
                             continue;
+                        }
+                        if chunk["error"].is_null()
+                            && chunk["error_type"].is_null()
+                            && chunk["error_message"].is_null()
+                        {
+                            if let Some(reading) =
+                                crate::agent::local_prompt_progress::prompt_progress(&chunk)
+                            {
+                                let counts = serde_json::json!({"processed":reading["processed"],"time_ms":reading["time_ms"],"total":reading["total"]});
+                                if !progress(ReaderUpdate::Reading(counts)) {
+                                    failure = Some("turn interrupted".into())
+                                }
+                                continue;
+                            }
                         }
                         let offset = stream.text.len();
                         let tools = stream.feed(&chunk);
@@ -1462,5 +1478,32 @@ mod provider_stream_tests {
             true
         )
         .is_err());
+    }
+}
+
+#[cfg(test)]
+mod prompt_reading_tests {
+    use super::{read_monitored, ReaderUpdate};
+    use std::cell::RefCell;
+    #[test]
+    fn prompt_frame_is_not_an_answer_or_replay_evidence() {
+        let mut frames=concat!(
+"data: {\"prompt_progress\":{\"processed\":5,\"total\":10},\"choices\":[{\"delta\":{}}]}\n\n",
+"data: {\"prompt_progress\":{\"processed\":10,\"total\":10},\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\n",
+"data: [DONE]\n\n").as_bytes();
+        let seen = RefCell::new(Vec::new());
+        let value = read_monitored(
+            &mut frames,
+            &|event| {
+                if let ReaderUpdate::Reading(p) = event {
+                    seen.borrow_mut().push(p["processed"].clone())
+                }
+                true
+            },
+            true,
+        )
+        .unwrap();
+        assert_eq!(*seen.borrow(), vec![serde_json::json!(5)]);
+        assert_eq!(value["choices"][0]["message"]["content"], "ok");
     }
 }

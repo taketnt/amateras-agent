@@ -607,7 +607,7 @@ fn migration_legacy_values_and_explicit_overrides() {
 #[test]
 fn migration_retires_only_matching_slots_and_images() {
     let original = json!({"_config_version":47,"terminal":{
-        "docker_image":"nikolaik/python-nodejs:python3.11-nodejs20","modal_image":"mine","singularity_image":"docker://nikolaik/python-nodejs:python3.14-nodejs22","vercel_runtime":"node24"},
+        "docker_image":"nikolaik/python-nodejs:python3.11-nodejs20","custom_setting":"mine"},
         "moa":{"reference_models":{"provider":"openai-codex","model":"gpt-5.5"},"presets":{
             "one":{"reference_models":[{"provider":"openai","model":"gpt-5.5"},{"provider":"chatgpt","model":"gpt-5.5"}]},
             "two":{"reference_models":"[{\"provider\":\"openai-codex\",\"model\":\"gpt-5.5\"}]"},
@@ -615,7 +615,7 @@ fn migration_retires_only_matching_slots_and_images() {
     let p = Profile::new(&original.to_string());
     p.run(&["migrate", "--apply"]).unwrap();
     let v = p.doc();
-    assert_eq!(v["terminal"], json!({"modal_image":"mine"}));
+    assert_eq!(v["terminal"], json!({"custom_setting":"mine"}));
     assert_eq!(v["moa"]["reference_models"][0]["model"], "gpt-6.1-sol");
     let presets = &v["moa"]["presets"];
     assert_eq!(presets["one"]["reference_models"][0]["model"], "gpt-5.5");

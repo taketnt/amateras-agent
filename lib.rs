@@ -308,6 +308,8 @@ pub mod agent {
     pub mod session_activity;
     pub mod subdirectory_hints;
     pub mod system_prompt;
+    pub mod terminal_env_provider;
+    pub mod terminal_env_registry;
     pub mod turn_context_compaction;
     pub mod turn_preflight;
     pub mod turn_preflight_gate;
@@ -807,10 +809,15 @@ pub mod tools {
     pub mod pty_query_responder;
     pub mod self_repo_guard;
     pub mod slash_confirm;
+    pub mod terminal_hints;
     pub mod terminal_scope;
+    pub mod terminal_tool;
     pub mod terminal_tool_backends;
+    pub mod terminal_tool_background;
+    pub mod terminal_tool_guards;
     pub mod terminal_tool_lifecycle;
     pub mod terminal_tool_macos_open;
+    pub mod terminal_tool_result;
     pub mod terminal_tool_sudo;
     pub mod url_safety;
     pub mod write_approval;
@@ -1849,6 +1856,7 @@ pub mod hermes_cli {
     pub mod backup_restore;
     pub mod backup_sqlite;
     pub mod backup_staging;
+    pub mod bang_shell;
     pub mod browser_credential;
     pub mod browser_runtime;
     pub mod build_info;
@@ -2514,7 +2522,6 @@ pub mod terminal_backends {
     pub mod config;
     pub mod conformance;
     pub mod credential_files;
-    pub mod daytona;
     pub mod device;
     pub mod docker;
     pub mod docker_egress;
@@ -2536,8 +2543,6 @@ pub mod terminal_backends {
     pub mod local_pythonpath;
     pub mod local_secret_handoff;
     pub mod macos_open;
-    pub mod managed_modal;
-    pub mod modal;
     pub mod path_utils;
     pub mod plugin;
     pub mod plugin_secret_env;
@@ -2560,7 +2565,6 @@ pub mod terminal_backends {
     pub mod sudo_password_note;
     pub mod teardown_scope;
     pub mod terminal_scope;
-    pub mod vercel_sandbox;
     pub mod workspace_paths;
 }
 pub mod speech {

@@ -131,12 +131,7 @@ impl DockerEnvironment {
             return Err("Only isolated networking and verified workspace mounts supported".into());
         }
         let image = scope.terminal_env("TERMINAL_DOCKER_IMAGE", "");
-        if image.is_empty()
-            || image.starts_with('-')
-            || !image
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"./_:-@".contains(&b))
-        {
+        if !super::remote_common::valid_image(image) {
             return Err("Invalid local image".into());
         }
         let task = scope

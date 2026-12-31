@@ -1,0 +1,148 @@
+//! Explicit per-session terminal tool. The host supplies an already-bound environment
+//! and its launch gate. There is no default shell, discovery or fallback.
+use super::{
+    registry::{Owner, ToolEntry, ToolRegistry},
+    terminal_tool_guards::{deadline_floor, Plan},
+    terminal_tool_result::{failure, foreground},
+};
+use crate::{
+    approval::context::{ApprovalContext, ScopedGate},
+    terminal_backends::{
+        backends::Environment,
+        streams::{ServiceStatus, TerminalResult},
+    },
+};
+use serde_json::{json, Value};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+pub fn terminal_schema(streams: bool) -> Value {
+    let mut schema = json!({
+        "description":"Execute one command in the configured terminal. Use workdir for a single invocation.",
+        "parameters":{"type":"object","additionalProperties":false,"required":["command"],
+            "properties":{"command":{"type":"string","minLength":1},
+            "timeout":{"type":"integer","minimum":1},
+            "workdir":{"type":"string","description":"Absolute working directory for this invocation"}}}
+    });
+    if streams {
+        schema["parameters"]["properties"]["background"] = json!({"type":"boolean","default":false,"description":"Return a session process identifier after launch"})
+    }
+    schema
+}
+
+struct State {
+    environment: Environment,
+    gate: ScopedGate,
+    sequence: u64,
+}
+#[derive(Clone)]
+pub struct TerminalTool {
+    state: Arc<Mutex<State>>,
+    key: String,
+    id: String,
+    generation: u64,
+    streams: bool,
+    limit: Duration,
+}
+impl TerminalTool {
+    pub fn new(environment: Environment, gate: ScopedGate) -> TerminalResult<Self> {
+        let scope = environment.scope();
+        if !gate.matches_session(&scope.session_key) {
+            return Err("terminal gate belongs to another session");
+        }
+        Ok(Self {
+            key: scope.session_key.clone(),
+            id: scope.session_id.clone(),
+            generation: scope.generation,
+            streams: environment.supports_streams(),
+            limit: environment.timeout(),
+            state: Arc::new(Mutex::new(State {
+                environment,
+                gate,
+                sequence: 0,
+            })),
+        })
+    }
+    fn state(&self, ctx: &ApprovalContext) -> TerminalResult<std::sync::MutexGuard<'_, State>> {
+        if ctx.session_key != self.key || ctx.session_id != self.id {
+            return Err("foreign terminal session");
+        }
+        self.state
+            .try_lock()
+            .map_err(|_| "terminal busy or unavailable")
+    }
+    fn invoke(&self, ctx: &ApprovalContext, args: &Value) -> TerminalResult<Value> {
+        let plan = Plan::parse(args, self.limit, self.streams)?;
+        let mut lease = self.state(ctx)?;
+        let State {
+            environment,
+            gate,
+            sequence,
+        } = &mut *lease;
+        if plan.background {
+            *sequence = sequence
+                .checked_add(1)
+                .ok_or("process sequence exhausted")?;
+            let name = format!("session-{}-{}", self.generation, sequence);
+            environment.start_command(
+                ctx,
+                gate,
+                &name,
+                plan.command.into(),
+                plan.cwd,
+                plan.timeout,
+            )?;
+            return Ok(json!({"status":"running","process_id":name,"error":null}));
+        }
+        let result =
+            environment.execute(ctx, gate, plan.command, plan.cwd, Some(plan.timeout), None)?;
+        Ok(foreground(plan.command, result))
+    }
+    pub(crate) fn session_key(&self) -> &str {
+        &self.key
+    }
+    pub fn supports_background(&self) -> bool {
+        self.streams
+    }
+    pub fn register(&self, registry: &mut ToolRegistry) -> TerminalResult<()> {
+        let tool = self.clone();
+        let mut entry = ToolEntry::new(
+            "terminal",
+            "terminal",
+            terminal_schema(self.streams),
+            Owner::Builtin,
+            |_| failure("missing terminal context").to_string(),
+        )
+        .with_context_handler(move |ctx, args| {
+            tool.invoke(ctx, args).unwrap_or_else(failure).to_string()
+        });
+        let limit = self.limit;
+        entry.deadline_floor = Some(Arc::new(move |args| {
+            deadline_floor(args, limit).unwrap_or_default()
+        }));
+        entry.search_hint = "Run a command in the configured terminal".into();
+        registry.register(Some(&self.key), entry, false)
+    }
+    pub fn poll(
+        &self,
+        ctx: &ApprovalContext,
+        process_id: &str,
+        wait: Duration,
+    ) -> TerminalResult<ServiceStatus> {
+        self.state(ctx)?
+            .environment
+            .poll_service(ctx, process_id, wait)
+    }
+    pub fn stop(
+        &self,
+        ctx: &ApprovalContext,
+        process_id: &str,
+        force: bool,
+    ) -> TerminalResult<bool> {
+        self.state(ctx)?
+            .environment
+            .stop_service(ctx, process_id, force)
+    }
+}

@@ -1,6 +1,8 @@
 //! Explicit selections only. No credential readers or implicit backend discovery.
 use crate::utils::booleans::parse_bool;
-use serde_json::{json, Value};
+#[cfg(test)]
+use serde_json::json;
+use serde_json::Value;
 use std::collections::BTreeSet;
 
 pub fn normalize_browser_cloud_provider(value: Option<&str>) -> String {
@@ -9,24 +11,6 @@ pub fn normalize_browser_cloud_provider(value: Option<&str>) -> String {
         .filter(|v| !v.is_empty())
         .unwrap_or("local")
         .to_ascii_lowercase()
-}
-pub fn coerce_modal_mode(value: Option<&str>) -> &'static str {
-    match value
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "managed" => "managed",
-        "direct" => "direct",
-        _ => "auto",
-    }
-}
-pub fn resolve_modal_backend_state(value: Option<&str>, has_direct: bool) -> Value {
-    let mode = coerce_modal_mode(value);
-    let backend = (has_direct && mode != "managed").then_some("direct");
-    json!({"requested_mode":mode,"mode":mode,"has_direct":has_direct,"managed_ready":false,
-        "managed_mode_blocked":mode=="managed","selected_backend":backend})
 }
 fn keys(section: &str) -> &'static [&'static str] {
     match section {

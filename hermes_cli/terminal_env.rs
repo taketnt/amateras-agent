@@ -5,17 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 pub type Env = BTreeMap<String, String>;
 pub const KEYS: &[&str] = &[
     "backend",
-    "modal_mode",
     "degraded_mode",
     "cwd",
     "temp_dir",
     "timeout",
     "lifetime_seconds",
     "docker_image",
-    "modal_image",
-    "daytona_image",
-    "vercel_runtime",
-    "vercel_image",
     "ssh_host",
     "ssh_user",
     "ssh_port",
@@ -126,7 +121,10 @@ pub fn resolve_terminal_env(
         if key == "backend" {
             out.backend.clone_from(&s);
         }
-        if key == "cwd" && source != "env" && !is_ssh_remote_tilde_cwd(&out.backend, s.trim()) {
+        if key == "cwd"
+            && source != "env"
+            && (out.backend.is_empty() || out.backend.trim().eq_ignore_ascii_case("local"))
+        {
             if let Some(home) = env.get("HOME").or_else(|| env.get("USERPROFILE")) {
                 if s == "~" || s.starts_with("~/") {
                     s = format!("{}{}", home.trim_end_matches('/'), &s[1..]);

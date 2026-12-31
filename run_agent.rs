@@ -13,6 +13,7 @@ pub struct Agent {
     pub approvals: crate::approval::gate::Gate,
     pub todos: TodoStore,
     pub(crate) history: Vec<Value>,
+    pub(crate) registered: Option<crate::agent::turn_tool_round::RegisteredTools>,
     pub(crate) result_policy: Option<crate::tools::results::ResultPolicy>,
 }
 impl Agent {
@@ -40,6 +41,16 @@ impl Agent {
                 .map_err(|_| "tool result projection failed".to_owned()),
             None => Ok(replay),
         }
+    }
+    /// Replace the default local tool set with a host-selected session catalog.
+    pub fn set_registered_tools(
+        &mut self,
+        tools: Option<crate::agent::turn_tool_round::RegisteredTools>,
+    ) {
+        self.registered = tools;
+    }
+    pub fn registered_definitions(&self) -> Option<&[Value]> {
+        self.registered.as_ref().map(|r| r.definitions())
     }
     pub fn history(&self) -> &[Value] {
         &self.history

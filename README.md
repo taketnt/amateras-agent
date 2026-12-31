@@ -561,7 +561,16 @@ agent.approvals.policy = Policy::parse(&json!({
 - `deny`、`ask`、`allow` の順に優先します。未設定・一致なしの場合はこの検査を通過します。無効な設定はエラーとして扱い、既定値で続行しないでください。ツール名と引数値は完全一致と末尾の `*` による前方一致に対応します。省略した引数は空として判定します。
 - `Gate::new(policy, callback)` にモデルから独立した人間用の承認処理を渡します。コールバックはツール名、最終引数、永続化の可否を受け取り、`Choice::Once`、`Session`、`Always`、`Deny` のいずれかを返します。引数に秘密情報が含まれ得るため、表示時にはマスクしてください。
 - セッション承認は同じGateが生きている間のみ有効です。セッションごとに作成し、再オープン時は実行前にポリシーを再設定してください。`with_storage` にアクセス制限した専用SQLite接続、テナント、利用者、接続先の識別子を渡した場合のみ永続承認できます。承認DBには識別子・ツール名・引数をまとめたダイジェストを保存します。`revoke` で該当する承認を取り消せます。
-- 現在の適用範囲はエージェントの `todo_list`（別名 `todo`）実行です。`handle_function_call` の第1引数は `&mut Agent` になりました。低レベルの `TodoStore::call` 直接呼び出し、MCP接続、CLI・Gatewayの確認画面、設定ファイルの自動読込は対象に含まれません。
+- 既定の `todo_list`（別名 `todo`）と下記の登録済みツールに適用します。`handle_function_call` の第1引数は `&mut Agent` になりました。低レベルの `TodoStore::call` 直接呼び出し、MCP接続、CLI・Gatewayの確認画面、設定ファイルの自動読込は対象に含まれません。
+
+### 会話で登録済みツールを使う（Rust API）
+
+ホスト側で `agent::turn_tool_round::RegisteredTools::new(registry, context, gate, options, cwd)` に `ToolRegistry`、`ApprovalContext`、`ScopedGate`、`BuildOptions`、既存の作業ディレクトリの絶対パスを渡します。`Agent::set_registered_tools(Some(tools))` または `Session::set_registered_tools(Some(tools))?` で有効にします。保存付きセッションではセッションIDと `context.session_key` が一致する必要があります。再オープンしたら設定し直してください。
+
+- 選択した定義が既定の `todo_list` を置き換えます。空の選択では何も実行できません。`None` を設定すると既定に戻ります。独自のプロバイダーは `Provider::attempt_for_turn` で `RetryPatch::tool_definitions()` を参照してください。
+- 選択された名前だけを受け付けます。引数を検査し、会話側の承認とセッション側の明示的な許可を両方確認します。別途サーバーの承認が必要なMCPツールは除外します。
+- 既定は直列です。`with_parallel_tools` で指定した名前のうち、並列実行できると判定した呼び出しだけを並べて実行します。履歴は呼び出し順です。SQLiteに保存する場合は常に直列で、実行前に試行を、次の呼び出しの前に結果を保存します。
+- `with_limits` で期限を設定できます。中断時には `on_cancel` に未完了の呼び出しIDを渡します。実行中の処理を停止するのはホストの責任です。停止を確認できない処理の副作用は不明として扱います。
 
 ### 複数のツールを分けて実行する（Rust API）
 
@@ -1531,9 +1540,9 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_stop_gates](agent/turn_stop_gates.rs) | [`agent/turn_stop_gates.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_stop_gates.py) | 1.0.6 | 一部対応 | 終了前の完了・検証待ちの判定 |
 | [turn_summary](agent/turn_summary.rs) | [`agent/turn_summary.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_summary.py) | 1.0.6 | 一部対応 | ツールごとの実行概要。会話中に成功した操作を集計 |
 | [turn_surface_tools](agent/turn_surface_tools.rs) | [`agent/turn_surface_tools.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_surface_tools.py) | 1.0.6 | 一部対応 | ターン限定のツール定義 |
-| [turn_tool_round](agent/turn_tool_round.rs) | [`agent/turn_tool_round.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_round.py) | 1.0.6 | 一部対応 | 実行前記録・結果ごとの保存。ローカルツールを順次実行し、管理用の処理が成功したときだけ本文を再利用 |
+| [turn_tool_round](agent/turn_tool_round.rs) | [`agent/turn_tool_round.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_round.py) | 1.0.6 | 一部対応 | 実行前記録・結果ごとの保存。登録済みツールの承認・順序制御・中断に対応し、管理用の処理が成功したときだけ本文を再利用 |
 | [turn_tool_tally](agent/turn_tool_tally.rs) | [`agent/turn_tool_tally.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_tally.py) | 1.0.6 | 一部対応 | 実行試行数・拒否・未保存の集計 |
-| [turn_tool_validation](agent/turn_tool_validation.rs) | [`agent/turn_tool_validation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_validation.py) | 1.0.6 | 一部対応 | 呼び出しIDの補完・重複回避、名前と引数の補正、混在時の実行判定と再要求 |
+| [turn_tool_validation](agent/turn_tool_validation.rs) | [`agent/turn_tool_validation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_validation.py) | 1.0.6 | 一部対応 | 呼び出しIDの補完・重複回避、登録済みの名前との照合、引数の補正、混在時の実行判定と再要求 |
 | [turn_truncation](agent/turn_truncation.rs) | [`agent/turn_truncation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_truncation.py) | 1.0.6 | 一部対応 | 送信用履歴の取得、断片の結合、続行の可否、ツール要求の再生成と一時的な出力上限の調整 |
 | [turn_wait_evidence](agent/turn_wait_evidence.rs) | [`agent/turn_wait_evidence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_wait_evidence.py) | 1.0.6 | 一部対応 | 待機状態の記録と解除 |
 | [activity_tracking](agent/activity_tracking.rs) | [`agent/activity_tracking.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/activity_tracking.py) | 1.0.6 | 一部対応 | セッション活動時刻と表示ラベルの更新 |
@@ -1914,7 +1923,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tools/process_registry_handoff](tools/process_registry_handoff.rs) | [tools/process_registry_handoff.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_registry_handoff.py) | 1.0.6 | 一部対応 | 親への引き継ぎは子ごとに3件まで。保存成功後に所有者を変更。親の生存確認と保存はホストに依存し、説明は4096バイトまで |
 | [tools/process_registry_stdin](tools/process_registry_stdin.rs) | [tools/process_registry_stdin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_registry_stdin.py) | 1.0.6 | 一部対応 | 入力の形式・上限確認 |
 | [tools/process_registry_wait_policy](tools/process_registry_wait_policy.rs) | [tools/process_registry_wait_policy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_registry_wait_policy.py) | 1.0.6 | 一部対応 | 待機時間と通知方針 |
-| [tools/registry](tools/registry.rs) | [tools/registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/registry.py) | 1.0.6 | 一部対応 | ツールの選択・登録、時間の申告と承認後の呼出 |
+| [tools/registry](tools/registry.rs) | [tools/registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/registry.py) | 1.0.6 | 一部対応 | ツールの選択・登録、時間の申告、検査・承認済みの呼び出しを実行処理に渡す機能 |
 | [tools/schema_sanitizer](tools/schema_sanitizer.rs) | [tools/schema_sanitizer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schema_sanitizer.py) | 1.0.6 | 一部対応 | サービス別の定義調整 |
 | [tools/schemas](tools/schemas.rs) | [tools/schemas.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schemas.py) | 1.0.6 | 一部対応 | 利用可能ツールの定義生成 |
 | [tools/toolsets](tools/toolsets.rs) | [tools/toolsets.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/toolsets.py) | 1.0.6 | 一部対応 | ツールセットの選択と構成。文字列化リストの解釈を設定診断と共通化 |

@@ -94,6 +94,19 @@ impl Session {
     pub fn approvals_mut(&mut self) -> &mut crate::approval::gate::Gate {
         &mut self.agent.approvals
     }
+    pub fn set_registered_tools(
+        &mut self,
+        tools: Option<super::turn_tool_round::RegisteredTools>,
+    ) -> Result<(), String> {
+        if tools
+            .as_ref()
+            .is_some_and(|r| r.session() != self.store.session_id())
+        {
+            return Err("tool scope belongs to another session".into());
+        }
+        self.agent.set_registered_tools(tools);
+        Ok(())
+    }
     pub fn set_result_policy(
         &mut self,
         policy: Option<crate::tools::results::ResultPolicy>,

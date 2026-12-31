@@ -323,6 +323,7 @@ impl LengthRecovery {
         empty: &super::turn_empty_response::EmptyTurn,
         patch: &mut super::turn_recovery::RetryPatch,
     ) -> Result<super::turn_api_error::Attempt, String> {
+        patch.tools = agent.registered.as_ref().map(|r| r.definitions_arc());
         let mut history = agent.model_history()?;
         patch.payload.apply(&mut history);
         empty.prepare(&mut history);

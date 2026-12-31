@@ -434,13 +434,19 @@ fn invoke(
     if control.is_interrupt_requested() {
         return Err("turn interrupted".into());
     }
-    let tools = if matches!(kind, RequestKind::Answer) {
-        vec![]
-    } else {
-        vec![crate::tools::todo_tool::schema()]
+    let fallback;
+    let tools: &[Value] = match kind {
+        RequestKind::Answer => &[],
+        RequestKind::Turn(_, Some(patch)) if patch.tool_definitions().is_some() => {
+            patch.tool_definitions().unwrap_or_default()
+        }
+        _ => {
+            fallback = [crate::tools::todo_tool::schema()];
+            &fallback
+        }
     };
     let (request, healed) =
-        crate::agent::turn_api_request::prepare_request(history, &tools, options, |body| {
+        crate::agent::turn_api_request::prepare_request(history, tools, options, |body| {
             if let RequestKind::Turn(retry, patch) = kind {
                 retry.apply(body, options);
                 if let Some(patch) = patch {

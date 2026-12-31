@@ -326,7 +326,12 @@ fn drive(
             return Ok(text);
         }
         use super::turn_tool_validation::Decision;
-        let slots = match validation.prepare(&mut msg, &agent.history, &mut agent.retry_receipts) {
+        let slots = match validation.prepare_selected(
+            &mut msg,
+            &agent.history,
+            &mut agent.retry_receipts,
+            agent.registered.as_ref().map(|r| r.names()),
+        ) {
             Ok(Decision::Retry) => {
                 if iterations.remaining() == 0 {
                     save(&mut store, agent, "stopped")?;

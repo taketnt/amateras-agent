@@ -161,7 +161,10 @@ fn decode(text: &str) -> Result<Slot, String> {
     }
 }
 
-fn normalize_batch(msg: &mut Value) -> Result<Vec<Name>, String> {
+fn normalize_batch(
+    msg: &mut Value,
+    selected: Option<&crate::tools::registry::Names>,
+) -> Result<Vec<Name>, String> {
     let calls = msg
         .get_mut("tool_calls")
         .and_then(Value::as_array_mut)
@@ -179,7 +182,10 @@ fn normalize_batch(msg: &mut Value) -> Result<Vec<Name>, String> {
             Value::String(text) => text,
             _ => return Err("invalid tool call batch".into()),
         };
-        let repaired = super::agent_runtime_helpers::repair_tool_call(name, LOCAL_NAMES);
+        let repaired = match selected {
+            Some(names) => names.get(name).map(String::as_str),
+            None => super::agent_runtime_helpers::repair_tool_call(name, LOCAL_NAMES),
+        };
         known.push(if repaired.is_some() {
             Name::Local
         } else if name.trim().is_empty() {
@@ -214,14 +220,24 @@ impl Validation {
         self.names != 0 || self.arguments != 0 || self.recoveries != 0
     }
 
+    #[cfg(test)]
     pub(crate) fn prepare(
         &mut self,
         msg: &mut Value,
         history: &[Value],
         receipts: &mut TurnReceipts,
     ) -> Result<Decision, String> {
+        self.prepare_selected(msg, history, receipts, None)
+    }
+    pub(crate) fn prepare_selected(
+        &mut self,
+        msg: &mut Value,
+        history: &[Value],
+        receipts: &mut TurnReceipts,
+        selected: Option<&crate::tools::registry::Names>,
+    ) -> Result<Decision, String> {
         repair_turn_tool_ids(msg, history, &[])?;
-        let known = normalize_batch(msg)?;
+        let known = normalize_batch(msg, selected)?;
         let calls = msg["tool_calls"].as_array().ok_or("missing tool batch")?;
         let any_local = known.contains(&Name::Local);
         if any_local {
@@ -241,7 +257,9 @@ impl Validation {
         let mut writes = false;
         for (index, call) in calls.iter().enumerate() {
             if known[index] != Name::Local {
-                slots.push(unknown(known[index]));
+                slots.push(if selected.is_some()&&known[index]==Name::Unknown{
+                    Slot::Reject(json!({"error":"tool not available","message":"Use only a tool in this session's current selection.","executed":false}))
+                }else{unknown(known[index])});
                 continue;
             }
             let f = &call["function"];
@@ -250,7 +268,11 @@ impl Validation {
                 Slot::Reject(_) => malformed = true,
                 // TodoStore only mutates when todos is non-null. Unknown
                 // tools and future dispatchers never inherit this exception.
-                Slot::Run(args) if f["name"] == "todo_list" && args["todos"].is_null() => {
+                Slot::Run(args)
+                    if selected.is_none()
+                        && f["name"] == "todo_list"
+                        && args["todos"].is_null() =>
+                {
                     reads += 1
                 }
                 Slot::Run(_) => writes = true,

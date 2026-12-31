@@ -457,6 +457,7 @@ impl RequestEvidence {
 /// transcript or the host's configuration.
 #[derive(Default)]
 pub struct RetryPatch {
+    pub(crate) tools: Option<std::sync::Arc<[Value]>>,
     pub(crate) payload: super::turn_overflow::PayloadRecovery,
     output_cap: Option<u64>,
     effort: Option<String>,
@@ -467,6 +468,10 @@ pub struct RetryPatch {
     wire: WireRepair,
 }
 impl RetryPatch {
+    /// The complete host-selected list for this attempt. None means provider defaults.
+    pub fn tool_definitions(&self) -> Option<&[Value]> {
+        self.tools.as_deref()
+    }
     pub fn apply(&self, request: &mut Value) {
         if let Some(limit) = self.output_cap {
             if let Some(k) = output_key(request) {

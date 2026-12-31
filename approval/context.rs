@@ -155,6 +155,9 @@ pub struct ScopedGate {
     allow_matches: Vec<(Option<String>, Policy)>,
 }
 impl ScopedGate {
+    pub(crate) fn matches_session(&self, key: &str) -> bool {
+        self.session == key
+    }
     pub fn new(
         session: &str,
         approvals: &Value,

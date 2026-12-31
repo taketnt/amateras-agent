@@ -1,5 +1,5 @@
 //! Per-profile tool registry. Only a current, session-specific selection can dispatch.
-use super::arg_validation::{call_with_arg_checks, ToolEntry as ArgumentEntry};
+use super::arg_validation::{check_tool_args, flag_unknown_args, ToolEntry as ArgumentEntry};
 use crate::{
     approval::context::{ApprovalContext, ScopedGate},
     session_rules::tool_call_entries::canonical_name,
@@ -396,24 +396,40 @@ impl ToolRegistry {
         let Some(gate) = gate else {
             return error("approval unavailable");
         };
+        match self.prepare_dispatch(ctx, gate, selection, name, args, |_| Ok(())) {
+            Ok(work) => work(),
+            Err(refusal) => refusal,
+        }
+    }
+
+    /// Only a checked, approved invocation may leave the coordinator thread.
+    pub(crate) fn prepare_dispatch(
+        &self,
+        ctx: &ApprovalContext,
+        gate: &mut ScopedGate,
+        selection: &Selection,
+        name: &str,
+        args: &Value,
+        additional: impl FnOnce(&Value) -> Result<(), &'static str>,
+    ) -> Result<Box<dyn FnOnce() -> String + Send>, String> {
         let name = canonical_name(name);
         if !selection.current(self, ctx) || !args.is_object() {
-            return error("invalid tool invocation or stale selection");
+            return Err(error("invalid tool invocation or stale selection"));
         }
         let Some(schema) = selection.definitions.get(name) else {
-            return error("tool not selected");
+            return Err(error("tool not selected"));
         };
         let Some(e) = self.get_entry(name, &ctx.session_key) else {
-            return error("unknown tool");
+            return Err(error("unknown tool"));
         };
         if let Some(check) = &e.check_fn {
             let started = Instant::now();
             if !check() || started.elapsed() >= CHECK_FN_TIMEOUT {
-                return error("tool unavailable");
+                return Err(error("tool unavailable"));
             }
         }
         if matches!(&e.owner, Owner::Mcp { .. }) {
-            return error("MCP dispatch requires server-specific authorization");
+            return Err(error("MCP dispatch requires server-specific authorization"));
         }
         let mut normalized = args.clone();
         super::arg_coercion::coerce_tool_args(
@@ -422,12 +438,21 @@ impl ToolRegistry {
             schema["strict"] == true,
         );
         let entry = ArgumentEntry::new(name, schema, e.is_builtin());
-        let result = call_with_arg_checks(Some(&entry), &normalized, |checked| {
-            if let Err(reason) = gate.authorize(ctx, name, checked) {
-                return error(reason);
-            }
-            (e.handler)(checked)
-        });
-        bound_error(result)
+        let (refused, unknown, valid) = check_tool_args(Some(&entry), &normalized);
+        if let Some(reason) = refused {
+            return Err(reason);
+        }
+        additional(&normalized).map_err(error)?;
+        gate.authorize(ctx, name, &normalized).map_err(error)?;
+        let handler = e.handler.clone();
+        let name = name.to_owned();
+        Ok(Box::new(move || {
+            bound_error(flag_unknown_args(
+                handler(&normalized),
+                &name,
+                &unknown,
+                &valid,
+            ))
+        }))
     }
 }

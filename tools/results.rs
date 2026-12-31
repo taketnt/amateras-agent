@@ -602,7 +602,7 @@ impl ResultStore<'_> {
     }
     pub fn enforce_turn_budget(&self, messages: &mut [Value]) -> Result<usize, &'static str> {
         let mut next = messages.to_vec();
-        let changed = self.process(&mut next, false, &[])?;
+        let changed = self.process(&mut next, false, &[], None)?;
         messages.swap_with_slice(&mut next);
         Ok(changed)
     }
@@ -612,6 +612,7 @@ impl ResultStore<'_> {
         next: &mut [Value],
         individual: bool,
         calls: &[Value],
+        registered: Option<&crate::agent::turn_tool_round::RegisteredTools>,
     ) -> Result<usize, &'static str> {
         let mut candidates = vec![];
         let mut total = 0usize;
@@ -625,13 +626,15 @@ impl ResultStore<'_> {
                 !id.is_empty() && crate::session_rules::turns::coalesce_tool_call_id(c) == id
             });
             let source = matches.next().filter(|_| matches.next().is_none());
-            let name = source
-                .and_then(|call| call["function"]["name"].as_str())
+            let entry = source.and_then(|c| registered?.result_entry(c));
+            let name = entry
+                .map(|e| e.name.as_str())
+                .or_else(|| source.and_then(|call| call["function"]["name"].as_str()))
                 .or_else(|| row["name"].as_str())
                 .unwrap_or_default();
             let exempt = name == "skill_view";
             let threshold = if individual {
-                self.budget.resolve_threshold(name, None)
+                self.budget.resolve_threshold(name, entry)
             } else {
                 usize::MAX
             };
@@ -739,6 +742,16 @@ impl ResultPolicy {
     /// Resolve tool names from the immediately preceding assistant frame.
     /// A row may lack a name on the wire. Never add it to a provider request.
     pub fn project(&self, history: &[Value]) -> Result<Vec<Value>, &'static str> {
+        self.project_registered(history, None)
+    }
+    pub(crate) fn project_registered(
+        &self,
+        history: &[Value],
+        registered: Option<&crate::agent::turn_tool_round::RegisteredTools>,
+    ) -> Result<Vec<Value>, &'static str> {
+        if registered.is_some_and(|tools| tools.session() != self.session) {
+            return Err("archive session mismatch");
+        }
         let mut out = history.to_vec();
         let mut start = 0;
         while let Some(pos) = history[start..]
@@ -755,8 +768,12 @@ impl ResultPolicy {
                 .map(|n| &history[n])
                 .filter(|m| m["role"] == "assistant")
                 .and_then(|m| m["tool_calls"].as_array());
-            self.store()
-                .process(&mut out[start..end], true, calls.map_or(&[], Vec::as_slice))?;
+            self.store().process(
+                &mut out[start..end],
+                true,
+                calls.map_or(&[], Vec::as_slice),
+                registered,
+            )?;
             start = end;
         }
         Ok(out)

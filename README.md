@@ -572,6 +572,48 @@ agent.approvals.policy = Policy::parse(&json!({
 - 既定は直列です。`with_parallel_tools` で指定した名前のうち、並列実行できると判定した呼び出しだけを並べて実行します。履歴は呼び出し順です。SQLiteに保存する場合は常に直列で、実行前に試行を、次の呼び出しの前に結果を保存します。
 - `with_limits` で期限を設定できます。中断時には `on_cancel` に未完了の呼び出しIDを渡します。実行中の処理を停止するのはホストの責任です。停止を確認できない処理の副作用は不明として扱います。
 
+### 必要なときにツールを検索する（Rust API）
+
+登録したツールが多い場合は `RegisteredTools::with_tool_search` を使うと、初回の要求に載せる定義を減らせます。以下は `sum_items` が登録済みのセッションで、このツールを遅延公開する設定例です。
+
+```rust
+use amateras_agent::tools::deferral::ToolSearchConfig;
+use serde_json::json;
+
+let config = ToolSearchConfig::from_raw(&json!({
+    "enabled": true,
+    "defer": ["sum_items"],
+    "listing_max_tokens": 800
+}));
+let visible = ["tool_search", "tool_describe", "tool_call", "sum_items"]
+    .into_iter().map(String::from).collect();
+let tools = tools.with_tool_search(config, 8192, visible, |_| None)?;
+session.set_registered_tools(Some(tools))?;
+```
+
+`visible` はセッションで公開してよい名前の集合です。プラットフォームやホストが除外したツールは復活しません。検索用の3つの名前は予約されています。遅延公開する対象があるときは3つとも公開してください。`ScopedGate` には検索、説明、呼び出し、個別の実行先についてそれぞれ許可を設定します。`tool_call` の許可だけで実行先へアクセスすることはできません。
+
+| 操作 | 引数の例 | 動作 |
+| --- | --- | --- |
+| `tool_search` | `{"queries":["sum_items"],"limit":5}` | 最大7件の問い合わせに対し、候補と必須項目を返します。既に公開済みのツールは直接呼び出すよう案内します。 |
+| `tool_describe` | `{"names":["sum_items"]}` | 重複を除く最大10件の定義を返します。対象外の名前は結果に載せません。 |
+| `tool_call` | `{"calls":[{"name":"sum_items","arguments":{"count":3}}]}` | 1件のローカルツールを実行します。複数件は別々の呼び出しに分けてください。 |
+
+- `defer` を省くと既定の候補を使い、空配列で組み込みツールの遅延公開を解除できます。プラグインは原則として遅延公開します。`listing: "off"` で候補一覧だけを省けます。`assembly_stats()` で公開形式や推定トークン数を確認できます。
+- 検索語や説明の表示には最後の引数の関数を使います。例では表示を省略しています。名前と引数スキーマは公開可能なものだけを登録してください。新しい候補が得られない検索が3件続くと案内を追加し、6件に達したら同じターンの次の検索を打ち切ります。`Agent::tool_search_usage()` で、検索語を含まないターン単位の集計を取得できます。
+- 遅延公開したツールは名前の完全一致で指定します。引数の型、必須項目、配列、数値、条件、ローカル参照などを検査します。外部参照は取得せず、解決できない参照を拒否します。完全な JSON Schema 実装ではありません。コネクターの一括実行、外部サービスの探索、MCPサーバーの認可は対象外です。
+- 公開した定義の有効期限が切れると、利用可否と定義を再確認します。定義が変わった場合は登録を作り直してください。利用可否をキャッシュできない登録にはこの検索機能を使えません。
+- 承認、並列実行の判定、期限、結果の文字数制限には実行先の設定を使います。履歴には元の `tool_call` と呼び出しIDが残ります。`tools::calls::handle_function_call` からの単独呼び出しは会話履歴を増やしません。
+
+### ツールの実行前後に処理を追加する（Rust API）
+
+`RegisteredTools::with_hooks` に `tools::calls::ToolHooks` を渡します。ホストが信頼する処理だけを登録してください。引数や結果に秘密情報が含まれることがあります。
+
+1. `request` は実行先の引数を変更できます。変更した値を検査し、実行順と承認を決めます。ツール名は変更できません。必須の検査には `require` を使います。検査が失敗した場合やパニック時には実行を拒否します。
+2. `start` は承認と試行記録の後に呼ばれます。`post` は処理時間、失敗の有無、加工前の結果を受け取ります。並列実行時は各処理のスレッドから呼ばれます。
+3. `transform` が最初に返した `Some(String)` を履歴に使います。元の失敗は集計に残ります。任意の加工や通知のパニックは無視されます。
+4. `on_complete` には呼び出し順で、実行先、ID、成功・失敗・拒否・未開始・結果不明の区分を渡します。引数と結果の本文は含みません。
+
 ### 複数のツールを分けて実行する（Rust API）
 
 ホストが `agent::tool_executor::execute_with_timeouts` に呼び出し一覧、履歴、作業ディレクトリ、ターンの識別子と `ToolTimeouts` を渡します。実行前に `plan_with_timeouts` で分割結果を確認できます。並列実行の判定は実行許可を与えません。ホストは `ExecutionHost::admit` で元の呼び出しの引数と権限を検査し、許可した場合だけ実行処理を返します。
@@ -1467,8 +1509,8 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [hermes_sdk/tools](hermes_sdk/tools.rs) | [hermes_sdk/tools.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_sdk/tools.py) | 1.0.6 | 一部対応 | ツール引数の型検証・既定値補完と登録 |
 | [Gateway Runs](gateway/platforms/api_server_runs.rs) | [`gateway/platforms/api_server_runs.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/platforms/api_server_runs.py) | 1.0.6 | 一部対応 | テキスト入力、HTTP 202の応答形式、終了状態の判定。実行ID照会と再起動後の重複排除に対応 |
 | [外部CLI経由の推論](claude-subscription-directsdk/directsdk.rs) | [directsdk.py](https://github.com/NousResearch/hermes-official-plugins/blob/1b6b4148f3c6d11617caa9bca7b5ad634cba7df6/claude-subscription-directsdk/directsdk.py) · [MIT](notices/Claude-Subscription-DirectSDK.txt) | 0.5.12 | 一部対応 | 明示選択・履歴の応答確認とインライン画像の形式判定。HTTP中継は対象外。完了済みツール履歴を照合して再生。新規ツール実行、画像添付UIは未対応 |
-| [エージェントの状態](run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 利用量・再試行・ツール実行を集計。送信用のツール結果を短縮。セッションIDを指定すると履歴、タスク、利用量を保存 |
-| [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールを順番に実行し、結果を次の要求に含める。明示的な圧縮と上限超過時の再試行、割り込み、反復上限、出力上限で切れた本文の結合とツール要求の再生成、思考タグの除去、作業予告・回答断片・空応答・不正なツール引数・一時的な障害への再要求と利用量集計に対応。並列ツール実行は未対応 |
+| [エージェントの状態](run_agent.rs) | [`run_agent.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/run_agent.py) | 1.0.6 | 一部対応 | 利用量・再試行・ツール実行を集計。登録ごとの上限で送信用のツール結果を短縮。セッションIDを指定すると履歴、タスク、利用量を保存 |
+| [会話ループ](agent/conversation_loop.rs) | [`agent/conversation_loop.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/conversation_loop.py) | 1.0.6 | 一部対応 | ツールの公開範囲と有効期限を確認し、呼び出し順で結果を次の要求に含める。明示的な圧縮と上限超過時の再試行、割り込み、反復上限、出力上限で切れた本文の結合とツール要求の再生成、思考タグの除去、作業予告・回答断片・空応答・不正なツール引数・一時的な障害への再要求と利用量集計に対応。並列ツール実行は未対応 |
 | [anthropic_adapter](agent/anthropic_adapter.rs) | [`agent/anthropic_adapter.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_adapter.py) | 1.0.6 | 一部対応 | 要求パラメーター組み立て・使用量補正。SDK通信なし |
 | [anthropic_credentials](agent/anthropic_credentials.rs) | [`agent/anthropic_credentials.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_credentials.py) | 1.0.6 | 一部対応 | APIキー形式と明示設定の判定。認証中継なし |
 | [anthropic_endpoints](agent/anthropic_endpoints.rs) | [`agent/anthropic_endpoints.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/anthropic_endpoints.py) | 1.0.6 | 一部対応 | 接続先の分類のみ |
@@ -1540,7 +1582,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [turn_stop_gates](agent/turn_stop_gates.rs) | [`agent/turn_stop_gates.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_stop_gates.py) | 1.0.6 | 一部対応 | 終了前の完了・検証待ちの判定 |
 | [turn_summary](agent/turn_summary.rs) | [`agent/turn_summary.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_summary.py) | 1.0.6 | 一部対応 | ツールごとの実行概要。会話中に成功した操作を集計 |
 | [turn_surface_tools](agent/turn_surface_tools.rs) | [`agent/turn_surface_tools.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_surface_tools.py) | 1.0.6 | 一部対応 | ターン限定のツール定義 |
-| [turn_tool_round](agent/turn_tool_round.rs) | [`agent/turn_tool_round.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_round.py) | 1.0.6 | 一部対応 | 実行前記録・結果ごとの保存。登録済みツールの承認・順序制御・中断に対応し、管理用の処理が成功したときだけ本文を再利用 |
+| [turn_tool_round](agent/turn_tool_round.rs) | [`agent/turn_tool_round.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_round.py) | 1.0.6 | 一部対応 | 実行前記録・結果ごとの保存。登録済みツールの検索・実行先の承認・順序制御・中断に対応し、管理用の処理が成功したときだけ本文を再利用 |
 | [turn_tool_tally](agent/turn_tool_tally.rs) | [`agent/turn_tool_tally.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_tally.py) | 1.0.6 | 一部対応 | 実行試行数・拒否・未保存の集計 |
 | [turn_tool_validation](agent/turn_tool_validation.rs) | [`agent/turn_tool_validation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_tool_validation.py) | 1.0.6 | 一部対応 | 呼び出しIDの補完・重複回避、登録済みの名前との照合、引数の補正、混在時の実行判定と再要求 |
 | [turn_truncation](agent/turn_truncation.rs) | [`agent/turn_truncation.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_truncation.py) | 1.0.6 | 一部対応 | 送信用履歴の取得、断片の結合、続行の可否、ツール要求の再生成と一時的な出力上限の調整 |
@@ -1894,18 +1936,18 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tools/builtin/files/tool](tools/builtin/files/tool.rs) | [tools/builtin/files/tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/tool.py) | 1.0.6 | 一部対応 | ファイル操作の受付と検索先ごとの権限確認 |
 | [tools/builtin/files/tracking](tools/builtin/files/tracking.rs) | [tools/builtin/files/tracking.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/tracking.py) | 1.0.6 | 一部対応 | 変更履歴の追跡 |
 | [tools/builtin/files/v4a](tools/builtin/files/v4a.rs) | [tools/builtin/files/v4a.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/v4a.py) | 1.0.6 | 一部対応 | 差分形式の解釈 |
-| [tools/deferral](tools/deferral.rs) | [tools/deferral.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/deferral.py) | 1.0.6 | 一部対応 | 遅延公開するツールの選択と検索 |
-| [tools/results](tools/results.rs) | [tools/results.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/results.py) | 1.0.6 | 一部対応 | 個別・合計の文字数制限、マスク、抜粋とローカル保存、ページ読み出し。リモート転送は未対応 |
+| [tools/deferral](tools/deferral.rs) | [tools/deferral.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/deferral.py) | 1.0.6 | 一部対応 | 遅延公開の選択、一覧の予算、検索・説明と引数スキーマの検査 |
+| [tools/results](tools/results.rs) | [tools/results.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/results.py) | 1.0.6 | 一部対応 | 遅延公開した実行先を含む個別・合計の文字数制限、マスク、抜粋とローカル保存、ページ読み出し。リモート転送は未対応 |
 | [tools/tool_backend_helpers](tools/tool_backend_helpers.rs) | [tools/tool_backend_helpers.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tool_backend_helpers.py) | 1.0.6 | 一部対応 | Exaの設定判定 |
 | [tools/code_output_advice](tools/code_output_advice.rs) | [tools/code_output_advice.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/code_output_advice.py) | 1.0.6 | 一部対応 | 許可済みの入力からBOMと各種改行を考慮して長い行を検出。文字範囲を案内し、ファイルの直接読み取りや実行コードの生成は行わない |
 | [tools/kanban_toolset_context](tools/kanban_toolset_context.rs) | [tools/kanban_toolset_context.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/kanban_toolset_context.py) | 1.0.6 | 対応 | ターン別のKanban選択と入れ子の分離 |
 | [tools/toolset_availability](tools/toolset_availability.rs) | [tools/toolset_availability.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/toolset_availability.py) | 1.0.6 | 一部対応 | 表示可能な対象を登録順に調べ、同じツールセットの共通検査を1回に制限。セッション開始時の表示への接続は未完了 |
 | [tools/tour_presets](tools/tour_presets.rs) | [tools/tour_presets.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tour_presets.py) | 1.0.6 | 対応 | クイック・フルの初回案内モード |
-| [tools/tool_labels](tools/tool_labels.rs) | [tools/tool_labels.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tool_labels.py) | 1.0.6 | 一部対応 | ツール名と表示ラベル |
+| [tools/tool_labels](tools/tool_labels.rs) | [tools/tool_labels.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tool_labels.py) | 1.0.6 | 一部対応 | ツール名と表示ラベル、文字列化された呼び出しの解釈 |
 | [tools/tool_output_limits](tools/tool_output_limits.rs) | [tools/tool_output_limits.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tool_output_limits.py) | 1.0.6 | 一部対応 | 結果上限の互換モジュール |
 | [tools/tool_result_storage](tools/tool_result_storage.rs) | [tools/tool_result_storage.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tool_result_storage.py) | 1.0.6 | 一部対応 | 結果保存の互換モジュール |
 | [tools/tool_search](tools/tool_search.rs) | [tools/tool_search.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tool_search.py) | 1.0.6 | 一部対応 | ツール検索の互換モジュール |
-| [tools/tool_search_catalog](tools/tool_search_catalog.rs) | [tools/tool_search_catalog.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tool_search_catalog.py) | 1.0.6 | 一部対応 | 検索候補の構成 |
+| [tools/tool_search_catalog](tools/tool_search_catalog.rs) | [tools/tool_search_catalog.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tool_search_catalog.py) | 1.0.6 | 一部対応 | 提供元別の候補一覧、完全一致・直接呼び出し・部分一致の判定 |
 | [tools/tool_search_validation](tools/tool_search_validation.rs) | [tools/tool_search_validation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tool_search_validation.py) | 1.0.6 | 一部対応 | 検索検証の互換モジュール |
 | [tools/approval](tools/approval.rs) | [tools/approval.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/approval.py) | 1.0.6 | 一部対応 | 承認APIへの転送 |
 | [tools/approval_context](tools/approval_context.rs) | [tools/approval_context.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/approval_context.py) | 1.0.6 | 一部対応 | 承認コンテキストへの転送 |
@@ -1923,8 +1965,8 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tools/process_registry_handoff](tools/process_registry_handoff.rs) | [tools/process_registry_handoff.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_registry_handoff.py) | 1.0.6 | 一部対応 | 親への引き継ぎは子ごとに3件まで。保存成功後に所有者を変更。親の生存確認と保存はホストに依存し、説明は4096バイトまで |
 | [tools/process_registry_stdin](tools/process_registry_stdin.rs) | [tools/process_registry_stdin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_registry_stdin.py) | 1.0.6 | 一部対応 | 入力の形式・上限確認 |
 | [tools/process_registry_wait_policy](tools/process_registry_wait_policy.rs) | [tools/process_registry_wait_policy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_registry_wait_policy.py) | 1.0.6 | 一部対応 | 待機時間と通知方針 |
-| [tools/registry](tools/registry.rs) | [tools/registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/registry.py) | 1.0.6 | 一部対応 | ツールの選択・登録、時間の申告、検査・承認済みの呼び出しを実行処理に渡す機能 |
-| [tools/schema_sanitizer](tools/schema_sanitizer.rs) | [tools/schema_sanitizer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schema_sanitizer.py) | 1.0.6 | 一部対応 | サービス別の定義調整 |
+| [tools/registry](tools/registry.rs) | [tools/registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/registry.py) | 1.0.6 | 一部対応 | ツールの選択・登録、時間の申告、補正済みの引数を承認から実行まで保持する機能 |
+| [tools/schema_sanitizer](tools/schema_sanitizer.rs) | [tools/schema_sanitizer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schema_sanitizer.py) | 1.0.6 | 一部対応 | サービス別の定義調整、引数検証と共通のローカル参照解決 |
 | [tools/schemas](tools/schemas.rs) | [tools/schemas.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schemas.py) | 1.0.6 | 一部対応 | 利用可能ツールの定義生成 |
 | [tools/toolsets](tools/toolsets.rs) | [tools/toolsets.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/toolsets.py) | 1.0.6 | 一部対応 | ツールセットの選択と構成。文字列化リストの解釈を設定診断と共通化 |
 | [terminal_backends/config](terminal_backends/config.rs) | [terminal_backends/config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/config.py) | 1.0.6 | 一部対応 | プロファイル別の端末設定 |
@@ -1978,7 +2020,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [terminal_backends/sudo_askpass](terminal_backends/sudo_askpass.rs) | [terminal_backends/sudo_askpass.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/sudo_askpass.py) | 1.0.6 | 一部対応 | 入力方式の検査。パスワード送信なし |
 | [terminal_backends/sudo_password_note](terminal_backends/sudo_password_note.rs) | [terminal_backends/sudo_password_note.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/sudo_password_note.py) | 1.0.6 | 一部対応 | バックエンド単位の通知重複抑止 |
 | [terminal_backends/vercel_sandbox](terminal_backends/vercel_sandbox.rs) | [terminal_backends/vercel_sandbox.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/vercel_sandbox.py) | 1.0.6 | 一部対応 | サンドボックスの資源設定 |
-| [ツール呼び出し](tools/calls.rs) | [`tools/calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/calls.py) | 1.0.6 | 一部対応 | `todo_list`（旧名 `todo`）のみ実行。未登録ツールにはエラーを返す |
+| [ツール呼び出し](tools/calls.rs) | [`tools/calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/calls.py) | 1.0.6 | 一部対応 | 既定の `todo_list` と登録ツールの単独実行、引数検査と実行前後の処理 |
 | [タスク管理](tools/todo_tool.rs) | [`tools/todo_tool.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/todo_tool.py) | 1.0.6 | 一部対応 | 読み取り・置換・IDによる更新に対応。不正な項目の扱いはビルド別。保存済みタスクの版番号も復元 |
 | [Gateway用キー](session_keys.rs) | [`session_keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_keys.py) | 1.0.6 | 一部対応 | 空の名前空間を `default` と解釈。メッセージの配送は未対応 |
 | [admissions](persistence/authority/admissions.rs) | [persistence/authority/admissions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/persistence/authority/admissions.py) | 1.0.6 | 一部対応 | 要求受入の型と判定。キューの保存・実行は未接続 |

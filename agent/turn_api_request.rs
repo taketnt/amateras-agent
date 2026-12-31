@@ -49,6 +49,16 @@ pub fn build_planned_kwargs(plan: AssembledRequest, options: &Value) -> Value {
     if compat.prompt_cache_key && !compat.unsupported_params.contains("prompt_cache_key") {
         super::transports::chat_completions::add_prompt_cache_key(&mut request, options, true);
     }
+    if super::route_verdicts::streaming_disabled(options) && request["stream"] == true {
+        request["stream"] = json!(false);
+    }
+    let extra = super::transports::chat_completions::openrouter_body(
+        request["model"].as_str().unwrap_or_default(),
+        options,
+    );
+    if let (Some(target), Value::Object(extra)) = (request.as_object_mut(), extra) {
+        target.extend(extra)
+    }
     super::wire_projection::project(&mut request, options);
     super::fast_mode::project(&mut request, options);
     if let Some(map) = request.as_object_mut() {

@@ -160,15 +160,7 @@ fn apply_agent_section(state: &mut Value, config: &Value) {
         .as_str()
         .is_some_and(|s| s.trim().eq_ignore_ascii_case("jit"));
     state["lmstudio_load_mode"] = json!(if jit { "jit" } else { "explicit" });
-    let streaming = m.streaming();
-    let disabled = streaming == false
-        || streaming == 0
-        || streaming.as_str().is_some_and(|s| {
-            matches!(
-                s.trim().to_ascii_lowercase().as_str(),
-                "false" | "no" | "0" | "off"
-            )
-        });
+    let disabled = super::route_verdicts::streaming_off(m.streaming());
     state["_disable_streaming"] = disabled.into();
     state["_disable_streaming_seed"] = disabled.into();
     state["_stream_5xx_probe_ts"] = Value::Null;
@@ -303,6 +295,11 @@ pub fn init_agent(
     init_usage_state(&mut state);
     let config = &params["config"];
     apply_agent_section(&mut state, config);
+    if !state["reasoning_config"].is_object() {
+        state["reasoning_config"] =
+            crate::amateras_constants::resolve_reasoning_config(config, text("model"))
+                .unwrap_or_default()
+    }
     let mut compression = parse_compression_config(
         config,
         text("model"),

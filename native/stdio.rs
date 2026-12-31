@@ -461,8 +461,37 @@ fn invoke(
             &fallback
         }
     };
+    let config = local_config();
+    let mut effective;
+    let request_options = if options.get("config").is_none()
+        && config.is_object()
+        && (options.is_object() || options.is_null())
+    {
+        effective = options.clone();
+        let mut selected = serde_json::json!({});
+        for (section, key) in [
+            ("agent", "reasoning_overrides"),
+            ("agent", "reasoning_effort"),
+            ("agent", "service_tier"),
+            ("model", "streaming"),
+            ("openrouter", "min_coding_score"),
+        ] {
+            if let Some(v) = config[section].get(key) {
+                selected[section][key] = v.clone()
+            }
+        }
+        if let Some(v) = config.get("provider_routing") {
+            selected["provider_routing"] = v.clone()
+        }
+        if selected.as_object().is_some_and(|o| !o.is_empty()) {
+            effective["config"] = selected;
+        }
+        &effective
+    } else {
+        options
+    };
     let (request, healed) =
-        crate::agent::turn_api_request::prepare_request(history, tools, options, |body| {
+        crate::agent::turn_api_request::prepare_request(history, tools, request_options, |body| {
             if let RequestKind::Turn(retry, patch) = kind {
                 retry.apply(body, options);
                 if let Some(patch) = patch {
@@ -494,7 +523,7 @@ fn invoke(
         preview,
         keys.clone(),
         structured,
-        (scope, healed, options),
+        (scope, healed, options, config),
     )?;
     let mut reply = match kind {
         RequestKind::Turn(_, Some(_)) => match Attempt::from_response(response, &request, options)?
@@ -540,7 +569,7 @@ fn send(
     preview: bool,
     keys: CarrierKeys,
     structured: bool,
-    (scope, count, options): (Option<&RepairScope>, usize, &Value),
+    (scope, count, options, config): (Option<&RepairScope>, usize, &Value, Value),
 ) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{
         interruptible_streaming_api_call, local_stream_deadlines,
@@ -549,14 +578,10 @@ fn send(
     // A credential-free stdio replay can run without any home. An explicit
     // but invalid location must never silently disable pause enforcement.
     let user_key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-    let config =
-        if std::env::var_os("AMATERAS_HOME").is_none() && std::env::var_os(user_key).is_none() {
-            Value::Null
-        } else {
-            let home = crate::amateras_constants::get_amateras_home()?;
-            crate::agent::estop::Boundary::new(home.clone(), None).check()?;
-            crate::hermes_cli::config_backend::read_config_doc(&home).unwrap_or_default()
-        };
+    if std::env::var_os("AMATERAS_HOME").is_some() || std::env::var_os(user_key).is_some() {
+        crate::agent::estop::Boundary::new(crate::amateras_constants::get_amateras_home()?, None)
+            .check()?;
+    }
     let lease = InputLease::acquire(&BUSY)?;
     let provider = options["provider"].as_str().unwrap_or_default();
     let overrides = &options["config"];

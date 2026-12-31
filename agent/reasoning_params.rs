@@ -12,9 +12,14 @@ pub fn unset_reasoning_default(options: &Value) -> Option<&Value> {
         .filter(|v| v.is_object())
 }
 pub fn effort(options: &Value) -> Option<String> {
+    effort_for_model(options, options["model"].as_str().unwrap_or_default())
+}
+pub fn effort_for_model(options: &Value, model: &str) -> Option<String> {
+    let configured = crate::amateras_constants::resolve_reasoning_config(&options["config"], model);
     let config = options
         .get("reasoning_config")
         .filter(|v| v.is_object())
+        .or(configured.as_ref())
         .or_else(|| unset_reasoning_default(options))?;
     if options["provider"] == "lmstudio" {
         return super::lmstudio_reasoning::resolve_lmstudio_effort(

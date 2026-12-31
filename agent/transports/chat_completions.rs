@@ -9,6 +9,36 @@ use crate::session_rules::turns::{
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
+pub fn pareto_score(raw: &Value) -> Option<f64> {
+    raw.as_f64()
+        .or_else(|| raw.as_str()?.trim().parse().ok())
+        .filter(|n| (0.0..=1.0).contains(n))
+}
+pub fn openrouter_body(model: &str, p: &Value) -> Value {
+    let mut body = json!({});
+    let route = if let Some(url) = p["base_url"].as_str().filter(|s| !s.is_empty()) {
+        crate::agent::auxiliary_openai_url::parse_endpoint(url)
+            .is_some_and(|e| e.host == "openrouter.ai")
+    } else {
+        p["provider"] == "openrouter" || p["is_openrouter"] == true
+    };
+    if !route || p["is_openrouter"] == false {
+        return body;
+    }
+    let prefs = crate::agent::chat_completion_helpers::provider_preferences_for_agent(p, model);
+    if prefs.as_object().is_some_and(|m| !m.is_empty()) {
+        body["provider"] = prefs
+    }
+    if model == "openrouter/pareto-code" {
+        if let Some(score) = pareto_score(
+            p.get("openrouter_min_coding_score")
+                .unwrap_or(&p["config"]["openrouter"]["min_coding_score"]),
+        ) {
+            body["plugins"] = json!([{"id":"pareto-router","min_coding_score":score}]);
+        }
+    }
+    body
+}
 pub struct ChatCompletionsTransport;
 const TIMEOUT: &str = "Connect timeout, please try again later.";
 pub fn router_timeout_shim_may_follow(text: &str) -> bool {
@@ -205,6 +235,15 @@ impl ProviderTransport for ChatCompletionsTransport {
                 if out["max_completion_tokens"].is_null() {
                     out["max_completion_tokens"] = v;
                 }
+            }
+        }
+        let extra = openrouter_body(model, p);
+        if extra.as_object().is_some_and(|m| !m.is_empty()) {
+            out["extra_body"] = extra
+        }
+        if out.get("reasoning_effort").is_none() {
+            if let Some(e) = crate::agent::reasoning_params::effort_for_model(p, model) {
+                out["reasoning_effort"] = e.into()
             }
         }
         add_prompt_cache_key(&mut out, p, p["supports_prompt_cache_key"] == true);

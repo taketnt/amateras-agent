@@ -270,12 +270,27 @@ impl ProviderTransport for CodexTransport {
         if let Some(t) = p["timeout"].as_f64().filter(|n| *n > 0.0) {
             out["timeout"] = json!(t);
         }
-        if let Some(v @ ("low" | "medium" | "high")) = p["text_verbosity"].as_str() {
+        let verbosity = p
+            .get("text_verbosity")
+            .unwrap_or(&p["config"]["agent"]["text_verbosity"])
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        if let Some(v @ ("low" | "medium" | "high")) =
+            (p["provider"] != "xai" && p["is_xai_responses"] != true).then_some(verbosity.as_str())
+        {
             out["text"] = json!({"verbosity":v});
         }
-        if p["supports_reasoning"] == true && p["reasoning_config"]["enabled"] != false {
+        let resolved = crate::amateras_constants::resolve_reasoning_config(&p["config"], model);
+        let reasoning = p
+            .get("reasoning_config")
+            .filter(|v| v.is_object())
+            .or(resolved.as_ref())
+            .unwrap_or(&Value::Null);
+        if p["supports_reasoning"] == true && reasoning["enabled"] != false {
             if let Some(e @ ("none" | "minimal" | "low" | "medium" | "high" | "xhigh")) =
-                p["reasoning_config"]["effort"].as_str()
+                reasoning["effort"].as_str()
             {
                 out["reasoning"] = json!({"effort":e});
                 if p["replay_encrypted_reasoning"] == true {

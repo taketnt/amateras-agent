@@ -212,10 +212,15 @@ pub fn checkpoint_agent_kwargs(config: &Value, defaults: &Value) -> Value {
     out
 }
 pub fn routing_agent_kwargs(config: &Value) -> Result<Value, &'static str> {
-    let r = &config["provider_routing"];
+    let view = config_inputs::Config(config);
+    let r = view.provider_routing();
+    let score = view
+        .openrouter_min_coding_score()
+        .as_f64()
+        .filter(|n| (0.0..=1.0).contains(n));
     let out = json!({"providers_allowed":r["only"],"providers_ignored":r["ignore"],"providers_order":r["order"],
         "provider_sort":r["sort"],"provider_require_parameters":r["require_parameters"].as_bool().unwrap_or(false),
-        "provider_data_collection":r["data_collection"],"service_tier":config["agent"]["service_tier"]});
+        "provider_data_collection":r["data_collection"],"openrouter_min_coding_score":score,"service_tier":config["agent"]["service_tier"]});
     if clean(&out) {
         Ok(out)
     } else {

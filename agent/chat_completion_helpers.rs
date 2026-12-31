@@ -700,6 +700,46 @@ impl ChatStream {
     }
 }
 
+pub fn validated_openrouter_provider_sort(raw: &Value) -> Option<String> {
+    let s = raw.as_str()?.trim().to_ascii_lowercase();
+    matches!(s.as_str(), "throughput" | "latency" | "price").then_some(s)
+}
+
+/// Build an allowlisted routing object for the current destination. An explicit
+/// empty list in a model overlay clears that pin instead of restoring it.
+pub fn provider_preferences_for_agent(options: &Value, model: &str) -> Value {
+    let flat = &options["config"]["provider_routing"];
+    let overlay =
+        crate::amateras_constants::resolve_per_model_provider_routing(model, &flat["models"]);
+    let mut prefs = json!({});
+    for (key, arg) in [
+        ("only", "providers_allowed"),
+        ("ignore", "providers_ignored"),
+        ("order", "providers_order"),
+        ("sort", "provider_sort"),
+        ("require_parameters", "provider_require_parameters"),
+        ("data_collection", "provider_data_collection"),
+    ] {
+        let raw = overlay
+            .and_then(|o| o.get(key))
+            .or_else(|| options["provider_preferences"].get(key))
+            .or_else(|| options.get(arg))
+            .unwrap_or(&flat[key]);
+        let value = match key {
+            "sort" => json!(validated_openrouter_provider_sort(raw)),
+            "require_parameters" => json!(raw == true),
+            "data_collection" => json!(raw.as_str().filter(|s| matches!(*s, "allow" | "deny"))),
+            _ => json!(raw.as_array().filter(|v| v.iter().all(|s| s
+                .as_str()
+                .is_some_and(|s| !s.trim().is_empty() && !s.chars().any(char::is_control))))),
+        };
+        if crate::native::json_truthy(&value) {
+            prefs[key] = value
+        }
+    }
+    prefs
+}
+
 /// Resolve only from a caller-authorized session snapshot. The raw session
 /// metadata is not copied into the request.
 pub fn prompt_cache_scope_for_agent(options: &Value) -> Option<String> {

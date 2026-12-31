@@ -16,6 +16,21 @@ pub struct Visits {
     failures: u32,
     seed: bool,
 }
+pub fn streaming_disabled(options: &serde_json::Value) -> bool {
+    options["_disable_streaming"] == true
+        || options["_disable_streaming_seed"] == true
+        || streaming_off(&options["config"]["model"]["streaming"])
+}
+pub fn streaming_off(raw: &serde_json::Value) -> bool {
+    raw == false
+        || raw == 0
+        || raw.as_str().is_some_and(|s| {
+            matches!(
+                s.trim().to_ascii_lowercase().as_str(),
+                "no" | "false" | "off" | "0"
+            )
+        })
+}
 impl Visits {
     pub fn new(route: BackendIdentity, disable_streaming: bool) -> Self {
         Self {

@@ -37,9 +37,15 @@ pub struct Window {
     opened: Option<Instant>,
     blocked: std::collections::BTreeSet<String>,
 }
+fn configured_tier(options: &Value) -> Option<&str> {
+    options
+        .get("service_tier")
+        .unwrap_or(&options["config"]["agent"]["service_tier"])
+        .as_str()
+}
 impl Window {
     pub fn begin_turn(&mut self, options: &Value, history: &[Value], now: Instant) {
-        let mode = parse_exact_service_tier(options["service_tier"].as_str().unwrap_or_default())
+        let mode = parse_exact_service_tier(configured_tier(options).unwrap_or_default())
             .unwrap_or_default();
         let cold = !history
             .iter()
@@ -51,9 +57,12 @@ impl Window {
     }
     pub fn apply(&self, options: &Value, now: Instant) -> Value {
         let mut out = options.clone();
-        let window = options["fast_auto_seconds"]
+        let seconds = options
+            .get("fast_auto_seconds")
+            .unwrap_or(&options["config"]["agent"]["fast_auto_seconds"]);
+        let window = seconds
             .as_f64()
-            .or_else(|| options["fast_auto_seconds"].as_str()?.parse().ok())
+            .or_else(|| seconds.as_str()?.parse().ok())
             .filter(|s| s.is_finite())
             .unwrap_or(60.);
         if self
@@ -72,7 +81,7 @@ impl Window {
     }
 }
 pub fn project(request: &mut Value, options: &Value) {
-    let Some(raw) = options["service_tier"].as_str() else {
+    let Some(raw) = configured_tier(options) else {
         return;
     };
     let Ok(tier @ ("priority" | "ultrafast")) = parse_exact_service_tier(raw) else {

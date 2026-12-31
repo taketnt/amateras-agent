@@ -6,9 +6,27 @@
 
 **開発版 `0.1.0-dev`** · [機能対応表](#hermes-agentとの対応表) · [セッションの保存](#セッションを保存する) · [ライセンス](LICENSE)
 
+## 端末画面を起動する
+
+[Amateras Agent TUI](https://github.com/taketnt/amateras-agent-tui) を別途インストールします。実行ファイル `amateras-tui` は `amateras` と同じディレクトリ、次に PATH の絶対パスから探します。Cargo のインストール先（通常は `~/.cargo/bin`）を PATH に含めてください。
+
+```sh
+cargo install --locked --git https://github.com/taketnt/amateras-agent-tui.git
+amateras --tui --gateway hermes
+```
+
+起動中の Hermes Gateway と同じプロファイルの `hermes` が必要です。`amateras --tui` だけで起動すると、環境変数 `AMATERAS_TUI_GATEWAY_URL` があればそこに接続し、なければ `amateras gateway attach --json` を試みます。この版の本体には接続券を発行する入口がまだありません。接続券を必要としない接続先は `--url` でも指定できます。
+
+`--cli` が最優先で、次に `--tui` を優先します。引数なしの起動と `amateras chat` では、標準入力と標準出力がともに端末の場合だけ、`HERMES_TUI=1` または `config.yaml` の `display.interface` が `tui` なら TUI を起動します。例は次のとおりです。
+
+```yaml
+display:
+  interface: tui
+```
+
 ## 端末クライアント用ライブラリ
 
-[amateras-terminal](native/terminal/) は会話処理や SQLite を含まず、Gateway の接続と通信の型を提供します。単独の画面や `amateras --tui` はまだありません。
+[amateras-terminal](native/terminal/) は会話処理や SQLite を含まず、Gateway の接続と通信の型を提供します。
 
 - 起動中のローカル Gateway には `attach` に CLI のパスを渡します。指定した CLI の `gateway attach --json` で取得した接続券をループバックの `/api/ws` で一度だけ使います。現在は Hermes で確認できます。本体 CLI の接続券取得は未接続です。
 - 接続先を直接指定する場合は `Socket::explicit` に WebSocket URL を渡します。リモートには暗号化された `wss://` を使ってください。ローカルの接続券や HTTP プロキシは使いません。
@@ -2757,7 +2775,7 @@ fn run_report(
 | [hermes_cli/auth_external_process](hermes_cli/auth_external_process.rs) | [hermes_cli/auth_external_process.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/auth_external_process.py) | 1.0.6 | 一部対応 | 許可された実行ファイルと環境変数を照合。インストール先の探索範囲と警告表示に差があり、自動起動は対象外 |
 | [hermes_cli/cli_snapshot](hermes_cli/cli_snapshot.rs) | [hermes_cli/cli_snapshot.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_snapshot.py) | 1.0.6 | 一部対応 | 復旧前の所有者確認と再接続。アーカイブ操作はホスト側 |
 | [hermes_cli/config_route_guard](hermes_cli/config_route_guard.rs) | [hermes_cli/config_route_guard.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_route_guard.py) | 1.0.6 | 一部対応 | モデル切替時に旧経路と展開済みの鍵を除去。経路所有者判定はホスト側 |
-| [hermes_cli/main](hermes_cli/main.rs) | [hermes_cli/main.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/main.py) | 1.0.6 | 一部対応 | CLIの再開対象をID・タイトル・端末履歴・作業場所から解決し、履歴設定をYAMLから読み込み。対話シェルと他のサブコマンドは未接続 |
+| [hermes_cli/main](hermes_cli/main.rs) | [hermes_cli/main.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/main.py) | 1.0.6 | 一部対応 | 端末画面の起動判定。CLIの再開対象をID・タイトル・端末履歴・作業場所から解決し、履歴設定をYAMLから読み込み。対話シェルと他のサブコマンドは未接続 |
 | [hermes_cli/model_selection_guards](hermes_cli/model_selection_guards.rs) | [hermes_cli/model_selection_guards.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/model_selection_guards.py) | 1.0.6 | 一部対応 | モデル選択時の学習利用とコンテキスト切替の警告。課金処理は除外 |
 | [hermes_cli/model_setup_flows_local](hermes_cli/model_setup_flows_local.rs) | [hermes_cli/model_setup_flows_local.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/model_setup_flows_local.py) | 1.0.6 | 一部対応 | ローカルモデルの候補・進捗・取消処理。導入・起動は明示選択を受けたホスト側 |
 | [hermes_cli/plugin_capabilities](hermes_cli/plugin_capabilities.rs) | [hermes_cli/plugin_capabilities.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/plugin_capabilities.py) | 1.0.6 | 一部対応 | 権限宣言と同意対象の照合。保存先の排他制御はホスト側 |
@@ -2767,6 +2785,7 @@ fn run_report(
 | [hermes_cli/plugins_content](hermes_cli/plugins_content.rs) | [hermes_cli/plugins_content.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/plugins_content.py) | 1.0.6 | 一部対応 | スキル説明文の引用符を外し、長文を単語または文字の境界で省略。文書のメタデータ解析はホスト側 |
 | [hermes_cli/provider_auth_notice](hermes_cli/provider_auth_notice.rs) | [hermes_cli/provider_auth_notice.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/provider_auth_notice.py) | 1.0.6 | 一部対応 | プロファイルごとに認証状態の重複通知を抑止。機密情報を含み得る詳細は表示せず、画面表示は呼出側 |
 | [hermes_cli/main_resume_args](hermes_cli/main_resume_args.rs) | [hermes_cli/main_resume_args.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/main_resume_args.py) | 1.0.6 | 一部対応 | 再開指定と端末の作業場所の空白を判定。履歴の取り込みとディレクトリ移動はホスト側 |
+| [hermes_cli/main_tui_launch](hermes_cli/main_tui_launch.rs) | [hermes_cli/main_tui_launch.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/main_tui_launch.py) | 1.0.6 | 一部対応 | Rust 版 TUI の探索・起動。Node 版のビルドとセッション引き渡しは対象外 |
 | [hermes_cli/profiles_cache](hermes_cli/profiles_cache.rs) | [hermes_cli/profiles_cache.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/profiles_cache.py) | 1.0.6 | 一部対応 | プロファイルキャッシュのファイル識別。YAMLの型変換は読込側 |
 | [hermes_cli/profiles_config](hermes_cli/profiles_config.rs) | [hermes_cli/profiles_config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/profiles_config.py) | 1.0.6 | 一部対応 | 設定の厳格読込と原子置換。YAMLと移行処理はホスト側 |
 | [hermes_cli/profiles_export_scrub](hermes_cli/profiles_export_scrub.rs) | [hermes_cli/profiles_export_scrub.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/profiles_export_scrub.py) | 1.0.6 | 一部対応 | 設定とそのバックアップの別名参照・秘密値の秘匿、リンク検査。一般テキストの秘匿はホスト側 |

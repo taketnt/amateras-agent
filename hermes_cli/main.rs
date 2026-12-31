@@ -23,6 +23,27 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use std::path::Path;
 
+/// Explicit selectors take precedence even when the terminal is redirected.
+/// Read the profile only for an implicit interactive launch.
+pub fn wants_tui_early(
+    cli: bool,
+    tui: bool,
+    terminal: bool,
+    configured: impl FnOnce() -> bool,
+) -> bool {
+    !cli && (tui || (terminal && configured()))
+}
+
+pub fn configured_tui() -> bool {
+    get_amateras_home()
+        .and_then(|home| super::config_backend::read_config_doc(&home))
+        .is_ok_and(|doc| {
+            doc["display"]["interface"]
+                .as_str()
+                .is_some_and(|s| s.trim().eq_ignore_ascii_case("tui"))
+        })
+}
+
 fn workspace(cwd: &Path) -> String {
     let root = cwd
         .ancestors()

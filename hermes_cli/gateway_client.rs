@@ -498,6 +498,10 @@ const COMMAND_METHODS: &[&str] = &[
     "reload.mcp",
     "browser.manage",
     "connectors.catalog",
+    "connectors.connect",
+    "connectors.accounts",
+    "connectors.accounts.remove",
+    "connectors.operation.status",
 ];
 
 #[test]

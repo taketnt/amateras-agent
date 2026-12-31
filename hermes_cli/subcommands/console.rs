@@ -11,7 +11,8 @@ const SPEC: &str = r###"[
     "children": [],
     "defaults": {},
     "dest": "",
-    "groups": []
+    "groups": [],
+    "description": "Show the restricted command console interface."
   }
 ]"###;
 

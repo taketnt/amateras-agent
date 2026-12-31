@@ -13,7 +13,8 @@ const SPEC: &str = r###"[
         "flags": [
           "--show-keys"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Show redacted API key prefixes (first/last 4 chars) instead of just set/not set"
       }
     ],
     "children": [],

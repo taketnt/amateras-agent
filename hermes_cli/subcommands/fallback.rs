@@ -63,7 +63,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--live"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Also send one minimal inference request per entry (on that entry's own provider/model)"
           },
           {
             "key": "json",

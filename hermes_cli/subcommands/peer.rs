@@ -18,7 +18,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Peer name (lowercase slug, e.g. spark, homelab)"
           },
           {
             "key": "url",
@@ -31,13 +32,15 @@ const SPEC: &str = r###"[
             "key": "key",
             "flags": [
               "--key"
-            ]
+            ],
+            "help": "The peer's API_SERVER_KEY (stored in ~/.amateras/.env)"
           },
           {
             "key": "note",
             "flags": [
               "--note"
-            ]
+            ],
+            "help": "Optional description"
           }
         ],
         "children": [],
@@ -71,7 +74,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Peer name"
           }
         ],
         "children": [],
@@ -88,19 +92,22 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "target",
-            "flags": []
+            "flags": [],
+            "help": "<peer> or <peer>/<agent> (named profile on a multiplexed peer)"
           },
           {
             "key": "message",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Message text (or stdin)"
           },
           {
             "key": "json",
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Emit a JSON result"
           }
         ],
         "children": [],
@@ -119,25 +126,29 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "target",
-            "flags": []
+            "flags": [],
+            "help": "<peer> or <peer>/<agent> (named profile on a multiplexed peer)"
           },
           {
             "key": "message",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Message text (or stdin)"
           },
           {
             "key": "idempotency_key",
             "flags": [
               "--idempotency-key"
-            ]
+            ],
+            "help": "Stable retry key (generated when omitted)"
           },
           {
             "key": "json",
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Emit a JSON result"
           }
         ],
         "children": [],
@@ -157,18 +168,21 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "target",
-            "flags": []
+            "flags": [],
+            "help": "<peer> or <peer>/<agent> (named profile on a multiplexed peer)"
           },
           {
             "key": "run_id",
-            "flags": []
+            "flags": [],
+            "help": "Run ID returned by 'amateras peer run'"
           },
           {
             "key": "json",
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Emit a JSON result"
           }
         ],
         "children": [],
@@ -187,18 +201,21 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "target",
-            "flags": []
+            "flags": [],
+            "help": "<peer> or <peer>/<agent> (named profile on a multiplexed peer)"
           },
           {
             "key": "run_id",
-            "flags": []
+            "flags": [],
+            "help": "Run ID returned by 'amateras peer run'"
           },
           {
             "key": "json",
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Emit a JSON result"
           }
         ],
         "children": [],

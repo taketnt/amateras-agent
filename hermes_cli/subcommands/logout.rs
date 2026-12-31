@@ -16,7 +16,8 @@ const SPEC: &str = r###"[
         "choices": [
           "openai-codex",
           "xai-oauth"
-        ]
+        ],
+        "help": "Provider to log out from (default: active provider)"
       }
     ],
     "children": [],

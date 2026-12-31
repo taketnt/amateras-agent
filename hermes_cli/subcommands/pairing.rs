@@ -26,11 +26,13 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "platform",
-            "flags": []
+            "flags": [],
+            "help": "Platform name (telegram, discord, slack, whatsapp)"
           },
           {
             "key": "code",
-            "flags": []
+            "flags": [],
+            "help": "Request ID from 'pairing list', or the code the bot DM'd the user"
           }
         ],
         "children": [],
@@ -48,11 +50,13 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "platform",
-            "flags": []
+            "flags": [],
+            "help": "Platform name"
           },
           {
             "key": "user_id",
-            "flags": []
+            "flags": [],
+            "help": "User ID to revoke"
           }
         ],
         "children": [],

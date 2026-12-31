@@ -16,7 +16,8 @@ const SPEC: &str = r###"[
           "bash",
           "zsh",
           "fish"
-        ]
+        ],
+        "help": "Shell type (default: bash)"
       }
     ],
     "children": [],

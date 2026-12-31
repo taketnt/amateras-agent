@@ -13,7 +13,8 @@ const SPEC: &str = r###"[
         "flags": [
           "--refresh"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Wipe the model picker disk cache and re-fetch every provider's live /v1/models list."
       },
       {
         "key": "client_id",

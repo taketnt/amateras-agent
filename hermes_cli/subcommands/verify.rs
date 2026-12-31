@@ -11,28 +11,32 @@ const SPEC: &str = r###"[
       {
         "key": "path",
         "flags": [],
-        "n": "?"
+        "n": "?",
+        "help": "Project root to verify (default: current directory)"
       },
       {
         "key": "detect_only",
         "flags": [
           "--detect-only"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Only detect and print the recipe as JSON; run nothing"
       },
       {
         "key": "save",
         "flags": [
           "--save"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Save the recipe as .amateras/environment.json in the project"
       },
       {
         "key": "skip_start",
         "flags": [
           "--skip-start"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Run command phases but skip starting the app / readiness poll"
       },
       {
         "key": "phase",
@@ -45,14 +49,16 @@ const SPEC: &str = r###"[
           "build",
           "test",
           "start"
-        ]
+        ],
+        "help": "Run only the given phase(s); repeatable"
       },
       {
         "key": "port",
         "flags": [
           "--port"
         ],
-        "type": "int"
+        "type": "int",
+        "help": "Override the port used for the readiness poll"
       },
       {
         "key": "timeout",

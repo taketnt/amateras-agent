@@ -11,7 +11,8 @@ const SPEC: &str = r###"[
       {
         "key": "log_name",
         "flags": [],
-        "n": "?"
+        "n": "?",
+        "help": "Log to view: agent (default), errors, gateway, gui, desktop, update, handoff, or 'list' to show available files"
       },
       {
         "key": "lines",
@@ -19,7 +20,8 @@ const SPEC: &str = r###"[
           "-n",
           "--lines"
         ],
-        "type": "int"
+        "type": "int",
+        "help": "Number of lines to show (default: 50)"
       },
       {
         "key": "follow",
@@ -27,31 +29,36 @@ const SPEC: &str = r###"[
           "-f",
           "--follow"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Follow the log in real time (like tail -f)"
       },
       {
         "key": "level",
         "flags": [
           "--level"
-        ]
+        ],
+        "help": "Minimum log level to show (DEBUG, INFO, WARNING, ERROR)"
       },
       {
         "key": "session",
         "flags": [
           "--session"
-        ]
+        ],
+        "help": "Filter lines containing this session ID substring"
       },
       {
         "key": "since",
         "flags": [
           "--since"
-        ]
+        ],
+        "help": "Show lines since TIME ago (e.g. 1h, 30m, 2d)"
       },
       {
         "key": "component",
         "flags": [
           "--component"
-        ]
+        ],
+        "help": "Filter by component: gateway, agent, tools, cli, cron, gui"
       }
     ],
     "children": [],

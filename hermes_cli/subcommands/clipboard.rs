@@ -19,7 +19,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--out"
             ],
-            "required": true
+            "required": true,
+            "help": "File to write"
           },
           {
             "key": "json",

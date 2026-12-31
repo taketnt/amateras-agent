@@ -150,6 +150,80 @@ pub fn usage(spec: &Value, path: &str) -> String {
     if let Some(help) = spec["help"].as_str().filter(|s| !s.is_empty()) {
         let _ = write!(text, "\n{help}");
     }
+
+    if let Some(detail) = spec["description"].as_str().filter(|s| !s.is_empty()) {
+        let _ = write!(text, "\n{detail}");
+    }
+    if !items(&spec["aliases"]).is_empty() {
+        let aliases = items(&spec["aliases"])
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let _ = write!(text, "\nAliases: {aliases}");
+    }
+    let mut heading = false;
+    for arg in items(&spec["args"]).iter().filter(|a| a["hidden"] != true) {
+        let mut details = Vec::new();
+        if let Some(help) = arg["help"].as_str().filter(|s| !s.is_empty()) {
+            details.push(help.to_owned());
+        }
+        let choices = items(&arg["choices"]);
+        if !choices.is_empty() {
+            let values = choices
+                .iter()
+                .filter(|v| **v != "telemetry")
+                .map(|v| {
+                    v.as_str()
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| v.to_string())
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            if !values.is_empty() {
+                details.push(format!("Choices: {values}"));
+            }
+        }
+        if arg["required"] == true || positional(arg) && matches!(arity(arg), "1" | "+") {
+            details.push("Required".into());
+        }
+        if arg["action"] == "append" {
+            details.push("Repeatable".into());
+        }
+        if let Some(kind) = arg["type"].as_str() {
+            if let Some(label) = match kind {
+                "int" => Some("integer"),
+                "float" => Some("number"),
+                "Path" => Some("path"),
+                "_non_negative_keep" => Some("nonnegative integer"),
+                "_json_object" => Some("JSON object"),
+                "_catch_up_flag" => Some("on/off"),
+                _ => None,
+            } {
+                details.push(label.to_owned())
+            }
+        }
+        if details.is_empty() {
+            continue;
+        }
+        if !heading {
+            text.push_str("\n\nArguments:");
+            heading = true
+        }
+        let label = if positional(arg) {
+            key(arg).to_ascii_uppercase()
+        } else {
+            items(&arg["flags"])
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let _ = write!(text, "\n  {label:22} {}", details.join("  "));
+    }
+    if !children.is_empty() {
+        text.push_str("\n\nActions:");
+    }
     for child in children {
         let _ = write!(
             text,

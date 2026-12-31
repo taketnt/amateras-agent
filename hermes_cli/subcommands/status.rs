@@ -14,14 +14,16 @@ const SPEC: &str = r###"[
           "--full",
           "--all"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Show every section (keys redacted) instead of the one-screen summary"
       },
       {
         "key": "deep",
         "flags": [
           "--deep"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Run deep checks (implies --full; may take longer)"
       }
     ],
     "children": [],

@@ -12,7 +12,8 @@ const SPEC: &str = r###"[
         "key": "reason",
         "flags": [
           "--reason"
-        ]
+        ],
+        "help": "Optional reason stored in the sentinel and shown to users"
       }
     ],
     "children": [],

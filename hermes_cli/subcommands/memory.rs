@@ -17,7 +17,8 @@ const SPEC: &str = r###"[
           {
             "key": "provider",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Provider to configure directly (e.g. honcho), skipping the picker"
           }
         ],
         "children": [],
@@ -69,7 +70,8 @@ const SPEC: &str = r###"[
               "all",
               "memory",
               "user"
-            ]
+            ],
+            "help": "Which store to reset: 'all' (default), 'memory', or 'user'"
           }
         ],
         "children": [],

@@ -19,14 +19,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--apply"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Rewrite config.yaml in-place (default: dry-run, no writes)"
           },
           {
             "key": "no_backup",
             "flags": [
               "--no-backup"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip the timestamped backup of config.yaml when applying"
           }
         ],
         "children": [],
@@ -47,14 +49,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--all-profiles"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Migrate the default home and every named profile (what `amateras update` does)"
           },
           {
             "key": "no_validate",
             "flags": [
               "--no-validate"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip activating the generated file through Relay's validator before writing it"
           }
         ],
         "children": [],

@@ -13,13 +13,15 @@ const SPEC: &str = r###"[
         "flags": [
           "--days"
         ],
-        "type": "int"
+        "type": "int",
+        "help": "Number of days to analyze (default: 30)"
       },
       {
         "key": "source",
         "flags": [
           "--source"
-        ]
+        ],
+        "help": "Filter by platform (cli, telegram, discord, etc.)"
       }
     ],
     "children": [],

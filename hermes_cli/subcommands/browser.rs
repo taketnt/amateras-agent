@@ -18,7 +18,8 @@ const SPEC: &str = r###"[
             "key": "browser",
             "flags": [
               "--browser"
-            ]
+            ],
+            "help": "Override the resolved browser (chrome/edge/brave/brave-origin/chromium)"
           }
         ],
         "children": [],

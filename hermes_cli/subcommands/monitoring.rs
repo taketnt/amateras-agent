@@ -22,7 +22,8 @@ const SPEC: &str = r###"[
     ],
     "defaults": {},
     "dest": "monitoring_action",
-    "groups": []
+    "groups": [],
+    "description": "Inspect the monitoring configuration and diagnostic redaction settings."
   }
 ]"###;
 

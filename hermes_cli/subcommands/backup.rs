@@ -13,7 +13,8 @@ const SPEC: &str = r###"[
         "flags": [
           "-o",
           "--output"
-        ]
+        ],
+        "help": "Output path for the zip file (default: ~/amateras-backup-<timestamp>.zip)"
       },
       {
         "key": "quick",
@@ -21,14 +22,16 @@ const SPEC: &str = r###"[
           "-q",
           "--quick"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Quick snapshot: only critical state files (config, state.db, .env, auth, cron)"
       },
       {
         "key": "label",
         "flags": [
           "-l",
           "--label"
-        ]
+        ],
+        "help": "Label for the snapshot (only used with --quick)"
       },
       {
         "key": "keep",
@@ -36,7 +39,8 @@ const SPEC: &str = r###"[
           "-k",
           "--keep"
         ],
-        "type": "_non_negative_keep"
+        "type": "_non_negative_keep",
+        "help": "After a full backup, delete older amateras-backup-*.zip files in the output directory beyond the newest N (default 3; 0 keeps everything)"
       },
       {
         "key": "routines_paused",

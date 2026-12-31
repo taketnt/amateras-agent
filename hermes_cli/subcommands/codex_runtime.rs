@@ -19,14 +19,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--dry-run"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Report what would be written without touching config.toml"
           },
           {
             "key": "json",
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Print the migration report as JSON (for automation)"
           }
         ],
         "children": [],

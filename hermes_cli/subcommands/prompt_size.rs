@@ -12,7 +12,8 @@ const SPEC: &str = r###"[
         "key": "platform",
         "flags": [
           "--platform"
-        ]
+        ],
+        "help": "Platform to simulate (cli, telegram, discord, ...). Default: cli"
       },
       {
         "key": "json",

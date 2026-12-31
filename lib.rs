@@ -2110,6 +2110,7 @@ pub mod hermes_cli {
     pub mod main_profile_recovery;
     pub mod main_query_file;
     pub mod main_resume_args;
+    pub mod main_tui_launch;
     pub mod managed_uv;
     pub mod mem_trim;
     pub mod model_assignment;

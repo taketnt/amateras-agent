@@ -282,6 +282,8 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("{}", json!({"answer":answer}));
         }
         [cmd] if cmd == "--help" => {
+            println!("amateras --tui [--gateway amateras|hermes | --url WS_URL]");
+            println!("amateras --cli [COMMAND]");
             println!("amateras chat --stream-events PROMPT (progress JSON Lines on stderr)");
             println!("amateras chat [--session ID] PROMPT (JSON Lines over stdio)");
             println!(
@@ -349,7 +351,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
 }
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if let Err(e) = run(&args) {
+    if let Err(e) = amateras_agent::hermes_cli::main_tui_launch::dispatch(&args, run) {
         eprintln!("{e}");
         std::process::exit(1)
     }

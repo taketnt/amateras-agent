@@ -133,3 +133,27 @@ fn continue_uses_saved_history_and_never_creates_a_missing_name() {
     assert!(!invoke(&["status", "unknown"], b"").status.success());
     std::fs::remove_dir_all(home).unwrap();
 }
+
+#[test]
+fn tui_requires_a_terminal_but_cli_override_preserves_commands() {
+    let command = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_amateras"))
+            .env_clear()
+            .env("HERMES_TUI", "1")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let output = command(&["--tui"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8(output.stderr)
+        .unwrap()
+        .contains("対話端末"));
+    assert!(output.stdout.is_empty());
+    let implicit = command(&[]);
+    assert!(implicit.status.success());
+    assert!(implicit.stdout.starts_with(b"amateras "));
+    let version = command(&["--cli", "--tui", "--version"]);
+    assert!(version.status.success());
+    assert!(version.stdout.starts_with(b"amateras "));
+}

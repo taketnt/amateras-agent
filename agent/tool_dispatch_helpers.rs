@@ -70,6 +70,10 @@ pub fn extract_file_mutation_targets(name: &str, args: &Value) -> Vec<String> {
         let Some(header) = line.strip_prefix("***") else {
             continue;
         };
+        let words = header.split_whitespace();
+        if words.clone().eq(["Begin", "Patch"]) || words.eq(["End", "Patch"]) {
+            continue;
+        }
         let Some((op, rest)) = header.trim().split_once(':') else {
             continue;
         };
@@ -198,7 +202,7 @@ pub struct BatchAdmission {
     pub is_writer: bool,
     pub barrier: Option<&'static str>,
 }
-fn interactive(name: &str) -> bool {
+pub(super) fn interactive(name: &str) -> bool {
     matches!(
         name,
         "clarify" | "manage_connections" | "manage_catalog" | "setup_beat" | "set_theme"
@@ -232,7 +236,19 @@ pub fn classify_batch_admission(
             args = inner;
         }
     }
-    let name = result.name.as_str();
+    classify_resolved(&result.name, &args, cwd, policy)
+}
+
+pub(super) fn classify_resolved(
+    name: &str,
+    args: &Value,
+    cwd: &Path,
+    policy: &impl AdmissionPolicy,
+) -> BatchAdmission {
+    let mut result = BatchAdmission {
+        name: name.into(),
+        ..Default::default()
+    };
     result.barrier = if policy.context_engine(name) {
         Some(SERIAL_NOT_PARALLEL_SAFE)
     } else if interactive(name) {
@@ -242,9 +258,29 @@ pub fn classify_batch_admission(
     } else if matches!(name, "read_file" | "search_files" | "write_file" | "patch") {
         result.is_writer = matches!(name, "write_file" | "patch");
         let paths = if result.is_writer {
-            extract_file_mutation_targets(name, &args)
+            extract_file_mutation_targets(name, args)
         } else if let Some(s) = args["path"].as_str().filter(|s| !s.trim().is_empty()) {
-            vec![s.into()]
+            if name == "search_files" {
+                // Search tries the literal first, then comma/space separated
+                // roots on a miss. Reserve every possible root before writes.
+                let mut roots = vec![s.to_owned()];
+                let parts: Vec<_> = if s.contains(',') {
+                    s.split(',')
+                        .map(str::trim)
+                        .filter(|p| !p.is_empty())
+                        .collect()
+                } else {
+                    s.split_whitespace().collect()
+                };
+                if parts.len() > 64 {
+                    roots.clear()
+                } else if parts.len() > 1 {
+                    roots.extend(parts.into_iter().map(str::to_owned))
+                }
+                roots
+            } else {
+                vec![s.into()]
+            }
         } else if name == "search_files" {
             vec![".".into()]
         } else {
@@ -322,10 +358,16 @@ pub fn plan_tool_batch_segments(
     cwd: &Path,
     policy: &impl AdmissionPolicy,
 ) -> BatchPlan {
+    plan_admissions(
+        calls
+            .iter()
+            .map(|call| classify_batch_admission(call, cwd, policy)),
+    )
+}
+pub(super) fn plan_admissions(admissions: impl IntoIterator<Item = BatchAdmission>) -> BatchPlan {
     let mut plan = BatchPlan::default();
     let mut run = Vec::new();
-    for (i, call) in calls.iter().enumerate() {
-        let admission = classify_batch_admission(call, cwd, policy);
+    for (i, admission) in admissions.into_iter().enumerate() {
         if let Some(reason) = admission.barrier {
             plan.trace.insert(i, json!({"index":i,"reason":reason}));
             plan.close(&mut run);

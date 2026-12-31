@@ -563,6 +563,16 @@ agent.approvals.policy = Policy::parse(&json!({
 - セッション承認は同じGateが生きている間のみ有効です。セッションごとに作成し、再オープン時は実行前にポリシーを再設定してください。`with_storage` にアクセス制限した専用SQLite接続、テナント、利用者、接続先の識別子を渡した場合のみ永続承認できます。承認DBには識別子・ツール名・引数をまとめたダイジェストを保存します。`revoke` で該当する承認を取り消せます。
 - 現在の適用範囲はエージェントの `todo_list`（別名 `todo`）実行です。`handle_function_call` の第1引数は `&mut Agent` になりました。低レベルの `TodoStore::call` 直接呼び出し、MCP接続、CLI・Gatewayの確認画面、設定ファイルの自動読込は対象に含まれません。
 
+### 複数のツールを分けて実行する（Rust API）
+
+ホストが `agent::tool_executor::execute_with_timeouts` に呼び出し一覧、履歴、作業ディレクトリ、ターンの識別子と `ToolTimeouts` を渡します。実行前に `plan_with_timeouts` で分割結果を確認できます。並列実行の判定は実行許可を与えません。ホストは `ExecutionHost::admit` で元の呼び出しの引数と権限を検査し、許可した場合だけ実行処理を返します。
+
+- `ToolTimeouts::from_config` は `timeouts.tools.concurrent_batch` を優先し、未設定時はホストが渡した従来の環境変数値、次に420秒を使います。直列実行は `timeouts.tools.sequential_call` を呼び出しごとに適用し、未設定なら並列の値を使います。0以下の設定で共通の期限を無効にできます。
+- `ExecutionHost::deadline_registry` が返す登録情報に応じ、ツールが申告した所要時間に5秒を加えた値と通信の制限時間を下限にします。並列グループでは最長の時間を全員に適用します。対話操作と `delegate_task` の待機時間はホストが管理します。
+- 並列実行は最大8件です。画像生成を含む場合は既定で4件に抑えます。ホストは `image_parallel_limit` で `image_gen.max_parallel_requests` を読み、`ExecutionHost::image_limit` から返せます。複数の検索先やファイルの移動元・移動先と書き込みが重なる場合はグループを分けます。
+- 引数がJSONオブジェクトに変換できない呼び出しは実行せず、その位置にエラーを返します。識別子の重複など呼び出し一覧自体が不正な場合は全体を拒否します。先に終わった結果は保存し、履歴への追加と結果の評価は呼び出し順に行います。
+- 中断や期限切れの際、`ExecutionHost::stopped` に渡す真偽値の一覧は、各処理が既に副作用を生じた可能性を示します。ホストは `cancel_pending` で実行中の処理を停止し、`unfinished` で未確定の結果を補います。期限を過ぎた処理の強制終了は行いません。この実行方式は通常のチャットでは自動で有効になりません。
+
 ### チャットでの承認者判定（Rust API）
 
 `gateway::approval_actor` は、接続元で認証済みの送信者が承認要求に回答できるか判定します。チャットアダプターが検証済みのプラットフォーム、ワークスペース、会話ID、DM・グループの種別から `Scope` を作り、送信者IDを `Scope::sender` に渡します。モデルが生成したツール引数やメッセージ本文から送信者を決めないでください。
@@ -1498,10 +1508,10 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [interrupt_scope](agent/interrupt_scope.rs) | [`agent/interrupt_scope.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/interrupt_scope.py) | 1.0.6 | 一部対応 | 中断範囲の登録・解除と中断後の即時通知。会話ループへの接続は未対応 |
 | [iteration_budget](agent/iteration_budget.rs) | [`agent/iteration_budget.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/iteration_budget.py) | 1.0.6 | 一部対応 | ターン内のモデル呼び出し上限 |
 | [tool_attempts](agent/tool_attempts.rs) | [`agent/tool_attempts.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_attempts.py) | 1.0.6 | 一部対応 | 実行直前の記録と失敗時の停止 |
-| [tool_batch_publication](agent/tool_batch_publication.rs) | [`agent/tool_batch_publication.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_batch_publication.py) | 1.0.6 | 一部対応 | 並列処理結果の順序制御。永続化は呼び出し側が指定 |
+| [tool_batch_publication](agent/tool_batch_publication.rs) | [`agent/tool_batch_publication.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_batch_publication.py) | 1.0.6 | 一部対応 | 分割したグループごとの先行保存と呼び出し順の評価。永続化は呼び出し側が指定 |
 | [tool_dispatch_evidence](agent/tool_dispatch_evidence.rs) | [`agent/tool_dispatch_evidence.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_dispatch_evidence.py) | 1.0.6 | 一部対応 | 中断・実行記録失敗時の拒否 |
-| [tool_dispatch_helpers](agent/tool_dispatch_helpers.rs) | [`agent/tool_dispatch_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_dispatch_helpers.py) | 1.0.6 | 一部対応 | パス競合と並列実行の可否判定、学習用の画像部分の置換 |
-| [tool_executor_deadline](agent/tool_executor_deadline.rs) | [`agent/tool_executor_deadline.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_executor_deadline.py) | 1.0.6 | 一部対応 | 宣言された実行期限の下限 |
+| [tool_dispatch_helpers](agent/tool_dispatch_helpers.rs) | [`agent/tool_dispatch_helpers.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_dispatch_helpers.py) | 1.0.6 | 一部対応 | 複数の検索先・移動先を含むパス競合と並列実行の可否判定、学習用の画像部分の置換 |
+| [tool_executor_deadline](agent/tool_executor_deadline.rs) | [`agent/tool_executor_deadline.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_executor_deadline.py) | 1.0.6 | 一部対応 | 直列・並列の期限設定と登録済みの所要時間による延長 |
 | [tool_guardrails](agent/tool_guardrails.rs) | [`agent/tool_guardrails.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_guardrails.py) | 1.0.6 | 一部対応 | ツール無効時の履歴のテキスト変換 |
 | [tool_history_as_text](agent/tool_history_as_text.rs) | [`agent/tool_history_as_text.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_history_as_text.py) | 1.0.6 | 一部対応 | 同一処理・失敗の反復検出と制限 |
 | [turn_author](agent/turn_author.rs) | [`agent/turn_author.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/turn_author.py) | 1.0.6 | 一部対応 | ターン作成者の選択 |
@@ -1544,7 +1554,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [prompt_refresh](agent/prompt_refresh.rs) | [`agent/prompt_refresh.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/prompt_refresh.py) | 1.0.6 | 一部対応 | プロンプト再構築の世代管理 |
 | [request_compat](agent/request_compat.rs) | [`agent/request_compat.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/request_compat.py) | 1.0.6 | 一部対応 | モデルごとの要求パラメーター選択 |
 | [request_tool_rows](agent/request_tool_rows.rs) | [`agent/request_tool_rows.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/request_tool_rows.py) | 1.0.6 | 一部対応 | 送信用のツール署名・結果行の調整と呼び出しIDの照合 |
-| [tool_executor](agent/tool_executor.rs) | [`agent/tool_executor.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_executor.py) | 1.0.6 | 一部対応 | 並列実行の調整、順序付き結果保存。実行と中止はホストが提供 |
+| [tool_executor](agent/tool_executor.rs) | [`agent/tool_executor.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/tool_executor.py) | 1.0.6 | 一部対応 | 分割実行、呼び出しごとの引数エラーと中断、結果の順序制御。実行と中止はホストが提供 |
 | [agent/memory_caller_scope](agent/memory_caller_scope.rs) | [agent/memory_caller_scope.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/memory_caller_scope.py) | 1.0.6 | 一部対応 | 記憶の参照元とプロファイルの照合 |
 | [agent/memory_context](agent/memory_context.rs) | [agent/memory_context.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/memory_context.py) | 1.0.6 | 一部対応 | 履歴から記憶タグと表示情報を分離 |
 | [agent/memory_cron_retention](agent/memory_cron_retention.rs) | [agent/memory_cron_retention.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/memory_cron_retention.py) | 1.0.6 | 一部対応 | 定期処理の応答保持の判定 |
@@ -1904,7 +1914,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tools/process_registry_handoff](tools/process_registry_handoff.rs) | [tools/process_registry_handoff.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_registry_handoff.py) | 1.0.6 | 一部対応 | 親への引き継ぎは子ごとに3件まで。保存成功後に所有者を変更。親の生存確認と保存はホストに依存し、説明は4096バイトまで |
 | [tools/process_registry_stdin](tools/process_registry_stdin.rs) | [tools/process_registry_stdin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_registry_stdin.py) | 1.0.6 | 一部対応 | 入力の形式・上限確認 |
 | [tools/process_registry_wait_policy](tools/process_registry_wait_policy.rs) | [tools/process_registry_wait_policy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_registry_wait_policy.py) | 1.0.6 | 一部対応 | 待機時間と通知方針 |
-| [tools/registry](tools/registry.rs) | [tools/registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/registry.py) | 1.0.6 | 一部対応 | ツールの選択・登録と承認後の呼出 |
+| [tools/registry](tools/registry.rs) | [tools/registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/registry.py) | 1.0.6 | 一部対応 | ツールの選択・登録、時間の申告と承認後の呼出 |
 | [tools/schema_sanitizer](tools/schema_sanitizer.rs) | [tools/schema_sanitizer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schema_sanitizer.py) | 1.0.6 | 一部対応 | サービス別の定義調整 |
 | [tools/schemas](tools/schemas.rs) | [tools/schemas.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schemas.py) | 1.0.6 | 一部対応 | 利用可能ツールの定義生成 |
 | [tools/toolsets](tools/toolsets.rs) | [tools/toolsets.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/toolsets.py) | 1.0.6 | 一部対応 | ツールセットの選択と構成。文字列化リストの解釈を設定診断と共通化 |

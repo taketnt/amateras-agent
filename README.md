@@ -532,6 +532,12 @@ assert_eq!(result["ok"], true);
 
 この一覧だけではファイル操作、ブラウザ操作、外部APIの呼び出しなどは実行できません。実行先の権限、パス、URL、操作固有の条件は呼び出し側でも検査してください。
 
+## Web取得と設定の更新
+
+`utils::url_safety::guarded_get` は転送のたびに接続先を検査します。通信を実装する側では検査済みアドレスを使い、元のホスト名で証明書を確認してください。自動転送や再度の名前解決は無効にしてください。
+
+`plugins::__init__::refresh_model_providers` は明示的に有効にした組み込みプロバイダーをまとめて読み込みます。更新に失敗した場合は直前の設定を保持します。
+
 ## ローカルGateway
 
 両版の `amateras gateway PORT` は 127.0.0.1 のみで待ち受けます。単一利用者向けの接続検証用です。外部へ公開しないでください。空白を含まない印字可能なASCIIの秘密値を `AMATERAS_API_SERVER_KEY` に設定してください。全リクエストでBearer認証が必要です。
@@ -984,7 +990,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [gateway/session_info_route](gateway/session_info_route.rs) | [gateway/session_info_route.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_info_route.py) | 1.0.6 | 一部対応 | チャット、スレッド、親の順に経路を選択。プロバイダーの解決は事前に渡された情報を使用 |
 | [gateway/session_pending_controls](gateway/session_pending_controls.rs) | [gateway/session_pending_controls.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_pending_controls.py) | 1.0.6 | 一部対応 | 保留中の承認と回答 |
 | [gateway/session_queued_controls](gateway/session_queued_controls.rs) | [gateway/session_queued_controls.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_queued_controls.py) | 1.0.6 | 一部対応 | 待機キューの制御 |
-| [plugins/__init__](plugins/__init__.rs) | [plugins/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/__init__.py) | 1.0.6 | 一部対応 | 有効なプロバイダーの明示登録 |
+| [plugins/__init__](plugins/__init__.rs) | [plugins/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/__init__.py) | 1.0.6 | 一部対応 | 有効なプロバイダーの明示登録。設定に沿った一括登録 |
 | [plugins/model-providers/anthropic/__init__](plugins/model-providers/anthropic/__init__.rs) | [plugins/model-providers/anthropic/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/model-providers/anthropic/__init__.py) | 1.0.6 | 一部対応 | Anthropicの設定とモデル一覧 |
 | [plugins/model-providers/azure-foundry/__init__](plugins/model-providers/azure-foundry/__init__.rs) | [plugins/model-providers/azure-foundry/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/model-providers/azure-foundry/__init__.py) | 1.0.6 | 一部対応 | Azure Foundryの設定 |
 | [plugins/model-providers/bedrock/__init__](plugins/model-providers/bedrock/__init__.rs) | [plugins/model-providers/bedrock/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/model-providers/bedrock/__init__.py) | 1.0.6 | 一部対応 | Bedrockの設定 |
@@ -995,10 +1001,10 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [plugins/plugin_loader](plugins/plugin_loader.rs) | [plugins/plugin_loader.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/plugin_loader.py) | 1.0.6 | 一部対応 | 静的な選択条件とディレクトリ検査 |
 | [plugins/plugin_storage](plugins/plugin_storage.rs) | [plugins/plugin_storage.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/plugin_storage.py) | 1.0.6 | 一部対応 | プラグイン単位のデータ領域とSQLite |
 | [plugins/plugin_utils](plugins/plugin_utils.rs) | [plugins/plugin_utils.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/plugin_utils.py) | 1.0.6 | 一部対応 | 並行初期化の重複防止 |
-| [plugins/web/_common](plugins/web/_common.rs) | [plugins/web/_common.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/web/_common.py) | 1.0.6 | 一部対応 | 取得量の上限と結果整形 |
+| [plugins/web/_common](plugins/web/_common.rs) | [plugins/web/_common.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/web/_common.py) | 1.0.6 | 一部対応 | 取得量の上限と結果整形。中断処理と検索結果・設定項目の整形 |
 | [plugins/web/exa/__init__](plugins/web/exa/__init__.rs) | [plugins/web/exa/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/web/exa/__init__.py) | 1.0.6 | 一部対応 | Exaの明示登録 |
-| [plugins/web/exa/provider](plugins/web/exa/provider.rs) | [plugins/web/exa/provider.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/web/exa/provider.py) | 1.0.6 | 一部対応 | 抜粋付き検索とページ本文の取得、通信はホスト提供 |
-| [providers/__init__](providers/__init__.rs) | [providers/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/providers/__init__.py) | 1.0.6 | 一部対応 | プロファイルの登録と検索 |
+| [plugins/web/exa/provider](plugins/web/exa/provider.rs) | [plugins/web/exa/provider.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/plugins/web/exa/provider.py) | 1.0.6 | 一部対応 | 抜粋付き検索とページ本文の取得、通信はホスト提供。共通の設定項目を使用 |
+| [providers/__init__](providers/__init__.rs) | [providers/__init__.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/providers/__init__.py) | 1.0.6 | 一部対応 | プロファイルの登録と検索。通常実行と制限付き実行を分けたプロファイル別の更新 |
 | [providers/base](providers/base.rs) | [providers/base.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/providers/base.py) | 1.0.6 | 一部対応 | プロバイダー定義の検査 |
 | [providers/model](providers/model.rs) | [providers/model.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/providers/model.py) | 1.0.6 | 一部対応 | モデルの解決 |
 | [providers/plugin_reload](providers/plugin_reload.rs) | [providers/plugin_reload.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/providers/plugin_reload.py) | 1.0.6 | 一部対応 | プロファイルの再読込 |
@@ -2016,9 +2022,9 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [utils/path_containment](utils/path_containment.rs) | [utils/path_containment.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/path_containment.py) | 1.0.6 | 一部対応 | 字句と実パスで配下を判定し、相対ルートと絶対パスを区別。壊れたシンボリックリンクは拒否 |
 | [utils/path_safety](utils/path_safety.rs) | [utils/path_safety.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/path_safety.py) | 1.0.6 | 一部対応 | 親ディレクトリ、制御文字、行区切りと実パスを検査。壊れたリンクを拒否し、範囲外のエラー文は独自形式 |
 | [utils/spill_safety](utils/spill_safety.rs) | [utils/spill_safety.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/spill_safety.py) | 1.0.6 | 一部対応 | macOSとLinuxで一時ディレクトリの所有者を確認。排他作成とリンク先を変更しない上書きに対応。テキストはUTF-8のみ |
-| [utils/text](utils/text.rs) | [utils/text.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/text.py) | 1.0.6 | 一部対応 | ANSI制御シーケンスの除去。Unicodeタグ・表示用の追加処理は未対応 |
+| [utils/text](utils/text.rs) | [utils/text.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/text.py) | 1.0.6 | 一部対応 | ANSI制御シーケンスの除去。表示用制御文字とUnicodeタグの除去、入れ子のキーの検査 |
 | [utils/unchanged_empty](utils/unchanged_empty.rs) | [utils/unchanged_empty.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/unchanged_empty.py) | 1.0.6 | 対応 | ファイル状態と60秒の期限で空読込を抑制。Windowsではキャッシュしない |
-| [utils/url_safety](utils/url_safety.rs) | [utils/url_safety.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/url_safety.py) | 1.0.6 | 一部対応 | 明示的な許可設定、名前解決結果とリダイレクトの検査。実HTTP接続・設定読込は未対応、国際化ドメインは拒否 |
+| [utils/url_safety](utils/url_safety.rs) | [utils/url_safety.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/url_safety.py) | 1.0.6 | 一部対応 | 明示的な許可設定、名前解決結果とリダイレクトの検査。実HTTP接続・設定読込は未対応、国際化ドメインは拒否。ホスト提供のGET処理で転送先ごとに接続候補を再検査 |
 | [utils/urls](utils/urls.rs) | [utils/urls.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/utils/urls.py) | 1.0.6 | 一部対応 | ホスト、パス、オリジンとサブドメインの照合。ASCIIのHTTP・HTTPSに限定 |
 | [tui_gateway/_env](tui_gateway/_env.rs) | [tui_gateway/_env.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/_env.py) | 1.0.6 | 対応 | 数値の環境変数の読み取り。不正な値は既定値 |
 | [tui_gateway/stream_segments](tui_gateway/stream_segments.rs) | [tui_gateway/stream_segments.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/stream_segments.py) | 1.0.6 | 一部対応 | 返信フレームの識別とUTF-16の位置。セッションへの保持は呼び出し側 |
@@ -2205,7 +2211,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [mcp/elicitation](tools/mcp/elicitation.rs) | [tools/mcp/elicitation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/mcp/elicitation.py) | 1.0.6 | 一部対応 | 入力要求の検証と取消 |
 | [mcp/errors](tools/mcp/errors.rs) | [tools/mcp/errors.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/mcp/errors.py) | 1.0.6 | 一部対応 | 接続先の検証・エラー分類 |
 | [mcp/events](tools/mcp/events.rs) | [tools/mcp/events.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/mcp/events.py) | 1.0.6 | 一部対応 | イベント購読と解除。常駐更新なし |
-| [mcp/handlers](tools/mcp/handlers.rs) | [tools/mcp/handlers.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/mcp/handlers.py) | 1.0.6 | 一部対応 | 操作単位の認可と結果処理 |
+| [mcp/handlers](tools/mcp/handlers.rs) | [tools/mcp/handlers.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/mcp/handlers.py) | 1.0.6 | 一部対応 | 操作単位の認可と結果処理。構造化された結果の不可視タグ除去とキー衝突の検出 |
 | [mcp/lost_reply](tools/mcp/lost_reply.rs) | [tools/mcp/lost_reply.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/mcp/lost_reply.py) | 1.0.6 | 一部対応 | HTTP状態と入れ子のエラーから応答喪失を判定。通信失敗とキャンセルは広く結果不明として扱い、通知には原因の原文を含めない |
 | [mcp/manager](tools/mcp/manager.rs) | [tools/mcp/manager.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/mcp/manager.py) | 1.0.6 | 一部対応 | 明示的な接続・ツール取得・呼び出し、承認待ちを含む読取期限 |
 | [mcp/models](tools/mcp/models.rs) | [tools/mcp/models.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/mcp/models.py) | 1.0.6 | 一部対応 | サーバー設定とフィルター |

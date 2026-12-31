@@ -122,3 +122,119 @@ pub fn vendor_error_entry(url: &str, status: Option<u16>, tag: &str) -> Value {
     row["metadata"] = json!({"sourceURL":url});
     row
 }
+
+pub fn http_status_detail(status: u16, body: &str) -> String {
+    let text = body.trim();
+    if text.is_empty() {
+        format!("HTTP {status}")
+    } else {
+        crate::agent::redact::diagnostic(clip(text, MAX_DOCUMENT_BYTES))
+    }
+}
+pub fn with_origin_status(mut entry: Value, status: u16, reason: Option<&str>) -> Value {
+    if let (Some(map), Some(error)) = (entry.as_object_mut(), origin_http_error(status, reason)) {
+        map.insert("error".into(), error.into());
+    }
+    entry
+}
+pub fn titled_rows(rows: &[Value], description_key: &str) -> Vec<Value> {
+    fn field(v: Option<&Value>) -> String {
+        match v {
+            Some(Value::String(s)) => s.clone(),
+            Some(v) => v.to_string(),
+            None => String::new(),
+        }
+    }
+    rows.iter()
+        .filter_map(|row| {
+            let url = row["url"].as_str()?;
+            public_web_url(url).then_some((url, row))
+        })
+        .take(SEARCH_LIMIT_CAP)
+        .enumerate()
+        .map(|(i, (url, row))| {
+            web_hit(
+                url,
+                &field(row.get("title")),
+                &field(row.get(description_key)),
+                i + 1,
+            )
+        })
+        .collect()
+}
+pub fn setup_schema(
+    name: &str,
+    badge: &str,
+    tag: &str,
+    key: Option<(&str, &str, &str, bool)>,
+) -> Value {
+    let mut keys = vec![];
+    if let Some((env, prompt, url, optional)) = key.filter(|(env, ..)| !env.is_empty()) {
+        let mut item = json!({"key":env,"prompt":prompt,"url":url});
+        if optional {
+            item["optional"] = true.into()
+        }
+        keys.push(item);
+    }
+    json!({"name":name,"badge":badge,"tag":tag,"env_vars":keys})
+}
+pub fn keyless_variant_schema(
+    display: &str,
+    key: &str,
+    url: &str,
+    free_tag: &str,
+    paid_tag: &str,
+) -> Value {
+    let mut paid = setup_schema(
+        &format!("{display} · Paid (API key)"),
+        "paid",
+        paid_tag,
+        Some((key, &format!("{display} API key"), url, false)),
+    );
+    paid["web_tier"] = "paid".into();
+    let mut free = setup_schema(
+        &format!("{display} · Free (keyless)"),
+        "free · no key",
+        free_tag,
+        None,
+    );
+    free["web_tier"] = "free".into();
+    free["variants"] = json!([paid]);
+    free
+}
+pub enum Failure<'a> {
+    Invalid(&'a str),
+    SdkMissing(&'a str),
+    Request(&'a str),
+}
+impl Failure<'_> {
+    fn message(&self, vendor: &str, kind: &str) -> String {
+        let raw = match self {
+            Self::Invalid(reason) => reason.to_string(),
+            Self::SdkMissing(reason) => format!("{vendor} SDK not installed: {reason}"),
+            Self::Request(reason) => format!("{vendor} {kind} failed: {reason}"),
+        };
+        crate::agent::redact::diagnostic(&raw)
+    }
+}
+pub fn run_search<'a>(
+    vendor: &str,
+    interrupted: bool,
+    body: impl FnOnce() -> Result<Value, Failure<'a>>,
+) -> Value {
+    if interrupted {
+        return search_fail("Interrupted");
+    }
+    body().unwrap_or_else(|error| search_fail(&error.message(vendor, "search")))
+}
+pub fn run_extract<'a>(
+    vendor: &str,
+    urls: &[String],
+    interrupted: bool,
+    body: impl FnOnce() -> Result<Vec<Value>, Failure<'a>>,
+) -> Vec<Value> {
+    if interrupted {
+        return extract_fail(urls, "Interrupted");
+    }
+    body().unwrap_or_else(|error| extract_fail(urls, &error.message(vendor, "extract")))
+}

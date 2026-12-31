@@ -279,3 +279,9 @@ pub fn source_description(source: &Value) -> String {
     }
     desc
 }
+
+crate::native::patterns::compiled!(SLACK_WORKSPACE_ID_PATTERN, r#"^[TE][A-Z0-9]{2,}$"#);
+
+crate::native::patterns::compiled!(SLACK_CHAT_ID_PATTERN, r#"^[CDG][A-Z0-9]{2,}$"#);
+
+crate::native::patterns::compiled!(SLACK_THREAD_TS_PATTERN, r#"^\d+\.\d+$"#);

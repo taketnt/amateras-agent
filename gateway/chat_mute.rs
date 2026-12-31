@@ -119,3 +119,8 @@ pub fn format_remaining(entry: &Value, now: f64) -> String {
         format!("{}m", (s / 60).max(1))
     }
 }
+
+crate::native::patterns::compiled!(
+    DURATION_PATTERN,
+    r#"(?i)\A(?:^(\d+)\s*(m|min|mins|minutes?|h|hr|hrs|hours?|d|days?)?$)"#
+);

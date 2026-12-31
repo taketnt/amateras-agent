@@ -176,3 +176,10 @@ pub const ORDERED_PROFILE_DIRS: &[&str] = &[
     "cron",
     "home",
 ];
+
+crate::native::patterns::compiled!(
+    STORE_COPY_PATTERN,
+    r#"\A(?:auth\.json\..+|\.env\.bak.*|gateway-connections?(?:-tokens)?\.json\..+|\.proxy_token\..+\.tmp|config\.yaml\.(?:bak-\d{8}t\d{6}z(?:\.\d+)?|bak\.\d+|corrupt\..*|bak-pre-migrate-.*))\z"#
+);
+
+crate::native::patterns::compiled!(PYTHON_INTERPRETER_PATTERN, r#"^python[\d.]*w?(\.exe)?$"#);

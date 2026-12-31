@@ -461,3 +461,13 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 }
+
+crate::native::patterns::compiled!(
+    V4A_SINGLE_HEADER_PATTERN,
+    r#"(?m)^(\*\*\*\s*(Update|Add|Delete)\s+File:\s*)(.+)$"#
+);
+
+crate::native::patterns::compiled!(
+    V4A_MOVE_HEADER_PATTERN,
+    r#"(?m)^(\*\*\*\s*Move\s+File:\s*)(.+?)\s*->\s*(.+)$"#
+);

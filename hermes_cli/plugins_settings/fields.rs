@@ -169,6 +169,8 @@ pub fn lookup_field_types(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::patterns::compiled!(ENV_NAME_CLEAN_PATTERN, r#"[^A-Z0-9]+"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

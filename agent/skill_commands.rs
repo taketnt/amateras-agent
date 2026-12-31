@@ -212,3 +212,9 @@ crate::hermes_cli::config::readers! {
 pub fn matches_scan_skip_parts(value: &str) -> bool {
     matches!(value, ".git" | ".github" | ".hub" | ".archive" | ".locks")
 }
+
+crate::native::patterns::compiled!(SKILL_INVALID_CHARS_PATTERN, r#"[^\w-]"#);
+
+crate::native::patterns::compiled!(SKILL_MULTI_HYPHEN_PATTERN, r#"-{2,}"#);
+
+crate::native::patterns::compiled!(BUNDLE_LOADED_PATTERN, r#"(?m)^Skills loaded: (.+)$"#);

@@ -58,3 +58,8 @@ pub fn is_native_gemini_base_url(url: &str) -> bool {
             .to_ascii_lowercase()
             .ends_with("/openai")
 }
+
+crate::native::patterns::compiled!(
+    API_VERSION_SEGMENT_PATTERN,
+    r#"(?i)\A(?:^v\d+(?:alpha|beta)?\d*$)"#
+);

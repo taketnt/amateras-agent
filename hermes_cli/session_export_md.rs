@@ -435,6 +435,11 @@ pub fn append_manifest_entry(export: &WrittenExport) -> io::Result<PathBuf> {
     result
 }
 
+crate::native::patterns::compiled!(
+    SHA_LINE_PATTERN,
+    r#"- SHA256 of exported body: `([0-9a-f]{64})`"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

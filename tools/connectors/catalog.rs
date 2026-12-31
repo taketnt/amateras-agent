@@ -279,3 +279,5 @@ impl Runner {
         Ok(())
     }
 }
+
+crate::native::patterns::compiled!(COMMIT_SHA_PATTERN, r#"^[0-9a-fA-F]{40}$"#);

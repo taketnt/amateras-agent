@@ -935,3 +935,15 @@ pub fn matches_archive_publishing_backends(value: &str) -> bool {
         "docker" | "modal" | "ssh" | "daytona" | "vercel_sandbox"
     )
 }
+
+crate::native::patterns::compiled!(UNSAFE_RESULT_FILENAME_CHARS_PATTERN, r#"[^A-Za-z0-9_.-]+"#);
+
+crate::native::patterns::compiled!(
+    PRUNED_ARCHIVE_PATTERN,
+    r#"(?:^|[/\\])cache[/\\]pruned[/\\][^/\\]+\.(?:json|txt)$"#
+);
+
+crate::native::patterns::compiled!(
+    PERSISTED_PATH_PATTERN,
+    r#"(?m)^Full output saved to: (.+)$"#
+);

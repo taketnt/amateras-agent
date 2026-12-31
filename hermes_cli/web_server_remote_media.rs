@@ -141,6 +141,11 @@ pub fn remote_media_response<R: Read>(
     })
 }
 
+crate::native::patterns::compiled!(
+    SINGLE_RANGE_PATTERN,
+    r#"(?i)^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

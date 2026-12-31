@@ -146,6 +146,21 @@ pub fn lookup_suffix_mimes(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::patterns::compiled!(
+    IMAGE_NOTE_PATTERN,
+    r#"\A(?:\[The user (?:sent|attached) an image[\s\S]*?image_url: ([^\n]+?)(?: ~)?\](?:\n\n|$))"#
+);
+
+crate::native::patterns::compiled!(
+    NATIVE_HINTS_PATTERN,
+    r#"\n\n((?:\[(?:Image|Audio|Video) attached(?: at)?: [^\n]+\]\n?)+)$"#
+);
+
+crate::native::patterns::compiled!(
+    NATIVE_HINT_PATTERN,
+    r#"\[Image attached(?: at)?: ([^\n]+)\]"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

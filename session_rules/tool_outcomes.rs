@@ -128,3 +128,23 @@ pub fn is_unfinished_tool_result(row: &Value) -> bool {
         _ => true,
     }
 }
+
+crate::native::patterns::compiled!(
+    INTERRUPT_MARKER_LINE_PATTERN,
+    r#"(?i)\A(?:^\[(?:command|execution) interrupted\b[^\n]*\]\s*$)"#
+);
+
+crate::native::patterns::compiled!(
+    TIMEOUT_MARKER_LINE_PATTERN,
+    r#"(?i)^\[command timed out after\b[^\n]*\]\s*$"#
+);
+
+crate::native::patterns::compiled!(
+    SPILL_PREVIEW_LINE_PATTERN,
+    r#"(?m)^Preview \(first (\d+) chars\):\n"#
+);
+
+crate::native::patterns::compiled!(
+    MCP_TEARDOWN_ERROR_PATTERN,
+    r#"^MCP call failed: RuntimeError: MCP .+ was aborted by a .+ teardown;"#
+);

@@ -455,6 +455,11 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::patterns::compiled!(
+    THINK_TAG_PATTERN,
+    r#"(?i)<(?:think|thinking|reasoning|REASONING_SCRATCHPAD)[^>]*>"#
+);
+
 #[cfg(test)]
 mod length_recovery_tests {
     use super::*;

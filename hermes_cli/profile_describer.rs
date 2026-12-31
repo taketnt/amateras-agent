@@ -118,6 +118,8 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::patterns::compiled!(FENCE_PATTERN, r#"(?mi)^```(?:json)?\s*|\s*```$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

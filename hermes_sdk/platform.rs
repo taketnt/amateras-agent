@@ -258,3 +258,12 @@ pub fn matches_gateway_adapter_exports(value: &str) -> bool {
             | "VoiceTransport"
     )
 }
+
+crate::native::patterns::compiled!(ENV_NAME_PATTERN, r#"\A(?:[A-Z][A-Z0-9_]*)\z"#);
+
+crate::native::patterns::compiled!(PREFIX_PATTERN, r#"\A(?:[a-z][a-z0-9-]{3,15})\z"#);
+
+crate::native::patterns::compiled!(
+    PATH_PATTERN,
+    r#"\A(?:(?:/[A-Za-z0-9._~-]+|/\{[a-z_][a-z0-9_]*\})+)\z"#
+);

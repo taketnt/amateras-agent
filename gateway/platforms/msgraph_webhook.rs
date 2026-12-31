@@ -251,3 +251,5 @@ impl TeamsIntake {
         })
     }
 }
+
+crate::native::patterns::compiled!(TEMPLATE_KEY_PATTERN, r#"\{([a-zA-Z0-9_.]+)\}"#);

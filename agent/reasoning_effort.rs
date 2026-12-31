@@ -536,6 +536,13 @@ pub fn matches_astra_model_ids(value: &str) -> bool {
 pub const ORDERED_DASHSCOPE_PRESERVE_MODELS: &[&str] =
     &["qwen3.6", "qwen3.7", "qwen3.8", "kimi-k2.6", "kimi-k2.7"];
 
+crate::native::patterns::compiled!(KIMI_K3_SLUG_PATTERN, r#"(?:^|[^a-z0-9])k3(?:[^a-z0-9]|$)"#);
+
+crate::native::patterns::compiled!(
+    REJECTION_LEVEL_LIST_PATTERN,
+    r#"\bsupported levels?\s*:\s*([\w ,-]+)"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

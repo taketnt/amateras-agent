@@ -255,6 +255,11 @@ pub fn cmd_fallback_check(config: &Value, live: bool, host: &mut impl Diagnostic
 
 pub const ORDERED_NOT_PROBED: &[&str] = &["auto", "moa"];
 
+crate::native::patterns::compiled!(
+    VERTEX_PUBLISHER_PATH_PATTERN,
+    r#"^(?:projects/[^/]+/locations/[^/]+/)?publishers/([^/]+)/models/"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

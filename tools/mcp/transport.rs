@@ -367,3 +367,5 @@ pub fn lookup_managed_launchers(key: &str) -> Option<&'static str> {
 }
 
 pub const ORDERED_DEPRECATED_TIMING_KNOBS: &[&str] = &["connect_timeout", "keepalive_interval"];
+
+crate::native::patterns::compiled!(ENV_VAR_PATTERN, r#"\$\{([^}]+)\}"#);

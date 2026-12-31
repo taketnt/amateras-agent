@@ -95,6 +95,8 @@ pub fn get_install_id(
     Some(value)
 }
 
+crate::native::patterns::compiled!(INSTALL_ID_PATTERN, r#"\A(?:^[0-9a-f]{32}$)\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

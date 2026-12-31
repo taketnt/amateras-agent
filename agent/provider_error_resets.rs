@@ -93,3 +93,5 @@ pub fn vendor_reset(headers: &Value, now: f64) -> Option<f64> {
     .filter(|t| *t > now)
     .min_by(f64::total_cmp)
 }
+
+crate::native::patterns::compiled!(DURATION_COMPONENT_PATTERN, r#"(\d+(?:\.\d+)?)(ms|h|m|s)"#);

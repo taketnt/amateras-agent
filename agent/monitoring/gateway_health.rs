@@ -344,3 +344,8 @@ pub fn diagnostic_log(
         "version":version(release),"error_class":class,"error_code":class}),
     ))
 }
+
+crate::native::patterns::compiled!(
+    SOURCE_LOGGER_PATTERN,
+    r#"\A(?:^gateway(?:\.[A-Za-z_][A-Za-z0-9_]*)*$)\z"#
+);

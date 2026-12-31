@@ -323,3 +323,31 @@ pub fn lookup_slack_ext_to_audio_mime(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(
+    SLACK_SPECIAL_MENTION_PATTERN,
+    r#"(?i)<!(?:everyone|channel|here)(?:\|[^>\n]*)?>"#
+);
+
+crate::native::patterns::compiled!(
+    TABLE_SEPARATOR_PATTERN,
+    r#"\A(?:^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*){1,}\|?\s*$)"#
+);
+
+crate::native::patterns::compiled!(
+    SLACK_MRKDWN_LINK_PATTERN,
+    r#"<([a-zA-Z][a-zA-Z0-9+.\-]*:[^>|]+)(?:\|([^>]+))?>"#
+);
+
+crate::native::patterns::compiled!(SLACK_ENTITY_LABEL_PATTERN, r#"<([@#!][^>|]*)\|[^>]*>"#);
+
+crate::native::patterns::compiled!(SLACK_INLINE_CODE_PATTERN, r#"`([^`\n]+)`"#);
+
+crate::native::patterns::compiled!(SLACK_DATE_PATTERN, r#"<!date\^([^>|]*)(?:\|([^>]*))?>"#);
+
+crate::native::patterns::compiled!(
+    SLACK_PERMALINK_PATTERN,
+    r#"https?://[^\s/]+/(archives/[A-Za-z0-9]+/p\d+)(?:\?[^\s)]*)?"#
+);
+
+crate::native::patterns::compiled!(SLACK_HTML_ENTITY_PATTERN, r#"&(amp|lt|gt);"#);

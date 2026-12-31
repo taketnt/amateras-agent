@@ -243,6 +243,10 @@ pub fn lookup_trust_style(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::patterns::compiled!(VALID_NAME_PATTERN, r#"^[a-z][a-z0-9_-]*$"#);
+
+crate::native::patterns::compiled!(VALID_CATEGORY_PATTERN, r#"^[a-z][a-z0-9_/-]*$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

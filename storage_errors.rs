@@ -102,3 +102,10 @@ pub const ORDERED_DB_CORRUPTION_MARKERS: &[&str] = &[
     "not a database",
     "database corruption",
 ];
+
+crate::native::patterns::compiled!(FTS_OBJECT_PATTERN, r#"\bmessages_fts\w*"#);
+
+crate::native::patterns::compiled!(
+    FTS_INDEX_FINDING_PATTERN,
+    r#"\A(?:(?:malformed inverted index for FTS5 table \w+\.|fts5: [^"]* table ")(messages_fts(?:_trigram)?)"?)\z"#
+);

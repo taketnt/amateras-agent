@@ -241,6 +241,15 @@ pub fn age_label(seconds: i64, date: &str) -> String {
     }
 }
 
+crate::native::patterns::compiled!(TS_PATTERN, r#"(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})"#);
+
+crate::native::patterns::compiled!(LEVEL_PATTERN, r#"\s(DEBUG|INFO|WARNING|ERROR|CRITICAL)\s"#);
+
+crate::native::patterns::compiled!(
+    LOGGER_NAME_PATTERN,
+    r#"\s(?:DEBUG|INFO|WARNING|ERROR|CRITICAL)(?:\s+\[.*?\])?\s+(\S+):"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

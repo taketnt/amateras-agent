@@ -186,6 +186,11 @@ pub fn stage(
     }
     Ok(descriptor.clone())
 }
+crate::native::patterns::compiled!(
+    HOST_LABEL_PATTERN,
+    r#"\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\z"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

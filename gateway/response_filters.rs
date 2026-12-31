@@ -282,3 +282,8 @@ pub fn persisted_user_metadata_for_event(display: &TurnDisplay, event: &Value) -
     }
     v
 }
+
+crate::native::patterns::compiled!(
+    DAMAGED_MARKER_SHAPE_PATTERN,
+    r#"\A(?:\[\s*([^\s\[\]]*)\s*(\]?))\z"#
+);

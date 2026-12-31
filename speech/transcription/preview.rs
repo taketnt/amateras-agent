@@ -117,3 +117,5 @@ fn preview_bounds() {
         .feed(&pcm, now + Duration::from_secs(2), true, false)
         .is_none());
 }
+
+crate::native::patterns::compiled!(TRAILING_NOISE_PATTERN, r#"(?:\s+[^\w\s]+)+\s*$"#);

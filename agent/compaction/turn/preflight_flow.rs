@@ -562,3 +562,7 @@ crate::native::records::snapshot! {
         current_turn_user_idx: i64,
     }
 }
+
+crate::native::patterns::compiled!(PATH_TOKEN_SEPARATORS_PATTERN, r#"([\s\"']+)"#);
+
+crate::native::patterns::compiled!(PNG_SUFFIX_PATTERN, r#"(?i)\.png"#);

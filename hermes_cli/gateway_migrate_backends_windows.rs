@@ -115,6 +115,27 @@ pub fn matches_startup_suffixes(value: &str) -> bool {
     matches!(value, ".lnk" | ".cmd" | ".bat" | ".vbs" | ".ps1")
 }
 
+crate::native::patterns::compiled!(TASK_HEADER_PATTERN, r#"<!--\s*(\\[^>]*?)\s*-->"#);
+
+crate::native::patterns::compiled!(XML_DECL_PATTERN, r#"<\?xml[^>]*\?>"#);
+
+crate::native::patterns::compiled!(
+    TASKS_OPEN_PATTERN,
+    r#"\A(?:[\s\x{feff}]*(?:<\?xml[^>]*\?>\s*)?<Tasks\b[^>]*?(/?)>)"#
+);
+
+crate::native::patterns::compiled!(SHELL_OPERATOR_PATTERN, r#"([&|;<>]+)"#);
+
+crate::native::patterns::compiled!(
+    ACE_PATTERN,
+    r#"\((A|D);[^;]*;([^;]*);[^;]*;[^;]*;([^;)]*)\)"#
+);
+
+crate::native::patterns::compiled!(
+    TASK_COMMAND_PATTERN,
+    r#"(?i)<Command>\s*\"?([^\"<]+?\.(?:vbs|cmd))\"?\s*</Command>"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

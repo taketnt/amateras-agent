@@ -109,3 +109,5 @@ pub fn cancel_own_delivery<A: CancelAuthority>(
         json!({"delivery_id":id,"status":status,"detail":match status{"cancelled"=>"Withdrawn before execution.","stopping"=>"Stop requested for the active turn.",_=>"Delivery already finished."}}),
     )
 }
+
+crate::native::patterns::compiled!(HEX_ID_PATTERN, r#"\A(?:[0-9a-f]{32,64})\z"#);

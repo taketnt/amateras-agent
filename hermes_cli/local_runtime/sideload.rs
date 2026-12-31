@@ -356,6 +356,12 @@ impl Sideload<'_> {
         Ok(found)
     }
 }
+crate::native::patterns::compiled!(MMPROJ_PATTERN, r#"(?i)(?:^|[-_.])mmproj(?:[-_.]|$)"#);
+
+crate::native::patterns::compiled!(MTP_HEAD_PATTERN, r#"(?i)^mtp[-_.]"#);
+
+crate::native::patterns::compiled!(SPLIT_PATTERN, r#"(?i)-\d{5}-of-\d{5}$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

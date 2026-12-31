@@ -108,3 +108,8 @@ impl Reachability {
         Err("process host unreachable")
     }
 }
+
+crate::native::patterns::compiled!(
+    HEADER_PATTERN,
+    r#"\A(?:([0-9]{1,20}) ([0-9]{1,20}) (?:(run)|exit:([0-9]{0,9})))\z"#
+);

@@ -445,3 +445,15 @@ pub fn repair_state_db_schema(path: &Path, backup: bool) -> Value {
     }
     report
 }
+
+crate::native::patterns::compiled!(
+    FTS_OBJECT_PATTERN,
+    r#"\A(?:messages_fts(_trigram|_cjk)?(_data|_idx|_content|_docsize|_config|_segdir|_segments)?)\z"#
+);
+
+crate::native::patterns::compiled!(INTEGRITY_TREE_PATTERN, r#"\bTree (\d+)\b"#);
+
+crate::native::patterns::compiled!(
+    INTEGRITY_MISSING_INDEX_PATTERN,
+    r#"missing from index (\S+)"#
+);

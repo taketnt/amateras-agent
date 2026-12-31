@@ -458,3 +458,5 @@ pub const ORDERED_EXTENDED_PROMPT_CACHE_MODELS: &[&str] = &[
     "gpt-5",
     "gpt-4.1",
 ];
+
+crate::native::patterns::compiled!(CRON_SESSION_ID_PATTERN, r#"^(cron_.+)_\d{8}_\d{6}$"#);

@@ -92,3 +92,5 @@ pub fn replay_cap_honoured(mode: &str, model: &str, effective: Option<u64>) -> b
     };
     effective.is_some_and(|n| n > 0 && n <= cap)
 }
+
+crate::native::patterns::compiled!(OPENAI_REASONING_MODEL_PATTERN, r#"(^|/)(gpt-[5-9]|o[1-9])"#);

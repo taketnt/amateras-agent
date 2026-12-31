@@ -101,6 +101,8 @@ pub fn update_install_record(
     Ok(())
 }
 
+crate::native::patterns::compiled!(EXACT_COMMIT_PATTERN, r#"\A(?:^[0-9a-fA-F]{40}$)\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

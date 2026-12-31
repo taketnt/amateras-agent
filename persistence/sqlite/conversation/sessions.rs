@@ -503,3 +503,8 @@ crate::native::records::snapshot! {
         db_path: std::path::PathBuf,
     }
 }
+
+crate::native::patterns::compiled!(
+    TITLE_HELD_PATTERN,
+    r#"(?s)\A(?:Title '(?P<title>.*)' is already in use by session (?P<holder>.+))\z"#
+);

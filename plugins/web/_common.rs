@@ -238,3 +238,18 @@ pub fn run_extract<'a>(
     }
     body().unwrap_or_else(|error| extract_fail(urls, &error.message(vendor, "extract")))
 }
+
+crate::native::patterns::compiled!(
+    ORIGIN_HTTP_ERROR_PATTERN,
+    r#"\A(?:HTTP \d{3} from origin(?::|$))"#
+);
+
+crate::native::patterns::compiled!(
+    EXA_CRAWL_STATUS_PATTERN,
+    r#"\bCRAWL_(?:HTTP_(\d{3})|(NOT_FOUND))\s*$"#
+);
+
+crate::native::patterns::compiled!(
+    KEENABLE_ORIGIN_MESSAGE_PATTERN,
+    r#"(?i)\A(?:the (?:target server|page does not exist)\b)"#
+);

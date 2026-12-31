@@ -196,6 +196,16 @@ impl PluginState {
     }
 }
 
+crate::native::patterns::compiled!(
+    PLUGIN_SETTING_SEGMENT_PATTERN,
+    r#"\A(?:^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$)\z"#
+);
+
+crate::native::patterns::compiled!(
+    PLUGIN_STATE_KEY_PATTERN,
+    r#"\A(?:^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$)\z"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -504,6 +504,16 @@ pub fn reset_instant_from_message(message: &str, now: f64) -> Option<f64> {
     None
 }
 
+crate::native::patterns::compiled!(
+    LIMIT_CONTEXT_PATTERN,
+    r#"(?i)rate[\s_-]?limit|limit|quota|usage|window"#
+);
+
+crate::native::patterns::compiled!(
+    TRAILING_ON_DATE_PATTERN,
+    r#"(?i)\A(?:\s+on\s+(?:[A-Za-z]{3,9}\.?\s+\d{1,2}|\d{4}-\d{2}-\d{2})\b)"#
+);
+
 #[cfg(test)]
 mod provider_timing_tests {
     use super::*;

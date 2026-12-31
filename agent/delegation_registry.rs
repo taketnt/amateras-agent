@@ -76,3 +76,5 @@ crate::hermes_cli::config::readers! {
         backend,
     }
 }
+
+crate::native::patterns::compiled!(BUNDLED_NAME_PATTERN, r#"^[a-z0-9][a-z0-9_-]{0,63}$"#);

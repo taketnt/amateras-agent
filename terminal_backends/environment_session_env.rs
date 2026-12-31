@@ -89,3 +89,8 @@ pub fn split_cwd_marker(output: &str, marker: &str) -> Option<(Option<String>, S
 pub fn pipeline_status(value: &str) -> Option<Vec<i32>> {
     value.split_whitespace().map(|s| s.parse().ok()).collect()
 }
+
+crate::native::patterns::compiled!(
+    SHELL_ENV_NAME_PATTERN,
+    r#"\A(?:^[A-Za-z_][A-Za-z0-9_]*$)\z"#
+);

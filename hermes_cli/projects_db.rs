@@ -841,6 +841,10 @@ crate::native::failure::named! {
     DiscoveryPolicyChanged: ["RuntimeError", "Exception"],
 }
 
+crate::native::patterns::compiled!(SLUG_PATTERN, r#"^[a-z0-9][a-z0-9\-_]{0,63}$"#);
+
+crate::native::patterns::compiled!(BRANCH_SAFE_PATTERN, r#"[^a-z0-9._-]+"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

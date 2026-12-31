@@ -621,3 +621,9 @@ pub const ORDERED_CONDITION_KEYS: &[&str] = &[
     "requires_tools",
     "session_platforms",
 ];
+
+crate::native::patterns::compiled!(LAST_WHITESPACE_PATTERN, r#"\s\S*\z"#);
+
+crate::native::patterns::compiled!(CLIP_TRAIL_PATTERN, r#"[\s.,;:\-\x{2013}\x{2014}(/]+$"#);
+
+crate::native::patterns::compiled!(NAMESPACE_PATTERN, r#"^[a-zA-Z0-9_-]+$"#);

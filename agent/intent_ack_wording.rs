@@ -342,6 +342,11 @@ pub(crate) fn promoted_plan(text: &str) -> bool {
     PROMOTED.is_match(&tail(text, 240).to_lowercase())
 }
 
+crate::native::patterns::compiled!(
+    EVENT_PATTERN,
+    r#"\b(?:that|which|what|where|how|why|whether)\b.*\b(?:happens?|fails?|crash(?:es)?|breaks?|appears?|shows?|opens?|runs?|fires?|occurs?|changes?|loads?|renders?|is|are|gets?)\b"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

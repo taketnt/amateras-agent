@@ -826,3 +826,10 @@ pub fn lookup_chat_types(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(TEAMS_CONV_ID_PATTERN, r#"^[A-Za-z0-9:@\-_.]+$"#);
+
+crate::native::patterns::compiled!(
+    ENTRA_TENANT_PATTERN,
+    r#"\A(?:[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\z"#
+);

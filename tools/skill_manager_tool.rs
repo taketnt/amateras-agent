@@ -224,3 +224,7 @@ crate::hermes_cli::config::readers! {
 }
 
 pub const ORDERED_ALLOWED_SUBDIRS: &[&str] = &["references", "templates", "scripts", "assets"];
+
+crate::native::patterns::compiled!(VALID_NAME_PATTERN, r#"^[a-z0-9][a-z0-9._-]*$"#);
+
+crate::native::patterns::compiled!(FRONTMATTER_END_PATTERN, r#"\n---\s*\n"#);

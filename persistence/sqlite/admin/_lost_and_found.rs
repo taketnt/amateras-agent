@@ -211,3 +211,7 @@ pub fn matches_known_sources(value: &str) -> bool {
 pub fn matches_title_sources(value: &str) -> bool {
     matches!(value, "derived" | "llm" | "user")
 }
+
+crate::native::patterns::compiled!(SESSION_KEY_PATTERN, r#"^agent:[^:]+:"#);
+
+crate::native::patterns::compiled!(TOKEN_PATTERN, r#"^[a-z][a-z0-9_.:-]*$"#);

@@ -380,3 +380,14 @@ pub fn append_text(existing: &str, new: &str) -> String {
         format!("{existing}\n{new}")
     }
 }
+
+crate::native::patterns::compiled!(MD_LINK_PATTERN, r#"\[([^\]]+)\]\(([^\)]+)\)"#);
+
+crate::native::patterns::compiled!(HTTP_TARGET_PATTERN, r#"(?i)\A(?:https?://)"#);
+
+crate::native::patterns::compiled!(NEWLINE_SQUEEZE_PATTERN, r#"\n{3,}"#);
+
+crate::native::patterns::compiled!(
+    TABLE_SEPARATOR_PATTERN,
+    r#"\A(?:^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*){1,}\|?\s*$)"#
+);

@@ -213,6 +213,13 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::native::patterns::compiled!(
+    PARKED_PLUGIN_PATTERN,
+    r#"\A(?:\.previous-[0-9a-f]{32}|\..+\.remove-[a-z0-9_]{8})\z"#
+);
+
+crate::native::patterns::compiled!(WORKING_FILE_PATTERN, r#"\A(?:\.publish-[a-z0-9_]{8})\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

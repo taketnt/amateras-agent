@@ -239,3 +239,7 @@ crate::hermes_cli::config::readers! {
         bot_peers,
     }
 }
+
+crate::native::patterns::compiled!(PEER_NAME_PATTERN, r#"^[a-z0-9][a-z0-9_-]{0,63}$"#);
+
+crate::native::patterns::compiled!(PROFILE_PATTERN, r#"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"#);

@@ -248,6 +248,13 @@ pub fn resolve_plugin_load_order(all: &BTreeMap<String, PluginManifest>) -> Vec<
     order
 }
 
+crate::native::patterns::compiled!(
+    VERSION_COMPARATOR_PATTERN,
+    r#"\A(?:^\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*$)"#
+);
+
+crate::native::patterns::compiled!(VERSION_SEGMENT_PATTERN, r#"^\d+"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

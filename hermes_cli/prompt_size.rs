@@ -150,3 +150,13 @@ crate::hermes_cli::config::readers! {
         disabled_toolsets,
     }
 }
+
+crate::native::patterns::compiled!(
+    SKILLS_BLOCK_PATTERN,
+    r#"(?s)<available_skills>.*?</available_skills>"#
+);
+
+crate::native::patterns::compiled!(
+    NAMES_ONLY_LINE_PATTERN,
+    r#"^  .+ \[names only\]: (?P<names>.+)$"#
+);

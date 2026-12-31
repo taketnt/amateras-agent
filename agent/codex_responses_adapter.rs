@@ -230,3 +230,25 @@ pub fn matches_client_video_call_types(value: &str) -> bool {
 pub fn matches_incomplete_statuses(value: &str) -> bool {
     matches!(value, "queued" | "in_progress" | "incomplete")
 }
+
+crate::native::patterns::compiled!(
+    TOOL_CALL_LEAK_PATTERN,
+    r#"(?i)(?:^|[\s>|])to=functions\.[A-Za-z_][\w.]*"#
+);
+
+crate::native::patterns::compiled!(
+    SHELL_JSON_LEAK_PATTERN,
+    r#"(?:^|\n)\s*\{\s*"cmd"\s*:\s*"(?:\\.|[^"\\])*"(?:\s*,\s*"[A-Za-z_][\w-]*"\s*:\s*(?:"(?:\\.|[^"\\])*"|true|false|null|-?\d+(?:\.\d+)?))*\s*\}\s*$"#
+);
+
+crate::native::patterns::compiled!(
+    HARMONY_CONTROL_TOKEN_PATTERN,
+    r#"<\|(start|end|channel|message|constrain|return|call)\|>"#
+);
+
+crate::native::patterns::compiled!(BASE64_PATTERN, r#"\A(?:[A-Za-z0-9+/]*={0,2})\z"#);
+
+crate::native::patterns::compiled!(
+    DEVELOPER_INSTRUCTIONS_MODEL_PATTERN,
+    r#"(?:^|[/:.])gpt-(?:6\.(?:[2-9]|[1-9]\d+)|[7-9]|[1-9]\d+)(?:[-.]|$)"#
+);

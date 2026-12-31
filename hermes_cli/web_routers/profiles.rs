@@ -159,3 +159,8 @@ crate::native::records::snapshot! {
         owner: serde_json::Value => null,
     }
 }
+
+crate::native::patterns::compiled!(
+    PR_URL_PATTERN,
+    r#"^https://github\.com/[\w.-]+/[\w.-]+/pull/(\d+)/?$"#
+);

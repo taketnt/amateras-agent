@@ -297,3 +297,8 @@ crate::hermes_cli::config::readers! {
         gateway_delivery_ledger ["gateway", "delivery_ledger"] => true,
     }
 }
+
+crate::native::patterns::compiled!(
+    RAW_FLOOD_PATTERN,
+    r#"(?i)flood control exceeded.*?retry in\s+(\d+(?:\.\d+)?)"#
+);

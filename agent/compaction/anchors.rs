@@ -212,6 +212,15 @@ pub fn build_anchor_index(text: &str) -> String {
 pub const ORDERED_BRANCH_KINDS: &[&str] =
     &["fix", "feat", "docs", "refactor", "chore", "salvage", "ent"];
 
+crate::native::patterns::compiled!(
+    FILE_PATTERN,
+    r#"\A(?:\b[\w./-]+/[\w.-]+\.(?:py|ts|tsx|js|rs|md|yaml|yml|json|toml|sh)\b)"#
+);
+
+crate::native::patterns::compiled!(PATH_RUN_PATTERN, r#"\A(?:[\w./-]+)"#);
+
+crate::native::patterns::compiled!(WORD_BOUNDARY_PATTERN, r#"\b"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

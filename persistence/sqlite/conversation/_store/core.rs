@@ -95,3 +95,8 @@ pub fn session_row_dict(row: &Row<'_>) -> rusqlite::Result<Value> {
     }
     Ok(data)
 }
+
+crate::native::patterns::compiled!(
+    STALE_TOOL_CALL_MARKER_PATTERN,
+    r#"\A(?:^\[[A-Za-z_][A-Za-z0-9_.-]*\]$)\z"#
+);

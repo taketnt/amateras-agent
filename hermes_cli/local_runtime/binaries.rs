@@ -306,6 +306,8 @@ crate::native::failure::named! {
     BinaryResolutionError: ["RuntimeError", "Exception"],
 }
 
+crate::native::patterns::compiled!(SHA256_PATTERN, r#"\A(?:[0-9a-f]{64})\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

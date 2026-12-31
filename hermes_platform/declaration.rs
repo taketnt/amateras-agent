@@ -278,6 +278,12 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::patterns::compiled!(VERSION_PATTERN, r#"\A(?:^\d+(\.\d+)*$)\z"#);
+
+crate::native::patterns::compiled!(ENDPOINT_PATH_PATTERN, r#"\A(?:/[A-Za-z0-9._~/-]*)\z"#);
+
+crate::native::patterns::compiled!(KEY_NAME_PATTERN, r#"\A(?:[A-Za-z0-9_.-]+)\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

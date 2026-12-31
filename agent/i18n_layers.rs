@@ -164,3 +164,10 @@ crate::native::records::record! {
         token: i64 => 0,
     }
 }
+
+crate::native::patterns::compiled!(LANGUAGE_ID_PATTERN, r#"^[a-z]{2,3}(-[a-z0-9]{2,8})*$"#);
+
+crate::native::patterns::compiled!(
+    LOCALE_FILE_PATTERN,
+    r#"^(?P<lang>[a-z]{2,3}(?:-[a-z0-9]{2,8})*)(?:\.(?P<surface>[a-z]+))?\.ya?ml$"#
+);

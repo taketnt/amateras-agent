@@ -368,3 +368,5 @@ crate::native::records::snapshot! {
         path,
     }
 }
+
+crate::native::patterns::compiled!(SHORT_OPTION_PATTERN, r#"\A(?:-[A-Za-z])\z"#);

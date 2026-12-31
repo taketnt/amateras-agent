@@ -213,3 +213,13 @@ impl TestHost {
         self.services.take()
     }
 }
+
+crate::native::patterns::compiled!(
+    PROXY_HOST_PATTERN,
+    r#"\A(?:[\w.-]+|[0-9a-f:.]+(%[\w.-]+)?)\z"#
+);
+
+crate::native::patterns::compiled!(
+    BARE_PROXY_PATTERN,
+    r#"\A(?:([A-Za-z][A-Za-z0-9+.-]*)://(\[[^\]]*\]|[^:/@?#\[\]]*)(?::([0-9]{1,5}))?/*)\z"#
+);

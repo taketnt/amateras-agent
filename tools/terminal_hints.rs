@@ -157,3 +157,8 @@ pub fn annotate_masked_success(command: &str, output: &str) -> Option<&'static s
         "A pipeline may have hidden a failure. Check each stage's exit status."
     })
 }
+
+crate::native::patterns::compiled!(
+    WRAPPER_CD_FAILURE_PATTERN,
+    r#"\A(?:(?:[A-Za-z]:)?[^:\n]*: (?:[^:\n]+ \d+ ?: )?cd: (.+): ([^:\n]+))\z"#
+);

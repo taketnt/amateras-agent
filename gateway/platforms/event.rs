@@ -264,3 +264,8 @@ pub fn text_batch_slot(
         primary
     }
 }
+
+crate::native::patterns::compiled!(
+    ATTACHMENT_REF_PATTERN,
+    r#"(?i)^(?:@(?:image|file|url):[^\n]+\n?)+"#
+);

@@ -142,6 +142,11 @@ pub const ORDERED_SHOW_PROPS: &[&str] = &[
     "User",
 ];
 
+crate::native::patterns::compiled!(
+    ENV_FILE_ENTRY_PATTERN,
+    r#"(\S+) \(ignore_errors=(yes|no)\)"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

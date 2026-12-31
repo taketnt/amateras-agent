@@ -193,3 +193,5 @@ pub fn build_memory_context_block(raw: &str) -> String {
     let clean = drop_repeated_recall_lines(&sanitize_context(raw));
     format!("{OPEN}\n{NOTE}\n\n{clean}\n{CLOSE}")
 }
+
+crate::native::patterns::compiled!(RECALL_BULLET_PATTERN, r#"\A(?:[-*+]\s+\S)"#);

@@ -277,6 +277,11 @@ pub fn matches_counted_repairs(value: &str) -> bool {
     )
 }
 
+crate::native::patterns::compiled!(
+    CANONICAL_LOCAL_ID_PATTERN,
+    r#"^local-([0-9a-f]{8})[0-9a-f]{56}$"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

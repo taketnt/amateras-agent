@@ -113,3 +113,18 @@ pub fn typed_prompt_command(content: &str) -> Option<String> {
         if text.is_empty() { "" } else { " " }
     ))
 }
+
+crate::native::patterns::compiled!(
+    LEARN_PATTERN,
+    r#"\A(?:\[/learn\] The user wants you to learn a reusable skill from)"#
+);
+
+crate::native::patterns::compiled!(
+    INIT_PATTERN,
+    r#"\A(?:\[/init\] The user wants you to (?:generate an|UPDATE the existing) AGENTS\.md)"#
+);
+
+crate::native::patterns::compiled!(
+    LEADING_REFS_PATTERN,
+    r#"(?i)\A(?:(?:@(?:image|file|url):[^\n]+\n)+\n*)"#
+);

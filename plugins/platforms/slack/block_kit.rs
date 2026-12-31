@@ -591,3 +591,30 @@ pub fn sanitize_blocks(blocks: &[Block]) -> Option<Vec<Block>> {
     }
     (!out.is_empty()).then_some(out)
 }
+
+crate::native::patterns::compiled!(HEADER_PATTERN, r#"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$"#);
+
+crate::native::patterns::compiled!(FENCE_PATTERN, r#"\A(?:^\s*(`{3,}|~{3,})(.*)$)"#);
+
+crate::native::patterns::compiled!(ORDERED_PATTERN, r#"^(\s*)(\d+)[.)]\s+(.*)$"#);
+
+crate::native::patterns::compiled!(BULLET_PATTERN, r#"^(\s*)[-*+]\s+(.*)$"#);
+
+crate::native::patterns::compiled!(QUOTE_PATTERN, r#"^\s{0,3}>\s?(.*)$"#);
+
+crate::native::patterns::compiled!(
+    TABLE_SEP_PATTERN,
+    r#"\A(?:^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?\s*$)"#
+);
+
+crate::native::patterns::compiled!(INLINE_CODE_PATTERN, r#"`([^`]+)`"#);
+
+crate::native::patterns::compiled!(
+    SLACK_LINK_PATTERN,
+    r#"<([a-zA-Z][a-zA-Z0-9+.\-]*:[^>|]+)(?:\|([^>]+))?>"#
+);
+
+crate::native::patterns::compiled!(
+    SLACK_MENTION_PATTERN,
+    r#"<(@[A-Z0-9]+|#[A-Z0-9]+|!subteam\^[A-Z0-9]+|!(?:here|channel|everyone))(?:\|[^>]*)?>"#
+);

@@ -66,3 +66,8 @@ pub fn lookup_linters(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(
+    NPM_OFFLINE_PATTERN,
+    r#"(?m)^npm (?:error|err!) code (?:enotcached|enotfound|eai_again)\s*$"#
+);

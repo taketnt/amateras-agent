@@ -264,6 +264,11 @@ pub fn matches_undelivered_correction_reasons(value: &str) -> bool {
     )
 }
 
+crate::native::patterns::compiled!(
+    CLIP_HINT_PATTERN,
+    r#"\A(?:^\[(Audio|Video) attached at: (.+?)(?: \| [^\]\n]*)?\]$)"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

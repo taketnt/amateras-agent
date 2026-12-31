@@ -31,6 +31,8 @@ pub fn profile_from_session_key(key: &str) -> Option<&str> {
         },
     ))
 }
+crate::native::patterns::compiled!(LEGACY_CRON_RUN_ID_PATTERN, r#"^cron_(.+)_\d{8}_\d{6}$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

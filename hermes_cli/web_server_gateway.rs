@@ -25,3 +25,5 @@ pub fn matches_root_requiring_gateway_verbs(value: &str) -> bool {
 pub fn matches_platform_dead_states(value: &str) -> bool {
     matches!(value, "fatal" | "disconnected" | "stopped")
 }
+
+crate::native::patterns::compiled!(ANSI_ESCAPE_PATTERN, r#"\x1b\[[0-9;?]*[A-Za-z]"#);

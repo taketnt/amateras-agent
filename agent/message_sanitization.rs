@@ -492,3 +492,10 @@ pub fn lookup_json_closers(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(VALID_TOOL_NAME_PATTERN, r#"\A(?:[A-Za-z0-9_-]{1,64})\z"#);
+
+crate::native::patterns::compiled!(
+    DUPLICATE_FIELD_PATTERN,
+    r#"duplicate field[^a-z0-9_]{0,4}([a-z_][a-z0-9_]*)"#
+);

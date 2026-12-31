@@ -472,3 +472,5 @@ impl MemoryManager {
         Ok(())
     }
 }
+
+crate::native::patterns::compiled!(TOKEN_PATTERN, r#"[A-Za-z0-9_\-./+]{16,}"#);

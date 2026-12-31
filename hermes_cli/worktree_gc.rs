@@ -169,6 +169,8 @@ pub fn matches_protected_branches(value: &str) -> bool {
     matches!(value, "main" | "master" | "develop" | "dev" | "trunk")
 }
 
+crate::native::patterns::compiled!(KANBAN_PATTERN, r#"^t_[0-9a-f]+$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

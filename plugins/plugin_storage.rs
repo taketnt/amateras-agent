@@ -68,3 +68,5 @@ pub fn plugin_db(
     }
     Ok(db)
 }
+
+crate::native::patterns::compiled!(NAME_PATTERN, r#"\A(?:^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$)\z"#);

@@ -538,3 +538,5 @@ crate::native::records::snapshot! {
         reason: String,
     }
 }
+
+crate::native::patterns::compiled!(ID_FAMILY_PATTERN, r#"^([A-Za-z]+)[-_]"#);

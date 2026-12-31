@@ -227,6 +227,13 @@ pub fn bind_endpoints(endpoints: &[Endpoint]) -> Result<Vec<&Endpoint>> {
     Ok(endpoints.iter().collect())
 }
 
+crate::native::patterns::compiled!(
+    SETTINGS_NAME_PATTERN,
+    r#"\A(?:(?:\w+\.)*PlatformSettings)\z"#
+);
+
+crate::native::patterns::compiled!(OPTIONAL_PATTERN, r#"\A(?:(?:\w+\.)*Optional\[(.+)\])\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

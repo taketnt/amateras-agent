@@ -289,6 +289,11 @@ impl<'a> ConnectorClient<'a> {
         row
     }
 }
+crate::native::patterns::compiled!(
+    LOGGED_REASON_URL_PATTERN,
+    r#"[A-Za-z][A-Za-z0-9+.-]*://\S+"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

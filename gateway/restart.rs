@@ -129,3 +129,8 @@ pub fn resolve_restart_exit_wait_budget(drain: f64, after: f64, cron: f64, headr
         + resolve_systemd_timeout_stop_sec(drain, cron, 10.0, 30.0, 60.0) as f64
         + headroom.max(0.0)
 }
+
+crate::native::patterns::compiled!(
+    LAUNCHD_EXIT_TIMEOUT_PATTERN,
+    r#"(?m)^\s*exit timeout\s*=\s*(\d+)\s*$"#
+);

@@ -885,3 +885,18 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 
 pub const ORDERED_TRANSPORT_ERROR_PHRASES: &[&str] =
     &["timeout", "timed out", "broken pipe", "remote disconnected"];
+
+crate::native::patterns::compiled!(
+    SUBSCRIPTION_PATH_PATTERN,
+    r#"^projects/(?P<project>[^/]+)/subscriptions/(?P<sub>[^/]+)$"#
+);
+
+crate::native::patterns::compiled!(
+    GCHAT_CHAT_ID_PATTERN,
+    r#"\A(?:^(?:spaces|users)/[A-Za-z0-9_-]+$)"#
+);
+
+crate::native::patterns::compiled!(
+    GCHAT_THREAD_ID_PATTERN,
+    r#"^spaces/[A-Za-z0-9_-]+/threads/[A-Za-z0-9_-]+$"#
+);

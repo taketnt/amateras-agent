@@ -223,6 +223,11 @@ impl Incidents {
     }
 }
 
+crate::native::patterns::compiled!(
+    DURATION_PATTERN,
+    r#"\b\d+(?:\.\d+)?\s*(?:ms|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)\b"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

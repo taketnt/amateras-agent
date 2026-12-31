@@ -439,6 +439,11 @@ impl EmptyTurn {
     }
 }
 
+crate::native::patterns::compiled!(
+    INLINE_THINK_PATTERN,
+    r#"(?i)<think>|<thinking>|<reasoning>"#
+);
+
 #[cfg(test)]
 mod empty_decision_tests {
     use super::EmptyResponseVerdict::*;

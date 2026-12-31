@@ -117,6 +117,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::patterns::compiled!(
+    GITHUB_ORIGIN_PATTERN,
+    r#"(?i)\A(?:^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$)\z"#
+);
+
+crate::native::patterns::compiled!(SHA_PATTERN, r#"\A(?:[0-9a-f]{40})\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

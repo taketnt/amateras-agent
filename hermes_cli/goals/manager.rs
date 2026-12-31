@@ -474,6 +474,8 @@ pub const ORDERED_CONTRACT_FIELDS: &[&str] = &[
     "stop_when",
 ];
 
+crate::native::patterns::compiled!(JSON_OBJECT_PATTERN, r#"(?s)\{.*?\}"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

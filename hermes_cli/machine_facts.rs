@@ -181,6 +181,8 @@ pub fn hardware_summary(facts: &Value) -> String {
     parts.join(", ")
 }
 
+crate::native::patterns::compiled!(BLANKS_PATTERN, r#"[\s\x00-\x1f\x7f]+"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

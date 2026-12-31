@@ -65,6 +65,8 @@ pub fn plan_hold(
     job[STATE_KEY] = parked.into();
     true
 }
+crate::native::patterns::compiled!(RETRY_AFTER_PATTERN, r#"(?i)retry after (\d+)s"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -46,3 +46,8 @@ crate::hermes_cli::config::readers! {
 pub fn matches_no_answer(value: &str) -> bool {
     matches!(value, "none" | "no suggestion" | "nothing" | "n/a")
 }
+
+crate::native::patterns::compiled!(
+    LABEL_PATTERN,
+    r#"(?i)^(?:suggestion|prediction|next|user|me)\s*:\s*"#
+);

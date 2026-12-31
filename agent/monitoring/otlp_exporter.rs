@@ -84,3 +84,8 @@ crate::native::failure::named! {
 }
 
 pub const ORDERED_SIGNAL_SUFFIXES: &[&str] = &["/v1/traces", "/v1/metrics"];
+
+crate::native::patterns::compiled!(
+    SAFE_RESOURCE_VALUE_PATTERN,
+    r#"\A(?:^[A-Za-z0-9._:/-]{1,128}$)\z"#
+);

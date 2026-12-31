@@ -142,6 +142,8 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::patterns::compiled!(PROVIDER_NAME_PATTERN, r#"^[A-Za-z0-9_.-]+$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

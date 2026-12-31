@@ -138,3 +138,5 @@ impl Resolver<'_> {
 pub fn matches_phone_platforms(value: &str) -> bool {
     matches!(value, "photon" | "signal" | "sms" | "whatsapp")
 }
+
+crate::native::patterns::compiled!(E164_TARGET_PATTERN, r#"\A(?:^\s*\+(\d{7,15})\s*$)\z"#);

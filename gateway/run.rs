@@ -263,6 +263,28 @@ crate::native::failure::named! {
     HygieneTurnHoldExceeded: ["Exception"],
 }
 
+/// Warn only for messaging platforms that deliver files from the host.
+/// An explicit mount is a configuration hint, not proof of readability.
+pub fn needs_docker_media_warning(backend: &str, platforms: &[&str], volumes_json: &str) -> bool {
+    if !backend.trim().eq_ignore_ascii_case("docker")
+        || !platforms
+            .iter()
+            .any(|p| !matches!(*p, "local" | "api_server" | "webhook" | ""))
+    {
+        return false;
+    }
+    let volumes = serde_json::from_str::<Vec<serde_json::Value>>(volumes_json).unwrap_or_default();
+    !volumes
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .any(|spec| {
+            DOCKER_VOLUME_SPEC_PATTERN
+                .captures(spec)
+                .and_then(|fields| fields.name("container"))
+                .is_some_and(|path| matches_docker_media_output_container_paths(path.as_str()))
+        })
+}
+
 pub fn matches_docker_media_output_container_paths(value: &str) -> bool {
     matches!(value, "/output" | "/outputs")
 }
@@ -336,3 +358,8 @@ pub fn compression_progress_notices_enabled(config: &Value) -> bool {
             )
         })
 }
+
+crate::native::patterns::compiled!(
+    DOCKER_VOLUME_SPEC_PATTERN,
+    r#"^(?P<host>.+):(?P<container>/[^:]+?)(?::(?P<options>[^:]+))?$"#
+);

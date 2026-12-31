@@ -119,3 +119,9 @@ pub fn matches_hidden_session_sources(value: &str) -> bool {
 pub fn matches_demoted_session_sources(value: &str) -> bool {
     matches!(value, "cron")
 }
+
+crate::native::patterns::compiled!(RELATIVE_BOUND_PATTERN, r#"(?i)\A(?:^(\d+)\s*(h|d|w)$)"#);
+
+crate::native::patterns::compiled!(DATA_URL_PATTERN, r#"\A(?:data:[^\s,]*;base64,)"#);
+
+crate::native::patterns::compiled!(SNIPPET_MARK_PATTERN, r#"(?s)>>>(.*?)<<<"#);

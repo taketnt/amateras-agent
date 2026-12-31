@@ -156,6 +156,11 @@ pub fn describe_filters(filters: &Value) -> String {
         parts.join(", ")
     }
 }
+crate::native::patterns::compiled!(
+    DURATION_PATTERN,
+    r#"\A(?:^(\d+(?:\.\d+)?)\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks)$)"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

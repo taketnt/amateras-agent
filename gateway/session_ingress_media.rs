@@ -354,3 +354,15 @@ pub fn reconcile_native_retry(
     }
     Ok(payload)
 }
+
+crate::native::patterns::compiled!(
+    API_IMAGE_NAME_PATTERN,
+    r#"\A(?:api_[0-9a-f]{32}\.(png|jpg|gif|webp))\z"#
+);
+
+crate::native::patterns::compiled!(
+    TOOL_IMAGE_NAME_PATTERN,
+    r#"\A(?:tool_[0-9a-f]{32}\.(png|jpg|gif|webp))\z"#
+);
+
+crate::native::patterns::compiled!(SHA256_NAME_PATTERN, r#"\A(?:[0-9a-f]{64})\z"#);

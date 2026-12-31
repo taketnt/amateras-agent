@@ -172,6 +172,19 @@ pub fn matches_command_leaders(value: &str) -> bool {
     )
 }
 
+crate::native::patterns::compiled!(COMMAND_SEPARATOR_PATTERN, r#"[;&|(){}`]"#);
+
+crate::native::patterns::compiled!(SUBSTITUTION_PATTERN, r#"\$\([^()]*\)|`[^`]*`"#);
+
+crate::native::patterns::compiled!(ASSIGNMENT_WORD_PATTERN, r#"\A(?:[A-Za-z_]\w*\+?=)"#);
+
+crate::native::patterns::compiled!(
+    DECLARATION_ARGUMENT_PATTERN,
+    r#"\A(?:-\S*|[A-Za-z_]\w*(?:\+?=.*)?)\z"#
+);
+
+crate::native::patterns::compiled!(REDIRECTION_PATTERN, r#"\A(?:\d*[<>]+(.*))\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -410,6 +410,13 @@ pub const ORDERED_LITERAL_SECRET_PREFIXES: &[&str] = &[
     "AKIA",
 ];
 
+crate::native::patterns::compiled!(QUERY_SEPARATORS_PATTERN, r#"[\s_-]+"#);
+
+crate::native::patterns::compiled!(
+    SHELL_SCRIPT_FLAG_PATTERN,
+    r#"(?i)\A(?:(?:-[a-z]*c|/c|-command))\z"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

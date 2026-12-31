@@ -54,3 +54,5 @@ crate::hermes_cli::config::readers! {
         inline_shell_timeout => 10,
     }
 }
+
+crate::native::patterns::compiled!(INLINE_SHELL_PATTERN, r#"!`([^`\n]+)`"#);

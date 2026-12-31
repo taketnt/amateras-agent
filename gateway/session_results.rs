@@ -158,3 +158,8 @@ pub fn admission_result(store: &impl AdmissionRepository, id: &str) -> ResultRow
         .settled_result(id, None, None)?
         .and_then(|saved| saved.result))
 }
+
+crate::native::patterns::compiled!(
+    INLINE_MEDIA_PATTERN,
+    r#"\A(?:data:[\w.+-]+/[\w.+-]+;base64,[A-Za-z0-9+/=\s]*)\z"#
+);

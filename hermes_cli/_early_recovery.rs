@@ -402,6 +402,8 @@ pub const ORDERED_GIT_LOCATION_ENV: &[&str] = &[
     "GIT_COMMON_DIR",
 ];
 
+crate::native::patterns::compiled!(OID_PATTERN, r#"\A(?:[0-9a-f]{40}(?:[0-9a-f]{24})?)\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

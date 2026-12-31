@@ -493,3 +493,5 @@ pub fn lookup_folded_permission_forms(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(PIPE_SUBS_PATTERN, r#"[a-z]+(?:\|[a-z]+)+"#);

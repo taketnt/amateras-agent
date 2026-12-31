@@ -484,6 +484,10 @@ pub const ORDERED_TICK_ACTIVITY_FIELDS: &[&str] = &[
     "skipped_nonspawnable",
 ];
 
+crate::native::patterns::compiled!(BOARD_SLUG_PATTERN, r#"^[a-z0-9][a-z0-9\-_]{0,63}$"#);
+
+crate::native::patterns::compiled!(TASK_ID_PROSE_PATTERN, r#"\bt_[a-f0-9]{8,}\b"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -321,7 +321,11 @@ impl ToolRegistry {
         self.get_entry(name, session)?
             .deadline_floor
             .as_ref()
-            .map(|f| f(args))
+            .and_then(|f| {
+                let empty = json!({});
+                let args = if args.is_object() { args } else { &empty };
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(args))).ok()
+            })
             .filter(|v| !v.is_zero())
     }
     /// Availability probes are host-supplied, side-effect-free checks. The host bounds probe execution.

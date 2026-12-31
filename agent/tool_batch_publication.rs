@@ -35,7 +35,7 @@ pub struct ConcurrentBatchLanding {
     turn_token: String,
     total: usize,
     next: usize,
-    admitting: bool,
+    sealed: usize,
     ahead: BTreeMap<usize, Slot>,
     console: BTreeMap<usize, (f64, Value)>,
     failed: bool,
@@ -47,7 +47,7 @@ impl ConcurrentBatchLanding {
             turn_token,
             total,
             next: 0,
-            admitting: true,
+            sealed: 0,
             ahead: BTreeMap::new(),
             console: BTreeMap::new(),
             failed: false,
@@ -87,7 +87,7 @@ impl ConcurrentBatchLanding {
         true
     }
     fn drain(&mut self, host: &mut impl PublicationHost, messages: &mut Vec<Value>) {
-        while !self.failed && !self.admitting {
+        while !self.failed && self.next < self.sealed {
             let Some(slot) = self.ahead.get_mut(&self.next) else {
                 break;
             };
@@ -111,7 +111,9 @@ impl ConcurrentBatchLanding {
         if index >= self.total || index < self.next || self.ahead.contains_key(&index) {
             return;
         }
-        host.tag_turn_row(&mut slot.row, &self.turn_token);
+        if slot.row.is_object() {
+            host.tag_turn_row(&mut slot.row, &self.turn_token);
+        }
         if slot.blocked && slot.row.is_object() {
             slot.row["effect_disposition"] = Value::String("none".into());
         }
@@ -120,7 +122,7 @@ impl ConcurrentBatchLanding {
             self.refuse(host);
             return;
         }
-        let ready = !self.admitting && index == self.next;
+        let ready = index < self.sealed && index == self.next;
         if ready && !Self::join(host, index, &mut slot) {
             self.ahead.insert(index, slot);
             self.refuse(host);
@@ -163,25 +165,38 @@ impl ConcurrentBatchLanding {
         admitted: &[bool],
         results: &mut [Option<Slot>],
     ) {
+        self.segment_progress(host, messages, admitted, results, self.total)
+    }
+
+    /// Only siblings in the current segment share an admission barrier.
+    /// Earlier results must be observed before the next segment starts.
+    pub(super) fn segment_progress(
+        &mut self,
+        host: &mut impl PublicationHost,
+        messages: &mut Vec<Value>,
+        admitted: &[bool],
+        results: &mut [Option<Slot>],
+        end: usize,
+    ) {
         if self.failed || self.finished {
             return;
         }
-        if results.len() != self.total {
+        if end > self.total || end < self.sealed || results.len() != self.total {
             self.refuse(host);
             return;
         }
-        if self.admitting
-            && (0..self.total).all(|i| {
+        if self.sealed < end
+            && (self.sealed..end).all(|i| {
                 i < self.next
                     || self.ahead.contains_key(&i)
                     || admitted.get(i) == Some(&true)
                     || results[i].is_some()
             })
         {
-            self.admitting = false;
+            self.sealed = end;
             self.drain(host, messages);
         }
-        for (i, outcome) in results.iter_mut().enumerate() {
+        for (i, outcome) in results.iter_mut().enumerate().take(end) {
             if self.failed {
                 break;
             }
@@ -207,7 +222,7 @@ impl ConcurrentBatchLanding {
         if results.len() != self.total {
             self.refuse(host);
         }
-        self.admitting = false;
+        self.sealed = self.total;
         self.drain(host, messages);
         for index in 0..self.total {
             if index < self.next || self.ahead.contains_key(&index) {

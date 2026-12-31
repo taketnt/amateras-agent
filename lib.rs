@@ -220,6 +220,10 @@ pub mod persistence {
 pub mod agent {
     pub mod coding_context;
     pub mod skill_bundles;
+    pub mod skill_commands;
+    pub mod skill_preprocessing;
+    pub mod skill_utils;
+    pub mod skills_index_delta;
     pub mod verification_evidence;
     pub mod verify {
         pub mod environment;
@@ -727,6 +731,7 @@ pub mod tools {
     pub mod registry;
     pub mod schema_sanitizer;
     pub mod schemas;
+    pub mod skills_tool;
     pub mod todo_tool;
     pub mod toolsets;
     pub mod web_result_cache;

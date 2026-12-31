@@ -461,6 +461,8 @@ amateras config unset skills.disabled.1
 
 `patch` は複数の設定をまとめて検査します。`set` にキーと値の対応、`unset` に削除するキーの配列を指定します。添字は変更前の配列の先頭を 0 として数えます。キー名に含まれるドットは `\.` と書けます。親子を同時に指定した場合や、削除するキーが存在しない場合は全体を中止します。
 
+配列要素の最後のキーを削除して空になったマッピングは、その要素ごと取り除きます。もともと空だった要素や明示的に設定した空のマッピング、空の配列は残します。管理対象の項目の位置が変わる削除は、一括更新全体を中止します。
+
 ```sh
 changes='{set: {agent.gateway_timeout: 1200}, unset: [skills.disabled.0]}'
 amateras config patch "$changes"
@@ -2937,7 +2939,7 @@ fn run_report(
 | [hermes_cli/cli_cron_lines](hermes_cli/cli_cron_lines.rs) | [hermes_cli/cli_cron_lines.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/cli_cron_lines.py) | 1.0.6 | 一部対応 | 定期ジョブの引数解析、変更と削除の記録。認可・RPCはホスト側 |
 | [hermes_cli/config_effective](hermes_cli/config_effective.rs) | [hermes_cli/config_effective.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_effective.py) | 1.0.6 | 一部対応 | 容量制限付きの読込、環境参照、管理設定、キャッシュと直近正常値の復旧。エラーの型と継承関係（RootConfigUnavailable） |
 | [hermes_cli/config_read_errors](hermes_cli/config_read_errors.rs) | [hermes_cli/config_read_errors.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_read_errors.py) | 1.0.6 | 一部対応 | 読込失敗時の書込拒否と空読込後の変更消失判定。警告の集約は未対応 |
-| [hermes_cli/config_store](hermes_cli/config_store.rs) | [hermes_cli/config_store.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_store.py) | 1.0.6 | 一部対応 | 生設定・実効設定・既定値の合成、変更前の添字による一括更新、指定したキーの保護、ワーカーの変更統合。列挙値と文字列表現の相互変換（ConfigLayer、OnReadError） |
+| [hermes_cli/config_store](hermes_cli/config_store.rs) | [hermes_cli/config_store.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_store.py) | 1.0.6 | 一部対応 | 生設定・実効設定・既定値の合成、変更前の添字による一括更新、指定したキーの保護、ワーカーの変更統合。列挙値と文字列表現の相互変換（ConfigLayer、OnReadError）。配列内の削除で空になったマッピングの整理、添字の別表記と管理項目の移動の検査、変更前の位置に対する一括更新 |
 | [hermes_cli/config_version_stamp](hermes_cli/config_version_stamp.rs) | [hermes_cli/config_version_stamp.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/config_version_stamp.py) | 1.0.6 | 一部対応 | 版番号の判定、LSP移行の要否。実際の移行と書込は未対応 |
 | [hermes_cli/fallback_check](hermes_cli/fallback_check.rs) | [hermes_cli/fallback_check.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/fallback_check.py) | 1.0.6 | 一部対応 | 代替経路の診断。実通信には明示指定と個別認可が必要。`NOT_PROBED`の照合・参照。`VERTEX_PUBLISHER_PATH_PATTERN` のパターン照合 |
 | [hermes_cli/fallback_cmd](hermes_cli/fallback_cmd.rs) | [hermes_cli/fallback_cmd.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/fallback_cmd.py) | 1.0.6 | 一部対応 | 代替経路の一覧・追加・削除と診断。対話処理と保存はホスト側。設定の読み取り（provider、default、model ほか） |

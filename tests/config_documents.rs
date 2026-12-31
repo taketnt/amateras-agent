@@ -882,3 +882,101 @@ fn model_string_promotion_and_nested_type_checks() {
         json!({"default":"first","provider":"custom","base_url":"local"})
     )
 }
+
+fn remove_paths(paths: &[&str]) -> ConfigPatch {
+    ConfigPatch {
+        unset: paths.iter().map(|s| (*s).into()).collect(),
+        ..Default::default()
+    }
+}
+#[test]
+fn list_prune_only_empty_mappings() {
+    let doc = json!({"items":[{"a":{"b":1}},{"a":2,"keep":[]},{},{"x":[1]}]});
+    let patch = remove_paths(&["items.0.a.b", "items.1.a", "items.3.x.0"]);
+    assert_eq!(
+        patch.apply(&doc, &[]).unwrap(),
+        json!({"items":[{"keep":[]},{},{"x":[]}]})
+    );
+    let last = json!({"items":[{"a":1}]});
+    assert_eq!(
+        remove_paths(&["items.0.a"]).apply(&last, &[]).unwrap(),
+        json!({"items":[]})
+    );
+}
+
+#[test]
+fn list_prune_preserves_replacements() {
+    let doc = json!({"items":[{"z":1},{"old":2},{"last":3}]});
+    let mut patch = remove_paths(&["items.0.z", "items.1.old"]);
+    patch.set.insert("items.0.a".into(), json!({}));
+    patch.set.insert("items.2.last".into(), json!(4));
+    assert_eq!(
+        patch.apply(&doc, &[]).unwrap(),
+        json!({"items":[{"a":{}},{"last":4}]})
+    );
+    assert_eq!(doc["items"][2]["last"], 3);
+}
+#[test]
+fn list_prune_nested_batches() {
+    let doc = json!({"groups":[{"x":1},{"inner":[{"a":{"b":1}},{"a":{"b":2}},{"a":{"b":3}}]}]});
+    let patch = remove_paths(&["groups.0.x", "groups.1.inner.0.a.b", "groups.1.inner.2.a.b"]);
+    assert_eq!(
+        patch.apply(&doc, &[]).unwrap(),
+        json!({"groups":[{"inner":[{"a":{"b":2}}]}]})
+    );
+}
+
+#[test]
+fn list_locks_protect_implicit_shifts() {
+    let doc = json!({"v.1":[{"k":1},{"k":2},{"k":3}]});
+    let patch = remove_paths(&["v.1.0.k"]);
+    assert!(patch.apply(&doc, &[r"v\.1.02.k"]).is_err());
+    assert!(remove_paths(&["v.1.0.k"])
+        .apply(&doc, &["v.1.00.k"])
+        .is_err());
+    assert_eq!(
+        remove_paths(&["v.1.2.k"])
+            .apply(&doc, &["v.1.0.k"])
+            .unwrap()["v.1"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(doc["v.1"][0]["k"], 1);
+}
+
+#[test]
+fn list_locks_preserve_numeric_mapping_names() {
+    let doc = json!({"items":{"01":{"v":1},"1":{"v":2}}});
+    assert_eq!(
+        remove_paths(&["items.1.v"])
+            .apply(&doc, &["items.01.v"])
+            .unwrap(),
+        json!({"items":{"01":{"v":1}}})
+    );
+}
+#[test]
+fn list_locks_dotted_ambiguity_before_shift() {
+    let doc = json!({"items":[{"first":true},{}]});
+    let mut patch = remove_paths(&["items.0"]);
+    patch.set.insert("items.1.a.b".into(), json!(1));
+    patch.set.insert(r"items.1.a\.b.c".into(), json!(2));
+    assert!(patch.apply(&doc, &[]).is_err());
+    assert_eq!(doc["items"][1], json!({}));
+}
+#[test]
+fn list_locks_no_partial_write() {
+    let p = Profile::new("items:\n  - a: 1\n  - a: 2\n");
+    let before = fs::read(p.file()).unwrap();
+    let mut store = ConfigStore::for_home(&p.0);
+    assert!(store
+        .patch_keys(
+            &remove_paths(&["items.0.a"]),
+            ExpectedVersion::Any,
+            &["items.1.a"]
+        )
+        .is_err());
+    assert_eq!(fs::read(p.file()).unwrap(), before);
+    assert!(list_config_backups(&p.file(), Some("good")).is_empty());
+}

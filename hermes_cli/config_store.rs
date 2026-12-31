@@ -108,8 +108,66 @@ pub fn validate_patch_keys(sets: &[&str], unsets: &[&str]) -> Result<(), String>
     check_distinct(&paths)
 }
 
-fn change(node: &mut Value, path: &[Part], value: Option<Value>) -> Result<(), String> {
-    let (head, rest) = path.split_first().ok_or("empty configuration path")?;
+fn path_name(path: &[Part]) -> String {
+    path.iter()
+        .map(|p| match p {
+            Part::Field(k) => k.clone(),
+            Part::Index(i) => i.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+// Normalize index aliases only inside lists. A mapping can legally
+// contain two unrelated keys named "01" and "1".
+fn lock_name(mut doc: &Value, key: &str) -> Result<String, String> {
+    let parts = split_key_path(key)?;
+    let mut tail = parts.as_slice();
+    let mut names = Vec::new();
+    while !tail.is_empty() {
+        let (mut name, n) = step(doc, tail);
+        if let Some(items) = doc.as_array() {
+            if let Ok(index) = name.parse::<usize>() {
+                name = index.to_string();
+                doc = items.get(index).unwrap_or(&Value::Null);
+            } else {
+                doc = &Value::Null;
+            }
+        } else {
+            doc = doc.get(&name).unwrap_or(&Value::Null);
+        }
+        names.push(name);
+        tail = &tail[n..];
+    }
+    Ok(names.join("."))
+}
+
+fn check_list_removal(parent: &[Part], index: usize, locks: &[String]) -> Result<(), String> {
+    let prefix = if parent.is_empty() {
+        String::new()
+    } else {
+        format!("{}.", path_name(parent))
+    };
+    if locks.iter().any(|name| {
+        name.strip_prefix(&prefix)
+            .and_then(|tail| tail.split('.').next()?.parse::<usize>().ok())
+            .is_some_and(|locked| locked >= index)
+    }) {
+        return Err("cannot move a managed list item".into());
+    }
+    Ok(())
+}
+
+fn change(
+    node: &mut Value,
+    path: &[Part],
+    depth: usize,
+    value: Option<Value>,
+    locks: &[String],
+) -> Result<(), String> {
+    let (head, rest) = path[depth..]
+        .split_first()
+        .ok_or("empty configuration path")?;
     match head {
         Part::Field(k) => {
             let obj = node.as_object_mut().ok_or("expected mapping")?;
@@ -125,7 +183,7 @@ fn change(node: &mut Value, path: &[Part], value: Option<Value>) -> Result<(), S
             } else {
                 let deleting = value.is_none();
                 let child = obj.entry(k.clone()).or_insert_with(|| json!({}));
-                change(child, rest, value)?;
+                change(child, path, depth + 1, value, locks)?;
                 if deleting && child.as_object().is_some_and(|o| o.is_empty()) {
                     obj.remove(k);
                 }
@@ -135,12 +193,19 @@ fn change(node: &mut Value, path: &[Part], value: Option<Value>) -> Result<(), S
             let items = node.as_array_mut().ok_or("expected list")?;
             let child = items.get_mut(*i).ok_or("index outside list")?;
             if !rest.is_empty() {
-                change(child, rest, value)?
+                let deleting = value.is_none();
+                change(child, path, depth + 1, value, locks)?;
+                // Prune only a mapping emptied by this deletion. An empty
+                // list, or an explicitly assigned {}, is still a value.
+                if !deleting || !child.as_object().is_some_and(|obj| obj.is_empty()) {
+                    return Ok(());
+                }
             } else if let Some(v) = value {
-                *child = v
-            } else {
-                items.remove(*i);
+                *child = v;
+                return Ok(());
             }
+            check_list_removal(&path[..depth], *i, locks)?;
+            items.remove(*i);
         }
     }
     Ok(())
@@ -152,7 +217,7 @@ impl ConfigPatch {
         validate_patch_keys(&sets, &unsets)?;
         let locks = locked
             .iter()
-            .map(|key| split_key_path(key).map(|p| p.join(".")))
+            .map(|key| lock_name(doc, key))
             .collect::<Result<Vec<_>, _>>()?;
         let mut edits = BTreeMap::new();
         let mut names = BTreeSet::new();
@@ -163,32 +228,12 @@ impl ConfigPatch {
             .chain(self.unset.iter().map(|k| (k, None)))
         {
             let path = resolve(doc, key, value.is_none())?;
-            let name = path
-                .iter()
-                .map(|p| match p {
-                    Part::Field(k) => k.clone(),
-                    Part::Index(i) => i.to_string(),
-                })
-                .collect::<Vec<_>>()
-                .join(".");
+            let name = path_name(&path);
             if locks
                 .iter()
                 .any(|lock| lock.split('.').zip(name.split('.')).all(|(a, b)| a == b))
             {
                 return Err("managed configuration path".into());
-            }
-            // Removing a preceding list element would also move a locked index.
-            if value.is_none() && matches!(path.last(), Some(Part::Index(_))) {
-                if let Some((base, index)) = name.rsplit_once('.') {
-                    if locks.iter().any(|k| {
-                        k.strip_prefix(base)
-                            .and_then(|s| s.strip_prefix('.'))
-                            .and_then(|s| s.split('.').next()?.parse::<usize>().ok())
-                            .is_some_and(|i| i >= index.parse().unwrap_or(0))
-                    }) {
-                        return Err("cannot move a managed list item".into());
-                    }
-                }
             }
             if !names.insert(name) || edits.insert(path, value).is_some() {
                 return Err("duplicate configuration target".into());
@@ -196,26 +241,26 @@ impl ConfigPatch {
         }
         check_distinct(&edits.keys().cloned().collect::<Vec<_>>())?;
         let mut result = doc.clone();
-        // Descending order keeps the original list offsets valid.
-        for (path, value) in edits.into_iter().rev() {
-            change(&mut result, &path, value.cloned())?
+        // Apply assignments before pruning, so replacing the only field
+        // of a list entry cannot briefly remove it and shift every sibling.
+        for (path, value) in &edits {
+            if let Some(value) = value {
+                change(&mut result, path, 0, Some((*value).clone()), &locks)?;
+            }
         }
-        for (k, v) in &self.set {
-            if let Some(path) = edits_without_indexes(doc, k)? {
-                if super::config::lookup(&result, &path) != Some(v) {
-                    return Err("ambiguous dotted key".into());
-                }
+        // Verify dotted names while indexes still refer to the input.
+        for key in self.set.keys() {
+            if resolve(&result, key, true)? != resolve(doc, key, false)? {
+                return Err("ambiguous dotted key".into());
+            }
+        }
+        for (path, value) in edits.into_iter().rev() {
+            if value.is_none() {
+                change(&mut result, &path, 0, None, &locks)?;
             }
         }
         Ok(result)
     }
-}
-fn edits_without_indexes(doc: &Value, key: &str) -> Result<Option<Vec<String>>, String> {
-    let path = resolve(doc, key, false)?;
-    if path.iter().any(|item| matches!(item, Part::Index(_))) {
-        return Ok(None);
-    }
-    Ok(Some(split_key_path(key)?))
 }
 
 impl ConfigStore {

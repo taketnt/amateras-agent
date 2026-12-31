@@ -46,6 +46,20 @@ pub struct Usage {
     pub cached_tokens: u64,
 }
 impl Usage {
+    pub fn from_converse(usage: &Value) -> Self {
+        let count = |k: &str| usage[k].as_u64().unwrap_or_default();
+        let cached_tokens = count("cacheReadInputTokens");
+        let prompt_tokens = count("inputTokens")
+            .saturating_add(cached_tokens)
+            .saturating_add(count("cacheWriteInputTokens"));
+        let completion_tokens = count("outputTokens");
+        Self {
+            prompt_tokens,
+            cached_tokens,
+            completion_tokens,
+            total_tokens: prompt_tokens.saturating_add(completion_tokens),
+        }
+    }
     pub fn from_openai(u: &Value) -> Self {
         Self {
             prompt_tokens: u["prompt_tokens"].as_u64().unwrap_or_default(),

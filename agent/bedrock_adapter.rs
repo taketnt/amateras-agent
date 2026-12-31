@@ -22,11 +22,18 @@ fn contents(value: &Value) -> Result<Vec<Value>, String> {
     }
 }
 pub fn convert_messages_to_converse(messages: &[Value]) -> Result<Value, String> {
+    convert_for_model(messages, None)
+}
+pub fn convert_for_model(messages: &[Value], model: Option<&str>) -> Result<Value, String> {
+    let loop_start = messages
+        .iter()
+        .rposition(|m| m["role"] == "user")
+        .unwrap_or(0);
     let mut system = Vec::new();
     let mut rows: Vec<Value> = Vec::new();
     let mut pending = BTreeSet::new();
     let mut seen = BTreeSet::new();
-    for row in messages {
+    for (position, row) in messages.iter().enumerate() {
         let role = row["role"].as_str().ok_or("missing role")?;
         let mut parts = contents(&row["content"])?;
         if matches!(role, "system" | "developer") {
@@ -83,6 +90,7 @@ pub fn convert_messages_to_converse(messages: &[Value]) -> Result<Value, String>
                         parts.push(json!({"toolUse":{"toolUseId":id,"name":name,"input":input}}));
                     }
                 }
+                parts = replay_assistant(row, parts, model, position >= loop_start);
                 "assistant"
             }
             "user" => "user",
@@ -136,15 +144,33 @@ pub fn normalize_converse_response(response: &Value) -> Result<NormalizedRespons
     let blocks = response["output"]["message"]["content"]
         .as_array()
         .ok_or("empty Converse response")?;
-    let mut text = String::new();
-    let mut reasoning = String::new();
+    let mut text = Vec::new();
+    let mut reasoning = Vec::new();
+    let mut details = Vec::new();
+    let mut ordered = Vec::new();
     let mut calls = Vec::new();
     let mut ids = BTreeSet::new();
     for block in blocks {
         if let Some(s) = block["text"].as_str() {
-            text.push_str(s);
-        } else if let Some(s) = block["reasoningContent"]["reasoningText"]["text"].as_str() {
-            reasoning.push_str(s);
+            text.push(s);
+            ordered.push(json!({"text":s}));
+        } else if let Some(reason) = block.get("reasoningContent") {
+            let mut r = Thinking::default();
+            r.absorb(reason);
+            if !r.text.is_empty() {
+                let mut item = json!({"type":"thinking","thinking":r.text});
+                if !r.signature.is_empty() {
+                    item["signature"] = json!(r.signature)
+                }
+                details.push(item);
+                reasoning.push(r.text.clone());
+            }
+            if let Some(data) = &r.redacted {
+                details.push(json!({"type":"redacted_thinking","data":data}));
+            }
+            if !r.text.is_empty() || r.redacted.is_some() || !r.signature.is_empty() {
+                ordered.push(r.finish())
+            }
         } else if let Some(tool) = block.get("toolUse") {
             let id = tool["toolUseId"]
                 .as_str()
@@ -157,6 +183,7 @@ pub fn normalize_converse_response(response: &Value) -> Result<NormalizedRespons
             if !ids.insert(id) || !tool["input"].is_object() {
                 return Err("invalid tool response".into());
             }
+            ordered.push(json!({"toolUse":{"toolUseId":id,"name":name,"input":tool["input"]}}));
             calls.push(build_tool_call(
                 Some(id.to_owned()),
                 name,
@@ -165,26 +192,33 @@ pub fn normalize_converse_response(response: &Value) -> Result<NormalizedRespons
             ));
         }
     }
+    let mut provider_data = json!({"bedrock_content_blocks":ordered});
+    if !details.is_empty() {
+        if let Some(model) = response["modelId"].as_str().filter(|m| !m.is_empty()) {
+            details.push(json!({"type":ISSUER,"model":model}))
+        }
+        provider_data["reasoning_details"] = Value::Array(details);
+    }
     let usage = response
         .get("usage")
         .filter(|u| u.is_object())
-        .map(|u| Usage {
-            prompt_tokens: u["inputTokens"].as_u64().unwrap_or_default(),
-            completion_tokens: u["outputTokens"].as_u64().unwrap_or_default(),
-            total_tokens: u["totalTokens"].as_u64().unwrap_or_default(),
-            cached_tokens: u["cacheReadInputTokens"].as_u64().unwrap_or_default(),
-        });
+        .map(Usage::from_converse);
     let finish = response["stopReason"]
         .as_str()
         .and_then(lookup_stop_reason_to_finish_reason)
         .unwrap_or("stop");
+    let finish = if !calls.is_empty() && finish == "stop" {
+        "tool_calls"
+    } else {
+        finish
+    };
     Ok(NormalizedResponse {
-        content: (!text.is_empty()).then_some(text),
-        reasoning: (!reasoning.is_empty()).then_some(reasoning),
+        content: (!text.is_empty()).then(|| text.join("\n")),
+        reasoning: (!reasoning.is_empty()).then(|| reasoning.join("\n\n")),
         tool_calls: (!calls.is_empty()).then_some(calls),
         usage,
         finish_reason: finish.into(),
-        provider_data: json!({"bedrock_content_blocks":blocks}),
+        provider_data,
         reasoning_promotion_veto: true,
     })
 }
@@ -362,4 +396,446 @@ impl CachePointRejections {
         self.0.insert((model, placement.into()));
         Some(retry)
     }
+}
+
+const ISSUER: &str = "bedrock.native_assistant";
+
+fn redacted_data(reason: &Value) -> Option<String> {
+    let value = reason
+        .get("redactedContent")
+        .or_else(|| reason.get("redactedContentBase64"))?;
+    if let Some(text) = value.as_str() {
+        return (!text.is_empty()).then(|| text.to_owned());
+    }
+    let bytes = serde_json::from_value::<Vec<u8>>(value.clone()).ok()?;
+    (!bytes.is_empty()).then(|| crate::native::base64::encode(&bytes))
+}
+
+fn reasoning_fields(reason: &Value) -> &Value {
+    reason
+        .get("reasoningText")
+        .filter(|v| v.is_object())
+        .unwrap_or(reason)
+}
+
+#[derive(Default)]
+struct Thinking {
+    text: String,
+    signature: String,
+    redacted: Option<String>,
+}
+impl Thinking {
+    fn absorb(&mut self, reason: &Value) -> Option<String> {
+        let fields = reasoning_fields(reason);
+        let text = fields["text"].as_str().unwrap_or_default();
+        self.text.push_str(text);
+        self.signature
+            .push_str(fields["signature"].as_str().unwrap_or_default());
+        if let Some(encoded) = redacted_data(reason) {
+            self.redacted = Some(encoded)
+        }
+        (!text.is_empty()).then(|| text.into())
+    }
+    fn finish(self) -> Value {
+        let mut r = json!({});
+        if !self.text.is_empty() {
+            r["text"] = self.text.into()
+        }
+        if !self.signature.is_empty() {
+            r["signature"] = self.signature.into()
+        }
+        if let Some(data) = self.redacted {
+            r["redactedContentBase64"] = data.into()
+        }
+        json!({"reasoningContent":r})
+    }
+}
+enum PendingBlock {
+    Text(String),
+    Reasoning(Thinking),
+    Tool {
+        id: String,
+        name: String,
+        input: String,
+    },
+}
+impl PendingBlock {
+    fn finish(self) -> Result<Value, String> {
+        match self {
+            Self::Text(s) => Ok(json!({"text":s})),
+            Self::Reasoning(r) => Ok(r.finish()),
+            Self::Tool { id, name, input } => {
+                let args: Value = if input.trim().is_empty() {
+                    json!({})
+                } else {
+                    serde_json::from_str(&input).map_err(|_| "invalid Converse tool JSON")?
+                };
+                if !args.is_object() {
+                    return Err("invalid Converse tool arguments".into());
+                }
+                Ok(json!({"toolUse":{"toolUseId":id,"name":name,"input":args}}))
+            }
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ConverseDelta {
+    Text(String),
+    Reasoning(String),
+    ToolStarted(String),
+}
+
+/// The provider can omit starts for text and interleave fragments from different indexes.
+/// Never publish a tool until its block and the whole message have both closed.
+#[derive(Default)]
+pub struct ConverseStream {
+    pending: std::collections::BTreeMap<u64, PendingBlock>,
+    closed: std::collections::BTreeMap<u64, Value>,
+    current: Option<u64>,
+    started: bool,
+    saw_tool: bool,
+    stopped: Option<String>,
+    usage: Option<Value>,
+    failed: bool,
+}
+impl ConverseStream {
+    fn index(&self, event: &Value, new: bool) -> Result<u64, String> {
+        if let Some(i) = event.get("contentBlockIndex") {
+            return i
+                .as_u64()
+                .ok_or_else(|| "invalid Converse block index".into());
+        }
+        if let Some(i) = self.current.filter(|_| !new) {
+            return Ok(i);
+        }
+        match self.pending.keys().chain(self.closed.keys()).max() {
+            Some(i) => i
+                .checked_add(1)
+                .ok_or_else(|| "Converse block index overflow".into()),
+            None => Ok(0),
+        }
+    }
+    pub fn feed(&mut self, event: &Value) -> Result<Option<ConverseDelta>, String> {
+        if self.failed {
+            return Err("Converse stream already failed".into());
+        }
+        let result = self.accept(event);
+        self.failed = result.is_err();
+        result
+    }
+    fn accept(&mut self, event: &Value) -> Result<Option<ConverseDelta>, String> {
+        let map = event
+            .as_object()
+            .filter(|m| m.len() == 1)
+            .ok_or("invalid Converse event")?;
+        let (name, part) = map.iter().next().ok_or("empty Converse event")?;
+        if name.ends_with("Exception") || name == "error" {
+            return Err("Bedrock stream reported an error".into());
+        }
+        if name == "metadata" {
+            if let Some(usage) = part.get("usage").filter(|u| u.is_object()) {
+                self.usage = Some(usage.clone())
+            }
+            return Ok(None);
+        }
+        if self.stopped.is_some() {
+            return Err("unexpected event after messageStop".into());
+        }
+        if name == "messageStart" {
+            if self.started
+                || !self.pending.is_empty()
+                || !self.closed.is_empty()
+                || part.get("role").is_some_and(|r| r != "assistant")
+            {
+                return Err("invalid Converse message start".into());
+            }
+            self.started = true;
+            return Ok(None);
+        }
+        if name == "messageStop" {
+            if self
+                .pending
+                .values()
+                .any(|b| matches!(b, PendingBlock::Tool { .. }))
+            {
+                return Err("unfinished Converse tool".into());
+            }
+            for (i, b) in std::mem::take(&mut self.pending) {
+                self.closed.insert(i, b.finish()?);
+            }
+            self.stopped = Some(part["stopReason"].as_str().unwrap_or("end_turn").into());
+            return Ok(None);
+        }
+        if !matches!(
+            name.as_str(),
+            "contentBlockStart" | "contentBlockDelta" | "contentBlockStop"
+        ) {
+            return Ok(None);
+        }
+        let i = self.index(part, name == "contentBlockStart")?;
+        if self.closed.contains_key(&i) {
+            return Err("Converse block already closed".into());
+        }
+        if name == "contentBlockStop" {
+            if self.current == Some(i) {
+                self.current = None
+            }
+            if let Some(b) = self.pending.remove(&i) {
+                self.closed.insert(i, b.finish()?);
+            }
+            return Ok(None);
+        }
+        self.current = Some(i);
+        if name == "contentBlockStart" {
+            if self.pending.contains_key(&i) {
+                return Err("duplicate Converse block start".into());
+            }
+            if let Some(t) = part["start"].get("toolUse") {
+                let id = t["toolUseId"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .ok_or("missing tool id")?;
+                let tool = t["name"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .ok_or("missing tool name")?;
+                self.pending.insert(
+                    i,
+                    PendingBlock::Tool {
+                        id: id.into(),
+                        name: tool.into(),
+                        input: String::new(),
+                    },
+                );
+                self.saw_tool = true;
+                return Ok(Some(ConverseDelta::ToolStarted(tool.into())));
+            }
+            return Ok(None);
+        }
+        let d = &part["delta"];
+        if let Some(s) = d["text"].as_str() {
+            let PendingBlock::Text(text) = self
+                .pending
+                .entry(i)
+                .or_insert_with(|| PendingBlock::Text(String::new()))
+            else {
+                return Err("mismatched Converse text block".into());
+            };
+            text.push_str(s);
+            return Ok((!self.saw_tool && !s.is_empty()).then(|| ConverseDelta::Text(s.into())));
+        }
+        if let Some(tool) = d.get("toolUse") {
+            let Some(PendingBlock::Tool { input, .. }) = self.pending.get_mut(&i) else {
+                return Err("orphan Converse tool delta".into());
+            };
+            input.push_str(
+                tool["input"]
+                    .as_str()
+                    .ok_or("invalid Converse tool fragment")?,
+            );
+            return Ok(None);
+        }
+        if let Some(reason) = d.get("reasoningContent") {
+            let PendingBlock::Reasoning(r) = self
+                .pending
+                .entry(i)
+                .or_insert_with(|| PendingBlock::Reasoning(Thinking::default()))
+            else {
+                return Err("mismatched Converse reasoning block".into());
+            };
+            return Ok(r.absorb(reason).map(ConverseDelta::Reasoning));
+        }
+        Ok(None)
+    }
+    pub fn finish(self, model: &str) -> Result<Value, String> {
+        if self.failed {
+            return Err("failed Converse stream".into());
+        }
+        let stop = self
+            .stopped
+            .ok_or("Bedrock stream ended before messageStop")?;
+        let blocks: Vec<_> = self.closed.into_values().collect();
+        if blocks.is_empty() && stop != "content_filtered" && stop != "guardrail_intervened" {
+            return Err("empty Converse stream".into());
+        }
+        Ok(
+            json!({"modelId":model,"stopReason":stop,"usage":self.usage,"output":{"message":{"role":"assistant","content":blocks}}}),
+        )
+    }
+}
+
+pub fn normalize_converse_stream_events(response: &Value) -> Result<NormalizedResponse, String> {
+    let mut stream = ConverseStream::default();
+    for event in response["stream"]
+        .as_array()
+        .ok_or("missing Converse stream")?
+    {
+        stream.feed(event)?;
+    }
+    normalize_converse_response(&stream.finish(response["modelId"].as_str().unwrap_or_default())?)
+}
+
+/// Never let an old sidecar replace edited visible content or resurrect a removed call.
+fn replay_assistant(
+    row: &Value,
+    fallback: Vec<Value>,
+    model: Option<&str>,
+    in_loop: bool,
+) -> Vec<Value> {
+    let field = |key: &str| {
+        row.get(key)
+            .or_else(|| row["provider_data"].get(key))
+            .and_then(Value::as_array)
+    };
+    let details = field("reasoning_details");
+    let issuer = details
+        .into_iter()
+        .flatten()
+        .find(|d| d["type"] == ISSUER)
+        .and_then(|d| d["model"].as_str())
+        .filter(|_| model.is_some());
+    let own = issuer.is_some() && issuer == model;
+    let policy = converse_replay_policy(model);
+    let keep = if own && (in_loop || matches!(policy, "unsigned" | "issuer"))
+        || issuer.is_none() && in_loop && policy != "issuer"
+    {
+        "signed"
+    } else if policy == "signed"
+        && issuer.is_some_and(|id| {
+            !id.contains("application-inference-profile/")
+                && converse_replay_policy(Some(id)) != "signed"
+        })
+    {
+        "strip"
+    } else {
+        policy
+    };
+    if matches!(keep, "issuer" | "strip") {
+        return fallback;
+    }
+    let mut blocks = vec![];
+    let mut visible = vec![];
+    let mut calls = vec![];
+    let append_reason = |out: &mut Vec<Value>, r: &Value| {
+        let fields = reasoning_fields(r);
+        if let Some(text) = fields["text"].as_str().filter(|s| !s.trim().is_empty()) {
+            let mut v = json!({"text":text});
+            if keep == "signed" {
+                if let Some(s) = fields["signature"].as_str().filter(|s| !s.is_empty()) {
+                    v["signature"] = s.into()
+                }
+            }
+            out.push(json!({"reasoningContent":{"reasoningText":v}}));
+        }
+        if keep == "signed" {
+            if let Some(bytes) =
+                redacted_data(r).and_then(|s| crate::native::base64::decode(&s, s.len()))
+            {
+                out.push(json!({"reasoningContent":{"redactedContent":bytes}}));
+            }
+        }
+    };
+    if let Some(ordered) = field("bedrock_content_blocks").filter(|b| !b.is_empty()) {
+        for block in ordered {
+            if let Some(t) = block["text"].as_str() {
+                visible.push(t);
+                blocks.push(text_block(t))
+            } else if let Some(r) = block.get("reasoningContent") {
+                append_reason(&mut blocks, r)
+            } else if block.get("toolUse").is_some() {
+                calls.push(block);
+                blocks.push(block.clone())
+            }
+        }
+        let expected = fallback.iter().filter(|b| b.get("toolUse").is_some());
+        let plain = fallback
+            .iter()
+            .filter_map(|b| b["text"].as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        if calls.into_iter().eq(expected) && visible.join("\n") == plain {
+            return blocks;
+        }
+        return fallback;
+    }
+    for d in details.into_iter().flatten() {
+        match d["type"].as_str() {
+            Some("thinking") => append_reason(
+                &mut blocks,
+                &json!({"text":d["thinking"],"signature":d["signature"]}),
+            ),
+            Some("redacted_thinking") => {
+                append_reason(&mut blocks, &json!({"redactedContentBase64":d["data"]}))
+            }
+            _ => {}
+        }
+    }
+    blocks.extend(fallback);
+    blocks
+}
+
+pub fn recover_from_redacted_reasoning_rejection(error: &str, request: &Value) -> Option<Value> {
+    let lower = error.to_ascii_lowercase();
+    let (_, reason) = lower.split_once("validationexception")?;
+    if !reason.contains("redacted") && !reason.contains("encrypt") {
+        return None;
+    }
+    let mut retry = request.clone();
+    let rows = retry.get_mut("messages")?.as_array_mut()?;
+    let mut changed = false;
+    rows.retain_mut(|row| {
+        let Some(items) = row.get_mut("content").and_then(Value::as_array_mut) else {
+            return true;
+        };
+        let count = items.len();
+        items.retain(|item| item["reasoningContent"].get("redactedContent").is_none());
+        changed |= items.len() != count;
+        count == 0 || !items.is_empty()
+    });
+    changed.then_some(retry)
+}
+
+pub(crate) fn apply_reasoning(model: &str, config: &Value, inference: &mut Value) -> Option<Value> {
+    if config.as_object().is_none_or(|m| m.is_empty()) {
+        return None;
+    }
+    let name = model.to_ascii_lowercase();
+    if name.contains("amazon.nova-2-lite") && config["enabled"] != false {
+        let effort = lookup_nova_effort(
+            &config["effort"]
+                .as_str()
+                .unwrap_or("medium")
+                .to_ascii_lowercase(),
+        )
+        .unwrap_or("high");
+        if effort == "high" {
+            for key in ["temperature", "topP", "maxTokens"] {
+                inference.as_object_mut()?.remove(key);
+            }
+        }
+        return Some(json!({"reasoningConfig":{"type":"enabled","maxReasoningEffort":effort}}));
+    }
+    if !name.starts_with("anthropic.claude")
+        && !name
+            .split_once('.')
+            .is_some_and(|(_, s)| s.starts_with("anthropic.claude"))
+    {
+        return None;
+    }
+    let limit = inference["maxTokens"].as_u64();
+    let mut fields =
+        super::anthropic_adapter::thinking_kwargs(config, model, limit.unwrap_or_default());
+    if fields["thinking"]["type"] == "enabled" {
+        if !name.contains("claude-3") {
+            fields["anthropic_beta"] = json!(["interleaved-thinking-2025-05-14"]);
+        }
+        inference["temperature"] = fields["temperature"].take();
+        if limit.is_some() {
+            inference["maxTokens"] = fields["max_tokens"].take();
+        }
+    }
+    let items = fields.as_object_mut()?;
+    items.retain(|k, _| matches!(k.as_str(), "thinking" | "output_config" | "anthropic_beta"));
+    (!items.is_empty()).then_some(fields)
 }

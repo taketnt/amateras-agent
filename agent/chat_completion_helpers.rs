@@ -174,6 +174,39 @@ pub(crate) enum ReaderUpdate {
     Runaway,
 }
 
+/// Adapt a host-owned Converse event iterator to the same stale and interrupt
+/// monitor as other model calls. Reasoning fragments never go to the text sink.
+pub fn interruptible_converse_stream<I>(
+    control: &super::interrupt_control::InterruptControl,
+    deadlines: (f64, f64),
+    model: String,
+    notify: &mut dyn FnMut(StreamEvent),
+    events: I,
+) -> Result<super::transports::types::NormalizedResponse, String>
+where
+    I: Iterator<Item = Result<Value, String>> + Send + 'static,
+{
+    use super::bedrock_adapter::{normalize_converse_response, ConverseDelta, ConverseStream};
+    let result = interruptible_streaming_api_call(control, deadlines, notify, move |progress| {
+        let mut stream = ConverseStream::default();
+        for raw in events {
+            let delta = match stream.feed(&raw?)? {
+                Some(ConverseDelta::Text(s)) => vec![StreamEvent::Text(s)],
+                Some(ConverseDelta::ToolStarted(s)) => vec![StreamEvent::ToolStarted(s)],
+                Some(ConverseDelta::Reasoning(_)) | None => vec![],
+            };
+            if !progress(ReaderUpdate::Progress(delta)) {
+                return Err("Converse stream cancelled".into());
+            }
+        }
+        stream.finish(&model)
+    })?;
+    if control.is_interrupt_requested() {
+        return Err("turn interrupted".into());
+    }
+    normalize_converse_response(&result)
+}
+
 /// The reader owns its input until the current response has drained. Each
 /// attempt gets a private channel, so a late result can never reach a retry.
 pub(crate) fn interruptible_streaming_api_call(

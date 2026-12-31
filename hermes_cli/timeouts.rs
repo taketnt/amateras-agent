@@ -8,7 +8,7 @@ fn positive(raw: &Value) -> Option<f64> {
         Value::Bool(true) => 1.0,
         _ => raw.as_f64()?,
     };
-    (seconds > 0.0).then_some(seconds)
+    (seconds.is_finite() && seconds > 0.0).then_some(seconds)
 }
 
 pub struct Timeouts<'a> {
@@ -21,6 +21,19 @@ pub struct Timeouts<'a> {
 }
 
 impl Timeouts<'_> {
+    pub fn local_stale(&self, env: &std::collections::BTreeMap<String, String>) -> f64 {
+        self.get_provider_default_stale_timeout(true)
+            .or_else(|| {
+                env.get("AMATERAS_LOCAL_STREAM_STALE_TIMEOUT")?
+                    .trim()
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|v| v.is_finite() && *v > 0.)
+            })
+            .or_else(|| positive(&self.config["agent"]["local_stream_stale_timeout"]))
+            .unwrap_or(900.)
+    }
+
     fn configured(&self, model_key: &str, provider_key: &str) -> Option<f64> {
         if self.provider.is_empty() {
             return None;

@@ -76,6 +76,80 @@ pub struct Clock {
     pub retry_started: Option<f64>,
 }
 impl Deadlines {
+    pub fn for_request(
+        policy: &crate::run_agent::WaitPolicy<'_>,
+        request: &serde_json::Value,
+    ) -> Result<Self, String> {
+        use super::chat_completion_helpers::{
+            bounded_codex_timeout, estimate_request_context_tokens,
+            openai_codex_stale_timeout_floor, CODEX_FIRST_PROGRESS_TIMEOUT_SECONDS,
+        };
+        let mut result = Self {
+            stale_timeout: policy.non_stream_stale(request)?,
+            ..Default::default()
+        };
+        if !policy.codex_responses {
+            return Ok(result);
+        }
+        let tokens = estimate_request_context_tokens(request);
+        let local = super::process_transport::is_local_server(policy.transport);
+        let effort = policy.effort_floor();
+        let idle_default = effort.max(match tokens {
+            100001.. => 180.,
+            50001.. => 120.,
+            10001.. => 60.,
+            _ => 12.,
+        });
+        let first = policy.seconds("AMATERAS_CODEX_TTFB_TIMEOUT_SECONDS");
+        let mut ttfb = first.unwrap_or(120.);
+        if !local {
+            result.stale_timeout = bounded_codex_timeout(
+                result.stale_timeout,
+                tokens,
+                policy
+                    .seconds("AMATERAS_CODEX_HARD_TIMEOUT_SECONDS")
+                    .unwrap_or(1500.),
+            );
+            let strict = policy
+                .env
+                .get("AMATERAS_CODEX_TTFB_STRICT")
+                .is_some_and(|s| {
+                    matches!(
+                        s.trim().to_ascii_lowercase().as_str(),
+                        "true" | "yes" | "on" | "1"
+                    )
+                });
+            let scale_at = policy
+                .seconds("AMATERAS_CODEX_TTFB_DISABLE_ABOVE_TOKENS")
+                .unwrap_or(10000.);
+            if ttfb > 0. && !strict && scale_at > 0. && tokens as f64 >= scale_at {
+                ttfb = ttfb.max(idle_default)
+            }
+            if let Some(cap) = policy
+                .seconds("AMATERAS_CODEX_TTFB_MAX_SECONDS")
+                .filter(|v| *v > 0.)
+            {
+                ttfb = ttfb.min(cap)
+            }
+        } else if first.is_none() {
+            ttfb = ttfb.max(policy.timeouts.local_stale(policy.env))
+        }
+        if first.is_none() {
+            ttfb = ttfb.max(effort)
+        }
+        result.ttfb_timeout = (ttfb > 0.).then_some(ttfb);
+        let idle = policy.seconds("AMATERAS_CODEX_EVENT_STALE_TIMEOUT_SECONDS");
+        result.idle_timeout = Some(idle.unwrap_or(idle_default)).filter(|s| *s > 0.);
+        if !local
+            && policy.openai_codex_backend
+            && openai_codex_stale_timeout_floor(tokens) > 0.
+            && idle.is_none()
+        {
+            result.idle_requires_progress = true;
+            result.progress_timeout = CODEX_FIRST_PROGRESS_TIMEOUT_SECONDS;
+        }
+        Ok(result)
+    }
     pub fn earliest(&self, c: Clock) -> Option<Watchdog> {
         let mut next = self
             .stale_timeout

@@ -183,3 +183,13 @@ impl NonStreamRequest {
         result
     }
 }
+
+impl NonStreamRequest {
+    pub fn planned(
+        request: Value,
+        policy: &crate::run_agent::WaitPolicy<'_>,
+    ) -> Result<Self, String> {
+        let deadlines = Deadlines::for_request(policy, &request)?;
+        Ok(Self { request, deadlines })
+    }
+}

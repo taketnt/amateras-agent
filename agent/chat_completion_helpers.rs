@@ -78,6 +78,9 @@ pub fn bound_openai_codex_stale_timeout(base: f64, tokens: usize) -> f64 {
         .ok()
         .and_then(|s| s.parse::<f64>().ok())
         .unwrap_or(1500.);
+    bounded_codex_timeout(base, tokens, hard)
+}
+pub(crate) fn bounded_codex_timeout(base: f64, tokens: usize, hard: f64) -> f64 {
     let timeout = base.max(openai_codex_stale_timeout_floor(tokens));
     if hard > 0. {
         timeout.min(hard)
@@ -92,6 +95,22 @@ pub fn scale_stale_timeout_for_context(base: f64, tokens: usize) -> f64 {
         _ => base,
     }
 }
+pub fn cap_to_run_budget(timeout: f64, remaining: Option<f64>) -> f64 {
+    remaining
+        .filter(|n| n.is_finite())
+        .map_or(timeout, |n| timeout.min((n * 0.5).max(60.)))
+}
+pub fn cloud_stale_timeout(base: f64, request: &Value) -> f64 {
+    let model = request["model"]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .or_else(|| request["modelId"].as_str())
+        .unwrap_or_default();
+    let floor = super::reasoning_timeouts::get_reasoning_stale_timeout_floor(model)
+        .or_else(|| super::reasoning_timeouts::bedrock_floor(request["modelId"].as_str()?));
+    scale_stale_timeout_for_context(base, estimate_request_context_tokens(request))
+        .max(floor.unwrap_or_default())
+}
 /// Local stdio waits for input rather than opening a network connection.
 /// An explicit general stream timeout uses the context and reasoning floors.
 pub fn local_stream_deadlines(
@@ -105,10 +124,7 @@ pub fn local_stream_deadlines(
             .filter(|v| v.is_finite() && *v > 0.)
     };
     let stale = if let Some(base) = seconds("AMATERAS_STREAM_STALE_TIMEOUT") {
-        let model = request["model"].as_str().unwrap_or_default();
-        scale_stale_timeout_for_context(base, estimate_request_context_tokens(request)).max(
-            super::reasoning_timeouts::get_reasoning_stale_timeout_floor(model).unwrap_or_default(),
-        )
+        cloud_stale_timeout(base, request)
     } else {
         seconds("AMATERAS_LOCAL_STREAM_STALE_TIMEOUT")
             .or_else(|| {

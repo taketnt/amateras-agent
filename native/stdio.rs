@@ -494,7 +494,7 @@ fn invoke(
         preview,
         keys.clone(),
         structured,
-        scope.map(|s| (s, healed, &options["config"])),
+        (scope, healed, options),
     )?;
     let mut reply = match kind {
         RequestKind::Turn(_, Some(_)) => match Attempt::from_response(response, &request, options)?
@@ -540,7 +540,7 @@ fn send(
     preview: bool,
     keys: CarrierKeys,
     structured: bool,
-    repairs: Option<(&RepairScope, usize, &Value)>,
+    (scope, count, options): (Option<&RepairScope>, usize, &Value),
 ) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{
         interruptible_streaming_api_call, local_stream_deadlines,
@@ -558,11 +558,35 @@ fn send(
             crate::hermes_cli::config_backend::read_config_doc(&home).unwrap_or_default()
         };
     let lease = InputLease::acquire(&BUSY)?;
-    let deadlines = local_stream_deadlines(request, &config, |k| std::env::var(k).ok());
+    let provider = options["provider"].as_str().unwrap_or_default();
+    let overrides = &options["config"];
+    let model = options["model"]
+        .as_str()
+        .or_else(|| request["model"].as_str());
+    let env = std::collections::BTreeSet::new();
+    let configured = |source| {
+        crate::hermes_cli::timeouts::Timeouts {
+            config: source,
+            profile: &Value::Null,
+            effective_user_config: source,
+            provider,
+            model,
+            environment_keys: &env,
+        }
+        .get_provider_stale_timeout()
+    };
+    let deadlines = if let Some(stale) = configured(overrides).or_else(|| configured(&config)) {
+        (
+            stale,
+            crate::agent::stream_max_lifetime::resolve_stream_max_lifetime(&config, Some(stale)),
+        )
+    } else {
+        local_stream_deadlines(request, &config, |k| std::env::var(k).ok())
+    };
     if control.is_interrupt_requested() {
         return Err("turn interrupted".into());
     }
-    if let Some((scope, count, overrides)) = repairs {
+    if let Some(scope) = scope {
         let settings = if overrides["agent"]
             .get("sanitizer_heal_escalation_threshold")
             .is_some()

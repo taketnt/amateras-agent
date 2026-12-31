@@ -1,0 +1,23 @@
+//! Model-facing contract only. The host supplies any implementation.
+pub(super) const DEFINITIONS: &str = r####"[
+  [
+    "desktop_ui",
+    {
+      "name": "read_terminal",
+      "description": "Read the in-app terminal pane beside this chat. No args = visible screen + total_lines; page scrollback with start_line (0 = oldest) + count. JSON: {total_lines, start, end, viewport_rows, cursor_row, text}.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_line": {
+            "type": "integer",
+            "description": "0-indexed first line (0 = oldest). Omit for the visible screen."
+          },
+          "count": {
+            "type": "integer",
+            "description": "Lines to read from start_line. Defaults to the visible row count."
+          }
+        }
+      }
+    }
+  ]
+]"####;

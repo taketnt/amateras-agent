@@ -216,3 +216,162 @@ pub fn check_tool_availability(
     }
     (ready, missing)
 }
+
+/// Host opt-in only. No contract is registered merely by building the catalog.
+#[derive(Default, Clone, Copy)]
+pub struct ContractOptions {
+    pub memory: bool,
+    pub user: bool,
+    pub max_children: usize,
+    pub independent_completions: bool,
+}
+#[derive(Clone)]
+pub struct Contract {
+    group: String,
+    schema: Value,
+}
+impl Contract {
+    pub fn schema(&self) -> &Value {
+        &self.schema
+    }
+    pub fn group(&self) -> &str {
+        &self.group
+    }
+    pub fn accepts(&self, args: &Value) -> bool {
+        validate_contract(&self.schema["parameters"], args)
+    }
+    /// Register at session scope with the same contract used to check dispatch.
+    /// The host must enforce resource permissions and implement the tool itself.
+    pub fn register(
+        &self,
+        registry: &mut ToolRegistry,
+        session: &str,
+        run: impl Fn(&ApprovalContext, &Value) -> String + Send + Sync + 'static,
+    ) -> Result<(), &'static str> {
+        use super::registry::{Owner, ToolEntry};
+        let name = self.schema["name"].as_str().ok_or("missing tool name")?;
+        let contract = self.clone();
+        let denied = || serde_json::json!({"error":"invalid tool arguments"}).to_string();
+        let entry = ToolEntry::new(
+            name,
+            &self.group,
+            self.schema.clone(),
+            Owner::Builtin,
+            move |_| denied(),
+        )
+        .with_context_handler(move |ctx, args| {
+            if contract.accepts(args) {
+                run(ctx, args)
+            } else {
+                denied()
+            }
+        });
+        registry.register(Some(session), entry, false)
+    }
+}
+/// Strict arguments for the fixed built-in catalog, not a general JSON Schema engine.
+fn validate_contract(s: &Value, v: &Value) -> bool {
+    if let Some(choices) = s["anyOf"].as_array() {
+        return choices.iter().any(|variant| validate_contract(variant, v));
+    }
+    if s["enum"]
+        .as_array()
+        .is_some_and(|choices| !choices.contains(v))
+    {
+        return false;
+    }
+    let within = |n: usize, min: &str, max: &str| {
+        s[min].as_u64().is_none_or(|lo| n as u64 >= lo)
+            && s[max].as_u64().is_none_or(|hi| n as u64 <= hi)
+    };
+    match s["type"].as_str() {
+        Some("object") => {
+            let Some(map) = v.as_object() else {
+                return false;
+            };
+            if s["required"].as_array().is_some_and(|req| {
+                req.iter()
+                    .any(|key| key.as_str().is_none_or(|key| !map.contains_key(key)))
+            }) {
+                return false;
+            }
+            map.iter().all(|(key, arg)| match s["properties"].get(key) {
+                Some(field) => validate_contract(field, arg),
+                None => {
+                    s["additionalProperties"] == true
+                        || (!s["properties"].is_object() && s["additionalProperties"] != false)
+                }
+            })
+        }
+        Some("array") => v.as_array().is_some_and(|a| {
+            within(a.len(), "minItems", "maxItems")
+                && a.iter().all(|item| validate_contract(&s["items"], item))
+        }),
+        Some("string") => v
+            .as_str()
+            .is_some_and(|text| within(text.chars().count(), "minLength", "maxLength")),
+        Some("boolean") => v.is_boolean(),
+        Some(kind @ ("number" | "integer")) => v.as_f64().is_some_and(|n| {
+            (kind == "number" || v.is_i64() || v.is_u64())
+                && s["minimum"].as_f64().is_none_or(|lo| n >= lo)
+                && s["maximum"].as_f64().is_none_or(|hi| n <= hi)
+        }),
+        _ => false,
+    }
+}
+pub fn contracts(options: ContractOptions) -> BTreeMap<String, Contract> {
+    let mut catalog = BTreeMap::new();
+    for source in [
+        super::annotate_preview_tool::DEFINITIONS,
+        super::browser_cdp_tool::DEFINITIONS,
+        super::browser_dialog_tool::DEFINITIONS,
+        super::browser_use_cli::DEFINITIONS,
+        super::browser_vault_tool::DEFINITIONS,
+        super::clarify_tool::DEFINITIONS,
+        super::close_terminal_tool::DEFINITIONS,
+        super::code_execution_tool::DEFINITIONS,
+        super::cronjob_tools::DEFINITIONS,
+        super::delegate_task_tool::DEFINITIONS,
+        super::drive_preview_tool::DEFINITIONS,
+        super::focus_pane_tool::DEFINITIONS,
+        super::image_generation_tool::DEFINITIONS,
+        super::kanban_tools_schemas::DEFINITIONS,
+        super::memory_tool::DEFINITIONS,
+        super::preview_tool::DEFINITIONS,
+        super::process_manage_tool::DEFINITIONS,
+        super::project_tools::DEFINITIONS,
+        super::react_to_message_tool::DEFINITIONS,
+        super::read_terminal_tool::DEFINITIONS,
+        super::read_window_tool::DEFINITIONS,
+        super::session_search_tool::DEFINITIONS,
+        super::set_theme_tool::DEFINITIONS,
+        super::setup_beat_tool::DEFINITIONS,
+        super::skill_manager_tool::DEFINITIONS,
+        super::tip_tool::DEFINITIONS,
+        super::tour_tool::DEFINITIONS,
+        super::video_generation_tool::DEFINITIONS,
+        super::vision_tools::DEFINITIONS,
+    ] {
+        let definitions: Vec<(String, Value)> =
+            serde_json::from_str(source).expect("static tool definitions");
+        for (group, mut schema) in definitions {
+            let name = schema["name"]
+                .as_str()
+                .expect("static tool name")
+                .to_owned();
+            let enabled = match name.as_str() {
+                "memory" => super::memory_tool::narrow(&mut schema, options.memory, options.user),
+                "delegate_task" => super::delegate_task_tool::narrow(
+                    &mut schema,
+                    options.max_children,
+                    options.independent_completions,
+                ),
+                _ => true,
+            };
+            if enabled {
+                assert!(catalog.insert(name, Contract { group, schema }).is_none());
+            }
+        }
+    }
+    catalog
+}

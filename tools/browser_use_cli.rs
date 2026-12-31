@@ -1,0 +1,32 @@
+//! Model-facing contract only. The host supplies any implementation.
+pub(super) const DEFINITIONS: &str = r####"[
+  [
+    "browser-use",
+    {
+      "name": "browser_exec",
+      "description": "Use the connected browser session and pre-imported browser helpers. Requires the browser-use host.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Python using the pre-imported browser helpers."
+          },
+          "session": {
+            "type": "string",
+            "description": "Named isolated browser session — its own daemon and (on cloud backends) own browser, so concurrent tasks don't share tabs. Reuse the same name on every related call; omit for the shared default session."
+          },
+          "timeout_s": {
+            "type": "integer",
+            "default": 300,
+            "description": "Max seconds to wait for the code to finish.",
+            "maximum": 1800
+          }
+        },
+        "required": [
+          "code"
+        ]
+      }
+    }
+  ]
+]"####;

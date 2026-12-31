@@ -1,0 +1,192 @@
+//! Model-facing contract only. The host supplies any implementation.
+pub(super) const DEFINITIONS: &str = r####"[
+  [
+    "skills",
+    {
+      "name": "skill_manage",
+      "description": "Create, update or delete skills in one atomic batch. Create each skill before other operations on it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "operations": {
+            "type": "array",
+            "description": "Ordered ops (a single edit is a list of one); each names its target skill (lowercase, hyphens/underscores, max 64 chars). Each action is its own shape; another action's text slot is invalid.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "create"
+                      ]
+                    },
+                    "content": {
+                      "type": "string",
+                      "description": "Full SKILL.md text (YAML frontmatter + markdown body)."
+                    },
+                    "category": {
+                      "type": "string",
+                      "description": "Optional category subdir (e.g. 'devops')."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "action",
+                    "content"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "patch"
+                      ]
+                    },
+                    "old_string": {
+                      "type": "string",
+                      "description": "Text to find (same matching semantics as the patch tool)."
+                    },
+                    "new_string": {
+                      "type": "string",
+                      "description": "Replacement; empty string deletes the match."
+                    },
+                    "replace_all": {
+                      "type": "boolean",
+                      "description": "Replace all occurrences.",
+                      "default": false
+                    },
+                    "file_path": {
+                      "type": "string",
+                      "description": "Optional supporting file (write_file's shape); default SKILL.md."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "action",
+                    "old_string",
+                    "new_string"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "patch"
+                      ]
+                    },
+                    "content": {
+                      "type": "string",
+                      "description": "Full SKILL.md rewrite (REPLACES the whole file; last resort — read it via skill_view() first)."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "action",
+                    "content"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "write_file"
+                      ]
+                    },
+                    "file_path": {
+                      "type": "string",
+                      "description": "Path RELATIVE to the skill's own directory, e.g. 'references/api.md' — no leading slash, never absolute; first segment references/, templates/, scripts/, or assets/."
+                    },
+                    "file_content": {
+                      "type": "string",
+                      "description": "Full text of the supporting file."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "action",
+                    "file_path",
+                    "file_content"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "remove_file"
+                      ]
+                    },
+                    "file_path": {
+                      "type": "string",
+                      "description": "Supporting file (write_file's shape)."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "action",
+                    "file_path"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "delete"
+                      ]
+                    },
+                    "absorbed_into": {
+                      "type": "string",
+                      "description": "Curator consolidation only: umbrella skill that absorbed this one (must exist)."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "action"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "operations"
+        ]
+      }
+    }
+  ]
+]"####;

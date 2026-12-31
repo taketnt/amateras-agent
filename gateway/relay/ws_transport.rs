@@ -329,3 +329,12 @@ impl RelayTransport for WebSocketRelayTransport {
             .collect()
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AMATERAS_GATEWAY_ADAPTER_DISCONNECT_TIMEOUT",
+        InputType::Number,
+        None,
+    )]
+};

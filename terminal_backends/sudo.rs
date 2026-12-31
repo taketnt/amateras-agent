@@ -14,3 +14,8 @@ pub fn sudo_invocations(command: &str) -> Result<Vec<Vec<String>>, Incomplete> {
 pub fn count_real_sudo_invocations(command: &str) -> Result<usize, Incomplete> {
     Ok(sudo_invocations(command)?.len())
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("SUDO_PASSWORD", InputType::Text, None)]
+};

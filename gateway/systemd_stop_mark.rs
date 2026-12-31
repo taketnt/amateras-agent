@@ -21,3 +21,8 @@ pub fn main(
     }
     0
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("MAINPID", InputType::Integer, None)]
+};

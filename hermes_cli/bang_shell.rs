@@ -36,3 +36,12 @@ pub fn run_bang_command(
     }
     env.execute(ctx, gate, command, None, None, None).map(Some)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AMATERAS_SESSION_PLATFORM",
+        InputType::Text,
+        None,
+    )]
+};

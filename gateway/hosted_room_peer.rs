@@ -510,3 +510,11 @@ pub fn room_grant_needs_dispatch_refresh(token: &str, now: f64, leeway: f64) -> 
             .and_then(|v| v["expires_at"].as_f64())
             .is_none_or(|expiry| now + leeway.max(0.0) >= expiry)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_HOME", InputType::Text, None),
+        Input::new("AMATERAS_ROOM_LINK_URL", InputType::Text, None),
+    ]
+};

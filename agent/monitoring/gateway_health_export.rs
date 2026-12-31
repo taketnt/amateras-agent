@@ -94,6 +94,16 @@ pub fn emit_snapshot_events(snapshot: &GatewayHealthSnapshot, local: &Monitoring
 pub fn public_events(snapshot: &GatewayHealthSnapshot) -> Vec<Value> {
     project_batch(&snapshot.events)
 }
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("INVOCATION_ID", InputType::Text, None),
+        Input::new("LAUNCHD_SOCKET", InputType::Text, None),
+        Input::new("S6_CMD_ARG0", InputType::Text, None),
+        Input::new("S6_VERSION", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -198,6 +198,11 @@ pub fn answer_ready_owner_early(
         .then_some(reply)
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_MANAGED_DIR", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

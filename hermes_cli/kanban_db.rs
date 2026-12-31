@@ -306,6 +306,29 @@ pub fn recompute_ready(db: &mut Connection, now: i64, failure_limit: Option<i64>
     tx.commit()?;
     Ok(n)
 }
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_KANBAN_BOARD", InputType::Text, None),
+        Input::new(
+            "AMATERAS_KANBAN_CLAIM_TTL_SECONDS",
+            InputType::Integer,
+            None,
+        ),
+        Input::new(
+            "AMATERAS_KANBAN_CRASH_GRACE_SECONDS",
+            InputType::Integer,
+            None,
+        ),
+        Input::new("AMATERAS_KANBAN_HOME", InputType::Text, None),
+        Input::new(
+            "AMATERAS_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS",
+            InputType::Integer,
+            None,
+        ),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

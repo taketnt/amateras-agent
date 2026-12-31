@@ -183,3 +183,8 @@ pub fn load_gateway_config_file(
     apply_env_overrides(&mut data, profile, registry, env, credential_names)?;
     GatewayConfig::from_dict(home, &data)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("GATEWAY_ALLOW_ALL_USERS", InputType::Text, None)]
+};

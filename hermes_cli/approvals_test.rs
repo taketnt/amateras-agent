@@ -304,6 +304,15 @@ pub fn run(words: &[&str], config: &Value, schemas: &Value) -> Output {
         Err((code, out))
     }
 }
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "TERMINAL_DOCKER_MOUNT_CWD_TO_WORKSPACE",
+        InputType::Flag,
+        None,
+    )]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

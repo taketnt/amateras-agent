@@ -199,6 +199,11 @@ pub fn locate_command(name: &str, ctx: &LookupContext, known_dirs: &[&str]) -> R
     }
     Resolution { kind, candidates }
 }
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("PATHEXT", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

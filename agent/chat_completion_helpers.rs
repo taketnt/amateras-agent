@@ -719,6 +719,51 @@ pub fn prompt_cache_scope_for_agent(options: &Value) -> Option<String> {
     resolve_prompt_cache_scope_safe(&input, &options["env"])
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_API_TIMEOUT", InputType::Number, Some("1800.0")),
+        Input::new(
+            "AMATERAS_CODEX_EVENT_STALE_TIMEOUT_SECONDS",
+            InputType::Number,
+            None,
+        ),
+        Input::new(
+            "AMATERAS_CODEX_HARD_TIMEOUT_SECONDS",
+            InputType::Number,
+            Some("1500.0"),
+        ),
+        Input::new(
+            "AMATERAS_CODEX_TTFB_DISABLE_ABOVE_TOKENS",
+            InputType::Number,
+            Some("10000.0"),
+        ),
+        Input::new(
+            "AMATERAS_CODEX_TTFB_MAX_SECONDS",
+            InputType::Number,
+            Some("0.0"),
+        ),
+        Input::new("AMATERAS_CODEX_TTFB_STRICT", InputType::Flag, None),
+        Input::new(
+            "AMATERAS_CODEX_TTFB_TIMEOUT_SECONDS",
+            InputType::Number,
+            Some("120.0"),
+        ),
+        Input::new(
+            "AMATERAS_LOCAL_STREAM_STALE_TIMEOUT",
+            InputType::Number,
+            None,
+        ),
+        Input::new(
+            "AMATERAS_STREAM_READ_TIMEOUT",
+            InputType::Number,
+            Some("120.0"),
+        ),
+        Input::new("AMATERAS_STREAM_RETRIES", InputType::Integer, Some("2")),
+        Input::new("AMATERAS_STREAM_STALE_TIMEOUT", InputType::Number, None),
+    ]
+};
+
 #[cfg(test)]
 mod chat_recovery_tests {
     use super::*;

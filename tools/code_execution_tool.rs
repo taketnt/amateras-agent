@@ -24,3 +24,13 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_RPC_DIR", InputType::Text, None),
+        Input::new("AMATERAS_RPC_PERSISTENT", InputType::Text, None),
+        Input::new("AMATERAS_RPC_SOCKET", InputType::Text, None),
+        Input::new("AMATERAS_RPC_TOKEN", InputType::Text, None),
+    ]
+};

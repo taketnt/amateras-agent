@@ -18,3 +18,14 @@ pub fn should_recover_turn(result: &Value, attempt: usize, max: usize, live_clai
             Some("rate_limit" | "billing" | "upstream_rate_limit")
         )
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_KANBAN_CLAIM_LOCK", InputType::Text, None),
+        Input::new("AMATERAS_KANBAN_DB", InputType::Text, None),
+        Input::new("AMATERAS_KANBAN_RUN_ID", InputType::Text, None),
+        Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None),
+        Input::new("AMATERAS_KANBAN_TURN_RECOVERY", InputType::Text, None),
+    ]
+};

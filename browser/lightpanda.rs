@@ -84,3 +84,8 @@ pub fn launch_lightpanda<T>(
     )?;
     host(&args)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("PATH", InputType::Text, None)]
+};

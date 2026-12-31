@@ -127,3 +127,8 @@ pub fn apply_stop_gates(
     verdict.pending_verification_response = verdict.final_response.take();
     verdict
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None)]
+};

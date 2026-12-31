@@ -13,3 +13,8 @@ pub fn discover_platform_env_vars<'a>(platform: &str, table: &'a Value) -> Vec<&
     vars.sort_unstable();
     vars
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("TELEGRAM_ONBOARDING_URL", InputType::Text, None)]
+};

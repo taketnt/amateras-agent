@@ -233,6 +233,11 @@ impl Pause {
     }
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("XPC_SERVICE_NAME", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

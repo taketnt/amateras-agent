@@ -51,3 +51,8 @@ pub fn hygiene_no_commit_reason(agent: &Value) -> String {
         "in-place commit did not complete".into()
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("GATEWAY_PROXY_URL", InputType::Text, None)]
+};

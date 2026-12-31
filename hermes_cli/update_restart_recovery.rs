@@ -202,6 +202,15 @@ pub fn restart_serve_units(plan: &Recovery, host: &mut impl Supervisor) -> Value
     json!({"verified":verified,"failed":failed})
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_GATEWAY_LOCK_DIR", InputType::Text, None),
+        Input::new("AMATERAS_HOME", InputType::Text, None),
+        Input::new("XDG_STATE_HOME", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

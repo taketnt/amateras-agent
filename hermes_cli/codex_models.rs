@@ -160,6 +160,11 @@ pub fn get_codex_model_ids(
     finalize_codex_models(&hints, &Value::Null)
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("CODEX_HOME", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

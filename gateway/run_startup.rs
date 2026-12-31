@@ -51,3 +51,11 @@ impl Startup {
         self.restore_queue.len()
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_MAX_ITERATIONS", InputType::Text, None),
+        Input::new("AMATERAS_REDACT_SECRETS", InputType::Text, None),
+    ]
+};

@@ -257,6 +257,14 @@ pub fn read_run_record(root: &Path, id: &str) -> Option<(PathBuf, Value)> {
     None
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_ACTION_ID", InputType::Text, None),
+        Input::new("AMATERAS_UPDATE_CORRELATION_ID", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -75,3 +75,11 @@ fn resolves_only_single_components() {
     assert!(!valid_id(&"x".repeat(65)));
     assert!(validate_profile_name("sudo").is_err());
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_HOME", InputType::Text, None),
+        Input::new("PATH", InputType::Text, None),
+    ]
+};

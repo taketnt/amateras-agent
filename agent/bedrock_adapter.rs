@@ -190,3 +190,12 @@ pub fn normalize_converse_response(response: &Value) -> Result<NormalizedRespons
         reasoning_promotion_veto: true,
     })
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AWS_BEARER_TOKEN_BEDROCK",
+        InputType::Text,
+        None,
+    )]
+};

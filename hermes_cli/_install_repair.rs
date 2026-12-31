@@ -139,6 +139,11 @@ pub fn migrate_windows_bin_path(host: &mut impl WindowsInstall, root: &str, home
             && host.replace_user_path_if_unchanged(&entries, &next, kind))
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("PATH", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

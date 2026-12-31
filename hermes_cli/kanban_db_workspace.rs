@@ -691,6 +691,15 @@ pub fn cleanup_workspace(
         let _ = cleanup_one(db, h, layout, &p, true);
     }
 }
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AMATERAS_KANBAN_WORKSPACES_ROOT",
+        InputType::Text,
+        None,
+    )]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

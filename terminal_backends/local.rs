@@ -136,3 +136,11 @@ impl LocalEnvironment {
             .execute(ctx, Some(gate), command, dir, timeout, stdin)
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("INVOCATION_ID", InputType::Text, None),
+        Input::new("SHELL", InputType::Text, None),
+    ]
+};

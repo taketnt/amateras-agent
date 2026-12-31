@@ -132,3 +132,8 @@ pub fn unclean_exit_evidence(
     }
     Some(out)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_HOME", InputType::Text, None)]
+};

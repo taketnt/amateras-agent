@@ -120,6 +120,15 @@ pub fn check_api_connectivity(report: &mut Report, cfg: &Value, host: &dyn Probe
     f
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AWS_EC2_METADATA_DISABLED",
+        InputType::Text,
+        None,
+    )]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

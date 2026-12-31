@@ -874,3 +874,11 @@ pub fn standalone_send(
     )?;
     Ok(json!({"success":true,"message_id":response["name"]}))
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("GOOGLE_APPLICATION_CREDENTIALS", InputType::Text, None),
+        Input::new("GOOGLE_CHAT_SERVICE_ACCOUNT_JSON", InputType::Text, None),
+    ]
+};

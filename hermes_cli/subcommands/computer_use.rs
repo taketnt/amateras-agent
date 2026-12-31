@@ -142,3 +142,8 @@ pub fn commands() -> &'static [Value] {
 pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
     super::_shared::parse(commands(), words)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_CUA_DRIVER_CMD", InputType::Text, None)]
+};

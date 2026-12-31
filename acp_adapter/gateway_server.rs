@@ -223,3 +223,12 @@ impl GatewayAcpAgent {
         Ok(updates)
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_INFERENCE_MODEL", InputType::Text, None),
+        Input::new("AMATERAS_INFERENCE_PROVIDER", InputType::Text, None),
+        Input::new("AMATERAS_MODEL", InputType::Text, None),
+    ]
+};

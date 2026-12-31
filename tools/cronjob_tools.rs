@@ -127,3 +127,11 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("API_SERVER_HOST", InputType::Text, None),
+        Input::new("API_SERVER_PORT", InputType::Integer, None),
+    ]
+};

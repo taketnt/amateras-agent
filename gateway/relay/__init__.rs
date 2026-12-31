@@ -64,3 +64,14 @@ impl RelayConfig {
         is_known_platform(platform) && self.identities.contains_key(platform)
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("GATEWAY_RELAY_BOT_IDS", InputType::Text, None),
+        Input::new("GATEWAY_RELAY_ID", InputType::Text, None),
+        Input::new("GATEWAY_RELAY_PLATFORMS", InputType::Text, None),
+        Input::new("GATEWAY_RELAY_ROUTE_KEYS", InputType::Text, None),
+        Input::new("GATEWAY_RELAY_SECRET", InputType::Text, None),
+    ]
+};

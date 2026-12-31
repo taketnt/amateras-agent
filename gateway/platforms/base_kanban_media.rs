@@ -53,3 +53,11 @@ pub fn board_db_paths(root: &Path) -> Vec<PathBuf> {
         .flat_map(|dir| super::base::sqlite_files("kanban.db").map(move |name| dir.join(name)))
         .collect()
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_KANBAN_ATTACHMENTS_ROOT", InputType::Text, None),
+        Input::new("AMATERAS_KANBAN_HOME", InputType::Text, None),
+    ]
+};

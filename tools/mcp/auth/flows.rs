@@ -113,3 +113,13 @@ impl DashboardOAuthFlow {
         json!({"flow_id":self.flow_id,"server_name":self.server,"status":state})
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("DISPLAY", InputType::Text, None),
+        Input::new("SSH_CLIENT", InputType::Text, None),
+        Input::new("SSH_TTY", InputType::Text, None),
+        Input::new("WAYLAND_DISPLAY", InputType::Text, None),
+    ]
+};

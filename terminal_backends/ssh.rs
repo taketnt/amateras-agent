@@ -174,3 +174,8 @@ impl ControlSockets {
         }
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("XDG_RUNTIME_DIR", InputType::Text, None)]
+};

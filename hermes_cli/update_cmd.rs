@@ -170,6 +170,14 @@ pub fn update_command(words: &[&str]) -> Result<(String, i32), String> {
     Ok((result.to_string(), 0))
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("GIT_SSL_CAINFO", InputType::Text, None),
+        Input::new("SSL_CERT_FILE", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -143,7 +143,10 @@ const SPEC: &str = r###"[
         "name": "check",
         "aliases": [],
         "help": "Check for missing/outdated config",
-        "args": [],
+        "args": [
+          {"key":"environment","flags":["--environment"],"action":"store_true","help":"Inspect declared environment inputs without displaying values"},
+          {"key":"module","flags":["--module"],"help":"Limit --environment to a module or group, such as agent"}
+        ],
         "children": [],
         "defaults": {},
         "dest": "",

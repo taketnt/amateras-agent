@@ -160,3 +160,11 @@ fn expiry_and_loopback() {
     assert!(a.phase("b", "s", "id", t).is_err());
     assert!(a.begin("a", "s", "id", t, end).is_err());
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("SSH_CLIENT", InputType::Text, None),
+        Input::new("SSH_TTY", InputType::Text, None),
+    ]
+};

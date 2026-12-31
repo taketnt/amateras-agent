@@ -164,6 +164,22 @@ pub fn finish_cli_session(id: &str, report: bool) {
     }
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_DISABLE_FAST_CHAT_LAUNCH", InputType::Text, None),
+        Input::new("AMATERAS_GATEWAY_NO_SUPERVISE", InputType::Flag, None),
+        Input::new("AMATERAS_HOME", InputType::Text, None),
+        Input::new("AMATERAS_INFERENCE_PROVIDER", InputType::Text, None),
+        Input::new("AMATERAS_S6_SUPERVISED_CHILD", InputType::Text, None),
+        Input::new("AMATERAS_SUPERVISED_CHILD", InputType::Text, None),
+        Input::new("AMATERAS_TERMUX_DISABLE_FAST_CLI", InputType::Text, None),
+        Input::new("AMATERAS_TERMUX_FORCE_SKILLS_SYNC", InputType::Text, None),
+        Input::new("AMATERAS_TERMUX_PREFETCH_UPDATES", InputType::Text, None),
+        Input::new("INVOCATION_ID", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

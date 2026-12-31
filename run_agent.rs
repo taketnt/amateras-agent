@@ -95,3 +95,12 @@ impl Agent {
         )
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_API_CALL_STALE_TIMEOUT", InputType::Number, None),
+        Input::new("AMATERAS_API_TIMEOUT", InputType::Number, Some("1800.0")),
+        Input::new("TERMINAL_ENV", InputType::Text, None),
+    ]
+};

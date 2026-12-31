@@ -28,3 +28,15 @@ pub fn validate_direct_api_key(url: &str, key: &str) -> Result<(), &'static str>
     }
     Ok(())
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new(
+            "AMATERAS_ANTHROPIC_REFRESH_TIMEOUT_SECONDS",
+            InputType::Number,
+            Some("20"),
+        ),
+        Input::new("CLAUDE_CONFIG_DIR", InputType::Text, None),
+    ]
+};

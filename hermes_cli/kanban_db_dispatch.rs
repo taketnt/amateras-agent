@@ -152,6 +152,15 @@ pub fn clear_failure_counter(db: &mut Connection, id: &str) -> Result<()> {
         Ok(())
     })
 }
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_BIN", InputType::Text, None),
+        Input::new("PATH", InputType::Text, None),
+        Input::new("PATHEXT", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

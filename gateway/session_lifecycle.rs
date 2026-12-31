@@ -312,3 +312,11 @@ pub fn prune_candidates(
         .map(|(k, _)| k.clone())
         .collect()
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_AGENT_TIMEOUT", InputType::Number, Some("1800")),
+        Input::new("AMATERAS_AUTO_CONTINUE_FRESHNESS", InputType::Text, None),
+    ]
+};

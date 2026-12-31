@@ -588,3 +588,12 @@ pub(crate) fn read_skill_file(path: &Path) -> Result<String, LookupError> {
     let mut limit = MAX_ENTRY;
     read_regular_text(path, &mut limit).map_err(|_| LookupError::Refused)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_KANBAN_BOARD", InputType::Text, None),
+        Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None),
+        Input::new("AMATERAS_PLATFORM", InputType::Text, None),
+    ]
+};

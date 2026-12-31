@@ -143,6 +143,12 @@ pub fn prepare_context(
         }
     }
     history.extend_from_slice(earlier);
+    if body["truncation"] == "auto" {
+        super::api_server::auto_truncate_response_history(
+            &mut history,
+            super::api_server::RESPONSES_AUTO_TRUNCATION_HISTORY_LIMIT,
+        );
+    }
     Ok(
         json!({"session_id":selected_session,"conversation_history":history,"user_message":user,"instructions":instructions}),
     )

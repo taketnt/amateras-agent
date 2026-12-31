@@ -237,9 +237,10 @@ impl Run {
         )
     }
 
-    fn execute(&self, body: Value, store: Arc<Store>, gate: Gate) {
+    fn execute(&self, body: Value, history: Vec<Value>, store: Arc<Store>, gate: Gate) {
         let mut agent = Agent {
             approvals: gate,
+            history,
             ..Agent::default()
         };
         let result = agent.turn(body["input"].as_str().unwrap(), &mut Stdio, 12);
@@ -316,6 +317,32 @@ impl Runs {
         key: Option<String>,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
+        self.admit_turn(body, Vec::new(), None, key, actor)
+    }
+
+    pub fn admit_completion(
+        &mut self,
+        request: &super::api_server_openai_routes::CompletionRequest,
+        key: Option<String>,
+        actor: &Actor,
+    ) -> Result<(Value, bool), Failure> {
+        self.admit_turn(
+            json!({"input":request.input}),
+            request.history.clone(),
+            request.context_id.as_deref(),
+            key,
+            actor,
+        )
+    }
+
+    fn admit_turn(
+        &mut self,
+        body: Value,
+        history: Vec<Value>,
+        context_id: Option<&str>,
+        key: Option<String>,
+        actor: &Actor,
+    ) -> Result<(Value, bool), Failure> {
         // Refuse unimplemented session/model options instead of silently dropping them.
         if body.as_object().map(|o| o.len()) != Some(1)
             || !body["input"].is_string()
@@ -323,7 +350,10 @@ impl Runs {
         {
             return Err((400, "invalid_request"));
         }
-        let identity = json!({"body":body,"gateway_session_key":""});
+        let mut identity = json!({"body":body,"gateway_session_key":""});
+        if let Some(id) = context_id {
+            identity["context_id"] = json!(id);
+        }
         let fp = format!("{:x}", Sha256::digest(identity.to_string().as_bytes()));
         if let Some(k) = &key {
             if k.is_empty() || k.len() > 255 || !k.bytes().all(|b| b.is_ascii_graphic()) {
@@ -382,7 +412,7 @@ impl Runs {
         let store = self.store.clone();
         self.current = Some(run.clone());
         if std::thread::Builder::new()
-            .spawn(move || worker.execute(body, store, gate))
+            .spawn(move || worker.execute(body, history, store, gate))
             .is_err()
         {
             let mut live = run.state.lock().unwrap();

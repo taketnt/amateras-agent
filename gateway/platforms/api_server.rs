@@ -7,6 +7,69 @@ use std::{
 };
 use tiny_http::{Method, Request, Response, Server};
 
+/// Preserve the earliest summaries, then fill the budget from the end.
+/// Return messages in their original order even for a merged summary.
+pub fn auto_truncate_response_history(history: &mut Vec<Value>, limit: usize) {
+    if limit == 0 || history.len() <= limit {
+        return;
+    }
+    let mut keep = vec![false; history.len()];
+    let mut left = limit;
+    for (index, row) in history.iter().enumerate() {
+        if crate::agent::compaction::ui::display::is_compaction_summary_message(row) {
+            keep[index] = true;
+            left -= 1;
+            if left == 0 {
+                break;
+            }
+        }
+    }
+    for slot in keep.iter_mut().rev() {
+        if left == 0 {
+            break;
+        }
+        if !*slot {
+            *slot = true;
+            left -= 1;
+        }
+    }
+    let mut flags = keep.into_iter();
+    history.retain(|_| flags.next().unwrap_or(false));
+}
+pub const RESPONSES_AUTO_TRUNCATION_HISTORY_LIMIT: usize = 100;
+
+pub fn project_client_message(message: &Value) -> Value {
+    if message["display_kind"] == "hidden"
+        && message["display_metadata"]["notification_category"] == "diagnostic"
+    {
+        let mut out = json!({"content":""});
+        for key in [
+            "id",
+            "session_id",
+            "role",
+            "timestamp",
+            "display_kind",
+            "platform_message_id",
+        ] {
+            if let Some(v) = message.get(key) {
+                out[key] = v.clone();
+            }
+        }
+        return out;
+    }
+    crate::agent::compaction::ui::display::project_compaction_message_for_display(message)
+        .unwrap_or_else(|| {
+            let mut out = message.as_object().cloned().unwrap_or_default();
+            for key in crate::session_rules::turns::ORDERED_COMPACTION_INTERNAL_FIELDS {
+                out.remove(*key);
+            }
+            out.remove("_compressed_summary");
+            out.insert("content".into(), json!(""));
+            out.insert("display_kind".into(), json!("hidden"));
+            Value::Object(out)
+        })
+}
+
 type Reply = tiny_http::ResponseBox;
 fn json_reply(code: u16, data: Value) -> Reply {
     Response::from_string(data.to_string())
@@ -113,7 +176,7 @@ fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply
     let actor = crate::gateway::approval_actor::Actor::local_operator();
     let (run, replayed) = {
         let mut runs = runs.lock().unwrap();
-        let (receipt, replayed) = runs.admit(json!({"input":options.input}), key, &actor)?;
+        let (receipt, replayed) = runs.admit_completion(&options, key, &actor)?;
         (
             runs.find(receipt["run_id"].as_str().ok_or((500, "invalid_receipt"))?)?,
             replayed,

@@ -2,6 +2,9 @@
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct Selection(Option<bool>);
 impl Selection {
+    pub fn for_groups(groups: Option<&crate::tools::registry::Names>) -> Self {
+        Self(groups.map(|g| g.contains("kanban")))
+    }
     pub fn kanban_toolset_requested(self) -> Option<bool> {
         self.0
     }

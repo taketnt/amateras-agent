@@ -20,8 +20,23 @@ pub struct BuildOptions {
     pub environment_keys: Names,
     pub config_version: Option<String>,
     pub dispatcher_worker: bool,
+    /// Supplied only by the trusted dispatcher, never by model arguments.
+    pub board_task: super::kanban_tools::TaskScope,
+    pub kanban_profile_enabled: bool,
     pub delegated_child: bool,
     pub skip_tool_search_assembly: bool,
+}
+impl BuildOptions {
+    pub fn with_dispatch_context(
+        mut self,
+        context: &crate::agent::delegation_context::DelegationContext,
+        env: &crate::agent::delegation_context::Environment,
+    ) -> Self {
+        self.board_task = super::kanban_tools::TaskScope::from_context(context, env);
+        self.dispatcher_worker = self.board_task.owned;
+        self.delegated_child = context.is_delegated_child_process_context(env);
+        self
+    }
 }
 /// Hooks run on the host's schema data only and cannot add tools to the dispatch selection.
 pub trait SchemaHost {
@@ -109,13 +124,27 @@ pub fn get_tool_definitions(
     let session = &ctx.session_key;
     let catalog = Toolsets::for_session(registry, session);
     let mut key = options.selection.clone();
-    if options.dispatcher_worker && !options.delegated_child {
+    let worker = options.dispatcher_worker || options.board_task.owned;
+    if worker && !options.delegated_child {
         if let Some(enabled) = &mut key.enabled {
             enabled.insert("kanban".into());
         }
     }
     let mut selected = catalog.select_tool_names(&key, &ctx.platform);
+    let requested = super::kanban_toolset_context::Selection::for_groups(key.enabled.as_ref());
+    let board = super::kanban_tools::Access::resolve(
+        options.delegated_child,
+        worker,
+        requested,
+        options.kanban_profile_enabled,
+        false,
+    );
     selected.retain(|n| {
+        if registry.get_toolset_for_tool(n, session) == Some("kanban")
+            && board.check_run(n, options.board_task.run_id).is_err()
+        {
+            return false;
+        }
         if options.dropped.contains(n)
             || (options.hosted
                 && options
@@ -179,10 +208,10 @@ pub fn get_tool_definitions(
             }
         }
     }
-    Ok(Definitions {
-        tools,
-        selection: registry.select(ctx, by_name),
-    })
+    let mut selection = registry.select(ctx, by_name);
+    selection.board_task = options.board_task.clone();
+    selection.board_task.owned = worker;
+    Ok(Definitions { tools, selection })
 }
 pub fn check_toolset_requirements(
     registry: &mut ToolRegistry,
@@ -225,12 +254,68 @@ pub struct ContractOptions {
     pub max_children: usize,
     pub independent_completions: bool,
 }
+/// Static registration details never appear in the model's argument schema.
+#[derive(Clone, Copy, Debug)]
+pub struct Registration {
+    pub name: &'static str,
+    pub icon: &'static str,
+    pub compatibility: &'static [&'static str],
+    pub handler_checked: &'static [&'static str],
+    pub result_limit: Option<usize>,
+    pub asynchronous: bool,
+}
+
+pub(super) struct Source {
+    raw: &'static str,
+    entries: &'static [Registration],
+    cache: std::sync::OnceLock<Vec<(String, Value)>>,
+}
+impl Source {
+    pub(super) const fn new(raw: &'static str, entries: &'static [Registration]) -> Self {
+        Self {
+            raw,
+            entries,
+            cache: std::sync::OnceLock::new(),
+        }
+    }
+    fn definitions(
+        &'static self,
+    ) -> impl Iterator<Item = (&'static Registration, &'static (String, Value))> {
+        let rows = self.cache.get_or_init(|| {
+            let rows: Vec<(String, Value)> =
+                serde_json::from_str(self.raw).expect("static tool definitions");
+            assert_eq!(rows.len(), self.entries.len());
+            for (meta, (_, schema)) in self.entries.iter().zip(&rows) {
+                assert_eq!(meta.name, schema["name"])
+            }
+            rows
+        });
+        self.entries.iter().zip(rows)
+    }
+}
 #[derive(Clone)]
 pub struct Contract {
+    registration: &'static Registration,
     group: String,
     schema: Value,
 }
 impl Contract {
+    pub fn registration(&self) -> &'static Registration {
+        self.registration
+    }
+    /// Compatibility is descriptive. The strict session handler must still
+    /// validate the submitted arguments against the model-facing schema.
+    pub fn compatibility_keys(&self, args: &Value) -> Names {
+        self.registration
+            .compatibility
+            .iter()
+            .filter(|k| {
+                args.get(**k).is_some()
+                    && self.schema["parameters"]["properties"].get(**k).is_none()
+            })
+            .map(|k| k.to_string())
+            .collect()
+    }
     pub fn schema(&self) -> &Value {
         &self.schema
     }
@@ -252,7 +337,7 @@ impl Contract {
         let name = self.schema["name"].as_str().ok_or("missing tool name")?;
         let contract = self.clone();
         let denied = || serde_json::json!({"error":"invalid tool arguments"}).to_string();
-        let entry = ToolEntry::new(
+        let mut entry = ToolEntry::new(
             name,
             &self.group,
             self.schema.clone(),
@@ -266,6 +351,7 @@ impl Contract {
                 denied()
             }
         });
+        entry.apply_registration(self.registration);
         registry.register(Some(session), entry, false)
     }
 }
@@ -322,39 +408,38 @@ fn validate_contract(s: &Value, v: &Value) -> bool {
 pub fn contracts(options: ContractOptions) -> BTreeMap<String, Contract> {
     let mut catalog = BTreeMap::new();
     for source in [
-        super::annotate_preview_tool::DEFINITIONS,
-        super::browser_cdp_tool::DEFINITIONS,
-        super::browser_dialog_tool::DEFINITIONS,
-        super::browser_use_cli::DEFINITIONS,
-        super::browser_vault_tool::DEFINITIONS,
-        super::clarify_tool::DEFINITIONS,
-        super::close_terminal_tool::DEFINITIONS,
-        super::code_execution_tool::DEFINITIONS,
-        super::cronjob_tools::DEFINITIONS,
-        super::delegate_task_tool::DEFINITIONS,
-        super::drive_preview_tool::DEFINITIONS,
-        super::focus_pane_tool::DEFINITIONS,
-        super::image_generation_tool::DEFINITIONS,
-        super::kanban_tools_schemas::DEFINITIONS,
-        super::memory_tool::DEFINITIONS,
-        super::preview_tool::DEFINITIONS,
-        super::process_manage_tool::DEFINITIONS,
-        super::project_tools::DEFINITIONS,
-        super::react_to_message_tool::DEFINITIONS,
-        super::read_terminal_tool::DEFINITIONS,
-        super::read_window_tool::DEFINITIONS,
-        super::session_search_tool::DEFINITIONS,
-        super::set_theme_tool::DEFINITIONS,
-        super::setup_beat_tool::DEFINITIONS,
-        super::skill_manager_tool::DEFINITIONS,
-        super::tip_tool::DEFINITIONS,
-        super::tour_tool::DEFINITIONS,
-        super::video_generation_tool::DEFINITIONS,
-        super::vision_tools::DEFINITIONS,
+        &super::annotate_preview_tool::SOURCE,
+        &super::browser_cdp_tool::SOURCE,
+        &super::browser_dialog_tool::SOURCE,
+        &super::browser_use_cli::SOURCE,
+        &super::browser_vault_tool::SOURCE,
+        &super::clarify_tool::SOURCE,
+        &super::close_terminal_tool::SOURCE,
+        &super::code_execution_tool::SOURCE,
+        &super::cronjob_tools::SOURCE,
+        &super::delegate_task_tool::SOURCE,
+        &super::drive_preview_tool::SOURCE,
+        &super::focus_pane_tool::SOURCE,
+        &super::image_generation_tool::SOURCE,
+        &super::kanban_tools_schemas::SOURCE,
+        &super::memory_tool::SOURCE,
+        &super::preview_tool::SOURCE,
+        &super::process_manage_tool::SOURCE,
+        &super::project_tools::SOURCE,
+        &super::react_to_message_tool::SOURCE,
+        &super::read_terminal_tool::SOURCE,
+        &super::read_window_tool::SOURCE,
+        &super::session_search_tool::SOURCE,
+        &super::set_theme_tool::SOURCE,
+        &super::setup_beat_tool::SOURCE,
+        &super::skill_manager_tool::SOURCE,
+        &super::tip_tool::SOURCE,
+        &super::tour_tool::SOURCE,
+        &super::video_generation_tool::SOURCE,
+        &super::vision_tools::SOURCE,
     ] {
-        let definitions: Vec<(String, Value)> =
-            serde_json::from_str(source).expect("static tool definitions");
-        for (group, mut schema) in definitions {
+        for (registration, (group, definition)) in source.definitions() {
+            let mut schema = definition.clone();
             let name = schema["name"]
                 .as_str()
                 .expect("static tool name")
@@ -369,7 +454,16 @@ pub fn contracts(options: ContractOptions) -> BTreeMap<String, Contract> {
                 _ => true,
             };
             if enabled {
-                assert!(catalog.insert(name, Contract { group, schema }).is_none());
+                assert!(catalog
+                    .insert(
+                        name,
+                        Contract {
+                            registration,
+                            group: group.clone(),
+                            schema
+                        }
+                    )
+                    .is_none());
             }
         }
     }

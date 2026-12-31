@@ -1,5 +1,5 @@
 //! Model-facing contract only. The host supplies any implementation.
-pub(super) const DEFINITIONS: &str = r####"[
+const DEFINITIONS: &str = r####"[
   [
     "kanban",
     {
@@ -566,3 +566,132 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(super) static SOURCE: super::schemas::Source = {
+    use super::schemas::{Registration, Source};
+    Source::new(
+        DEFINITIONS,
+        &[
+            Registration {
+                name: "kanban_show",
+                icon: "📋",
+                compatibility: &[],
+                handler_checked: &[],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_list",
+                icon: "📋",
+                compatibility: &[],
+                handler_checked: &[],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_complete",
+                icon: "✔",
+                compatibility: &[],
+                handler_checked: &[],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_block",
+                icon: "⏸",
+                compatibility: &[],
+                handler_checked: &["reason"],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_schedule",
+                icon: "⏰",
+                compatibility: &[],
+                handler_checked: &[],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_request_review",
+                icon: "👀",
+                compatibility: &[],
+                handler_checked: &["summary"],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_request_changes",
+                icon: "↩",
+                compatibility: &[],
+                handler_checked: &["reason"],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_heartbeat",
+                icon: "💓",
+                compatibility: &[],
+                handler_checked: &[],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_comment",
+                icon: "💬",
+                compatibility: &[],
+                handler_checked: &["task_id", "body"],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_attach",
+                icon: "📎",
+                compatibility: &[],
+                handler_checked: &["filename", "content_base64"],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_attach_url",
+                icon: "📎",
+                compatibility: &["title"],
+                handler_checked: &["url"],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_attachments",
+                icon: "📎",
+                compatibility: &[],
+                handler_checked: &[],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_create",
+                icon: "➕",
+                compatibility: &["project_id", "session_id"],
+                handler_checked: &["title", "assignee"],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_unblock",
+                icon: "▶",
+                compatibility: &[],
+                handler_checked: &["task_id"],
+                result_limit: None,
+                asynchronous: false,
+            },
+            Registration {
+                name: "kanban_link",
+                icon: "🔗",
+                compatibility: &[],
+                handler_checked: &["parent_id", "child_id"],
+                result_limit: None,
+                asynchronous: false,
+            },
+        ],
+    )
+};

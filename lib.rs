@@ -822,6 +822,7 @@ pub mod tools {
     pub mod drive_preview_tool;
     pub mod focus_pane_tool;
     pub mod image_generation_tool;
+    pub mod kanban_tools;
     pub mod kanban_tools_schemas;
     pub mod mcp_elicitation_form;
     pub mod mcp_oauth;

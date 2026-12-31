@@ -1,5 +1,5 @@
 //! Model-facing contract only. The host supplies any implementation.
-pub(super) const DEFINITIONS: &str = r####"[
+const DEFINITIONS: &str = r####"[
   [
     "video_gen",
     {
@@ -51,3 +51,34 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(super) static SOURCE: super::schemas::Source = {
+    use super::schemas::{Registration, Source};
+    Source::new(
+        DEFINITIONS,
+        &[Registration {
+            name: "video_generate",
+            icon: "🎬",
+            compatibility: &[
+                "model_options",
+                "operation",
+                "video_url",
+                "audio_url",
+                "source_request_id",
+                "image_url",
+                "reference_image_urls",
+                "reference_video_urls",
+                "reference_audio_urls",
+                "end_image_url",
+                "camera_motion",
+                "negative_prompt",
+                "audio",
+                "seed",
+                "upscale",
+            ],
+            handler_checked: &[],
+            result_limit: None,
+            asynchronous: false,
+        }],
+    )
+};

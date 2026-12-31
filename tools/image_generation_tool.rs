@@ -1,5 +1,5 @@
 //! Model-facing contract only. The host supplies any implementation.
-pub(super) const DEFINITIONS: &str = r####"[
+const DEFINITIONS: &str = r####"[
   [
     "image_gen",
     {
@@ -30,6 +30,31 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(super) static SOURCE: super::schemas::Source = {
+    use super::schemas::{Registration, Source};
+    Source::new(
+        DEFINITIONS,
+        &[Registration {
+            name: "image_generate",
+            icon: "🎨",
+            compatibility: &[
+                "image_url",
+                "reference_image_urls",
+                "upscale",
+                "creativity",
+                "thinking",
+                "resolution",
+                "intensity",
+                "complexity",
+                "movement",
+            ],
+            handler_checked: &[],
+            result_limit: None,
+            asynchronous: false,
+        }],
+    )
+};
 
 pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};

@@ -1,5 +1,5 @@
 //! Model-facing contract only. The host supplies any implementation.
-pub(super) const DEFINITIONS: &str = r####"[
+const DEFINITIONS: &str = r####"[
   [
     "cronjob",
     {
@@ -127,6 +127,49 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(super) static SOURCE: super::schemas::Source = {
+    use super::schemas::{Registration, Source};
+    Source::new(
+        DEFINITIONS,
+        &[Registration {
+            name: "cronjob_manage",
+            icon: "⏰",
+            compatibility: &[
+                "include_disabled",
+                "monitor_script",
+                "monitor_url",
+                "job_id",
+                "prompt",
+                "schedule",
+                "name",
+                "repeat",
+                "deliver",
+                "failure_deliver",
+                "skill",
+                "skills",
+                "reason",
+                "script",
+                "context_from",
+                "continuity",
+                "enabled_toolsets",
+                "workdir",
+                "no_agent",
+                "attach_to_session",
+                "paused_reason",
+                "pinned",
+                "timezone",
+                "grace_minutes",
+                "jitter_seconds",
+                "catch_up",
+                "wrap_response",
+            ],
+            handler_checked: &[],
+            result_limit: None,
+            asynchronous: false,
+        }],
+    )
+};
 
 pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};

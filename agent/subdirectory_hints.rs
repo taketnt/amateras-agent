@@ -18,22 +18,6 @@ const NAMES: [&str; 6] = [
     "claude.md",
     ".cursorrules",
 ];
-const PRUNE: &[&str] = &[
-    ".git",
-    ".hg",
-    ".svn",
-    "node_modules",
-    "__pycache__",
-    "vendor",
-    "target",
-    "dist",
-    "build",
-    ".venv",
-    "venv",
-    ".tox",
-    ".next",
-    ".cache",
-];
 const MAX_HINT_CHARS: usize = 32_000;
 
 fn first_hint(dir: &Path, budget: &mut u64) -> Option<(&'static str, String)> {
@@ -184,9 +168,6 @@ impl SubdirectoryHintTracker {
         for part in relative.components() {
             match part {
                 Component::Normal(name) => {
-                    if PRUNE.iter().any(|s| name.eq_ignore_ascii_case(s)) {
-                        return;
-                    }
                     current.push(name);
                     if sensitive_path(&current) || current.is_symlink() {
                         return;
@@ -205,6 +186,16 @@ impl SubdirectoryHintTracker {
         for dir in current.ancestors().take(5) {
             if self.visited.contains(dir) || !dir.starts_with(root) {
                 break;
+            }
+            // Test each candidate, not just the leaf. A live parent above
+            // an archived subtree may still have applicable instructions.
+            if dir.strip_prefix(root).is_ok_and(|relative| {
+                relative.iter().any(|part| {
+                    part.to_str()
+                        .is_some_and(super::search_policy::prune_directory)
+                })
+            }) {
+                continue;
             }
             if dir.is_dir() && dir.canonicalize().as_deref().ok() == Some(dir) {
                 dirs.insert(dir.to_owned());

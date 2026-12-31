@@ -97,6 +97,26 @@ impl Workspace {
         let p = fd_path(&handle).join(name);
         Ok((handle, p))
     }
+    // Inspect without reading file contents. A denied or invalid literal
+    // path must never trigger a fallback to splitting the user's input.
+    pub(super) fn search_metadata(&self, path: &str) -> io::Result<fs::Metadata> {
+        if path.is_empty() {
+            return self.handle.metadata();
+        }
+        let (_parent, target) = self.target(path, false)?;
+        let meta = fs::symlink_metadata(target)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if meta.is_file() && meta.nlink() != 1 {
+                return Err(denied());
+            }
+        }
+        if !meta.is_file() && !meta.is_dir() {
+            return Err(denied());
+        }
+        Ok(meta)
+    }
     pub(super) fn entries(&self, relative: &str) -> io::Result<Vec<(String, fs::Metadata)>> {
         let dir = self.directory(relative, false)?;
         let mut items = vec![];

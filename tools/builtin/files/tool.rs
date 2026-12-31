@@ -45,6 +45,7 @@ impl Access<'_> {
 }
 pub struct FileTools {
     workspace: Workspace,
+    check_hidden: bool,
     ledger: FileLedger,
     tracking: BTreeMap<String, Tracker>,
 }
@@ -57,9 +58,15 @@ impl FileTools {
     pub fn new(workspace: Workspace) -> Self {
         Self {
             workspace,
+            check_hidden: false,
             ledger: FileLedger::default(),
             tracking: BTreeMap::new(),
         }
+    }
+    /// Permit a bounded, count-only check of hidden files for complete searches.
+    /// This is host policy, not a model-supplied search argument.
+    pub fn set_hidden_search_diagnostics(&mut self, enabled: bool) {
+        self.check_hidden = enabled;
     }
     pub fn forget_task(&mut self, task: &str) {
         self.ledger.forget_task(task);
@@ -151,10 +158,19 @@ impl FileTools {
                 let result = search::search(
                     &self.workspace,
                     &q,
-                    a.readable,
-                    a.matcher,
-                    a.deadline,
-                    a.cancel,
+                    &search::SearchAccess {
+                        allows: a.readable,
+                        matcher: a.matcher,
+                        deadline: a.deadline,
+                        cancel: a.cancel,
+                        check_hidden: self.check_hidden,
+                    },
+                    |part| {
+                        request["path"] = json!(part);
+                        a.gate
+                            .authorize(a.ctx, name, &request)
+                            .map_err(str::to_owned)
+                    },
                 )?;
                 Ok(result.to_dict(args["densify"] == true))
             }
@@ -366,15 +382,22 @@ mod tests {
     };
     #[test]
     fn authorized_roundtrip_and_escape_denial() {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let nonce = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("amateras-files-{}-{nonce}", std::process::id()));
+        let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tmp");
+        fs::create_dir_all(&base).unwrap();
+        assert!(!base.is_symlink());
+        let root = base.join(format!(
+            "amateras-files-{}-{nonce}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         fs::create_dir(&root).unwrap();
         let mut files = FileTools::new(Workspace::open(&root, |_| true).unwrap());
-        let mut gate=ScopedGate::new("scope",&json!({"tools":{"read_file":"allow","write_file":"allow","patch":"allow","patch(path=blocked)":"deny"}}),|_,_,_|crate::approval::gate::Choice::Deny).unwrap();
+        let mut gate=ScopedGate::new("scope",&json!({"tools":{"read_file":"allow","write_file":"allow","patch":"allow","patch(path=blocked)":"deny","search_files":"allow","search_files(path=blocked)":"deny"}}),|_,_,_|crate::approval::gate::Choice::Deny).unwrap();
         let ctx = ApprovalContext {
             session_key: "scope".into(),
             ..Default::default()
@@ -405,7 +428,21 @@ mod tests {
             .call("read_file", &json!({"path":"sub/a"}), &mut access)
             .unwrap();
         assert_eq!(value["content"], "1|hello");
+        fs::write(root.join("second file"), "hello\nhello").unwrap();
+        let search = |path: &str| json!({"path":path,"pattern":"hello","output_mode":"count"});
+        let results = files
+            .call("search_files", &search("sub, second file"), &mut access)
+            .unwrap();
+        assert_eq!(results["counts"]["sub/a"], 1);
+        assert_eq!(results["counts"]["second file"], 2);
+        assert_eq!(results["total_count"], 3);
+        assert!(files
+            .call("search_files", &search("sub, blocked"), &mut access)
+            .is_err());
         symlink("sub", root.join("shortcut")).unwrap();
+        assert!(files
+            .call("search_files", &search("shortcut"), &mut access)
+            .is_err());
         assert!(files
             .call("read_file", &json!({"path":"shortcut/a"}), &mut access)
             .is_err());

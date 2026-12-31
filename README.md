@@ -239,6 +239,17 @@ let provider = Stdio::with_request_options(opts, |_| {});
 - 文字数の目安はモデルの入力枠の6%を1トークン4文字で換算し、2万〜50万文字に収めます。`context_file_max_chars` で変更できます。超過時は先頭と末尾を残し、省略した見出しを表示します。`prompt.files().sources` で採否を、`prompt.context_lines` で使用量と内訳を確認できます。
 - `SubdirectoryHintTracker` は許可済みのツール呼び出しに対してホストが利用します。新たに訪れた下位ディレクトリの指示を最大5階層まで探し、同じ内容を二重に返しません。コマンドは実行しません。
 
+作業ディレクトリより下にある `.archive`、`vendor`、`backup` など[38種類のディレクトリ](agent/search_policy.rs)は、階層別の指示の探索から除きます。名前は大文字・小文字を区別して照合します。除外対象より上の階層にある指示は引き続き有効です。
+
+### ライブラリで複数の場所を検索する
+
+Linux の `FileTools::call` で `search_files` を使う場合、`path` はまずそのまま1件の相対パスとして調べます。存在しない場合だけ、カンマ区切りか空白区切りで最大64件の候補に分け、各候補の権限を確認します。空白を含む名前を並べる場合は `"src, test data"` のようにカンマで区切ります。
+
+- 同じパスは1回だけ検索します。`order: "modified"` は検索先全体で新しい順に並べます。`output_mode: "count"` の `total_count` は一致した行数で、`offset` と `limit` はファイル単位です。
+- 読み取れない場所は `warning`、ページの続きは `_hint` に示します。探索が10万項目または読み取りが128 MiBの上限を超えた場合は `limit_reason` を返します。
+- 通常は隠しファイルの追加確認をしません。ホストが `FileTools::set_hidden_search_diagnostics(true)` を指定すると、本文検索の先頭ページに全件が収まる場合に、隠しファイルも別に調べます。追加確認は最大512項目、8 MiBまでで、上記の除外規則を適用します。追加の一致はファイル名と件数だけを知らせます。`hidden: true` での通常検索にはこの除外規則を適用しません。
+- 検索は行単位で、既定は部分文字列の一致です。正規表現を使う場合はホストが `Access::matcher` を渡します。`.gitignore` の解釈には未対応です。
+
 ### ライブラリで送信先に合わせて履歴を整える
 
 `Stdio::with_request_options(options, notify)` は標準入出力のまま、送信用に複製した履歴をモデルに合わせて変換します。接続先の選択や外部への送信は行いません。要求だけを作る場合は `agent::turn_api_request::build_api_request` の第3引数に同じ設定を渡せます。
@@ -764,7 +775,8 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [agent/runtime_cwd](agent/runtime_cwd.rs) | [agent/runtime_cwd.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/runtime_cwd.py) | 1.0.6 | 一部対応 | セッションと端末の作業場所の解決、起動場所の制限。環境の取得はホスト側 |
 | [agent/prompt_builder](agent/prompt_builder.rs) | [agent/prompt_builder.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/prompt_builder.py) | 1.0.6 | 一部対応 | 優先順位に沿った指示の探索、検査と省略。スキル索引の生成。環境の自動取得は未対応 |
 | [agent/context_file_sources](agent/context_file_sources.rs) | [agent/context_file_sources.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/context_file_sources.py) | 1.0.6 | 一部対応 | 読み込み状況と推定トークン数。重複を区別し、読み込み時の一覧を保持 |
-| [agent/subdirectory_hints](agent/subdirectory_hints.rs) | [agent/subdirectory_hints.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/subdirectory_hints.py) | 1.0.6 | 一部対応 | ツール引数と端末の移動先からの初回探索。シェル展開は行わない |
+| [agent/subdirectory_hints](agent/subdirectory_hints.rs) | [agent/subdirectory_hints.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/subdirectory_hints.py) | 1.0.6 | 一部対応 | ツール引数と端末の移動先からの初回探索と階層ごとの除外判定。シェル展開は行わない |
+| [agent/search_policy](agent/search_policy.rs) | [agent/search_policy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/search_policy.py) | 1.0.6 | 対応 | 階層別指示の探索と隠しファイルの追加確認に共通の除外名38件 |
 | [agent/system_prompt](agent/system_prompt.rs) | [agent/system_prompt.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/system_prompt.py) | 1.0.6 | 一部対応 | 固定部分、作業場所と可変部分の組み立てと復元。外部連携の内容は呼び出し側が指定 |
 | [agent/provider_outage_budget](agent/provider_outage_budget.rs) | [agent/provider_outage_budget.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/provider_outage_budget.py) | 1.0.6 | 一部対応 | セッションと経路ごとの期限、残り回数、復旧と停止。保存には既存のSQLiteを使用し、接続先URLはダイジェストのみ保存 |
 | [agent/reply_quote](agent/reply_quote.rs) | [agent/reply_quote.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/reply_quote.py) | 1.0.6 | 一部対応 | 返信引用の検査とモデル入力の整形 |
@@ -1845,13 +1857,13 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tools/builtin/files/fuzzy](tools/builtin/files/fuzzy.rs) | [tools/builtin/files/fuzzy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/fuzzy.py) | 1.0.6 | 一部対応 | 曖昧一致の候補選択 |
 | [tools/builtin/files/guards](tools/builtin/files/guards.rs) | [tools/builtin/files/guards.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/guards.py) | 1.0.6 | 一部対応 | 操作前の保護条件 |
 | [tools/builtin/files/lint](tools/builtin/files/lint.rs) | [tools/builtin/files/lint.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/lint.py) | 1.0.6 | 一部対応 | 編集内容の検査 |
-| [tools/builtin/files/models](tools/builtin/files/models.rs) | [tools/builtin/files/models.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/models.py) | 1.0.6 | 一部対応 | ページング・末尾位置・改行と検索集約 |
-| [tools/builtin/files/native](tools/builtin/files/native.rs) | [tools/builtin/files/native.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/native.py) | 1.0.6 | 一部対応 | ローカルファイル処理 |
+| [tools/builtin/files/models](tools/builtin/files/models.rs) | [tools/builtin/files/models.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/models.py) | 1.0.6 | 一部対応 | ページング・末尾位置・改行と検索結果の集約・制限理由・続きの表示 |
+| [tools/builtin/files/native](tools/builtin/files/native.rs) | [tools/builtin/files/native.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/native.py) | 1.0.6 | 一部対応 | Linuxのローカルファイル処理と検索先の種別判定 |
 | [tools/builtin/files/operations](tools/builtin/files/operations.rs) | [tools/builtin/files/operations.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/operations.py) | 1.0.6 | 一部対応 | 承認済みのファイル操作 |
 | [tools/builtin/files/result_paths](tools/builtin/files/result_paths.rs) | [tools/builtin/files/result_paths.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/result_paths.py) | 1.0.6 | 一部対応 | 結果のパス表示 |
-| [tools/builtin/files/search](tools/builtin/files/search.rs) | [tools/builtin/files/search.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/search.py) | 1.0.6 | 一部対応 | 検索と一致箇所の保持 |
+| [tools/builtin/files/search](tools/builtin/files/search.rs) | [tools/builtin/files/search.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/search.py) | 1.0.6 | 一部対応 | 複数の検索先、更新順、前後の行、件数、診断。gitignoreは未対応 |
 | [tools/builtin/files/state](tools/builtin/files/state.rs) | [tools/builtin/files/state.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/state.py) | 1.0.6 | 一部対応 | 読取・変更状態の管理 |
-| [tools/builtin/files/tool](tools/builtin/files/tool.rs) | [tools/builtin/files/tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/tool.py) | 1.0.6 | 一部対応 | ファイル操作の受付 |
+| [tools/builtin/files/tool](tools/builtin/files/tool.rs) | [tools/builtin/files/tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/tool.py) | 1.0.6 | 一部対応 | ファイル操作の受付と検索先ごとの権限確認 |
 | [tools/builtin/files/tracking](tools/builtin/files/tracking.rs) | [tools/builtin/files/tracking.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/tracking.py) | 1.0.6 | 一部対応 | 変更履歴の追跡 |
 | [tools/builtin/files/v4a](tools/builtin/files/v4a.rs) | [tools/builtin/files/v4a.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/builtin/files/v4a.py) | 1.0.6 | 一部対応 | 差分形式の解釈 |
 | [tools/deferral](tools/deferral.rs) | [tools/deferral.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/deferral.py) | 1.0.6 | 一部対応 | 遅延公開するツールの選択と検索 |

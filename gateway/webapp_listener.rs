@@ -70,3 +70,23 @@ pub fn configured_address(block: &Value) -> Result<SocketAddr, &'static str> {
     };
     Ok(SocketAddr::new(ip, port))
 }
+
+/// The listener supplies the externally visible origin when running behind a trusted proxy.
+pub fn application(
+    address: SocketAddr,
+    public_url: Option<&str>,
+    max_body: usize,
+) -> Result<crate::hermes_cli::web_server_app::App, u16> {
+    use crate::hermes_cli::{web_server_app::App, webapp_access};
+    if let Some(raw) = public_url {
+        let url = webapp_access::public_url(raw).ok_or(400u16)?;
+        let (host, prefix) = url[8..].split_once('/').unwrap_or((&url[8..], ""));
+        return App::new(&format!("https://{host}"), prefix, max_body, "webapp");
+    }
+    let origin = if address.ip().is_unspecified() {
+        dial_origin(address.ip(), address.port())
+    } else {
+        format!("http://{address}")
+    };
+    App::new(&origin, "", max_body, "webapp")
+}

@@ -1,0 +1,23 @@
+use serde_json::Value;
+pub fn optional_text(text: &str, strip_slash: bool) -> Option<&str> {
+    let s = text.trim();
+    let s = if strip_slash {
+        s.trim_end_matches('/')
+    } else {
+        s
+    };
+    (!s.is_empty()).then_some(s)
+}
+pub fn string_list(value: &Value, keep_empty: bool) -> Option<Vec<String>> {
+    let values: Vec<_> = match value {
+        Value::String(s) => s.split([',', '\n']).collect(),
+        Value::Array(a) => a.iter().filter_map(Value::as_str).collect(),
+        _ => return None,
+    };
+    let checked: Vec<_> = values
+        .into_iter()
+        .filter_map(|s| optional_text(s, false))
+        .map(str::to_owned)
+        .collect();
+    (keep_empty || !checked.is_empty()).then_some(checked)
+}

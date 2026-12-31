@@ -1,0 +1,18 @@
+use super::dashboard_auth::{prefix::normalise_prefix, request_utils::Origin};
+use std::net::IpAddr;
+pub fn public_url(raw: &str) -> Option<String> {
+    let raw = raw.trim().strip_prefix("https://")?;
+    let (host, path) = raw.split_once('/').unwrap_or((raw, ""));
+    let root = format!("https://{host}");
+    let origin = Origin::parse(&root)?;
+    if origin.host == "localhost"
+        || origin.host.ends_with(".localhost")
+        || origin
+            .host
+            .parse::<IpAddr>()
+            .is_ok_and(|v| !crate::gateway::webapp_listener::specific_address(v))
+    {
+        return None;
+    }
+    Some(format!("{root}{}", normalise_prefix(path).ok()?))
+}

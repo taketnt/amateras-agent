@@ -260,6 +260,7 @@ impl<T: Transport> GatewayClient<T> {
 
 /// One WebSocket per owner. No HTTP proxy, redirect, or automatic retransmission.
 pub struct Socket {
+    loopback: bool,
     incoming: mpsc::Receiver<String>,
     outgoing: mpsc::SyncSender<WriteRequest>,
     queued: Arc<AtomicUsize>,
@@ -272,6 +273,10 @@ struct WriteRequest {
     sent: mpsc::Sender<()>,
 }
 impl Socket {
+    /// Whether the connected address is on the loopback interface.
+    pub fn is_loopback(&self) -> bool {
+        self.loopback
+    }
     /// An explicit URL gets neither a local ticket nor a fallback to local discovery.
     pub fn explicit(url: &str) -> Result<Self, Failure> {
         Self::open(url, None)
@@ -386,6 +391,7 @@ impl Socket {
             owner: None,
             next: 0,
             negotiated: false,
+            loopback: address.ip().is_loopback(),
         })
     }
     pub(crate) fn bind(mut self, owner: &Value) -> Self {

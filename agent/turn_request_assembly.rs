@@ -1,6 +1,6 @@
 use super::{
-    chat_completion_helpers::estimate_request_context_tokens as estimate, message_sanitization,
-    request_tool_rows, tool_history_as_text::tool_history_for_request,
+    message_metadata, message_sanitization, model_metadata, request_tool_rows,
+    tool_history_as_text::tool_history_for_request,
 };
 use serde_json::{json, Value};
 
@@ -20,6 +20,16 @@ pub fn assemble_api_request(
     tools: &[Value],
     options: &Value,
 ) -> AssembledRequest {
+    assemble_with_media(history, tools, options, &mut Default::default())
+}
+/// Reuse one media policy per session when retired clips and screenshot
+/// IDs must remain retired across independent requests.
+pub fn assemble_with_media(
+    history: &[Value],
+    tools: &[Value],
+    options: &Value,
+    media: &mut super::audio_eviction_policy::OutboundMedia,
+) -> AssembledRequest {
     let mut rows = history.to_vec();
     if let Some(system) = options["active_system_prompt"]
         .as_str()
@@ -37,7 +47,13 @@ pub fn assemble_api_request(
     }
     let (mut rows, empty_messages_repaired) =
         super::agent_runtime_helpers::sanitize_with_repair_count(rows);
+    // Resolve repeated call IDs using their durable UIDs before removing
+    // those local fields from the provider copy.
+    for row in &mut rows {
+        message_metadata::prepare_accounting_copy(row);
+    }
     super::agent_runtime_helpers::sanitize_tool_call_arguments(&mut rows);
+    media.prepare(&mut rows, options);
     if !options.is_null() {
         let project = request_tool_rows::tool_call_projection(options);
         let mut clean: Vec<Value> = Vec::with_capacity(rows.len());
@@ -103,17 +119,18 @@ pub fn assemble_api_request(
             std::borrow::Cow::Owned(projected) => projected,
         };
     let super::prompt_caching::PromptCachePlan {
-        messages: api_messages,
+        messages: mut api_messages,
         tools: tools_for_api,
     } = super::agent_runtime_helpers::plan_cache_sections_for_destination(
         api_messages,
         tools_for_api,
         options,
     );
-    let approx_tokens = estimate(&Value::Array(api_messages.clone()));
+    let approx_tokens = model_metadata::for_route(&api_messages, options);
+    message_metadata::drop_request_reasoning_tokens(&mut api_messages);
     let request_pressure_tokens = options["anchored_context_tokens"]
         .as_u64()
-        .map(|n| (n as usize).saturating_add(suffix.chars().count().div_ceil(4)))
+        .map(|n| (n as usize).saturating_add(model_metadata::estimate_tokens_rough(suffix)))
         .unwrap_or_else(|| {
             approx_tokens.max(
                 options["observed_input_tokens"]

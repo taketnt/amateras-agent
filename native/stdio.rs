@@ -6,11 +6,44 @@ use crate::agent::interrupt_control::InterruptControl;
 use crate::agent::reasoning_carriers::{
     active_keys, remember_carriers, CarrierKeys, StreamCarriers,
 };
+use crate::agent::{
+    turn_api_error::{Attempt, ProviderPolicy},
+    turn_recovery::RetryPatch,
+};
 use crate::agent::{turn_response_check::TurnReply, turn_truncation::RetryOptions};
 use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 pub trait Provider {
+    /// Implementations with structured failures can opt into recovery.
+    /// A plain transport Err is never parsed as an HTTP response.
+    fn attempt_for_turn(
+        &mut self,
+        history: &[Value],
+        control: &InterruptControl,
+        retry: RetryOptions,
+        _patch: &RetryPatch,
+    ) -> Result<Attempt, String> {
+        self.complete_for_turn(history, control, retry)
+            .map(Box::new)
+            .map(Attempt::Reply)
+    }
+    fn provider_policy(&self) -> ProviderPolicy {
+        ProviderPolicy::default()
+    }
+    fn wait_for_provider_retry(&mut self, delay: std::time::Duration, control: &InterruptControl) {
+        crate::agent::turn_empty_response::wait_for_retry(delay, control);
+    }
+    /// Return a smaller inline data URL using the host's local codec.
+    /// This callback is never given a remote URL.
+    fn shrink_inline_image(&mut self, _source: &str, _target_bytes: usize) -> Option<String> {
+        None
+    }
+    /// Only the host can attest that its connection is unavailable.
+    fn connection_reachable(&mut self) -> Option<bool> {
+        None
+    }
+
     /// Consulted once at the first empty multi-step completion.
     fn empty_response_guard(&self) -> EmptyResponseGuard {
         EmptyResponseGuard::default()
@@ -80,6 +113,7 @@ impl Stdio {
     /// Receives status on the calling thread. An empty line clears the status.
     pub fn with_wait_notices(mut notify: impl FnMut(&str)) -> impl Provider {
         ObservedStdio {
+            attended: true,
             notify: move |event| {
                 if let StreamEvent::Wait(line) = event {
                     notify(&line)
@@ -105,6 +139,7 @@ impl Stdio {
     ) -> impl Provider {
         let scope = RepairScope::new(monitor, options["session_id"].as_str().unwrap_or_default());
         ObservedStdio {
+            attended: options["attended"] == true,
             notify,
             preview: true,
             options,
@@ -116,6 +151,7 @@ impl Stdio {
         let enabled =
             !quiet && io::stderr().is_terminal() && std::env::var("TERM").as_deref() != Ok("dumb");
         ObservedStdio {
+            attended: enabled,
             notify: move |event| {
                 if enabled {
                     match event {
@@ -136,12 +172,33 @@ impl Stdio {
     }
 }
 struct ObservedStdio<F> {
+    attended: bool,
     scope: RepairScope,
     notify: F,
     preview: bool,
     options: Value,
 }
 impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
+    fn provider_policy(&self) -> ProviderPolicy {
+        ProviderPolicy::from_options(&self.options, &local_config(), self.attended)
+    }
+    fn attempt_for_turn(
+        &mut self,
+        history: &[Value],
+        control: &InterruptControl,
+        retry: RetryOptions,
+        patch: &RetryPatch,
+    ) -> Result<Attempt, String> {
+        invoke(
+            history,
+            RequestKind::Turn(retry, Some(patch)),
+            control,
+            &mut self.notify,
+            self.preview,
+            &self.options,
+            Some(&self.scope),
+        )
+    }
     fn empty_response_guard(&self) -> EmptyResponseGuard {
         local_empty_guard(&self.options)
     }
@@ -153,7 +210,7 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
     ) -> Result<TurnReply, String> {
         exchange(
             history,
-            RequestKind::Turn(retry),
+            RequestKind::Turn(retry, None),
             control,
             &mut self.notify,
             self.preview,
@@ -237,6 +294,26 @@ fn local_policy(options: &Value) -> ContinuationPolicy {
     ContinuationPolicy::from_options(options, &local_config())
 }
 impl Provider for Stdio {
+    fn provider_policy(&self) -> ProviderPolicy {
+        ProviderPolicy::from_options(&Value::Null, &local_config(), false)
+    }
+    fn attempt_for_turn(
+        &mut self,
+        history: &[Value],
+        control: &InterruptControl,
+        retry: RetryOptions,
+        patch: &RetryPatch,
+    ) -> Result<Attempt, String> {
+        invoke(
+            history,
+            RequestKind::Turn(retry, Some(patch)),
+            control,
+            &mut |_| {},
+            false,
+            &Value::Null,
+            None,
+        )
+    }
     fn empty_response_guard(&self) -> EmptyResponseGuard {
         local_empty_guard(&Value::Null)
     }
@@ -248,7 +325,7 @@ impl Provider for Stdio {
     ) -> Result<TurnReply, String> {
         exchange(
             history,
-            RequestKind::Turn(retry),
+            RequestKind::Turn(retry, None),
             control,
             &mut |_| {},
             false,
@@ -309,20 +386,36 @@ impl Provider for Stdio {
         .map(|r| r.message)
     }
 }
-enum RequestKind {
+#[derive(Clone, Copy)]
+enum RequestKind<'a> {
     Single,
     Answer,
-    Turn(RetryOptions),
+    Turn(RetryOptions, Option<&'a RetryPatch>),
 }
 fn exchange(
     history: &[Value],
-    kind: RequestKind,
+    kind: RequestKind<'_>,
     control: &InterruptControl,
     notify: &mut dyn FnMut(StreamEvent),
     preview: bool,
     options: &Value,
     scope: Option<&RepairScope>,
 ) -> Result<TurnReply, String> {
+    match invoke(history, kind, control, notify, preview, options, scope)? {
+        Attempt::Reply(reply) => Ok(*reply),
+        Attempt::Failed(f) => Err(f.diagnostic()),
+    }
+}
+
+fn invoke(
+    history: &[Value],
+    kind: RequestKind<'_>,
+    control: &InterruptControl,
+    notify: &mut dyn FnMut(StreamEvent),
+    preview: bool,
+    options: &Value,
+    scope: Option<&RepairScope>,
+) -> Result<Attempt, String> {
     if control.is_interrupt_requested() {
         return Err("turn interrupted".into());
     }
@@ -333,8 +426,11 @@ fn exchange(
     };
     let (request, healed) =
         crate::agent::turn_api_request::prepare_request(history, &tools, options, |body| {
-            if let RequestKind::Turn(retry) = kind {
+            if let RequestKind::Turn(retry, patch) = kind {
                 retry.apply(body, options);
+                if let Some(patch) = patch {
+                    patch.apply(body);
+                }
             }
             Ok(())
         })?;
@@ -345,21 +441,31 @@ fn exchange(
     let preview = preview
         && !matches!(
             kind,
-            RequestKind::Turn(RetryOptions {
-                output_cap: Some(_),
-                ..
-            })
+            RequestKind::Turn(
+                RetryOptions {
+                    output_cap: Some(_),
+                    ..
+                },
+                _
+            )
         );
+    let structured = matches!(kind, RequestKind::Turn(_, Some(_)));
     let response = send(
         &request,
         control,
         notify,
         preview,
         keys.clone(),
+        structured,
         scope.map(|s| (s, healed, &options["config"])),
     )?;
     let mut reply = match kind {
-        RequestKind::Turn(_) => TurnReply::from_response(response, &request, options)?,
+        RequestKind::Turn(_, Some(_)) => match Attempt::from_response(response, &request, options)?
+        {
+            Attempt::Reply(reply) => *reply,
+            failure => return Ok(failure),
+        },
+        RequestKind::Turn(_, None) => TurnReply::from_response(response, &request, options)?,
         _ => {
             let usage = crate::agent::turn_usage::ResponseUsage::from_response(&response, options);
             TurnReply::measured(
@@ -371,7 +477,7 @@ fn exchange(
     if crate::agent::chat_completion_helpers::has_route(options) {
         remember_carriers(&mut reply.message, &keys);
     }
-    Ok(reply)
+    Ok(Attempt::Reply(Box::new(reply)))
 }
 
 // stdin is a single ordered stream. Never write another request while a
@@ -396,6 +502,7 @@ fn send(
     notify: &mut dyn FnMut(StreamEvent),
     preview: bool,
     keys: CarrierKeys,
+    structured: bool,
     repairs: Option<(&RepairScope, usize, &Value)>,
 ) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{
@@ -431,7 +538,7 @@ fn send(
             .and_then(|_| out.flush())
             .map_err(|e| e.to_string())?;
         drop(out);
-        read_with_carriers(&mut io::stdin().lock(), progress, preview, keys)
+        read_frames(&mut io::stdin().lock(), progress, preview, keys, structured)
     })
 }
 // Keep presentation state private to this reply. Never forward the original
@@ -563,11 +670,21 @@ fn read_monitored(
 ) -> Result<Value, String> {
     read_with_carriers(input, progress, enabled, CarrierKeys::default())
 }
+#[cfg(test)]
 fn read_with_carriers(
     input: &mut impl BufRead,
     progress: &dyn Fn(ReaderUpdate) -> bool,
     enabled: bool,
     keys: CarrierKeys,
+) -> Result<Value, String> {
+    read_frames(input, progress, enabled, keys, false)
+}
+fn read_frames(
+    input: &mut impl BufRead,
+    progress: &dyn Fn(ReaderUpdate) -> bool,
+    enabled: bool,
+    keys: CarrierKeys,
+    structured: bool,
 ) -> Result<Value, String> {
     use crate::agent::chat_completion_helpers::{parse_provider_sse_events, ChatStream};
     // One byte of lookahead distinguishes an oversized response from a clean EOF.
@@ -578,6 +695,9 @@ fn read_with_carriers(
     let mut preview = Preview::default();
     let mut first = true;
     let mut failure: Option<String> = None;
+    let mut rejected: Option<Value> = None;
+    let mut partial = false;
+    let terminated;
     loop {
         let offset = frame.len();
         let n = reader.read_line(&mut frame).map_err(|e| e.to_string())?;
@@ -606,7 +726,27 @@ fn read_with_carriers(
                 .is_some_and(|s| s.eq_ignore_ascii_case("error"))
                 || event["status_code"].as_u64().is_some_and(|v| v >= 400)
             {
+                if failure.is_some() {
+                    partial = true;
+                }
+                if failure.is_none() && structured {
+                    let body = event["data"]
+                        .as_str()
+                        .and_then(|s| serde_json::from_str::<Value>(s).ok())
+                        .unwrap_or(Value::Null);
+                    if body.is_object() {
+                        let mut error = body;
+                        if error["error"].is_null() {
+                            error["error"] = Value::Bool(true);
+                        }
+                        if event["status_code"].as_u64().is_some_and(|n| n >= 400) {
+                            error["status_code"] = event["status_code"].clone();
+                        }
+                        rejected = Some(error);
+                    }
+                }
                 failure.get_or_insert_with(|| "provider returned a stream error".into());
+                continue;
             }
             let data = event["data"].as_str().unwrap_or_default().trim();
             if data.is_empty() {
@@ -618,9 +758,41 @@ fn read_with_carriers(
             }
             // Drain a failed reply to its own terminator so the next turn
             // cannot mistake its remaining chunks for a fresh answer.
+            if let Some(error) = rejected.as_mut() {
+                // Some servers send usage separately. Additional output or
+                // malformed trailers make replay unsafe even after DONE.
+                match serde_json::from_str::<Value>(data) {
+                    Ok(v)
+                        if v["usage"].is_object()
+                            && v.as_object().is_some_and(|fields| {
+                                fields.keys().all(|k| {
+                                    matches!(
+                                        k.as_str(),
+                                        "id" | "object" | "model" | "created" | "usage" | "choices"
+                                    )
+                                })
+                            })
+                            && (v["choices"].is_null()
+                                || v["choices"].as_array().is_some_and(Vec::is_empty)) =>
+                    {
+                        error["usage"] = v["usage"].clone()
+                    }
+                    _ => partial = true,
+                }
+            }
             if failure.is_none() {
                 match serde_json::from_str::<Value>(data) {
                     Ok(chunk) => {
+                        if structured
+                            && (crate::agent::retry_utils::status_of(&chunk)
+                                .is_some_and(|n| n >= 400)
+                                || chunk["prompt_blocked"] == true
+                                || matches!(chunk["status"].as_str(), Some("failed" | "cancelled")))
+                        {
+                            rejected = Some(chunk);
+                            failure = Some("provider returned a stream error".into());
+                            continue;
+                        }
                         let offset = stream.text.len();
                         let tools = stream.feed(&chunk);
                         if stream.runaway() {
@@ -633,6 +805,18 @@ fn read_with_carriers(
                             return Err(REPETITION_ERROR.into());
                         }
                         failure = stream.failure().map(stream_error);
+                        if failure.is_some()
+                            && structured
+                            && (!chunk["error"].is_null()
+                                || !chunk["error_type"].is_null()
+                                || !chunk["error_message"].is_null())
+                        {
+                            rejected = Some(chunk.clone());
+                        }
+                        partial |= crate::agent::turn_api_error::has_partial(&chunk)
+                            || !stream.text.is_empty()
+                            || !stream.refusal.is_empty()
+                            || stream.finish_reason.is_some();
                         if failure.is_none() && chunk["choices"][0].is_object() {
                             let events = if !enabled
                                 || matches!(
@@ -657,11 +841,24 @@ fn read_with_carriers(
             }
         }
         if done || n == 0 {
+            terminated = done;
             break;
         }
         frame.clear();
     }
     if let Some(err) = failure {
+        // Only a drained response owns a complete boundary. EOF, parse
+        // failures and cancellation must not schedule a second request.
+        if let Some(mut error) = rejected.filter(|_| terminated) {
+            if error["usage"].is_null() {
+                error["usage"] = stream.usage;
+            }
+            if error["model"].is_null() {
+                error["model"] = stream.model.into();
+            }
+            error["_partial_stream"] = Value::Bool(partial);
+            return Ok(error);
+        }
         return Err(err);
     }
     let mut response = stream.finish().map_err(|e| stream_error(&e))?;
@@ -1099,5 +1296,134 @@ mod repair_event_tests {
     fn wait_only_subscriber_does_not_receive_model_text_or_warnings() {
         let mut p = Stdio::with_wait_notices(|_| panic!("unexpected status"));
         p.session_warning("notice".into());
+    }
+}
+
+#[cfg(test)]
+mod provider_stream_tests {
+    use super::*;
+    use serde_json::json;
+    fn read(input: &str) -> Result<Value, String> {
+        read_frames(
+            &mut input.as_bytes(),
+            &|_| true,
+            true,
+            CarrierKeys::default(),
+            true,
+        )
+    }
+    const ERROR:&str="event: error\ndata: {\"status_code\":503,\"message\":\"private\",\"usage\":{\"prompt_tokens\":5}}\n\n";
+    const END: &str = "data: [DONE]\n\n";
+    #[test]
+    fn consumes_only_one_response() {
+        let input = format!("{ERROR}{END}{{\"role\":\"assistant\",\"content\":\"next\"}}\n");
+        let mut input = input.as_bytes();
+        let mut take =
+            || read_frames(&mut input, &|_| true, true, CarrierKeys::default(), true).unwrap();
+        let v = take();
+        assert_eq!(v["status_code"], 503);
+        assert_eq!(v["usage"]["prompt_tokens"], 5);
+        assert_eq!(v["_partial_stream"], false);
+        assert_eq!(take()["content"], "next");
+    }
+    #[test]
+    fn strict_transport_does_not_schedule() {
+        let input = format!("{ERROR}{END}");
+        assert!(read_frames(
+            &mut input.as_bytes(),
+            &|_| true,
+            true,
+            CarrierKeys::default(),
+            false
+        )
+        .is_err());
+        for input in [
+            ERROR,
+            "event: error\ndata: bad\n\ndata: [DONE]\n\n",
+            "data: bad\n\ndata: [DONE]\n\n",
+        ] {
+            assert!(read(input).is_err(), "{input}");
+        }
+    }
+    #[test]
+    fn separate_usage_only_trailer() {
+        let body = json!({"error":{"code":"server_error","message":"private"}});
+        let trailer = json!({"choices":[],"usage":{"completion_tokens":9}});
+        for event in ["", "event: error\n"] {
+            let v = read(&format!("{event}data: {body}\n\ndata: {trailer}\n\n{END}")).unwrap();
+            assert_eq!(v["usage"], trailer["usage"]);
+            assert_eq!(v["_partial_stream"], false);
+            assert_eq!(v["error"], body["error"]);
+        }
+    }
+    #[test]
+    fn unexpected_trailers_disable_replay() {
+        for extra in [
+            "data: garbage\n\n",
+            "data: {\"choices\":[{}],\"usage\":{}}\n\n",
+            "data: {\"usage\":{},\"content\":\"x\"}\n\n",
+            ERROR,
+        ] {
+            let v = read(&format!("{ERROR}{extra}{END}")).unwrap();
+            assert_eq!(v["_partial_stream"], true, "{extra}");
+        }
+    }
+    #[test]
+    fn preceding_content_disables_replay() {
+        for delta in [
+            json!({"content":"hello"}),
+            json!({"tool_calls":[{"index":0,"id":"call"}]}),
+            json!({"refusal":"no"}),
+            json!({"reasoning_content":"thinking"}),
+        ] {
+            let chunk = json!({"choices":[{"index":0,"delta":delta}]});
+            let v = read(&format!("data: {chunk}\n\n{ERROR}{END}")).unwrap();
+            assert_eq!(v["_partial_stream"], true, "{delta}");
+        }
+    }
+    #[test]
+    fn malformed_delta_precedes_retryable_status() {
+        let chunk = serde_json::json!({"choices":[{"delta":{"function_call":{"name":"todo"}}}]});
+        assert_eq!(
+            read(&format!("data: {chunk}\n\n{ERROR}{END}")).unwrap_err(),
+            "invalid or empty provider stream"
+        );
+    }
+    #[test]
+    fn provider_boundary_stream_status_without_error_object() {
+        for chunk in [
+            json!({"status_code":503,"retry_after":7}),
+            json!({"status":"cancelled"}),
+            json!({"status":"failed","error":{"code":"server_error"}}),
+            json!({"prompt_blocked":true,"choices":[]}),
+        ] {
+            let v = read(&format!("data: {chunk}\n\n{END}")).unwrap();
+            assert_eq!(v["_partial_stream"], false);
+            assert!(matches!(
+                Attempt::from_response(v, &Value::Null, &Value::Null),
+                Ok(Attempt::Failed(_))
+            ));
+        }
+    }
+    #[test]
+    fn provider_boundary_final_choice_blocks_replay() {
+        let v = read(&format!(
+            "data: {{\"choices\":[{{\"delta\":{{}},\"finish_reason\":\"stop\"}}]}}\n\n{ERROR}{END}"
+        ))
+        .unwrap();
+        assert_eq!(v["_partial_stream"], true);
+    }
+    #[test]
+    fn cancelled_read_cannot_become_replay() {
+        let input =
+            format!("data: {{\"choices\":[{{\"delta\":{{\"content\":\"x\"}}}}]}}\n\n{ERROR}{END}");
+        assert!(read_frames(
+            &mut input.as_bytes(),
+            &|_| false,
+            true,
+            CarrierKeys::default(),
+            true
+        )
+        .is_err());
     }
 }

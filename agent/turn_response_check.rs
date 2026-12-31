@@ -25,6 +25,42 @@ fn meaningful(v: &Value) -> bool {
         _ => true,
     }
 }
+/// Only an absent reply may be requested again. Preserve invalid roles,
+/// filtered answers, interrupted turns and partial streams for validation.
+pub(crate) fn missing_reply(v: &Value) -> bool {
+    if v.is_null() || v.as_object().is_some_and(|o| o.is_empty()) {
+        return true;
+    }
+    if v.get("choices").is_none()
+        || [
+            "role",
+            "finish_reason",
+            "refusal",
+            "_overflow_terminal",
+            "status",
+        ]
+        .iter()
+        .any(|k| meaningful(&v[*k]))
+        || v["display_metadata"]["interrupted"] == true
+        || v["id"] == super::chat_completion_helpers::PARTIAL_STREAM_STUB_ID
+    {
+        return false;
+    }
+    match &v["choices"] {
+        Value::Null => true,
+        Value::Array(rows) => {
+            rows.is_empty()
+                || (rows.len() == 1
+                    && (rows[0].is_null()
+                        || (rows[0].is_object()
+                            && !meaningful(&rows[0]["message"])
+                            && !meaningful(&rows[0]["finish_reason"])
+                            && !meaningful(&rows[0]["delta"])
+                            && !meaningful(&rows[0]["error"]))))
+        }
+        _ => false,
+    }
+}
 pub fn blank_stop(msg: &Value) -> bool {
     let data = &msg["provider_data"];
     msg["finish_reason"] == "stop"

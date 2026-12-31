@@ -376,6 +376,7 @@ pub mod agent {
     pub mod codex_runtime;
     pub mod codex_runtime_history_seed;
     pub mod codex_service_tiers;
+    pub mod media_input;
     pub mod message_metadata;
     pub mod transports {
         pub use __init__::*;
@@ -472,9 +473,11 @@ pub mod agent {
     pub mod anthropic_thinking_replay;
     pub mod api_error_summary;
     pub mod api_request_hooks;
+    pub mod audio_eviction_policy;
     pub mod aux_accounting;
     pub mod auxiliary_async_rebuild;
     pub mod auxiliary_call_outcome;
+    pub mod auxiliary_client;
     pub mod auxiliary_client_registry;
     pub mod auxiliary_codex_response;
     pub mod auxiliary_custom_credentials;
@@ -517,6 +520,7 @@ pub mod agent {
     pub mod gemini_urls;
     pub mod header_merge;
     pub mod history_commentary;
+    pub mod image_eviction_policy;
     pub mod image_routing;
     pub mod inline_tool_executors;
     pub mod intent_ack_wording;
@@ -525,6 +529,7 @@ pub mod agent {
     pub mod interrupt_scope;
     pub mod iteration_budget;
     pub mod message_sanitization;
+    pub mod model_metadata;
     pub mod model_metadata_auth;
     pub mod model_metadata_cache;
     pub mod model_metadata_http;
@@ -541,6 +546,7 @@ pub mod agent {
     pub mod reasoning_promotion;
     pub mod reasoning_summaries;
     pub mod repetition_guard;
+    pub mod replayed_reasoning;
     pub mod reply_quote;
     pub mod request_compat;
     pub mod request_tool_rows;

@@ -196,6 +196,94 @@ mod validation_approval {
         });
         (agent, seen)
     }
+    mod provider_authorization {
+        use super::*;
+        use amateras_agent::agent::{
+            interrupt_control::InterruptControl, turn_api_error::Attempt,
+            turn_recovery::RetryPatch, turn_truncation::RetryOptions,
+        };
+        struct Structured(VecDeque<Value>);
+        impl Provider for Structured {
+            fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+                panic!("single shot")
+            }
+            fn attempt_for_turn(
+                &mut self,
+                h: &[Value],
+                _: &InterruptControl,
+                _: RetryOptions,
+                patch: &RetryPatch,
+            ) -> Result<Attempt, String> {
+                let mut request = json!({"messages":h,"max_tokens":4096});
+                patch.apply(&mut request);
+                Attempt::from_response(
+                    self.0.pop_front().expect("unexpected retry"),
+                    &request,
+                    &Value::Null,
+                )
+            }
+            fn wait_for_provider_retry(&mut self, _: std::time::Duration, _: &InterruptControl) {}
+        }
+        fn attempt_before_call() -> Vec<Value> {
+            vec![
+                json!({"status_code":503}),
+                json!({"status_code":429}),
+                json!({"status_code":402,"message":"can only afford 1,024 tokens"}),
+                json!({"status_code":400,"message":"max_tokens is limited to 1024"}),
+                json!({"choices":[]}),
+            ]
+        }
+        fn done() -> Value {
+            json!({"role":"assistant","content":"done"})
+        }
+        #[test]
+        fn retry_does_not_authorize_tool() {
+            for failure in attempt_before_call() {
+                let (mut a, seen) = prompt_agent(Choice::Deny);
+                let mut script =
+                    Structured([failure, batch(vec![write("TodoList")]), done()].into());
+                a.turn("go", &mut script, 3).unwrap();
+                assert_eq!(seen.lock().unwrap().len(), 1);
+                assert_eq!(a.todos.snapshot()["revision"], 0);
+                assert_eq!(a.tool_tally.refused, 1);
+            }
+        }
+        #[test]
+        fn retry_after_grant_does_not_request_or_reuse_grant() {
+            for failure in attempt_before_call() {
+                let (mut a, seen) = prompt_agent(Choice::Once);
+                let mut script = Structured([batch(vec![write("todo")]), failure, done()].into());
+                a.turn("go", &mut script, 3).unwrap();
+                assert_eq!(seen.lock().unwrap().len(), 1);
+                assert_eq!(a.todos.snapshot()["revision"], 1);
+                assert_eq!(a.turn_summary.tally.total_tools(), 1);
+            }
+        }
+        #[test]
+        fn embedded_failure_does_not_ask_or_dispatch() {
+            for mut call in [
+                batch(vec![write("todo")]),
+                batch(vec![write("todo"), write("todo_list")]),
+            ] {
+                call["error"] = json!({"status_code":503,"retry_after":1});
+                let (mut a, seen) = prompt_agent(Choice::Once);
+                let mut script = Structured([call].into());
+                assert!(a.turn("go", &mut script, 4).is_err());
+                assert!(seen.lock().unwrap().is_empty());
+                assert_eq!(a.todos.snapshot()["revision"], 0);
+            }
+        }
+        #[test]
+        fn fresh_call_requires_fresh_choice() {
+            let (mut a, seen) = prompt_agent(Choice::Once);
+            let call = batch(vec![write("todo")]);
+            let mut script =
+                Structured([call.clone(), json!({"status_code":503}), call, done()].into());
+            assert_eq!(a.turn("go", &mut script, 4).unwrap(), "done");
+            assert_eq!(seen.lock().unwrap().len(), 2);
+            assert_eq!(a.turn_summary.tally.total_tools(), 2);
+        }
+    }
     #[test]
     fn every_repaired_spelling_obeys_canonical_deny() {
         for name in [

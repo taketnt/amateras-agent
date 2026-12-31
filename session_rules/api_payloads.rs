@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 
 pub const RETAINED: &str = "hermes-retained:";
 
-fn decode_base64(encoded: &str) -> Option<Vec<u8>> {
+pub(crate) fn decode_base64(encoded: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(encoded.len() / 4 * 3);
     let mut carry = 0u16;
     let mut bits = 0;

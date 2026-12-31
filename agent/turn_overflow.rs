@@ -221,3 +221,92 @@ impl Recovery {
         }
     }
 }
+
+/// Size evidence contains no copies of the request, media or endpoint.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PayloadLimit {
+    pub limit: Option<usize>,
+    pub user_too_large: bool,
+    targets: [Option<usize>; 2],
+}
+impl PayloadLimit {
+    pub fn from_request(request: &Value, message: &str) -> Option<Self> {
+        use super::compaction::media::{
+            compute_payload_image_target_bytes, parse_payload_limit_bytes,
+        };
+        let rows = request["messages"]
+            .as_array()
+            .filter(|rows| !rows.is_empty())?;
+        let total = serde_json::to_vec(request).ok()?.len();
+        let limit = parse_payload_limit_bytes(message);
+        let user_too_large = limit.is_some_and(|n| last_user_message_bytes(rows) >= n);
+        let targets = [false, true]
+            .map(|aggressive| compute_payload_image_target_bytes(rows, total, message, aggressive));
+        Some(Self {
+            limit,
+            user_too_large,
+            targets,
+        })
+    }
+    pub fn improved(self, before: &[Value], after: &[Value]) -> bool {
+        let (old, new) = (bytes(before), bytes(after));
+        new > 0
+            && new < old
+            && (self.limit.is_some_and(|limit| new < limit) || (new as f64) < (old as f64) * 0.95)
+    }
+}
+
+/// The provider owns the image codec. Cache successful substitutions for
+/// this turn only, without ever rewriting stored user or tool messages.
+#[derive(Default)]
+pub(crate) struct PayloadRecovery {
+    images: super::compaction::media::ImageCache,
+    attempts: usize,
+}
+impl PayloadRecovery {
+    pub fn apply(&mut self, rows: &mut std::borrow::Cow<'_, [Value]>) {
+        if self.images.has_cached_image_shrinks() {
+            self.images
+                .apply_cached_image_shrinks(&Default::default(), rows.to_mut());
+        }
+    }
+    pub fn shrink(
+        &mut self,
+        agent: &crate::Agent,
+        provider: &mut impl crate::Provider,
+        e: PayloadLimit,
+    ) -> bool {
+        let Some(target) = e.targets.get(self.attempts).copied().flatten() else {
+            return false;
+        };
+        self.attempts += 1;
+        let mut rows = std::borrow::Cow::Borrowed(agent.history());
+        self.apply(&mut rows);
+        self.images.shrink_and_cache_image_parts(
+            &Default::default(),
+            rows.to_mut(),
+            target,
+            true,
+            |src, limit| {
+                if agent.interrupts.is_interrupt_requested() || !inline_image(src) {
+                    return None;
+                }
+                provider
+                    .shrink_inline_image(src, limit)
+                    .filter(|url| inline_image(url))
+            },
+        )
+    }
+}
+fn inline_image(url: &str) -> bool {
+    url.split_once(',').is_some_and(|(prefix, data)| {
+        matches!(
+            prefix,
+            "data:image/png;base64"
+                | "data:image/jpeg;base64"
+                | "data:image/webp;base64"
+                | "data:image/gif;base64"
+        ) && !data.is_empty()
+            && data.is_ascii()
+    })
+}

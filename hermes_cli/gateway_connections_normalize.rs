@@ -299,6 +299,11 @@ pub fn normalize_registry(raw: &Value) -> Value {
     out
 }
 
+crate::native::failure::named! {
+    ConnectionStoreError: ["ValueError", "Exception"],
+    ConnectionStoreBusy: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

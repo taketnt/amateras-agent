@@ -238,6 +238,10 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::failure::named! {
+    ClipRefused: ["ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

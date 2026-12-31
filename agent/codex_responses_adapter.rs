@@ -145,3 +145,7 @@ crate::native::records::record! {
         current_issuer_model: Option<String>,
     }
 }
+
+crate::native::failure::named! {
+    CodexUnsupportedVideoError: ["ValueError", "Exception"],
+}

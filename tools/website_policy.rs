@@ -110,3 +110,7 @@ crate::hermes_cli::config::readers! {
         security => {},
     }
 }
+
+crate::native::failure::named! {
+    WebsitePolicyError: ["Exception"],
+}

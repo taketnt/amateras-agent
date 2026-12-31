@@ -188,3 +188,7 @@ pub fn substitution_depth(command: &str) -> Scan<usize> {
     })?;
     Ok(depth)
 }
+
+crate::native::failure::named! {
+    ParserBudgetExceeded: ["Exception"],
+}

@@ -218,6 +218,10 @@ pub fn run_canonical_job(
     }
 }
 
+crate::native::failure::named! {
+    CronExecutionUnknown: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

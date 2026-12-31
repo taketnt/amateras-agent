@@ -26,3 +26,7 @@ impl EarlyFrames {
         self.0.drain(..)
     }
 }
+
+crate::native::failure::named! {
+    TicketProfileMismatch: ["RuntimeError", "Exception"],
+}

@@ -144,6 +144,10 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    ActiveSessionRegistryError: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

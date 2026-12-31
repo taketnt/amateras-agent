@@ -309,6 +309,10 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    DistributionError: ["Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -160,3 +160,15 @@ pub fn classify_persistence_error(e: &Error) -> &'static str {
 pub fn classify_message(text: &str) -> &'static str {
     classify(text, None)
 }
+
+crate::native::failure::named! {
+    CompressionSessionBusyError: ["RuntimeError", "Exception"],
+    SessionCompressionInProgressError: ["CompressionSessionBusyError", "RuntimeError", "Exception"],
+    PruneRowUnresolvedError: ["RuntimeError", "Exception"],
+    PruneRowStaleError: ["PruneRowUnresolvedError", "RuntimeError", "Exception"],
+    HeldRowRewrittenError: ["RuntimeError", "Exception"],
+    SessionTurnLeaseLostError: ["RuntimeError", "Exception"],
+    SessionActiveWriteGuardError: ["RuntimeError", "Exception"],
+    StateDbReplacedError: ["RuntimeError", "Exception"],
+    DeletedWalGenerationError: ["StateDbReplacedError", "RuntimeError", "Exception"],
+}

@@ -231,6 +231,10 @@ pub fn transition<G>(
     notify(home, &lease);
     Ok(lease)
 }
+crate::native::failure::named! {
+    HumanHasControl: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

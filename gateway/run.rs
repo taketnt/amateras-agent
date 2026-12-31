@@ -257,3 +257,8 @@ crate::native::records::record! {
         context_source: String,
     }
 }
+
+crate::native::failure::named! {
+    MultiplexConfigError: ["RuntimeError", "Exception"],
+    HygieneTurnHoldExceeded: ["Exception"],
+}

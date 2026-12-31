@@ -192,6 +192,10 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::failure::named! {
+    PluginRunsProfile: ["PluginOperationError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

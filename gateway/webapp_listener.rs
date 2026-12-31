@@ -99,3 +99,8 @@ crate::native::records::record! {
         isolate_listener: bool => false,
     }
 }
+
+crate::native::failure::named! {
+    ListenAddressError: ["ValueError", "Exception"],
+    BrowserCredentialError: ["OSError", "Exception"],
+}

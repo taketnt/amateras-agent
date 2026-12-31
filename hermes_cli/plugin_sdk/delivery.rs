@@ -199,6 +199,10 @@ impl Delivery {
     }
 }
 
+crate::native::failure::named! {
+    UninspectableEvent: ["ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

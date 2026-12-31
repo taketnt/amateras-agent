@@ -249,6 +249,10 @@ pub fn receive_profiles(
     Ok(())
 }
 
+crate::native::failure::named! {
+    NameTaken: ["ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -266,3 +266,7 @@ pub fn extract_document_bytes(
     }
     Ok(text)
 }
+
+crate::native::failure::named! {
+    ExtractionError: ["Exception"],
+}

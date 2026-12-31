@@ -1387,6 +1387,10 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    CronPromptInjectionBlocked: ["Exception"],
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

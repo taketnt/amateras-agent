@@ -250,6 +250,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_ACTION_ID", InputType::Text, None)]
 };
 
+crate::native::failure::named! {
+    CancelGateError: ["OSError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

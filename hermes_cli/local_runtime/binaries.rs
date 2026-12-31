@@ -302,6 +302,10 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    BinaryResolutionError: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

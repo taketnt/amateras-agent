@@ -295,11 +295,15 @@ impl<'a> Pruner<'a> {
                 ],
             )?;
             if parent.is_empty() {
-                return Err(io::Error::other("Missing checkpoint identity"));
+                return Err(io::Error::other(failures::PruneError::new(
+                    "Missing checkpoint identity",
+                )));
             }
         }
         if parent.is_empty() {
-            return Err(io::Error::other("Cannot remove the last checkpoint"));
+            return Err(io::Error::other(failures::PruneError::new(
+                "Cannot remove the last checkpoint",
+            )));
         }
         self.command(&["update-ref", name, &parent, history.last().unwrap()], &[])?;
         if gc {
@@ -372,6 +376,10 @@ impl<'a> Pruner<'a> {
         }
         Ok(false)
     }
+}
+
+crate::native::failure::named! {
+    PruneError: ["RuntimeError", "Exception"],
 }
 
 #[cfg(test)]

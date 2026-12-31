@@ -132,3 +132,7 @@ pub fn resolve_slack_user_target(
     }
     Ok(dm.into())
 }
+
+crate::native::failure::named! {
+    SharedBotTargetRefused: ["PermissionError", "OSError", "Exception"],
+}

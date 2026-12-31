@@ -139,3 +139,7 @@ pub fn classify_message(msg: &Value) -> (&'static str, Value) {
     }
     ("invalid", Value::Null)
 }
+
+crate::native::failure::named! {
+    @ LSPProtocolError: ["Exception"],
+}

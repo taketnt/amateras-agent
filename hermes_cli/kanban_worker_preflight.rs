@@ -287,6 +287,10 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::failure::named! {
+    ProfileConfigUnavailable: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

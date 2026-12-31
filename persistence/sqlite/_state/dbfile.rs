@@ -431,3 +431,7 @@ pub fn collect_state_db_stats(path: &Path) -> Value {
         .unwrap_or_default();
     stats
 }
+
+crate::native::failure::named! {
+    RetiredGenerationCaptureError: ["RuntimeError", "Exception"],
+}

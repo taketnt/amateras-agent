@@ -55,3 +55,7 @@ impl Revocation {
             || !self.hash.is_empty() && self.hash.eq_ignore_ascii_case(digest.trim())
     }
 }
+
+crate::native::failure::named! {
+    SkillRevoked: ["Exception"],
+}

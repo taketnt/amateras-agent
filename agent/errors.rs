@@ -30,3 +30,10 @@ impl fmt::Display for InvalidProviderResponseError {
     }
 }
 impl std::error::Error for InvalidProviderResponseError {}
+
+crate::native::failure::named! {
+    @ EmptyStreamError: ["RuntimeError", "Exception"],
+    @ RedirectRefusedError: ["Exception"],
+    @ MoAPresetNotFoundError: ["ValueError", "Exception"],
+    @ InvalidProviderResponseError: ["RuntimeError", "Exception"],
+}

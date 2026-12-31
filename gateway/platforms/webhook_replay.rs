@@ -87,3 +87,7 @@ crate::native::records::record! {
         at,
     }
 }
+
+crate::native::failure::named! {
+    LedgerUnavailable: ["OSError", "Exception"],
+}

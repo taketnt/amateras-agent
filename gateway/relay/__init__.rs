@@ -89,3 +89,7 @@ crate::hermes_cli::config::readers! {
         free_response_channels,
     }
 }
+
+crate::native::failure::named! {
+    ProvisionRefused: ["RuntimeError", "Exception"],
+}

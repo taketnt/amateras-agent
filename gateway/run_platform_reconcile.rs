@@ -245,3 +245,7 @@ crate::native::records::record! {
         signature: Vec<serde_json::Value>,
     }
 }
+
+crate::native::failure::named! {
+    PlatformConfigUnreadable: ["Exception"],
+}

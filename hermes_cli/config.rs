@@ -129,6 +129,10 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::failure::named! {
+    InvalidUserConfigError: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();

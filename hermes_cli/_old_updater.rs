@@ -71,6 +71,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_HOME", InputType::Text, None)]
 };
 
+crate::native::failure::named! {
+    RetiredUpdaterHook: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

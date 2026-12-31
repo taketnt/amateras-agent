@@ -185,3 +185,7 @@ crate::native::records::record! {
         detail: String => "",
     }
 }
+
+crate::native::failure::named! {
+    AttemptCanceled: ["RuntimeError", "Exception"],
+}

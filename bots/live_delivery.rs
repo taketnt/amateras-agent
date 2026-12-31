@@ -103,3 +103,8 @@ pub fn cancel_queued_delivery(
     v["completed_at"] = json!(now);
     Ok(Some(store.write_receipt(&v, r.revision, now)?.value))
 }
+
+crate::native::failure::named! {
+    PreDialError: ["ValueError", "Exception"],
+    MailboxUnusable: ["PermissionError", "OSError", "Exception"],
+}

@@ -185,6 +185,10 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    PackError: ["Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

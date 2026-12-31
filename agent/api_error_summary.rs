@@ -28,7 +28,7 @@ const NETWORK: &[&str] = &[
 
 pub fn is_provider_stream_parse_error(class: &str, message: &str) -> bool {
     let lower = message.to_lowercase();
-    class == "ValueError"
+    crate::native::failure::is_a(class, "ValueError")
         && PROVIDER_STREAM_PARSE_MARKERS
             .iter()
             .any(|p| lower.contains(*p))

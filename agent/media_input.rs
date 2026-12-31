@@ -347,6 +347,10 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    MediaUnavailable: ["Exception"],
+}
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

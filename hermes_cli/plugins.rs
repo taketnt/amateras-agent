@@ -197,3 +197,7 @@ crate::native::records::record! {
         modified_args: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
     }
 }
+
+crate::native::failure::named! {
+    PluginToolOverrideError: ["PermissionError", "OSError", "Exception"],
+}

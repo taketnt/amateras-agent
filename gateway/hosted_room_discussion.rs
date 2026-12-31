@@ -358,3 +358,9 @@ crate::native::records::record! {
         authority_epoch: i64,
     }
 }
+
+crate::native::failure::named! {
+    DiscussionPolicyError: ["ValueError", "Exception"],
+    DiscussionValidationError: ["DiscussionPolicyError", "ValueError", "Exception"],
+    DiscussionReconstructionError: ["DiscussionPolicyError", "ValueError", "Exception"],
+}

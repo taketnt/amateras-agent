@@ -46,3 +46,7 @@ crate::hermes_cli::config::readers! {
         max_stale_seconds => 0,
     }
 }
+
+crate::native::failure::named! {
+    BitwardenConfigError: ["RuntimeError", "Exception"],
+}

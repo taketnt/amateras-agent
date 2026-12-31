@@ -56,6 +56,10 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    ProviderNotSignedIn: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

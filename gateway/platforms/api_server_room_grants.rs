@@ -321,3 +321,7 @@ impl RoomGrants<'_> {
         Ok(reply)
     }
 }
+
+crate::native::failure::named! {
+    RoomGrantReauthorizationRequired: ["ValueError", "Exception"],
+}

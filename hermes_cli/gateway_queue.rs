@@ -234,6 +234,10 @@ impl OwnQueueHold {
     }
 }
 
+crate::native::failure::named! {
+    QueueOutcomeUnknown: ["GatewayClientError", "ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

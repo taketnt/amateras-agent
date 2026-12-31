@@ -413,6 +413,10 @@ pub fn launcher_text(raw: &[u8]) -> Checks<String> {
         .map_err(|_| UNVERIFIED)
 }
 
+crate::native::failure::named! {
+    LogonOnlyTask: ["Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

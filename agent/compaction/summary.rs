@@ -871,6 +871,10 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    StaleHeldHistory: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

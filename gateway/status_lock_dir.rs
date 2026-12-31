@@ -55,3 +55,7 @@ fn recovering_rearms_only_that_directory() {
     assert!(unusable_lock_dir_reported(b));
     unusable_lock_dir_recovered(b);
 }
+
+crate::native::failure::named! {
+    ScopedLockDirUnusable: ["PermissionError", "OSError", "Exception"],
+}

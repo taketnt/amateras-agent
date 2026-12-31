@@ -364,6 +364,14 @@ crate::native::records::labels! {
     }
 }
 
+crate::native::failure::named! {
+    DiskFull: ["TransientStoreError", "PersistenceError", "Exception"],
+    PermanentStoreError: ["PersistenceError", "Exception"],
+    StoreQuarantined: ["CorruptStoreError", "PermanentStoreError", "PersistenceError", "Exception"],
+    MalformedSchema: ["CorruptStoreError", "PermanentStoreError", "PersistenceError", "Exception"],
+    StoreUnavailable: ["PersistenceError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -69,3 +69,7 @@ pub trait RelayTransport {
     ) -> Result<Value, &'static str>;
     fn disconnect(&mut self, code: Option<u16>, now: f64) -> Vec<Value>;
 }
+
+crate::native::failure::named! {
+    RelayCredentialsMissing: ["ConnectionError", "OSError", "Exception"],
+}

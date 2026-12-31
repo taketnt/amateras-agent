@@ -85,3 +85,7 @@ impl<T> Runtime<T> {
         Ok(())
     }
 }
+
+crate::native::failure::named! {
+    ProfileOwnershipRetained: ["RuntimeError", "Exception"],
+}

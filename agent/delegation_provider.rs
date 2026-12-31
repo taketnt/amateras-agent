@@ -89,3 +89,7 @@ crate::hermes_cli::config::readers! {
         backends,
     }
 }
+
+crate::native::failure::named! {
+    DelegationRouteError: ["ValueError", "Exception"],
+}

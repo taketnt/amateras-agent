@@ -52,3 +52,7 @@ crate::native::records::record! {
         message: String => "",
     }
 }
+
+crate::native::failure::named! {
+    UnknownProfile: ["Exception"],
+}

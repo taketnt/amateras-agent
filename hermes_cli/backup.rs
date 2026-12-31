@@ -260,6 +260,10 @@ pub fn create_quick_snapshot(
     Ok(meta)
 }
 
+crate::native::failure::named! {
+    BackupInProgressError: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

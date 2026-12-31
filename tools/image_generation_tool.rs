@@ -66,3 +66,7 @@ crate::hermes_cli::config::readers! {
         image_gen,
     }
 }
+
+crate::native::failure::named! {
+    ImageGenerationInterrupted: ["Exception"],
+}

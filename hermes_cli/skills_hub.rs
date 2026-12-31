@@ -30,88 +30,31 @@ fn plain(s: &str) -> String {
 }
 
 pub fn read_frontmatter(text: &str) -> Value {
-    let mut lines = text.trim_start_matches('\u{feff}').lines();
-    if lines.next().map(str::trim_end) != Some("---") {
-        return json!({});
-    }
     let mut result = json!({});
-    for line in lines {
-        if line.trim_end() == "---" {
-            return result;
-        }
-        let Some((key, value)) = line.split_once(':') else {
-            continue;
-        };
-        if matches!(key, "name" | "description" | "category" | "version") {
-            result[key] = json!(plain(value.trim().trim_matches(['\'', '"'])));
+    if let Some((meta, _)) = crate::agent::skill_utils::parse_frontmatter(text) {
+        for key in ["name", "description", "category", "version"] {
+            if let Some(s) = meta[key].as_str() {
+                result[key] = json!(plain(s))
+            }
         }
     }
-    json!({})
+    result
 }
-
 fn inventory(root: &Path, disabled: &Names) -> io::Result<Vec<Value>> {
-    if root.is_symlink() {
-        return Err(io::ErrorKind::PermissionDenied.into());
-    }
-    if !root.try_exists()? {
-        return Ok(vec![]);
-    }
-    let root = root.canonicalize()?;
-    let mut todo = vec![root.clone()];
-    let mut out = vec![];
-    let mut count = 0usize;
-    while let Some(dir) = todo.pop() {
-        if dir.canonicalize()? != dir {
-            continue;
-        }
-        for item in fs::read_dir(&dir)? {
-            count += 1;
-            if count > 50000 {
-                return Err(io::Error::other("skill inventory too large"));
-            }
-            let item = item?;
-            let path = item.path();
-            let kind = item.file_type()?;
-            if kind.is_symlink() || item.file_name().to_string_lossy().starts_with('.') {
-                continue;
-            }
-            if kind.is_dir() {
-                todo.push(path);
-                continue;
-            }
-            if !kind.is_file()
-                || item.file_name() != "SKILL.md"
-                || dir == root
-                || item.metadata()?.len() > 1_048_576
-            {
-                continue;
-            }
-            if path.canonicalize()? != path {
-                continue;
-            }
-            let Ok(raw) = fs::read_to_string(path) else {
-                continue;
-            };
-            let meta = read_frontmatter(&raw);
-            let Some(rel) = dir.strip_prefix(&root).ok().and_then(Path::to_str) else {
-                continue;
-            };
-            let id = rel.replace('\\', "/");
-            if id.chars().any(char::is_control) {
-                continue;
-            }
-            let (category, name) = id.rsplit_once('/').unwrap_or(("", &id));
-            let name = meta["name"]
-                .as_str()
-                .filter(|s| !s.is_empty())
-                .unwrap_or(name);
-            out.push(
-                json!({"name":name,"identifier":id,"source":"local","trust_level":"local",
-                "category":category,"description":meta["description"].as_str().unwrap_or_default(),
-                "enabled":!disabled.contains(name) && !disabled.contains(&id)}),
-            );
-        }
-    }
+    use crate::agent::skill_utils::{Availability, Catalog, Roots, Status};
+    let catalog = Catalog::scan(
+        &Roots::local(root),
+        &Availability {
+            disabled: disabled.clone(),
+            ..Default::default()
+        },
+    )?;
+    let mut out=catalog.entries().iter().map(|e|{
+        json!({"name":e.name,"identifier":e.relative,"source":"local","trust_level":"local",
+            "category":e.category,"description":plain(&e.description),
+            "enabled":!e.disabled&&e.supported&&e.load_name.is_some(),
+            "load_name":e.load_name,"status":match e.status{Status::Unique=>"unique",Status::Ambiguous=>"ambiguous",Status::Shadowed=>"shadowed"}})
+    }).collect::<Vec<_>>();
     out.sort_by(|a, b| {
         let order = |key: &str| a[key].as_str().cmp(&b[key].as_str());
         order("category")
@@ -185,7 +128,7 @@ fn configure(path: &Path, original: &str, config: &Value, rows: &[Value]) -> Out
     }
     let names: Names = choice.split(',').map(|s| s.trim().to_owned()).collect();
     for name in names {
-        if rows.iter().filter(|v| v["name"] == name).count() != 1 {
+        if rows.iter().filter(|v| v["load_name"] == name).count() != 1 {
             return Err((2, "Unknown or ambiguous skill.".into()));
         }
         if !next.remove(&name) {

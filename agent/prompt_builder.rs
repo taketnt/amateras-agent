@@ -70,7 +70,7 @@ const MAX_INPUT: u64 = 8 * 1024 * 1024;
 const MAX_RULES: usize = 256;
 
 #[cfg(unix)]
-fn read_regular(path: &Path, budget: &mut u64) -> Result<String, Status> {
+pub(crate) fn read_regular_text(path: &Path, budget: &mut u64) -> Result<String, Status> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     let meta = fs::symlink_metadata(path).map_err(|_| Status::Unreadable)?;
     if !meta.is_file() || meta.nlink() != 1 || meta.len() > MAX_FILE.min(*budget) {
@@ -108,14 +108,17 @@ fn read_regular(path: &Path, budget: &mut u64) -> Result<String, Status> {
     if bytes.len() as u64 > limit || bytes.contains(&0) {
         return Err(Status::Skipped);
     }
-    let raw = String::from_utf8(bytes).map_err(|_| Status::Unreadable)?;
+    String::from_utf8(bytes).map_err(|_| Status::Unreadable)
+}
+fn read_regular(path: &Path, budget: &mut u64) -> Result<String, Status> {
+    let raw = read_regular_text(path, budget)?;
     Ok(raw
         .trim_start_matches('\u{feff}')
         .trim()
         .replace("\r\n", "\n"))
 }
 #[cfg(not(unix))]
-fn read_regular(_: &Path, _: &mut u64) -> Result<String, Status> {
+pub(crate) fn read_regular_text(_: &Path, _: &mut u64) -> Result<String, Status> {
     Err(Status::Skipped)
 }
 
@@ -436,4 +439,122 @@ pub fn build_context_files_prompt(config: &ContextConfig) -> ContextFiles {
         }
     }
     builder.files
+}
+
+/// Host supplied rows have already been authorized by the named registry.
+/// Names must be qualified so they cannot capture local file names.
+#[derive(Default)]
+pub struct IndexOptions {
+    pub compact: std::collections::BTreeSet<String>,
+    pub description_limit: Option<usize>,
+    pub gateway: Vec<(String, String)>,
+    pub plugins: Vec<(String, String)>,
+}
+pub fn build_skills_system_prompt(
+    catalog: &super::skill_utils::Catalog,
+    options: &IndexOptions,
+) -> String {
+    use super::skill_utils::{clip_skill_description, valid_identifier, Status, Tier};
+    use std::collections::{BTreeMap, BTreeSet};
+    let max = options.description_limit.unwrap_or(60).clamp(60, 1024);
+    let mut groups = BTreeMap::<&str, BTreeMap<&str, String>>::new();
+    let mut listed = BTreeSet::new();
+    let mut unresolved = BTreeSet::new();
+    for skill in catalog.entries() {
+        if !skill.supported || skill.disabled || !skill.offered {
+            continue;
+        }
+        let Some(key) = skill.load_name.as_deref() else {
+            if skill.status == Status::Ambiguous {
+                unresolved.insert(skill.name.as_str());
+            }
+            continue;
+        };
+        let category = if skill.category.is_empty() {
+            &skill.relative
+        } else {
+            &skill.category
+        };
+        let mut desc = clip_skill_description(&skill.description, max);
+        if skill.tier == Tier::Project {
+            desc = format!("[project] {desc}").trim_end().into()
+        }
+        listed.insert(key);
+        groups.entry(category).or_default().insert(key, desc);
+    }
+    for (label, rows) in [("gateway", &options.gateway), ("plugin", &options.plugins)] {
+        for (name, desc) in rows {
+            let Some((ns, bare)) = name.split_once(':') else {
+                continue;
+            };
+            if ns.is_empty()
+                || !ns
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+                || !valid_identifier(bare)
+                || !safe_label(name)
+                || !listed.insert(name)
+            {
+                continue;
+            }
+            let desc = if safe_description(desc) {
+                clip_skill_description(desc, max)
+            } else {
+                String::new()
+            };
+            groups.entry(label).or_default().insert(name, desc);
+        }
+    }
+    if groups.is_empty() {
+        return String::new();
+    }
+    let mut lines = vec![
+        "## Skills".to_string(),
+        "Use skill_view(name) to load a relevant skill.".into(),
+        "<available_skills>".into(),
+    ];
+    let mut compact = false;
+    for (category, entries) in groups {
+        if options
+            .compact
+            .contains(category.split('/').next().unwrap_or(category))
+        {
+            compact = true;
+            lines.push(format!(
+                "  {category} [names only]: {}",
+                entries.keys().copied().collect::<Vec<_>>().join(", ")
+            ));
+            continue;
+        }
+        let indent = if entries.len() > 1 {
+            lines.push(format!("  {category}:"));
+            "    "
+        } else {
+            "  "
+        };
+        for (key, desc) in entries {
+            let suffix = if desc.is_empty() {
+                String::new()
+            } else {
+                format!(": {desc}")
+            };
+            lines.push(format!("{indent}- {key}{suffix}"))
+        }
+    }
+    lines.push("</available_skills>".into());
+    if compact {
+        lines.push("Names-only entries are also available through skill_view.".into())
+    }
+    if !unresolved.is_empty() {
+        lines.push(format!(
+            "Ambiguous entries require renaming: {}",
+            unresolved.into_iter().collect::<Vec<_>>().join(", ")
+        ))
+    }
+    lines.join("\n")
+}
+pub(super) fn safe_description(s: &str) -> bool {
+    !s.contains(['<', '>'])
+        && !s.chars().any(|c| c.is_control() && !c.is_whitespace())
+        && scan_for_threats(s, "context").is_ok_and(|hits| hits.is_empty())
 }

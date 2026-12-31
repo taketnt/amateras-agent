@@ -42,6 +42,20 @@ pub struct SystemPrompt {
     stored: Option<String>,
     failed_rebuild: bool,
 }
+impl PromptInput {
+    /// Capture the index once. Changes later in the conversation travel
+    /// with the next user turn instead of invalidating the cached prefix.
+    pub fn set_skill_index(
+        &mut self,
+        catalog: &super::skill_utils::Catalog,
+        options: &super::prompt_builder::IndexOptions,
+    ) {
+        self.skills = super::prompt_builder::build_skills_system_prompt(catalog, options);
+        if self.skills.is_empty() {
+            self.skills = super::skills_index_delta::EMPTY_INDEX.into()
+        }
+    }
+}
 impl SystemPrompt {
     pub fn build(input: &PromptInput) -> Self {
         let files = build_context_files_prompt(&input.files);

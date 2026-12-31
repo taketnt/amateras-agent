@@ -392,6 +392,14 @@ amateras verify . --detect-only --json
 - `skills` はローカルに置いたスキルを検索します。`skills config` で保存できる設定はJSON形式の `config.yaml` に限ります。`bundles` で複数のスキルをまとめて管理できます。
 - `verify --detect-only` はプロジェクトからビルド・テストなどのコマンドを検出します。`--save` を付けるとプロジェクト内の `.amateras/environment.json` に保存します。次回から保存済みの定義を優先します。実行にはRust APIで許可済みの実行環境を渡す必要があります。
 
+### ローカルスキルの読み込み
+
+`skills list` と `skills search` はプロファイル内の `SKILL.md` を調べます。同じ名前の定義を区別するには、一覧の `identifier` にある相対パスを使います。シンボリックリンクは探索しません。定義は1件1 MiB、探索全体で32 MiB、最大50,000項目までです。
+
+Rust API では `Catalog::scan` に探索先と利用条件を渡します。プロジェクト内の `.hermes/skills` と `.agents/skills` は、呼び出し側が明示的に信頼したプロジェクトだけが対象です。無効化したスキルは別名からも読み込めません。`skill_view` は本文と関連ファイルを参照できます。本文中の `${HERMES_SKILL_DIR}` と `${HERMES_SESSION_ID}` を一度だけ置換します。展開中に2 MiBを超える場合は元の本文を返します。シェルコマンドは実行しません。
+
+`Commands` で最大5件のスキルを続けて指定できます。会話の開始時に `PromptInput::set_skill_index` で索引を固定すると、以降は `ContextHost::skills_index_note` を通じて名前の追加・削除をモデルに伝えられます。通常のチャットではスキルの自動登録や再探索を行いません。
+
 ## ローカルGateway
 
 両版の `amateras gateway PORT` は 127.0.0.1 のみで待ち受けます。単一利用者向けの接続検証用です。外部へ公開しないでください。空白を含まない印字可能なASCIIの秘密値を `AMATERAS_API_SERVER_KEY` に設定してください。全リクエストでBearer認証が必要です。
@@ -754,7 +762,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [gateway/session_server_requests](gateway/session_server_requests.rs) | [gateway/session_server_requests.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_server_requests.py) | 1.0.6 | 一部対応 | 質問の再表示・回答権限と終了処理 |
 | [agent/context_references](agent/context_references.rs) | [agent/context_references.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/context_references.py) | 1.0.6 | 一部対応 | 参照構文の解釈とパスの表示 |
 | [agent/runtime_cwd](agent/runtime_cwd.rs) | [agent/runtime_cwd.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/runtime_cwd.py) | 1.0.6 | 一部対応 | セッションと端末の作業場所の解決、起動場所の制限。環境の取得はホスト側 |
-| [agent/prompt_builder](agent/prompt_builder.rs) | [agent/prompt_builder.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/prompt_builder.py) | 1.0.6 | 一部対応 | 優先順位に沿った指示の探索、検査と省略。スキル索引と環境の自動取得は未対応 |
+| [agent/prompt_builder](agent/prompt_builder.rs) | [agent/prompt_builder.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/prompt_builder.py) | 1.0.6 | 一部対応 | 優先順位に沿った指示の探索、検査と省略。スキル索引の生成。環境の自動取得は未対応 |
 | [agent/context_file_sources](agent/context_file_sources.rs) | [agent/context_file_sources.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/context_file_sources.py) | 1.0.6 | 一部対応 | 読み込み状況と推定トークン数。重複を区別し、読み込み時の一覧を保持 |
 | [agent/subdirectory_hints](agent/subdirectory_hints.rs) | [agent/subdirectory_hints.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/subdirectory_hints.py) | 1.0.6 | 一部対応 | ツール引数と端末の移動先からの初回探索。シェル展開は行わない |
 | [agent/system_prompt](agent/system_prompt.rs) | [agent/system_prompt.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/system_prompt.py) | 1.0.6 | 一部対応 | 固定部分、作業場所と可変部分の組み立てと復元。外部連携の内容は呼び出し側が指定 |
@@ -2894,6 +2902,11 @@ fn run_report(
 | [hermes_cli/session_reset_retirement](hermes_cli/session_reset_retirement.rs) | [hermes_cli/session_reset_retirement.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/session_reset_retirement.py) | 1.0.6 | 対応 | 廃止された自動リセット設定の検出と案内 |
 | [agent/coding_context](agent/coding_context.rs) | [agent/coding_context.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/coding_context.py) | 1.0.6 | 一部対応 | 作業ルート、プロジェクト情報と検証コマンドの検出。Git状態・プロンプト統合は未対応 |
 | [agent/skill_bundles](agent/skill_bundles.rs) | [agent/skill_bundles.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/skill_bundles.py) | 1.0.6 | 一部対応 | ローカルのバンドル一覧・保存・削除・呼出文の組立。YAMLは基本構文のみ |
+| [agent/skill_utils](agent/skill_utils.rs) | [agent/skill_utils.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/skill_utils.py) | 1.0.6 | 一部対応 | 探索、同名の解決、利用条件の判定。YAMLは基本構文のみ |
+| [agent/skill_commands](agent/skill_commands.rs) | [agent/skill_commands.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/skill_commands.py) | 1.0.6 | 一部対応 | 別名、連続呼び出し、事前読み込みとバンドルの展開。自動登録は未対応 |
+| [agent/skill_preprocessing](agent/skill_preprocessing.rs) | [agent/skill_preprocessing.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/skill_preprocessing.py) | 1.0.6 | 一部対応 | ディレクトリとセッションの変数展開。シェル実行なし |
+| [agent/skills_index_delta](agent/skills_index_delta.rs) | [agent/skills_index_delta.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/skills_index_delta.py) | 1.0.6 | 一部対応 | 固定した索引に対する追加・削除の通知。再探索は呼び出し側で実施 |
+| [tools/skills_tool](tools/skills_tool.rs) | [tools/skills_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skills_tool.py) | 1.0.6 | 一部対応 | 一覧、本文、関連ファイルの参照。ツールの自動登録は未対応 |
 | [agent/verification_evidence](agent/verification_evidence.rs) | [agent/verification_evidence.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/verification_evidence.py) | 1.0.6 | 一部対応 | 明示有効時に検証結果をSQLiteへ記録。端末コマンド分類・編集追跡は未対応 |
 | [agent/verify/environment](agent/verify/environment.rs) | [agent/verify/environment.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/verify/environment.py) | 1.0.6 | 一部対応 | 保存済みの検証定義を優先し、不正な場合は再検出。リンク経由の読み書きは対象外 |
 | [agent/verify/recipes](agent/verify/recipes.rs) | [agent/verify/recipes.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/verify/recipes.py) | 1.0.6 | 一部対応 | Node・Python・Go・Rust・Java・Make・Composeの検出。リンク先の本文は読込対象外 |
@@ -2902,7 +2915,7 @@ fn run_report(
 | [hermes_cli/commands_completion](hermes_cli/commands_completion.rs) | [hermes_cli/commands_completion.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/commands_completion.py) | 1.0.6 | 一部対応 | スラッシュコマンド・別名とスキル・MCP・ファイル候補。索引は外部入力 |
 | [hermes_cli/completion](hermes_cli/completion.rs) | [hermes_cli/completion.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/completion.py) | 1.0.6 | 一部対応 | Bash・Zsh・Fish用の補完生成とプロファイル候補。引数解析のみの候補を含む |
 | [hermes_cli/skills_config](hermes_cli/skills_config.rs) | [hermes_cli/skills_config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/skills_config.py) | 1.0.6 | 一部対応 | 全体と採用5種の無効設定管理。保存はJSON形式の設定のみ |
-| [hermes_cli/skills_hub](hermes_cli/skills_hub.rs) | [hermes_cli/skills_hub.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/skills_hub.py) | 1.0.6 | 一部対応 | 一覧、検索、閲覧、詳細、設定をCLIに接続。外部取得なし |
+| [hermes_cli/skills_hub](hermes_cli/skills_hub.rs) | [hermes_cli/skills_hub.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/skills_hub.py) | 1.0.6 | 一部対応 | 共通の探索処理で一覧、検索、閲覧、詳細、設定をCLIに接続。外部取得なし |
 | [hermes_cli/skin_cmd](hermes_cli/skin_cmd.rs) | [hermes_cli/skin_cmd.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/skin_cmd.py) | 1.0.6 | 一部対応 | スキン一覧・選択・編集用複製とローカル保存。ライブ反映は未対応 |
 | [hermes_cli/skin_engine](hermes_cli/skin_engine.rs) | [hermes_cli/skin_engine.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/skin_engine.py) | 1.0.6 | 一部対応 | 組み込み9種、色・表示設定とプロファイル別の読込。YAML構文は一部のみ |
 | [hermes_cli/source_completion](hermes_cli/source_completion.rs) | [hermes_cli/source_completion.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/source_completion.py) | 1.0.6 | 一部対応 | ソース導入後の排他・工程記録とスタンプ。ビルドはホスト側 |

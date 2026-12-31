@@ -161,6 +161,11 @@ pub trait ContextHost {
     /// Perform policy checks before memory lookup. Err is a veto, never a prompt.
     fn pre_llm_call(&mut self, ctx: &TurnContext) -> Result<String, String>;
     fn memory_context(&mut self, ctx: &TurnContext) -> String;
+    /// Hosts with a fresh, authorized catalog can compare its index with
+    /// the frozen session prompt after the pre-call veto has passed.
+    fn skills_index_note(&mut self, _ctx: &TurnContext) -> Option<String> {
+        None
+    }
     fn stamp(&mut self, row: &mut Value);
     fn persist_start(&mut self, ctx: &TurnContext) -> Result<(), ContextError>;
     fn preflight(&mut self, ctx: &mut TurnContext) -> Result<(), ContextError>;
@@ -190,6 +195,12 @@ pub fn build_turn_context(
             return Err(ContextError::Blocked(reason));
         }
         Ok(context) => ctx.plugin_user_context = context,
+    }
+    if let Some(note) = host.skills_index_note(&ctx).filter(|s| !s.is_empty()) {
+        if !ctx.plugin_user_context.is_empty() {
+            ctx.plugin_user_context.push_str("\n\n")
+        }
+        ctx.plugin_user_context.push_str(&note);
     }
     ctx.ext_prefetch_cache = host.memory_context(&ctx);
     if let Some(api) = compose_user_api_content(

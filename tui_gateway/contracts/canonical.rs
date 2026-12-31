@@ -1,5 +1,7 @@
 #[derive(serde::Deserialize)]
 pub struct RuntimeDescribe {
+    #[serde(default)]
+    pub skin: serde_json::Value,
     pub instance_id: String,
     pub profile_id: String,
     pub authority_epoch: u64,

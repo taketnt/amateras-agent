@@ -512,12 +512,48 @@ fn command_methods_have_contracts() {
     assert!(!COMMAND_METHODS.contains(&"mcp.servers.set_api_key"));
 }
 
+fn skin_request(method: &str, p: &Value) -> bool {
+    if p["key"] != "skin" {
+        return false;
+    }
+    let Some(fields) = p.as_object() else {
+        return false;
+    };
+    match method {
+        "config.get" => fields.len() == 1,
+        "config.set" => {
+            fields.len() == 2
+                && p["value"].as_str().is_some_and(|s| {
+                    !s.is_empty()
+                        && s.len() <= 128
+                        && s.chars()
+                            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+                })
+        }
+        _ => false,
+    }
+}
+#[test]
+fn only_named_skin_settings_are_allowed() {
+    assert!(skin_request("config.get", &json!({"key":"skin"})));
+    assert!(skin_request(
+        "config.set",
+        &json!({"key":"skin","value":"slate"})
+    ));
+    for p in [
+        json!({"key":"skin","value":"../test"}),
+        json!({"key":"skin","value":"slate","profile":"other"}),
+        json!({"key":"yolo","value":"on"}),
+    ] {
+        assert!(!skin_request("config.set", &p));
+    }
+}
 impl Transport for Socket {
     fn authorize(&self, method: &str, params: &Value) -> bool {
         if registry::v1(method).is_none_or(|contract| contract.check_input(params).is_err()) {
             return false;
         }
-        if COMMAND_METHODS.contains(&method) {
+        if COMMAND_METHODS.contains(&method) || skin_request(method, params) {
             return self.negotiated;
         }
         if method == "session.mutate" {

@@ -152,6 +152,37 @@ fn write_exclusive(dest: &Path, bytes: &[u8]) -> io::Result<bool> {
     result
 }
 
+/// Save the exact bytes validated under the writer lock.
+pub(super) fn save_snapshot(config: &Path, bytes: &[u8], reason: &str) -> io::Result<PathBuf> {
+    let root = backups_dir(config);
+    if root.is_symlink() || root.parent().is_some_and(Path::is_symlink) {
+        return Err(io::Error::other("unsafe config backup directory"));
+    }
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.recursive(true).create(&root)?;
+    let now = now_epoch();
+    let iso = utc_iso(schedule_wall(now, None).unwrap_or(now));
+    let stamp = iso[..19].replace(['-', ':'], "").replace('T', "-");
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(io::Error::other)?
+        .as_nanos();
+    let dest = root.join(format!("config.yaml.{reason}.{stamp}.{nanos:020}"));
+    if !write_exclusive(&dest, bytes)? {
+        return Err(io::Error::other("backup collision"));
+    }
+    let mut existing = list_config_backups(config, Some(reason));
+    existing.retain(|p| p != &dest);
+    existing.insert(0, dest.clone());
+    prune_backups(&existing, reason, DEFAULT_KEEP)?;
+    Ok(dest)
+}
+
 fn backup_at(config: &Path, reason: &str, keep: usize, stamp: &str) -> io::Result<Option<PathBuf>> {
     if reason.is_empty()
         || !reason
@@ -227,11 +258,12 @@ pub fn load_newest_good_backup(
     config: &Path,
     parse: impl FnOnce(&str) -> Result<Value, String>,
 ) -> Option<Value> {
-    let newest = list_config_backups(config, Some("good"))
+    let file = list_config_backups(config, Some("good"))
         .into_iter()
         .next()?;
-    let data = fs::read_to_string(newest).ok()?;
-    parse(data.trim_start_matches('\u{feff}'))
+    let bytes = super::config_backend::snapshot(&file).ok()??;
+    let text = std::str::from_utf8(&bytes).ok()?;
+    parse(text.trim_start_matches('\u{feff}'))
         .ok()
         .filter(Value::is_object)
 }

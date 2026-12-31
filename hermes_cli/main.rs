@@ -21,7 +21,7 @@ use crate::{
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
-use std::{fs, path::Path};
+use std::path::Path;
 
 fn workspace(cwd: &Path) -> String {
     let root = cwd
@@ -38,14 +38,10 @@ fn terminal_config() -> Value {
     let Ok(home) = get_amateras_home() else {
         return disabled();
     };
-    let path = home.join("config.yaml");
-    match fs::read_to_string(&path) {
-        Ok(text) => {
-            serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap_or_else(|_| disabled())
-        }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound && !path.is_symlink() => json!({}),
-        _ => disabled(),
+    if super::config_backend::user_config_ignored() {
+        return disabled();
     }
+    super::config_backend::read_config_doc(&home).unwrap_or_else(|_| disabled())
 }
 
 fn available(db: &Connection, id: &str) -> rusqlite::Result<bool> {
@@ -171,6 +167,7 @@ pub fn finish_cli_session(id: &str, report: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn terminal_then_workspace_then_mru_excludes_bots_and_archives() {

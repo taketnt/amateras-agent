@@ -1,20 +1,25 @@
 //! Local config commands. Preserve raw references and never expand secrets for display.
 use super::{
-    config_backend::{read_config_doc, write_changes},
+    config_backend::{
+        parse, parse_value, read_config_doc, read_versioned, update_config, ExpectedVersion,
+    },
     config_defaults::{default_config, CONFIG_VERSION},
     config_migrations::{plan_migrations, MigrationInputs},
     config_schema::validate_registered_sections,
     config_secret_refs::is_sensitive_key,
     config_set_scalars::{coerce_float, coerce_int, legacy_boolean_word, quoted_bool, scalar_word},
     config_show::show_config,
-    config_store::merge_user_config,
-    config_value_checks::looks_structured_value,
+    config_store::{merge_user_config, ConfigPatch},
+    config_value_checks::{looks_structured_value, validate_config_structure},
     subcommands::{_shared::Parsed, config as parser},
 };
 use serde_json::{json, Value};
 use std::path::Path;
 
 pub fn split_key_path(key: &str) -> Result<Vec<String>, String> {
+    if key.len() > 4096 || key.chars().any(char::is_control) {
+        return Err("invalid config path".into());
+    }
     let mut parts = Vec::new();
     let mut part = String::new();
     let mut chars = key.chars().peekable();
@@ -35,7 +40,7 @@ pub fn split_key_path(key: &str) -> Result<Vec<String>, String> {
     Ok(parts)
 }
 
-fn step(doc: &Value, path: &[String]) -> (String, usize) {
+pub(super) fn step(doc: &Value, path: &[String]) -> (String, usize) {
     if let Some(map) = doc.as_object() {
         for n in (2..=path.len()).rev() {
             let name = path[..n].join(".");
@@ -47,7 +52,7 @@ fn step(doc: &Value, path: &[String]) -> (String, usize) {
     (path[0].clone(), 1)
 }
 
-fn lookup<'a>(mut doc: &'a Value, mut path: &[String]) -> Option<&'a Value> {
+pub fn lookup<'a>(mut doc: &'a Value, mut path: &[String]) -> Option<&'a Value> {
     while !path.is_empty() {
         let (name, used) = step(doc, path);
         doc = if let Some(items) = doc.as_array() {
@@ -60,49 +65,16 @@ fn lookup<'a>(mut doc: &'a Value, mut path: &[String]) -> Option<&'a Value> {
     Some(doc)
 }
 
+#[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
-    let (name, used) = step(doc, path);
-    let rest = &path[used..];
-    if let Some(items) = doc.as_array_mut() {
-        let i = name.parse::<usize>().map_err(|_| "expected list index")?;
-        if i >= items.len() {
-            return Err("index outside list".into());
-        }
-        if !rest.is_empty() {
-            return edit(&mut items[i], rest, value);
-        }
-        if let Some(v) = value {
-            items[i] = v;
-        } else {
-            items.remove(i);
-        }
-        return Ok(());
-    }
-    let map = doc.as_object_mut().ok_or("cannot traverse scalar")?;
-    if rest.is_empty() {
-        if let Some(v) = value {
-            map.insert(name, v);
-        } else {
-            map.remove(&name).ok_or("key not set")?;
-        }
+    let mut patch = ConfigPatch::default();
+    let key = path.join(".");
+    if let Some(v) = value {
+        patch.set.insert(key, v);
     } else {
-        if !map.contains_key(&name) {
-            if value.is_none() {
-                return Err("key not set".into());
-            }
-            let prefix = format!("{name}.");
-            if map.keys().any(|k| k.starts_with(&prefix)) {
-                return Err("ambiguous dotted key".into());
-            }
-            map.insert(name.clone(), json!({}));
-        }
-        let deleting = value.is_none();
-        let child = map.get_mut(&name).ok_or("missing child")?;
-        edit(child, rest, value)?;
-        if deleting && child.as_object().is_some_and(|m| m.is_empty()) {
-            map.remove(&name);
-        }
+        patch.unset.push(key)
     }
+    *doc = patch.apply(doc, &[])?;
     Ok(())
 }
 
@@ -127,41 +99,386 @@ pub fn coerce_config_set_value(key: &str, value: &str, default: &Value) -> Resul
         return Ok(json!(n));
     }
     if looks_structured_value(value) {
-        return serde_json::from_str(value).map_err(|_| "invalid JSON container".into());
+        let container = parse_value(value)?;
+        if !container.is_object() && !container.is_array() {
+            return Err("expected YAML mapping or list".into());
+        }
+        return Ok(container);
     }
     Ok(json!(value))
 }
 
 fn sensitive(key: &str) -> bool {
-    key.split('.').any(|name| {
+    key.replace("\\.", ".").split('.').any(|name| {
         is_sensitive_key(name)
             || matches!(
                 name.to_ascii_lowercase().as_str(),
-                "headers" | "env" | "credentials" | "auth" | "secrets" | "cookies" | "proxy"
+                "headers"
+                    | "extra_headers"
+                    | "http_headers"
+                    | "env"
+                    | "docker_env"
+                    | "credentials"
+                    | "auth"
+                    | "secrets"
+                    | "cookies"
+                    | "proxy"
             )
     })
 }
 
-fn safe_display(v: &Value) -> Value {
-    match v {
-        Value::Object(fields) => Value::Object(
-            fields
-                .iter()
-                .map(|(k, v)| {
-                    (
-                        k.clone(),
-                        if sensitive(k) {
+fn envelope(node: &Value) -> bool {
+    node.as_object().is_some_and(|m| {
+        m.len() == 2 && m.contains_key("encoding") && m.get("value").is_some_and(Value::is_string)
+    })
+}
+
+/// A YAML alias can expose the same scalar outside its original secret field.
+/// Resolve display paths after masking the complete document.
+pub(super) fn safe_display(doc: &Value) -> Value {
+    use std::collections::BTreeSet;
+    fn collect<'a>(v: &'a Value, hidden: bool, values: &mut BTreeSet<&'a str>) {
+        match v {
+            Value::Object(fields) => {
+                for (k, item) in fields {
+                    collect(
+                        item,
+                        hidden || sensitive(k) || k == "value" && envelope(v),
+                        values,
+                    )
+                }
+            }
+            Value::Array(items) => {
+                for item in items {
+                    collect(item, hidden, values)
+                }
+            }
+            Value::String(text) if hidden && !text.is_empty() => {
+                values.insert(text);
+            }
+            _ => (),
+        }
+    }
+    fn mask(v: &Value, values: &BTreeSet<&str>) -> Value {
+        match v {
+            Value::Object(fields) => Value::Object(
+                fields
+                    .iter()
+                    .map(|(key, item)| {
+                        let value = if sensitive(key) || key == "value" && envelope(v) {
                             json!("***")
                         } else {
-                            safe_display(v)
-                        },
-                    )
-                })
-                .collect(),
-        ),
-        Value::Array(items) => Value::Array(items.iter().map(safe_display).collect()),
-        _ => v.clone(),
+                            mask(item, values)
+                        };
+                        (key.clone(), value)
+                    })
+                    .collect(),
+            ),
+            Value::Array(items) => {
+                Value::Array(items.iter().map(|item| mask(item, values)).collect())
+            }
+            Value::String(text) if values.contains(text.as_str()) => json!("***"),
+            _ => v.clone(),
+        }
     }
+    let mut values = BTreeSet::new();
+    collect(doc, false, &mut values);
+    mask(doc, &values)
+}
+
+fn protected(value: &Value) -> bool {
+    if envelope(value) {
+        return true;
+    }
+    match value {
+        Value::Object(m) => m
+            .iter()
+            .any(|(k, v)| sensitive(k) || k.starts_with('_') || protected(v)),
+        Value::Array(items) => items.iter().any(protected),
+        _ => false,
+    }
+}
+
+fn schema_key(defaults: &Value, parts: &[String]) -> bool {
+    let path = parts.iter().map(String::as_str).collect::<Vec<_>>();
+    if matches!(
+        path.as_slice(),
+        ["skills", "disabled" | "platform_disabled", ..] | ["agent", "disabled_toolsets", ..]
+    ) {
+        return true;
+    }
+    if matches!(
+        path[0],
+        "custom_providers"
+            | "fallback_model"
+            | "model"
+            | "model_aliases"
+            | "platforms"
+            | "mcp_servers"
+            | "providers"
+    ) || super::config_runtime_keys::is_runtime_read_key(
+        &path,
+        &Default::default(),
+        |_| false,
+        Default::default,
+    ) {
+        return true;
+    }
+    let mut node = defaults;
+    for part in parts {
+        if node.as_object().is_some_and(|m| m.is_empty()) || node.is_array() {
+            return true;
+        }
+        let Some(child) = node.get(part) else {
+            return false;
+        };
+        node = child;
+    }
+    true
+}
+
+fn suggestion(defaults: &Value, parts: &[String]) -> Option<String> {
+    for i in 1..parts.len() {
+        if lookup(defaults, &parts[i..]).is_some() {
+            return Some(parts[i..].join("."));
+        }
+    }
+    for (i, part) in parts.iter().enumerate() {
+        let fields = lookup(defaults, &parts[..i])?.as_object()?;
+        if fields.contains_key(part) {
+            continue;
+        }
+        if part.len() > 128 {
+            return None;
+        }
+        let distance = |s: &str| {
+            let mut row = (0..=part.len()).collect::<Vec<usize>>();
+            for (a, x) in s.bytes().enumerate() {
+                let mut prev = row[0];
+                row[0] = a + 1;
+                for (b, y) in part.bytes().enumerate() {
+                    let n = (prev + usize::from(x != y)).min(row[b].min(row[b + 1]) + 1);
+                    prev = std::mem::replace(&mut row[b + 1], n);
+                }
+            }
+            row[part.len()]
+        };
+        let (d, k) = fields.keys().map(|k| (distance(k), k)).min()?;
+        if d > 2 || d * 2 > part.len() {
+            return None;
+        }
+        let mut corrected = parts.to_vec();
+        corrected[i] = k.clone();
+        return Some(corrected.join("."));
+    }
+    None
+}
+
+fn compatible(key: &str, v: &Value, default: &Value) -> bool {
+    if key == "model" {
+        return v.is_string() || v.is_object();
+    }
+    if key == "fallback_model" {
+        return v.is_array() || v.is_object();
+    }
+    if matches!(
+        key,
+        "custom_providers" | "skills.disabled" | "agent.disabled_toolsets"
+    ) {
+        return v.is_array();
+    }
+    if matches!(key, "model.provider" | "model.base_url" | "model.default") {
+        return v.is_string();
+    }
+    match default {
+        Value::Null => true,
+        Value::Bool(_) => v.is_boolean(),
+        Value::Number(n) if n.is_f64() => v.is_number(),
+        Value::Number(_) => v.is_i64() || v.is_u64(),
+        Value::String(_) => v.is_string(),
+        Value::Array(_) => v.is_array(),
+        Value::Object(_) => v.is_object(),
+    }
+}
+
+fn validate_shape(key: &str, value: &Value, default: &Value) -> Result<(), String> {
+    if !compatible(key, value, default) {
+        return Err("incompatible configuration type".into());
+    }
+    if let Some(fields) = value.as_object() {
+        for (name, child) in fields {
+            let nested = format!("{key}.{name}");
+            if let Some(slot) = default.get(name) {
+                validate_shape(&nested, child, slot)?;
+            } else if key == "model" && !compatible(&nested, child, &Value::Null) {
+                return Err("incompatible model field".into());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_changes(old: &Value, new: &Value, defaults: &Value) -> Result<(), String> {
+    let previous = validate_registered_sections(old);
+    if validate_registered_sections(new)
+        .iter()
+        .any(|i| !previous.contains(i))
+    {
+        return Err("invalid registered configuration section".into());
+    }
+    let before = validate_config_structure(old, defaults);
+    if let Some(issue) = validate_config_structure(new, defaults)
+        .iter()
+        .find(|i| i.severity == "error" && !before.contains(i))
+    {
+        return Err(issue.message.clone());
+    }
+    Ok(())
+}
+
+fn prepare_patch(
+    doc: &Value,
+    requested: ConfigPatch,
+    defaults: &Value,
+    force: bool,
+) -> Result<Value, String> {
+    let mut patch = ConfigPatch::default();
+    for (key, v) in requested.set {
+        let parts = split_key_path(&key)?;
+        if sensitive(&key) || parts.iter().any(|p| p.starts_with('_')) || protected(&v) {
+            return Err("protected configuration field".into());
+        }
+        if !force && !schema_key(defaults, &parts) {
+            return Err(super::config_key_notices::unknown_subkey_refusal(
+                &key,
+                suggestion(defaults, &parts).as_deref(),
+                |s, _| s.to_owned(),
+            ));
+        }
+        let target = super::config_section_guard::guard_section_overwrite(&key, &v, doc, force)
+            .map_err(|_| "cannot replace a section without --force")?;
+        let dest = split_key_path(&target)?;
+        let current = lookup(doc, &dest);
+        if current.is_some_and(protected) {
+            return Err("cannot replace a protected section".into());
+        }
+        if !force && current.is_some_and(Value::is_object) {
+            return Err("cannot replace a mapping without --force".into());
+        }
+        let default = lookup(defaults, &dest).or(current).unwrap_or(&Value::Null);
+        validate_shape(&target, &v, default)?;
+        if patch.set.insert(target, v).is_some() {
+            return Err("duplicate configuration target".into());
+        }
+    }
+    for key in requested.unset {
+        let parts = split_key_path(&key)?;
+        if sensitive(&key)
+            || parts.iter().any(|p| p.starts_with('_'))
+            || lookup(doc, &parts).is_some_and(protected)
+        {
+            return Err("protected configuration field".into());
+        }
+        patch.unset.push(key)
+    }
+    for key in patch.set.keys().chain(&patch.unset) {
+        let parts = split_key_path(key)?;
+        if (0..parts.len()).any(|i| lookup(doc, &parts[..i]).is_some_and(envelope)) {
+            return Err("protected credential envelope".into());
+        }
+    }
+    let next = if doc["model"].is_string()
+        && patch
+            .set
+            .keys()
+            .any(|k| k.starts_with("model.") && !doc.as_object().is_some_and(|o| o.contains_key(k)))
+    {
+        let mut promoted = doc.clone();
+        promoted["model"] = json!({"default":doc["model"]});
+        patch.apply(&promoted, &[])?
+    } else {
+        patch.apply(doc, &[])?
+    };
+    check_changes(doc, &next, defaults)?;
+    reject_carried_credentials(doc, &next)?;
+    Ok(next)
+}
+
+/// Refuse to send existing credentials to a newly selected endpoint.
+fn reject_carried_credentials(old: &Value, new: &Value) -> Result<(), String> {
+    if let Some(fields) = old.as_object() {
+        if protected(old)
+            && ["provider", "base_url", "api_base", "endpoint"]
+                .iter()
+                .any(|k| old[k] != new[k])
+        {
+            return Err("change credentials and endpoint through dedicated setup".into());
+        }
+        for (k, v) in fields {
+            if let Some(child) = new.get(k) {
+                reject_carried_credentials(v, child)?
+            }
+        }
+    } else if let Some(items) = old.as_array() {
+        for (i, v) in items.iter().enumerate() {
+            if let Some(child) = new.get(i) {
+                reject_carried_credentials(v, child)?
+            }
+        }
+    }
+    Ok(())
+}
+
+fn parse_patch(text: &str) -> Result<ConfigPatch, String> {
+    let value = parse(text)?;
+    if value
+        .as_object()
+        .unwrap()
+        .keys()
+        .any(|k| !matches!(k.as_str(), "set" | "unset"))
+    {
+        return Err("expected only set and unset in patch".into());
+    }
+    let mut patch = ConfigPatch::default();
+    if let Some(sets) = value.get("set") {
+        patch.set = sets
+            .as_object()
+            .ok_or("set must be a mapping")?
+            .clone()
+            .into_iter()
+            .collect();
+    }
+    if let Some(unset) = value.get("unset") {
+        for key in unset.as_array().ok_or("unset must be a list")? {
+            patch
+                .unset
+                .push(key.as_str().ok_or("invalid unset path")?.to_owned())
+        }
+    }
+    if patch.set.is_empty() && patch.unset.is_empty() {
+        return Err("empty configuration patch".into());
+    }
+    for key in patch.set.keys().chain(&patch.unset) {
+        if crate::approval::detection::config_set::policy_key(&key.replace("\\.", ".")) {
+            return Err("use config set or unset for approval policy".into());
+        }
+    }
+    Ok(patch)
+}
+
+fn save(home: &Path, version: ExpectedVersion, next: Value) -> Result<String, String> {
+    let receipt = update_config(home, version, |doc| {
+        *doc = next;
+        Ok(())
+    })?;
+    Ok(if !receipt.changed {
+        "No changes"
+    } else if receipt.normalized {
+        "Updated config.yaml (reformatted YAML, original in backups/config)"
+    } else {
+        "Updated config.yaml"
+    }
+    .into())
 }
 
 pub fn config_command(home: &Path, words: &[&str]) -> Result<String, String> {
@@ -173,79 +490,109 @@ pub fn config_command(home: &Path, words: &[&str]) -> Result<String, String> {
     match cmd {
         "path" => return Ok(home.join("config.yaml").display().to_string()),
         "env-path" => return Ok(home.join(".env").display().to_string()),
-        "edit" | "migrate" => return Err("interactive configuration is unavailable".into()),
+        "edit" => return Err("interactive configuration is unavailable".into()),
         _ => {}
     }
     let defaults = default_config();
-    if cmd == "show" || cmd == "check" {
-        let raw = read_config_doc(home)?;
-        if cmd == "check" {
-            let plan = plan_migrations(&raw, CONFIG_VERSION, &MigrationInputs::default())?;
-            let issues = validate_registered_sections(&raw);
-            return Ok(format!(
-                "registered section issues: {}, migration steps: {:?}, review: {:?}",
-                issues.len(),
-                plan.changes,
-                plan.review
-            ));
-        }
-        return Ok(show_config(&merge_user_config(&defaults, raw)));
+    if cmd == "show" {
+        return Ok(show_config(&merge_user_config(
+            &defaults,
+            read_config_doc(home)?,
+        )));
     }
-    let key = args["key"].as_str().ok_or("config key required")?;
-    let parts = split_key_path(key)?;
     if cmd == "get" {
+        let key = args["key"].as_str().ok_or("config key required")?;
+        let parts = split_key_path(key)?;
         let raw = read_config_doc(home)?;
         let doc = if args["raw"] == true {
             raw
         } else {
             merge_user_config(&defaults, raw)
         };
-        let v = lookup(&doc, &parts).ok_or("config key not found")?;
-        let shown = if sensitive(key) {
-            json!("***")
-        } else {
-            safe_display(v)
-        };
+        lookup(&doc, &parts).ok_or("config key not found")?;
+        let shown = lookup(&safe_display(&doc), &parts)
+            .cloned()
+            .unwrap_or_else(|| json!("***"));
         if args["json"] != true {
-            if let Some(text) = shown.as_str() {
-                return Ok(text.to_owned());
+            if let Some(s) = shown.as_str() {
+                return Ok(s.to_owned());
             }
         }
         return Ok(shown.to_string());
     }
-    if sensitive(key) || key.starts_with('_') || args["force"] == true {
-        return Err("key requires a dedicated configuration handler".into());
-    }
-    let default = lookup(&defaults, &parts).ok_or("unregistered configuration key")?;
-    let update = match cmd {
-        "set" => {
-            let text = args["value"].as_str().ok_or("config value required")?;
-            let v = coerce_config_set_value(key, text, default)?;
-            if v.is_object()
-                || v.is_array()
-                || default.is_object()
-                || default.is_array()
-                || (default.is_boolean() && !v.is_boolean())
-                || (default.is_number() && !v.is_number())
-            {
-                return Err("expected a compatible scalar setting".into());
-            }
-            Some(v)
-        }
-        "unset" if !default.is_object() && !default.is_array() => None,
-        _ => return Err("unsupported configuration operation".into()),
+    let (source, version) = if cmd == "check" && super::config_backend::user_config_ignored() {
+        return Ok("User configuration ignored".into());
+    } else {
+        read_versioned(home)?
     };
-    write_changes(home, |doc| {
-        if lookup(doc, &parts).is_some_and(|v| v.is_object() || v.is_array()) {
-            return Err("cannot replace a container".into());
+    let doc = parse(&source)?;
+    if matches!(cmd, "check" | "migrate") {
+        let inputs = MigrationInputs {
+            raw_config_text: source,
+            ..Default::default()
+        };
+        let plan = plan_migrations(&doc, CONFIG_VERSION, &inputs)?;
+        let mut report = format!(
+            "migration steps: {:?}, review: {:?}, write required: {}",
+            plan.changes, plan.review, plan.needs_write
+        );
+        if cmd == "check" {
+            let issues = validate_config_structure(&doc, &defaults);
+            report.push_str(&format!("\nconfiguration issues: {}", issues.len()));
+            for issue in issues.iter().take(50) {
+                report.push_str(&format!(
+                    "\n{}: {}. {}",
+                    issue.severity, issue.message, issue.hint
+                ))
+            }
+            return Ok(report);
         }
-        edit(doc, &parts, update)?;
-        if !validate_registered_sections(doc).is_empty() {
-            return Err("invalid registered configuration section".into());
+        if args["apply"] != true {
+            return Ok(report);
         }
-        Ok(())
-    })?;
-    Ok("Updated config.yaml".into())
+        if version == ExpectedVersion::Missing {
+            return Err("no config.yaml to migrate".into());
+        }
+        let stamp = plan.stamp_to.ok_or("manual migration review required")?;
+        let mut next = plan.document;
+        next["_config_version"] = json!(stamp);
+        check_changes(&doc, &next, &defaults)?;
+        reject_carried_credentials(&doc, &next)?;
+        return save(home, version, next);
+    }
+    let patch = if cmd == "patch" {
+        parse_patch(args["patch"].as_str().ok_or("patch required")?)?
+    } else {
+        let key = args["key"].as_str().ok_or("config key required")?;
+        let parts = split_key_path(key)?;
+        let mut patch = ConfigPatch::default();
+        match cmd {
+            "set" => {
+                let value = args["value"].as_str().ok_or("config value required")?;
+                let default = if key == "model" {
+                    &defaults["model"]
+                } else {
+                    lookup(&defaults, &parts)
+                        .or_else(|| lookup(&doc, &parts))
+                        .unwrap_or(&Value::Null)
+                };
+                let v = if matches!(key, "model.provider" | "model.base_url" | "model.default") {
+                    json!(value)
+                } else {
+                    coerce_config_set_value(key, value, default)?
+                };
+                patch.set.insert(key.into(), v);
+            }
+            "unset" => patch.unset.push(key.into()),
+            _ => return Err("unsupported configuration operation".into()),
+        }
+        patch
+    };
+    let next = prepare_patch(&doc, patch, &defaults, args["force"] == true)?;
+    if cmd == "patch" && args["apply"] != true {
+        return Ok(format!("patch valid, write required: {}", next != doc));
+    }
+    save(home, version, next)
 }
 
 #[cfg(test)]

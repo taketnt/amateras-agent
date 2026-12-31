@@ -1,16 +1,13 @@
 //! Profile-local inventory. Discovery reads metadata only and never loads a skill.
+use super::config_backend::{self, ExpectedVersion};
 use super::{
     skills_config::{self, Names},
     subcommands::{_shared::Parsed, skills as arguments},
 };
-use crate::{
-    amateras_constants::get_amateras_home,
-    utils::files::{atomic_write, WriteOptions},
-};
+use crate::amateras_constants::get_amateras_home;
 use serde_json::{json, Value};
 use std::{
-    fs,
-    io::{self, IsTerminal, Write},
+    io::{self, IsTerminal},
     path::Path,
 };
 
@@ -86,7 +83,7 @@ fn format_rows(rows: &[Value]) -> String {
     lines.join("\n")
 }
 
-fn configure(path: &Path, original: &str, config: &Value, rows: &[Value]) -> Output {
+fn configure(home: &Path, version: ExpectedVersion, config: &Value, rows: &[Value]) -> Output {
     let disabled = skills_config::get_disabled_skills(config, None, &Names::new());
     let summary = format!(
         "Global disabled skills: {}",
@@ -95,14 +92,7 @@ fn configure(path: &Path, original: &str, config: &Value, rows: &[Value]) -> Out
     if !io::stdin().is_terminal() || rows.is_empty() {
         return Ok(summary);
     }
-    if !original.trim().is_empty()
-        && !serde_json::from_str::<Value>(original.trim_start_matches('\u{feff}'))
-            .is_ok_and(|v| v.is_object())
-    {
-        return Ok(format!(
-            "{summary}\nRead-only view. Editing requires a JSON-compatible configuration."
-        ));
-    }
+
     let ask = |prompt: &str| -> Output {
         eprint!("{prompt}");
         let mut s = String::new();
@@ -142,27 +132,11 @@ fn configure(path: &Path, original: &str, config: &Value, rows: &[Value]) -> Out
     if ask("Save changes? [y/N] ")? != "y" {
         return Ok("Cancelled.".into());
     }
-    let unchanged = || -> io::Result<()> {
-        if path.is_symlink() {
-            return Err(io::ErrorKind::PermissionDenied.into());
-        }
-        match fs::read_to_string(path) {
-            Ok(s) if s == original => Ok(()),
-            Err(e) if e.kind() == io::ErrorKind::NotFound && original.is_empty() => Ok(()),
-            _ => Err(io::Error::other("configuration changed")),
-        }
-    };
-    unchanged().map_err(error)?;
-    let options = WriteOptions {
-        before_replace: Some(&unchanged),
-        mode: Some(0o600),
-        ..Default::default()
-    };
-    atomic_write(path, &options, |file| {
-        serde_json::to_writer_pretty(&mut *file, &edited)?;
-        writeln!(file)
+    config_backend::update_config(home, version, |doc| {
+        *doc = edited;
+        Ok(())
     })
-    .map_err(error)?;
+    .map_err(|e| (1, e))?;
     Ok("Saved local skill selection.".into())
 }
 
@@ -182,20 +156,16 @@ fn run_at(home: &Path, args: &Value) -> Output {
     if !home.is_absolute() || home.is_symlink() {
         return Err((1, "Invalid profile directory.".into()));
     }
-    let path = home.join("config.yaml");
-    if path.is_symlink() {
-        return Err((1, "Refusing linked configuration.".into()));
-    }
-    let raw = match fs::read_to_string(&path) {
-        Ok(s) => s,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(error(e)),
+    let (raw, version) = if config_backend::user_config_ignored() {
+        (String::new(), ExpectedVersion::Missing)
+    } else {
+        config_backend::read_versioned(home).map_err(|e| (1, e))?
     };
     let cfg = skills_config::read_selection(&raw).map_err(|s| (1, s.into()))?;
     let disabled = skills_config::get_disabled_skills(&cfg, None, &Names::new());
     let mut rows = inventory(&home.join("skills"), &disabled).map_err(error)?;
     match action {
-        "config" => return configure(&path, &raw, &cfg, &rows),
+        "config" => return configure(home, version, &cfg, &rows),
         "inspect" => {
             let target = &args["identifier"];
             rows.retain(|r| &r["identifier"] == target || &r["name"] == target);
@@ -256,6 +226,7 @@ pub fn run(words: &[&str]) -> Output {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn local_search_obeys_profile_and_disabled_filter() {

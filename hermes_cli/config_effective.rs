@@ -6,10 +6,7 @@ use super::{
 };
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::{
-    fs, io,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Default)]
 pub struct ReadOptions<'a> {
@@ -100,11 +97,8 @@ impl EffectiveConfig {
     }
 
     fn read(&self) -> Result<Option<Vec<u8>>, String> {
-        match fs::read(&self.path) {
-            Ok(bytes) => Ok(Some(bytes)),
-            Err(e) if e.kind() == io::ErrorKind::NotFound && !self.path.is_symlink() => Ok(None),
-            Err(_) => Err("Unable to read profile configuration".into()),
-        }
+        super::config_backend::snapshot(&self.path)
+            .map_err(|_| "Unable to read profile configuration".to_string())
     }
 
     fn recover(&mut self, parse: &impl Fn(&str) -> Result<Value, String>) -> Value {
@@ -167,7 +161,7 @@ impl EffectiveConfig {
             }
             if !options.skip_cache_write
                 && options.allow_disk_backup
-                && fs::read(&self.path).is_ok_and(|v| v == bytes)
+                && self.read().is_ok_and(|v| v.as_ref() == Some(&bytes))
             {
                 let _ = backup_config(&self.path, "good", DEFAULT_KEEP);
             }
@@ -239,6 +233,7 @@ pub fn load_root_config(
 mod tests {
     use super::super::config_env_refs::Environment;
     use super::*;
+    use std::fs;
 
     #[test]
     fn worker_snapshot_takes_precedence_and_observes_managed_values() {

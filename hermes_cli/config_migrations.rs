@@ -84,6 +84,72 @@ pub fn pending_lsp_defaults(doc: &Value) -> Value {
     patch
 }
 
+fn migrate_summary(doc: &mut Value) -> bool {
+    for field in ["model", "provider", "base_url"] {
+        let key = format!("summary_{field}");
+        let Some(comp) = doc.get_mut("compression") else {
+            break;
+        };
+        let Some(raw) = remove(comp, &key) else {
+            continue;
+        };
+        if raw.is_null() {
+            continue;
+        }
+        let Some(value) = raw.as_str().map(str::trim) else {
+            return false;
+        };
+        if value.is_empty() || field == "provider" && value == "auto" {
+            continue;
+        }
+        for path in ["/auxiliary", "/auxiliary/compression"] {
+            if doc
+                .pointer(path)
+                .is_some_and(|v| !v.is_null() && !v.is_object())
+            {
+                return false;
+            }
+        }
+        let current = &doc["auxiliary"]["compression"][field];
+        if current.is_null() || current == "" || field == "provider" && current == "auto" {
+            doc["auxiliary"]["compression"][field] = json!(value);
+        }
+    }
+    true
+}
+
+fn migrate_advisors(preset: &mut Value) {
+    let Some(raw) = preset.get_mut("reference_models") else {
+        return;
+    };
+    let decoded = match raw.as_str() {
+        Some(text) => match serde_json::from_str::<Value>(text) {
+            Ok(v) => v,
+            Err(_) => return,
+        },
+        None => raw.clone(),
+    };
+    let mut slots = match decoded {
+        Value::Array(list) => list,
+        Value::Object(_) => vec![decoded],
+        _ => return,
+    };
+    let mut changed = false;
+    for slot in &mut slots {
+        let retired = super::model_retirement::model_retirement(
+            slot["provider"].as_str().unwrap_or_default(),
+            slot["model"].as_str().unwrap_or_default(),
+        );
+        if retired.is_some_and(|m| m.model == "gpt-5.5") {
+            slot["model"] = json!("gpt-6.1-sol");
+            changed = true;
+        }
+    }
+    if changed {
+        *raw = Value::Array(slots)
+    }
+}
+
 fn apply_step(v: u64, doc: &mut Value, inputs: &MigrationInputs) -> Result<bool, String> {
     for (version, path, old, new) in [
         (25, "/model_catalog/ttl_hours", 24, 1),
@@ -103,7 +169,12 @@ fn apply_step(v: u64, doc: &mut Value, inputs: &MigrationInputs) -> Result<bool,
         }
     }
     match v {
-        12 if doc.get("custom_providers").is_some() => return Ok(false),
+        12 if doc
+            .get("custom_providers")
+            .is_some_and(|v| !v.is_null() && !v.as_array().is_some_and(Vec::is_empty)) =>
+        {
+            return Ok(false)
+        }
         14 if doc["stt"].get("model").is_some() => {
             let model = doc["stt"]["model"].clone();
             let target = match doc["stt"]["provider"].as_str().unwrap_or("local") {
@@ -182,12 +253,7 @@ fn apply_step(v: u64, doc: &mut Value, inputs: &MigrationInputs) -> Result<bool,
                     .or_insert_with(|| mode.clone());
             }
         }
-        17 if ["summary_provider", "summary_base_url", "summary_model"]
-            .iter()
-            .any(|&k| doc["compression"].get(k).is_some()) =>
-        {
-            return Ok(false)
-        }
+        17 => return Ok(migrate_summary(doc)),
         21 | 23 => return Ok(false),
         29 => {
             for section in ["memory", "skills"] {
@@ -249,7 +315,16 @@ fn apply_step(v: u64, doc: &mut Value, inputs: &MigrationInputs) -> Result<bool,
         {
             doc["display"]["background_process_notifications"] = json!("concise");
         }
-        38 if doc["plugins"].get("enabled").is_some() => return Ok(false),
+        38 => {
+            if let Some(enabled) = doc
+                .pointer_mut("/plugins/enabled")
+                .and_then(Value::as_array_mut)
+            {
+                enabled.retain(|v| {
+                    !matches!(v.as_str(), Some("nemo_relay" | "observability/nemo_relay"))
+                });
+            }
+        }
         39 => {
             for section in ["platform_toolsets", "known_builtin_toolsets"] {
                 if let Some(map) = doc.get_mut(section).and_then(Value::as_object_mut) {
@@ -259,7 +334,9 @@ fn apply_step(v: u64, doc: &mut Value, inputs: &MigrationInputs) -> Result<bool,
                 }
             }
         }
-        40 if doc["model_catalog"]["ttl_hours"] == 1 => {
+        40 if doc["model_catalog"]["ttl_hours"] == 1
+            && doc["model_catalog"].get("ttl_minutes").is_none() =>
+        {
             remove(&mut doc["model_catalog"], "ttl_hours");
         }
         42 => {
@@ -268,7 +345,29 @@ fn apply_step(v: u64, doc: &mut Value, inputs: &MigrationInputs) -> Result<bool,
             }
         }
         43 if doc["gateway"].get("multiplex_profile_allowlist").is_some() => return Ok(false),
-        45 if doc.get("platform_toolsets").is_some() => return Ok(false),
+        45 => {
+            let disabled = &doc["agent"]["disabled_toolsets"];
+            let opted_out = disabled
+                .as_str()
+                .is_some_and(|s| s.split(',').any(|k| k.trim() == "connections"))
+                || disabled
+                    .as_array()
+                    .is_some_and(|list| list.iter().any(|k| k == "connections"));
+            if !opted_out {
+                for (platform, tools) in doc["platform_toolsets"].as_object().into_iter().flatten()
+                {
+                    if tools.as_array().is_some_and(|items| {
+                        !items.is_empty() && !items.iter().any(|s| s == "connections")
+                    }) && !doc["known_builtin_toolsets"][platform]
+                        .as_array()
+                        .is_some_and(|items| items.iter().any(|s| s == "connections"))
+                    {
+                        // Enabling a previously unoffered toolset requires an explicit decision.
+                        return Ok(false);
+                    }
+                }
+            }
+        }
         46 => {
             if let Some(servers) = doc.get_mut("mcp_servers").and_then(Value::as_object_mut) {
                 for server in servers.values_mut() {
@@ -282,7 +381,35 @@ fn apply_step(v: u64, doc: &mut Value, inputs: &MigrationInputs) -> Result<bool,
         47 if doc["compression"]["threshold_tokens"] == 256000 => {
             remove(&mut doc["compression"], "threshold_tokens");
         }
-        48 | 49 if doc.get("terminal").is_some() => return Ok(false),
+        48 => {
+            if let Some(terminal) = doc.get_mut("terminal") {
+                for key in [
+                    "docker_image",
+                    "modal_image",
+                    "daytona_image",
+                    "singularity_image",
+                ] {
+                    let Some(image) = terminal[key].as_str() else {
+                        continue;
+                    };
+                    let image = if key == "singularity_image" {
+                        image.strip_prefix("docker://").unwrap_or("")
+                    } else {
+                        image
+                    };
+                    if matches!(
+                        image,
+                        "nikolaik/python-nodejs:python3.11-nodejs20"
+                            | "nikolaik/python-nodejs:python3.14-nodejs22"
+                    ) {
+                        remove(terminal, key);
+                    }
+                }
+            }
+        }
+        49 if doc["terminal"]["vercel_runtime"] == "node24" => {
+            remove(&mut doc["terminal"], "vercel_runtime");
+        }
         50 => {
             if let Some(security) = doc.get_mut("security") {
                 for key in [
@@ -309,7 +436,20 @@ fn apply_step(v: u64, doc: &mut Value, inputs: &MigrationInputs) -> Result<bool,
         54 if doc["prompt_caching"]["cache_ttl"] == "5m" && seeded_ttl(&inputs.raw_config_text) => {
             remove(&mut doc["prompt_caching"], "cache_ttl");
         }
-        56 if doc.get("moa").is_some() => return Ok(false),
+        56 => {
+            if let Some(moa) = doc.get_mut("moa") {
+                migrate_advisors(moa);
+                for preset in moa
+                    .get_mut("presets")
+                    .and_then(Value::as_object_mut)
+                    .into_iter()
+                    .flatten()
+                    .map(|(_, v)| v)
+                {
+                    migrate_advisors(preset)
+                }
+            }
+        }
         57 if doc["delegation"]["max_iterations"] == 250 => {
             remove(&mut doc["delegation"], "max_iterations");
         }
@@ -339,6 +479,9 @@ fn apply_step(v: u64, doc: &mut Value, inputs: &MigrationInputs) -> Result<bool,
                 remove(&mut doc["voice"]["gpt_live"], "model");
             }
         }
+        62 if doc["tts"]["gemini"]["model"] == "gemini-2.5-flash-preview-tts" => {
+            remove(&mut doc["tts"]["gemini"], "model");
+        }
         60 => {
             let changes = pending_lsp_defaults(doc);
             for (name, value) in changes.as_object().into_iter().flatten() {
@@ -357,6 +500,9 @@ pub fn plan_migrations(
 ) -> Result<ConfigMigrationPlan, String> {
     if !raw.is_object() || !(SUPPORT_FLOOR_VERSION..=LATEST_VERSION).contains(&target) {
         return Err("unsupported migration input".into());
+    }
+    if raw.get("_config_version").is_some_and(|v| v.is_f64()) {
+        return Err("expected integer configuration version".into());
     }
     let (stamp, _) = read_config_version_stamp(Ok(Some(raw)), target, true)?;
     if stamp.is_some_and(|v| v < SUPPORT_FLOOR_VERSION || v > target) {

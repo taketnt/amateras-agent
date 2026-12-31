@@ -89,3 +89,69 @@ pub fn read_bounded_http_body(
     }
     Ok(out)
 }
+
+/// Read one framed body. Keep malformed framing separate from the size limit.
+pub fn read_web_body(
+    reader: impl Read,
+    declared: Option<usize>,
+    limit: usize,
+) -> Result<Vec<u8>, u16> {
+    if declared.is_some_and(|n| n > limit) {
+        return Err(413);
+    }
+    let mut out = Vec::new();
+    reader
+        .take((limit as u64).saturating_add(1))
+        .read_to_end(&mut out)
+        .map_err(|_| 400u16)?;
+    if out.len() > limit {
+        return Err(413);
+    }
+    if declared.is_some_and(|n| n != out.len()) {
+        return Err(400);
+    }
+    Ok(out)
+}
+
+/// Adapt a framed HTTP request. The caller verifies credentials on this exact request.
+/// WebSocket upgrades are handled by the socket transport, never by this JSON adapter.
+pub fn dispatch_web_http(
+    app: &crate::hermes_cli::web_server_app::App,
+    request: &mut tiny_http::Request,
+    principal: Option<&crate::hermes_cli::dashboard_auth::base::Principal>,
+    host: &dyn crate::hermes_cli::web_deps::Host,
+) -> Result<Value, u16> {
+    let method = request.method().as_str().to_owned();
+    let target = request.url().to_owned();
+    let single = |name: &'static str| -> Result<Option<String>, u16> {
+        let mut matches = request.headers().iter().filter(|h| h.field.equiv(name));
+        let first = matches.next().map(|h| h.value.as_str().to_owned());
+        if matches.next().is_some() {
+            return Err(400);
+        }
+        Ok(first)
+    };
+    if method == "WEBSOCKET" || single("Upgrade")?.is_some() {
+        return Err(426);
+    }
+    let authority = single("Host")?.ok_or(400u16)?;
+    let origin = single("Origin")?;
+    let length = single("Content-Length")?;
+    let content_type = single("Content-Type")?;
+    if single("Transfer-Encoding")?.is_some() && length.is_some() {
+        return Err(400);
+    }
+    for key in ["Authorization", "Cookie"] {
+        single(key)?;
+    }
+    let input = crate::hermes_cli::web_server_app::Request {
+        method: &method,
+        target: &target,
+        host: &authority,
+        origin: origin.as_deref(),
+        length: length.as_deref(),
+        content_type: content_type.as_deref(),
+        principal,
+    };
+    app.dispatch(input, request.as_reader(), host)
+}

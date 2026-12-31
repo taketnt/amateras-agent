@@ -1,0 +1,20 @@
+use crate::gateway::status_report::public::{public_exit_reason_for_state, public_platform_entry};
+use serde_json::Value;
+pub fn redact_status_for_unverified(status: &mut Value) {
+    if !status.is_object() {
+        *status = serde_json::json!({})
+    }
+    let entries = status["gateway_platforms"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(key, v)| (key.clone(), public_platform_entry(v)))
+        .collect();
+    status["gateway_platforms"] = Value::Object(entries);
+    status["gateway_exit_reason"] = public_exit_reason_for_state(
+        &status["gateway_exit_reason"],
+        status["gateway_state"].as_str(),
+    )
+    .into();
+    status["multiplex_standalone_reason"] = Value::Null;
+}

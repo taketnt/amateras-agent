@@ -1,0 +1,15 @@
+use super::profile_channels::platform_for;
+use serde_json::Value;
+pub fn discover_platform_env_vars<'a>(platform: &str, table: &'a Value) -> Vec<&'a str> {
+    let mut vars = table
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(key, meta)| {
+            (meta["category"] == "messaging" && platform_for(key) == Some(platform))
+                .then_some(key.as_str())
+        })
+        .collect::<Vec<_>>();
+    vars.sort_unstable();
+    vars
+}

@@ -1,0 +1,77 @@
+use serde_json::{json, Map, Value};
+pub fn infer_type(v: &Value) -> &'static str {
+    match v {
+        Value::Bool(_) => "boolean",
+        Value::Number(_) => "number",
+        Value::Array(_) => "list",
+        Value::Object(_) => "object",
+        _ => "string",
+    }
+}
+/// Use only built-in defaults, never the user's live configuration.
+pub fn build_schema_from_config(defaults: &Value) -> Value {
+    fn visit(v: &Value, prefix: &str, fields: &mut Map<String, Value>) {
+        if let Some(map) = v.as_object() {
+            for (k, v) in map {
+                let path = if prefix.is_empty() {
+                    k.clone()
+                } else {
+                    format!("{prefix}.{k}")
+                };
+                if path == "_config_version" {
+                    continue;
+                }
+                if v.is_object() {
+                    visit(v, &path, fields)
+                } else {
+                    let category = match prefix.split('.').next().unwrap_or("") {
+                        "" => "general",
+                        "privacy" => "security",
+                        "context" => "agent",
+                        "skills" => "agent",
+                        "cron" => "agent",
+                        "network" => "agent",
+                        "models_dev" => "agent",
+                        "checkpoints" => "agent",
+                        "approvals" => "security",
+                        "human_delay" => "display",
+                        "dashboard" => "display",
+                        "code_execution" => "agent",
+                        "prompt_caching" => "agent",
+                        "bot_mode" => "agent",
+                        "goals" => "agent",
+                        "updates" => "general",
+                        "onboarding" => "agent",
+                        "telegram" => "discord",
+                        "mcp" => "agent",
+                        "computer_use" => "agent",
+                        "plugins" => "agent",
+                        "doctor" => "general",
+                        "runtime" => "agent",
+                        "session" => "general",
+                        "connections" => "agent",
+                        "auth" => "security",
+                        "fallback" => "agent",
+                        key => key,
+                    };
+                    let description = path.replace('.', " → ").replace('_', " ");
+                    let mut field =
+                        json!({"type":infer_type(v),"description":description,"category":category});
+                    if path == "terminal.backend" {
+                        field["type"] = json!("select");
+                        field["options"] = json!(crate::agent::terminal_env_provider::BUILTINS)
+                    }
+                    fields.insert(path, field);
+                }
+            }
+        }
+    }
+    let mut fields = Map::new();
+    visit(defaults, "", &mut fields);
+    Value::Object(fields)
+}
+pub fn default_schema() -> Value {
+    let mut fields = build_schema_from_config(&super::config_defaults::default_config());
+    fields["model_context_length"] = json!({"type":"number","category":"general","description":"Context window size. Set to zero for automatic detection."});
+    json!({"fields":fields,"category_order":["general","agent","terminal","display","delegation","memory","compression","security","browser","voice","tts","stt","logging","discord","auxiliary"]})
+}

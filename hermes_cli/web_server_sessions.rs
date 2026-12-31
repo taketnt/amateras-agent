@@ -1,0 +1,10 @@
+pub fn mutation_refusal_status(reason: &str) -> u16 {
+    match reason {
+        "permission_denied" | "profile_mismatch" => 403,
+        "not_found" => 404,
+        "invalid_params" => 400,
+        "invalid_project" => 422,
+        "runtime_draining" | "storage_unavailable" => 503,
+        _ => 409,
+    }
+}

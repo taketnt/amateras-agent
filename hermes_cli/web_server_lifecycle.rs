@@ -1,0 +1,27 @@
+pub fn valid_parent_start_marker(marker: &str) -> bool {
+    let Some((platform, value)) = marker.split_once(':') else {
+        return false;
+    };
+    if value.trim() != value || value.is_empty() {
+        return false;
+    }
+    match platform {
+        "linux" | "win" | "winms" => value.bytes().all(|c| c.is_ascii_digit()),
+        "ps" => {
+            value
+                .split_whitespace()
+                .any(|part| part.len() == 4 && part.bytes().all(|b| b.is_ascii_digit()))
+                && value.split_whitespace().any(|part| {
+                    part.len() == 8
+                        && part.split(':').count() == 3
+                        && part
+                            .split(':')
+                            .all(|v| v.len() == 2 && v.bytes().all(|c| c.is_ascii_digit()))
+                })
+        }
+        _ => false,
+    }
+}
+pub fn parent_start_markers_match(a: &str, b: &str) -> bool {
+    valid_parent_start_marker(a) && a == b
+}

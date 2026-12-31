@@ -272,7 +272,7 @@ pub mod wire {
         Object(
             &[
                 required("type", &Strings(&["session"])),
-                required("session_id", &Text)
+                required("session_id", &BoundedText(1, usize::MAX))
             ],
             false
         )

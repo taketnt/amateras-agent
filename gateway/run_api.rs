@@ -155,3 +155,33 @@ pub fn dispatch_web_http(
     };
     app.dispatch(input, request.as_reader(), host)
 }
+
+impl GatewayApiHandle {
+    /// Use a stream accepted on this gateway's existing listener.
+    pub fn accept_interactive(
+        &self,
+        stream: std::net::TcpStream,
+        tickets: &super::runtime_bootstrap::TicketStore,
+    ) -> Result<
+        (
+            crate::tui_gateway::ws::Socket,
+            super::runtime_bootstrap::Grant,
+        ),
+        &'static str,
+    > {
+        let local = stream.local_addr().map_err(|_| "missing address")?;
+        if !std::iter::once(&self.socket)
+            .chain(self.companion.iter())
+            .any(|listener| {
+                listener.local_addr().is_ok_and(|bound| {
+                    bound.port() == local.port()
+                        && (bound.ip() == local.ip()
+                            || bound.ip().is_unspecified() && bound.is_ipv4() == local.is_ipv4())
+                })
+            })
+        {
+            return Err("wrong listener");
+        }
+        crate::tui_gateway::ws::Socket::accept(stream, tickets)
+    }
+}

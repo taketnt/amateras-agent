@@ -181,7 +181,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RepairResult {
         status: String,
         db_path: std::path::PathBuf,

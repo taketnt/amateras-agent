@@ -42,7 +42,7 @@ impl<T> Binding<T> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RouteEntryClient {
         client: serde_json::Value,
         model: String,

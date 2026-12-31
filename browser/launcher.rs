@@ -87,7 +87,7 @@ impl BrowserApproval<'_> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct LaunchedBrowser {
         key: String,
         pid: Option<i64>,

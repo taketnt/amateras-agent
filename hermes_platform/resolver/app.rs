@@ -322,7 +322,7 @@ impl Probeable for AppResolver<'_> {
         p
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     AppLocation {
         kind,
         value,

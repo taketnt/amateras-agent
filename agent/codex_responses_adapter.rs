@@ -119,7 +119,7 @@ pub fn completed_message_text(item: &Value) -> Option<String> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ResponsesEndpointQuirks {
         replay_item_ids: bool => true,
         prompt_cache_key: bool => true,
@@ -129,14 +129,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ReplayItem {
         position: f64,
         wire: std::collections::BTreeMap<String, serde_json::Value>,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct NativeReplayRoute {
         is_xai_responses: bool,
         drop_replay_item_ids: bool,

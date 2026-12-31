@@ -202,7 +202,7 @@ impl CodexEventProjector {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ProjectionResult {
         messages => [],
         is_tool_iteration => false,

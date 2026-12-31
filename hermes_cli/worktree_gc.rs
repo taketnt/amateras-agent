@@ -135,7 +135,7 @@ pub fn worktrees_summary(
     (count, total)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct TreeRecord {
         name: String,
         path: String,
@@ -148,7 +148,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct BranchRecord {
         name: String,
         verdict: String,
@@ -156,7 +156,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ExternalTreeRecord {
         path: String,
         branch: String,

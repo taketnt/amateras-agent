@@ -42,7 +42,7 @@ pub struct TurnRetryState {
     pub restart_with_redirected_messages: bool,
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RouteAttemptTally {
         route_visit => null,
         count => 0,

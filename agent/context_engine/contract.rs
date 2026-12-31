@@ -75,7 +75,7 @@ pub trait ContextEngine {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     TurnSnapshot {
         messages,
         usage,
@@ -88,7 +88,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     StockCounts {
         prompt,
         completion,

@@ -254,7 +254,7 @@ pub fn dispatch_goal_command(
     *mgr = staged;
     Ok(output)
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct GoalCommandResult {
         output: String,
         prompt: Option<String> => null,

@@ -242,7 +242,7 @@ pub fn batch_full_text(description: &str, jobs: &[BatchJob]) -> (String, String)
     (header.into(), listed.join("\n"))
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     BatchJob {
         index,
         summary,

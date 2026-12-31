@@ -174,7 +174,7 @@ impl PromptCacheWarmer {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Budget {
         turn: serde_json::Value,
         used: i64 => 0,

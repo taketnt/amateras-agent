@@ -231,7 +231,7 @@ impl StreamingWaitMonitor {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ProbeReceiptKey {
         attempt: i64,
     }

@@ -213,7 +213,7 @@ impl EmptyContext {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     EmptyAttempt {
         model,
         provider,

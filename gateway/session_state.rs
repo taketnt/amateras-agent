@@ -110,7 +110,7 @@ impl<T> SessionFieldView<'_, T> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PersistentState {
         approvals => null,
         update_prompt_pending => false,

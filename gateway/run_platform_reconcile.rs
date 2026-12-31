@@ -228,7 +228,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PlatformPlan {
         start,
         restart,

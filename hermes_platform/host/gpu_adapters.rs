@@ -37,7 +37,7 @@ pub fn windows_gpu_adapters(
         .collect()
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Adapter {
         description,
         vendor_id,

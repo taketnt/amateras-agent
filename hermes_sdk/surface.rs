@@ -132,7 +132,7 @@ pub enum Surface {
     Env(SessionEnv),
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PromptSession {
         session_id => "",
         conversation_id => "",
@@ -146,7 +146,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RedactionPatterns {
         patterns,
     }

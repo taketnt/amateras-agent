@@ -828,7 +828,7 @@ pub fn get_active_id(db: &Connection) -> Result<Option<String>> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ProjectFolder {
         path: String,
         label: Option<String> => null,

@@ -148,7 +148,7 @@ pub fn register_blueprint_suggestion(
         requested: false,
     })
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     BlueprintSpec {
         skill_name,
         schedule,

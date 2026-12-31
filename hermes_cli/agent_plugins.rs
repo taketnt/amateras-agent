@@ -253,14 +253,14 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct AgentPluginDiagnostic {
         scope: String,
         message: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct AgentPluginSkill {
         name: String,
         description: String,
@@ -270,7 +270,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct McpLaunch {
         name: String,
         transport: String,

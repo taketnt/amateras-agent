@@ -485,7 +485,7 @@ pub fn read_gguf_header(path: &Path) -> io::Result<GGUFHeader> {
     all.path = path.into();
     Ok(all)
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     GGUFHeader {
         path,
         version,

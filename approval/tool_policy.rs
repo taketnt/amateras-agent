@@ -119,7 +119,7 @@ impl Policy {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ToolRule {
         key: String,
         tool: String,

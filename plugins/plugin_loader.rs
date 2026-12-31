@@ -97,7 +97,7 @@ pub fn read_plugin_choice(config: &Value, path: &[&str], builtins: &[&str]) -> P
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PluginChoice {
         selected => "",
         enabled => [],

@@ -127,7 +127,7 @@ pub fn warn_on_error(text: &str, detail: &str, err: &str, report: impl FnOnce(&s
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Finding {
         issues => [],
         manual_issues => [],

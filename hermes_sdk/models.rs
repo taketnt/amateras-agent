@@ -132,7 +132,7 @@ impl ModelFacts<'_> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ProviderRow {
         id,
         label,
@@ -143,7 +143,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ModelRoute {
         provider,
         model,

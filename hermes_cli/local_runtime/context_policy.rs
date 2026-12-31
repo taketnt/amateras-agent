@@ -420,7 +420,7 @@ pub fn launch_args(
     }
     args
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     WindowDecision {
         window,
         spill_bytes,

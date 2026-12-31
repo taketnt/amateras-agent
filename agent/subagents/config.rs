@@ -185,7 +185,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ResolvedReasoning {
         config: Option<serde_json::Map<String, serde_json::Value>>,
     }

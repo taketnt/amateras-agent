@@ -1080,7 +1080,7 @@ impl PublicationHost for RegisteredRound<'_, '_> {
     }
     fn print_console(&mut self, _: usize, _: f64, _: &Value) {}
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ToolRoundVerdict {
         action: String,
         messages: serde_json::Value,

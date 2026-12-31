@@ -244,14 +244,14 @@ pub fn record_verify_run(
     .map_err(|e| e.to_string())
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ShellSegment {
         tokens: Vec<String>,
         following_operator: Option<String> => null,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct VerificationEvidence {
         command: String,
         canonical_command: String,

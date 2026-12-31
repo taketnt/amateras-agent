@@ -487,7 +487,7 @@ pub fn apply(record: &Value, event: Event<'_>, facts: &Facts, now: f64) -> Step 
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Facts {
         os,
         arch => "",
@@ -503,7 +503,7 @@ crate::native::records::record! {
 
 /// Owned input records for hosts retaining events beyond a single step.
 pub mod owned {
-    crate::native::records::record! {
+    crate::native::records::snapshot! {
         pub struct Shown {
             beat: String,
             tool_call_id: String => "",
@@ -512,7 +512,7 @@ pub mod owned {
         }
     }
 
-    crate::native::records::record! {
+    crate::native::records::snapshot! {
         pub struct Answered {
             beat: String,
             answer: std::collections::BTreeMap<String, serde_json::Value>,
@@ -520,21 +520,21 @@ pub mod owned {
         }
     }
 
-    crate::native::records::record! {
+    crate::native::records::snapshot! {
         pub struct Wrote {
             beat: String,
             present: serde_json::Value => null,
         }
     }
 
-    crate::native::records::record! {
+    crate::native::records::snapshot! {
         pub struct TimedOut {
             beat: String,
             present: serde_json::Value => null,
         }
     }
 
-    crate::native::records::record! {
+    crate::native::records::snapshot! {
         pub struct Recorded {
             beat: String,
             value: String,
@@ -542,21 +542,21 @@ pub mod owned {
         }
     }
 
-    crate::native::records::record! {
+    crate::native::records::snapshot! {
         pub struct Skipped {
             beat: String,
             present: serde_json::Value => null,
         }
     }
 
-    crate::native::records::record! {
+    crate::native::records::snapshot! {
         pub struct End {
             outcome: String => "skipped",
             sessionless: bool => false,
         }
     }
 
-    crate::native::records::record! {
+    crate::native::records::snapshot! {
         pub struct Applied {
             tool: String,
             args: std::collections::BTreeMap<String, serde_json::Value>,
@@ -564,7 +564,7 @@ pub mod owned {
         }
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Step {
         record,
         result,

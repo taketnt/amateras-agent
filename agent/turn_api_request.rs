@@ -214,7 +214,7 @@ pub fn handle_refused_api_attempt(
     refund_unsent_api_attempt(state, refund);
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ApiRequestBuild {
         action: String,
         api_messages: serde_json::Value,

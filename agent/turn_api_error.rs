@@ -936,7 +936,7 @@ impl ProviderFailure {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct UnrecoveredErrorVerdict {
         action: String,
         active_system_prompt: serde_json::Value,

@@ -174,7 +174,7 @@ fn notify(method: &str, params: Value) -> Value {
     json!({"jsonrpc":"2.0","method":method,"params":params})
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct DocState {
         version: i64 => 0,
         text: String => "",

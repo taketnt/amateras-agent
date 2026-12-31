@@ -896,7 +896,7 @@ pub fn append_toolguard_guidance(result: Value, d: &ToolGuardrailDecision) -> Va
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ToolCallSignature {
         tool_name,
         args_hash,

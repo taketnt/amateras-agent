@@ -71,7 +71,7 @@ pub fn cmd_update_all(host: &mut dyn PluginHost, args: &Value) -> Result<Value, 
         "current":plan.current,"skipped":plan.skipped}))
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     UpdatePlan {
         movable => [],
         skipped => [],

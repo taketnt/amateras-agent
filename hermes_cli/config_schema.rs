@@ -195,7 +195,7 @@ pub fn validate_registered_sections(config: &Value) -> Vec<ConfigIssue> {
         .collect()
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SchemaProblem {
         path: String,
         expected: String,

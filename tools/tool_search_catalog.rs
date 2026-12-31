@@ -702,7 +702,7 @@ fn headings() {
     assert!(asks_to_publish("upload this"));
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Service {
         name: String,
         display_name: String => "",
@@ -710,7 +710,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Term {
         word: String,
         stem: String,

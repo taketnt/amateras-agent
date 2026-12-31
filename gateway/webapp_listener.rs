@@ -91,7 +91,7 @@ pub fn application(
     App::new(&origin, "", max_body, "webapp")
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct WebappMount {
         dist: std::path::PathBuf,
         home: std::path::PathBuf,

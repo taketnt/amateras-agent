@@ -388,7 +388,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ToolCost {
         low: f64,
         high: f64,

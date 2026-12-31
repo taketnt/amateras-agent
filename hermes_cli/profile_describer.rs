@@ -109,7 +109,7 @@ pub fn describe_profile(
     Ok(description)
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct DescribeOutcome {
         profile_name: String,
         ok: bool,

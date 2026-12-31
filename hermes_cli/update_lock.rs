@@ -286,7 +286,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct UpdateHolder {
         pid: i64,
         age_seconds: f64,

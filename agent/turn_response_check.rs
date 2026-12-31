@@ -321,7 +321,7 @@ pub(crate) fn validate_turn_message(msg: &Value, recoverable: bool) -> Result<bo
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ResponseCheckVerdict {
         action: String,
         thinking_spinner: serde_json::Value,
@@ -340,7 +340,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct InvalidResponseVerdict {
         action: String,
         thinking_spinner: serde_json::Value,

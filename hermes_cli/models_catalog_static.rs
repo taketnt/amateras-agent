@@ -195,7 +195,7 @@ pub fn group_providers(slugs: &[&str]) -> Vec<Value> {
         .collect()
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ProviderEntry {
         slug: String,
         label: String,

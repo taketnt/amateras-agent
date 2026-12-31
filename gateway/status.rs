@@ -84,7 +84,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct GatewayLiveness {
         running: bool,
         pid: Option<i64>,
@@ -95,7 +95,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct StormInfo {
         count: i64,
         window_s: f64,

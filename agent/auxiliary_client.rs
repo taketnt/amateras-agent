@@ -129,7 +129,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct FallbackDestination {
         provider: String,
         base_url: String,
@@ -138,14 +138,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct CompressionFastLane {
         certified_non_reasoning: bool,
         reasoning_config: Option<std::collections::BTreeMap<String, serde_json::Value>>,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ProfileProjection {
         body: std::collections::BTreeMap<String, serde_json::Value>,
         reasoning_extra: std::collections::BTreeMap<String, serde_json::Value>,
@@ -155,7 +155,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ResolvedAuxRoute {
         client: serde_json::Value,
         final_model: Option<String>,
@@ -181,7 +181,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct LadderStep {
         kind: String,
         args: Vec<serde_json::Value>,

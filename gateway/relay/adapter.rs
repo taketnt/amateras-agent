@@ -163,7 +163,7 @@ impl RelayAdapter {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct MediaNotDelivered {
         reason: String,
     }

@@ -181,7 +181,7 @@ impl<T> Drop for SessionAuthorities<T> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct LocalBot {
         name: String,
         home: std::path::PathBuf,

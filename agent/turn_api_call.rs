@@ -113,7 +113,7 @@ pub fn handle_api_interrupt(
     answer
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ApiInterruptVerdict {
         action: String,
         thinking_spinner: serde_json::Value,

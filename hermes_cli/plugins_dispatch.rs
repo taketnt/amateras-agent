@@ -311,7 +311,7 @@ impl Dispatch {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RenderedPluginSystemPromptSection {
         id: String,
         content: String,

@@ -285,7 +285,7 @@ impl<'a> Budget<'a> {
         })
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct OutageRoute {
         session_id: String,
         provider: String,
@@ -294,7 +294,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct OutageRecord {
         first_outage_at: f64,
         deadline_at: f64,

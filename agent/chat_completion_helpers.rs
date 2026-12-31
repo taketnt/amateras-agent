@@ -864,7 +864,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct NonStreamWatchdogs {
         stale_timeout: f64,
         codex: bool,

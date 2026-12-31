@@ -347,7 +347,7 @@ impl WorkerTurnLease {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     WorkerTurnLease {
         holder,
         ttl_seconds => 300.0,

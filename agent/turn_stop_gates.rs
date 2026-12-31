@@ -133,7 +133,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None)]
 };
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     StopGateVerdict {
         continue_turn,
         final_response,

@@ -180,7 +180,7 @@ impl UsageTotalsQuery {
         Ok(())
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PromptCacheClockRecord {
         clock,
         last_assistant_at,

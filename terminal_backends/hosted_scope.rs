@@ -231,7 +231,7 @@ impl<B: HostedBackend> ScopedEnvironment<B> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ProcessRef {
         sandbox,
         name,

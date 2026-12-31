@@ -127,7 +127,7 @@ impl CompressionChild {
         Ok(())
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     LineageAdoption {
         ok,
         adopted,

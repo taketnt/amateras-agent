@@ -283,7 +283,7 @@ pub fn folded_payload(mut payload: Value) -> Value {
     payload
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct GoalContract {
         outcome: String => "",
         verification: String => "",

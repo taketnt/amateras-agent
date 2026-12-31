@@ -103,7 +103,7 @@ pub fn resolve_source_release(
     Err("too many nested release tags".into())
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SourceTarget {
         requested_channel: String,
         channel: String,

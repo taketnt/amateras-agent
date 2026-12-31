@@ -89,7 +89,7 @@ pub fn map_finish_reason(reason: Option<&str>, mapping: &[(&str, &str)]) -> Stri
         .into()
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ToolCall {
         id,
         name,
@@ -98,7 +98,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Usage {
         prompt_tokens => 0,
         completion_tokens => 0,

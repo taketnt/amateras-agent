@@ -346,7 +346,7 @@ pub struct AdapterFactory {
     pub traits: Value,
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     HomeChat {
         chat_id,
         name => "Home",
@@ -354,7 +354,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Attachment {
         path,
         mime_type,
@@ -362,7 +362,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ClarifyCard {
         session_key,
         clarify_id,
@@ -371,7 +371,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ButtonPress {
         platform,
         chat_id,
@@ -382,7 +382,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RouteRequest {
         method,
         path,
@@ -393,7 +393,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RouteResponse {
         status => 200,
         body [bytes] => "",
@@ -401,7 +401,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PolicyEnv {
         dm_policy => "",
         group_policy => "",

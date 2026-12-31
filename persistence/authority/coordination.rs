@@ -702,7 +702,7 @@ pub fn wait_for_lease(
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PendingHandoff {
         session_id [one SessionId],
         platform,
@@ -711,21 +711,21 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     OwnerStamp {
         pid,
         started_at,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RecordedOwner {
         pid,
         started_at,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PendingCompletion {
         delegation_id [one DelegationId],
         event,
@@ -734,7 +734,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     InflightDelegation {
         delegation_id [one DelegationId],
         origin_session,
@@ -751,7 +751,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     FinishedDelegationRow {
         delegation_id [one DelegationId],
         state,
@@ -762,7 +762,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ClaimedObligation {
         obligation_id,
         session_key,
@@ -782,7 +782,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     FailedObligationRow {
         platform,
         adapter_profile,
@@ -793,7 +793,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RetryCandidate {
         obligation_id,
         updated_at,
@@ -802,7 +802,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RetryDue {
         obligation_id,
         updated_at,

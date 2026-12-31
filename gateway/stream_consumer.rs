@@ -388,7 +388,7 @@ impl GatewayStreamConsumer {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Tick {
         got_done: bool => false,
         got_segment_break: bool => false,

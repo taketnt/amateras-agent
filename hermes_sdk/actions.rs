@@ -172,74 +172,74 @@ pub enum Action {
     SkipSkills,
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ToolBlock {
         message: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RequestApproval {
         message: Option<String> => null,
         rule_key: Option<String> => null,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ReplaceOutput {
         text: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ReplaceResult {
         text: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct BlockTurn {
         message: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct AddContext {
         text: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ContinueTurn {
         message: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Notice {
         text: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Skip {
         reason: Option<String> => null,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RewriteText {
         text: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Handled {
         reply: Option<String> => null,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct TranscriptionOverrides {
         model: Option<String> => null,
         language: Option<String> => null,

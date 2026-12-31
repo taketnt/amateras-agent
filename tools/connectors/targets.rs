@@ -352,7 +352,7 @@ pub fn validate_action(
     }
     Ok(())
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     HostedTarget {
         name,
         alias => null,
@@ -374,7 +374,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     StatusFilter {
         kind => "all",
         state => null,

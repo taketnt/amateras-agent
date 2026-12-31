@@ -100,7 +100,7 @@ pub fn bring_root_slot_up(manager: &mut impl Manager) -> Result<&'static str, St
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     FoldDecision {
         folded,
         root_should_start,

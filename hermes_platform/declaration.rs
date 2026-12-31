@@ -270,7 +270,7 @@ impl Registry {
         self.changed();
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RequiresSpec {
         app => false,
         min_version => null,

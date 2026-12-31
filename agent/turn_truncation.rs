@@ -447,7 +447,7 @@ impl LengthRecovery {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct RefusalVerdict {
         action: String,
         result: Option<std::collections::BTreeMap<String, serde_json::Value>>,

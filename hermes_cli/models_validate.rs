@@ -137,7 +137,7 @@ pub fn validate_requested_model(
     verdict(true, false, Some("Model not verified in the local catalog"))
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Match {
         exact: bool => false,
         suggestion_text: String => "",

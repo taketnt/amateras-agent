@@ -252,21 +252,21 @@ pub fn parent_superseded_note(tip_end_reason: Option<&str>, tip_exists: bool) ->
     (!is_automatic_end_reason(Some(reason))).then(|| format!("its parent session ended ({reason})"))
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SubagentLimits {
         ttl_hours,
         max_resumable,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     AutoStart {
         written,
         cancelled,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     DelegationRoute {
         delegation_id [one DelegationId],
         origin_session,
@@ -280,7 +280,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     GaveUpCompletion {
         unit_updated_at,
         event,

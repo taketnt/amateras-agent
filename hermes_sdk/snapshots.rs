@@ -409,7 +409,7 @@ pub enum Snapshot {
     BackgroundReview(Box<BackgroundReview>),
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ModelOutput {
         response_text,
         session_id,

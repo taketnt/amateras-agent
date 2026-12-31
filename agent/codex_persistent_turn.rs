@@ -217,7 +217,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Ledger {
         anchor: i64,
         prefix_hash: String,

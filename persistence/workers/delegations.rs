@@ -386,27 +386,27 @@ pub fn dispatch_units(payload: &JsonValue) -> Result<Vec<(String, Object)>, Auth
         .collect())
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     WorkerDelegationChild {
         delegation_id,
         entry,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     WorkerDelegationClaim {
         delegation_id,
         claim_id,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     WorkerDelegationPayload {
         payload,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     WorkerDelegationView {
         delegation_id,
         origin_session,

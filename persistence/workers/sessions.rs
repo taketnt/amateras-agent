@@ -216,7 +216,7 @@ impl RowAnnotation {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     WorkerTitleResult {
         value,
         error => null,
@@ -224,7 +224,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     WorkerActivity {
         ts,
         description,
@@ -233,7 +233,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RowAnnotation {
         row_id,
         timestamp,

@@ -315,7 +315,7 @@ impl DeliveryRouter<'_, '_> {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     DeliveryTarget {
         platform,
         chat_id => null,

@@ -148,7 +148,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_YOLO_MODE", InputType::Text, None)]
 };
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Unattended {
         name: String,
         cfg_key: String,
@@ -159,7 +159,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct GateSpec {
         noun: String,
         transport: bool,

@@ -1196,7 +1196,7 @@ pub struct SessionExists {
 pub struct RecentBrowseTimeout {
     pub cause: String,
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionCountQuery {
         sources => null,
         exclude_sources => [],
@@ -1211,7 +1211,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionListRow {
         session_id [one SessionId],
         source,
@@ -1227,28 +1227,28 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     CronRunIdentity {
         cron_job_id,
         cron_execution_id,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     DeclaredScopeIdentity {
         is_fork_child,
         source,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionTitleRef {
         session_id [one SessionId],
         title,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     DeleteManyOutcome {
         deleted,
         skipped_guarded [many SessionId],
@@ -1256,14 +1256,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ArchiveChange {
         changed,
         archived_ids [many SessionId] => [],
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionEdge {
         session_id [one SessionId],
         parent_session_id [optional SessionId],
@@ -1271,14 +1271,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     BotChatHead {
         owner [one SessionId],
         tip [one SessionId],
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RosterSession {
         id [one SessionId],
         resolved_id [one SessionId],
@@ -1291,7 +1291,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RosterWorker {
         id [one SessionId],
         source,
@@ -1300,7 +1300,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RecentSessionEntry {
         session_id [one SessionId],
         source,
@@ -1318,7 +1318,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SessionCwdUsage {
         cwd,
         sessions,
@@ -1326,7 +1326,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SkillScaffoldedSession {
         session_id [one SessionId],
         title,
@@ -1334,7 +1334,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RuntimeLock {
         model => null,
         provider => null,
@@ -1344,7 +1344,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     LiveListingRow {
         id [one SessionId],
         source,
@@ -1361,7 +1361,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PendingAdmissionRef {
         admission_id,
         seq,
@@ -1370,14 +1370,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PickerRoot {
         cwd,
         git_repo_root,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PickerSegment {
         preview,
         git_branch,

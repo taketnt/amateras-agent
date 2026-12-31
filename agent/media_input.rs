@@ -330,7 +330,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct PreparedMedia {
         kind: String,
         path: String,
@@ -339,7 +339,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Probe {
         duration: Option<f64>,
         has_video: bool,

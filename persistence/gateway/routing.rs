@@ -302,7 +302,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     OrphanReport {
         orphan_id [one SessionId],
         source,
@@ -317,7 +317,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     NeverActiveSession {
         session_id [one SessionId],
         session_key,
@@ -329,7 +329,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     NeverActivePrune {
         sessions_deleted,
         routing_entries_deleted,
@@ -339,7 +339,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     GatewayRuntime {
         provider => null,
         base_url => null,

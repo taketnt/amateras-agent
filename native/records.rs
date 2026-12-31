@@ -9,12 +9,13 @@ pub enum RecordError {
 }
 
 macro_rules! record {
-    (pub struct $name:ident { $($key:ident : $ty:ty $(=> $default:tt)?,)+ }) => {
+    (pub struct $name:ident { $($key:ident $([$shape:ident $($id:ident)?])? : $ty:ty $(=> $default:tt)?,)+ }) => {
         pub struct $name { $(pub $key: $ty,)+ }
-        $crate::native::records::record!($name { $($key $(=> $default)?,)+ });
+        $crate::native::records::record!($name { $($key $([$shape $($id)?])? $(=> $default)?,)+ });
     };
     (@default $key:ident) => { return Err($crate::native::records::RecordError::Missing(stringify!($key))) };
     (@default $key:ident $default:tt) => { serde_json::json!($default) };
+    (@read $value:ident nested) => { std::convert::TryFrom::try_from($value) };
     (@read $value:ident bytes) => {
         match $value {
             serde_json::Value::String(s)=>Ok(s.into_bytes()),
@@ -78,3 +79,70 @@ macro_rules! labels {
     };
 }
 pub(crate) use labels;
+
+/// Local copies for hosts that already own the data. These are not a public
+/// response format or a log-safe projection. No environment or file access.
+pub trait LocalRecord: TryFrom<serde_json::Value, Error = RecordError> {
+    const FIELD_NAMES: &'static [&'static str];
+    fn to_record(&self) -> Result<serde_json::Value, RecordError>;
+    /// Replace only named fields. All values are decoded before the first write.
+    fn update_fields(&mut self, changes: serde_json::Value) -> Result<(), RecordError>;
+}
+
+// serde_json represents non-finite floats as null, which would erase a
+// present optional value on the next decode.
+pub(crate) fn validate_number(
+    value: &dyn std::any::Any,
+    key: &'static str,
+) -> Result<(), RecordError> {
+    let number = value
+        .downcast_ref::<f64>()
+        .or_else(|| value.downcast_ref::<Option<f64>>().and_then(Option::as_ref));
+    if number.is_some_and(|n| !n.is_finite()) {
+        return Err(RecordError::Invalid(key));
+    }
+    Ok(())
+}
+
+macro_rules! snapshot {
+    (@write $value:expr, $key:expr, one $id:ident) => { serde_json::to_value(&$value.0).map_err(|_| $crate::native::records::RecordError::Invalid($key)) };
+    (@write $value:expr, $key:expr, optional $id:ident) => { serde_json::to_value($value.as_ref().map(|item|&item.0)).map_err(|_| $crate::native::records::RecordError::Invalid($key)) };
+    (@write $value:expr, $key:expr, many $id:ident) => { serde_json::to_value($value.iter().map(|item|&item.0).collect::<Vec<_>>()).map_err(|_| $crate::native::records::RecordError::Invalid($key)) };
+    (@write $value:expr, $key:expr, nested) => { $crate::native::records::LocalRecord::to_record(&$value).map_err(|_| $crate::native::records::RecordError::Invalid($key)) };
+    (@write $value:expr, $key:expr, $($shape:ident)?) => {{ $crate::native::records::validate_number(&$value, $key)?; serde_json::to_value(&$value).map_err(|_| $crate::native::records::RecordError::Invalid($key)) }};
+    (@impl $name:ident { $($key:ident $([$shape:ident $($id:ident)?])?,)+ }) => {
+        impl $crate::native::records::LocalRecord for $name {
+            const FIELD_NAMES: &'static [&'static str] = &[$(stringify!($key),)+];
+            fn to_record(&self) -> std::result::Result<serde_json::Value, $crate::native::records::RecordError> {
+                use $crate::native::records::snapshot;
+                let mut fields = serde_json::Map::new();
+                $(
+                    fields.insert(stringify!($key).to_owned(),snapshot!(@write self.$key,stringify!($key),$($shape $($id)?)?)?);
+                )+
+                Ok(serde_json::Value::Object(fields))
+            }
+            fn update_fields(&mut self, changes: serde_json::Value) -> std::result::Result<(), $crate::native::records::RecordError> {
+                use $crate::native::records::{record, RecordError};
+                let serde_json::Value::Object(mut changes) = changes else { return Err(RecordError::NotObject)};
+                $(
+                    let $key = match changes.remove(stringify!($key)) {
+                        Some(value) => Some(record!(@read value $($shape $($id)?)?).map_err(|_| RecordError::Invalid(stringify!($key)))?),
+                        None => None
+                    };
+                )+
+                if !changes.is_empty() { return Err(RecordError::UnexpectedField)}
+                $(if let Some(value)=$key{self.$key=value;})+
+                Ok(())
+            }
+        }
+    };
+    (pub struct $name:ident { $($key:ident $([$shape:ident $($id:ident)?])? :$ty:ty $(=> $default:tt)?,)+ })=> {
+        $crate::native::records::record!(pub struct $name { $($key $([$shape $($id)?])?: $ty $(=> $default)?,)+ });
+        $crate::native::records::snapshot!(@impl $name { $($key $([$shape $($id)?])?,)+ });
+    };
+    ($name:ident { $($key:ident $([$shape:ident $($id:ident)?])? $(=> $default:tt)?,)+ })=> {
+        $crate::native::records::record!($name { $($key $([$shape $($id)?])? $(=> $default)?,)+ });
+        $crate::native::records::snapshot!(@impl $name { $($key $([$shape $($id)?])?,)+ });
+    };
+}
+pub(crate) use snapshot;

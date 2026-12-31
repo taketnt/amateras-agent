@@ -137,7 +137,7 @@ impl SearchIndexRebuildStatus {
         (100 * i128::from(self.indexed) / i128::from(self.total)).min(100)
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SenderScope {
         source,
         user_id,
@@ -146,7 +146,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     SearchContext {
         role,
         content,

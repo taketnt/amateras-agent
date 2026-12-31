@@ -177,7 +177,7 @@ pub trait MemoryProvider: Send {
     fn shutdown(&mut self) {}
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     MemoryMessage {
         role,
         text,

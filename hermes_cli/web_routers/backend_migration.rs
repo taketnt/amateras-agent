@@ -36,7 +36,7 @@ pub const ROUTER: &[Route] = &[
     .params(&[Param::new("profile", Kind::Str, false)]),
 ];
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Target {
         home: std::path::PathBuf,
         profile: Option<String>,
@@ -44,7 +44,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Launch {
         pid: i64,
         outcome: String,

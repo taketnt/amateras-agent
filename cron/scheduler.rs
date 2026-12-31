@@ -1378,7 +1378,7 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct CronJobConfig {
         cfg: serde_json::Map<String, serde_json::Value>,
         model: String,

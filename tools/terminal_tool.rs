@@ -187,21 +187,21 @@ crate::hermes_cli::config::readers! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SessionScope {
         env_type: String,
         persistent: bool,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ApprovalVerdict {
         note: Option<String> => null,
         approved_run: bool => false,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ExecPlan {
         config: std::collections::BTreeMap<String, serde_json::Value>,
         env_type: String,

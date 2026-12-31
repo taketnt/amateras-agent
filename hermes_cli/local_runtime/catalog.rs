@@ -499,7 +499,7 @@ impl Catalog {
         true
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     AssetFile {
         path,
         size_bytes,

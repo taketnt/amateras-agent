@@ -13,7 +13,7 @@ pub fn issue(issues: &mut Vec<ConfigIssue>, severity: &str, message: &str, hint:
     });
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ConfigIssue {
         severity,
         message,

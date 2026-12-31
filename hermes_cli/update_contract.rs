@@ -115,7 +115,7 @@ pub fn record_refusal_receipt(
     }));
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     UpdateRefusal {
         code,
         message,

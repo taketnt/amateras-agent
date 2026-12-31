@@ -199,7 +199,7 @@ impl SchemaCache {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ProviderFieldOption {
         value,
         label,

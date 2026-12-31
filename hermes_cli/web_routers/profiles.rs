@@ -149,7 +149,7 @@ pub const ROUTER: &[Route] = &[
     .params(&[Param::new("name", Kind::Str, true)]),
 ];
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ListRowFilter {
         archived: String,
         search: String => "",

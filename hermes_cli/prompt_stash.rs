@@ -200,7 +200,7 @@ pub fn resolve_ctrl_s(
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     StashEntry {
         text,
         images => [],

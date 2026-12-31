@@ -414,7 +414,7 @@ pub fn for_request(rows: &[Value], options: &Value) -> Vec<Value> {
     )
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct WireRoute {
         model: serde_json::Value,
         base_url: String,

@@ -1685,7 +1685,7 @@ impl Default for ConversationMessage {
         }
     }
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RowStamp {
         id [one MessageId],
         timestamp,
@@ -1696,7 +1696,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RowUids {
         message_uid => null,
         tool_call_uids => null,
@@ -1704,20 +1704,20 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PruneRewriteResult {
         rewritten,
         snapshots,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Watermark {
         last_active [optional MessageId],
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     Reaction {
         emoji,
         author,
@@ -1726,7 +1726,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     UnseenReaction {
         row_id [one MessageId],
         role,
@@ -1735,14 +1735,14 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     CompressionCooldown {
         until,
         error,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ConversationMessage {
         role,
         content,
@@ -1781,7 +1781,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ConversationRevision {
         lineage_ids [many SessionId],
         active_count,
@@ -1790,21 +1790,21 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     PrUrlHit {
         session_id [one SessionId],
         content,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     ConversationPeer {
         session_key,
         source,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     MarkerPurgeReport {
         dry_run,
         rows_affected,
@@ -1813,7 +1813,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     RewindPlan {
         target_row_id [one MessageId],
         expected_active_ids [many MessageId],
@@ -1828,7 +1828,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     UserTurnRewind {
         prefix,
         live_view,
@@ -1838,7 +1838,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     TimelineEntry {
         row_id [one MessageId],
         preview,

@@ -198,7 +198,7 @@ pub(crate) fn recover_provider_window(
         .is_some_and(CompactionReport::changed))
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct CommitOutcome {
         compressed: Vec<serde_json::Value>,
         commit_started_at: f64,
@@ -210,7 +210,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct SummaryPhase {
         messages: Vec<serde_json::Value>,
         compressed: serde_json::Value => null,
@@ -221,7 +221,7 @@ crate::native::records::record! {
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct Attempt {
         snapshot: serde_json::Map<String, serde_json::Value>,
         generation: i64,

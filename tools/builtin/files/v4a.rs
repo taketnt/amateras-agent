@@ -200,14 +200,14 @@ pub fn apply_update(op: &PatchOperation, source: &str) -> Result<String, &'stati
     }
     Ok(text)
 }
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct HunkLine {
         prefix: String,
         content: String,
     }
 }
 
-crate::native::records::record! {
+crate::native::records::snapshot! {
     pub struct ApplyResult {
         ok: bool,
         payload: String,

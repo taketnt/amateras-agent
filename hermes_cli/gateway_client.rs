@@ -405,10 +405,26 @@ impl Socket {
         ack.recv().map_err(|_| Failure::Disconnected)
     }
 }
+fn model_selection(params: &Value) -> bool {
+    params["operation"] == "model"
+        && params["expected_generation"].is_u64()
+        && params["expected_revision"].is_u64()
+        && params["payload"]["model"]
+            .as_str()
+            .is_some_and(|s| !s.trim().is_empty())
+        && params["payload"].as_object().is_some_and(|p| {
+            p.iter()
+                .all(|(k, v)| matches!(k.as_str(), "model" | "provider") && v.is_string())
+        })
+}
+
 impl Transport for Socket {
     fn authorize(&self, method: &str, params: &Value) -> bool {
         if registry::v1(method).is_none_or(|contract| contract.check_input(params).is_err()) {
             return false;
+        }
+        if method == "session.mutate" {
+            return self.negotiated && model_selection(params);
         }
         method == "runtime.describe"
             || (self.negotiated
@@ -417,6 +433,7 @@ impl Transport for Socket {
                     "session.create"
                         | "prompt.submit"
                         | "prompt.cancel"
+                        | "prompt.resolve_unknown"
                         | "session.transcript"
                         | "approval.respond"
                         | "clarify.respond"
@@ -424,6 +441,7 @@ impl Transport for Socket {
                         | "session.resume"
                         | "session.events.since"
                         | "session.list"
+                        | "model.options"
                         | "client.activity"
                         | "client.capabilities"
                         | "client.hello"
@@ -552,6 +570,20 @@ impl GatewayClient<Socket> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_fenced_model_selections_are_allowed() {
+        let mut params = json!({"operation":"model","expected_generation":1,"expected_revision":2,"payload":{"model":"m","provider":"p"}});
+        assert!(model_selection(&params));
+        params["operation"] = json!("delete");
+        assert!(!model_selection(&params));
+        params["operation"] = json!("model");
+        params["payload"]["confirm"] = json!("yes");
+        assert!(!model_selection(&params));
+        params["payload"] = json!({"model":"m"});
+        params["expected_generation"] = Value::Null;
+        assert!(!model_selection(&params));
+    }
 
     #[test]
     fn bounded_refusals_and_sensitive_fields() {

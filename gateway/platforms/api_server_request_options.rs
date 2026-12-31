@@ -3,17 +3,25 @@ use serde_json::{json, Value};
 pub fn clean_request_string(v: &Value) -> Option<&str> {
     v.as_str().map(str::trim).filter(|s| !s.is_empty())
 }
-pub fn coerce_request_bool(v: &Value, default: bool) -> bool {
+pub fn request_flag(v: &Value) -> Option<bool> {
     match v {
-        Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().is_some_and(|n| n != 0.0),
-        Value::String(s) => match s.trim().to_ascii_lowercase().as_str() {
-            "1" | "true" | "yes" | "on" => true,
-            "0" | "false" | "no" | "off" => false,
-            _ => default,
-        },
-        _ => default,
+        Value::Bool(b) => Some(*b),
+        Value::Number(n) => n.as_f64().map(|n| n != 0.),
+        Value::String(s) => {
+            let word = s.trim().to_ascii_lowercase();
+            if super::api_server::matches_true_request_bool_strings(&word) {
+                Some(true)
+            } else if super::api_server::matches_false_request_bool_strings(&word) {
+                Some(false)
+            } else {
+                None
+            }
+        }
+        _ => None,
     }
+}
+pub fn coerce_request_bool(v: &Value, default: bool) -> bool {
+    request_flag(v).unwrap_or(default)
 }
 pub fn request_reasoning_config(options: &Value) -> Option<Value> {
     let r = &options["reasoning"];

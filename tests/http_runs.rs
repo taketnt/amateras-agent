@@ -325,3 +325,169 @@ fn invalid_local_policy_rejects_startup() {
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("invalid tool policy"));
 }
+
+fn frames(headers: &str, body: &str) -> Vec<Value> {
+    assert!(headers.contains("text/event-stream"));
+    let mut wire = String::new();
+    if headers.contains("transfer-encoding: chunked") {
+        let mut rest = body;
+        loop {
+            let (size, data) = rest.split_once("\r\n").unwrap();
+            let n = usize::from_str_radix(size, 16).unwrap();
+            if n == 0 {
+                break;
+            }
+            wire.push_str(&data[..n]);
+            rest = data[n..].strip_prefix("\r\n").unwrap();
+        }
+    } else {
+        wire.push_str(body)
+    }
+    wire.lines()
+        .filter_map(|l| l.strip_prefix("data: "))
+        .map(|s| {
+            if s == "[DONE]" {
+                json!(s)
+            } else {
+                serde_json::from_str(s).unwrap()
+            }
+        })
+        .collect()
+}
+#[test]
+fn completion_chat_events_and_replay() {
+    let mut s = Server::start();
+    let headers = format!("{AUTH}Idempotency-Key: stream-test\r\n");
+    let body = json!({"messages":[{"role":"user","content":[{"type":"text","text":"a"},{"type":"text","text":"b"}]}],"stream":true,"stream_options":{"include_usage":true}});
+    writeln!(
+        s.0.stdin.as_mut().unwrap(),
+        "{}",
+        json!({"role":"assistant","content":"line\n確認"})
+    )
+    .unwrap();
+    let path = "/v1/chat/completions";
+    let (code, h, b) = s.request(path, &headers, &body.to_string());
+    assert_eq!(code, 200, "{b}");
+    let f = frames(&h, &b);
+    assert_eq!(f.len(), 5);
+    assert_eq!(f[0]["choices"][0]["delta"]["role"], "assistant");
+    assert_eq!(f[1]["choices"][0]["delta"]["content"], "line\n確認");
+    assert_eq!(f[2]["choices"][0]["finish_reason"], "stop");
+    assert_eq!(f[3]["choices"], json!([]));
+    assert!(f[3]["usage"]["total_tokens"].is_number());
+    assert_eq!(f[4], "[DONE]");
+    let (code, h, b) = s.request(path, &headers, &body.to_string());
+    assert_eq!(code, 200);
+    assert!(h.contains("idempotency-replayed: true"));
+    assert_eq!(frames(&h, &b), f);
+    assert_eq!(
+        s.request(
+            path,
+            &headers,
+            &body.to_string().replace("\"a\"", "\"changed\"")
+        )
+        .0,
+        409
+    );
+}
+#[test]
+fn completion_responses_events_survive_restart() {
+    let mut s = Server::start();
+    let path = "/v1/responses";
+    let headers = format!("{AUTH}Idempotency-Key: resp-test\r\n");
+    writeln!(
+        s.0.stdin.as_mut().unwrap(),
+        "{}",
+        json!({"role":"assistant","content":"done"})
+    )
+    .unwrap();
+    let (code,h,b)=s.request(path,&headers,r#"{"input":[{"type":"message","content":[{"type":"input_text","text":"query"}]}],"stream":"yes"}"#);
+    assert_eq!(code, 200, "{b}");
+    let f = frames(&h, &b);
+    assert_eq!(f[0]["type"], "response.created");
+    for (i, event) in f.iter().enumerate() {
+        assert_eq!(event["sequence_number"], i)
+    }
+    let last = f.last().unwrap();
+    assert_eq!(last["type"], "response.completed");
+    assert_eq!(last["response"]["output"][0]["content"][0]["text"], "done");
+    let s = s.restart("local-test");
+    let (code, head, raw) = s.request(path, &headers, r#"{"input":"query"}"#);
+    assert_eq!(code, 200);
+    assert!(head.contains("idempotency-replayed: true"));
+    assert_eq!(
+        serde_json::from_str::<Value>(&raw).unwrap(),
+        last["response"]
+    );
+}
+#[test]
+fn completion_approval_continues_through_runs() {
+    let mut s = Server::start().policy("local-test", ASK, false);
+    let call = json!({"type":"function","id":"a","function":{"name":"todo","arguments":json!({"todos":[{"id":"1","content":"private-marker"}]}).to_string()}});
+    writeln!(
+        s.0.stdin.as_mut().unwrap(),
+        "{}",
+        json!({"role":"assistant","tool_calls":[call]})
+    )
+    .unwrap();
+    let (_, h, b) = s.request("/v1/responses", AUTH, r#"{"input":"tasks","stream":true}"#);
+    assert!(!b.contains("private-marker"));
+    let f = frames(&h, &b);
+    let error = &f.last().unwrap()["response"]["error"];
+    assert_eq!(error["code"], "approval_required");
+    let path = format!("/v1/runs/{}", error["run_id"].as_str().unwrap());
+    let event = s.event(&path, AUTH, -1);
+    assert_eq!(event["event"], "approval.request");
+    assert_eq!(s.answer(&path, AUTH, &event, "deny"), 200);
+}
+#[test]
+fn request_reject_invalid_turn_before_admission() {
+    let s = Server::start();
+    for b in [
+        json!({"input":"x","stream":"sometimes"}),
+        json!({"input":"x","store":true}),
+        json!({"input":[{"role":"assistant","content":"x"}]}),
+        json!({"input":[{"content":[{"type":"input_image","image_url":"https://unused.invalid"}]}]}),
+        json!({"input":[{"content":"x"},{"content":"y"}]}),
+    ] {
+        let (code, h, _) = s.request("/v1/responses", AUTH, &b.to_string());
+        assert_eq!(code, 400);
+        assert!(h.contains("x-content-type-options: nosniff"));
+    }
+    assert_eq!(s.request("/v1/chat/completions",AUTH,r#"{"messages":[{"role":"user","content":"a"}],"stream_options":{"include_usage":true}}"#).0,400);
+    assert_eq!(
+        s.request("/v1/responses", "", r#"{"input":"x","stream":true}"#)
+            .0,
+        401
+    );
+}
+#[test]
+fn request_terminal_failures_are_not_answers() {
+    use amateras_agent::gateway::platforms::api_server_openai_routes::CompletionRequest;
+    let mut request = CompletionRequest::parse(&json!({"input":"a","stream":true}), false).unwrap();
+    let state = json!({"status":"interrupted","run_id":"r","output":"private","error":"secret"});
+    let frame = request.terminal_frames(&state).unwrap();
+    assert!(
+        frame.contains("response.failed")
+            && !frame.contains("private")
+            && !frame.contains("secret")
+    );
+    request.chat = true;
+    let frame = request.terminal_frames(&state).unwrap();
+    assert!(
+        frame.ends_with("data: [DONE]\n\n")
+            && frame.contains("run_error")
+            && !frame.contains("secret")
+    );
+}
+#[test]
+fn request_boolean_options() {
+    use amateras_agent::gateway::platforms::api_server_request_options::request_flag;
+    for value in [json!(true), json!(1), json!(" ON ")] {
+        assert_eq!(request_flag(&value), Some(true))
+    }
+    for value in [json!(false), json!(0), json!("Off")] {
+        assert_eq!(request_flag(&value), Some(false))
+    }
+    assert_eq!(request_flag(&Value::Null), None);
+}

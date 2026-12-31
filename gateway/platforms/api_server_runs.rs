@@ -99,9 +99,12 @@ impl Run {
     }
 
     pub fn wait_for_result(&self) -> Value {
+        self.wait_for_change(Duration::from_secs(30))
+    }
+    pub(super) fn wait_for_change(&self, timeout: Duration) -> Value {
         let (live, _) = self
             .changed
-            .wait_timeout_while(self.state.lock().unwrap(), Duration::from_secs(30), |l| {
+            .wait_timeout_while(self.state.lock().unwrap(), timeout, |l| {
                 l.data["status"] == "running"
             })
             .unwrap();
@@ -251,6 +254,8 @@ impl Run {
                 failure
             }
         };
+        let usage = agent.usage.snapshot();
+        fields["usage"] = json!({"input_tokens":usage["input_tokens"],"output_tokens":usage["output_tokens"],"total_tokens":usage["total_tokens"]});
         fields["updated_at"] = json!(now());
         let mut live = self.state.lock().unwrap();
         let state = &mut live.data;

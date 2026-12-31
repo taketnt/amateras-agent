@@ -646,3 +646,204 @@ pub fn sse_frame(data: &Value) -> Result<String, &'static str> {
         .ok_or("invalid SSE event")?;
     Ok(format!("event: {event}\ndata: {data}\n\n"))
 }
+
+/// One local turn. Both wire formats share the same durable run and key binding.
+pub struct CompletionRequest {
+    pub input: String,
+    pub stream: bool,
+    pub chat: bool,
+    pub include_usage: bool,
+}
+impl CompletionRequest {
+    pub fn parse(body: &Value, chat: bool) -> Result<Self, &'static str> {
+        let invalid = "unsupported_request";
+        let field = if chat { "messages" } else { "input" };
+        let mut stream = false;
+        let mut include_usage = false;
+        for (key, v) in body.as_object().ok_or(invalid)? {
+            match key.as_str() {
+                "model" if v == "amateras" => {}
+                "store" if v == false => {}
+                "stream" => {
+                    stream = super::api_server_request_options::request_flag(v).ok_or(invalid)?
+                }
+                "stream_options" if chat => {
+                    let flags = v.as_object().ok_or(invalid)?;
+                    for (name, value) in flags {
+                        if name != "include_usage" {
+                            return Err(invalid);
+                        }
+                        include_usage = super::api_server_request_options::request_flag(value)
+                            .ok_or(invalid)?;
+                    }
+                }
+                k if k == field => {}
+                _ => return Err(invalid),
+            }
+        }
+        if !stream && body.get("stream_options").is_some() {
+            return Err(invalid);
+        }
+        let raw = &body[field];
+        let input = if let Some(s) = raw.as_str().filter(|_| !chat) {
+            s.to_owned()
+        } else {
+            let [turn] = raw.as_array().ok_or(invalid)?.as_slice() else {
+                return Err(invalid);
+            };
+            if turn.as_object().is_none_or(|o| {
+                o.keys()
+                    .any(|k| !matches!(k.as_str(), "role" | "type" | "content"))
+            }) || turn.get("type").is_some_and(|t| t != "message")
+                || (chat && turn["role"] != "user")
+                || turn.get("role").is_some_and(|r| r != "user")
+            {
+                return Err(invalid);
+            }
+            let content = &turn["content"];
+            if let Some(parts) = content.as_array() {
+                for part in parts {
+                    if part.is_string() {
+                        continue;
+                    }
+                    if !part["type"]
+                        .as_str()
+                        .is_some_and(super::api_server::matches_text_part_types)
+                        || !part["text"].is_string()
+                        || part.as_object().is_none_or(|obj| {
+                            obj.keys().any(|k| !matches!(k.as_str(), "type" | "text"))
+                        })
+                    {
+                        return Err(invalid);
+                    }
+                }
+            } else if !content.is_string() {
+                return Err(invalid);
+            }
+            let rows = if chat {
+                parse_chat_messages(std::slice::from_ref(turn), false)
+                    .map_err(|_| invalid)?
+                    .1
+            } else {
+                parse_responses_input(raw, false).map_err(|_| invalid)?
+            };
+            rows.first()
+                .and_then(|row| row["content"].as_str())
+                .ok_or(invalid)?
+                .to_owned()
+        };
+        if input.trim().is_empty() {
+            return Err(invalid);
+        }
+        Ok(Self {
+            input,
+            stream,
+            chat,
+            include_usage,
+        })
+    }
+    fn identity(&self, state: &Value) -> Result<(String, u64), &'static str> {
+        let id = state["run_id"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or("missing run id")?;
+        let prefix = if self.chat { "chatcmpl-" } else { "resp_" };
+        Ok((
+            format!("{prefix}{id}"),
+            state["created_at"].as_f64().unwrap_or_default() as u64,
+        ))
+    }
+    pub fn snapshot(&self, state: &Value) -> Result<Value, &'static str> {
+        let (id, created) = self.identity(state)?;
+        if state["status"] != "completed" {
+            return Err("run not completed");
+        }
+        let output = state["output"].as_str().ok_or("missing output")?;
+        if self.chat {
+            return Ok(chat_completion(
+                &id,
+                "amateras",
+                created,
+                &json!({"completed":true,"final_response":output,"usage":state["usage"]}),
+            ));
+        }
+        let item = json!({"id":format!("msg_{}",state["run_id"].as_str().unwrap_or_default()),"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":output,"annotations":[]}]});
+        let mut env = response_envelope(
+            &id,
+            "amateras",
+            created,
+            "completed",
+            &[item],
+            &state["usage"],
+        );
+        env["store"] = false.into();
+        env["error"] = Value::Null;
+        Ok(env)
+    }
+    pub fn initial_frames(&self, state: &Value) -> Result<String, &'static str> {
+        let (id, created) = self.identity(state)?;
+        if self.chat {
+            return Ok(chat_chunk(
+                &id,
+                "amateras",
+                created,
+                &json!({"role":"assistant","content":""}),
+                None,
+            ));
+        }
+        let env = response_envelope(&id, "amateras", created, "in_progress", &[], &Value::Null);
+        sse_frame(&json!({"type":"response.created","response":env,"sequence_number":0}))
+    }
+    /// Emit only the committed answer. Drafts can be invalidated by approval, a retry, or a failed write.
+    pub fn terminal_frames(&self, state: &Value) -> Result<String, &'static str> {
+        let (id, created) = self.identity(state)?;
+        if state["status"] == "running" {
+            return Err("run not terminal");
+        }
+        if state["status"] != "completed" {
+            let code = if state["status"] == "waiting_for_approval" {
+                "approval_required"
+            } else {
+                "run_error"
+            };
+            let error = json!({"type":"server_error","code":code,"message":"Run did not complete","run_id":state["run_id"]});
+            if self.chat {
+                return Ok(format!("data: {}\n\n{SSE_DONE}", json!({"error":error})));
+            }
+            let mut env =
+                response_envelope(&id, "amateras", created, "failed", &[], &state["usage"]);
+            env["error"] = error;
+            return sse_frame(
+                &json!({"type":"response.failed","sequence_number":1,"response":env}),
+            );
+        }
+        let snapshot = self.snapshot(state)?;
+        if !self.chat {
+            let mut wire = String::new();
+            for frame in response_frames(&snapshot)?.iter().skip(1) {
+                wire.push_str(&sse_frame(frame)?);
+            }
+            return Ok(wire);
+        }
+        let mut wire = chat_chunk(
+            &id,
+            "amateras",
+            created,
+            &json!({"content":state["output"]}),
+            None,
+        );
+        wire.push_str(&chat_chunk(
+            &id,
+            "amateras",
+            created,
+            &json!({}),
+            Some("stop"),
+        ));
+        if self.include_usage {
+            let last = json!({"id":id,"object":"chat.completion.chunk","created":created,"model":"amateras","choices":[],"usage":snapshot["usage"]});
+            wire.push_str(&format!("data: {last}\n\n"));
+        }
+        wire.push_str(SSE_DONE);
+        Ok(wire)
+    }
+}

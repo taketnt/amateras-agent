@@ -1,0 +1,30 @@
+use serde_json::Value;
+pub fn declares(entry: &Value) -> bool {
+    entry["declares_credential"].as_bool().unwrap_or_else(|| {
+        ["api_key", "key_env", "api_key_env", "key_cmd"]
+            .iter()
+            .any(|k| entry[*k].as_str().is_some_and(|s| !s.trim().is_empty()))
+    })
+}
+pub fn owns(entry: &Value, source: &str) -> bool {
+    if matches!(
+        super::credential_source::Source::parse(source),
+        super::credential_source::Source::Manual
+    ) {
+        return true;
+    }
+    let Some(name) = source.strip_prefix("env:") else {
+        return false;
+    };
+    !name.is_empty()
+        && ["key_env", "api_key_env"]
+            .iter()
+            .any(|k| entry[*k].as_str().is_some_and(|v| v.trim() == name))
+}
+pub fn eligible(config: &Value, source: &str, address: &str) -> bool {
+    let Some(target) = config["base_url"].as_str() else {
+        return false;
+    };
+    super::credential_pool::providers::serves(address, target)
+        && (!declares(config) || owns(config, source))
+}

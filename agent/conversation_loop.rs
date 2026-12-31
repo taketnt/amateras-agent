@@ -74,6 +74,12 @@ fn drive(
     if agent.interrupts.is_interrupt_requested() {
         return Err("turn interrupted".into());
     }
+    let prior = if adopted && agent.history.last().is_some_and(|v| v["role"] == "user") {
+        &agent.history[..agent.history.len() - 1]
+    } else {
+        &agent.history
+    };
+    provider.begin_user_turn(prior);
     if !adopted {
         agent.history.push(json!({"role":"user","content":prompt}));
     }

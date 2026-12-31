@@ -375,3 +375,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         None,
     )]
 };
+
+crate::native::records::record! {
+    pub struct ServerRequestRouting {
+        auto_approve_exec: bool => false,
+        auto_approve_apply_patch: bool => false,
+    }
+}

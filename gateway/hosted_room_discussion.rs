@@ -336,3 +336,25 @@ pub fn turn_tool_records(value: &Value) -> Vec<Value> {
         })
         .collect()
 }
+
+crate::native::records::record! {
+    pub struct DiscussionMember {
+        member_id: String,
+        profile: String,
+        handle: String,
+        display_name: String => "",
+        target: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
+        aliases: Vec<String> => [],
+    }
+}
+
+crate::native::records::record! {
+    pub struct EventPlan {
+        event_id: String,
+        kind: String,
+        actor: std::collections::BTreeMap<String, String>,
+        payload: std::collections::BTreeMap<String, serde_json::Value>,
+        authority_gateway_id: String,
+        authority_epoch: i64,
+    }
+}

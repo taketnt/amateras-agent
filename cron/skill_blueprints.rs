@@ -148,6 +148,20 @@ pub fn register_blueprint_suggestion(
         requested: false,
     })
 }
+crate::native::records::record! {
+    BlueprintSpec {
+        skill_name,
+        schedule,
+        deliver => "origin",
+        prompt => null,
+        no_agent => false,
+        model => null,
+        provider => null,
+        enabled_toolsets => null,
+        raw => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

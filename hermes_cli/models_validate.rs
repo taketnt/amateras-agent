@@ -137,6 +137,26 @@ pub fn validate_requested_model(
     verdict(true, false, Some("Model not verified in the local catalog"))
 }
 
+crate::native::records::record! {
+    pub struct Match {
+        exact: bool => false,
+        suggestion_text: String => "",
+    }
+}
+
+crate::native::records::record! {
+    pub struct Request {
+        requested: String,
+        lookup: String,
+        provider: Option<String>,
+        normalized: String,
+        api_key: Option<String>,
+        base_url: Option<String>,
+        api_mode: Option<String>,
+        headers: Option<std::collections::BTreeMap<String, String>>,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

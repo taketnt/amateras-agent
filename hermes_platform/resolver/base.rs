@@ -27,3 +27,11 @@ pub trait Resolver {
 pub trait Probeable: Resolver {
     fn probe(&self, res: &Resolution, effort: Effort, deadline_s: f64) -> Probe;
 }
+
+crate::native::records::labels! {
+    Effort {
+        Local => "local",
+        Network => "network",
+        Diagnostic => "diagnostic",
+    }
+}

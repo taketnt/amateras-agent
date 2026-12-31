@@ -180,6 +180,21 @@ impl PluginMedia<'_> {
     }
 }
 
+crate::native::records::record! {
+    Transcript {
+        text,
+        provider,
+    }
+}
+
+crate::native::records::record! {
+    NativeImage {
+        text,
+        data_url,
+        summary,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

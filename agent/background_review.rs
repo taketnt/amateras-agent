@@ -30,3 +30,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_SESSION_SOURCE", InputType::Text, None)]
 };
+
+crate::native::records::record! {
+    pub struct ReviewForkState {
+        review_agent: serde_json::Value => null,
+        review_messages: Vec<serde_json::Map<String, serde_json::Value>> => [],
+        review_usage: std::collections::BTreeMap<String, serde_json::Value> => {},
+        store: serde_json::Value => null,
+    }
+}

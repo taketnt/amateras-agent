@@ -181,6 +181,17 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::native::records::record! {
+    pub struct RepairResult {
+        status: String,
+        db_path: std::path::PathBuf,
+        messages: Vec<String> => [],
+        post_repair_messages: Vec<String> => [],
+        backup_path: Option<std::path::PathBuf> => null,
+        reindexed: Vec<String> => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

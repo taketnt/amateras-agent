@@ -191,3 +191,13 @@ pub fn decide(
         transient: !g.served_known,
     }
 }
+
+crate::native::records::record! {
+    HostGateway {
+        pid,
+        home,
+        profiles,
+        served_known => true,
+        standalone => false,
+    }
+}

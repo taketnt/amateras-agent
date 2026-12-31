@@ -204,6 +204,24 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("PATHEXT", InputType::Text, None)]
 };
 
+crate::native::records::record! {
+    Candidate {
+        value,
+        source,
+        present,
+    }
+}
+
+crate::native::records::labels! {
+    CheckState {
+        NotChecked => "not_checked",
+        Present => "present",
+        Absent => "absent",
+        Unavailable => "unavailable",
+        Error => "error",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

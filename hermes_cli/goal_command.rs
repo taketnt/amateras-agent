@@ -254,6 +254,16 @@ pub fn dispatch_goal_command(
     *mgr = staged;
     Ok(output)
 }
+crate::native::records::record! {
+    pub struct GoalCommandResult {
+        output: String,
+        prompt: Option<String> => null,
+        kickoff: bool => false,
+        clear_pending: Option<String> => null,
+        error: bool => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

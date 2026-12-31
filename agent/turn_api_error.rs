@@ -934,6 +934,16 @@ impl ProviderFailure {
     }
 }
 
+crate::native::records::record! {
+    pub struct UnrecoveredErrorVerdict {
+        action: String,
+        active_system_prompt: serde_json::Value,
+        retry_count: serde_json::Value,
+        compression_attempts: serde_json::Value,
+        result: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
+    }
+}
+
 #[cfg(test)]
 mod provider_plan_tests {
     use super::*;

@@ -115,6 +115,14 @@ pub fn record_refusal_receipt(
     }));
 }
 
+crate::native::records::record! {
+    UpdateRefusal {
+        code,
+        message,
+        update_command,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

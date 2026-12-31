@@ -550,6 +550,42 @@ pub trait SessionBindingRepository: Send + Sync {
     fn boot_session_ids(&self) -> BindingResult<Vec<SessionId>>;
 }
 
+crate::native::records::record! {
+    SessionBinding {
+        profile_id,
+        principal_id,
+        request_id,
+        session_id [one SessionId],
+        route,
+        entry,
+        policy,
+        lineage [many SessionId],
+        legacy_session_id => null,
+    }
+}
+
+crate::native::records::record! {
+    LocalLineage {
+        owner [one SessionId],
+        lineage [many SessionId],
+    }
+}
+
+crate::native::records::record! {
+    BindingMarks {
+        policy,
+        legacy,
+        lineage_owner [optional SessionId] => null,
+    }
+}
+
+crate::native::records::record! {
+    LegacyAdoptionScan {
+        session_ids [many SessionId],
+        marked,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

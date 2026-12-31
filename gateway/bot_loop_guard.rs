@@ -254,3 +254,14 @@ crate::hermes_cli::config::readers! {
         gateway_bot_loop_guard ["gateway", "bot_loop_guard"],
     }
 }
+
+crate::native::records::record! {
+    BotLoopGuardSettings {
+        enabled => true,
+        max_events => 20,
+        window_seconds => 300.0,
+        cooldown_seconds => 600.0,
+        max_hops => 4,
+        bot_replies_expect_reply => false,
+    }
+}

@@ -37,3 +37,10 @@ fn json_string(text: &str) -> String {
     let value = Value::String(text.into()).to_string();
     value[1..value.len() - 1].into()
 }
+
+crate::native::records::record! {
+    pub struct Applied {
+        values: std::collections::BTreeMap<String, String>,
+        min_chars: i64,
+    }
+}

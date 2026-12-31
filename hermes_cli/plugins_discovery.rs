@@ -176,6 +176,15 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct ManifestGate {
+        action: String,
+        enabled: bool => false,
+        error: Option<String> => null,
+        log: Option<Vec<serde_json::Value>> => null,
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn sample(key: &str) -> Manifest {
     Manifest {

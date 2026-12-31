@@ -323,6 +323,21 @@ pub fn classify_row(row: &Value) -> RowKind {
     }
 }
 
+crate::native::records::labels! {
+    RowKind {
+        System => "system",
+        ContextSummary => "context_summary",
+        SyntheticUser => "synthetic_user",
+        BlankUser => "blank_user",
+        UserReal => "user_real",
+        AssistantVisible => "assistant_visible",
+        AssistantToolCall => "assistant_tool_call",
+        AssistantEmpty => "assistant_empty",
+        ToolResult => "tool_result",
+        Other => "other",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

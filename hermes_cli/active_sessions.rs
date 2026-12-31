@@ -131,6 +131,19 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct ActiveSessionLease {
+        lease_id: String,
+        session_id: String,
+        surface: String,
+        enabled: bool => true,
+        released: bool => false,
+        state_path: Option<std::path::PathBuf> => null,
+        lock_path: Option<std::path::PathBuf> => null,
+        track_liveness: bool => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

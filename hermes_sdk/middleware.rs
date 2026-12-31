@@ -116,3 +116,17 @@ pub trait Handler<S, T> {
         next(None)
     }
 }
+
+crate::native::records::record! {
+    Trace {
+        source => null,
+        reason => null,
+        name => null,
+    }
+}
+
+crate::native::records::record! {
+    BlockRequest {
+        message,
+    }
+}

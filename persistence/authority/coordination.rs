@@ -702,6 +702,116 @@ pub fn wait_for_lease(
     }
 }
 
+crate::native::records::record! {
+    PendingHandoff {
+        session_id [one SessionId],
+        platform,
+        title,
+        started_at,
+    }
+}
+
+crate::native::records::record! {
+    OwnerStamp {
+        pid,
+        started_at,
+    }
+}
+
+crate::native::records::record! {
+    RecordedOwner {
+        pid,
+        started_at,
+    }
+}
+
+crate::native::records::record! {
+    PendingCompletion {
+        delegation_id [one DelegationId],
+        event,
+        completed_at,
+        dispatched_at,
+    }
+}
+
+crate::native::records::record! {
+    InflightDelegation {
+        delegation_id [one DelegationId],
+        origin_session,
+        origin_ui_session_id,
+        parent_session_id [optional SessionId],
+        dispatched_at,
+        owner_pid,
+        owner_started_at,
+        task,
+        origin_session_id,
+        result,
+        state,
+        updated_at,
+    }
+}
+
+crate::native::records::record! {
+    FinishedDelegationRow {
+        delegation_id [one DelegationId],
+        state,
+        dispatched_at,
+        completed_at,
+        task,
+        result,
+    }
+}
+
+crate::native::records::record! {
+    ClaimedObligation {
+        obligation_id,
+        session_key,
+        platform,
+        chat_id,
+        thread_id,
+        content,
+        profile,
+        attempts,
+        needs_marker => false,
+        marker => null,
+        runtime_recovery => false,
+        last_error => null,
+        adopted => false,
+        not_before => null,
+        routing_metadata => null,
+    }
+}
+
+crate::native::records::record! {
+    FailedObligationRow {
+        platform,
+        adapter_profile,
+        updated_at,
+        last_error,
+        attempts,
+        created_at,
+    }
+}
+
+crate::native::records::record! {
+    RetryCandidate {
+        obligation_id,
+        updated_at,
+        last_error,
+        attempts,
+    }
+}
+
+crate::native::records::record! {
+    RetryDue {
+        obligation_id,
+        updated_at,
+        last_error,
+        attempts,
+        not_before,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

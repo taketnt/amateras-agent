@@ -156,3 +156,155 @@ pub struct Services<'a> {
     pub directory: &'a Path,
     pub redact: &'a dyn Fn(&str) -> String,
 }
+
+crate::native::records::record! {
+    Profiles {
+        names,
+        active,
+    }
+}
+
+crate::native::records::record! {
+    McpResult {
+        ok,
+        result => null,
+        error => null,
+        structured => null,
+        truncated => false,
+    }
+}
+
+crate::native::records::record! {
+    SkillInfo {
+        name,
+        description,
+        category,
+        enabled,
+        path,
+    }
+}
+
+crate::native::records::record! {
+    pub struct HttpResponse {
+        status: i64,
+        headers: std::collections::BTreeMap<String, String>,
+        body: Vec<u8>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct SessionInfo {
+        session_id: String,
+        source: String,
+        title: Option<String>,
+        model: Option<String>,
+        started_at: f64,
+        last_active: Option<f64>,
+        message_count: i64,
+        tool_call_count: i64 => 0,
+        transcript_revision: i64 => 0,
+        parent_session_id: Option<String> => null,
+        ended_at: Option<f64> => null,
+        preview: Option<String> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct SessionMessage {
+        role: String,
+        text: String,
+        timestamp: f64,
+        tool_name: Option<String> => null,
+        message_id: Option<String> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct SessionUsage {
+        session_id: String,
+        model: Option<String>,
+        api_calls: i64,
+        input_tokens: i64,
+        output_tokens: i64,
+        cache_read_tokens: i64,
+        cache_write_tokens: i64,
+        reasoning_tokens: i64,
+        cost_usd: Option<f64>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct SessionHit {
+        session_id: String,
+        role: String,
+        snippet: String,
+        timestamp: Option<f64>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct CronJob {
+        id: String,
+        name: String,
+        prompt: String,
+        schedule: String,
+        skills: Vec<String>,
+        deliver: String,
+        state: String,
+        next_run_at: Option<String>,
+        last_run_at: Option<String>,
+        last_status: Option<String>,
+        timezone: Option<String> => null,
+        output_dir: String => "",
+        paused_reason: Option<String> => null,
+    }
+}
+
+crate::native::records::record! {
+    Choice {
+        value,
+        label,
+        description => "",
+    }
+}
+
+crate::native::records::record! {
+    SessionOrigin {
+        platform,
+        chat_id,
+        chat_type => "",
+        thread_id => "",
+        user_id => "",
+        user_name => "",
+    }
+}
+
+crate::native::records::record! {
+    ClientInfo {
+        name => null,
+        version => null,
+        kind => null,
+    }
+}
+
+crate::native::records::record! {
+    ClientPresence {
+        name => null,
+        kind => null,
+        idle_seconds => null,
+        basis => null,
+        can_alert => null,
+        connection_id => "",
+    }
+}
+
+crate::native::records::record! {
+    pub struct BackendInfo {
+        name: String,
+        label: String,
+        summary: String => "",
+        available: bool => true,
+        reason: String => "",
+        route_keys: Vec<String> => [],
+    }
+}

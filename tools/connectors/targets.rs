@@ -352,6 +352,36 @@ pub fn validate_action(
     }
     Ok(())
 }
+crate::native::records::record! {
+    HostedTarget {
+        name,
+        alias => null,
+        to => null,
+    }
+}
+
+crate::native::records::record! {
+    McpTarget {
+        name,
+        url => null,
+        command => null,
+        args => [],
+        cwd => null,
+        headers [pairs] => [],
+        env [pairs] => [],
+        env_keys => [],
+        auth => null,
+    }
+}
+
+crate::native::records::record! {
+    StatusFilter {
+        kind => "all",
+        state => null,
+        query => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -918,3 +918,13 @@ crate::hermes_cli::config::readers! {
         tool_output,
     }
 }
+
+crate::native::records::record! {
+    BudgetConfig {
+        default_result_size => DEFAULT_RESULT_SIZE_CHARS,
+        turn_budget => DEFAULT_TURN_BUDGET_CHARS,
+        preview_size => DEFAULT_PREVIEW_SIZE_CHARS,
+        mcp_result_size => DEFAULT_MCP_RESULT_SIZE_CHARS,
+        tool_overrides => {},
+    }
+}

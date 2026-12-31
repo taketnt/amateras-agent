@@ -3037,6 +3037,14 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct CronStorePaths {
+        cron_dir: std::path::PathBuf,
+        jobs_file: std::path::PathBuf,
+        output_dir: std::path::PathBuf,
+    }
+}
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

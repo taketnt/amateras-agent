@@ -137,6 +137,30 @@ impl SearchIndexRebuildStatus {
         (100 * i128::from(self.indexed) / i128::from(self.total)).min(100)
     }
 }
+crate::native::records::record! {
+    SenderScope {
+        source,
+        user_id,
+        chat_id,
+        include_dms => false,
+    }
+}
+
+crate::native::records::record! {
+    SearchContext {
+        role,
+        content,
+    }
+}
+
+crate::native::records::labels! {
+    SearchSort {
+        Relevance => "relevance",
+        Newest => "newest",
+        Oldest => "oldest",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

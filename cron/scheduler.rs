@@ -1378,6 +1378,15 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct CronJobConfig {
+        cfg: serde_json::Map<String, serde_json::Value>,
+        model: String,
+        model_cfg: serde_json::Value,
+        cron_default_provider: String,
+    }
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

@@ -453,3 +453,24 @@ crate::hermes_cli::config::readers! {
         image_gen,
     }
 }
+
+crate::native::records::record! {
+    pub struct ToolCallRef {
+        name: String,
+        args: serde_json::Map<String, serde_json::Value>,
+        task_id: String,
+        call_id: String,
+        trace: Vec<serde_json::Value>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ParsedCall {
+        tool_call: serde_json::Value,
+        name: String,
+        args: serde_json::Map<String, serde_json::Value>,
+        middleware_trace: Vec<serde_json::Value>,
+        parse_error: Option<String>,
+        scope_block: Option<String>,
+    }
+}

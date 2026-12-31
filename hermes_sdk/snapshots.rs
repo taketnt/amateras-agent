@@ -408,3 +408,13 @@ pub enum Snapshot {
     CuratorFinished(Box<CuratorFinished>),
     BackgroundReview(Box<BackgroundReview>),
 }
+
+crate::native::records::record! {
+    ModelOutput {
+        response_text,
+        session_id,
+        model,
+        platform,
+        turn_id,
+    }
+}

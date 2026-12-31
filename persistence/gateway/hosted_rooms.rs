@@ -1320,6 +1320,87 @@ pub fn room_grant_hard_expiry(grant: &str, now: Option<f64>) -> f64 {
     })
 }
 
+crate::native::records::record! {
+    RoomGrantClaims {
+        room_id,
+        home_install_id,
+        authority_gateway_id,
+        authority_epoch,
+        member_id,
+        target_install_id,
+        target_profile,
+        issued_at,
+    }
+}
+
+crate::native::records::record! {
+    RemoteRunIdentity {
+        room_id,
+        home_install_id,
+        authority_gateway_id,
+        authority_epoch,
+        member_id,
+        target_install_id,
+        target_profile,
+        task_id,
+        execution_generation,
+    }
+}
+
+crate::native::records::record! {
+    RemoteRunReceipt {
+        room_id,
+        home_install_id,
+        authority_gateway_id,
+        authority_epoch,
+        member_id,
+        target_install_id,
+        target_profile,
+        task_id,
+        execution_generation,
+        run_id,
+        session_id,
+    }
+}
+
+crate::native::records::record! {
+    ReplicaPage {
+        authority_gateway_id,
+        authority_epoch,
+        events,
+        latest_seq,
+    }
+}
+
+crate::native::records::record! {
+    DriverLease {
+        room_id,
+        gateway_id,
+        authority_epoch,
+        process_generation,
+        lease_generation,
+        expires_at,
+        reclaimed => false,
+    }
+}
+
+crate::native::records::record! {
+    AttachmentData {
+        attachment,
+        data,
+    }
+}
+
+crate::native::records::record! {
+    GroupChatRoom {
+        room_id,
+        disbanded,
+        active_since,
+        created_since,
+        linked,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

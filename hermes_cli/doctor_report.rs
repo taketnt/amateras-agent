@@ -127,6 +127,14 @@ pub fn warn_on_error(text: &str, detail: &str, err: &str, report: impl FnOnce(&s
     }
 }
 
+crate::native::records::record! {
+    Finding {
+        issues => [],
+        manual_issues => [],
+        fixed => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

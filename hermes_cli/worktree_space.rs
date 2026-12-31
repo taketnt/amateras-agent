@@ -213,6 +213,15 @@ pub fn anyway_flag(rest: &str) -> (bool, String) {
     (anyway, kept.join(" "))
 }
 
+crate::native::records::record! {
+    WorktreeSpaceShortfall {
+        path,
+        free_bytes,
+        checkout_bytes,
+        floor_bytes,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

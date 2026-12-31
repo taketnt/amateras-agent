@@ -205,6 +205,16 @@ pub fn picker_row_suffix<'a>(row: &'a Value, model: &str) -> &'a str {
         .unwrap_or_default()
 }
 
+crate::native::records::record! {
+    pub struct UsageGauge {
+        label: String,
+        left_fraction: f64,
+        resets_at_ms: Option<i64> => null,
+        scope: String => "all",
+        title: String => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

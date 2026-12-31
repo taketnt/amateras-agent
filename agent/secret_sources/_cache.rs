@@ -54,3 +54,10 @@ impl Cache {
         }
     }
 }
+
+crate::native::records::record! {
+    pub struct CachedFetch {
+        secrets: std::collections::BTreeMap<String, String>,
+        fetched_at: f64,
+    }
+}

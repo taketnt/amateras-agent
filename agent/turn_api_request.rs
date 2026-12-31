@@ -214,6 +214,18 @@ pub fn handle_refused_api_attempt(
     refund_unsent_api_attempt(state, refund);
 }
 
+crate::native::records::record! {
+    pub struct ApiRequestBuild {
+        action: String,
+        api_messages: serde_json::Value,
+        _moa_prepared_request: serde_json::Value,
+        tools_for_api: serde_json::Value,
+        api_kwargs: serde_json::Value,
+        _original_api_kwargs: serde_json::Value,
+        _llm_middleware_trace: serde_json::Value,
+    }
+}
+
 #[cfg(test)]
 mod outgoing_history_tests {
     use super::*;

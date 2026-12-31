@@ -424,3 +424,11 @@ pub fn search_messages(
             .collect())
     })
 }
+
+crate::native::records::record! {
+    pub struct BackfillProgress {
+        phase: String,
+        total: i64 => 0,
+        indexed: i64 => 0,
+    }
+}

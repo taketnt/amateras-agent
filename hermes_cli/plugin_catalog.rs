@@ -209,6 +209,33 @@ pub fn filter_entries(entries: &[Value], query: &str) -> Vec<Value> {
         .collect()
 }
 
+crate::native::records::record! {
+    pub struct RemovedEntry {
+        name: String,
+        repo: String => "",
+        reason: String => "",
+        date: String => "",
+    }
+}
+
+crate::native::records::record! {
+    pub struct CatalogCapabilities {
+        provides_tools: Vec<String> => [],
+        provides_hooks: Vec<String> => [],
+        provides_middleware: Vec<String> => [],
+        requires_env: Vec<String> => [],
+    }
+}
+
+crate::native::records::record! {
+    pub struct ReviewedScanFinding {
+        pattern_id: String,
+        file: String,
+        lines: Vec<i64>,
+        reason: String,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

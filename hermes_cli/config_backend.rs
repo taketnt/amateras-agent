@@ -706,6 +706,24 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::native::records::record! {
+    pub struct UserLayer {
+        doc: serde_json::Value,
+        version: Vec<serde_json::Value>,
+        locks: std::collections::BTreeMap<String, String> => {},
+        provenance: String => "",
+    }
+}
+
+crate::native::records::record! {
+    pub struct Changes {
+        document: Option<serde_json::Map<String, serde_json::Value>> => null,
+        set: std::collections::BTreeMap<String, serde_json::Value> => {},
+        unset: Vec<String> => [],
+        extra_content_on_create: Option<String> => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

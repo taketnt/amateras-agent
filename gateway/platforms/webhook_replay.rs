@@ -80,3 +80,10 @@ pub fn release(home: &Path, route: &str, ids: &[String]) -> io::Result<()> {
     }
     Ok(())
 }
+
+crate::native::records::record! {
+    Receipt {
+        fresh,
+        at,
+    }
+}

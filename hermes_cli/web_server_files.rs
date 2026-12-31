@@ -27,3 +27,11 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_HOME", InputType::Text, None)]
 };
+
+crate::native::records::record! {
+    pub struct ManagedFilesPolicy {
+        default_path: std::path::PathBuf,
+        locked_root: Option<std::path::PathBuf>,
+        can_change_path: bool,
+    }
+}

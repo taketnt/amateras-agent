@@ -112,3 +112,12 @@ pub fn handle_api_interrupt(
     persist(rows);
     answer
 }
+
+crate::native::records::record! {
+    pub struct ApiInterruptVerdict {
+        action: String,
+        thinking_spinner: serde_json::Value,
+        interrupted: serde_json::Value,
+        final_response: serde_json::Value,
+    }
+}

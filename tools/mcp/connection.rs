@@ -235,3 +235,10 @@ crate::hermes_cli::config::readers! {
         enabled => true,
     }
 }
+
+crate::native::records::record! {
+    pub struct RetryBudget {
+        initial_retries: i64 => 0,
+        backoff: f64 => 1.0,
+    }
+}

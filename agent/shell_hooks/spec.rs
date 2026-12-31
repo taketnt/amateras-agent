@@ -222,6 +222,12 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::labels! {
+    pub enum EntryRefused {
+        Refused => "refused",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

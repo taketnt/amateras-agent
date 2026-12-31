@@ -1080,6 +1080,22 @@ impl PublicationHost for RegisteredRound<'_, '_> {
     }
     fn print_console(&mut self, _: usize, _: f64, _: &Value) {}
 }
+crate::native::records::record! {
+    pub struct ToolRoundVerdict {
+        action: String,
+        messages: serde_json::Value,
+        conversation_history: serde_json::Value,
+        active_system_prompt: serde_json::Value,
+        compression_attempts: serde_json::Value,
+        final_response: serde_json::Value,
+        failed: serde_json::Value,
+        _turn_exit_reason: serde_json::Value,
+        truncated_tool_call_retries: serde_json::Value,
+        current_turn_user_idx: serde_json::Value,
+        result: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
+    }
+}
+
 #[cfg(test)]
 mod empty_tool_reply_tests {
     use super::*;

@@ -517,3 +517,33 @@ pub fn parse_state(v: &Value) -> Option<MissLedger> {
         sequence: 0,
     })
 }
+
+crate::native::records::record! {
+    pub struct RequestFacts {
+        pieces: Vec<serde_json::Value>,
+        effort: Option<String>,
+        thinking: Option<String>,
+        sent_at: f64,
+        clock_reason: Option<String>,
+        clock_expired: bool,
+        session_id: String => "",
+        rewrites: i64 => 0,
+        scope: String => "main",
+        cache_key: String => "",
+        upstream: Option<String> => null,
+        route: String => "",
+    }
+}
+
+crate::native::records::record! {
+    pub struct MissReport {
+        at: f64,
+        kind: String,
+        cause: String,
+        confidence: String,
+        read_tokens: i64,
+        write_tokens: Option<i64>,
+        prompt_tokens: i64,
+        diverged_at: String,
+    }
+}

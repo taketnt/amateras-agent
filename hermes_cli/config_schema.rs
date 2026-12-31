@@ -195,6 +195,28 @@ pub fn validate_registered_sections(config: &Value) -> Vec<ConfigIssue> {
         .collect()
 }
 
+crate::native::records::record! {
+    pub struct SchemaProblem {
+        path: String,
+        expected: String,
+        found: serde_json::Value,
+        message: String,
+        hint: String => "",
+        severity: String => "warning",
+    }
+}
+
+crate::native::records::labels! {
+    FieldKind {
+        Str => "str",
+        Int => "int",
+        Float => "float",
+        Bool => "bool",
+        List => "list",
+        Map => "map",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -399,6 +399,20 @@ pub fn detect_recipe(root: &Path) -> Option<Value> {
     )
 }
 
+crate::native::records::record! {
+    pub struct Recipe {
+        name: String,
+        kind: String => "unknown",
+        bootstrap: Vec<String> => [],
+        build: Vec<String> => [],
+        test: Vec<String> => [],
+        start: Option<String> => null,
+        port: Option<i64> => null,
+        readiness_path: String => "/",
+        evidence: Vec<String> => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

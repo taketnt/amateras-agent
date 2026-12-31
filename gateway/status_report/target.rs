@@ -19,3 +19,10 @@ pub fn report_target<'a>(url: &'a str, approved: &[&str]) -> Option<&'a str> {
     }
     Some(url)
 }
+
+crate::native::records::record! {
+    pub struct ReportTarget {
+        url: String,
+        credential: String,
+    }
+}

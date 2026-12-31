@@ -74,3 +74,21 @@ pub fn map_finish_reason(reason: Option<&str>, mapping: &[(&str, &str)]) -> Stri
         .unwrap_or("stop")
         .into()
 }
+
+crate::native::records::record! {
+    ToolCall {
+        id,
+        name,
+        arguments,
+        provider_data => null,
+    }
+}
+
+crate::native::records::record! {
+    Usage {
+        prompt_tokens => 0,
+        completion_tokens => 0,
+        total_tokens => 0,
+        cached_tokens => 0,
+    }
+}

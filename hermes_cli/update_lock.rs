@@ -286,6 +286,15 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::native::records::record! {
+    pub struct UpdateHolder {
+        pid: i64,
+        age_seconds: f64,
+        reason: Option<String> => null,
+        held: bool => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

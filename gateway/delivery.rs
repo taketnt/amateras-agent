@@ -314,3 +314,14 @@ impl DeliveryRouter<'_, '_> {
         )
     }
 }
+
+crate::native::records::record! {
+    DeliveryTarget {
+        platform,
+        chat_id => null,
+        thread_id => null,
+        is_origin => false,
+        is_explicit => false,
+        unknown_platform => null,
+    }
+}

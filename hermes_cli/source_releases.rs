@@ -103,6 +103,20 @@ pub fn resolve_source_release(
     Err("too many nested release tags".into())
 }
 
+crate::native::records::record! {
+    pub struct SourceTarget {
+        requested_channel: String,
+        channel: String,
+        repository: String,
+        commit: Option<String> => null,
+        branch: Option<String> => null,
+        version: Option<String> => null,
+        build_id: Option<String> => null,
+        ahead: bool => false,
+        ahead_proven: bool => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

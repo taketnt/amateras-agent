@@ -173,3 +173,13 @@ impl PromptCacheWarmer {
         *self = Self::default();
     }
 }
+
+crate::native::records::record! {
+    pub struct Budget {
+        turn: serde_json::Value,
+        used: i64 => 0,
+        spent_usd: f64 => 0.0,
+        last_warm_usd: f64 => 0.0,
+        ended: bool => false,
+    }
+}

@@ -151,3 +151,13 @@ crate::hermes_cli::config::readers! {
         auto_source_bashrc => true,
     }
 }
+
+crate::native::records::record! {
+    pub struct PendingPosixGroupKill {
+        proc: serde_json::Value,
+        pgid: i64,
+        expected_start: serde_json::Value,
+        descendants: Vec<serde_json::Value>,
+        term_sent_at: f64,
+    }
+}

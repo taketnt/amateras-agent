@@ -350,3 +350,10 @@ crate::hermes_cli::config::readers! {
         log_level => "info",
     }
 }
+
+crate::native::records::record! {
+    pub struct FormOutcome {
+        action: String,
+        content: Option<serde_json::Map<String, serde_json::Value>> => null,
+    }
+}

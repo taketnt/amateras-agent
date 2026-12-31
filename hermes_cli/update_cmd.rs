@@ -178,6 +178,34 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::native::records::record! {
+    pub struct CheckoutPlan {
+        auto_stash_ref: Option<String>,
+        commit_count: i64,
+        in_place_update: bool,
+        parked_branch_switched: bool,
+        prompt_for_restore: bool,
+        switch_block_reason: Option<String>,
+        upstream_checked: bool,
+        pre_sync_sha: Option<String> => null,
+        rollback_branch: Option<String> => null,
+        switched_without_new_commits: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct UpdateOptions {
+        pre_update_version: serde_json::Value,
+        gw_input_fn: serde_json::Value,
+        assume_yes: bool,
+        keep_stash: bool,
+        switch_branch: bool,
+        discard_local_changes: bool,
+        no_gateway_restart: bool => false,
+        force: bool => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

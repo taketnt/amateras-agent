@@ -127,6 +127,19 @@ impl CompressionChild {
         Ok(())
     }
 }
+crate::native::records::record! {
+    LineageAdoption {
+        ok,
+        adopted,
+        donor_retired,
+        imported [many SessionId] => [],
+        skipped [many SessionId] => [],
+        detached => 0,
+        errors => [],
+        missing [optional SessionId] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

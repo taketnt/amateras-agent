@@ -148,3 +148,14 @@ pub const ROUTER: &[Route] = &[
     .router("profiles")
     .params(&[Param::new("name", Kind::Str, true)]),
 ];
+
+crate::native::records::record! {
+    pub struct ListRowFilter {
+        archived: String,
+        search: String => "",
+        active_before: Option<f64> => null,
+        max_messages: Option<i64> => null,
+        exclude_pinned: bool => false,
+        owner: serde_json::Value => null,
+    }
+}

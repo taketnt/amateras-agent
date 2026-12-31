@@ -258,6 +258,15 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::native::records::record! {
+    SpecifyOutcome {
+        task_id,
+        ok,
+        reason => "",
+        new_title => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

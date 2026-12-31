@@ -247,3 +247,13 @@ crate::hermes_cli::config::readers! {
         vacuum_after_prune => true,
     }
 }
+
+crate::native::records::record! {
+    pub struct GatewayModelContext {
+        model: String,
+        provider: String,
+        base_url: String,
+        context_length: i64,
+        context_source: String,
+    }
+}

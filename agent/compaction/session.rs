@@ -500,6 +500,16 @@ impl CompactionSession {
     }
 }
 
+crate::native::records::labels! {
+    CompactionOutcome {
+        Compacted => "compacted",
+        Fallback => "fallback",
+        Aborted => "aborted",
+        Grew => "grew",
+        Nothing => "nothing",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

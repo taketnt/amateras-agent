@@ -516,3 +516,35 @@ pub fn compress_after_tool_results(
     }
     Action::Fallthrough
 }
+
+crate::native::records::record! {
+    CompactionOutcome {
+        messages,
+        active_system_prompt,
+        conversation_history,
+        current_turn_user_idx,
+        compressed => false,
+        blocked => false,
+    }
+}
+
+crate::native::records::record! {
+    IdleAdmission {
+        tokens,
+        floor_tokens,
+        last_compaction_tokens,
+    }
+}
+
+crate::native::records::record! {
+    pub struct PostToolCompressionVerdict {
+        end_turn: bool,
+        messages: Vec<std::collections::BTreeMap<String, serde_json::Value>>,
+        active_system_prompt: serde_json::Value,
+        conversation_history: serde_json::Value,
+        compression_attempts: i64,
+        final_response: serde_json::Value,
+        turn_exit_reason: serde_json::Value,
+        current_turn_user_idx: i64,
+    }
+}

@@ -141,6 +141,19 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct Checkout {
+        root: std::path::PathBuf,
+        git: String,
+        embedded: Option<String>,
+        head: Option<String>,
+        current_branch: Option<String>,
+        origin: String,
+        repository: Option<String>,
+        dirty: bool,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

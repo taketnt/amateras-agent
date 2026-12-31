@@ -487,6 +487,91 @@ pub fn apply(record: &Value, event: Event<'_>, facts: &Facts, now: f64) -> Step 
     }
 }
 
+crate::native::records::record! {
+    Facts {
+        os,
+        arch => "",
+        machine_kind => "computer",
+        nvidia_platform => null,
+        facts_source => "local",
+        locale => null,
+        plugins => [],
+        tours => true,
+        full_name => null,
+    }
+}
+
+/// Owned input records for hosts retaining events beyond a single step.
+pub mod owned {
+    crate::native::records::record! {
+        pub struct Shown {
+            beat: String,
+            tool_call_id: String => "",
+            options: serde_json::Value => null,
+            suggest: serde_json::Value => null,
+        }
+    }
+
+    crate::native::records::record! {
+        pub struct Answered {
+            beat: String,
+            answer: std::collections::BTreeMap<String, serde_json::Value>,
+            said: String => "",
+        }
+    }
+
+    crate::native::records::record! {
+        pub struct Wrote {
+            beat: String,
+            present: serde_json::Value => null,
+        }
+    }
+
+    crate::native::records::record! {
+        pub struct TimedOut {
+            beat: String,
+            present: serde_json::Value => null,
+        }
+    }
+
+    crate::native::records::record! {
+        pub struct Recorded {
+            beat: String,
+            value: String,
+            present: serde_json::Value => null,
+        }
+    }
+
+    crate::native::records::record! {
+        pub struct Skipped {
+            beat: String,
+            present: serde_json::Value => null,
+        }
+    }
+
+    crate::native::records::record! {
+        pub struct End {
+            outcome: String => "skipped",
+            sessionless: bool => false,
+        }
+    }
+
+    crate::native::records::record! {
+        pub struct Applied {
+            tool: String,
+            args: std::collections::BTreeMap<String, serde_json::Value>,
+            result: std::collections::BTreeMap<String, serde_json::Value>,
+        }
+    }
+}
+crate::native::records::record! {
+    Step {
+        record,
+        result,
+        reminder => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Event::*, *};

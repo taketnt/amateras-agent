@@ -178,3 +178,11 @@ pub fn discard_dead_record(
     }
     lease.remove_if_unchanged(value)
 }
+
+crate::native::records::labels! {
+    pub enum HostLockOutcome {
+        Acquired => "acquired",
+        HeldByOther => "held-by-other",
+        CouldNotOpen => "could-not-open",
+    }
+}

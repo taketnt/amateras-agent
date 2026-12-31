@@ -182,6 +182,14 @@ pub fn require_target(
         )),
     }
 }
+crate::native::records::record! {
+    Location {
+        visible,
+        host,
+        workspace => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -177,3 +177,11 @@ crate::hermes_cli::config::readers! {
         auth,
     }
 }
+
+crate::native::records::record! {
+    pub struct OAuthAttempt {
+        auth_url: String,
+        flow: serde_json::Value,
+        detail: String => "",
+    }
+}

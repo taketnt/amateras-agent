@@ -277,6 +277,14 @@ pub fn execute_with_files(
         }
     }
 }
+crate::native::records::record! {
+    pub struct FileSchema {
+        schema: serde_json::Map<String, serde_json::Value>,
+        downloadable: Option<bool>,
+        expires: f64,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

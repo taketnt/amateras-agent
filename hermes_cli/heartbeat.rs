@@ -279,6 +279,17 @@ impl HeartbeatManager {
     }
 }
 
+crate::native::records::record! {
+    HeartbeatState {
+        prompt,
+        interval_seconds,
+        status => "active",
+        created_at => 0.0,
+        last_fired_at => 0.0,
+        fire_count => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -67,3 +67,12 @@ pub fn ignore_user_config() -> Result<bool, &'static str> {
 pub fn worker_config_snapshot() -> Result<Option<Value>, &'static str> {
     read(|s| s.map(|p| p.config.clone()))
 }
+
+crate::native::records::record! {
+    pub struct SafeWorkerPolicy {
+        pid: i64,
+        safe_mode: bool,
+        ignore_user_config: bool,
+        config_json: String,
+    }
+}

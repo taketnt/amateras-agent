@@ -129,6 +129,84 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct FallbackDestination {
+        provider: String,
+        base_url: String,
+        api_mode: Option<String>,
+        model: Option<String>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct CompressionFastLane {
+        certified_non_reasoning: bool,
+        reasoning_config: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ProfileProjection {
+        body: std::collections::BTreeMap<String, serde_json::Value>,
+        reasoning_extra: std::collections::BTreeMap<String, serde_json::Value>,
+        top_level: std::collections::BTreeMap<String, serde_json::Value>,
+        handles_reasoning: bool,
+        messages_wire: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ResolvedAuxRoute {
+        client: serde_json::Value,
+        final_model: Option<String>,
+        resolved_provider: String,
+        effective_provider: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct PreparedAuxRequest {
+        client: serde_json::Value,
+        final_model: Option<String>,
+        kwargs: std::collections::BTreeMap<String, serde_json::Value>,
+        resolved_provider: String,
+        request_provider: String,
+        resolved_model: Option<String>,
+        resolved_base_url: Option<String>,
+        resolved_api_key: Option<String>,
+        resolved_api_mode: Option<String>,
+        effective_timeout: f64,
+        effective_extra_body: std::collections::BTreeMap<String, serde_json::Value>,
+        base_info: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct LadderStep {
+        kind: String,
+        args: Vec<serde_json::Value>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct LadderRoute {
+        client: serde_json::Value,
+        task: Option<String>,
+        tag: String,
+        async_mode: bool,
+        base_info: String,
+        resolved_provider: String,
+        resolved_model: Option<String>,
+        resolved_base_url: Option<String>,
+        resolved_api_key: Option<String>,
+        resolved_api_mode: Option<String>,
+        final_model: Option<String>,
+        main_runtime: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+        route_info: Option<std::collections::BTreeMap<String, String>>,
+        timeout: Option<f64>,
+    }
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

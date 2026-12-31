@@ -547,6 +547,35 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct PrintNotice {
+        message: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ClearEnv {
+        names: Vec<String>,
+        notice_template: String,
+        quiet: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct StripSoulProtocol {
+        quiet: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct RemoveEnvIfEquals {
+        name: String,
+        value: String,
+        notice: String,
+        quiet: bool => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -184,3 +184,9 @@ crate::hermes_cli::config::readers! {
         fallback_providers,
     }
 }
+
+crate::native::records::record! {
+    pub struct ResolvedReasoning {
+        config: Option<serde_json::Map<String, serde_json::Value>>,
+    }
+}

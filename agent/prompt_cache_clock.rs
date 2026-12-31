@@ -519,3 +519,22 @@ pub fn render_prompt_cache_line(view: &CacheWindow, now: f64) -> Value {
     .as_f64();
     json!({"key":format!("gateway.context.{key}"),"until":until,"remaining_seconds":until.map(|x|x-now),"window":view})
 }
+
+crate::native::records::record! {
+    pub struct Ctx {
+        route_class: String,
+        requested_ttl: Option<String>,
+        retention: Option<String>,
+        write_tiers: std::collections::BTreeMap<String, i64>,
+        write_tokens: i64,
+        ceiling: Option<String>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Verdict {
+        tiers: Vec<String>,
+        confidence: String,
+        reason: String,
+    }
+}

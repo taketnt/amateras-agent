@@ -404,6 +404,18 @@ pub fn import_foreign_session(
     Ok(sid)
 }
 
+crate::native::records::record! {
+    pub struct ForeignSession {
+        source: String,
+        path: std::path::PathBuf,
+        mtime: f64,
+        cwd: Option<String> => null,
+        title_guess: Option<String> => null,
+        turn_count: i64 => 0,
+        session_id: Option<String> => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -205,6 +205,14 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct CapabilitySpec {
+        id: String,
+        legacy_path: Vec<String>,
+        description: String,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

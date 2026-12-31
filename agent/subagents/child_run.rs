@@ -83,3 +83,12 @@ impl ChildRun {
         Ok(Signal::Healthy)
     }
 }
+
+crate::native::records::record! {
+    pub struct SchemaOutcome {
+        schema: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+        valid: Option<bool>,
+        errors: Vec<String>,
+        retries: i64,
+    }
+}

@@ -241,6 +241,25 @@ pub fn is_coding_context(cwd: &Path, platform: &str, mode: &str) -> bool {
             .is_some_and(|p| Some(p.as_path()) != home().as_deref() && has_code(&p))
 }
 
+crate::native::records::record! {
+    pub struct ContextProfile {
+        name: String,
+        toolset: Option<String> => null,
+        guidance: String => "",
+        model_hint: Option<String> => null,
+        compact_skill_categories: Vec<String> => [],
+    }
+}
+
+crate::native::records::record! {
+    ProjectFacts {
+        manifests,
+        package_managers,
+        verify_commands,
+        context_files,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

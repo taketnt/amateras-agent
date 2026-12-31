@@ -30,3 +30,20 @@ pub fn decide(
         _ => KeepModified,
     }
 }
+
+crate::native::records::record! {
+    pub struct SyncState {
+        manifest: std::collections::BTreeMap<String, String>,
+        quiet: bool,
+        reference_inventory: serde_json::Map<String, serde_json::Value> => {},
+        skipped: i64 => 0,
+        copied: Vec<String> => [],
+        updated: Vec<String> => [],
+        user_modified: Vec<String> => [],
+        suppressed: Vec<String> => [],
+        relocated: Vec<String> => [],
+        shadowed_by_external: Vec<String> => [],
+        active_index: Option<std::collections::BTreeMap<String, Vec<std::path::PathBuf>>> => null,
+        hub_paths: std::collections::BTreeSet<String> => [],
+    }
+}

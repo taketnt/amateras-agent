@@ -329,6 +329,105 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::native::records::record! {
+    pub struct Task {
+        id: String,
+        title: String,
+        body: Option<String>,
+        assignee: Option<String>,
+        status: String,
+        priority: i64,
+        created_by: Option<String>,
+        created_at: Option<i64>,
+        started_at: Option<i64>,
+        completed_at: Option<i64>,
+        workspace_kind: String,
+        workspace_path: Option<String>,
+        claim_lock: Option<String>,
+        claim_expires: Option<i64>,
+        tenant: Option<String>,
+        branch_name: Option<String> => null,
+        project_id: Option<String> => null,
+        result: Option<String> => null,
+        idempotency_key: Option<String> => null,
+        consecutive_failures: i64 => 0,
+        worker_pid: Option<i64> => null,
+        last_failure_error: Option<String> => null,
+        max_runtime_seconds: Option<i64> => null,
+        last_heartbeat_at: Option<i64> => null,
+        current_run_id: Option<i64> => null,
+        workflow_template_id: Option<String> => null,
+        current_step_key: Option<String> => null,
+        skills: Option<Vec<serde_json::Value>> => null,
+        model_override: Option<String> => null,
+        provider_override: Option<String> => null,
+        reasoning_effort: Option<String> => null,
+        max_retries: Option<i64> => null,
+        goal_mode: bool => false,
+        goal_max_turns: Option<i64> => null,
+        session_id: Option<String> => null,
+        block_kind: Option<String> => null,
+        block_recurrences: i64 => 0,
+        completion_contract: Option<String> => null,
+        scheduled_until: Option<i64> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Run {
+        id: i64,
+        task_id: String,
+        profile: Option<String>,
+        step_key: Option<String>,
+        status: String,
+        claim_lock: Option<String>,
+        claim_expires: Option<i64>,
+        worker_pid: Option<i64>,
+        max_runtime_seconds: Option<i64>,
+        last_heartbeat_at: Option<i64>,
+        started_at: i64,
+        ended_at: Option<i64>,
+        outcome: Option<String>,
+        summary: Option<String>,
+        metadata: Option<serde_json::Map<String, serde_json::Value>>,
+        error: Option<String>,
+    }
+}
+
+crate::native::records::record! {
+    Comment {
+        id,
+        task_id,
+        author,
+        body,
+        created_at,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Attachment {
+        id: i64,
+        task_id: String,
+        filename: String,
+        stored_path: String,
+        content_type: Option<String>,
+        size: i64,
+        uploaded_by: Option<String>,
+        created_at: i64,
+    }
+}
+
+crate::native::records::record! {
+    Event {
+        id,
+        task_id,
+        kind,
+        payload,
+        created_at,
+        run_id => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

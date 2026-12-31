@@ -87,3 +87,14 @@ crate::hermes_cli::config::readers! {
         delegation,
     }
 }
+
+crate::native::records::record! {
+    BackendInfo {
+        name,
+        label,
+        description,
+        available,
+        reason => "",
+        route_keys => [],
+    }
+}

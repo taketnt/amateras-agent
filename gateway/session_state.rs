@@ -109,3 +109,16 @@ impl<T> SessionFieldView<'_, T> {
         }
     }
 }
+
+crate::native::records::record! {
+    PersistentState {
+        approvals => null,
+        update_prompt_pending => false,
+        native_image_paths => [],
+        native_media => {},
+        pending_command_text => null,
+        run_generation => 0,
+        hygiene_failure_streak => 0,
+        exhaustion_replayed => null,
+    }
+}

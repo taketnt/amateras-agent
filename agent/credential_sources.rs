@@ -21,3 +21,11 @@ pub fn cli_login_served_by<'a>(profiles: &'a [Value], source: &str) -> Option<&'
 pub fn may_adopt(config: &Value, profiles: &[Value], source: &str) -> bool {
     adopt_external_logins_enabled(config) && cli_login_served_by(profiles, source).is_none()
 }
+
+crate::native::records::record! {
+    pub struct RemovalResult {
+        cleaned: Vec<String> => [],
+        hints: Vec<String> => [],
+        suppress: bool => true,
+    }
+}

@@ -140,3 +140,17 @@ pub fn resolve_route(
     }
     resolve_identity(primary, source.adapter_profile, target, multiplexed, lookup)
 }
+
+crate::native::records::record! {
+    ProfileRoute {
+        name,
+        platform,
+        profile,
+        guild_id => null,
+        chat_id => null,
+        thread_id => null,
+        enabled => true,
+        bot_profile => null,
+        user_id => null,
+    }
+}

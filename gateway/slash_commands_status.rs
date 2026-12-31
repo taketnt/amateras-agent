@@ -102,3 +102,11 @@ crate::hermes_cli::config::readers! {
         privacy,
     }
 }
+
+crate::native::records::labels! {
+    pub enum AccountView {
+        Open => "open",
+        Owner => "owner",
+        Withheld => "withheld",
+    }
+}

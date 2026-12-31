@@ -445,6 +445,79 @@ pub trait AdmissionRepository {
     fn retired_candidates(&self, kind: RetiredKind) -> ResultRow<Vec<(String, Value)>>;
 }
 
+crate::native::records::record! {
+    GateRefusal {
+        reason,
+        field => null,
+        detail => null,
+    }
+}
+
+crate::native::records::record! {
+    TurnBoundary {
+        notice,
+        replace_after => null,
+        display_metadata => null,
+    }
+}
+
+crate::native::records::record! {
+    QueuedReplacement {
+        admission_id,
+    }
+}
+
+crate::native::records::record! {
+    AdmissionHold {
+        held => false,
+        kept => false,
+    }
+}
+
+crate::native::records::record! {
+    QueuedFold {
+        admission_id,
+        skip_ids,
+    }
+}
+
+crate::native::records::record! {
+    ApiTargetClaim {
+        settings,
+        client_key,
+    }
+}
+
+crate::native::records::record! {
+    pub struct CarrierRewind {
+        session_id: String,
+        target_row_id: i64,
+        expected_active_ids: Vec<i64>,
+        expected_target_content: serde_json::Value,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ActiveReplace {
+        session_id: String,
+        messages: Vec<std::collections::BTreeMap<String, serde_json::Value>>,
+        expected_active_ids: Vec<i64>,
+    }
+}
+
+crate::native::records::record! {
+    UnheldMedia {
+        candidates,
+        held,
+    }
+}
+
+crate::native::records::labels! {
+    pub enum AnyHead {
+        AnyHead => "any_head",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

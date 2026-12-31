@@ -281,6 +281,19 @@ pub fn match_runtime_outcomes(plan: &UpdatePlan, evidence: &Evidence) -> Vec<Val
         .collect()
 }
 
+crate::native::records::record! {
+    pub struct RuntimeRecord {
+        kind: String,
+        profile: String,
+        pid: Option<i64> => null,
+        supervisor: String => "manual",
+        code_sha: Option<String> => null,
+        code_version: Option<String> => null,
+        restart_via: String => "",
+        detail: serde_json::Map<String, serde_json::Value> => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

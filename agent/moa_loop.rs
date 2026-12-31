@@ -77,3 +77,17 @@ crate::hermes_cli::config::readers! {
         default_preset,
     }
 }
+
+crate::native::records::record! {
+    pub struct RefAccounting {
+        usage: serde_json::Value,
+        cost_usd: serde_json::Value => null,
+        cost_status: Option<String> => null,
+        cost_source: Option<String> => null,
+        messages: serde_json::Value => null,
+        output: Option<String> => null,
+        model: Option<String> => null,
+        provider: Option<String> => null,
+        temperature: serde_json::Value => null,
+    }
+}

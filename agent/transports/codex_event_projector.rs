@@ -201,3 +201,11 @@ impl CodexEventProjector {
         out
     }
 }
+
+crate::native::records::record! {
+    ProjectionResult {
+        messages => [],
+        is_tool_iteration => false,
+        final_text => null,
+    }
+}

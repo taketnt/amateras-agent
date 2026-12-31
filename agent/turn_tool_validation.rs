@@ -317,6 +317,14 @@ impl Validation {
     }
 }
 
+crate::native::records::record! {
+    pub struct ToolValidationVerdict {
+        action: String,
+        result: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+        mixed_invalid_batch: bool,
+    }
+}
+
 #[cfg(test)]
 mod validation_batch_tests {
     use super::*;

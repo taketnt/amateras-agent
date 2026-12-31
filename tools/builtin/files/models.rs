@@ -219,6 +219,68 @@ impl SearchResult {
         v
     }
 }
+crate::native::records::record! {
+    pub struct ReadResult {
+        content: String => "",
+        total_lines: i64 => 0,
+        file_size: i64 => 0,
+        truncated: bool => false,
+        truncated_lines: Option<bool> => null,
+        hint: Option<String> => null,
+        is_binary: bool => false,
+        is_image: bool => false,
+        base64_content: Option<String> => null,
+        mime_type: Option<String> => null,
+        dimensions: Option<String> => null,
+        error: Option<String> => null,
+        not_found: bool => false,
+        similar_files: Vec<String> => [],
+        _snapshot: Option<Vec<serde_json::Value>> => null,
+        _tail_offset: Option<i64> => null,
+        _content_sha256: Option<String> => null,
+        _too_large: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct WriteResult {
+        bytes_written: i64 => 0,
+        dirs_created: bool => false,
+        verified: Option<bool> => null,
+        _content_sha256: Option<String> => null,
+        lint: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
+        lsp_diagnostics: Option<String> => null,
+        error: Option<String> => null,
+        warning: Option<String> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct SearchMatch {
+        path: String,
+        line_number: i64,
+        content: String,
+        mtime: f64 => 0.0,
+    }
+}
+
+crate::native::records::record! {
+    pub struct LintResult {
+        success: bool => true,
+        skipped: bool => false,
+        output: String => "",
+        message: String => "",
+    }
+}
+
+crate::native::records::record! {
+    pub struct ExecuteResult {
+        stdout: String => "",
+        exit_code: i64 => 0,
+        cwd_error: String => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

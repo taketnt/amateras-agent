@@ -129,6 +129,15 @@ pub fn plugins_provenance_with(
         .collect()
 }
 
+crate::native::records::labels! {
+    ProvenanceClass {
+        Git => "git",
+        Manual => "manual",
+        SelfCloned => "self-cloned",
+        Drift => "drift",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

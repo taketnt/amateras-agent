@@ -230,3 +230,14 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("SLACK_BOT_TOKEN", InputType::Text, None)]
 };
+
+crate::native::records::record! {
+    pub struct RouteChecks {
+        session_id: String,
+        canonical_id: Option<String>,
+        is_stale: bool,
+        reset_reason: Option<String>,
+        tip_is_delegate_child: bool => false,
+        delegate_owner: Option<String> => null,
+    }
+}

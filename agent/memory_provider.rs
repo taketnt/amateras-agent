@@ -176,3 +176,10 @@ pub trait MemoryProvider: Send {
     fn on_delegation(&mut self, _task: &str, _result: &str, _child: &str) {}
     fn shutdown(&mut self) {}
 }
+
+crate::native::records::record! {
+    MemoryMessage {
+        role,
+        text,
+    }
+}

@@ -450,3 +450,10 @@ pub fn apply_anthropic_cache_control(
 ) -> Vec<Value> {
     build_prompt_cache_plan(messages, &[], options, prefixes).messages
 }
+
+crate::native::records::record! {
+    PromptCachePlan {
+        messages,
+        tools,
+    }
+}

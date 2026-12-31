@@ -470,3 +470,14 @@ impl StoreAdmin for AdminFile {
         AdminFile::change_stamp(self)
     }
 }
+
+crate::native::records::record! {
+    pub struct TeardownProgress {
+        table: String => "",
+        table_index: i64 => 0,
+        table_count: i64 => 0,
+        total: i64 => 0,
+        drained: i64 => 0,
+        counted: bool => true,
+    }
+}

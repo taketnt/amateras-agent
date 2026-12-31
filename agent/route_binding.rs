@@ -41,3 +41,13 @@ impl<T> Binding<T> {
         Ok(())
     }
 }
+
+crate::native::records::record! {
+    pub struct RouteEntryClient {
+        client: serde_json::Value,
+        model: String,
+        api_mode_explicit: bool,
+        api_mode: String,
+        pool_choice: serde_json::Value => null,
+    }
+}

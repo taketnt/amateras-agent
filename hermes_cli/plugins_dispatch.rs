@@ -311,6 +311,15 @@ impl Dispatch {
     }
 }
 
+crate::native::records::record! {
+    pub struct RenderedPluginSystemPromptSection {
+        id: String,
+        content: String,
+        position: String,
+        plugin: String,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

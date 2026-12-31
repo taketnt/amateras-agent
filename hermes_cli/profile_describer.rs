@@ -109,6 +109,15 @@ pub fn describe_profile(
     Ok(description)
 }
 
+crate::native::records::record! {
+    pub struct DescribeOutcome {
+        profile_name: String,
+        ok: bool,
+        reason: String => "",
+        description: Option<String> => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

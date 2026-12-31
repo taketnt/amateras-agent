@@ -320,3 +320,13 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("AMATERAS_AUTO_CONTINUE_FRESHNESS", InputType::Text, None),
     ]
 };
+
+crate::native::records::record! {
+    StopDurableTarget {
+        session_key,
+        session_id,
+        expected_token,
+        clear_resume,
+        expected_resume_marked_at,
+    }
+}

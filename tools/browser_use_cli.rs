@@ -60,3 +60,10 @@ crate::hermes_cli::config::readers! {
         cloud_provider,
     }
 }
+
+crate::native::records::record! {
+    pub struct CodeUrlVerdict {
+        blocked: Option<String>,
+        local_sidecar: bool,
+    }
+}

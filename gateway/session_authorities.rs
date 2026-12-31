@@ -180,3 +180,13 @@ impl<T> Drop for SessionAuthorities<T> {
         }
     }
 }
+
+crate::native::records::record! {
+    pub struct LocalBot {
+        name: String,
+        home: std::path::PathBuf,
+        authority: serde_json::Value,
+        problem: Option<String> => null,
+        retiring: bool => false,
+    }
+}

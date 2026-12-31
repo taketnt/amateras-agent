@@ -56,6 +56,15 @@ pub fn unsaved_exit_notice(cause: &str) -> String {
     format!("A reply was not saved ({why}). Resuming will omit that reply.")
 }
 
+crate::native::records::record! {
+    pub struct StorageFailure {
+        cause: String,
+        code: String,
+        gloss: String,
+        action: String,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

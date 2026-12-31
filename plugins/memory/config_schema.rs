@@ -198,3 +198,11 @@ impl SchemaCache {
         self.0.remove(name);
     }
 }
+
+crate::native::records::record! {
+    ProviderFieldOption {
+        value,
+        label,
+        description => "",
+    }
+}

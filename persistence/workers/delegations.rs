@@ -386,6 +386,40 @@ pub fn dispatch_units(payload: &JsonValue) -> Result<Vec<(String, Object)>, Auth
         .collect())
 }
 
+crate::native::records::record! {
+    WorkerDelegationChild {
+        delegation_id,
+        entry,
+    }
+}
+
+crate::native::records::record! {
+    WorkerDelegationClaim {
+        delegation_id,
+        claim_id,
+    }
+}
+
+crate::native::records::record! {
+    WorkerDelegationPayload {
+        payload,
+    }
+}
+
+crate::native::records::record! {
+    WorkerDelegationView {
+        delegation_id,
+        origin_session,
+        state,
+        dispatched_at,
+        completed_at,
+        delivery_state,
+        delivery_attempts,
+        origin_session_id,
+        result,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

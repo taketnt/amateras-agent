@@ -35,3 +35,20 @@ pub const ROUTER: &[Route] = &[
     .router("backend_migration")
     .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+crate::native::records::record! {
+    pub struct Target {
+        home: std::path::PathBuf,
+        profile: Option<String>,
+        requested: Option<String>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Launch {
+        pid: i64,
+        outcome: String,
+        exit_code: Option<i64>,
+        message: String => "",
+    }
+}

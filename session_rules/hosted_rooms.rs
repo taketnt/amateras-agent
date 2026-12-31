@@ -872,6 +872,14 @@ pub fn validate_provenance(r: &Value, spans: &[AuthoritySpan]) -> Checked<()> {
     Ok(())
 }
 
+crate::native::records::record! {
+    AuthoritySpan {
+        gateway_id,
+        epoch,
+        from_seq,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

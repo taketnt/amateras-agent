@@ -380,6 +380,21 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    CompactionPolicy {
+        enabled,
+        context_length,
+        threshold,
+        tail_budget,
+        protect_first_n,
+        protect_last_n,
+        max_attempts,
+        abort_on_failure,
+        input_window,
+        image_cost => DEFAULT_IMAGE_COST,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

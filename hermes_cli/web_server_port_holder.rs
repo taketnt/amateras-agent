@@ -6,3 +6,14 @@ pub fn binds_overlap(held: SocketAddr, requested: SocketAddr) -> bool {
             || held.ip().is_unspecified()
             || requested.ip().is_unspecified())
 }
+
+crate::native::records::record! {
+    pub struct GatewayHolder {
+        control_home: std::path::PathBuf,
+        api_origin: String,
+        pid: Option<i64>,
+        webapp_state: String,
+        webapp_reason: Option<String>,
+        listener_address: String,
+    }
+}

@@ -400,6 +400,27 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    DecomposeOutcome {
+        task_id,
+        ok,
+        reason => "",
+        fanout => false,
+        child_ids => null,
+        new_title => null,
+    }
+}
+
+crate::native::records::record! {
+    Routing {
+        orchestrator,
+        default_assignee,
+        auto_promote,
+        roster,
+        valid_names,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

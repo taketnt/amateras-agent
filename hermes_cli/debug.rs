@@ -4,3 +4,21 @@ use serde_json::{json, Value};
 pub fn summary(log: &str, config: &Value, defaults: &Value) -> Value {
     json!({"logs":log_counts(log,&["agent","gateway","tools","api"]),"config":config_shape(config,defaults)})
 }
+
+crate::native::records::record! {
+    pub struct LogSnapshot {
+        path: Option<std::path::PathBuf>,
+        tail_text: String,
+        full_text: Option<String>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct DebugShareResult {
+        urls: serde_json::Map<String, serde_json::Value>,
+        failures: Vec<serde_json::Value>,
+        redacted: bool,
+        auto_delete_seconds: i64,
+        report: String => "",
+    }
+}

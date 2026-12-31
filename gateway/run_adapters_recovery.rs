@@ -194,3 +194,13 @@ impl RecoveryQueue {
         Ok(delay)
     }
 }
+
+crate::native::records::record! {
+    pub struct DeferredFirstStart {
+        profile_home: std::path::PathBuf,
+        config: serde_json::Value,
+        build_print: serde_json::Value,
+        takeover: bool,
+        deps_ok: bool,
+    }
+}

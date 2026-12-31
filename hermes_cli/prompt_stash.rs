@@ -200,6 +200,15 @@ pub fn resolve_ctrl_s(
     }
 }
 
+crate::native::records::record! {
+    StashEntry {
+        text,
+        images => [],
+        stashed_at => 0.0,
+        preview => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

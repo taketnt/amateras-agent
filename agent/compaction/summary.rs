@@ -858,6 +858,19 @@ pub fn build_static_fallback_summary(
     )
 }
 
+crate::native::records::record! {
+    pub struct SummaryFailureKind {
+        model_not_found: bool,
+        timeout: bool,
+        json_decode: bool,
+        streaming_closed: bool,
+        empty_content: bool,
+        truncated: bool,
+        overloaded: bool,
+        server_error: bool,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

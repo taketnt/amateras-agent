@@ -147,3 +147,30 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_YOLO_MODE", InputType::Text, None)]
 };
+
+crate::native::records::record! {
+    pub struct Unattended {
+        name: String,
+        cfg_key: String,
+        clause: String,
+        scope: String,
+        trust: String,
+        person_asked: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct GateSpec {
+        noun: String,
+        transport: bool,
+        user_approved: bool,
+        redact_cli: bool,
+        pending_keys: bool,
+        notify_failed: String,
+        gateway_refused: String,
+        transport_denied: String,
+        cli_timeout: String,
+        cli_denied: String,
+        smart_log: String,
+    }
+}

@@ -438,6 +438,14 @@ impl ApprovalSnapshot {
         })
     }
 }
+crate::native::records::record! {
+    pub struct AccountRecord {
+        account: Option<String>,
+        token: i64,
+        order: i64,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

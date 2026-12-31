@@ -440,6 +440,22 @@ impl ConfigStore {
     }
 }
 
+crate::native::records::labels! {
+    ConfigLayer {
+        Raw => "raw",
+        Effective => "effective",
+        Merged => "merged",
+    }
+}
+
+crate::native::records::labels! {
+    OnReadError {
+        Recover => "recover",
+        Raise => "raise",
+        Empty => "empty",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

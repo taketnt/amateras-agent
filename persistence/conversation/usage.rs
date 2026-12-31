@@ -180,6 +180,14 @@ impl UsageTotalsQuery {
         Ok(())
     }
 }
+crate::native::records::record! {
+    PromptCacheClockRecord {
+        clock,
+        last_assistant_at,
+        generation,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

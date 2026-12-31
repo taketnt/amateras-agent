@@ -270,6 +270,14 @@ impl Registry {
         self.changed();
     }
 }
+crate::native::records::record! {
+    RequiresSpec {
+        app => false,
+        min_version => null,
+        gpu => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

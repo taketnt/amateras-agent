@@ -440,6 +440,16 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    PickerTool {
+        name,
+        display_name,
+        description,
+        enabled => true,
+        destructive => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

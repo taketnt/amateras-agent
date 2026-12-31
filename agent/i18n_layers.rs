@@ -152,3 +152,15 @@ impl Catalog {
         result
     }
 }
+
+crate::native::records::record! {
+    pub struct PackEntry {
+        lang: String,
+        surface: String,
+        messages: std::collections::BTreeMap<String, String>,
+        source: String,
+        endonym: Option<String> => null,
+        rtl: bool => false,
+        token: i64 => 0,
+    }
+}

@@ -294,6 +294,14 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    Engine {
+        backend,
+        tag,
+        binary,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

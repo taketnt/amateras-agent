@@ -118,3 +118,13 @@ impl Policy {
             .unwrap_or_default()
     }
 }
+
+crate::native::records::record! {
+    pub struct ToolRule {
+        key: String,
+        tool: String,
+        verb: String,
+        arg: Option<String> => null,
+        value: Option<String> => null,
+    }
+}

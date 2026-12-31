@@ -239,6 +239,16 @@ pub fn rough_fit(total_bytes: u64, b: HardwareBudget) -> &'static str {
         "too-big"
     }
 }
+crate::native::records::record! {
+    HFModelHit {
+        repo,
+        downloads,
+        likes,
+        updated,
+        gated,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

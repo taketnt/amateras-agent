@@ -208,3 +208,14 @@ fn explicit_default_has_no_parent_profile() {
         Some("ada")
     );
 }
+
+crate::native::records::labels! {
+    ProfileState {
+        Live => "live",
+        Absent => "absent",
+        Shell => "shell",
+        Retired => "retired",
+        DeleteIncomplete => "delete_incomplete",
+        RetiredShell => "retired_shell",
+    }
+}

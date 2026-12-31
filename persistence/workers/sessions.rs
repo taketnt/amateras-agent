@@ -216,6 +216,35 @@ impl RowAnnotation {
     }
 }
 
+crate::native::records::record! {
+    WorkerTitleResult {
+        value,
+        error => null,
+        title_candidate => null,
+    }
+}
+
+crate::native::records::record! {
+    WorkerActivity {
+        ts,
+        description,
+        provenance,
+        turn_started_at => null,
+    }
+}
+
+crate::native::records::record! {
+    RowAnnotation {
+        row_id,
+        timestamp,
+        db_row_snapshot,
+        canonical_row,
+        message_uid,
+        tool_call_uids,
+        tool_call_uid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

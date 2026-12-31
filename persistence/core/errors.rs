@@ -356,6 +356,14 @@ impl std::error::Error for PersistenceError {
         }
     }
 }
+crate::native::records::labels! {
+    StaleFenceKind {
+        StaleEpoch => "stale_epoch",
+        StaleGeneration => "stale_generation",
+        RevisionConflict => "revision_conflict",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

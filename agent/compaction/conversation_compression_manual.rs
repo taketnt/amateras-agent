@@ -230,6 +230,16 @@ pub fn render_compress_result(
     }
 }
 
+crate::native::records::record! {
+    CompressRequest {
+        preview => false,
+        aggressive => false,
+        partial => false,
+        keep_last => 2,
+        focus_topic => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

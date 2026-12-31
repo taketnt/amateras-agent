@@ -36,3 +36,13 @@ pub fn windows_gpu_adapters(
         .filter_map(Result::ok)
         .collect()
 }
+
+crate::native::records::record! {
+    Adapter {
+        description,
+        vendor_id,
+        dedicated_bytes,
+        shared_bytes,
+        software,
+    }
+}

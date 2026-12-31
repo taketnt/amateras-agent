@@ -740,6 +740,90 @@ pub fn parse_mutation(
     Ok(command)
 }
 
+crate::native::records::record! {
+    ChatPickParams {
+        request_id,
+        operation,
+        payload,
+        expected_revision,
+        expected_generation,
+    }
+}
+
+crate::native::records::record! {
+    SessionRuntimeState {
+        revision,
+        generation,
+    }
+}
+
+crate::native::records::record! {
+    LocalSnapshot {
+        receipt,
+        target,
+        target_revision,
+    }
+}
+
+crate::native::records::record! {
+    SessionGone {
+        session_ids,
+        reason,
+    }
+}
+
+crate::native::records::record! {
+    HistoryActor {
+        profile_id,
+        subject,
+        login_label,
+        may_create,
+    }
+}
+
+crate::native::records::record! {
+    StoredDeferredPick {
+        pick,
+        stored,
+    }
+}
+
+crate::native::records::record! {
+    PinnedIdentity {
+        principal_id,
+        request_id,
+    }
+}
+
+crate::native::records::record! {
+    ApiGenerations {
+        session_id,
+    }
+}
+
+crate::native::records::record! {
+    LocalGenerations {
+        profile_id,
+        principal_id,
+        base_request_id,
+    }
+}
+
+crate::native::records::record! {
+    GenerationRow {
+        title,
+        source,
+        archived,
+    }
+}
+
+crate::native::records::record! {
+    DeleteFootprint {
+        targets [many SessionId],
+        children [many SessionId],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

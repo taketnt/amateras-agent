@@ -193,6 +193,14 @@ impl FileTickets {
     }
 }
 
+crate::native::records::record! {
+    FileAuthority {
+        target,
+        homes,
+        workspace => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::browser_credential::generation_of;

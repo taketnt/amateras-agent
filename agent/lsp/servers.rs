@@ -835,3 +835,14 @@ crate::hermes_cli::config::readers! {
         language_id,
     }
 }
+
+crate::native::records::record! {
+    SpawnSpec {
+        command,
+        workspace_root,
+        cwd,
+        env => {},
+        initialization_options => {},
+        seed_diagnostics_on_first_push => false,
+    }
+}

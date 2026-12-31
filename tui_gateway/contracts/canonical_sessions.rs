@@ -1,6 +1,8 @@
 #[derive(serde::Serialize)]
 pub struct Create<'a> {
     pub request_id: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<&'a str>,
     pub source: Source,
 }
 #[derive(serde::Serialize)]
@@ -692,4 +694,21 @@ pub mod wire {
             false
         )
     );
+}
+
+#[test]
+fn create_omits_unspecified_directory() {
+    let request = |cwd| {
+        serde_json::to_value(Create {
+            request_id: "r",
+            source: Source::Tui,
+            cwd,
+        })
+        .unwrap()
+    };
+    assert_eq!(
+        request(None),
+        serde_json::json!({"request_id":"r","source":"tui"})
+    );
+    assert_eq!(request(Some("/作業 dir"))["cwd"], "/作業 dir");
 }

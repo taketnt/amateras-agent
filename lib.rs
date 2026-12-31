@@ -219,6 +219,7 @@ pub mod persistence {
 }
 pub mod agent {
     pub mod background_review;
+    pub mod estop;
     pub mod i18n;
     pub mod i18n_languages;
     pub mod i18n_layers;
@@ -231,12 +232,16 @@ pub mod agent {
     pub mod moa_loop;
     pub mod moa_trace;
     pub mod oneshot_footprint;
+    pub mod plugin_live_notes;
+    pub mod plugin_stream_hooks;
     pub mod prompt_suggestion;
     pub mod review_idle_queue;
     pub mod review_signals;
     pub mod side_question;
     pub mod side_question_lease;
     pub mod side_question_request;
+    pub mod status_output;
+    pub mod thread_scoped_output;
     pub mod secret_sources {
         pub mod _cache;
         pub mod base;
@@ -841,8 +846,34 @@ pub mod tools {
     pub mod session_search_tool;
     pub mod set_theme_tool;
     pub mod setup_beat_tool;
+    pub mod skill_ledger;
+    pub mod skill_linter;
+    pub mod skill_lock;
+    pub mod skill_manager_batch;
+    pub mod skill_manager_guards;
+    pub mod skill_manager_scan;
     pub mod skill_manager_tool;
+    pub mod skill_provenance;
+    pub mod skill_revocation;
+    pub mod skill_usage;
+    pub mod skillevaluator_scan;
+    pub mod skills_guard;
+    pub mod skills_hub;
+    pub mod skills_hub_clawhub;
+    pub mod skills_hub_github;
+    pub mod skills_hub_install;
+    pub mod skills_hub_models;
+    pub mod skills_hub_official;
+    pub mod skills_hub_search;
+    pub mod skills_hub_skillssh;
+    pub mod skills_hub_sources;
+    pub mod skills_sync;
+    pub mod skills_sync_bundled_ops;
+    pub mod skills_sync_optional;
     pub mod skills_tool;
+    pub mod skills_tool_dedup;
+    pub mod skills_tool_plugin;
+    pub mod skills_tool_setup;
     pub mod tip_tool;
     pub mod todo_tool;
     pub mod toolsets;

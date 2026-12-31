@@ -1,0 +1,22 @@
+pub fn clean_rel_parts(path: &str) -> Option<Vec<&str>> {
+    if path.starts_with('/') || path.contains([':', '\\']) || path.chars().any(char::is_control) {
+        return None;
+    }
+    let parts: Vec<_> = path
+        .split('/')
+        .filter(|s| !matches!(*s, "" | "."))
+        .collect();
+    (!parts.is_empty() && parts.iter().all(|p| !p.ends_with([' ', '.']))).then_some(parts)
+}
+pub fn strip_prefix(id: &str) -> &str {
+    [
+        "skills-sh/",
+        "skills.sh/",
+        "official/",
+        "github/",
+        "clawhub/",
+    ]
+    .iter()
+    .find_map(|p| id.strip_prefix(p))
+    .unwrap_or(id)
+}

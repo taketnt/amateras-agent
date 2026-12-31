@@ -31,7 +31,8 @@ const SPEC: &str = r###"[
           {
             "key": "name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Preset name to create or update"
           }
         ],
         "children": [],
@@ -50,7 +51,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Preset name to delete"
           }
         ],
         "children": [],
@@ -63,7 +65,8 @@ const SPEC: &str = r###"[
     ],
     "defaults": {},
     "dest": "moa_command",
-    "groups": []
+    "groups": [],
+    "description": "Configure the provider/model set used by /moa <prompt>."
   }
 ]"###;
 

@@ -13,48 +13,55 @@ const SPEC: &str = r###"[
         "flags": [
           "--full"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Full uninstall - remove everything including configs and data"
       },
       {
         "key": "gui",
         "flags": [
           "--gui"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Uninstall only the desktop Chat GUI, leaving the agent intact"
       },
       {
         "key": "data",
         "flags": [
           "--data"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Remove only the active Amateras home's user data, leaving installed code intact — the one mode that works on Nix / bundled-app / Docker installs"
       },
       {
         "key": "migrate_from_source",
         "flags": [
           "--migrate-from-source"
-        ]
+        ],
+        "help": "Bundle-safe cleanup of a managed source install at PATH (keeps all user data)"
       },
       {
         "key": "keep_checkout",
         "flags": [
           "--keep-checkout"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "With --migrate-from-source: stop source gateway and remove shims/services, keep repo directory"
       },
       {
         "key": "force_stop",
         "flags": [
           "--force-stop"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "With --migrate-from-source: stop source gateway even while turns are active"
       },
       {
         "key": "json",
         "flags": [
           "--json"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Emit machine-readable JSON output (used with --migrate-from-source)"
       },
       {
         "key": "inspect_source_migration",
@@ -106,7 +113,8 @@ const SPEC: &str = r###"[
         "flags": [
           "--gui-summary"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Print a JSON summary of installed GUI/agent artifacts and exit (used by the desktop app to gate uninstall options)"
       },
       {
         "key": "yes",
@@ -121,7 +129,8 @@ const SPEC: &str = r###"[
         "flags": [
           "--dry-run"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Print what uninstall would remove without changing anything"
       },
       {
         "key": "desktop_userdata",

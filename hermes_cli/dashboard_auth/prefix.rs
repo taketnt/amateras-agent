@@ -15,3 +15,9 @@ pub fn normalise_prefix(raw: &str) -> Result<String, u16> {
     }
     Ok(format!("/{}", s.trim_matches('/')))
 }
+
+/// OpenAPI server URL relative to the current origin. Never infer a host from a request.
+pub fn server_path(prefix: &str) -> Result<String, u16> {
+    let s = normalise_prefix(prefix)?;
+    Ok(if s.is_empty() { "/".into() } else { s })
+}

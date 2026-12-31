@@ -16,3 +16,11 @@ pub fn declared(value: Option<&str>, cap: usize) -> Result<Option<usize>, u16> {
     }
     raw.parse::<usize>().map(Some).map_err(|_| 413)
 }
+
+pub fn request_limit(route: &crate::hermes_cli::web_server::Route, maximum: usize) -> usize {
+    if matches!(route.method, "GET" | "HEAD" | "WEBSOCKET") {
+        0
+    } else {
+        limit(route.method, route.pattern, maximum)
+    }
+}

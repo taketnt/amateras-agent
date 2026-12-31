@@ -33,7 +33,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--local"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Print the report locally instead of uploading"
           },
           {
             "key": "yes",
@@ -41,7 +42,8 @@ const SPEC: &str = r###"[
               "-y",
               "--yes"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip the confirmation prompt and upload immediately. Required in non-interactive contexts (scripts/CI); without it, and with no TTY on stdin, the command refuses rather than upload silently."
           },
           {
             "key": "no_redact",

@@ -1,0 +1,57 @@
+use serde_json::Value;
+pub struct Revocation {
+    repo: String,
+    hash: String,
+    pub action: String,
+    pub reason: String,
+}
+impl Revocation {
+    pub fn parse(row: &Value) -> Option<Self> {
+        let norm = |k: &str| {
+            row[k]
+                .as_str()
+                .unwrap_or_default()
+                .trim()
+                .to_ascii_lowercase()
+        };
+        let repo = norm("repo");
+        let hash = norm("hash");
+        if repo.is_empty() && hash.is_empty() {
+            return None;
+        }
+        if !repo.is_empty() {
+            let (owner, name) = repo.split_once('/')?;
+            if !owner
+                .as_bytes()
+                .first()
+                .is_some_and(u8::is_ascii_alphanumeric)
+                || !owner
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+                || name.is_empty()
+                || !name
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
+            {
+                return None;
+            }
+        }
+        if !hash.is_empty()
+            && !hash
+                .strip_prefix("sha256:")
+                .is_some_and(|v| v.len() == 16 && v.bytes().all(|c| c.is_ascii_hexdigit()))
+        {
+            return None;
+        }
+        Some(Self {
+            repo,
+            hash,
+            action: norm("action"),
+            reason: row["reason"].as_str().unwrap_or("").into(),
+        })
+    }
+    pub fn matches(&self, repo: &str, digest: &str) -> bool {
+        !self.repo.is_empty() && self.repo.eq_ignore_ascii_case(repo.trim())
+            || !self.hash.is_empty() && self.hash.eq_ignore_ascii_case(digest.trim())
+    }
+}

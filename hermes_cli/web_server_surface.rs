@@ -119,3 +119,12 @@ mod tests {
         }
     }
 }
+
+impl AppState<'_> {
+    pub fn visible(&self, route: &super::web_server::Route) -> bool {
+        route.surface.is_empty() || route_on(self, route.surface).is_ok()
+    }
+    pub fn http_routes(&self) -> impl Iterator<Item = &'static super::web_server::Route> + '_ {
+        super::web_server::routes().filter(|r| r.method != "WEBSOCKET" && self.visible(r))
+    }
+}

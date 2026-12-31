@@ -5,10 +5,11 @@ pub const ROUTER: &[Route] = &[
         "/api/gateway/migrate/backends/plan",
         "backend_migration_plan",
     )
+    .router("backend_migration")
     .params(&[
         Param::new("address", Kind::Str, false),
-        Param::new("keep_webapp_address", Kind::Bool, false),
-        Param::new("force_interrupt", Kind::Bool, false),
+        Param::new("keep_webapp_address", Kind::Bool, false).fallback("false"),
+        Param::new("force_interrupt", Kind::Bool, false).fallback("false"),
         Param::new("profile", Kind::Str, false),
     ]),
     Route::new(
@@ -16,6 +17,7 @@ pub const ROUTER: &[Route] = &[
         "/api/gateway/migrate/backends/apply",
         "backend_migration_apply",
     )
+    .router("backend_migration")
     .body("ApplyBody", false)
     .params(&[Param::new("profile", Kind::Str, false)]),
     Route::new(
@@ -23,11 +25,13 @@ pub const ROUTER: &[Route] = &[
         "/api/gateway/migrate/backends/restore",
         "backend_migration_restore",
     )
+    .router("backend_migration")
     .params(&[Param::new("profile", Kind::Str, false)]),
     Route::new(
         "GET",
         "/api/gateway/migrate/backends/status",
         "backend_migration_status",
     )
+    .router("backend_migration")
     .params(&[Param::new("profile", Kind::Str, false)]),
 ];

@@ -153,6 +153,7 @@ impl Drop for WaitLine<'_> {
 
 pub(crate) const REPETITION_ERROR: &str = "runaway repetition in model response";
 pub(crate) enum ReaderUpdate {
+    Reading(Value),
     Progress(Vec<StreamEvent>),
     Runaway,
 }
@@ -230,6 +231,11 @@ pub(crate) fn interruptible_streaming_api_call(
             Some(Event::Ready(permit)) => permit.send(()).map_err(|_| "response reader stopped")?,
             Some(Event::Complete(result)) => return result,
             Some(Event::Update(ReaderUpdate::Runaway)) => return Err(REPETITION_ERROR.into()),
+            Some(Event::Update(ReaderUpdate::Reading(chunk))) => {
+                if let Some(text) = monitor.accept_reading(now, &chunk) {
+                    line.update(&text)
+                }
+            }
             Some(Event::Update(ReaderUpdate::Progress(events))) => {
                 line.update("");
                 monitor.accept(monitor.attempt(), now, &Value::Null, true);
@@ -263,6 +269,52 @@ fn payload_status(p: &Value) -> Option<u16> {
         .or_else(|| status(&p["error"]["code"]))
         .or_else(|| status(&p["code"]))
 }
+/// Check only the new line suffix of a pending control block. Long JSON
+/// payloads can arrive one character at a time.
+#[derive(Default)]
+pub(crate) struct ControlPrefix {
+    offset: usize,
+    in_value: bool,
+}
+impl ControlPrefix {
+    pub(crate) fn pending(&mut self, text: &str) -> bool {
+        const FIELDS: [&str; 4] = ["event", "data", "id", "retry"];
+        let mut rest = &text[self.offset..];
+        if self.offset == 0 {
+            rest = rest.trim_start();
+            if rest.is_empty() {
+                return false;
+            }
+            self.offset = text.len() - rest.len();
+        }
+        loop {
+            let line = rest.split(['\r', '\n']).next().unwrap_or_default();
+            let complete = line.len() < rest.len();
+            if !self.in_value && !line.is_empty() && !line.starts_with(':') {
+                if let Some((key, _)) = line.split_once(':') {
+                    if !FIELDS.iter().any(|f| f.eq_ignore_ascii_case(key.trim())) {
+                        return false;
+                    }
+                } else {
+                    return !complete
+                        && FIELDS.iter().any(|f| {
+                            f.get(..line.trim().len())
+                                .is_some_and(|s| s.eq_ignore_ascii_case(line.trim()))
+                        });
+                }
+            }
+            if !complete {
+                self.in_value |= !line.is_empty();
+                self.offset = text.len();
+                return true;
+            }
+            self.in_value = false;
+            rest = &rest[line.len() + 1..];
+            self.offset = text.len() - rest.len();
+        }
+    }
+}
+
 pub fn parse_provider_sse_events(text: &str) -> Vec<Value> {
     let mut events = Vec::new();
     let mut event = Value::Null;

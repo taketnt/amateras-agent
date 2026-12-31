@@ -21,21 +21,24 @@ const SPEC: &str = r###"[
             "key": "repo",
             "flags": [
               "--repo"
-            ]
+            ],
+            "help": "Repo root (default: current repo)"
           },
           {
             "key": "json",
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Machine-readable audit output (trees, external trees, branches)"
           },
           {
             "key": "older_than",
             "flags": [
               "--older-than"
             ],
-            "type": "float"
+            "type": "float",
+            "help": "Treat reapable trees younger than DAYS as keep"
           }
         ],
         "children": [],
@@ -56,49 +59,56 @@ const SPEC: &str = r###"[
             "key": "repo",
             "flags": [
               "--repo"
-            ]
+            ],
+            "help": "Repo root (default: current repo)"
           },
           {
             "key": "json",
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Machine-readable result (actions taken/planned, preserved trees)"
           },
           {
             "key": "older_than",
             "flags": [
               "--older-than"
             ],
-            "type": "float"
+            "type": "float",
+            "help": "Only reap trees idle for at least DAYS days (safety gates still apply)"
           },
           {
             "key": "dry_run",
             "flags": [
               "--dry-run"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Show the plan without changing anything"
           },
           {
             "key": "trees_only",
             "flags": [
               "--trees-only"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Only remove worktrees; leave local branches alone"
           },
           {
             "key": "branches_only",
             "flags": [
               "--branches-only"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Only delete merged local branches; leave worktrees alone"
           },
           {
             "key": "emergency",
             "flags": [
               "--emergency"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Disk full: in every repo with Amateras worktrees, delete reinstallable dependency folders (node_modules, .venv, caches) from idle trees, then prune trees (no --json)"
           }
         ],
         "children": [],
@@ -121,19 +131,22 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Archive name or tree name (see `amateras worktree list`)"
           },
           {
             "key": "path",
             "flags": [
               "--path"
-            ]
+            ],
+            "help": "Restore here instead of the original path"
           },
           {
             "key": "repo",
             "flags": [
               "--repo"
-            ]
+            ],
+            "help": "Repo root (default: current repo)"
           }
         ],
         "children": [],

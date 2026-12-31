@@ -9,7 +9,7 @@ use super::{
     web_routers::status_public,
     web_server::{self, Matched},
     web_server_boundary,
-    web_server_surface::{route_on, AppState},
+    web_server_surface::AppState,
 };
 use serde_json::{json, Value};
 use std::io::Read;
@@ -52,13 +52,8 @@ impl App {
         web_server_boundary::check_origin(&self.origin, req.host, req.origin)?;
         let mut matched = web_server::resolve(req.method, req.target, &self.prefix)?;
         let route = matched.route;
-        let state = AppState {
-            ui_surface: Some(&self.surface),
-            gateway_runner: true,
-            auth_required: true,
-        };
-        if !route.surface.is_empty() {
-            route_on(&state, route.surface)?
+        if !self.state().visible(route) {
+            return Err(404);
         }
         middleware::admit(route, req.principal, req.origin)?;
         matched.validate_params()?;
@@ -164,4 +159,38 @@ fn parse_body(
         web_models::validate(route.body, &value).map_err(|_| 422u16)?
     }
     Ok(Some(value))
+}
+
+impl App {
+    fn state(&self) -> AppState<'_> {
+        AppState {
+            ui_surface: Some(&self.surface),
+            gateway_runner: true,
+            auth_required: true,
+        }
+    }
+    /// Offline route catalog. This does not add a public endpoint or grant access.
+    pub fn openapi(&self) -> Value {
+        let mut paths = json!({});
+        for route in self.state().http_routes() {
+            let path = route.pattern.replace(":path}", "}");
+            paths[path][route.method.to_ascii_lowercase()] = route.operation_schema(self.maximum);
+        }
+        let mut sockets = json!({});
+        for route in
+            web_server::routes().filter(|r| r.method == "WEBSOCKET" && self.state().visible(r))
+        {
+            sockets[route.pattern.replace(":path}", "}")] = route.operation_schema(self.maximum);
+        }
+        let server =
+            super::dashboard_auth::prefix::server_path(&self.prefix).expect("validated prefix");
+        json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Amateras Agent", "version": env!("CARGO_PKG_VERSION")},
+            "paths": paths,
+            "x-websockets": sockets,
+            "servers": [{"url": server}],
+            "components": {"schemas": web_models::components()}
+        })
+    }
 }

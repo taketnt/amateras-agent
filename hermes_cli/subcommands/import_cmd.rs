@@ -10,7 +10,8 @@ const SPEC: &str = r###"[
     "args": [
       {
         "key": "zipfile",
-        "flags": []
+        "flags": [],
+        "help": "Path to the backup zip file"
       },
       {
         "key": "force",
@@ -18,7 +19,8 @@ const SPEC: &str = r###"[
           "--force",
           "-f"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Overwrite existing files without confirmation"
       },
       {
         "key": "keep_host",
@@ -32,14 +34,16 @@ const SPEC: &str = r###"[
         "flags": [
           "--messaging-off"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "With --keep-host: every messaging bot the backup runs (Telegram, Discord, ...) arrives switched off, token and settings kept, so the computer it came from keeps answering. Turn each on on the Messaging page. The Desktop transfer passes it; an undo does not"
       },
       {
         "key": "routines_paused",
         "flags": [
           "--routines-paused"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "With --keep-host: every scheduled job the backup brings arrives paused, so the computer it came from stays the only one running it. Resume each on the Routines page (or amateras cron resume). The Desktop transfer passes it; an undo does not"
       }
     ],
     "children": [],

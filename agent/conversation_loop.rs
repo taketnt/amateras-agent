@@ -69,6 +69,7 @@ fn drive(
     if budget == 0 {
         return Err("empty step budget".into());
     }
+    agent.check_paused()?;
     let mut validation = super::turn_tool_validation::Validation::default();
     agent.guardrails.reset_for_turn();
     if agent.interrupts.is_interrupt_requested() {
@@ -81,7 +82,9 @@ fn drive(
     };
     provider.begin_user_turn(prior);
     if !adopted {
-        agent.history.push(json!({"role":"user","content":prompt}));
+        let mut input = json!({"role":"user","content":prompt});
+        agent.plugin_notices.attach(&mut input);
+        agent.history.push(input);
     }
     save(&mut store, agent, "input")?;
     let iterations = super::iteration_budget::IterationBudget::new(budget);
@@ -104,6 +107,10 @@ fn drive(
         if agent.interrupts.is_interrupt_requested() {
             stop_partial(&mut store, agent, &recovery)?;
             return Err("turn interrupted".into());
+        }
+        if let Err(e) = agent.check_paused() {
+            stop_partial(&mut store, agent, &recovery)?;
+            return Err(e);
         }
         if iterations.used() > 1 {
             save(&mut store, agent, "following")?;
@@ -364,6 +371,10 @@ fn drive(
             .any(|s| matches!(s, super::turn_tool_validation::Slot::Run(_)))
         {
             agent.usage.accept(&reply.usage);
+        }
+        if let Err(e) = agent.check_paused() {
+            save(&mut store, agent, "stopped")?;
+            return Err(e);
         }
         agent.interrupts.set_active(false, true);
         let round = super::turn_tool_round::run_tool_round(agent, msg, slots, store.as_deref_mut());

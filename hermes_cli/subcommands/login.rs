@@ -12,46 +12,53 @@ const SPEC: &str = r###"[
         "key": "provider",
         "flags": [
           "--provider"
-        ]
+        ],
+        "help": "(deprecated) Provider name; ignored — see `amateras model`"
       },
       {
         "key": "client_id",
         "flags": [
           "--client-id"
-        ]
+        ],
+        "help": "OAuth client id to use (default: amateras-cli)"
       },
       {
         "key": "scope",
         "flags": [
           "--scope"
-        ]
+        ],
+        "help": "OAuth scope to request"
       },
       {
         "key": "no_browser",
         "flags": [
           "--no-browser"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Do not attempt to open the browser automatically"
       },
       {
         "key": "timeout",
         "flags": [
           "--timeout"
         ],
-        "type": "float"
+        "type": "float",
+        "help": "HTTP request timeout in seconds (default: 15)"
       },
       {
         "key": "ca_bundle",
         "flags": [
           "--ca-bundle"
-        ]
+        ],
+        "help": "Path to CA bundle PEM file for TLS verification"
       },
       {
         "key": "insecure",
         "flags": [
           "--insecure"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Disable TLS verification (testing only)"
       }
     ],
     "children": [],

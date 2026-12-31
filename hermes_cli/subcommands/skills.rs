@@ -17,7 +17,8 @@ const SPEC: &str = r###"[
           {
             "key": "path",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Project root to trust (default: enclosing git checkout of cwd)"
           }
         ],
         "children": [],
@@ -35,7 +36,8 @@ const SPEC: &str = r###"[
           {
             "key": "path",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Project root to untrust (default: enclosing git checkout of cwd)"
           }
         ],
         "children": [],
@@ -55,14 +57,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--page"
             ],
-            "type": "int"
+            "type": "int",
+            "help": "Page number (default: 1)"
           },
           {
             "key": "size",
             "flags": [
               "--size"
             ],
-            "type": "int"
+            "type": "int",
+            "help": "Results per page (default: 20)"
           },
           {
             "key": "source",
@@ -86,7 +90,8 @@ const SPEC: &str = r###"[
               "voltagent",
               "gstack",
               "minimax"
-            ]
+            ],
+            "help": "Filter by source or provider (e.g. nvidia, openai) (default: all). skills-sh and clawhub are no longer searched"
           }
         ],
         "children": [],
@@ -105,7 +110,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "query",
-            "flags": []
+            "flags": [],
+            "help": "Search query"
           },
           {
             "key": "source",
@@ -129,14 +135,16 @@ const SPEC: &str = r###"[
               "voltagent",
               "gstack",
               "minimax"
-            ]
+            ],
+            "help": "Filter by source or provider (e.g. nvidia, openai). skills-sh and clawhub are no longer searched"
           },
           {
             "key": "limit",
             "flags": [
               "--limit"
             ],
-            "type": "int"
+            "type": "int",
+            "help": "Max results"
           },
           {
             "key": "json",
@@ -163,19 +171,22 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "identifier",
-            "flags": []
+            "flags": [],
+            "help": "Skill identifier (e.g. openai/skills/skill-creator) or a direct HTTP(S) URL to a SKILL.md file"
           },
           {
             "key": "category",
             "flags": [
               "--category"
-            ]
+            ],
+            "help": "Category folder to install into"
           },
           {
             "key": "name",
             "flags": [
               "--name"
-            ]
+            ],
+            "help": "Override the skill name (useful when installing from a URL whose SKILL.md has no `name:` frontmatter)"
           },
           {
             "key": "force",
@@ -211,7 +222,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "identifier",
-            "flags": []
+            "flags": [],
+            "help": "Skill identifier"
           }
         ],
         "children": [],
@@ -262,7 +274,8 @@ const SPEC: &str = r###"[
           {
             "key": "name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Specific skill to check (default: all)"
           }
         ],
         "children": [],
@@ -280,7 +293,8 @@ const SPEC: &str = r###"[
           {
             "key": "name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Specific skill to update (default: all outdated skills)"
           },
           {
             "key": "force",
@@ -306,7 +320,8 @@ const SPEC: &str = r###"[
           {
             "key": "name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Specific skill to audit (default: all)"
           },
           {
             "key": "deep",
@@ -331,7 +346,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Skill name to remove"
           },
           {
             "key": "yes",
@@ -357,7 +373,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Skill name to reset (e.g. himalaya)"
           },
           {
             "key": "restore",
@@ -411,7 +428,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Skill name to diff (e.g. himalaya)"
           }
         ],
         "children": [],
@@ -477,7 +495,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Official optional skill folder/frontmatter name, or 'all'"
           },
           {
             "key": "restore",
@@ -511,7 +530,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "skill_path",
-            "flags": []
+            "flags": [],
+            "help": "Path to skill directory"
           },
           {
             "key": "to",
@@ -521,13 +541,15 @@ const SPEC: &str = r###"[
             "choices": [
               "github",
               "clawhub"
-            ]
+            ],
+            "help": "Target registry"
           },
           {
             "key": "repo",
             "flags": [
               "--repo"
-            ]
+            ],
+            "help": "Target GitHub repo (e.g. openai/skills)"
           }
         ],
         "children": [],
@@ -552,7 +574,8 @@ const SPEC: &str = r###"[
             "args": [
               {
                 "key": "output",
-                "flags": []
+                "flags": [],
+                "help": "Output JSON file path (use - for stdout)"
               }
             ],
             "children": [],
@@ -569,7 +592,8 @@ const SPEC: &str = r###"[
             "args": [
               {
                 "key": "input",
-                "flags": []
+                "flags": [],
+                "help": "Input JSON file path"
               },
               {
                 "key": "force",
@@ -615,7 +639,8 @@ const SPEC: &str = r###"[
             "args": [
               {
                 "key": "repo",
-                "flags": []
+                "flags": [],
+                "help": "GitHub repo (e.g. owner/repo)"
               }
             ],
             "children": [],
@@ -632,7 +657,8 @@ const SPEC: &str = r###"[
             "args": [
               {
                 "key": "name",
-                "flags": []
+                "flags": [],
+                "help": "Tap name to remove"
               }
             ],
             "children": [],

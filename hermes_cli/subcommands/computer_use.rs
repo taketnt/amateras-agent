@@ -19,7 +19,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--upgrade"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Reconcile cua-driver with Amateras' pinned PM package and repair host setup."
           }
         ],
         "children": [],
@@ -49,14 +50,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--include"
             ],
-            "action": "append"
+            "action": "append",
+            "help": "Run only the listed checks. Repeat for multiple (e.g. --include tcc_accessibility --include bundle_identity). Unknown names are reported by cua-driver."
           },
           {
             "key": "skip",
             "flags": [
               "--skip"
             ],
-            "action": "append"
+            "action": "append",
+            "help": "Skip the listed checks. Repeat for multiple. Wins over --include."
           },
           {
             "key": "json",

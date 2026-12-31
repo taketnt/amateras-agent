@@ -28,7 +28,8 @@ const SPEC: &str = r###"[
               "-v",
               "--verbose"
             ],
-            "action": "count"
+            "action": "count",
+            "help": "Increase stderr log verbosity (-v=INFO, -vv=DEBUG)"
           },
           {
             "key": "quiet",
@@ -36,27 +37,31 @@ const SPEC: &str = r###"[
               "-q",
               "--quiet"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Suppress all stderr log output"
           },
           {
             "key": "listen",
             "flags": [
               "--listen"
-            ]
+            ],
+            "help": "Bind the gateway HTTP/WS listener to HOST:PORT for this run (e.g. 127.0.0.1:9119, 0.0.0.0:9119, [::1]:9119) without modifying config.yaml. Overrides webapp.host/webapp.port."
           },
           {
             "key": "replace",
             "flags": [
               "--replace"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Replace any existing gateway instance (useful for systemd)"
           },
           {
             "key": "force",
             "flags": [
               "--force"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Start a foreground gateway even when a systemd/launchd/s6 service already supervises this profile. Without --force, the command refuses because a second dispatcher escapes the service and can corrupt shared gateway state."
           },
           {
             "key": "no_supervise",
@@ -134,7 +139,8 @@ const SPEC: &str = r###"[
             "key": "timeout",
             "flags": [
               "--timeout"
-            ]
+            ],
+            "help": "Total startup deadline in seconds (default: 60)"
           }
         ],
         "children": [],
@@ -176,7 +182,8 @@ const SPEC: &str = r###"[
             "key": "timeout",
             "flags": [
               "--timeout"
-            ]
+            ],
+            "help": "Start deadline in seconds for --start/--recover (default: 60)"
           }
         ],
         "children": [],
@@ -285,7 +292,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--force"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Start a foreground gateway even when a systemd/launchd/s6 service already supervises this profile. Without --force, the command refuses because a second dispatcher escapes the service and can corrupt shared gateway state."
           },
           {
             "key": "platform",
@@ -350,15 +358,18 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "script",
-            "flags": []
+            "flags": [],
+            "help": "the gateway launcher the login item chains"
           },
           {
             "key": "generation",
-            "flags": []
+            "flags": [],
+            "help": "g + the stop generation the login item started with"
           },
           {
             "key": "phase",
-            "flags": []
+            "flags": [],
+            "help": "logon, wait:<lowest generation read> or relaunch"
           }
         ],
         "children": [],
@@ -516,7 +527,8 @@ const SPEC: &str = r###"[
             "key": "run_as_user",
             "flags": [
               "--run-as-user"
-            ]
+            ],
+            "help": "User account the Linux system service should run as"
           },
           {
             "key": "start_now",
@@ -530,7 +542,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--no-start-now"
             ],
-            "action": "store_false"
+            "action": "store_false",
+            "help": "Do not start the gateway service after installing"
           },
           {
             "key": "start_on_login",
@@ -544,7 +557,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--no-start-on-login"
             ],
-            "action": "store_false"
+            "action": "store_false",
+            "help": "Do not enable the service to start on login/boot"
           },
           {
             "key": "if_missing",

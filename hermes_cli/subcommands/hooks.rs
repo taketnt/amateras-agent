@@ -28,19 +28,22 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "event",
-            "flags": []
+            "flags": [],
+            "help": "Hook event name (e.g. pre_tool_call, pre_llm_call, subagent_stop)"
           },
           {
             "key": "for_tool",
             "flags": [
               "--for-tool"
-            ]
+            ],
+            "help": "Only fire hooks whose matcher matches this tool name (used for pre_tool_call / post_tool_call)"
           },
           {
             "key": "payload_file",
             "flags": [
               "--payload-file"
-            ]
+            ],
+            "help": "Path to a JSON file whose contents are merged into the synthetic payload before execution"
           }
         ],
         "children": [],
@@ -62,7 +65,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "command",
-            "flags": []
+            "flags": [],
+            "help": "The exact command string to revoke (as declared in config.yaml)"
           }
         ],
         "children": [],

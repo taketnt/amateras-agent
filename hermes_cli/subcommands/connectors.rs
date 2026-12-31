@@ -29,14 +29,16 @@ const SPEC: &str = r###"[
           {
             "key": "app",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Only show accounts of this app"
           },
           {
             "key": "all",
             "flags": [
               "--all"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Also show retired accounts"
           }
         ],
         "children": [],
@@ -54,27 +56,31 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "app",
-            "flags": []
+            "flags": [],
+            "help": "App to connect, for example gmail"
           },
           {
             "key": "alias",
             "flags": [
               "--alias"
-            ]
+            ],
+            "help": "Name for a new account (for example work); with --reconnect, the name or label to repair"
           },
           {
             "key": "reconnect",
             "flags": [
               "--reconnect"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Repair an account that stopped working"
           },
           {
             "key": "force",
             "flags": [
               "--force"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "With --reconnect, sign in again even if the account is connected"
           }
         ],
         "children": [],
@@ -94,18 +100,21 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "app",
-            "flags": []
+            "flags": [],
+            "help": "App the account belongs to"
           },
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Current name or label of the account"
           },
           {
             "key": "to",
             "flags": [
               "--to"
             ],
-            "required": true
+            "required": true,
+            "help": "New name for the account"
           }
         ],
         "children": [],
@@ -124,13 +133,15 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "app",
-            "flags": []
+            "flags": [],
+            "help": "App the account belongs to"
           },
           {
             "key": "alias",
             "flags": [
               "--alias"
-            ]
+            ],
+            "help": "Name or label of the account to remove"
           },
           {
             "key": "yes",
@@ -138,7 +149,8 @@ const SPEC: &str = r###"[
               "--yes",
               "-y"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip the confirmation prompt"
           }
         ],
         "children": [],
@@ -191,18 +203,21 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "connector",
-            "flags": []
+            "flags": [],
+            "help": "App, for example gmail, or mcp:<server> for a configured MCP server"
           },
           {
             "key": "tool",
-            "flags": []
+            "flags": [],
+            "help": "Tool to run, for example GMAIL_FETCH_EMAILS"
           },
           {
             "key": "call_args",
             "flags": [
               "--args"
             ],
-            "type": "_json_object"
+            "type": "_json_object",
+            "help": "The tool's arguments as a JSON object"
           }
         ],
         "children": [],

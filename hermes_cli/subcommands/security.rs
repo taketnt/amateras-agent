@@ -31,7 +31,8 @@ const SPEC: &str = r###"[
               "moderate",
               "high",
               "critical"
-            ]
+            ],
+            "help": "Exit non-zero when any finding meets this severity (default: critical)"
           },
           {
             "key": "skip_venv",
@@ -45,14 +46,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--skip-plugins"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip scanning plugin requirements files"
           },
           {
             "key": "skip_mcp",
             "flags": [
               "--skip-mcp"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip scanning pinned MCP servers in config.yaml"
           }
         ],
         "children": [],

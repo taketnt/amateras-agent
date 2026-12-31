@@ -176,15 +176,7 @@ fn run_at(home: &Path, args: &Value) -> Output {
         "list" if args["enabled_only"] == true => rows.retain(|r| r["enabled"] == true),
         "search" => {
             let query = args["query"].as_str().unwrap_or_default().to_lowercase();
-            rows.retain(|r| {
-                ["name", "identifier", "description"].iter().any(|k| {
-                    r[*k]
-                        .as_str()
-                        .unwrap_or_default()
-                        .to_lowercase()
-                        .contains(&query)
-                })
-            });
+            rows.retain(|row| crate::tools::skills_hub::local_matches(row, &query));
             let n = args["limit"]
                 .as_u64()
                 .filter(|n| *n > 0)

@@ -1,0 +1,29 @@
+//! Parse identifiers only. A caller must authorize each network destination separately.
+pub fn well_known_identifier(id: &str) -> Option<(String, String)> {
+    let bare = id.strip_prefix("well-known:").unwrap_or(id);
+    let (url, fragment) = bare.split_once('#').unwrap_or((bare, ""));
+    if !url.starts_with("https://")
+        || url.contains(['?', '%'])
+        || super::skills_hub_official::clean_rel_parts(url.trim_start_matches("https://"))
+            .is_none_or(|p| p.len() < 2)
+        || !crate::plugins::web::_common::public_web_url(url)
+    {
+        return None;
+    }
+    let (base, name) = if let Some(base) = url.strip_suffix("/index.json") {
+        (base, fragment)
+    } else {
+        let url = url
+            .strip_suffix("/SKILL.md")
+            .unwrap_or(url)
+            .trim_end_matches('/');
+        if bare == id && !url.contains("/.well-known/skills/") {
+            return None;
+        }
+        url.rsplit_once('/')?
+    };
+    if !crate::agent::skill_utils::valid_identifier(name) || name.contains(['/', '#', '?', '%']) {
+        return None;
+    }
+    Some((format!("{base}/{name}"), name.into()))
+}

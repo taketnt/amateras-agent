@@ -26,7 +26,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Skin name"
           }
         ],
         "children": [],
@@ -43,17 +44,20 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "key",
-            "flags": []
+            "flags": [],
+            "help": "Color key (e.g. ui_tool, ui_accent, background)"
           },
           {
             "key": "value",
-            "flags": []
+            "flags": [],
+            "help": "Hex color (#rrggbb)"
           },
           {
             "key": "skin",
             "flags": [
               "--skin"
-            ]
+            ],
+            "help": "Target a specific skin instead of the active one"
           }
         ],
         "children": [],

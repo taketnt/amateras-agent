@@ -5,6 +5,7 @@ pub const ROUTER: &[Route] = &[
         "/api/relay/{connection_id}/{path:path}",
         "relay_http",
     )
+    .router("webapp_relay_proxy")
     .surface("gateway_connections")
     .params(&[
         Param::new("connection_id", Kind::Str, true),
@@ -15,6 +16,7 @@ pub const ROUTER: &[Route] = &[
         "/api/relay/{connection_id}/{path:path}",
         "relay_http",
     )
+    .router("webapp_relay_proxy")
     .surface("gateway_connections")
     .params(&[
         Param::new("connection_id", Kind::Str, true),
@@ -25,6 +27,7 @@ pub const ROUTER: &[Route] = &[
         "/api/relay/{connection_id}/{path:path}",
         "relay_http",
     )
+    .router("webapp_relay_proxy")
     .surface("gateway_connections")
     .params(&[
         Param::new("connection_id", Kind::Str, true),
@@ -35,6 +38,7 @@ pub const ROUTER: &[Route] = &[
         "/api/relay/{connection_id}/{path:path}",
         "relay_http",
     )
+    .router("webapp_relay_proxy")
     .surface("gateway_connections")
     .params(&[
         Param::new("connection_id", Kind::Str, true),
@@ -45,6 +49,7 @@ pub const ROUTER: &[Route] = &[
         "/api/relay/{connection_id}/{path:path}",
         "relay_http",
     )
+    .router("webapp_relay_proxy")
     .surface("gateway_connections")
     .params(&[
         Param::new("connection_id", Kind::Str, true),
@@ -55,6 +60,7 @@ pub const ROUTER: &[Route] = &[
         "/api/relay/{connection_id}/{path:path}",
         "relay_http",
     )
+    .router("webapp_relay_proxy")
     .surface("gateway_connections")
     .params(&[
         Param::new("connection_id", Kind::Str, true),
@@ -65,6 +71,7 @@ pub const ROUTER: &[Route] = &[
         "/api/relay/{connection_id}/{path:path}",
         "relay_http",
     )
+    .router("webapp_relay_proxy")
     .surface("gateway_connections")
     .params(&[
         Param::new("connection_id", Kind::Str, true),
@@ -75,6 +82,7 @@ pub const ROUTER: &[Route] = &[
         "/api/relay/{connection_id}/{path:path}",
         "relay_ws",
     )
+    .router("webapp_relay_proxy")
     .surface("gateway_connections")
     .params(&[
         Param::new("connection_id", Kind::Str, true),

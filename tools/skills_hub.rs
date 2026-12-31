@@ -1,0 +1,15 @@
+//! Catalog operations on data provided by the caller. Never contact a registry.
+pub use super::{
+    skills_hub_models::{Files, SkillMeta},
+    skills_hub_search::Index,
+};
+use serde_json::Value;
+pub fn local_matches(row: &Value, query: &str) -> bool {
+    SkillMeta::from_row("local", row).is_some_and(|m| m.matches_query(query))
+}
+pub fn parse_index(source: &str, rows: &Value) -> Result<Vec<SkillMeta>, &'static str> {
+    let rows = rows.as_array().ok_or("invalid skill index")?;
+    rows.iter()
+        .map(|v| SkillMeta::from_row(source, v).ok_or("invalid skill entry"))
+        .collect()
+}

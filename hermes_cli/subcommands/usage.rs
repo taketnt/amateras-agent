@@ -12,14 +12,16 @@ const SPEC: &str = r###"[
         "key": "provider",
         "flags": [
           "--provider"
-        ]
+        ],
+        "help": "Provider to query (default: the configured model provider)"
       },
       {
         "key": "json",
         "flags": [
           "--json"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Print one JSON document instead of the human-readable block"
       }
     ],
     "children": [],

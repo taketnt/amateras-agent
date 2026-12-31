@@ -89,3 +89,12 @@ pub fn managed_local_load_notice(
         Some("⚙ processing prompt".into())
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AMATERAS_STREAM_STALE_GIVEUP",
+        InputType::Integer,
+        Some("5"),
+    )]
+};

@@ -1,91 +1,105 @@
 use crate::hermes_cli::web_server::{Kind, Param, Route};
-pub const ROUTER: &[Route] =
-    &[
-        Route::new("GET", "/api/local-models/status", "local_models_status").params(&[Param::new(
-            "profile",
-            Kind::Str,
-            false,
-        )]),
-        Route::new("GET", "/api/local-models/hardware", "local_models_hardware")
-            .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new("GET", "/api/local-models/catalog", "local_models_catalog")
-            .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new(
-            "POST",
-            "/api/local-models/runtime/install",
-            "local_models_runtime_install",
-        )
-        .body("RuntimeInstallBody", true)
+pub const ROUTER: &[Route] = &[
+    Route::new("GET", "/api/local-models/status", "local_models_status")
+        .router("local_models")
         .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new(
-            "POST",
-            "/api/local-models/download",
-            "local_models_download",
-        )
-        .body("ModelDownloadBody", true)
+    Route::new("GET", "/api/local-models/hardware", "local_models_hardware")
+        .router("local_models")
         .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new(
-            "POST",
-            "/api/local-models/download/pause",
-            "local_models_download_pause",
-        )
-        .body("JobIdBody", true),
-        Route::new(
-            "POST",
-            "/api/local-models/download/resume",
-            "local_models_download_resume",
-        )
-        .body("JobIdBody", true),
-        Route::new(
-            "DELETE",
-            "/api/local-models/models/{model_id}",
-            "local_models_delete",
-        )
-        .params(&[Param::new("model_id", Kind::Str, true)]),
-        Route::new(
-            "POST",
-            "/api/local-models/quickstart",
-            "local_models_quickstart",
-        )
-        .body("QuickstartBody", true)
+    Route::new("GET", "/api/local-models/catalog", "local_models_catalog")
+        .router("local_models")
         .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new("POST", "/api/local-models/server", "local_models_server")
-            .body("ServerActionBody", true)
-            .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new("POST", "/api/local-models/eject", "local_models_eject")
-            .body("ModelEjectBody", true),
-        Route::new(
-            "POST",
-            "/api/local-models/activate",
-            "local_models_activate",
-        )
-        .body("ModelActivateBody", true)
+    Route::new(
+        "POST",
+        "/api/local-models/runtime/install",
+        "local_models_runtime_install",
+    )
+    .router("local_models")
+    .body("RuntimeInstallBody", true)
+    .params(&[Param::new("profile", Kind::Str, false)]),
+    Route::new(
+        "POST",
+        "/api/local-models/download",
+        "local_models_download",
+    )
+    .router("local_models")
+    .body("ModelDownloadBody", true)
+    .params(&[Param::new("profile", Kind::Str, false)]),
+    Route::new(
+        "POST",
+        "/api/local-models/download/pause",
+        "local_models_download_pause",
+    )
+    .router("local_models")
+    .body("JobIdBody", true),
+    Route::new(
+        "POST",
+        "/api/local-models/download/resume",
+        "local_models_download_resume",
+    )
+    .router("local_models")
+    .body("JobIdBody", true),
+    Route::new(
+        "DELETE",
+        "/api/local-models/models/{model_id}",
+        "local_models_delete",
+    )
+    .router("local_models")
+    .params(&[Param::new("model_id", Kind::Str, true)]),
+    Route::new(
+        "POST",
+        "/api/local-models/quickstart",
+        "local_models_quickstart",
+    )
+    .router("local_models")
+    .body("QuickstartBody", true)
+    .params(&[Param::new("profile", Kind::Str, false)]),
+    Route::new("POST", "/api/local-models/server", "local_models_server")
+        .router("local_models")
+        .body("ServerActionBody", true)
         .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new("GET", "/api/local-models/jobs", "local_models_jobs"),
-        Route::new("GET", "/api/local-models/jobs/{job_id}", "local_models_job")
-            .params(&[Param::new("job_id", Kind::Str, true)]),
-        Route::new("GET", "/api/local-models/search", "local_models_search").params(&[
+    Route::new("POST", "/api/local-models/eject", "local_models_eject")
+        .router("local_models")
+        .body("ModelEjectBody", true),
+    Route::new(
+        "POST",
+        "/api/local-models/activate",
+        "local_models_activate",
+    )
+    .router("local_models")
+    .body("ModelActivateBody", true)
+    .params(&[Param::new("profile", Kind::Str, false)]),
+    Route::new("GET", "/api/local-models/jobs", "local_models_jobs").router("local_models"),
+    Route::new("GET", "/api/local-models/jobs/{job_id}", "local_models_job")
+        .router("local_models")
+        .params(&[Param::new("job_id", Kind::Str, true)]),
+    Route::new("GET", "/api/local-models/search", "local_models_search")
+        .router("local_models")
+        .params(&[
             Param::new("q", Kind::Str, true),
-            Param::new("limit", Kind::Int, false),
+            Param::new("limit", Kind::Int, false).fallback("20"),
         ]),
-        Route::new(
-            "GET",
-            "/api/local-models/search/files",
-            "local_models_search_files",
-        )
-        .params(&[Param::new("repo", Kind::Str, true)]),
-        Route::new(
-            "POST",
-            "/api/local-models/download-browsed",
-            "local_models_download_browsed",
-        )
-        .body("BrowsedDownloadBody", true)
-        .params(&[Param::new("profile", Kind::Str, false)]),
-        Route::new(
-            "POST",
-            "/api/local-models/sideload",
-            "local_models_sideload",
-        )
-        .body("SideloadBody", true)
-        .params(&[Param::new("profile", Kind::Str, false)]),
-    ];
+    Route::new(
+        "GET",
+        "/api/local-models/search/files",
+        "local_models_search_files",
+    )
+    .router("local_models")
+    .params(&[Param::new("repo", Kind::Str, true)]),
+    Route::new(
+        "POST",
+        "/api/local-models/download-browsed",
+        "local_models_download_browsed",
+    )
+    .router("local_models")
+    .body("BrowsedDownloadBody", true)
+    .params(&[Param::new("profile", Kind::Str, false)]),
+    Route::new(
+        "POST",
+        "/api/local-models/sideload",
+        "local_models_sideload",
+    )
+    .router("local_models")
+    .body("SideloadBody", true)
+    .params(&[Param::new("profile", Kind::Str, false)]),
+];

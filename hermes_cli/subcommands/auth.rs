@@ -1,6 +1,4 @@
 //! auth argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -16,7 +14,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "provider",
-            "flags": []
+            "flags": [],
+            "help": "Provider id (for example: anthropic, openai-codex, openrouter)"
           },
           {
             "key": "auth_type",
@@ -27,45 +26,52 @@ const SPEC: &str = r###"[
               "oauth",
               "api-key",
               "api_key"
-            ]
+            ],
+            "help": "Credential type to add"
           },
           {
             "key": "label",
             "flags": [
               "--label"
-            ]
+            ],
+            "help": "Optional display label"
           },
           {
             "key": "priority",
             "flags": [
               "--priority"
             ],
-            "type": "int"
+            "type": "int",
+            "help": "Place the new credential at this priority (0 = tried first under fill_first); appends last when omitted"
           },
           {
             "key": "api_key",
             "flags": [
               "--api-key"
-            ]
+            ],
+            "help": "API key value (otherwise prompted securely)"
           },
           {
             "key": "client_id",
             "flags": [
               "--client-id"
-            ]
+            ],
+            "help": "OAuth client id"
           },
           {
             "key": "scope",
             "flags": [
               "--scope"
-            ]
+            ],
+            "help": "OAuth scope override"
           },
           {
             "key": "no_browser",
             "flags": [
               "--no-browser"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Do not auto-open a browser for OAuth login"
           },
           {
             "key": "browser",
@@ -79,27 +85,31 @@ const SPEC: &str = r###"[
             "flags": [
               "--force-consent"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Force the OAuth consent prompt to issue a fresh refresh token"
           },
           {
             "key": "timeout",
             "flags": [
               "--timeout"
             ],
-            "type": "float"
+            "type": "float",
+            "help": "OAuth/network timeout in seconds"
           },
           {
             "key": "insecure",
             "flags": [
               "--insecure"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Disable TLS verification for OAuth login"
           },
           {
             "key": "ca_bundle",
             "flags": [
               "--ca-bundle"
-            ]
+            ],
+            "help": "Custom CA bundle for OAuth login"
           }
         ],
         "children": [],
@@ -129,7 +139,8 @@ const SPEC: &str = r###"[
           {
             "key": "provider",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Optional provider filter"
           }
         ],
         "children": [],
@@ -146,11 +157,13 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "provider",
-            "flags": []
+            "flags": [],
+            "help": "Provider id"
           },
           {
             "key": "target",
-            "flags": []
+            "flags": [],
+            "help": "Credential index, entry id, or exact label"
           }
         ],
         "children": [],
@@ -168,12 +181,14 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "provider",
-            "flags": []
+            "flags": [],
+            "help": "Provider id"
           },
           {
             "key": "target",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Optional credential index, entry id, or exact label; clears every credential when omitted"
           }
         ],
         "children": [],
@@ -191,16 +206,19 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "provider",
-            "flags": []
+            "flags": [],
+            "help": "Provider id"
           },
           {
             "key": "target",
-            "flags": []
+            "flags": [],
+            "help": "Credential index, entry id, or exact label"
           },
           {
             "key": "priority",
             "flags": [],
-            "type": "int"
+            "type": "int",
+            "help": "New priority; others are renumbered"
           }
         ],
         "children": [],
@@ -219,12 +237,14 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "provider",
-            "flags": []
+            "flags": [],
+            "help": "Provider id"
           },
           {
             "key": "target",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Credential index, entry id, or exact label (required when the pool holds more than one)"
           }
         ],
         "children": [],
@@ -242,7 +262,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "provider",
-            "flags": []
+            "flags": [],
+            "help": "Provider id"
           }
         ],
         "children": [],
@@ -259,13 +280,15 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "provider",
-            "flags": []
+            "flags": [],
+            "help": "Provider id"
           },
           {
             "key": "sub",
             "flags": [
               "--sub"
-            ]
+            ],
+            "help": "Target account subject ID (for multi-account providers)"
           }
         ],
         "children": [],
@@ -283,13 +306,15 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "provider",
-            "flags": []
+            "flags": [],
+            "help": "Provider id"
           },
           {
             "key": "sub",
             "flags": [
               "--sub"
-            ]
+            ],
+            "help": "Target account subject ID (for multi-account providers)"
           }
         ],
         "children": [],
@@ -307,11 +332,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid auth argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

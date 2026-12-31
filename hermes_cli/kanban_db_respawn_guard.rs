@@ -687,6 +687,22 @@ pub fn check_respawn_guard(
     }
     Ok(None)
 }
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new(
+            "AMATERAS_KANBAN_RATE_LIMIT_MAX_COOLDOWN_SECONDS",
+            InputType::Integer,
+            None,
+        ),
+        Input::new(
+            "AMATERAS_KANBAN_RATE_LIMIT_RESET_MAX_SECONDS",
+            InputType::Integer,
+            None,
+        ),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

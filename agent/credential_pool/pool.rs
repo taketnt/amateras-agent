@@ -147,3 +147,8 @@ impl Drop for Lease {
         self.owner.lock().active[self.index] -= 1
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("HOME", InputType::Text, None)]
+};

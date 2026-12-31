@@ -75,6 +75,14 @@ pub fn build_update_products(
     Ok(report)
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("DISPLAY", InputType::Text, None),
+        Input::new("WAYLAND_DISPLAY", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

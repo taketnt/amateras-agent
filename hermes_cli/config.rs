@@ -65,6 +65,14 @@ pub fn lookup<'a>(mut doc: &'a Value, mut path: &[String]) -> Option<&'a Value> 
     Some(doc)
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("EDITOR", InputType::Text, None),
+        Input::new("VISUAL", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();
@@ -487,6 +495,14 @@ pub fn config_command(home: &Path, words: &[&str]) -> Result<String, String> {
         Parsed::Args(args) => args,
     };
     let cmd = args["config_command"].as_str().unwrap_or("show");
+    if cmd == "check" {
+        if args["environment"] == true {
+            return super::env_loader::environment_report(home, args["module"].as_str());
+        }
+        if args["module"].is_string() {
+            return Err("--module requires --environment".into());
+        }
+    }
     match cmd {
         "path" => return Ok(home.join("config.yaml").display().to_string()),
         "env-path" => return Ok(home.join(".env").display().to_string()),

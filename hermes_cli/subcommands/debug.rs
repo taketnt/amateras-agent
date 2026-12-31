@@ -1,6 +1,4 @@
 //! debug argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -33,7 +31,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--local"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Print the report locally instead of uploading"
           },
           {
             "key": "yes",
@@ -41,7 +40,8 @@ const SPEC: &str = r###"[
               "-y",
               "--yes"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip the confirmation prompt and upload immediately. Required in non-interactive contexts (scripts/CI); without it, and with no TTY on stdin, the command refuses rather than upload silently."
           },
           {
             "key": "no_redact",
@@ -87,11 +87,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid debug argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

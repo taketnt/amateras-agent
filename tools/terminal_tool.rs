@@ -146,3 +146,27 @@ impl TerminalTool {
             .stop_service(ctx, process_id, force)
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("TERMINAL_CONTAINER_PERSISTENT", InputType::Flag, None),
+        Input::new(
+            "TERMINAL_DOCKER_MOUNT_CWD_TO_WORKSPACE",
+            InputType::Flag,
+            None,
+        ),
+        Input::new("TERMINAL_DOCKER_NETWORK", InputType::Flag, None),
+        Input::new("TERMINAL_DOCKER_ORPHAN_REAPER", InputType::Flag, None),
+        Input::new(
+            "TERMINAL_DOCKER_PERSIST_ACROSS_PROCESSES",
+            InputType::Flag,
+            None,
+        ),
+        Input::new("TERMINAL_DOCKER_RUN_AS_HOST_USER", InputType::Flag, None),
+        Input::new("TERMINAL_DOCKER_SNAP_COMPAT", InputType::Flag, None),
+        Input::new("TERMINAL_LOCAL_PERSISTENT", InputType::Flag, None),
+        Input::new("TERMINAL_SSH_PASSTHROUGH_ENV", InputType::Flag, None),
+        Input::new("TERMINAL_SSH_SYNC_FILES", InputType::Flag, None),
+    ]
+};

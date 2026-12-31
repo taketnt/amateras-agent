@@ -1,6 +1,4 @@
 //! config argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -37,7 +35,8 @@ const SPEC: &str = r###"[
           {
             "key": "key",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Configuration key (e.g., model)"
           },
           {
             "key": "json",
@@ -51,7 +50,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--raw"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Read the stored configuration without merging defaults. Sensitive values stay masked."
           }
         ],
         "children": [],
@@ -71,19 +71,22 @@ const SPEC: &str = r###"[
           {
             "key": "key",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Configuration key (e.g., model, terminal.backend)"
           },
           {
             "key": "value",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Value to set"
           },
           {
             "key": "force",
             "flags": [
               "--force"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Allow an unknown key or explicitly replace a configuration section."
           }
         ],
         "children": [],
@@ -103,7 +106,8 @@ const SPEC: &str = r###"[
           {
             "key": "key",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Configuration key to remove"
           }
         ],
         "children": [],
@@ -137,7 +141,10 @@ const SPEC: &str = r###"[
         "name": "check",
         "aliases": [],
         "help": "Check for missing/outdated config",
-        "args": [],
+        "args": [
+          {"key":"environment","flags":["--environment"],"action":"store_true","help":"Inspect declared environment inputs without displaying values"},
+          {"key":"module","flags":["--module"],"help":"Limit --environment to a module or group, such as agent"}
+        ],
         "children": [],
         "defaults": {},
         "dest": "",
@@ -146,14 +153,35 @@ const SPEC: &str = r###"[
       {
         "name": "patch",
         "aliases": [],
-         "help": "Preview a local YAML patch or commit it with --apply",
+        "help": "Preview a local YAML patch or commit it with --apply",
         "args": [
-          {"key": "patch", "flags": [], "n": "?"},
-          {"key": "apply", "flags": ["--apply"], "action": "store_true"},
-          {"key": "force", "flags": ["--force"], "action": "store_true"}
+          {
+            "key": "patch",
+            "flags": [],
+            "n": "?"
+          },
+          {
+            "key": "apply",
+            "flags": [
+              "--apply"
+            ],
+            "action": "store_true"
+          },
+          {
+            "key": "force",
+            "flags": [
+              "--force"
+            ],
+            "action": "store_true",
+            "help": "Write a key the running version doesn't recognize: an unknown path under a known section is otherwise refused, and an unknown top-level key is written with a notice."
+          }
         ],
         "children": [],
-        "defaults": {"patch": null, "apply": false, "force": false},
+        "defaults": {
+          "patch": null,
+          "apply": false,
+          "force": false
+        },
         "dest": "",
         "groups": []
       },
@@ -161,9 +189,19 @@ const SPEC: &str = r###"[
         "name": "migrate",
         "aliases": [],
         "help": "Preview configuration migration or commit reviewed steps with --apply",
-        "args": [{"key": "apply", "flags": ["--apply"], "action": "store_true"}],
+        "args": [
+          {
+            "key": "apply",
+            "flags": [
+              "--apply"
+            ],
+            "action": "store_true"
+          }
+        ],
         "children": [],
-        "defaults": {"apply": false},
+        "defaults": {
+          "apply": false
+        },
         "dest": "",
         "groups": []
       }
@@ -174,11 +212,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid config argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

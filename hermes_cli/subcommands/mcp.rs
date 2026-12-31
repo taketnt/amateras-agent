@@ -1,6 +1,5 @@
 //! mcp argument definitions. Execution belongs to the registered handler.
 use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -16,31 +15,36 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Server name (used as config key)"
           },
           {
             "key": "target",
             "flags": [],
-            "n": "*"
+            "n": "*",
+            "help": "Endpoint URL or `-- <cmd> [args...]`"
           },
           {
             "key": "url",
             "flags": [
               "--url"
-            ]
+            ],
+            "help": "HTTP/SSE endpoint URL"
           },
           {
             "key": "mcp_command",
             "flags": [
               "--command"
-            ]
+            ],
+            "help": "Stdio command (e.g. npx)"
           },
           {
             "key": "args",
             "flags": [
               "--args"
             ],
-            "n": "..."
+            "n": "...",
+            "help": "Arguments for stdio command"
           },
           {
             "key": "auth",
@@ -50,20 +54,23 @@ const SPEC: &str = r###"[
             "choices": [
               "oauth",
               "header"
-            ]
+            ],
+            "help": "Auth method"
           },
           {
             "key": "preset",
             "flags": [
               "--preset"
-            ]
+            ],
+            "help": "Known MCP preset name"
           },
           {
             "key": "env",
             "flags": [
               "--env"
             ],
-            "n": "*"
+            "n": "*",
+            "help": "Environment variables for stdio servers (KEY=VALUE)"
           }
         ],
         "children": [],
@@ -89,7 +96,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Server name to remove"
           }
         ],
         "children": [],
@@ -111,7 +119,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Output machine-readable JSON"
           }
         ],
         "children": [],
@@ -128,21 +137,24 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Server name to inspect"
           },
           {
             "key": "as_json",
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Output machine-readable JSON"
           },
           {
             "key": "probe",
             "flags": [
               "--probe"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Connect live and list tools"
           }
         ],
         "children": [],
@@ -161,7 +173,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Server name to test"
           }
         ],
         "children": [],
@@ -180,7 +193,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Server name to configure"
           }
         ],
         "children": [],
@@ -200,14 +214,16 @@ const SPEC: &str = r###"[
           {
             "key": "name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Server name to authenticate (omit with --all)"
           },
           {
             "key": "all",
             "flags": [
               "--all"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Authenticate every OAuth server in config"
           },
           {
             "key": "flow",
@@ -217,7 +233,8 @@ const SPEC: &str = r###"[
             "choices": [
               "browser",
               "device"
-            ]
+            ],
+            "help": "OAuth flow: browser PKCE or RFC 8628 device code"
           }
         ],
         "children": [],
@@ -237,14 +254,16 @@ const SPEC: &str = r###"[
           {
             "key": "name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Server name to sign out (omit with --all)"
           },
           {
             "key": "all",
             "flags": [
               "--all"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Clear stored tokens for every server"
           }
         ],
         "children": [],
@@ -262,7 +281,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Server name to enable"
           }
         ],
         "children": [],
@@ -279,7 +299,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Server name to disable"
           }
         ],
         "children": [],
@@ -296,14 +317,7 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid mcp argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);
 
 pub fn dispatch(
     words: &[&str],

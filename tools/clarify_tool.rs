@@ -1,5 +1,5 @@
 //! Model-facing contract only. The host supplies any implementation.
-pub(super) const DEFINITIONS: &str = r####"[
+const DEFINITIONS: &str = r####"[
   [
     "clarify",
     {
@@ -43,3 +43,18 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(super) static SOURCE: super::schemas::Source = {
+    use super::schemas::{Registration, Source};
+    Source::new(
+        DEFINITIONS,
+        &[Registration {
+            name: "clarify",
+            icon: "❓",
+            compatibility: &[],
+            handler_checked: &["questions"],
+            result_limit: None,
+            asynchronous: false,
+        }],
+    )
+};

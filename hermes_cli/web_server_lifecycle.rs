@@ -25,3 +25,14 @@ pub fn valid_parent_start_marker(marker: &str) -> bool {
 pub fn parent_start_markers_match(a: &str, b: &str) -> bool {
     valid_parent_start_marker(a) && a == b
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_PARENT_NONCE", InputType::Text, None),
+        Input::new("AMATERAS_PARENT_PID", InputType::Integer, None),
+        Input::new("AMATERAS_PARENT_START_MARKER", InputType::Text, None),
+        Input::new("DISPLAY", InputType::Text, None),
+        Input::new("WAYLAND_DISPLAY", InputType::Text, None),
+    ]
+};

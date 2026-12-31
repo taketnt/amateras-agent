@@ -11,6 +11,11 @@ pub fn cron_env_setting(scope: Environment<'_>, name: &str, default: &str) -> St
     }
     .unwrap_or_else(|| default.to_owned())
 }
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_CRON_TIMEOUT", InputType::Number, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

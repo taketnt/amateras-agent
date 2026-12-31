@@ -1,6 +1,4 @@
 //! bundles argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -26,7 +24,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Bundle name"
           }
         ],
         "children": [],
@@ -43,7 +42,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Bundle name (becomes the /slash command)"
           },
           {
             "key": "skill",
@@ -51,21 +51,24 @@ const SPEC: &str = r###"[
               "--skill",
               "-s"
             ],
-            "action": "append"
+            "action": "append",
+            "help": "Skill name to include (repeat for multiple)"
           },
           {
             "key": "description",
             "flags": [
               "--description",
               "-d"
-            ]
+            ],
+            "help": "Human-readable description shown in /help and `amateras bundles list`"
           },
           {
             "key": "instruction",
             "flags": [
               "--instruction",
               "-i"
-            ]
+            ],
+            "help": "Extra guidance prepended to the loaded skill content"
           },
           {
             "key": "force",
@@ -73,7 +76,8 @@ const SPEC: &str = r###"[
               "--force",
               "-f"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Overwrite an existing bundle with the same name"
           }
         ],
         "children": [],
@@ -94,7 +98,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Bundle name"
           }
         ],
         "children": [],
@@ -121,11 +126,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid bundles argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

@@ -10,8 +10,7 @@ pub fn admit(
 ) -> Result<(), u16> {
     let (method, path) = (route.method, route.pattern);
     let Some(p) = principal else {
-        return if public_paths::public_read(method, path) || public_paths::login_entry(method, path)
-        {
+        return if public_paths::anonymous(method, path) {
             Ok(())
         } else {
             Err(401)
@@ -32,10 +31,14 @@ pub fn admit(
     if p.source == Source::Session && !matches!(method, "GET" | "HEAD") && origin.is_none() {
         return Err(403);
     }
-    if (path.starts_with("/api/webapp-access/") || path.starts_with("/api/gateway/migrate/"))
+    if requires_local_owner(path)
         && !(p.source == Source::Native && p.local_owner && origin.is_none())
     {
         return Err(403);
     }
     Ok(())
+}
+
+pub fn requires_local_owner(path: &str) -> bool {
+    path.starts_with("/api/webapp-access/") || path.starts_with("/api/gateway/migrate/")
 }

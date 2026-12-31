@@ -108,3 +108,20 @@ impl<T> GatewayRunner<T> {
         Ok(())
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new(
+            "AMATERAS_GATEWAY_PLATFORM_CONNECT_TIMEOUT",
+            InputType::Number,
+            None,
+        ),
+        Input::new("AMATERAS_MAX_ITERATIONS", InputType::Text, None),
+        Input::new("GATEWAY_ALLOW_ALL_USERS", InputType::Flag, None),
+        Input::new("TERMINAL_CWD", InputType::Text, None),
+        Input::new("TERMINAL_DOCKER_VOLUMES", InputType::Text, None),
+        Input::new("TERMINAL_ENV", InputType::Text, None),
+        Input::new("VIRTUAL_ENV", InputType::Text, None),
+    ]
+};

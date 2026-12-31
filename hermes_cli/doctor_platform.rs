@@ -137,6 +137,18 @@ fn susceptible(db: &Database, delete: bool) -> bool {
     delete || db.network_fs || db.cross_vm
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("PATH", InputType::Text, None),
+        Input::new("PREFIX", InputType::Text, None),
+        Input::new("SHELL", InputType::Text, None),
+        Input::new("TERMUX_VERSION", InputType::Text, None),
+        Input::new("XDG_CONFIG_HOME", InputType::Text, None),
+        Input::new("ZDOTDIR", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

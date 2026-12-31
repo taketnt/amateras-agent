@@ -231,3 +231,11 @@ impl<H: Host> Adapter<H> {
         }
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("A2A_REPLY_TIMEOUT", InputType::Number, Some("300")),
+        Input::new("AMATERAS_PROFILE", InputType::Text, None),
+    ]
+};

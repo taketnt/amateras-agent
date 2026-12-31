@@ -82,3 +82,8 @@ impl DetachedRestart {
 pub fn restart_abort_message() -> &'static str {
     "Amateras could not verify a working executable. The gateway is still serving. Check the installation before retrying amateras gateway restart."
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("VIRTUAL_ENV", InputType::Text, None)]
+};

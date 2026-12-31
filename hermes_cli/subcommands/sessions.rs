@@ -1,6 +1,4 @@
 //! sessions argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -18,7 +16,8 @@ const SPEC: &str = r###"[
             "key": "source",
             "flags": [
               "--source"
-            ]
+            ],
+            "help": "Filter by source (cli, telegram, discord, etc.)"
           },
           {
             "key": "all",
@@ -32,13 +31,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--limit"
             ],
-            "type": "int"
+            "type": "int",
+            "help": "Max sessions to show"
           },
           {
             "key": "workspace",
             "flags": [
               "--workspace"
-            ]
+            ],
+            "help": "Only sessions in one workspace: a git repo root or project dir (matched by path substring or basename).",
+            "metavar": "NEEDLE"
           }
         ],
         "children": [],
@@ -59,7 +61,9 @@ const SPEC: &str = r###"[
           {
             "key": "output",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Where to write. jsonl/html/trace: a file path, or a directory (existing, or ending in /) to write a default-named file into; - for stdout (jsonl/trace only; jsonl requires OUTPUT). md/qmd: a directory, one file per session (default: <amateras home>/session-exports)",
+            "metavar": "OUTPUT"
           },
           {
             "key": "format",
@@ -72,7 +76,8 @@ const SPEC: &str = r###"[
               "qmd",
               "html",
               "trace"
-            ]
+            ],
+            "help": "Export format (default: jsonl). 'trace' emits Claude Code JSONL for the Hugging Face Agent Trace Viewer"
           },
           {
             "key": "upload",
@@ -102,19 +107,22 @@ const SPEC: &str = r###"[
             ],
             "choices": [
               "user-prompts"
-            ]
+            ],
+            "help": "Export only a filtered view (user-prompts: one prompt record per line for jsonl, headed sections for md)"
           },
           {
             "key": "session_id",
             "flags": [
               "--session-id"
-            ]
+            ],
+            "help": "Session ID or unique prefix to export"
           },
           {
             "key": "older_than",
             "flags": [
               "--older-than"
-            ]
+            ],
+            "metavar": "AGE"
           },
           {
             "key": "newer_than",
@@ -280,7 +288,8 @@ const SPEC: &str = r###"[
             "choices": [
               "single",
               "logical"
-            ]
+            ],
+            "help": "md/qmd only: export one row or its compression lineage"
           },
           {
             "key": "delete_after_verified",
@@ -345,7 +354,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "session_id",
-            "flags": []
+            "flags": [],
+            "help": "Session ID to delete"
           },
           {
             "key": "yes",
@@ -373,7 +383,8 @@ const SPEC: &str = r###"[
             "key": "older_than",
             "flags": [
               "--older-than"
-            ]
+            ],
+            "metavar": "AGE"
           },
           {
             "key": "newer_than",
@@ -596,7 +607,8 @@ const SPEC: &str = r###"[
             "key": "older_than",
             "flags": [
               "--older-than"
-            ]
+            ],
+            "metavar": "AGE"
           },
           {
             "key": "newer_than",
@@ -910,13 +922,16 @@ const SPEC: &str = r###"[
             "choices": [
               "delete",
               "wal"
-            ]
+            ],
+            "help": "Target journal mode"
           },
           {
             "key": "db",
             "flags": [
               "--db"
-            ]
+            ],
+            "help": "Convert another Amateras SQLite store (e.g. kanban.db) instead of the profile's state.db",
+            "metavar": "PATH"
           },
           {
             "key": "force",
@@ -952,7 +967,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--max-gap-seconds"
             ],
-            "type": "float"
+            "type": "float",
+            "help": "Window between a keyed predecessor's last activity and an orphan's start for them to count as the same conversation (default: 900)"
           }
         ],
         "children": [],
@@ -999,7 +1015,8 @@ const SPEC: &str = r###"[
               "report",
               "rekey",
               "move"
-            ]
+            ],
+            "help": "What to do with agent:main rows found inside a named profile's store: 'rekey' them to that profile (a standalone gateway's own history, e.g. after multiplexing was switched on), 'move' them to the default store (a default chat that leaked in), or 'report' (default) — the rows themselves cannot tell the two cases apart"
           }
         ],
         "children": [],
@@ -1034,7 +1051,8 @@ const SPEC: &str = r###"[
           {
             "key": "session_id",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Destructive override: clear this session even when its stored prompt is healthy"
           }
         ],
         "children": [],
@@ -1055,7 +1073,9 @@ const SPEC: &str = r###"[
             "key": "session",
             "flags": [
               "--session"
-            ]
+            ],
+            "help": "Refresh only this session (id or unique prefix)",
+            "metavar": "SESSION_ID"
           },
           {
             "key": "json",
@@ -1084,14 +1104,16 @@ const SPEC: &str = r###"[
               "--source"
             ],
             "type": "Path",
-            "required": true
+            "required": true,
+            "help": "Source state.db or preserved backup to inspect/recover"
           },
           {
             "key": "output",
             "flags": [
               "--output"
             ],
-            "type": "Path"
+            "type": "Path",
+            "help": "New recovery database path (required unless --inspect-only)"
           },
           {
             "key": "inspect_only",
@@ -1105,14 +1127,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--work-dir"
             ],
-            "type": "Path"
+            "type": "Path",
+            "help": "Existing directory for the disposable source copy (defaults beside the output)"
           },
           {
             "key": "chunk_size",
             "flags": [
               "--chunk-size"
             ],
-            "type": "int"
+            "type": "int",
+            "help": "Rows committed per recovery batch (default: 1000)"
           },
           {
             "key": "allow_partial",
@@ -1126,7 +1150,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--report"
             ],
-            "type": "Path"
+            "type": "Path",
+            "help": "JSON report path (defaults to <output>.recovery.json)"
           }
         ],
         "children": [],
@@ -1159,12 +1184,14 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "session_id",
-            "flags": []
+            "flags": [],
+            "help": "Session ID to rename"
           },
           {
             "key": "title",
             "flags": [],
-            "n": "+"
+            "n": "+",
+            "help": "New title for the session"
           }
         ],
         "children": [],
@@ -1183,7 +1210,8 @@ const SPEC: &str = r###"[
           {
             "key": "session_ids",
             "flags": [],
-            "n": "+"
+            "n": "+",
+            "help": "Session ID(s) or unique prefix(es) to pin"
           }
         ],
         "children": [],
@@ -1201,7 +1229,8 @@ const SPEC: &str = r###"[
           {
             "key": "session_ids",
             "flags": [],
-            "n": "+"
+            "n": "+",
+            "help": "Session ID(s) or unique prefix(es) to unpin"
           }
         ],
         "children": [],
@@ -1248,7 +1277,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--limit"
             ],
-            "type": "int"
+            "type": "int",
+            "help": "Maximum sessions to examine (default: 200)"
           }
         ],
         "children": [],
@@ -1268,14 +1298,16 @@ const SPEC: &str = r###"[
             "key": "source",
             "flags": [
               "--source"
-            ]
+            ],
+            "help": "Filter by source (cli, telegram, discord, etc.)"
           },
           {
             "key": "limit",
             "flags": [
               "--limit"
             ],
-            "type": "int"
+            "type": "int",
+            "help": "Max sessions to load (default: 500)"
           },
           {
             "key": "all",
@@ -1307,12 +1339,14 @@ const SPEC: &str = r###"[
             "choices": [
               "claude",
               "codex"
-            ]
+            ],
+            "help": "Which tool to import from (default: pick across both)"
           },
           {
             "key": "path",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Path to a specific session JSONL file (skips the picker)"
           }
         ],
         "children": [],
@@ -1330,11 +1364,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid sessions argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

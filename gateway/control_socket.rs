@@ -464,3 +464,8 @@ pub fn query_gateway_control_response(
             .map(str::to_owned),
     )
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("XDG_RUNTIME_DIR", InputType::Text, None)]
+};

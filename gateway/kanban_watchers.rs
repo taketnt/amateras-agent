@@ -200,3 +200,12 @@ pub fn artifacts(
     }
     out
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AMATERAS_KANBAN_DISPATCH_IN_GATEWAY",
+        InputType::Text,
+        None,
+    )]
+};

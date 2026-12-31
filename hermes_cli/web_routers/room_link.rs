@@ -1,23 +1,21 @@
 use crate::hermes_cli::web_server::{Kind, Param, Route};
-pub const ROUTER: &[Route] =
-    &[
-        Route::new("GET", "/api/room-link/{path:path}", "room_link_forward").params(&[Param::new(
-            "path",
-            Kind::Str,
-            true,
-        )]),
-        Route::new("POST", "/api/room-link/{path:path}", "room_link_forward")
-            .params(&[Param::new("path", Kind::Str, true)]),
-        Route::new("PUT", "/api/room-link/{path:path}", "room_link_forward").params(&[Param::new(
-            "path",
-            Kind::Str,
-            true,
-        )]),
-        Route::new("PATCH", "/api/room-link/{path:path}", "room_link_forward")
-            .params(&[Param::new("path", Kind::Str, true)]),
-        Route::new("DELETE", "/api/room-link/{path:path}", "room_link_forward")
-            .params(&[Param::new("path", Kind::Str, true)]),
-    ];
+pub const ROUTER: &[Route] = &[
+    Route::new("GET", "/api/room-link/{path:path}", "room_link_forward")
+        .router("room_link")
+        .params(&[Param::new("path", Kind::Str, true)]),
+    Route::new("POST", "/api/room-link/{path:path}", "room_link_forward")
+        .router("room_link")
+        .params(&[Param::new("path", Kind::Str, true)]),
+    Route::new("PUT", "/api/room-link/{path:path}", "room_link_forward")
+        .router("room_link")
+        .params(&[Param::new("path", Kind::Str, true)]),
+    Route::new("PATCH", "/api/room-link/{path:path}", "room_link_forward")
+        .router("room_link")
+        .params(&[Param::new("path", Kind::Str, true)]),
+    Route::new("DELETE", "/api/room-link/{path:path}", "room_link_forward")
+        .router("room_link")
+        .params(&[Param::new("path", Kind::Str, true)]),
+];
 
 pub fn allowed(method: &str, path: &str) -> bool {
     let path = path

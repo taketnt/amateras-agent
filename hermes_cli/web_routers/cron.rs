@@ -1,20 +1,23 @@
 use crate::hermes_cli::web_server::{Kind, Param, Route};
 pub const ROUTER: &[Route] = &[
-    Route::new("GET", "/api/cron/jobs", "list_cron_jobs").params(&[Param::new(
-        "profile",
-        Kind::Str,
-        false,
-    )]),
-    Route::new("GET", "/api/cron/jobs/{job_id}", "get_cron_job").params(&[
-        Param::new("job_id", Kind::Str, true),
-        Param::new("profile", Kind::Str, false),
-    ]),
-    Route::new("GET", "/api/cron/jobs/{job_id}/runs", "list_cron_job_runs").params(&[
-        Param::new("job_id", Kind::Str, true),
-        Param::new("profile", Kind::Str, false),
-        Param::new("limit", Kind::Int, false),
-    ]),
+    Route::new("GET", "/api/cron/jobs", "list_cron_jobs")
+        .router("cron")
+        .params(&[Param::new("profile", Kind::Str, false)]),
+    Route::new("GET", "/api/cron/jobs/{job_id}", "get_cron_job")
+        .router("cron")
+        .params(&[
+            Param::new("job_id", Kind::Str, true),
+            Param::new("profile", Kind::Str, false),
+        ]),
+    Route::new("GET", "/api/cron/jobs/{job_id}/runs", "list_cron_job_runs")
+        .router("cron")
+        .params(&[
+            Param::new("job_id", Kind::Str, true),
+            Param::new("profile", Kind::Str, false),
+            Param::new("limit", Kind::Int, false).fallback("20"),
+        ]),
     Route::new("POST", "/api/cron/jobs", "create_cron_job")
+        .router("cron")
         .body("CronJobCreate", true)
         .params(&[Param::new("profile", Kind::Str, false)]),
     Route::new(
@@ -22,6 +25,7 @@ pub const ROUTER: &[Route] = &[
         "/api/cron/jobs/paused/{draft_id}",
         "paused_cron_target",
     )
+    .router("cron")
     .params(&[
         Param::new("draft_id", Kind::Uuid, true),
         Param::new("profile", Kind::Str, true),
@@ -31,6 +35,7 @@ pub const ROUTER: &[Route] = &[
         "/api/cron/jobs/paused/{draft_id}",
         "create_paused_cron_job",
     )
+    .router("cron")
     .body("CronJobCreate", true)
     .params(&[
         Param::new("draft_id", Kind::Uuid, true),
@@ -43,50 +48,60 @@ pub const ROUTER: &[Route] = &[
         "/api/cron/delivery-targets",
         "get_cron_delivery_targets",
     )
+    .router("cron")
     .params(&[Param::new("profile", Kind::Str, false)]),
     Route::new("PUT", "/api/cron/jobs/{job_id}", "update_cron_job")
+        .router("cron")
         .body("CronJobUpdate", true)
         .params(&[
             Param::new("job_id", Kind::Str, true),
             Param::new("profile", Kind::Str, false),
         ]),
-    Route::new("POST", "/api/cron/jobs/{job_id}/pause", "pause_cron_job").params(&[
-        Param::new("job_id", Kind::Str, true),
-        Param::new("profile", Kind::Str, false),
-    ]),
-    Route::new("POST", "/api/cron/jobs/{job_id}/resume", "resume_cron_job").params(&[
-        Param::new("job_id", Kind::Str, true),
-        Param::new("profile", Kind::Str, false),
-    ]),
+    Route::new("POST", "/api/cron/jobs/{job_id}/pause", "pause_cron_job")
+        .router("cron")
+        .params(&[
+            Param::new("job_id", Kind::Str, true),
+            Param::new("profile", Kind::Str, false),
+        ]),
+    Route::new("POST", "/api/cron/jobs/{job_id}/resume", "resume_cron_job")
+        .router("cron")
+        .params(&[
+            Param::new("job_id", Kind::Str, true),
+            Param::new("profile", Kind::Str, false),
+        ]),
     Route::new(
         "POST",
         "/api/cron/jobs/{job_id}/trigger",
         "trigger_cron_job",
     )
+    .router("cron")
     .params(&[
         Param::new("job_id", Kind::Str, true),
         Param::new("profile", Kind::Str, false),
     ]),
-    Route::new("POST", "/api/cron/jobs/{job_id}/cancel", "cancel_cron_job").params(&[
-        Param::new("job_id", Kind::Str, true),
-        Param::new("profile", Kind::Str, false),
-    ]),
-    Route::new("DELETE", "/api/cron/jobs/{job_id}", "delete_cron_job").params(&[
-        Param::new("job_id", Kind::Str, true),
-        Param::new("profile", Kind::Str, false),
-        Param::new("undo_session", Kind::Str, false),
-    ]),
-    Route::new("POST", "/api/cron/fire", "cron_fire_webhook"),
-    Route::new("GET", "/api/cron/blueprints", "list_cron_blueprints").params(&[Param::new(
-        "profile",
-        Kind::Str,
-        false,
-    )]),
+    Route::new("POST", "/api/cron/jobs/{job_id}/cancel", "cancel_cron_job")
+        .router("cron")
+        .params(&[
+            Param::new("job_id", Kind::Str, true),
+            Param::new("profile", Kind::Str, false),
+        ]),
+    Route::new("DELETE", "/api/cron/jobs/{job_id}", "delete_cron_job")
+        .router("cron")
+        .params(&[
+            Param::new("job_id", Kind::Str, true),
+            Param::new("profile", Kind::Str, false),
+            Param::new("undo_session", Kind::Str, false),
+        ]),
+    Route::new("POST", "/api/cron/fire", "cron_fire_webhook").router("cron"),
+    Route::new("GET", "/api/cron/blueprints", "list_cron_blueprints")
+        .router("cron")
+        .params(&[Param::new("profile", Kind::Str, false)]),
     Route::new(
         "POST",
         "/api/cron/blueprints/instantiate",
         "instantiate_blueprint",
     )
+    .router("cron")
     .body("AutomationBlueprintInstantiate", true)
     .params(&[Param::new("profile", Kind::Str, false)]),
 ];

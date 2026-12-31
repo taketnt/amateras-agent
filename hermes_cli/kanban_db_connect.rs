@@ -172,6 +172,15 @@ pub fn init_db(db: &mut Connection) -> Result<()> {
         Ok(())
     })
 }
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AMATERAS_KANBAN_BUSY_TIMEOUT_MS",
+        InputType::Integer,
+        None,
+    )]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

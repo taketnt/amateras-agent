@@ -1,6 +1,4 @@
 //! moa argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -31,7 +29,8 @@ const SPEC: &str = r###"[
           {
             "key": "name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Preset name to create or update"
           }
         ],
         "children": [],
@@ -50,7 +49,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Preset name to delete"
           }
         ],
         "children": [],
@@ -63,15 +63,9 @@ const SPEC: &str = r###"[
     ],
     "defaults": {},
     "dest": "moa_command",
-    "groups": []
+    "groups": [],
+    "description": "Configure the provider/model set used by /moa <prompt>."
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid moa argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

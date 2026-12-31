@@ -1,6 +1,4 @@
 //! security argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -31,7 +29,8 @@ const SPEC: &str = r###"[
               "moderate",
               "high",
               "critical"
-            ]
+            ],
+            "help": "Exit non-zero when any finding meets this severity (default: critical)"
           },
           {
             "key": "skip_venv",
@@ -45,14 +44,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--skip-plugins"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip scanning plugin requirements files"
           },
           {
             "key": "skip_mcp",
             "flags": [
               "--skip-mcp"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip scanning pinned MCP servers in config.yaml"
           }
         ],
         "children": [],
@@ -73,11 +74,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid security argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

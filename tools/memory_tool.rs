@@ -1,5 +1,5 @@
 //! Model-facing contract only. The host supplies any implementation.
-pub(super) const DEFINITIONS: &str = r####"[
+const DEFINITIONS: &str = r####"[
   [
     "memory",
     {
@@ -54,6 +54,21 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(super) static SOURCE: super::schemas::Source = {
+    use super::schemas::{Registration, Source};
+    Source::new(
+        DEFINITIONS,
+        &[Registration {
+            name: "memory",
+            icon: "🧠",
+            compatibility: &["action", "content", "old_text", "new_text"],
+            handler_checked: &["target", "operations"],
+            result_limit: None,
+            asynchronous: false,
+        }],
+    )
+};
 
 pub(super) fn narrow(schema: &mut serde_json::Value, memory: bool, user: bool) -> bool {
     let targets: Vec<_> = [("memory", memory), ("user", user)]

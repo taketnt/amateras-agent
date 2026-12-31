@@ -111,6 +111,37 @@ fn assign(out: &mut Value, arg: &Value, raw: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+/// Expose the same lazily decoded tree to argument parsing and shell completion.
+/// An optional child module contributes commands below the single root.
+macro_rules! define_commands {
+    ($spec:expr $(, $child:ident)?) => {
+        pub fn commands() -> &'static [serde_json::Value] {
+            static TREE: std::sync::OnceLock<Vec<serde_json::Value>> = std::sync::OnceLock::new();
+            TREE.get_or_init(|| {
+                let roots: Vec<serde_json::Value> =
+                    serde_json::from_str($spec).expect(concat!("invalid argument schema in ",module_path!()));
+                $(
+                    let mut roots=roots;
+                    roots[0]["children"].as_array_mut().expect("missing parent")
+                        .extend_from_slice(super::$child::commands());
+                )?
+                roots
+            })
+        }
+        pub fn parse(words:&[&str])->super::_shared::ParseResult {
+            super::_shared::parse(commands(),words)
+        }
+    };
+}
+pub(crate) use define_commands;
+
+fn metavar(arg: &Value) -> String {
+    arg["metavar"]
+        .as_str()
+        .map(str::to_owned)
+        .unwrap_or_else(|| key(arg).to_ascii_uppercase())
+}
+
 pub fn usage(spec: &Value, path: &str) -> String {
     let mut text = format!("usage: amateras {path}");
     for arg in items(&spec["args"]) {
@@ -121,7 +152,7 @@ pub fn usage(spec: &Value, path: &str) -> String {
         let required =
             arg["required"] == true || (positional(arg) && matches!(arity(arg), "1" | "+"));
         let mut label = if positional(arg) {
-            key(arg).to_ascii_uppercase()
+            metavar(arg)
         } else {
             let mut s = flags
                 .iter()
@@ -130,7 +161,7 @@ pub fn usage(spec: &Value, path: &str) -> String {
                 .join("/");
             if arg["action"].is_null() || arg["action"] == "append" {
                 s.push(' ');
-                s.push_str(&key(arg).to_ascii_uppercase());
+                s.push_str(&metavar(arg));
             }
             s
         };
@@ -149,6 +180,80 @@ pub fn usage(spec: &Value, path: &str) -> String {
     }
     if let Some(help) = spec["help"].as_str().filter(|s| !s.is_empty()) {
         let _ = write!(text, "\n{help}");
+    }
+
+    if let Some(detail) = spec["description"].as_str().filter(|s| !s.is_empty()) {
+        let _ = write!(text, "\n{detail}");
+    }
+    if !items(&spec["aliases"]).is_empty() {
+        let aliases = items(&spec["aliases"])
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let _ = write!(text, "\nAliases: {aliases}");
+    }
+    let mut heading = false;
+    for arg in items(&spec["args"]).iter().filter(|a| a["hidden"] != true) {
+        let mut details = Vec::new();
+        if let Some(help) = arg["help"].as_str().filter(|s| !s.is_empty()) {
+            details.push(help.to_owned());
+        }
+        let choices = items(&arg["choices"]);
+        if !choices.is_empty() {
+            let values = choices
+                .iter()
+                .filter(|v| **v != "telemetry")
+                .map(|v| {
+                    v.as_str()
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| v.to_string())
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            if !values.is_empty() {
+                details.push(format!("Choices: {values}"));
+            }
+        }
+        if arg["required"] == true || positional(arg) && matches!(arity(arg), "1" | "+") {
+            details.push("Required".into());
+        }
+        if arg["action"] == "append" {
+            details.push("Repeatable".into());
+        }
+        if let Some(kind) = arg["type"].as_str() {
+            if let Some(label) = match kind {
+                "int" => Some("integer"),
+                "float" => Some("number"),
+                "Path" => Some("path"),
+                "_non_negative_keep" => Some("nonnegative integer"),
+                "_json_object" => Some("JSON object"),
+                "_catch_up_flag" => Some("on/off"),
+                _ => None,
+            } {
+                details.push(label.to_owned())
+            }
+        }
+        if details.is_empty() {
+            continue;
+        }
+        if !heading {
+            text.push_str("\n\nArguments:");
+            heading = true
+        }
+        let label = if positional(arg) {
+            metavar(arg)
+        } else {
+            items(&arg["flags"])
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let _ = write!(text, "\n  {label:22} {}", details.join("  "));
+    }
+    if !children.is_empty() {
+        text.push_str("\n\nActions:");
     }
     for child in children {
         let _ = write!(

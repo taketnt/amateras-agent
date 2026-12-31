@@ -1,4 +1,5 @@
 //! Checkpoint maintenance uses the same argument specification for help and execution.
+pub(super) use super::super::checkpoints::commands;
 use super::_shared::ParseResult;
 
 pub fn parse(words: &[&str]) -> ParseResult {

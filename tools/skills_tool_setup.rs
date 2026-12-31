@@ -1,0 +1,36 @@
+use serde_json::Value;
+use std::collections::BTreeSet;
+pub fn required_environment_variables(meta: &Value) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut seen = BTreeSet::new();
+    for raw in [
+        &meta["required_environment_variables"],
+        &meta["setup"]["collect_secrets"],
+        &meta["prerequisites"]["env_vars"],
+    ] {
+        let entries = raw
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_else(|| std::slice::from_ref(raw));
+        for item in entries {
+            let Some(name) = item
+                .as_str()
+                .or_else(|| item["name"].as_str())
+                .or_else(|| item["env_var"].as_str())
+                .map(str::trim)
+            else {
+                continue;
+            };
+            if crate::agent::secret_sources::base::valid_name(name) && seen.insert(name) {
+                names.push(name.into())
+            }
+        }
+    }
+    names
+}
+pub fn missing(meta: &Value, available: &BTreeSet<String>) -> Vec<String> {
+    required_environment_variables(meta)
+        .into_iter()
+        .filter(|name| !available.contains(name))
+        .collect()
+}

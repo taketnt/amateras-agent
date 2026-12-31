@@ -54,3 +54,15 @@ pub fn relay_link_verb(endpoint: Option<&Endpoint>, params: &Value, listing: &Va
         _ => json!({"ok":false,"error":"unknown_action"}),
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new(
+            "GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS",
+            InputType::Text,
+            None,
+        ),
+        Input::new("GATEWAY_RELAY_URL", InputType::Text, None),
+    ]
+};

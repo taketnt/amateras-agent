@@ -228,3 +228,8 @@ pub fn format_tools_for_system_message(tools: &[Value]) -> String {
             "parameters":f.get("parameters").cloned().unwrap_or_else(||json!({})),"required":null}))
     }).collect()).to_string()
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_IGNORE_RULES", InputType::Text, None)]
+};

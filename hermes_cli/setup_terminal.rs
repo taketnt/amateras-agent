@@ -320,6 +320,11 @@ pub fn terminal_command(
         }
     ))
 }
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("USER", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

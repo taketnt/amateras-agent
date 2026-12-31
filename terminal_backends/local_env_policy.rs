@@ -187,3 +187,8 @@ pub fn apply_child_environment(
 ) {
     command.env_clear().envs(child_environment(source, config));
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("BUZZ_MANAGED_AGENT", InputType::Text, None)]
+};

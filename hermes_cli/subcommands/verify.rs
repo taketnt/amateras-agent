@@ -1,6 +1,4 @@
 //! verify argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -11,28 +9,32 @@ const SPEC: &str = r###"[
       {
         "key": "path",
         "flags": [],
-        "n": "?"
+        "n": "?",
+        "help": "Project root to verify (default: current directory)"
       },
       {
         "key": "detect_only",
         "flags": [
           "--detect-only"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Only detect and print the recipe as JSON; run nothing"
       },
       {
         "key": "save",
         "flags": [
           "--save"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Save the recipe as .amateras/environment.json in the project"
       },
       {
         "key": "skip_start",
         "flags": [
           "--skip-start"
         ],
-        "action": "store_true"
+        "action": "store_true",
+        "help": "Run command phases but skip starting the app / readiness poll"
       },
       {
         "key": "phase",
@@ -45,14 +47,16 @@ const SPEC: &str = r###"[
           "build",
           "test",
           "start"
-        ]
+        ],
+        "help": "Run only the given phase(s); repeatable"
       },
       {
         "key": "port",
         "flags": [
           "--port"
         ],
-        "type": "int"
+        "type": "int",
+        "help": "Override the port used for the readiness poll"
       },
       {
         "key": "timeout",
@@ -93,11 +97,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid verify argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

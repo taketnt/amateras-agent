@@ -1,6 +1,4 @@
 //! profile argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -26,7 +24,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "profile_name",
-            "flags": []
+            "flags": [],
+            "help": "Profile name (or 'default')"
           }
         ],
         "children": [],
@@ -43,48 +42,56 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "profile_name",
-            "flags": []
+            "flags": [],
+            "help": "Profile name (lowercase, alphanumeric)"
           },
           {
             "key": "clone",
             "flags": [
               "--clone"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Copy config.yaml, .env, SOUL.md, and skills from active profile (messaging bot tokens/allowlists are left behind; see --clone-channels)"
           },
           {
             "key": "clone_all",
             "flags": [
               "--clone-all"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Full copy of active profile (all state, excluding per-profile history and messaging channels)"
           },
           {
             "key": "clone_from",
             "flags": [
               "--clone-from"
-            ]
+            ],
+            "help": "Source profile to clone from; implies --clone unless --clone-all is set",
+            "metavar": "SOURCE"
           },
           {
             "key": "clone_channels",
             "flags": [
               "--clone-channels"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Also copy the source's messaging channels (bot tokens, allowlists, platform sections). Two profiles holding one bot token collide; refused when the source is served by a live multiplexed gateway."
           },
           {
             "key": "sync_imports",
             "flags": [
               "--sync-imports"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "With --clone/--clone-from: also carry over the `amateras import-agent` sync manifest so the new profile stays registered against the same Claude Code / Codex trees (`amateras -p <name> import-agent --sync`). Never syncs config from the source profile."
           },
           {
             "key": "no_alias",
             "flags": [
               "--no-alias"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip wrapper script creation"
           },
           {
             "key": "isolated_auth",
@@ -98,20 +105,23 @@ const SPEC: &str = r###"[
             "flags": [
               "--no-credentials"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Copy no API keys, logins or model from the launch profile (run `<name> setup` afterwards; not with --clone*, which copies the source's keys). The default profile's logins stay readable for any provider the new profile has not signed in to."
           },
           {
             "key": "no_skills",
             "flags": [
               "--no-skills"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Create an empty profile with no bundled skills (opts out of `amateras update` skill sync)"
           },
           {
             "key": "description",
             "flags": [
               "--description"
-            ]
+            ],
+            "help": "One- or two-sentence description of what this profile is good at. Used by the kanban decomposer to route tasks based on role instead of profile name alone. Skip and add later via `amateras profile describe`."
           }
         ],
         "children": [],
@@ -138,7 +148,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "profile_name",
-            "flags": []
+            "flags": [],
+            "help": "Profile to delete"
           },
           {
             "key": "yes",
@@ -146,7 +157,8 @@ const SPEC: &str = r###"[
               "-y",
               "--yes"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip confirmation prompt"
           }
         ],
         "children": [],
@@ -165,34 +177,39 @@ const SPEC: &str = r###"[
           {
             "key": "profile_name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Profile to describe (omit + use --all --auto to sweep)"
           },
           {
             "key": "text",
             "flags": [
               "--text"
-            ]
+            ],
+            "help": "Set description to this exact text (overwrites any existing description)"
           },
           {
             "key": "auto",
             "flags": [
               "--auto"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Auto-generate description via the auxiliary LLM (uses auxiliary.profile_describer)"
           },
           {
             "key": "overwrite",
             "flags": [
               "--overwrite"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "With --auto, replace user-authored descriptions too (default: only fill in missing or previously-auto descriptions)"
           },
           {
             "key": "all_missing",
             "flags": [
               "--all"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "With --auto, run on every profile missing a description"
           }
         ],
         "children": [],
@@ -213,7 +230,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "profile_name",
-            "flags": []
+            "flags": [],
+            "help": "Profile to show"
           }
         ],
         "children": [],
@@ -230,20 +248,24 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "profile_name",
-            "flags": []
+            "flags": [],
+            "help": "Profile name"
           },
           {
             "key": "remove",
             "flags": [
               "--remove"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Remove the wrapper script"
           },
           {
             "key": "alias_name",
             "flags": [
               "--name"
-            ]
+            ],
+            "help": "Custom alias name (default: profile name)",
+            "metavar": "NAME"
           }
         ],
         "children": [],
@@ -262,11 +284,13 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "old_name",
-            "flags": []
+            "flags": [],
+            "help": "Current profile name"
           },
           {
             "key": "new_name",
-            "flags": []
+            "flags": [],
+            "help": "New profile name (for 'default': a display name — the canonical id stays 'default')"
           }
         ],
         "children": [],
@@ -284,7 +308,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "profile_name",
-            "flags": []
+            "flags": [],
+            "help": "Deleted profile name"
           }
         ],
         "children": [],
@@ -301,11 +326,13 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "old_name",
-            "flags": []
+            "flags": [],
+            "help": "Profile name before the rename"
           },
           {
             "key": "new_name",
-            "flags": []
+            "flags": [],
+            "help": "Profile name after the rename"
           }
         ],
         "children": [],
@@ -323,14 +350,16 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "profile_name",
-            "flags": []
+            "flags": [],
+            "help": "Profile to export"
           },
           {
             "key": "output",
             "flags": [
               "-o",
               "--output"
-            ]
+            ],
+            "help": "Output file (default: a managed profile-exports/<name>-<timestamp>.tar.gz under the default Amateras home)"
           }
         ],
         "children": [],
@@ -348,13 +377,16 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "archive",
-            "flags": []
+            "flags": [],
+            "help": "Path to .tar.gz archive"
           },
           {
             "key": "import_name",
             "flags": [
               "--name"
-            ]
+            ],
+            "help": "Profile name (default: inferred from archive)",
+            "metavar": "NAME"
           }
         ],
         "children": [],
@@ -372,27 +404,32 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "source",
-            "flags": []
+            "flags": [],
+            "help": "Distribution source (git URL or local directory)"
           },
           {
             "key": "install_name",
             "flags": [
               "--name"
-            ]
+            ],
+            "help": "Override profile name (default: read from manifest)",
+            "metavar": "NAME"
           },
           {
             "key": "alias",
             "flags": [
               "--alias"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Create a shell wrapper alias for the installed profile"
           },
           {
             "key": "force",
             "flags": [
               "--force"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Overwrite an existing profile of the same name (user data preserved)"
           },
           {
             "key": "yes",
@@ -400,7 +437,8 @@ const SPEC: &str = r###"[
               "-y",
               "--yes"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip manifest preview confirmation"
           }
         ],
         "children": [],
@@ -421,14 +459,16 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "profile_name",
-            "flags": []
+            "flags": [],
+            "help": "Profile to update"
           },
           {
             "key": "force_config",
             "flags": [
               "--force-config"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Also overwrite config.yaml (normally preserved to keep user overrides)"
           },
           {
             "key": "yes",
@@ -436,7 +476,8 @@ const SPEC: &str = r###"[
               "-y",
               "--yes"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Skip confirmation"
           }
         ],
         "children": [],
@@ -455,7 +496,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "profile_name",
-            "flags": []
+            "flags": [],
+            "help": "Profile to inspect"
           }
         ],
         "children": [],
@@ -472,11 +514,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid profile argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

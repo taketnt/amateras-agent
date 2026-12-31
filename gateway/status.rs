@@ -75,3 +75,11 @@ pub fn write_planned_stop_marker(
         &json!({"target_pid":pid,"target_start_time":started,"stopper_pid":std::process::id(),"written_at":stamp}),
     )
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_GATEWAY_LOCK_DIR", InputType::Text, None),
+        Input::new("XDG_STATE_HOME", InputType::Text, None),
+    ]
+};

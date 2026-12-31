@@ -157,3 +157,32 @@ fn tui_requires_a_terminal_but_cli_override_preserves_commands() {
     assert!(version.status.success());
     assert!(version.stdout.starts_with(b"amateras "));
 }
+
+#[test]
+fn replay_respects_configured_pause() {
+    let dir = std::env::temp_dir().join(format!(
+        "replay-pause-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("ESTOP"), "paused").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_amateras"))
+        .env_clear()
+        .env("AMATERAS_HOME", &dir)
+        .args(["chat", "Review"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("ESTOP"),
+        "{output:?}"
+    );
+    assert!(output.stdout.is_empty());
+    std::fs::remove_file(dir.join("ESTOP")).unwrap();
+    std::fs::remove_dir(dir).unwrap();
+}

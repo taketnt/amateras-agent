@@ -34,3 +34,12 @@ pub fn resolve_below(root: &Path, relative: &Path) -> Option<PathBuf> {
     let path = root.join(relative).canonicalize().ok()?;
     (path != root && path.starts_with(root)).then_some(path)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AMATERAS_WRITE_SAFE_ROOT",
+        InputType::Text,
+        None,
+    )]
+};

@@ -546,10 +546,18 @@ fn send(
         interruptible_streaming_api_call, local_stream_deadlines,
     };
     static BUSY: AtomicBool = AtomicBool::new(false);
+    // A credential-free stdio replay can run without any home. An explicit
+    // but invalid location must never silently disable pause enforcement.
+    let user_key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    let config =
+        if std::env::var_os("AMATERAS_HOME").is_none() && std::env::var_os(user_key).is_none() {
+            Value::Null
+        } else {
+            let home = crate::amateras_constants::get_amateras_home()?;
+            crate::agent::estop::Boundary::new(home.clone(), None).check()?;
+            crate::hermes_cli::config_backend::read_config_doc(&home).unwrap_or_default()
+        };
     let lease = InputLease::acquire(&BUSY)?;
-    let config = crate::amateras_constants::get_amateras_home()
-        .and_then(|home| crate::hermes_cli::config_backend::read_config_doc(&home))
-        .unwrap_or_default();
     let deadlines = local_stream_deadlines(request, &config, |k| std::env::var(k).ok());
     if control.is_interrupt_requested() {
         return Err("turn interrupted".into());
@@ -586,7 +594,7 @@ struct Preview {
     context: crate::agent::memory_context::StreamingContextScrubber,
     handoff: crate::agent::stream_delivery::HandoffStreamHold,
     pending: String,
-    control: bool,
+    control: crate::agent::chat_completion_helpers::ControlPrefix,
     started: bool,
     tool_turn: bool,
 }
@@ -606,7 +614,12 @@ impl Preview {
             // Some providers echo a nested SSE error in content before
             // sending an error finish. Buffer a possible control prefix.
             self.pending.push_str(&visible);
-            if finished || !self.possible_control() {
+            let timeout = !self.started
+                && crate::agent::transports::chat_completions::router_timeout_shim_may_follow(
+                    self.pending.trim_end(),
+                );
+            if !timeout && (finished || !self.possible_control()) {
+                self.control = Default::default();
                 let text = std::mem::take(&mut self.pending);
                 let text = if self.started {
                     &text
@@ -625,33 +638,20 @@ impl Preview {
     }
 
     fn possible_control(&mut self) -> bool {
-        if self.control {
-            return true;
+        !(self.started && self.pending.trim_start().starts_with(':'))
+            && self.control.pending(&self.pending)
+    }
+    fn accepted_text(&mut self) -> Option<StreamEvent> {
+        if self.tool_turn || self.pending.is_empty() {
+            return None;
         }
-        let candidate = self.pending.trim_start();
-        if candidate.is_empty() {
-            return false;
-        }
-        if !self.started && candidate.starts_with(':') {
-            self.control = true;
-            return true;
-        }
-        for field in ["data:", "event:", "id:", "retry:"] {
-            if candidate
-                .get(..field.len())
-                .is_some_and(|v| v.eq_ignore_ascii_case(field))
-            {
-                self.control = true;
-                return true;
-            }
-            if field
-                .get(..candidate.len())
-                .is_some_and(|v| v.eq_ignore_ascii_case(candidate))
-            {
-                return true;
-            }
-        }
-        false
+        let text = std::mem::take(&mut self.pending);
+        let visible = if self.started {
+            text.as_str()
+        } else {
+            text.trim_start_matches('\n')
+        };
+        (!visible.is_empty()).then(|| StreamEvent::Text(visible.into()))
     }
 }
 
@@ -830,6 +830,20 @@ fn read_frames(
                             failure = Some("provider returned a stream error".into());
                             continue;
                         }
+                        if chunk["error"].is_null()
+                            && chunk["error_type"].is_null()
+                            && chunk["error_message"].is_null()
+                        {
+                            if let Some(reading) =
+                                crate::agent::local_prompt_progress::prompt_progress(&chunk)
+                            {
+                                let counts = serde_json::json!({"processed":reading["processed"],"time_ms":reading["time_ms"],"total":reading["total"]});
+                                if !progress(ReaderUpdate::Reading(counts)) {
+                                    failure = Some("turn interrupted".into())
+                                }
+                                continue;
+                            }
+                        }
                         let offset = stream.text.len();
                         let tools = stream.feed(&chunk);
                         if stream.runaway() {
@@ -899,6 +913,18 @@ fn read_frames(
         return Err(err);
     }
     let mut response = stream.finish().map_err(|e| stream_error(&e))?;
+    if enabled
+        && !matches!(
+            response["choices"][0]["finish_reason"].as_str(),
+            Some("error" | "error_finish" | "content_filter")
+        )
+    {
+        if let Some(event) = preview.accepted_text() {
+            if !progress(ReaderUpdate::Progress(vec![event])) {
+                return Err("turn interrupted".into());
+            }
+        }
+    }
     let scrub = crate::agent::redaction::exact_stream::ExactValueStreamScrubber::new(&[], &[])?;
     crate::agent::reasoning_summaries::redact_reasoning_fields(
         &mut response["choices"][0]["message"],
@@ -1168,6 +1194,54 @@ mod preview_tests {
         );
     }
 
+    #[test]
+    fn split_timeout_preview() {
+        for body in [
+            "Connect timeout, please try again later.",
+            "  Connect timeout, please try again later. \n",
+        ] {
+            for i in 1..body.len() {
+                let (events, result) = collect(&[
+                    json!({"choices":[{"delta":{"content":&body[..i]}}]}),
+                    json!({"choices":[{"delta":{"content":&body[i..]},"finish_reason":"stop"}]}),
+                ]);
+                assert!(result.is_err());
+                assert!(events.is_empty(), "{events:?}");
+            }
+        }
+        let (events, result) = collect(&[
+            json!({"choices":[{"delta":{"content":"Connect timeout, please try again later."},"finish_reason":"stop"}]}),
+            json!({"choices":[],"usage":{"completion_tokens":5}}),
+        ]);
+        assert!(result.is_ok());
+        assert_eq!(
+            events,
+            [Text("Connect timeout, please try again later.".into())]
+        );
+    }
+    #[test]
+    fn multiline_control_preview() {
+        let mut p = Preview::default();
+        for part in [
+            "Ev",
+            "ent ",
+            " : test\r",
+            "\nDa",
+            "ta: example\n",
+            "retry: 100\n",
+        ] {
+            assert!(p.feed(part, vec![], false).is_empty())
+        }
+        assert_eq!(
+            p.feed("ordinary text", vec![], false),
+            [Text(
+                "Event  : test\r\nData: example\nretry: 100\nordinary text".into()
+            )]
+        );
+        let mut p = Preview::default();
+        assert!(p.feed("Con", vec![], false).is_empty());
+        assert_eq!(p.feed("text", vec![], false), [Text("Context".into())]);
+    }
     #[test]
     fn nested_provider_error_is_not_previewed() {
         let (events, result) = collect(&[
@@ -1462,5 +1536,32 @@ mod provider_stream_tests {
             true
         )
         .is_err());
+    }
+}
+
+#[cfg(test)]
+mod prompt_reading_tests {
+    use super::{read_monitored, ReaderUpdate};
+    use std::cell::RefCell;
+    #[test]
+    fn prompt_frame_is_not_an_answer_or_replay_evidence() {
+        let mut frames=concat!(
+"data: {\"prompt_progress\":{\"processed\":5,\"total\":10},\"choices\":[{\"delta\":{}}]}\n\n",
+"data: {\"prompt_progress\":{\"processed\":10,\"total\":10},\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\n",
+"data: [DONE]\n\n").as_bytes();
+        let seen = RefCell::new(Vec::new());
+        let value = read_monitored(
+            &mut frames,
+            &|event| {
+                if let ReaderUpdate::Reading(p) = event {
+                    seen.borrow_mut().push(p["processed"].clone())
+                }
+                true
+            },
+            true,
+        )
+        .unwrap();
+        assert_eq!(*seen.borrow(), vec![serde_json::json!(5)]);
+        assert_eq!(value["choices"][0]["message"]["content"], "ok");
     }
 }

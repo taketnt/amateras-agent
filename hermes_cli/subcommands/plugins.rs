@@ -1,6 +1,4 @@
 //! plugins argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -16,7 +14,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "identifier",
-            "flags": []
+            "flags": [],
+            "help": "Bare plugin catalog entry name (see `amateras plugins search`), Git URL, or owner/repo shorthand (e.g. anpicasso/amateras-plugin-chrome-profiles)"
           },
           {
             "key": "force",
@@ -30,21 +29,25 @@ const SPEC: &str = r###"[
             "key": "ref",
             "flags": [
               "--ref"
-            ]
+            ],
+            "help": "Install exactly one immutable 40-character Git commit SHA",
+            "metavar": "COMMIT_SHA"
           },
           {
             "key": "allow_removed",
             "flags": [
               "--allow-removed"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "DANGEROUS: bypass the catalog removed-plugin blocklist check"
           },
           {
             "key": "no_deps",
             "flags": [
               "--no-deps"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Download without dependency consent and leave disabled; cannot replace an active plugin"
           },
           {
             "key": "yes_deps",
@@ -58,14 +61,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--enable"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Auto-enable the plugin after install (skip confirmation prompt)"
           },
           {
             "key": "no_enable",
             "flags": [
               "--no-enable"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Install disabled (skip confirmation prompt); enable later with `amateras plugins enable <name>`"
           }
         ],
         "children": [],
@@ -105,7 +110,8 @@ const SPEC: &str = r###"[
           {
             "key": "term",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Query matched against entry names, descriptions and declared tools (omit to list the whole catalog)"
           },
           {
             "key": "json",
@@ -147,7 +153,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--check"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Fail on drift without updating the manifest"
           }
         ],
         "children": [],
@@ -165,7 +172,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "path",
-            "flags": []
+            "flags": [],
+            "help": "Path to the plugin directory"
           },
           {
             "key": "install_deps",
@@ -178,14 +186,17 @@ const SPEC: &str = r###"[
             "key": "catalog_entry",
             "flags": [
               "--catalog-entry"
-            ]
+            ],
+            "help": "The plugin-catalog entry being admitted: its maintainer-reviewed scanner findings (reviewed_scan_findings) apply when the directory is checked out at the entry's sha",
+            "metavar": "ENTRY_YAML"
           },
           {
             "key": "require_sdk",
             "flags": [
               "--require-sdk"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Require SDK declarations, SDK-only Amateras imports and matching capability lists"
           },
           {
             "key": "json",
@@ -214,7 +225,8 @@ const SPEC: &str = r###"[
           {
             "key": "name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Plugin name to update (default: list every plugin with an update and offer them all)"
           },
           {
             "key": "yes",
@@ -222,7 +234,8 @@ const SPEC: &str = r###"[
               "--yes",
               "-y"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "With no name: update everything listed without the confirmation question (required without a terminal)"
           },
           {
             "key": "force",
@@ -230,7 +243,8 @@ const SPEC: &str = r###"[
               "--force",
               "-f"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Apply the update even when the security scan returns a caution verdict (a dangerous verdict still blocks). Without it, a terminal asks first"
           }
         ],
         "children": [],
@@ -256,7 +270,8 @@ const SPEC: &str = r###"[
             "choices": [
               "on",
               "off"
-            ]
+            ],
+            "help": "Omit to show the current setting"
           }
         ],
         "children": [],
@@ -273,7 +288,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Self-cloned plugin directory name"
           }
         ],
         "children": [],
@@ -290,7 +306,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Plugin name"
           }
         ],
         "children": [],
@@ -312,7 +329,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Print machine-readable JSON (the receipt-section shape)"
           }
         ],
         "children": [],
@@ -332,7 +350,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Plugin directory name to remove"
           },
           {
             "key": "force",
@@ -340,7 +359,8 @@ const SPEC: &str = r###"[
               "--force",
               "-f"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Remove it even while it is running a profile elsewhere"
           }
         ],
         "children": [],
@@ -363,28 +383,32 @@ const SPEC: &str = r###"[
             "flags": [
               "--enabled"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Show only enabled plugins"
           },
           {
             "key": "user",
             "flags": [
               "--user"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Show only user-installed plugins (including git plugins)"
           },
           {
             "key": "no_bundled",
             "flags": [
               "--no-bundled"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Hide bundled plugins"
           },
           {
             "key": "plain",
             "flags": [
               "--plain"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Print compact plain-text output instead of a Rich table"
           },
           {
             "key": "json",
@@ -412,21 +436,24 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Plugin name to enable"
           },
           {
             "key": "allow_tool_override",
             "flags": [
               "--allow-tool-override"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Grant this plugin permission to replace built-in tools (e.g. shell_exec, write_file). Skips the confirmation prompt."
           },
           {
             "key": "no_allow_tool_override",
             "flags": [
               "--no-allow-tool-override"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Enable without granting built-in tool override (skip prompt)."
           }
         ],
         "children": [],
@@ -453,7 +480,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Plugin name to disable"
           },
           {
             "key": "force",
@@ -461,7 +489,8 @@ const SPEC: &str = r###"[
               "--force",
               "-f"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Disable it even while it is running a profile elsewhere"
           }
         ],
         "children": [],
@@ -480,7 +509,8 @@ const SPEC: &str = r###"[
           {
             "key": "name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Plugin id to inspect (omit to list all plugins with capabilities)"
           }
         ],
         "children": [],
@@ -498,19 +528,24 @@ const SPEC: &str = r###"[
           {
             "key": "name",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Plugin id (required with --pause/--resume)"
           },
           {
             "key": "pause",
             "flags": [
               "--pause"
-            ]
+            ],
+            "help": "Stop running TASK until resumed",
+            "metavar": "TASK"
           },
           {
             "key": "resume",
             "flags": [
               "--resume"
-            ]
+            ],
+            "help": "Resume a paused TASK",
+            "metavar": "TASK"
           }
         ],
         "children": [],
@@ -538,14 +573,16 @@ const SPEC: &str = r###"[
           {
             "key": "target",
             "flags": [],
-            "n": "?"
+            "n": "?",
+            "help": "Plugin path or installed plugin id (default: current directory)"
           },
           {
             "key": "ci",
             "flags": [
               "--ci"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Exit non-zero when validation reports an error"
           }
         ],
         "children": [],
@@ -598,13 +635,15 @@ const SPEC: &str = r###"[
                 "flags": [
                   "--enabled-only"
                 ],
-                "action": "store_true"
+                "action": "store_true",
+                "help": "Only include plugins currently in plugins.enabled"
               },
               {
                 "key": "name",
                 "flags": [
                   "--name"
-                ]
+                ],
+                "help": "Pack name to embed in the exported YAML"
               }
             ],
             "children": [],
@@ -666,7 +705,8 @@ const SPEC: &str = r###"[
         "args": [
           {
             "key": "name",
-            "flags": []
+            "flags": [],
+            "help": "Plugin name or key to configure"
           }
         ],
         "children": [],
@@ -683,11 +723,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid plugins argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

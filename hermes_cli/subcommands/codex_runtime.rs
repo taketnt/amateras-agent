@@ -1,6 +1,4 @@
 //! codex-runtime argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -19,14 +17,16 @@ const SPEC: &str = r###"[
             "flags": [
               "--dry-run"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Report what would be written without touching config.toml"
           },
           {
             "key": "json",
             "flags": [
               "--json"
             ],
-            "action": "store_true"
+            "action": "store_true",
+            "help": "Print the migration report as JSON (for automation)"
           }
         ],
         "children": [],
@@ -44,12 +44,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA
-        .get_or_init(|| serde_json::from_str(SPEC).expect("invalid codex_runtime argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

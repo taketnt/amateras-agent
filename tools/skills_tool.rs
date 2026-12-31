@@ -27,7 +27,7 @@ fn category_of(e: &Skill) -> &str {
         &e.category
     }
 }
-fn support_path(path: &str) -> bool {
+pub(super) fn support_path(path: &str) -> bool {
     if !valid_identifier(path)
         || !path
             .split_once('/')
@@ -124,7 +124,7 @@ fn tags(meta: &Value, key: &str) -> Vec<String> {
         .collect()
 }
 
-fn vetted(raw: &str) -> Result<(), LookupError> {
+pub(super) fn vetted(raw: &str) -> Result<(), LookupError> {
     if scan_for_threats(raw, "context").is_ok_and(|hits| hits.is_empty()) {
         Ok(())
     } else {
@@ -173,9 +173,13 @@ pub fn skill_view(
     }
     let (meta, _) = parse_frontmatter(&raw).ok_or(LookupError::Changed)?;
     let linked = linked_files(&dir);
+    let required = super::skills_tool_setup::required_environment_variables(&meta);
     let mut value = json!({"success":true,"name":skill.name,"description":skill.description,
         "path":format!("{}/SKILL.md",skill.relative),"skill_dir":dir,"content":raw,
         "tags":tags(&meta,"tags"),"related_skills":tags(&meta,"related_skills"),"linked_files":linked});
+    if !required.is_empty() {
+        value["required_environment_variables"] = json!(required);
+    }
     for key in ["compatibility", "metadata"] {
         if let Some(v) = meta.get(key) {
             value[key] = v.clone()
@@ -183,3 +187,8 @@ pub fn skill_view(
     }
     Ok(value)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_PLATFORM", InputType::Text, None)]
+};

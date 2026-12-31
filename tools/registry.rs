@@ -35,6 +35,7 @@ pub struct ToolEntry {
     pub requires_env: Names,
     pub default_platforms: Names,
     pub emoji: String,
+    pub registration: Option<&'static super::schemas::Registration>,
     pub search_hint: String,
     pub max_result_size_chars: Option<usize>,
     pub execution_timeout: Option<Duration>,
@@ -61,6 +62,7 @@ impl ToolEntry {
             requires_env: Names::new(),
             default_platforms: Names::new(),
             emoji: "⚡".into(),
+            registration: None,
             search_hint: String::new(),
             max_result_size_chars: None,
             execution_timeout: None,
@@ -73,6 +75,19 @@ impl ToolEntry {
         }
     }
     /// Supply the same authenticated turn context that passed dispatch approval.
+    pub(super) fn apply_registration(&mut self, meta: &'static super::schemas::Registration) {
+        assert_eq!(self.name, meta.name);
+        self.emoji = meta.icon.to_owned();
+        self.max_result_size_chars = meta.result_limit;
+        self.registration = Some(meta);
+        if meta.name == "process_manage" {
+            self.deadline_floor = Some(Arc::new(|args| {
+                crate::terminal_backends::process_registry_wait::process_deadline_floor(args)
+                    .and_then(|s| Duration::try_from_secs_f64(s).ok())
+                    .unwrap_or_default()
+            }))
+        }
+    }
     pub fn with_context_handler(
         mut self,
         handler: impl Fn(&ApprovalContext, &Value) -> String + Send + Sync + 'static,
@@ -117,6 +132,7 @@ pub struct ToolRegistry {
 pub struct Selection {
     pub(crate) session: String,
     pub(crate) platform: String,
+    pub(crate) board_task: super::kanban_tools::TaskScope,
     pub(crate) stamp: Arc<()>,
     pub(crate) definitions: BTreeMap<String, Value>,
     pub(crate) deadline: Instant,
@@ -392,6 +408,7 @@ impl ToolRegistry {
         Selection {
             session: ctx.session_key.clone(),
             platform: ctx.platform.clone(),
+            board_task: Default::default(),
             stamp: self.stamp.clone(),
             definitions: defs,
             deadline,
@@ -450,6 +467,12 @@ impl ToolRegistry {
             return Err(error("MCP dispatch requires server-specific authorization"));
         }
         let mut normalized = args.clone();
+        if e.toolset == "kanban" {
+            selection
+                .board_task
+                .resolve_target(name, &mut normalized)
+                .map_err(error)?;
+        }
         if raw {
             super::arg_coercion::coerce_tool_args(
                 &schema["parameters"],

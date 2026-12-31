@@ -440,13 +440,84 @@ fn model_selection(params: &Value) -> bool {
         })
 }
 
+fn conversation_edit(params: &Value) -> bool {
+    let Some(payload) = params["payload"].as_object() else {
+        return false;
+    };
+    if !params["expected_generation"].is_u64()
+        || !params["expected_revision"].is_u64()
+        || payload.len() > 1
+    {
+        return false;
+    }
+    match params["operation"].as_str() {
+        Some("rewind") => params["payload"]["target_message_id"].is_u64(),
+        Some("delete") => payload.is_empty(),
+        Some("branch") => payload.is_empty() || params["payload"]["title"].is_string(),
+        Some("compress") => payload.is_empty() || params["payload"]["focus"].is_string(),
+        _ => false,
+    }
+}
+
+#[test]
+fn conversation_changes_require_revision_and_known_fields() {
+    let mut p = json!({"operation":"rewind","payload":{"target_message_id":7},"expected_revision":1,"expected_generation":2});
+    assert!(conversation_edit(&p));
+    p["payload"]["extra"] = json!(true);
+    assert!(!conversation_edit(&p));
+    p["payload"] = json!({});
+    p["operation"] = json!("delete");
+    assert!(conversation_edit(&p));
+    p["expected_revision"] = Value::Null;
+    assert!(!conversation_edit(&p));
+}
+
+const COMMAND_METHODS: &[&str] = &[
+    "config.show",
+    "image.attach_bytes",
+    "session.export",
+    "session.worktrees",
+    "rollback.list",
+    "rollback.diff",
+    "rollback.restore",
+    "session.steer",
+    "prompt.btw",
+    "prompt.background",
+    "subagent.list",
+    "subagent.interrupt",
+    "subagent.steer",
+    "subagent.tail",
+    "commands.catalog",
+    "slash.exec",
+    "skills.manage",
+    "plugins.manage",
+    "tools.list",
+    "tools.configure",
+    "mcp.servers.list",
+    "reload.env",
+    "reload.mcp",
+    "browser.manage",
+    "connectors.catalog",
+];
+
+#[test]
+fn command_methods_have_contracts() {
+    for method in COMMAND_METHODS {
+        assert!(registry::v1(method).is_some(), "{method}");
+    }
+    assert!(!COMMAND_METHODS.contains(&"mcp.servers.set_api_key"));
+}
+
 impl Transport for Socket {
     fn authorize(&self, method: &str, params: &Value) -> bool {
         if registry::v1(method).is_none_or(|contract| contract.check_input(params).is_err()) {
             return false;
         }
+        if COMMAND_METHODS.contains(&method) {
+            return self.negotiated;
+        }
         if method == "session.mutate" {
-            return self.negotiated && model_selection(params);
+            return self.negotiated && (model_selection(params) || conversation_edit(params));
         }
         method == "runtime.describe"
             || (self.negotiated

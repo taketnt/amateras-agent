@@ -280,3 +280,13 @@ pub fn osv_ttls(pinned: bool, malware: bool, failed: bool) -> (u64, u64) {
         (3600, 21600)
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("OSV_CHECK_CACHE_TTL", InputType::Number, None),
+        Input::new("OSV_ENDPOINT", InputType::Text, None),
+        Input::new("PATH", InputType::Text, None),
+        Input::new("PATHEXT", InputType::Text, None),
+    ]
+};

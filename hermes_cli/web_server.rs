@@ -16,6 +16,7 @@ pub struct Param {
     pub required: bool,
     pub min: i64,
     pub max: i64,
+    pub default: Option<&'static str>,
 }
 impl Param {
     pub const fn new(name: &'static str, kind: Kind, required: bool) -> Self {
@@ -25,6 +26,7 @@ impl Param {
             required,
             min: i64::MIN,
             max: i64::MAX,
+            default: None,
         }
     }
     pub const fn range(mut self, min: i64, max: i64) -> Self {
@@ -58,6 +60,8 @@ impl Param {
 }
 #[derive(Debug)]
 pub struct Route {
+    pub router: &'static str,
+    pub form: &'static [Param],
     pub method: &'static str,
     pub pattern: &'static str,
     pub operation: &'static str,
@@ -72,11 +76,21 @@ impl Route {
             method,
             pattern,
             operation,
+            router: "",
+            form: &[],
             surface: "",
             body: "",
             required: false,
             params: &[],
         }
+    }
+    pub const fn router(mut self, name: &'static str) -> Self {
+        self.router = name;
+        self
+    }
+    pub const fn form(mut self, fields: &'static [Param]) -> Self {
+        self.form = fields;
+        self
     }
     pub const fn surface(mut self, s: &'static str) -> Self {
         self.surface = s;
@@ -214,3 +228,122 @@ pub fn resolve(method: &str, target: &str, prefix: &str) -> Result<Matched, u16>
     }
     Err(status)
 }
+
+impl Param {
+    pub const fn fallback(mut self, value: &'static str) -> Self {
+        self.default = Some(value);
+        self
+    }
+    pub fn decode(&self, s: &str) -> Option<serde_json::Value> {
+        use serde_json::Value;
+        if !self.accepts(s) {
+            return None;
+        }
+        Some(match self.kind {
+            Kind::Int => Value::from(s.parse::<i64>().ok()?),
+            Kind::Bool => Value::Bool(matches!(
+                s.to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "on" | "y" | "t"
+            )),
+            Kind::Float => Value::from(s.parse::<f64>().ok()?),
+            Kind::Str | Kind::Uuid => Value::from(s),
+        })
+    }
+    fn parameter(&self, path: bool) -> serde_json::Value {
+        use serde_json::json;
+        let mut schema = match self.kind {
+            Kind::Int => {
+                json!({"type":"integer","format":"int64","minimum":self.min,"maximum":self.max})
+            }
+            Kind::Bool => json!({"type":"boolean"}),
+            Kind::Float => json!({"type":"number"}),
+            Kind::Str => json!({"type":"string"}),
+            Kind::Uuid => json!({"type":"string","format":"uuid"}),
+        };
+        if let Some(value) = self.default.and_then(|s| self.decode(s)) {
+            schema["default"] = value
+        }
+        json!({"in":if path{"path"}else{"query"},"name":self.name,"required":path||self.required,"schema":schema})
+    }
+}
+
+impl Route {
+    fn parameters(&self) -> Vec<serde_json::Value> {
+        let mut parameters = Vec::new();
+        let mut paths = Vec::new();
+        for part in self.pattern.split('{').skip(1) {
+            let Some((raw, _)) = part.split_once('}') else {
+                continue;
+            };
+            let key = raw.trim_end_matches(":path");
+            paths.push(key);
+            let plain = Param::new(key, Kind::Str, true);
+            let mut field = self
+                .params
+                .iter()
+                .find(|p| p.name == key)
+                .unwrap_or(&plain)
+                .parameter(true);
+            if key != raw {
+                field["x-capture-path"] = true.into()
+            }
+            parameters.push(field);
+        }
+        parameters.extend(
+            self.params
+                .iter()
+                .filter(|p| !paths.contains(&p.name))
+                .map(|p| p.parameter(false)),
+        );
+        parameters
+    }
+    fn multipart_schema(&self) -> serde_json::Value {
+        use serde_json::json;
+        let mut properties = json!({"file":{"type":"string","format":"binary"}});
+        let mut required = vec!["file"];
+        for field in self.form {
+            properties[field.name] = field.parameter(false)["schema"].take();
+            if field.required {
+                required.push(field.name)
+            }
+        }
+        json!({"type":"object","properties":properties,"required":required})
+    }
+    pub fn operation_schema(&self, maximum: usize) -> serde_json::Value {
+        use serde_json::json;
+        let mut op = json!({
+           "operationId":format!("{}_{}_{}",self.router,self.operation,self.method.to_ascii_lowercase()),
+           "tags":[self.router],
+           "x-handler":self.operation,
+           "x-auth-required":!dashboard_auth::public_paths::anonymous(self.method,self.pattern),
+           "x-local-owner-required":dashboard_auth::middleware::requires_local_owner(self.pattern),
+           "x-max-body-bytes":dashboard_auth::body_limit::request_limit(self,maximum),
+           "parameters":self.parameters(),
+           "responses":{"default":{"description":"Gateway or host response"}}
+        });
+        if let Some(key) = dashboard_auth::native_http::collection_selector(self) {
+            op["x-scoped-profile-selector"] = json!(key);
+        }
+        if !self.body.is_empty() {
+            let (mime, body) = if self.body == "UploadFile" {
+                ("multipart/form-data", self.multipart_schema())
+            } else {
+                (
+                    "application/json",
+                    super::web_models::request_schema(self.body, self.required),
+                )
+            };
+            op["requestBody"] =
+                json!({"required":self.required,"content":{(mime):{"schema":body}}});
+        }
+        op
+    }
+}
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("GATEWAY_HEALTH_TIMEOUT", InputType::Number, Some("1")),
+        Input::new("GATEWAY_HEALTH_URL", InputType::Text, None),
+    ]
+};

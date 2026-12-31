@@ -87,3 +87,8 @@ pub fn log_safe_path(path: &str) -> String {
         })
         .collect()
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("NO_PROXY", InputType::Text, None)]
+};

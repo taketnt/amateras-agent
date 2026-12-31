@@ -132,6 +132,15 @@ pub fn identify_runtime(home: &Path, identity: &Value, descriptor: &Value) -> Va
     payload
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("MESSAGING_CWD", InputType::Text, None),
+        Input::new("TERMINAL_CWD", InputType::Text, None),
+        Input::new("TERMINAL_ENV", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod identify_tests {
     use super::*;

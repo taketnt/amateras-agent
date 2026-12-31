@@ -2,6 +2,8 @@ use crate::{agent::conversation_loop::run_conversation, tools::todo_tool::TodoSt
 use serde_json::Value;
 #[derive(Default)]
 pub struct Agent {
+    pub plugin_notices: crate::agent::plugin_live_notes::Notices,
+    pub pause_boundary: Option<crate::agent::estop::Boundary>,
     pub interrupts: std::sync::Arc<crate::agent::interrupt_control::InterruptControl>,
     pub usage: crate::agent::turn_usage::SessionUsage,
     pub turn_summary: crate::agent::turn_summary::TurnSummaryCollector,
@@ -17,6 +19,12 @@ pub struct Agent {
     pub(crate) result_policy: Option<crate::tools::results::ResultPolicy>,
 }
 impl Agent {
+    pub(crate) fn check_paused(&self) -> Result<(), String> {
+        if let Some(boundary) = &self.pause_boundary {
+            return boundary.check();
+        }
+        Ok(())
+    }
     /// Diagnostics for the last completed or stopped turn. No message text.
     pub fn retry_receipts(&self) -> &[Value] {
         &self.last_retry_receipts
@@ -87,3 +95,12 @@ impl Agent {
         )
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_API_CALL_STALE_TIMEOUT", InputType::Number, None),
+        Input::new("AMATERAS_API_TIMEOUT", InputType::Number, Some("1800.0")),
+        Input::new("TERMINAL_ENV", InputType::Text, None),
+    ]
+};

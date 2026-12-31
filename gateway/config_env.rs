@@ -134,3 +134,27 @@ pub fn apply_env_overrides(
     *data = proposal;
     Ok(())
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("API_SERVER_CORS_ORIGINS", InputType::Text, None),
+        Input::new("API_SERVER_KEY", InputType::Text, None),
+        Input::new(
+            "GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS",
+            InputType::Text,
+            None,
+        ),
+        Input::new("GATEWAY_RELAY_URL", InputType::Text, None),
+        Input::new("MSGRAPH_WEBHOOK_ACCEPTED_RESOURCES", InputType::Text, None),
+        Input::new(
+            "MSGRAPH_WEBHOOK_ALLOWED_SOURCE_CIDRS",
+            InputType::Text,
+            None,
+        ),
+        Input::new("MSGRAPH_WEBHOOK_CLIENT_STATE", InputType::Text, None),
+        Input::new("MSGRAPH_WEBHOOK_ENABLED", InputType::Flag, None),
+        Input::new("MSGRAPH_WEBHOOK_PORT", InputType::Integer, None),
+        Input::new("WEBHOOK_ENABLED", InputType::Flag, None),
+    ]
+};

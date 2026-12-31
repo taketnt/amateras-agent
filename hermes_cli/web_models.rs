@@ -1179,3 +1179,67 @@ pub fn valid_unset(path: &Value) -> bool {
             _ => false,
         }
 }
+
+fn shape_schema(kind: &str) -> Value {
+    use serde_json::json;
+    match kind {
+        "str" => json!({"type":"string"}),
+        "SecretStr" => json!({"type":"string","writeOnly":true,"format":"password"}),
+        "int" | "StrictInt" => json!({"type":"integer"}),
+        "int | str" => json!({"type":["integer","string"]}),
+        "bool" | "StrictBool" => json!({"type":"boolean"}),
+        "float" => json!({"type":"number"}),
+        "dict" => json!({"type":"object"}),
+        "Any" => json!({}),
+        _ => {
+            if let Some(t) = nested(kind, "list[") {
+                return json!({"type":"array","items":shape_schema(t)});
+            }
+            if let Some(t) = nested(kind, "dict[str, ") {
+                return json!({"type":"object","additionalProperties":shape_schema(t)});
+            }
+            if let Some(t) = nested(kind, "Optional[") {
+                return json!({"anyOf":[shape_schema(t),{"type":"null"}]});
+            }
+            if let Some(t) = nested(kind, "Literal[") {
+                return json!({"type":"string","enum":t.split(", ").map(|s|s.trim_matches('"')).collect::<Vec<_>>()});
+            }
+            json!({"$ref":format!("#/components/schemas/{kind}")})
+        }
+    }
+}
+pub fn request_schema(model: &str, required: bool) -> Value {
+    let schema = shape_schema(model);
+    if required {
+        schema
+    } else {
+        serde_json::json!({"anyOf":[schema,{"type":"null"}]})
+    }
+}
+/// Structural constraints only. Handler-specific rules still apply.
+pub fn components() -> Value {
+    use serde_json::json;
+    let mut out = json!({});
+    for &(name, strict, fields) in MODELS {
+        let mut properties = json!({});
+        let mut required = Vec::new();
+        for field in fields {
+            let mut schema = shape_schema(field.shape);
+            if let Some(n) = field.minimum {
+                schema["minimum"] = json!(n)
+            }
+            if let Some(n) = field.length {
+                schema["maxLength"] = json!(n)
+            }
+            if field.nullable {
+                schema = json!({"anyOf":[schema,{"type":"null"}]})
+            }
+            properties[field.name] = schema;
+            if field.required {
+                required.push(field.name)
+            }
+        }
+        out[name] = json!({"type":"object","additionalProperties":!strict,"required":required,"properties":properties})
+    }
+    out
+}

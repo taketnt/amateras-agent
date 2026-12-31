@@ -42,3 +42,12 @@ impl SlackConfig {
         }
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("SLACK_HOME_CHANNEL", InputType::Text, None),
+        Input::new("SLACK_HOME_CHANNEL_NAME", InputType::Text, None),
+        Input::new("SLACK_HOME_CHANNEL_THREAD_ID", InputType::Text, None),
+    ]
+};

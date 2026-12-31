@@ -6,8 +6,8 @@ impl ProviderTransport for BedrockTransport {
     fn api_mode(&self) -> &str {
         "bedrock_converse"
     }
-    fn convert_messages(&self, messages: &[Value], _params: &Value) -> Result<Value, String> {
-        adapter::convert_messages_to_converse(messages)
+    fn convert_messages(&self, messages: &[Value], params: &Value) -> Result<Value, String> {
+        adapter::convert_for_model(messages, params["model"].as_str())
     }
     fn convert_tools(&self, tools: &[Value]) -> Result<Value, String> {
         adapter::convert_tools_to_converse(tools)
@@ -19,7 +19,25 @@ impl ProviderTransport for BedrockTransport {
         tools: Option<&[Value]>,
         params: &Value,
     ) -> Result<Value, String> {
-        let mut out = self.convert_messages(messages, params)?;
+        let mut out = adapter::convert_for_model(messages, Some(model))?;
+        let cache = params["prompt_cache"] != false && adapter::model_supports_prompt_cache(model);
+        let marker = json!({"cachePoint":{"type":"default"}});
+        if cache {
+            if let Some(system) = out.get_mut("system").and_then(Value::as_array_mut) {
+                system.push(marker.clone())
+            }
+            if let Some(rows) = out["messages"].as_array_mut() {
+                if let Some(blocks) = rows
+                    .iter_mut()
+                    .rev()
+                    .nth(1)
+                    .and_then(|m| m["content"].as_array_mut())
+                    .filter(|b| !b.is_empty())
+                {
+                    blocks.push(marker.clone())
+                }
+            }
+        }
         out["modelId"] = json!(model);
         let mut config = json!({});
         for (input, key) in [
@@ -32,9 +50,24 @@ impl ProviderTransport for BedrockTransport {
                 config[key] = params[input].clone();
             }
         }
-        out["inferenceConfig"] = config;
-        if let Some(t) = tools.filter(|t| !t.is_empty()) {
-            out["toolConfig"] = json!({"tools":self.convert_tools(t)?});
+        if let Some(fields) =
+            adapter::apply_reasoning(model, &params["reasoning_config"], &mut config)
+        {
+            out["additionalModelRequestFields"] = fields
+        }
+        if config != json!({}) {
+            out["inferenceConfig"] = config
+        }
+        if let Some(t) = tools.filter(|t| !t.is_empty() && adapter::model_supports_tool_use(model))
+        {
+            let mut converted = self.convert_tools(t)?;
+            if cache {
+                converted
+                    .as_array_mut()
+                    .ok_or("invalid Converse tools")?
+                    .push(marker);
+            }
+            out["toolConfig"] = json!({"tools":converted});
         }
         if let Some(g) = params.get("guardrail_config") {
             out["guardrailConfig"] = g.clone();
@@ -44,20 +77,32 @@ impl ProviderTransport for BedrockTransport {
         Ok(out)
     }
     fn normalize_response(&self, response: &Value) -> Result<NormalizedResponse, String> {
+        if response.get("stream").is_some() {
+            return adapter::normalize_converse_stream_events(response);
+        }
+        if response["choices"].is_array() {
+            let mut normalized =
+                super::chat_completions::ChatCompletionsTransport.normalize_response(response)?;
+            if let Some(blocks) =
+                response["choices"][0]["message"]["bedrock_content_blocks"].as_array()
+            {
+                normalized.provider_data["bedrock_content_blocks"] = json!(blocks);
+            }
+            normalized.reasoning_promotion_veto = true;
+            return Ok(normalized);
+        }
         adapter::normalize_converse_response(response)
     }
     fn validate_response(&self, response: &Value) -> bool {
+        if response.get("stream").is_some() {
+            return adapter::normalize_converse_stream_events(response).is_ok();
+        }
         response["output"]["message"]["content"].is_array()
+            || super::chat_completions::ChatCompletionsTransport.validate_response(response)
     }
     fn map_finish_reason(&self, reason: &str) -> String {
-        super::types::map_finish_reason(
-            Some(reason),
-            &[
-                ("tool_use", "tool_calls"),
-                ("max_tokens", "length"),
-                ("guardrail_intervened", "content_filter"),
-                ("content_filtered", "content_filter"),
-            ],
-        )
+        adapter::lookup_stop_reason_to_finish_reason(reason)
+            .unwrap_or("stop")
+            .to_owned()
     }
 }

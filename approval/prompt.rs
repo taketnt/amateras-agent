@@ -68,6 +68,14 @@ pub fn prompt_dangerous_approval(
     if prompt.timeout.is_zero() {
         return Answer::Timeout;
     }
+    use crate::agent::redact_approval_display::sanitize_command_for_display;
+    let command = sanitize_command_for_display(prompt.display_command, false);
+    let description = sanitize_command_for_display(prompt.display_description, true);
+    let prompt = &Prompt {
+        display_command: &command,
+        display_description: &description,
+        ..*prompt
+    };
     let _window = wait.human_wait_window(prompt.session_key);
     let use_builtin = selected.is_none() || explicit_fallback;
     let mut attempt = match selected {

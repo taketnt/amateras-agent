@@ -207,7 +207,10 @@ pub fn clean_error_message(message: &str) -> String {
     if html_page_title(message).is_some() {
         return "Service temporarily unavailable (HTML error page returned)".into();
     }
-    let clean = message.split_whitespace().collect::<Vec<_>>().join(" ");
+    let clean = super::redact::diagnostic(message)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     if clean.chars().count() > 150 {
         format!("{}...", clean.chars().take(150).collect::<String>())
     } else {

@@ -1,9 +1,6 @@
 //! Produce one ShareGPT record at a time. The host owns the clock, the
 //! application-specific redactor, and any locking needed by the destination.
-use super::{
-    api_request_hooks::is_sensitive_hook_key,
-    redaction::{field_dumps::secret_key, prefix_matcher::mask_prefixes},
-};
+use super::{api_request_hooks::is_sensitive_hook_key, redaction::field_dumps::secret_key};
 use serde_json::{json, Value};
 
 pub type Redactor<'a> = dyn Fn(&str) -> Result<String, String> + 'a;
@@ -52,7 +49,7 @@ pub(super) fn text(input: &str, redact: &Redactor<'_>) -> Result<String, String>
 
 fn plain(input: &str, redact: &Redactor<'_>) -> Result<String, String> {
     let cleaned = redact(input)?;
-    mask_prefixes(&cleaned, &[]).map_err(str::to_owned)
+    Ok(super::redact::diagnostic(&cleaned))
 }
 
 /// Scrub leaves before JSON encoding, so replacements cannot damage the

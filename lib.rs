@@ -218,6 +218,14 @@ pub mod persistence {
     }
 }
 pub mod agent {
+    pub mod secret_sources {
+        pub mod _cache;
+        pub mod base;
+        pub mod bitwarden;
+        pub mod command;
+        pub mod onepassword;
+        pub mod registry;
+    }
     pub mod backend_identity;
     pub mod client_lifecycle;
     pub mod credential_auth_recovery;
@@ -232,10 +240,31 @@ pub mod agent {
     pub mod credential_source;
     pub mod credential_sources;
     pub mod custom_entry_pool;
+    pub mod file_safety;
     pub mod opencode_affinity;
     pub mod process_bootstrap;
     pub mod provider_route_hooks;
     pub mod proxy_bypass;
+    pub mod read_deny_index;
+    pub mod redact;
+    pub mod redact_approval_display;
+    pub mod redact_browser_input;
+    pub mod redact_command_segments;
+    pub mod redact_connstr;
+    pub mod redact_control_split;
+    pub mod redact_credential_stores;
+    pub mod redact_db_url;
+    pub mod redact_discord;
+    pub mod redact_headers;
+    pub mod redact_hermes_home;
+    pub mod redact_partial_keys;
+    pub mod redact_pattern_shape;
+    pub mod redact_phone_policy;
+    pub mod redact_secret_sources;
+    pub mod redact_spaced_cfg;
+    pub mod redact_structured;
+    pub mod redact_vault_values;
+    pub mod redact_zhipu;
     pub mod route_binding;
     pub mod route_verdicts;
     pub mod served_model;
@@ -1716,6 +1745,10 @@ pub mod plugins {
     }
 }
 pub mod hermes_cli {
+    pub mod debug;
+    pub mod debug_redaction;
+    pub mod debug_summary;
+    pub mod secret_snapshot;
     pub mod subcommands {
         pub mod _registry;
         pub mod _shared;

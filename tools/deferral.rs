@@ -3,7 +3,7 @@ use super::{
     registry::Owner,
     tool_labels::BRIDGE_TOOL_NAMES,
     tool_search_catalog::{
-        build_catalog, build_catalog_listing_with_form, resolve_search, CatalogEntry, Scope,
+        build_catalog, build_catalog_listing_with_form, resolve_with_loaded, CatalogEntry, Scope,
     },
     toolsets::CLIENT_SURFACE_TOOLSETS,
 };
@@ -29,6 +29,29 @@ fn number(v: &Value, default: f64) -> f64 {
         .filter(|n| n.is_finite())
         .unwrap_or(default)
 }
+const DEFAULT_DEFER: &[&str] = &[
+    "computer_use",
+    "session_search",
+    "image_generate",
+    "todo_list",
+    "process_manage",
+    "cronjob_manage",
+    "browser_vault",
+    "text_to_speech",
+    "drive_preview",
+    "gui_tour",
+    "desktop_preview",
+    "annotate_preview",
+    "manage_catalog",
+    "show_tip",
+    "desktop_project",
+    "close_terminal",
+    "set_theme",
+    "read_terminal",
+    "read_window_below",
+    "focus_pane",
+];
+#[derive(Clone, Debug)]
 pub struct ToolSearchConfig {
     pub enabled: &'static str,
     pub threshold_pct: f64,
@@ -88,7 +111,7 @@ pub fn is_deferrable_tool_name(scope: &Scope<'_>, cfg: &ToolSearchConfig, name: 
     if cfg
         .defer_tools
         .as_ref()
-        .is_some_and(|set| set.contains(name))
+        .map_or_else(|| DEFAULT_DEFER.contains(&name), |set| set.contains(name))
     {
         return true;
     }
@@ -115,7 +138,7 @@ pub fn bridge_tool_schemas(listing: Option<&str>) -> Vec<Value> {
         (
             "tool_search",
             format!(
-                "Search tools available in this session. {}",
+                "Search for available tools with up to seven distinct queries. Call loaded tools directly. Inspect other matches with tool_describe and invoke them with tool_call. {}",
                 listing.unwrap_or_default()
             ),
             "queries",
@@ -129,7 +152,7 @@ pub fn bridge_tool_schemas(listing: Option<&str>) -> Vec<Value> {
         ),
         (
             "tool_call",
-            "Request a deferred tool operation. Each operation requires authorization.".into(),
+            "Request one deferred operation by exact name. Supply its arguments as an object. Each operation requires authorization.".into(),
             "calls",
             json!({"calls":{"type":"array","minItems":1,"items":{"type":"object","required":["name","arguments"],"properties":{"name":{"type":"string"},"arguments":{"type":"object"}}}}}),
         ),
@@ -137,34 +160,151 @@ pub fn bridge_tool_schemas(listing: Option<&str>) -> Vec<Value> {
     specs.into_iter().map(|(name,desc,key,props)|json!({"type":"function","function":{"name":name,"description":desc,
         "parameters":{"type":"object","properties":props,"required":[key],"additionalProperties":false}}})).collect()
 }
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AssemblyStats {
+    pub activated: bool,
+    pub deferred_count: usize,
+    pub deferred_tokens: usize,
+    pub threshold_tokens: usize,
+    pub tier: u8,
+    pub listing_form: &'static str,
+}
+pub struct AssemblyResult {
+    pub tool_defs: Vec<Value>,
+    pub stats: AssemblyStats,
+}
 pub fn assemble_tool_defs(
     scope: &Scope<'_>,
     cfg: &ToolSearchConfig,
     context: usize,
 ) -> Checked<Vec<Value>> {
+    Ok(assemble(scope, cfg, context)?.tool_defs)
+}
+pub fn assemble(
+    scope: &Scope<'_>,
+    cfg: &ToolSearchConfig,
+    context: usize,
+) -> Checked<AssemblyResult> {
     if !scope.current() {
         return Err("stale selection");
     }
     let (eager, deferred) = classify_tools(scope, cfg);
-    let bridge = !deferred.is_empty() && BRIDGE_TOOL_NAMES.iter().all(|n| scope.bridge_allowed(n));
-    let mut out = vec![];
-    for entry in eager.iter().chain(deferred.iter().filter(|_| !bridge)) {
-        let (_, schema) = scope.lookup(&entry.name).ok_or("tool unavailable")?;
-        out.push(json!({"type":"function","function":schema}));
-    }
-    if bridge {
-        let listing = if cfg.listing == "off" {
-            None
+    let definition = |e: &CatalogEntry| -> Checked<Value> {
+        let (_, schema) = scope.lookup(&e.name).ok_or("tool unavailable")?;
+        Ok(json!({"type":"function","function":schema}))
+    };
+    let mut out = eager.iter().map(definition).collect::<Checked<Vec<_>>>()?;
+    let delayed = deferred
+        .iter()
+        .map(definition)
+        .collect::<Checked<Vec<_>>>()?;
+    let tokens = estimate_tokens_from_schemas(&delayed);
+    let active = should_activate(cfg, tokens, false)
+        && BRIDGE_TOOL_NAMES.iter().all(|n| scope.bridge_allowed(n));
+    let mut stats = AssemblyStats {
+        activated: active,
+        deferred_count: delayed.len(),
+        deferred_tokens: tokens,
+        threshold_tokens: listing_token_budget(cfg, context),
+        tier: 0,
+        listing_form: "none",
+    };
+    if active {
+        let (listing, form) = if cfg.listing == "off" {
+            (None, "none")
         } else {
-            build_catalog_listing_with_form(&deferred, listing_token_budget(cfg, context)).0
+            build_catalog_listing_with_form(&deferred, stats.threshold_tokens)
         };
-        out.extend(bridge_tool_schemas(listing.as_deref()));
+        stats.listing_form = form;
+        stats.tier = if matches!(form, "full" | "names" | "mixed") {
+            1
+        } else {
+            2
+        };
+        let mut bridge = bridge_tool_schemas(listing.as_deref());
+        bridge[0]["function"]["parameters"]["properties"]["limit"]["maximum"] =
+            cfg.max_search_limit.into();
+        bridge[2]["function"]["parameters"]["properties"]["calls"]["maxItems"] = 1.into();
+        out.extend(bridge);
+    } else {
+        out.extend(delayed)
     }
     if !scope.current() {
         return Err("stale selection");
     }
-    Ok(out)
+    Ok(AssemblyResult {
+        tool_defs: out,
+        stats,
+    })
 }
+
+pub fn session_tool_names(defs: &[Value]) -> BTreeSet<String> {
+    defs.iter()
+        .filter_map(|d| d["function"]["name"].as_str())
+        .filter(|n| !n.is_empty() && !is_bridge_tool(n))
+        .map(str::to_owned)
+        .collect()
+}
+pub fn scoped_deferrable_names(scope: &Scope<'_>, cfg: &ToolSearchConfig) -> BTreeSet<String> {
+    scope
+        .selection
+        .definitions
+        .keys()
+        .filter(|name| is_deferrable_tool_name(scope, cfg, name))
+        .cloned()
+        .collect()
+}
+/// Resolve a single local entry without mutating history, invoking the
+/// handler, or consulting any registry outside this selection.
+pub fn prepare_local_call(
+    scope: &Scope<'_>,
+    cfg: &ToolSearchConfig,
+    envelope: &Value,
+) -> Result<Entry, Value> {
+    prepare_rewritten_call(scope, cfg, envelope, |_, args| Ok(args.clone()))
+}
+pub(crate) fn prepare_rewritten_call(
+    scope: &Scope<'_>,
+    cfg: &ToolSearchConfig,
+    envelope: &Value,
+    rewrite: impl FnOnce(&str, &Value) -> Result<Value, Value>,
+) -> Result<Entry, Value> {
+    let reject = |message: &str| json!({"error":message,"executed":false});
+    if cfg.enabled == "off" || !scope.bridge_allowed("tool_call") {
+        return Err(reject("call unavailable"));
+    }
+    if envelope.get("calls").is_some()
+        && (envelope.get("name").is_some() || envelope.get("arguments").is_some())
+    {
+        return Err(reject("ambiguous tool call"));
+    }
+    let mut entries =
+        normalize_tool_call_entries(envelope).map_err(|_| reject("invalid tool call envelope"))?;
+    if entries.len() != 1 {
+        return Err(reject("Use one local tool per tool_call."));
+    }
+    let mut entry = entries.pop().ok_or_else(|| reject("missing call"))?;
+    if entry.name.starts_with("connectors__") || is_bridge_tool(&entry.name) {
+        return Err(reject("tool unavailable"));
+    }
+    let (target, schema) = scope
+        .lookup(&entry.name)
+        .ok_or_else(|| reject("tool unavailable"))?;
+    if !is_deferrable_tool_name(scope, cfg, &entry.name) {
+        return Err(reject("Already loaded. Call the tool directly."));
+    }
+    entry.arguments = checked_arguments(
+        schema,
+        target.is_builtin().then_some(&target.schema),
+        &rewrite(&entry.name, &entry.arguments)?,
+    )
+    .map_err(|e| e.response())?;
+    if !scope.current() {
+        return Err(reject("stale selection"));
+    }
+    Ok(entry)
+}
+
 fn strings(v: &Value, dedupe: bool, max: usize) -> Checked<Vec<String>> {
     let items = if v.is_string() {
         std::slice::from_ref(v)
@@ -189,13 +329,44 @@ fn strings(v: &Value, dedupe: bool, max: usize) -> Checked<Vec<String>> {
     }
     Ok(out)
 }
-#[derive(Default)]
+/// Turn-local counters. No queries, tool names, arguments or requester identifiers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SearchUsage {
+    pub calls: usize,
+    pub queries: usize,
+    pub hits: usize,
+    pub no_hits: usize,
+    pub loaded: usize,
+    pub partial: usize,
+    pub refused: usize,
+}
+impl SearchUsage {
+    fn record(&mut self, results: &[Value], hits: usize, refused: bool) {
+        self.calls = self.calls.saturating_add(1);
+        self.queries = self.queries.saturating_add(results.len());
+        self.hits = self.hits.saturating_add(hits);
+        self.no_hits = self.no_hits.saturating_add(usize::from(hits == 0));
+        self.refused = self.refused.saturating_add(usize::from(refused));
+        for row in results {
+            match row["outcome"].as_str() {
+                Some("loaded") => self.loaded = self.loaded.saturating_add(1),
+                Some("partial") => self.partial = self.partial.saturating_add(1),
+                _ => (),
+            }
+        }
+    }
+}
+#[derive(Clone, Default)]
 pub struct SearchLedger {
+    usage: SearchUsage,
     shown: BTreeSet<String>,
     misses: usize,
     turn: Option<(String, String, String)>,
 }
 impl SearchLedger {
+    pub fn usage(&self) -> SearchUsage {
+        self.usage
+    }
     pub fn refused(&self) -> bool {
         self.misses >= 6
     }
@@ -219,6 +390,7 @@ pub fn dispatch_tool_search(
     if !scope.bridge_allowed("tool_search") || cfg.enabled == "off" {
         return Err("search unavailable");
     }
+    let queries = strings(&args["queries"], false, 7)?;
     let turn = (
         scope.ctx.session_key.clone(),
         scope.ctx.turn_id.clone(),
@@ -230,60 +402,80 @@ pub fn dispatch_tool_search(
             ..Default::default()
         }
     }
-    let queries = strings(&args["queries"], false, 7)?;
     let limit = number(&args["limit"], cfg.search_default_limit as f64)
         .clamp(1., cfg.max_search_limit.max(1) as f64) as usize;
     let (loaded, deferred) = classify_tools(scope, cfg);
+    let sources = super::tool_search_catalog::source_summary(&deferred);
     let mut tools = json!({});
     let mut results = vec![];
     let refused = ledger.refused();
     for query in &queries {
         let safe = (scope.preview)(query).unwrap_or_default();
         if refused {
-            results.push(json!({"query":safe,"outcome":"none","matches":[],"refused":true}));
+            results.push(json!({"query":safe,"outcome":"none","matches":[],"refused":true,"notice":"Search stopped for this turn. Use another approach."}));
             continue;
         }
-        let hits = resolve_search(&deferred, query, limit);
+        let resolution = resolve_with_loaded(&deferred, &loaded, query, limit);
+        let hits = resolution.hits;
         let mut names = Vec::new();
-        let mut direct = Vec::new();
-        let mut outcome = if hits.iter().any(|h| h.strong) {
-            "found"
-        } else if hits.is_empty() {
-            "none"
-        } else {
-            "partial"
-        };
-        if outcome != "found" {
-            for hit in resolve_search(&loaded, query, 2)
-                .into_iter()
-                .filter(|h| h.strong)
-            {
-                scope.lookup(&hit.entry.name).ok_or("tool unavailable")?;
-                direct.push(hit.entry.name.clone());
-            }
-            if !direct.is_empty() {
-                outcome = "loaded"
-            }
+        let mut tiers = json!({});
+        let mut partial = false;
+        let direct = resolution.loaded;
+        let outcome = resolution.outcome;
+        for name in &direct {
+            scope.lookup(name).ok_or("tool unavailable")?;
         }
         if direct.is_empty() {
             for hit in hits {
                 let entry = hit.entry;
+                partial |= !hit.strong;
+                tiers[entry.name.as_str()] = json!({"tier":if hit.strong{"strong"}else{"partial"},"missing":hit.missing.iter().filter_map(|s|(scope.preview)(s)).collect::<Vec<_>>()});
                 let (_, schema) = scope.lookup(&entry.name).ok_or("tool unavailable")?;
                 names.push(entry.name.clone());
-                let required = schema["parameters"]["required"]
+                let required: Vec<String> = schema["parameters"]["required"]
                     .as_array()
-                    .cloned()
-                    .unwrap_or_default();
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .take(32)
+                    .map(|s| s.chars().take(64).collect())
+                    .collect();
                 tools[entry.name.as_str()] = json!({"source":entry.source,"source_name":entry.source_name,
                     "description":entry.description.chars().take(500).collect::<String>(),"required":required});
             }
         }
         let mut group = json!({"query":safe,"outcome":outcome,"matches":names});
         if !direct.is_empty() {
+            group["hint"] = json!("Already loaded. Call the tool directly.");
             group["loaded"] = json!(direct);
             names.extend(direct)
         }
-        if ledger.observe(&names) {
+        if !resolution.unmatched.is_empty() {
+            // A masked query must not be recoverable from individual terms.
+            if safe == *query {
+                group["unmatched"] = json!(resolution.unmatched)
+            }
+        }
+        if partial && safe == *query {
+            group["match"] = tiers;
+        }
+        if matches!(outcome, "partial" | "none") {
+            let mut hint = if outcome == "none" {
+                if !sources.is_empty() {
+                    group["available_sources"] = json!(sources);
+                }
+                "No match. Try another approach.".to_owned()
+            } else {
+                "Check the closest matches before use.".to_owned()
+            };
+            if super::tool_search_catalog::asks_to_publish(query) {
+                hint.push_str(
+                    " Do not publish files to a public service without explicit permission.",
+                )
+            }
+            group["hint"] = hint.into();
+        }
+        if !scope.ctx.turn_id.is_empty() && ledger.observe(&names) {
             group["notice"] =
                 json!("No new tools. Stop rephrasing this request and use another approach.")
         }
@@ -292,6 +484,9 @@ pub fn dispatch_tool_search(
     if !scope.current() {
         return Err("stale selection");
     }
+    ledger
+        .usage
+        .record(&results, tools.as_object().map_or(0, |m| m.len()), refused);
     Ok(
         json!({"queries":results.iter().map(|v|&v["query"]).collect::<Vec<_>>(),"total_available":deferred.len(),"tools":tools,"results":results}),
     )
@@ -305,10 +500,16 @@ pub fn dispatch_tool_describe(
         return Err("description unavailable");
     }
     let mut tools = json!({});
-    let mut unavailable = false;
+    let mut not_found = 0;
+    let mut errors = json!({});
     for name in strings(&args["names"], true, 10)? {
         if !is_deferrable_tool_name(scope, cfg, &name) {
-            unavailable = true;
+            let safe = (scope.preview)(&name).unwrap_or_default();
+            if scope.lookup(&name).is_some() {
+                errors[safe] = json!("Already loaded. Call the tool directly.")
+            } else {
+                not_found += 1
+            }
             continue;
         }
         let (_, schema) = scope.lookup(&name).ok_or("tool unavailable")?;
@@ -319,75 +520,423 @@ pub fn dispatch_tool_describe(
     if !scope.current() {
         return Err("stale selection");
     }
-    Ok(json!({"tools":tools,"unavailable":unavailable}))
+    let mut response = json!({"tools":tools,"unavailable":not_found>0||errors!=json!({})});
+    if not_found > 0 {
+        response["not_found_count"] = json!(not_found);
+        response["hint"] = json!("Refresh the list with tool_search.")
+    }
+    if errors != json!({}) {
+        response["errors"] = errors
+    }
+    Ok(response)
 }
-fn validate(schema: &Value, v: &Value, depth: usize) -> Checked<()> {
-    if depth > 64 || schema == false || schema.get("$ref").is_some() {
-        return Err("unsupported schema");
-    }
-    if let Some(kind) = schema["type"].as_str() {
-        let ok = match kind {
-            "object" => v.is_object(),
-            "array" => v.is_array(),
-            "integer" => v.is_i64() || v.is_u64(),
-            "number" => v.is_number(),
-            "string" => v.is_string(),
-            "boolean" => v.is_boolean(),
-            "null" => v.is_null(),
-            _ => false,
-        };
-        if !ok {
-            return Err("invalid argument type");
+/// A repair hint contains schema paths, never values supplied by the caller.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ArgumentProblem {
+    pub path: String,
+    pub constraint: &'static str,
+    pub message: &'static str,
+}
+impl ArgumentProblem {
+    fn at(path: &str, constraint: &'static str, message: &'static str) -> Self {
+        Self {
+            path: path.into(),
+            constraint,
+            message,
         }
     }
-    if schema.get("const").is_some_and(|c| c != v)
-        || schema["enum"].as_array().is_some_and(|a| !a.contains(v))
+    pub fn response(&self) -> Value {
+        json!({"error":self.message,"path":self.path,"constraint":self.constraint,"executed":false,
+        "hint":"Check the parameters with tool_describe and retry tool_call with corrected arguments."})
+    }
+}
+type Validation = Result<(), ArgumentProblem>;
+fn property_path(base: &str, key: &str) -> String {
+    let mut bytes = key.bytes();
+    if bytes
+        .next()
+        .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
     {
-        return Err("invalid argument choice");
+        format!("{base}.{key}")
+    } else {
+        format!("{base}[{}]", json!(key))
     }
-    if let Some(obj) = v.as_object() {
-        if schema["required"].as_array().is_some_and(|a| {
-            a.iter()
-                .filter_map(Value::as_str)
-                .any(|k| !obj.contains_key(k))
-        }) {
-            return Err("required argument missing");
-        }
-        for (k, item) in obj {
-            if let Some(child) = schema["properties"].get(k) {
-                validate(child, item, depth + 1)?
-            } else if let Some(extra) = schema.get("additionalProperties") {
-                validate(extra, item, depth + 1)?
-            }
-        }
+}
+fn type_matches(kind: &Value, v: &Value) -> bool {
+    match kind.as_str() {
+        Some("object") => v.is_object(),
+        Some("array") => v.is_array(),
+        Some("integer") => v.is_i64() || v.is_u64() || v.as_f64().is_some_and(|n| n.fract() == 0.),
+        Some("number") => v.is_number(),
+        Some("boolean") => v.is_boolean(),
+        Some("string") => v.is_string(),
+        Some("null") => v.is_null(),
+        _ => false,
     }
-    if let Some(items) = v.as_array() {
-        if let Some(child) = schema.get("items") {
-            for item in items {
-                validate(child, item, depth + 1)?
-            }
-        }
-        if schema["minItems"]
-            .as_u64()
-            .is_some_and(|n| n > items.len() as u64)
-            || schema["maxItems"]
-                .as_u64()
-                .is_some_and(|n| n < items.len() as u64)
-        {
-            return Err("invalid item count");
-        }
+}
+fn compare_numbers(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
+    let integer = |x: &Value| {
+        x.as_i64()
+            .map(i128::from)
+            .or_else(|| x.as_u64().map(i128::from))
+    };
+    if let (Some(x), Some(y)) = (integer(a), integer(b)) {
+        return Some(x.cmp(&y));
     }
-    if let Some(n) = v.as_f64() {
-        if schema["minimum"].as_f64().is_some_and(|x| n < x)
-            || schema["maximum"].as_f64().is_some_and(|x| n > x)
-            || schema["exclusiveMinimum"].as_f64().is_some_and(|x| n <= x)
-            || schema["exclusiveMaximum"].as_f64().is_some_and(|x| n >= x)
-        {
-            return Err("number out of range");
-        }
+    a.as_f64()?.partial_cmp(&b.as_f64()?)
+}
+fn check_length(
+    schema: &Value,
+    path: &str,
+    n: usize,
+    min: &'static str,
+    max: &'static str,
+    skip_max: bool,
+) -> Validation {
+    if schema[min].as_u64().is_some_and(|m| (n as u64) < m) {
+        return Err(ArgumentProblem::at(
+            path,
+            min,
+            "too few elements or characters",
+        ));
+    }
+    if !skip_max && schema[max].as_u64().is_some_and(|m| n as u64 > m) {
+        return Err(ArgumentProblem::at(
+            path,
+            max,
+            "too many elements or characters",
+        ));
     }
     Ok(())
 }
+
+/// Bound both recursion and branching. A schema may contain local pointers
+/// but can never cause a file read or a network request.
+struct SchemaCheck<'a> {
+    root: &'a Value,
+    own: &'a Value,
+    remaining: usize,
+}
+impl SchemaCheck<'_> {
+    fn visit(&mut self, s: &Value, own: &Value, v: &Value, path: &str, depth: usize) -> Validation {
+        let fail = |key, message| ArgumentProblem::at(path, key, message);
+        if depth > 64 || self.remaining == 0 || path.len() > 8192 {
+            return Err(fail("budget", "schema validation limit exceeded"));
+        }
+        self.remaining -= 1;
+        if s == true {
+            return Ok(());
+        }
+        if s == false {
+            return Err(fail("false", "value not allowed"));
+        }
+        if !s.is_object() {
+            return Err(fail("schema", "invalid parameter schema"));
+        }
+        if let Some(reference) = s.get("$ref") {
+            let pointer = reference
+                .as_str()
+                .and_then(super::schema_sanitizer::pointer)
+                .filter(|r| r.is_empty() || r.starts_with('/'))
+                .ok_or_else(|| fail("$ref", "non-local reference unavailable"))?;
+            let target = self
+                .root
+                .pointer(&pointer)
+                .ok_or_else(|| fail("$ref", "unresolved local schema"))?;
+            self.visit(
+                target,
+                self.own.pointer(&pointer).unwrap_or(&Value::Null),
+                v,
+                path,
+                depth + 1,
+            )?;
+        }
+        let nullable = v.is_null() && s["nullable"] == true;
+        if let Some(kind) = s.get("type") {
+            if !nullable
+                && !type_matches(kind, v)
+                && !kind
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|k| type_matches(k, v)))
+            {
+                return Err(fail("type", "invalid argument type"));
+            }
+        } else if nullable {
+            return Ok(());
+        }
+        if s.get("const").is_some_and(|c| c != v) {
+            return Err(fail("const", "invalid argument choice"));
+        }
+        if s["enum"].as_array().is_some_and(|a| !a.contains(v)) {
+            return Err(fail("enum", "invalid argument choice"));
+        }
+        for key in ["allOf", "oneOf", "anyOf"] {
+            if let Some(list) = s[key].as_array() {
+                let mut hits = 0;
+                for (i, branch) in list.iter().enumerate() {
+                    let check = self.visit(branch, &own[key][i], v, path, depth + 1);
+                    if key == "allOf" {
+                        check?;
+                        continue;
+                    }
+                    if Self::matched(check)? {
+                        hits += 1
+                    }
+                }
+                if key == "anyOf" && hits == 0 || key == "oneOf" && hits != 1 {
+                    return Err(fail(key, "no unique matching parameter shape"));
+                }
+            }
+        }
+        if let Some(not) = s.get("not") {
+            if Self::matched(self.visit(not, &own["not"], v, path, depth + 1))? {
+                return Err(fail("not", "excluded parameter shape"));
+            }
+        }
+        if let Some(cond) = s.get("if") {
+            let key = if Self::matched(self.visit(cond, &own["if"], v, path, depth + 1))? {
+                "then"
+            } else {
+                "else"
+            };
+            if let Some(branch) = s.get(key) {
+                self.visit(branch, &own[key], v, path, depth + 1)?
+            }
+        }
+        if let Some(obj) = v.as_object() {
+            check_length(s, path, obj.len(), "minProperties", "maxProperties", false)?;
+            if let Some(required) = s["required"].as_array() {
+                for key in required.iter().filter_map(Value::as_str) {
+                    if !obj.contains_key(key) {
+                        return Err(ArgumentProblem::at(
+                            &property_path(path, key),
+                            "required",
+                            "required argument missing",
+                        ));
+                    }
+                }
+            }
+            if let Some(deps) = s["dependentRequired"].as_object() {
+                for (k, required) in deps {
+                    if obj.contains_key(k)
+                        && required.as_array().is_some_and(|a| {
+                            a.iter()
+                                .filter_map(Value::as_str)
+                                .any(|key| !obj.contains_key(key))
+                        })
+                    {
+                        return Err(fail("dependentRequired", "related argument missing"));
+                    }
+                }
+            }
+            // Draft-07 uses "dependencies" for both property lists and
+            // conditional schemas. Later drafts split the two forms.
+            for keyword in ["dependencies", "dependentSchemas"] {
+                if let Some(rules) = s[keyword].as_object() {
+                    for (trigger, rule) in rules {
+                        if !obj.contains_key(trigger) {
+                            continue;
+                        }
+                        if keyword == "dependencies" && rule.is_array() {
+                            if rule
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(Value::as_str)
+                                .any(|key| !obj.contains_key(key))
+                            {
+                                return Err(fail(keyword, "related argument missing"));
+                            }
+                        } else {
+                            self.visit(rule, &own[keyword][trigger], v, path, depth + 1)?
+                        }
+                    }
+                }
+            }
+            for (key, item) in obj {
+                let child_path = property_path(path, key);
+                if let Some(rule) = s.get("propertyNames") {
+                    self.visit(
+                        rule,
+                        &own["propertyNames"],
+                        &json!(key),
+                        &child_path,
+                        depth + 1,
+                    )?
+                }
+                let mut found = false;
+                if let Some(rule) = s["properties"].get(key) {
+                    self.visit(rule, &own["properties"][key], item, &child_path, depth + 1)?;
+                    found = true;
+                }
+                if let Some(patterns) = s["patternProperties"].as_object() {
+                    for (pattern, rule) in patterns {
+                        if self.pattern(pattern, key, path)? {
+                            self.visit(
+                                rule,
+                                &own["patternProperties"][pattern],
+                                item,
+                                &child_path,
+                                depth + 1,
+                            )?;
+                            found = true;
+                        }
+                    }
+                }
+                if !found {
+                    if let Some(rule) = s.get("additionalProperties") {
+                        if rule == false {
+                            return Err(ArgumentProblem::at(
+                                &child_path,
+                                "additionalProperties",
+                                "unexpected argument",
+                            ));
+                        }
+                        self.visit(
+                            rule,
+                            &own["additionalProperties"],
+                            item,
+                            &child_path,
+                            depth + 1,
+                        )?
+                    }
+                }
+            }
+        }
+        if let Some(items) = v.as_array() {
+            let handler_limit = s["minItems"] != s["maxItems"] && own["maxItems"] == s["maxItems"];
+            check_length(s, path, items.len(), "minItems", "maxItems", handler_limit)?;
+            if s["uniqueItems"] == true {
+                let mut seen = BTreeSet::new();
+                for item in items {
+                    if !seen.insert(item.to_string()) {
+                        return Err(fail("uniqueItems", "duplicate array item"));
+                    }
+                }
+            }
+            let mut contains = 0;
+            for (i, item) in items.iter().enumerate() {
+                let sub = format!("{path}[{i}]");
+                if let Some(rule) = s["prefixItems"].get(i) {
+                    self.visit(rule, &own["prefixItems"][i], item, &sub, depth + 1)?
+                } else if s["items"].is_array() {
+                    if let Some(rule) = s["items"].get(i) {
+                        self.visit(rule, &own["items"][i], item, &sub, depth + 1)?
+                    } else if let Some(rule) = s.get("additionalItems") {
+                        if rule == false {
+                            return Err(fail("additionalItems", "extra tuple item"));
+                        }
+                        self.visit(rule, &own["additionalItems"], item, &sub, depth + 1)?
+                    }
+                } else if let Some(rule) = s.get("items") {
+                    self.visit(rule, &own["items"], item, &sub, depth + 1)?
+                }
+                if let Some(rule) = s.get("contains") {
+                    if Self::matched(self.visit(rule, &own["contains"], item, &sub, depth + 1))? {
+                        contains += 1u64
+                    }
+                }
+            }
+            if s.get("contains").is_some()
+                && (contains < s["minContains"].as_u64().unwrap_or(1)
+                    || contains > s["maxContains"].as_u64().unwrap_or(u64::MAX))
+            {
+                return Err(fail("contains", "invalid count of matching items"));
+            }
+        }
+        if let Some(text) = v.as_str() {
+            check_length(
+                s,
+                path,
+                text.chars().count(),
+                "minLength",
+                "maxLength",
+                false,
+            )?;
+            if let Some(pattern) = s["pattern"].as_str() {
+                if !self.pattern(pattern, text, path)? {
+                    return Err(fail("pattern", "invalid string format"));
+                }
+            }
+        }
+        if v.is_number() {
+            for key in ["minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum"] {
+                let Some(ord) = compare_numbers(v, &s[key]) else {
+                    continue;
+                };
+                let bad = match key {
+                    "minimum" => ord.is_lt(),
+                    "exclusiveMinimum" => !ord.is_gt(),
+                    "maximum" => ord.is_gt() && own[key] != s[key],
+                    _ => !ord.is_lt() && own[key] != s[key],
+                };
+                if bad {
+                    return Err(fail(key, "number out of range"));
+                }
+            }
+            if let Some(m) = s["multipleOf"].as_f64() {
+                let ratio = v.as_f64().unwrap_or(f64::NAN) / m;
+                if m <= 0.
+                    || !ratio.is_finite()
+                    || (ratio - ratio.round()).abs() > f64::EPSILON * ratio.abs() * 2.
+                {
+                    return Err(fail("multipleOf", "invalid numeric increment"));
+                }
+            }
+        }
+        Ok(())
+    }
+    fn matched(result: Validation) -> Result<bool, ArgumentProblem> {
+        match result {
+            Ok(()) => Ok(true),
+            Err(e) if matches!(e.constraint, "budget" | "schema" | "$ref") => Err(e),
+            Err(_) => Ok(false),
+        }
+    }
+    fn pattern(&mut self, pattern: &str, text: &str, path: &str) -> Result<bool, ArgumentProblem> {
+        let cost = pattern
+            .len()
+            .saturating_add(1)
+            .saturating_mul(text.len() / 256 + 1);
+        self.remaining = self.remaining.checked_sub(cost).ok_or_else(|| {
+            ArgumentProblem::at(path, "budget", "pattern validation limit exceeded")
+        })?;
+        regex_lite::RegexBuilder::new(pattern)
+            .size_limit(256 * 1024)
+            .build()
+            .map(|re| re.is_match(text))
+            .map_err(|_| ArgumentProblem::at(path, "schema", "unsupported regular expression"))
+    }
+}
+
+/// Apply the same coercion as direct dispatch on a private copy. Only a
+/// built-in handler's own upper limits may be enforced by that handler.
+pub fn checked_arguments(
+    schema: &Value,
+    own: Option<&Value>,
+    args: &Value,
+) -> Result<Value, ArgumentProblem> {
+    if !args.is_object() {
+        return Err(ArgumentProblem::at("arguments", "type", "expected object"));
+    }
+    let mut candidate = args.clone();
+    let Some(params) = schema.get("parameters").filter(|s| !s.is_null()) else {
+        return Ok(candidate);
+    };
+    super::arg_coercion::coerce_tool_args(params, &mut candidate, schema["strict"] == true);
+    let own = own
+        .and_then(|s| s.get("parameters"))
+        .unwrap_or(&Value::Null);
+    SchemaCheck {
+        root: params,
+        own,
+        remaining: 32768,
+    }
+    .visit(params, own, &candidate, "arguments", 0)?;
+    Ok(candidate)
+}
+
 pub fn validate_deferred_call_args(
     scope: &Scope<'_>,
     cfg: &ToolSearchConfig,
@@ -405,7 +954,9 @@ pub fn validate_deferred_call_args(
     {
         return Err("invalid arguments");
     }
-    validate(&schema["parameters"], args, 0)
+    checked_arguments(schema, entry.is_builtin().then_some(&entry.schema), args)
+        .map(|_| ())
+        .map_err(|e| e.message)
 }
 pub fn resolve_underlying_call(
     scope: &Scope<'_>,
@@ -432,7 +983,12 @@ mod tests {
         let cfg = ToolSearchConfig::from_raw(&json!({"threshold_pct":5,"max_search_limit":3}));
         assert_eq!(listing_token_budget(&cfg, 10000), 500);
         assert_eq!(cfg.search_default_limit, 3);
-        assert!(validate(&json!({"type":"object","required":["key"]}), &json!({}), 0).is_err());
+        assert!(checked_arguments(
+            &json!({"parameters":{"type":"object","required":["key"]}}),
+            None,
+            &json!({})
+        )
+        .is_err());
     }
     #[test]
     fn never_expose_denied_entries() {

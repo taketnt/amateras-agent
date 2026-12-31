@@ -38,7 +38,7 @@ fn renames(node: &Value) -> HashMap<String, String> {
     }
     out
 }
-fn pointer(reference: &str) -> Option<String> {
+pub(super) fn pointer(reference: &str) -> Option<String> {
     let mut bytes = reference.strip_prefix('#')?.bytes();
     let mut raw = vec![];
     while let Some(b) = bytes.next() {

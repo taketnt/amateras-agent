@@ -178,12 +178,13 @@ pub fn labels_for_call(scope: &Scope<'_>, name: &str, args: &Value) -> Vec<ToolL
     if !scope.bridge_allowed(name) {
         return vec![];
     }
-    args["calls"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or(std::slice::from_ref(args))
+    let Ok(entries) = crate::session_rules::tool_call_entries::normalize_tool_call_entries(args)
+    else {
+        return vec![];
+    };
+    entries
         .iter()
-        .filter_map(|call| label_for_tool_name(scope, call["name"].as_str()?, &call["arguments"]))
+        .filter_map(|e| label_for_tool_name(scope, &e.name, &e.arguments))
         .collect()
 }
 #[test]

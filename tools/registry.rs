@@ -90,6 +90,10 @@ fn valid(s: &str) -> bool {
     !s.is_empty() && s.trim() == s && !s.chars().any(char::is_control)
 }
 type Entries = BTreeMap<String, ToolEntry>;
+pub(crate) enum DispatchArgs<'a> {
+    Raw(&'a Value),
+    Normalized(&'a Value),
+}
 #[derive(Default)]
 pub struct ToolRegistry {
     next_registration: u64,
@@ -396,7 +400,9 @@ impl ToolRegistry {
         let Some(gate) = gate else {
             return error("approval unavailable");
         };
-        match self.prepare_dispatch(ctx, gate, selection, name, args, |_| Ok(())) {
+        match self.prepare_dispatch(ctx, gate, selection, name, DispatchArgs::Raw(args), |_| {
+            Ok(())
+        }) {
             Ok(work) => work(),
             Err(refusal) => refusal,
         }
@@ -409,10 +415,14 @@ impl ToolRegistry {
         gate: &mut ScopedGate,
         selection: &Selection,
         name: &str,
-        args: &Value,
+        input: DispatchArgs<'_>,
         additional: impl FnOnce(&Value) -> Result<(), &'static str>,
     ) -> Result<Box<dyn FnOnce() -> String + Send>, String> {
         let name = canonical_name(name);
+        let (args, raw) = match input {
+            DispatchArgs::Raw(args) => (args, true),
+            DispatchArgs::Normalized(args) => (args, false),
+        };
         if !selection.current(self, ctx) || !args.is_object() {
             return Err(error("invalid tool invocation or stale selection"));
         }
@@ -432,11 +442,13 @@ impl ToolRegistry {
             return Err(error("MCP dispatch requires server-specific authorization"));
         }
         let mut normalized = args.clone();
-        super::arg_coercion::coerce_tool_args(
-            &schema["parameters"],
-            &mut normalized,
-            schema["strict"] == true,
-        );
+        if raw {
+            super::arg_coercion::coerce_tool_args(
+                &schema["parameters"],
+                &mut normalized,
+                schema["strict"] == true,
+            );
+        }
         let entry = ArgumentEntry::new(name, schema, e.is_builtin());
         let (refused, unknown, valid) = check_tool_args(Some(&entry), &normalized);
         if let Some(reason) = refused {

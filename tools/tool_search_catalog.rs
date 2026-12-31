@@ -444,6 +444,164 @@ pub fn search_catalog<'a>(
         .map(|h| h.entry)
         .collect()
 }
+/// A direct match refers to a tool already present on the wire. Its
+/// parameters should not be sent a second time as a discovery result.
+pub struct Resolution<'a> {
+    pub outcome: &'static str,
+    pub hits: Vec<Match<'a>>,
+    pub loaded: Vec<String>,
+    pub unmatched: Vec<String>,
+}
+fn exact<'a>(catalog: &'a [CatalogEntry], query: &str) -> Option<&'a CatalogEntry> {
+    let mut suffix = None;
+    let mut ambiguous = false;
+    for entry in catalog {
+        if entry.name.eq_ignore_ascii_case(query) {
+            return Some(entry);
+        }
+        if entry
+            .name
+            .rsplit("__")
+            .next()
+            .is_some_and(|s| s.eq_ignore_ascii_case(query))
+        {
+            ambiguous |= suffix.is_some();
+            suffix = Some(entry);
+        }
+    }
+    if ambiguous {
+        None
+    } else {
+        suffix
+    }
+}
+fn meaningful(query: &str) -> BTreeSet<String> {
+    words(query)
+        .into_iter()
+        .filter(|w| !STOP.split_whitespace().any(|s| w == s))
+        .collect()
+}
+fn states_purpose(entry: &CatalogEntry, terms: &BTreeSet<String>) -> bool {
+    let first = words(&first_sentence(&entry.description))
+        .into_iter()
+        .map(|s| stem(&s))
+        .collect::<BTreeSet<_>>();
+    terms.iter().any(|t| {
+        entry.fields.get(t).is_some_and(|n| *n > 1) || group(t).is_none() && first.contains(t)
+    })
+}
+pub fn resolve_with_loaded<'a>(
+    catalog: &'a [CatalogEntry],
+    loaded: &[CatalogEntry],
+    query: &str,
+    limit: usize,
+) -> Resolution<'a> {
+    let mut result = Resolution {
+        outcome: "none",
+        hits: vec![],
+        loaded: vec![],
+        unmatched: vec![],
+    };
+    let query = query.trim();
+    if limit == 0 || query.is_empty() || query.len() > 4096 {
+        return result;
+    }
+    let precise = exact(catalog, query);
+    if precise.is_none() {
+        let direct = query.split_whitespace().collect::<Vec<_>>().join("_");
+        if let Some(e) = exact(loaded, &direct) {
+            result.outcome = "loaded";
+            result.loaded.push(e.name.clone());
+            return result;
+        }
+    }
+    let mut terms = words(query).into_iter().collect();
+    let services = anchors(catalog, &mut terms);
+    let precise = precise.or_else(|| {
+        if services.is_empty() {
+            return None;
+        }
+        let tail = words(query)
+            .into_iter()
+            .filter(|w| terms.contains(w))
+            .collect::<Vec<_>>()
+            .join("_");
+        let mut matches = catalog.iter().filter(|e| {
+            services.contains(e.service())
+                && e.name
+                    .rsplit("__")
+                    .next()
+                    .is_some_and(|s| s.eq_ignore_ascii_case(&tail))
+        });
+        let first = matches.next()?;
+        matches.next().is_none().then_some(first)
+    });
+    let mut hits = resolve_search(catalog, query, limit);
+    if let Some(e) = precise {
+        hits.retain(|h| h.entry.name != e.name);
+        hits.insert(
+            0,
+            Match {
+                entry: e,
+                strong: true,
+                missing: vec![],
+                coverage: 1.,
+                relevance: f64::MAX,
+            },
+        );
+        hits.truncate(limit);
+    }
+    let terms = meaningful(query);
+    if hits.iter().any(|h| h.strong) {
+        result.outcome = "found";
+    } else {
+        if services.is_empty() {
+            let stems = terms.iter().map(|w| stem(w)).collect::<BTreeSet<_>>();
+            let tokens = words(query)
+                .into_iter()
+                .map(|w| stem(&w))
+                .collect::<BTreeSet<_>>();
+            result.loaded = resolve_search(loaded, query, loaded.len())
+                .into_iter()
+                .filter(|hit| {
+                    let name = words(&hit.entry.name);
+                    hit.strong && states_purpose(hit.entry, &stems)
+                        || !name.is_empty() && name.iter().all(|w| tokens.contains(&stem(w)))
+                })
+                .take(2)
+                .map(|m| m.entry.name.clone())
+                .collect();
+            if !result.loaded.is_empty() {
+                result.outcome = "loaded";
+                return result;
+            }
+        }
+        if let Some(hit) = hits.first() {
+            result.outcome = "partial";
+            result.unmatched = hit.missing.clone()
+        } else {
+            result.unmatched = terms.into_iter().collect()
+        }
+    }
+    result.hits = hits;
+    result
+}
+
+pub fn source_summary(catalog: &[CatalogEntry]) -> Vec<Value> {
+    let mut counts = BTreeMap::new();
+    for entry in catalog {
+        let source = entry
+            .source_name
+            .strip_prefix("mcp-")
+            .unwrap_or(&entry.source_name);
+        *counts.entry(source).or_insert(0usize) += 1;
+    }
+    counts
+        .into_iter()
+        .map(|(name, count)| serde_json::json!({"name":name,"tool_count":count}))
+        .collect()
+}
+
 pub fn build_catalog_listing_with_form(
     catalog: &[CatalogEntry],
     max_tokens: usize,

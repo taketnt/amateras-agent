@@ -32,6 +32,9 @@ pub(crate) fn run_with_compaction(
     agent.provider_failures.clear();
     agent.turn_summary.begin();
     agent.tool_tally.reset();
+    if let Some(tools) = &mut agent.registered {
+        tools.begin_turn()
+    }
     let outcome = drive(agent, prompt, provider, budget, store, compression);
     let mut diagnostics = json!({
         "completed":outcome.is_ok(),
@@ -98,6 +101,12 @@ fn drive(
         }
         if iterations.used() > 1 {
             save(&mut store, agent, "following")?;
+        }
+        if let Some(tools) = &mut agent.registered {
+            if let Err(e) = tools.refresh_directory() {
+                stop_partial(&mut store, agent, &recovery)?;
+                return Err(e.into());
+            }
         }
         agent.interrupts.set_active(true, false);
         let started = std::time::Instant::now();

@@ -36,7 +36,7 @@ impl Agent {
         let replay = crate::session_rules::tool_result_order::replay(self.history());
         match &self.result_policy {
             Some(policy) => policy
-                .project(&replay)
+                .project_registered(&replay, self.registered.as_ref())
                 .map(std::borrow::Cow::Owned)
                 .map_err(|_| "tool result projection failed".to_owned()),
             None => Ok(replay),
@@ -48,6 +48,10 @@ impl Agent {
         tools: Option<crate::agent::turn_tool_round::RegisteredTools>,
     ) {
         self.registered = tools;
+    }
+    /// Discovery totals for the active or most recent turn.
+    pub fn tool_search_usage(&self) -> Option<crate::tools::deferral::SearchUsage> {
+        self.registered.as_ref()?.search_usage()
     }
     pub fn registered_definitions(&self) -> Option<&[Value]> {
         self.registered.as_ref().map(|r| r.definitions())

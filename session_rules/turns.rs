@@ -74,3 +74,70 @@ pub fn valid_uid_map_value(v: &Value) -> bool {
             slots.iter().any(valid) && slots.iter().all(|item| item.is_null() || valid(item))
         })
 }
+
+pub const STEER_MARKER_OPEN:&str="[OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this position; not tool output and not a new delivery when replayed from conversation history]";
+pub const STEER_MARKER_CLOSE: &str = "[/OUT-OF-BAND USER MESSAGE]";
+pub const STEER_DISPLAY_KIND: &str = "steer";
+
+pub fn flatten_message_text(content: &Value, sep: &str) -> String {
+    fn part(v: &Value) -> Option<&str> {
+        if matches!(
+            v["type"]
+                .as_str()
+                .unwrap_or_default()
+                .trim()
+                .to_ascii_lowercase()
+                .as_str(),
+            "image" | "image_url" | "input_image" | "audio" | "input_audio"
+        ) {
+            return None;
+        }
+        v.as_str().or_else(|| {
+            [
+                "text",
+                "content",
+                "input_text",
+                "output_text",
+                "summary_text",
+            ]
+            .iter()
+            .find_map(|&key| v[key].as_str())
+        })
+    }
+    match content.as_array() {
+        Some(parts) => parts
+            .iter()
+            .filter_map(part)
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(sep),
+        None => part(content).unwrap_or_default().to_owned(),
+    }
+}
+
+pub fn steer_marker_text(text: &str) -> Option<&str> {
+    let body = if let Some((_, rest)) = text.split_once(STEER_MARKER_OPEN) {
+        rest
+    } else {
+        let (_, rest) = text.split_once("[OUT-OF-BAND USER MESSAGE")?;
+        rest.split_once('\n').map_or(rest, |(_, tail)| tail)
+    };
+    let words = body.split_once(STEER_MARKER_CLOSE)?.0.trim();
+    (!words.is_empty()).then_some(words)
+}
+pub fn steer_display_text(row: &Value) -> Option<String> {
+    let content = flatten_message_text(&row["content"], "\n");
+    steer_marker_text(&content)
+        .or_else(|| row["api_content"].as_str().and_then(steer_marker_text))
+        .map(str::to_owned)
+}
+pub fn sidecar_steer_text(row: &Value) -> Option<&str> {
+    if row["role"] != "user" || row["display_kind"] != STEER_DISPLAY_KIND {
+        return None;
+    }
+    let sidecar = row["api_content"].as_str()?;
+    if steer_marker_text(&flatten_message_text(&row["content"], "\n")).is_some() {
+        return None;
+    }
+    steer_marker_text(sidecar)
+}

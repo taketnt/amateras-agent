@@ -6,12 +6,6 @@ const MERGED: &str = "[END OF PRIOR CONTEXT — COMPACTION SUMMARY BELOW]";
 const PRIOR: &str = "[PRIOR CONTEXT — for reference only; not a new message]";
 const END: &str =
     "--- END OF CONTEXT SUMMARY — respond to the message below, not the summary above ---";
-fn steer(text: &str) -> Option<&str> {
-    let (_, rest) = text.split_once("[OUT-OF-BAND USER MESSAGE")?;
-    let body = rest.split_once('\n').map_or(rest, |(_, s)| s);
-    let words = body.split_once("[/OUT-OF-BAND USER MESSAGE]")?.0.trim();
-    (!words.is_empty()).then_some(words)
-}
 fn summary(s: &str) -> bool {
     s.starts_with("[CONTEXT COMPACTION — REFERENCE ONLY]") || s.starts_with("[CONTEXT SUMMARY]:")
 }
@@ -21,10 +15,8 @@ pub fn canonical_replayed_user_content(m: &Value) -> (Value, bool) {
     }
     let content = &m["content"];
     let text = content.as_str().unwrap_or_default().trim();
-    if m["display_kind"] == "steer" && steer(text).is_none() {
-        if let Some(words) = m["api_content"].as_str().and_then(steer) {
-            return (json!(words), false);
-        }
+    if let Some(words) = crate::session_rules::turns::sidecar_steer_text(m) {
+        return (json!(words), false);
     }
     if m["display_kind"]
         .as_str()

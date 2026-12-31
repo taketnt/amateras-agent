@@ -575,3 +575,11 @@ crate::hermes_cli::config::readers! {
         host_cwd,
     }
 }
+
+pub fn format_steer_marker(text: &str) -> String {
+    use crate::session_rules::turns::{STEER_MARKER_CLOSE, STEER_MARKER_OPEN};
+    format!("\n\n{STEER_MARKER_OPEN}\n{text}\n{STEER_MARKER_CLOSE}")
+}
+pub fn steer_user_row(text: &str) -> serde_json::Value {
+    serde_json::json!({"role":"user","content":format_steer_marker(text).trim_start(),"display_kind":crate::session_rules::turns::STEER_DISPLAY_KIND})
+}

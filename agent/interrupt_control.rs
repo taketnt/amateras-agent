@@ -365,6 +365,22 @@ impl InterruptControl {
         s.pending
             .extend(parts.into_iter().filter(|p| p.ticket.is_none()));
     }
+    /// Commit the pending parts and their identities together at the transport boundary.
+    pub(crate) fn take_steer_for_dispatch(&self) -> Option<Value> {
+        let mut s = self.lock();
+        if s.requested {
+            return None;
+        }
+        let text = joined(&s.pending, false)?;
+        let parts = std::mem::take(&mut s.pending);
+        let mut row = super::prompt_builder::steer_user_row(&text);
+        name_row(&mut row, &parts);
+        for ticket in parts.iter().filter_map(|p| p.ticket.as_ref()) {
+            s.fates.insert(ticket.clone(), Fate::Sent);
+        }
+        s.last[0] = parts;
+        Some(row)
+    }
     pub fn drain_pending(&self, redirect: bool) -> Option<String> {
         let mut s = self.lock();
         let parts = if redirect {
@@ -424,12 +440,12 @@ impl InterruptControl {
         for row in rows {
             if row[STAGE]
                 .as_u64()
-                .is_some_and(|id| s.staged.contains_key(&id))
+                .and_then(|id| s.staged.remove(&id))
+                .is_some()
             {
                 row.as_object_mut().unwrap().remove(STAGE);
             }
         }
-        s.staged.clear();
     }
     pub fn take_back_undispatched_steers(&self, rows: &mut Vec<Value>) -> usize {
         let mut s = self.lock();
@@ -449,6 +465,8 @@ impl InterruptControl {
                 }
                 restored.extend(parts);
                 count += 1;
+            } else {
+                s.staged.insert(stage, parts);
             }
         }
         restored.append(&mut s.pending);
@@ -456,8 +474,15 @@ impl InterruptControl {
         count
     }
     pub fn note_model_response(&self) {
-        for state in self.lock().fates.values_mut() {
-            if *state == Fate::Sent {
+        let mut s = self.lock();
+        let State { fates, staged, .. } = &mut *s;
+        for (ticket, state) in fates {
+            if *state == Fate::Sent
+                && !staged
+                    .values()
+                    .flatten()
+                    .any(|p| p.ticket.as_ref() == Some(ticket))
+            {
                 *state = Fate::Answered;
             }
         }

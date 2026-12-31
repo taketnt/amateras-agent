@@ -138,13 +138,7 @@ pub fn prepare_iteration(
     }
     state.route_binding = Some((ctx.turn_id.clone(), route_key.into()));
     host.step(state.api_calls, previous_tool_round(&ctx.messages));
-    if ctx
-        .messages
-        .iter()
-        .rev()
-        .take_while(|m| m["role"] == "tool")
-        .any(|m| m["_projected_orphan"] != true)
-    {
+    if has_live_tool_tail(&ctx.messages) {
         if let Some(row) = host.drain_steer() {
             ctx.messages.push(row);
         }
@@ -263,4 +257,11 @@ crate::native::records::record! {
         _preflight_compression_blocked: serde_json::Value,
         _turn_exit_reason: serde_json::Value,
     }
+}
+
+pub fn has_live_tool_tail(rows: &[Value]) -> bool {
+    rows.iter()
+        .rev()
+        .take_while(|m| m["role"] == "tool")
+        .any(|m| m["_projected_orphan"] != true)
 }

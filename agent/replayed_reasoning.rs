@@ -70,3 +70,11 @@ pub fn signed_thinking_replay_tokens(row: &Value, readable: usize) -> usize {
         n => n,
     }
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        codex_reasoning_items,
+        role,
+        type_field ["type"],
+    }
+}

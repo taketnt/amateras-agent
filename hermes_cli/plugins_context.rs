@@ -289,6 +289,12 @@ pub fn matches_plugin_category_roots(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::fields! {
+    EntryKwargs {
+        trusted_inbound,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -373,3 +373,24 @@ impl ArchiveWriter for CompressionStore<'_> {
         Ok(Some(stamps))
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        row_id ["_row_id"],
+    }
+    Msg {
+        compressed_summary ["_compressed_summary"],
+        content,
+        display_kind,
+        display_metadata,
+        effect_disposition,
+        finish_reason,
+        message_id,
+        observed,
+        platform_message_id,
+        timestamp,
+        tool_call_id,
+        tool_calls,
+        tool_name,
+    }
+}

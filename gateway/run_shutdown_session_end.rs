@@ -57,3 +57,9 @@ pub fn finalize_session_off_loop(
 ) -> Vec<String> {
     invoke("finalize_session", hook, timeout, handler).unwrap_or_default()
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        old_session_id,
+    }
+}

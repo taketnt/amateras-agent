@@ -321,3 +321,19 @@ pub fn build_api_messages(
 pub fn matches_untitled_platforms(value: &str) -> bool {
     matches!(value, "cron")
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        role,
+    }
+    Metadata {
+        title_preview,
+    }
+    Msg {
+        content,
+        display_kind,
+        role,
+        row_id ["_row_id"],
+    }
+}

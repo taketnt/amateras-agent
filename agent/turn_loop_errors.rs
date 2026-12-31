@@ -101,3 +101,10 @@ pub fn handle_outer_loop_error(
         Some(host.site_copy(if local { reason } else { "loop_error" }, detail));
     verdict
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        role,
+        tool_calls,
+    }
+}

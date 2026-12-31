@@ -258,3 +258,12 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::patterns::compiled!(SLACK_USER_ID_PATTERN, r#"\A(?:^\s*(U[A-Z0-9]{8,})\s*$)\z"#);
+
+crate::native::inputs::fields! {
+    Args {
+        action => "send",
+        mentions,
+        message => "",
+        target => "",
+    }
+}

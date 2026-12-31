@@ -14,3 +14,9 @@ crate::hermes_cli::config::readers! {
         approvals,
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        data,
+    }
+}

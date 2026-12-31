@@ -207,6 +207,15 @@ pub fn matches_priced(value: &str) -> bool {
     matches!(value, "post_api_request" | "post_auxiliary_call")
 }
 
+crate::native::inputs::fields! {
+    Kwargs {
+        session_id || "",
+    }
+    Payload {
+        tool_name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

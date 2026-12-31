@@ -200,3 +200,9 @@ pub fn prefix_terminal_first_party_env_prefixes(value: &str) -> bool {
 pub fn matches_op_vault_auth_env(value: &str) -> bool {
     matches!(value, "OP_CONNECT_HOST" | "OP_CONNECT_TOKEN" | "OP_SESSION")
 }
+
+crate::native::inputs::fields! {
+    Metadata {
+        category,
+    }
+}

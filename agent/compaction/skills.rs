@@ -548,6 +548,15 @@ pub fn build_anchor_index(turns: &[Value]) -> String {
     super::anchors::build_anchor_index(&text)
 }
 
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        role,
+        tool_call_id || "",
+        tool_calls || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

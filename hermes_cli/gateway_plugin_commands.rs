@@ -233,6 +233,16 @@ crate::native::failure::named! {
     CatalogUnavailable: ["Exception"],
 }
 
+crate::native::inputs::fields! {
+    Params {
+        owner,
+        session_id,
+    }
+    Payload {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

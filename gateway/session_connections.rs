@@ -216,3 +216,10 @@ crate::hermes_cli::config::readers! {
         agent_disabled_toolsets ["agent", "disabled_toolsets"],
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        owner,
+        result,
+    }
+}

@@ -431,3 +431,9 @@ pub fn matches_explicit_api_modes(value: &str) -> bool {
             | "codex_app_server"
     )
 }
+
+crate::native::inputs::fields! {
+    ClientKwargs {
+        timeout,
+    }
+}

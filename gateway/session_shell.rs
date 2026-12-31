@@ -81,3 +81,9 @@ pub fn captured(stdout: &str, stderr: &str, code: i32, redact: impl Fn(&str) -> 
     };
     json!({"stdout":tail(stdout,4000),"stderr":tail(stderr,2000),"code":code})
 }
+
+crate::native::inputs::fields! {
+    Params {
+        command,
+    }
+}

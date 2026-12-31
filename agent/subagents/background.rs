@@ -145,3 +145,9 @@ pub const ORDERED_STALL_META_KEYS: &[&str] = &[
     "stall_phase",
     "stall_grace_seconds",
 ];
+
+crate::native::inputs::fields! {
+    Event {
+        status => "completed",
+    }
+}

@@ -405,3 +405,16 @@ crate::native::patterns::compiled!(
     SETUP_PATTERN,
     r#"^(?:cd\s+\S+\s*(?:&&|;)\s*|[A-Za-z_][A-Za-z0-9_]*=[^\s'\x22]*\s+)+"#
 );
+
+crate::native::inputs::fields! {
+    Args {
+        background,
+        command || "",
+    }
+    Msg {
+        content,
+        role,
+        tool_call_id,
+        tool_calls,
+    }
+}

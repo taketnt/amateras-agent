@@ -212,3 +212,12 @@ crate::native::records::labels! {
         TaskToolCompleted => "delegate.tool_completed",
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        duration_seconds,
+        failure_reason,
+        status,
+        summary,
+    }
+}

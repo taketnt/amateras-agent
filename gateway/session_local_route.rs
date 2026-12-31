@@ -105,3 +105,10 @@ crate::hermes_cli::config::readers! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        model,
+        provider,
+    }
+}

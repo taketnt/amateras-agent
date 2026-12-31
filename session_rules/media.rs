@@ -126,6 +126,14 @@ crate::native::patterns::compiled!(
 
 crate::native::patterns::compiled!(SHA256_NAME_PATTERN, r#"\A(?:[0-9a-f]{64})\z"#);
 
+crate::native::inputs::fields! {
+    Payload {
+        attachments_v1 => {},
+        native_text_v1 => {},
+        text,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

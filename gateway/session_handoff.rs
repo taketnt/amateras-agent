@@ -129,3 +129,10 @@ pub fn fail(
     };
     Ok(json!({"failed":failed,"state":current}))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        error,
+        platform,
+    }
+}

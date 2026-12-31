@@ -292,3 +292,10 @@ crate::native::records::snapshot! {
         stop_when: String => "",
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        local_automation_v1,
+        native_text_v1,
+    }
+}

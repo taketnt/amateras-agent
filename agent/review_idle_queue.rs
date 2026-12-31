@@ -60,3 +60,9 @@ impl Queue {
         self.pending.remove(&key).map(|p| (key, p.signals))
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        requeue_attempts ["_requeue_attempts"],
+    }
+}

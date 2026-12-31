@@ -247,6 +247,12 @@ pub fn device_transfer(
     let response = dispatch.authorize_and_dispatch(host, tool, &request)?;
     validated_answer(op, &response)
 }
+crate::native::inputs::fields! {
+    Body {
+        error,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

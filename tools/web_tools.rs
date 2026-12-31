@@ -128,3 +128,11 @@ pub fn web_extract_schema() -> Value {
 }
 
 pub const ORDERED_WEB_CHECK_SKIP: &[&str] = &["xai"];
+
+crate::native::inputs::fields! {
+    Args {
+        char_limit,
+        limit => 5,
+        query => "",
+    }
+}

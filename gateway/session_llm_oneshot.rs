@@ -155,3 +155,16 @@ impl Pool {
         self.queued.clear();
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        input || "",
+        instructions || "",
+        max_tokens || 1024,
+        profile,
+        task || "",
+        temperature,
+        template || "",
+        variables || {},
+    }
+}

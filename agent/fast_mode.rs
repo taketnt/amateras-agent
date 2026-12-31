@@ -103,3 +103,9 @@ pub fn project(request: &mut Value, options: &Value) {
         request["service_tier"] = json!(tier)
     }
 }
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        extra_body || {},
+    }
+}

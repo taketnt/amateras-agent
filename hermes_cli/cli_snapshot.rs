@@ -199,6 +199,12 @@ pub fn restore_snapshot_command(
     })
 }
 
+crate::native::inputs::fields! {
+    Message {
+        archived,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -403,3 +403,18 @@ impl Failures {
         Ok(changed)
     }
 }
+
+crate::native::inputs::fields! {
+    Metadata {
+        chat_type || "",
+        guild_id,
+        parent_chat_id,
+        scope_id,
+        thread_id,
+    }
+    Payload {
+        implementer,
+        reason,
+        reviewer,
+    }
+}

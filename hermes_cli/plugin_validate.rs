@@ -274,6 +274,15 @@ crate::hermes_cli::config::readers! {
 
 crate::native::patterns::compiled!(UPPER_SNAKE_PATTERN, r#"^[A-Z][A-Z0-9_]*$"#);
 
+crate::native::inputs::fields! {
+    Kwargs {
+        trusted_inbound,
+    }
+    Options {
+        registration_shapes => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -560,3 +560,30 @@ pub fn lookup_kind_codes(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        extra_body,
+        output_config,
+        reasoning,
+        reasoning_effort,
+        thinking,
+    }
+    Extra {
+        reasoning,
+        reasoning_effort,
+    }
+    Options {
+        ttl,
+    }
+    Payload {
+        children,
+        expected || 0,
+        last,
+        observed,
+        recached_tokens || 0,
+        surprises || 0,
+        writes_unknown || 0,
+        written_tokens || 0,
+    }
+}

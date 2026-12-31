@@ -72,6 +72,12 @@ pub fn handoff_process<H: ProcessHost>(
     Ok(result)
 }
 
+crate::native::inputs::fields! {
+    Args {
+        data || "",
+    }
+}
+
 #[cfg(test)]
 mod tool_path_tests {
     use super::*;

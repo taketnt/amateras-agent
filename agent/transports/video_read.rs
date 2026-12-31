@@ -332,3 +332,17 @@ crate::native::patterns::compiled!(
     MODEL_SUFFIX_PATTERN,
     r#"^(?:-pro)?(?:-\d{4}-\d{2}-\d{2})?$"#
 );
+
+crate::native::inputs::fields! {
+    Args {
+        end_seconds,
+        frames || {},
+        modalities,
+        start_seconds || 0,
+        type_field ["type"],
+    }
+    Msg {
+        content,
+        role,
+    }
+}

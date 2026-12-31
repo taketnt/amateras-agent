@@ -70,3 +70,9 @@ pub const ROUTER: &[Route] = &[
         .body("SkillContentUpdate", true)
         .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+crate::native::inputs::fields! {
+    Payload {
+        identifier || "",
+    }
+}

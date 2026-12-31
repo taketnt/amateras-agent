@@ -589,3 +589,13 @@ pub fn convert_messages_to_anthropic(
         .collect();
     (system, result)
 }
+
+crate::native::inputs::fields! {
+    Message {
+        reasoning_details,
+    }
+    Msg {
+        content,
+        role,
+    }
+}

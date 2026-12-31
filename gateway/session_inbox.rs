@@ -105,3 +105,10 @@ pub fn mark_read(
     repo.set_read(id.into(), read).map_err(unavailable)?;
     Ok(json!({"session_id":id,"unread":!read}))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        read => true,
+        session_id,
+    }
+}

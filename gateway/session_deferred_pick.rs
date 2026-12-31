@@ -126,3 +126,11 @@ pub fn apply_deferred_pick(
     }
     Ok(updates)
 }
+
+crate::native::inputs::fields! {
+    Params {
+        expected_generation,
+        expected_revision,
+        operation => "model",
+    }
+}

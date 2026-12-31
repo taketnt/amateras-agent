@@ -293,3 +293,21 @@ crate::hermes_cli::config::readers! {
         display_tool_progress_command ["display", "tool_progress_command"],
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        command,
+    }
+    Kwargs {
+        duration || 0,
+        duration_seconds,
+        failure_reason,
+        goal,
+        status,
+        summary,
+    }
+    Payload {
+        revision => 0,
+        todos,
+    }
+}

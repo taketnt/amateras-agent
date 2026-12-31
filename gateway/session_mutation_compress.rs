@@ -204,3 +204,17 @@ crate::hermes_cli::config::readers! {
         context_length,
     }
 }
+
+crate::native::inputs::fields! {
+    Options {
+        checkpoint_required,
+        min_tail_user_messages => 1,
+        protect_first_n => 3,
+        protect_last_n => 20,
+    }
+    Payload {
+        keep_last => 2,
+        partial => false,
+        preview => false,
+    }
+}

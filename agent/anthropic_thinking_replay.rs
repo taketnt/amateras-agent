@@ -144,3 +144,9 @@ impl SessionReplay {
             .sum()
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        role,
+    }
+}

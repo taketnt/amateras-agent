@@ -135,3 +135,24 @@ pub fn history_replay_updates(history: &[Value]) -> Vec<Value> {
     }
     updates
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        display_kind,
+        display_metadata,
+        role || "",
+        tool_call_id || "",
+        tool_calls,
+        tool_name || "",
+    }
+    ToolCall {
+        args || {},
+        arguments,
+        call_id,
+        function,
+        id,
+        name || "unknown_tool",
+        tool_call_id || "",
+    }
+}

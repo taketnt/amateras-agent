@@ -105,3 +105,9 @@ pub fn persist_unrun_turn(
     }
     Ok(true)
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        role,
+    }
+}

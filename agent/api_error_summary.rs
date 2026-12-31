@@ -217,3 +217,13 @@ pub fn clean_error_message(message: &str) -> String {
         clean
     }
 }
+
+crate::native::inputs::fields! {
+    Body {
+        message,
+    }
+    Payload {
+        error,
+        message,
+    }
+}

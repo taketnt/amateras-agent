@@ -72,3 +72,10 @@ pub fn stamp_compaction_summary_timestamps(
         }
     }
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        compressed_summary ["_compressed_summary"],
+        timestamp,
+    }
+}

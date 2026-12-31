@@ -157,3 +157,11 @@ pub fn matches_cache_rewrites(value: &str) -> bool {
 pub fn matches_metadata(value: &str) -> bool {
     matches!(value, "rename" | "archive" | "sidebar")
 }
+
+crate::native::inputs::fields! {
+    Params {
+        expected_generation,
+        operation,
+        payload,
+    }
+}

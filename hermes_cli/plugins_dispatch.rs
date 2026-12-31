@@ -356,6 +356,13 @@ crate::native::patterns::compiled!(
     r#"\A(?:^[a-z0-9][a-z0-9._-]{0,127}$)\z"#
 );
 
+crate::native::inputs::fields! {
+    Kwargs {
+        session_id,
+        tool_call_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

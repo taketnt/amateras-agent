@@ -109,3 +109,15 @@ crate::hermes_cli::config::readers! {
 }
 
 pub const ORDERED_BG_DELETE_ACTIONS: &[&str] = &["replace", "remove", "patch"];
+
+crate::native::inputs::fields! {
+    Args {
+        action => "",
+        target,
+    }
+    Payload {
+        action,
+        matched_entry,
+        old_text || "",
+    }
+}

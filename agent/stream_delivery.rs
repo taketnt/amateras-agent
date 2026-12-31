@@ -298,3 +298,9 @@ impl StreamDelivery {
         true
     }
 }
+
+crate::native::inputs::fields! {
+    Metadata {
+        pending_silence_turn,
+    }
+}

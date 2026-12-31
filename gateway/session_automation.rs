@@ -53,3 +53,22 @@ pub fn identity_origin(descriptor: &Value) -> Option<&'static str> {
     }
     lookup_identity_origins(kind)
 }
+
+crate::native::inputs::fields! {
+    Event {
+        automation_identities ["_automation_identities"],
+        event_id,
+        started_at,
+    }
+    Metadata {
+        display_kind,
+        display_text,
+        heartbeat_tick,
+        notification_category => "result",
+        presentation => "user",
+    }
+    Payload {
+        local_automation_v1,
+        text || "",
+    }
+}

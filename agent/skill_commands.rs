@@ -218,3 +218,10 @@ crate::native::patterns::compiled!(SKILL_INVALID_CHARS_PATTERN, r#"[^\w-]"#);
 crate::native::patterns::compiled!(SKILL_MULTI_HYPHEN_PATTERN, r#"-{2,}"#);
 
 crate::native::patterns::compiled!(BUNDLE_LOADED_PATTERN, r#"(?m)^Skills loaded: (.+)$"#);
+
+crate::native::inputs::fields! {
+    Payload {
+        load_names,
+        revoked,
+    }
+}

@@ -56,3 +56,11 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None),
     ]
 };
+
+crate::native::inputs::fields! {
+    Msg {
+        name || "",
+        role,
+        tool_calls || [],
+    }
+}

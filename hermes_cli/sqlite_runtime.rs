@@ -98,6 +98,12 @@ pub fn linked_sqlite() -> rusqlite::Result<(String, String)> {
     )
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        sqlite_source_id => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

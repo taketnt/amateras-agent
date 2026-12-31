@@ -230,3 +230,13 @@ pub fn worker_request(
     }
     Ok(Value::Object(result))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        birth,
+        payload => {},
+        pid,
+        profile_id,
+        sequence => 0,
+    }
+}

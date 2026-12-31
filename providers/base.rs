@@ -265,3 +265,10 @@ pub fn catalog_ids(response: &Value) -> Option<Vec<String>> {
             .collect(),
     )
 }
+
+crate::native::inputs::fields! {
+    ClientKwargs {
+        args,
+        command,
+    }
+}

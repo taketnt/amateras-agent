@@ -80,3 +80,11 @@ crate::native::patterns::compiled!(
 );
 
 crate::native::patterns::compiled!(URL_PATTERN, r#"(?i)https?://[^\s'\"\\)]+"#);
+
+crate::native::inputs::fields! {
+    Args {
+        code => "",
+        local => false,
+        session => "",
+    }
+}

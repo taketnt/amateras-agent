@@ -54,3 +54,21 @@ pub const ORDERED_USAGE_COUNTERS: &[&str] = &[
     "reasoning_tokens",
     "api_calls",
 ];
+
+crate::native::inputs::fields! {
+    Args {
+        operations || [],
+    }
+    Msg {
+        content,
+        role,
+        tool_call_id,
+        tool_calls => [],
+    }
+    Usage {
+        base_url,
+        estimated_cost_usd,
+        model,
+        provider,
+    }
+}

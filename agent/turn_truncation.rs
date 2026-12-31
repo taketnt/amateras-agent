@@ -460,6 +460,17 @@ crate::native::patterns::compiled!(
     r#"(?i)<(?:think|thinking|reasoning|REASONING_SCRATCHPAD)[^>]*>"#
 );
 
+crate::native::inputs::fields! {
+    Message {
+        content,
+        length_continuation_fragment ["_length_continuation_fragment"],
+        length_continuation_nudge ["_length_continuation_nudge"],
+    }
+    Usage {
+        output_tokens,
+    }
+}
+
 #[cfg(test)]
 mod length_recovery_tests {
     use super::*;

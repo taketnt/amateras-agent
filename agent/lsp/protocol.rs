@@ -143,3 +143,9 @@ pub fn classify_message(msg: &Value) -> (&'static str, Value) {
 crate::native::failure::named! {
     @ LSPProtocolError: ["Exception"],
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        jsonrpc,
+    }
+}

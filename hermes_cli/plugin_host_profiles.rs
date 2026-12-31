@@ -198,6 +198,13 @@ impl ProfileCache {
     }
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        error,
+        profiles || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

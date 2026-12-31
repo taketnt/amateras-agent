@@ -41,3 +41,9 @@ pub fn error_class(error: &Value, provider: &str, model: &str, now: f64) -> &'st
         .reason
         .as_str()
 }
+
+crate::native::inputs::fields! {
+    Response {
+        error,
+    }
+}

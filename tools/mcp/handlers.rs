@@ -269,3 +269,9 @@ crate::hermes_cli::config::readers! {
         command,
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        arguments => {},
+    }
+}

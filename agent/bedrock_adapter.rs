@@ -141,7 +141,8 @@ pub fn convert_tools_to_converse(tools: &[Value]) -> Result<Value, String> {
     Ok(Value::Array(out))
 }
 pub fn normalize_converse_response(response: &Value) -> Result<NormalizedResponse, String> {
-    let blocks = response["output"]["message"]["content"]
+    let fields = wire_inputs::Response(response);
+    let blocks = fields.output()["message"]["content"]
         .as_array()
         .ok_or("empty Converse response")?;
     let mut text = Vec::new();
@@ -194,7 +195,7 @@ pub fn normalize_converse_response(response: &Value) -> Result<NormalizedRespons
     }
     let mut provider_data = json!({"bedrock_content_blocks":ordered});
     if !details.is_empty() {
-        if let Some(model) = response["modelId"].as_str().filter(|m| !m.is_empty()) {
+        if let Some(model) = fields.model_id().as_str().filter(|m| !m.is_empty()) {
             details.push(json!({"type":ISSUER,"model":model}))
         }
         provider_data["reasoning_details"] = Value::Array(details);
@@ -203,7 +204,8 @@ pub fn normalize_converse_response(response: &Value) -> Result<NormalizedRespons
         .get("usage")
         .filter(|u| u.is_object())
         .map(Usage::from_converse);
-    let finish = response["stopReason"]
+    let finish = fields
+        .stop_reason()
         .as_str()
         .and_then(lookup_stop_reason_to_finish_reason)
         .unwrap_or("stop");
@@ -869,3 +871,34 @@ crate::native::patterns::compiled!(
     ARN_REGION_PATTERN,
     r#"(?i)^arn:[^:]+:bedrock:([a-z0-9-]+):"#
 );
+
+crate::native::inputs::fields! {
+    ClientKwargs {
+        base_url || "",
+    }
+    Kwargs {
+        messages,
+        model_id ["modelId"] => "",
+        system,
+        tool_config ["toolConfig"],
+    }
+    Msg {
+        anthropic_content_blocks || [],
+        bedrock_content_blocks,
+        content,
+        reasoning_content,
+        reasoning_details || [],
+        role => "",
+        tool_call_id => "",
+    }
+    Payload {
+        content_block_index ["contentBlockIndex"],
+    }
+    Response {
+        inference_profile_summaries ["inferenceProfileSummaries"] => [],
+        model_id ["modelId"] => "",
+        output => {},
+        stop_reason ["stopReason"] => "end_turn",
+        usage => {},
+    }
+}

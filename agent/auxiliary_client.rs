@@ -329,6 +329,57 @@ crate::native::patterns::compiled!(
     r#"(?i)can only afford\s+([0-9][0-9,]*)"#
 );
 
+crate::native::inputs::fields! {
+    AnthropicKwargs {
+        extra_body || {},
+        output_config,
+    }
+    Kwargs {
+        extra_body,
+        max_completion_tokens,
+        max_tokens,
+        messages => [],
+        no_progress_timeout,
+        reasoning_config ["_reasoning_config"],
+        response_format,
+        stop,
+        stream,
+        task,
+        temperature,
+        timeout,
+        tool_choice,
+        tools,
+        top_p,
+    }
+    MergedExtra {
+        reasoning,
+    }
+    Metadata {
+        auxiliary_task || "",
+    }
+    ModelExtra {
+        reasoning_details,
+    }
+    Msg {
+        role => "user",
+        tool_calls,
+    }
+    RejectedKwargs {
+        model,
+    }
+    RespKwargs {
+        model,
+        tools,
+    }
+    Response {
+        choices || [],
+    }
+    RetryKwargs {
+        extra_body,
+        model,
+    }
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

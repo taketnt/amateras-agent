@@ -206,3 +206,10 @@ pub fn unanswered_tool_calls_record(e: &ResumeEvidence, shown: Option<&[Value]>)
     }
     format!("\n\nThese tool calls of the interrupted turn have no result in the history (outcome UNKNOWN; they may have run):\n{}",lines.join("\n"))
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        role,
+        tool_calls,
+    }
+}

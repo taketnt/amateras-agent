@@ -145,3 +145,18 @@ impl GatewayReply {
         out
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        args,
+        is_error,
+        name || "tool",
+        outcome,
+        receipt,
+        response_reused,
+        result,
+        text,
+        todos,
+        tool_name,
+    }
+}

@@ -43,3 +43,9 @@ impl StreamRecovery {
         Some(rebuilt)
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        model,
+    }
+}

@@ -130,3 +130,9 @@ pub fn stable_tool_key(row: &Value) -> Option<Value> {
         row["tool_name"]
     ]))
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        tool_calls,
+    }
+}

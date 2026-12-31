@@ -160,6 +160,14 @@ pub fn matches_transient_net_exc_names(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        readiness_status,
+        setup_needed,
+        success,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

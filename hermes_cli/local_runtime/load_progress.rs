@@ -164,6 +164,14 @@ pub fn prefill_progress(slots: &Value) -> Option<Value> {
 pub fn get_prefill_progress(host: &mut impl RuntimeHost, model: &str) -> Option<Value> {
     prefill_progress(&managed_get_json(host, "/slots", model, 2)?)
 }
+crate::native::inputs::fields! {
+    Msg {
+        data || {},
+        event => "",
+        model => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

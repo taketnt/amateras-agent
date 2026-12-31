@@ -164,3 +164,13 @@ crate::hermes_cli::config::readers! {
         model,
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        expected_generation,
+    }
+    Payload {
+        provider => "",
+        reasoning,
+    }
+}

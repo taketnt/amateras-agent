@@ -154,6 +154,12 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        ahead_by,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

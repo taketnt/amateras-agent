@@ -51,3 +51,14 @@ crate::native::patterns::compiled!(
     LABEL_PATTERN,
     r#"(?i)^(?:suggestion|prediction|next|user|me)\s*:\s*"#
 );
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+    }
+    Usage {
+        cache_read_tokens || 0,
+        cache_write_tokens || 0,
+        output_tokens || 0,
+    }
+}

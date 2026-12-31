@@ -99,6 +99,17 @@ pub fn settle_lost_completion(
     Ok(result)
 }
 
+crate::native::inputs::fields! {
+    Request {
+        desktop,
+        gateway_mode,
+        no_gateway_restart => false,
+        pm_receipt,
+        stdout_isatty => false,
+        windows_resume,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

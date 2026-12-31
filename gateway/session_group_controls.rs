@@ -332,3 +332,23 @@ pub fn list_all_groups(
 }
 
 pub const ORDERED_ASSET_EXTS: &[&str] = &["png", "jpg", "webp"];
+
+crate::native::inputs::fields! {
+    Params {
+        choice,
+        connection_id,
+        discussion_event_id || "",
+        event_id,
+        execution_generation,
+        include_disbanded => false,
+        include_sessions => true,
+        member_id,
+        members,
+        name,
+        offset => 0,
+        payload,
+        profile,
+        request_id,
+        task_id,
+    }
+}

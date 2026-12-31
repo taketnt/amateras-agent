@@ -183,6 +183,15 @@ crate::native::failure::named! {
     HostCallableReleased: ["LookupError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    Message {
+        id,
+        method,
+        origin,
+        params || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

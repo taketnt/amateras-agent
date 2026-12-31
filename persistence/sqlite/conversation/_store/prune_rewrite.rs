@@ -84,3 +84,12 @@ pub fn matches_prune_fixed_columns(value: &str) -> bool {
         "session_id" | "role" | "tool_call_id" | "timestamp" | "active" | "display_identity"
     )
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        row_id ["_row_id"],
+        tool_call_id,
+        tool_calls,
+    }
+}

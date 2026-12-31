@@ -418,6 +418,21 @@ crate::native::failure::named! {
     OverlayOutsideScope: ["Exception"],
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        capabilities,
+        code_sha,
+        drain_reason,
+        instance_id,
+        parked_profiles,
+        runtime_protocol,
+        served_profiles,
+        sessions_only,
+        state,
+        supervisor,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

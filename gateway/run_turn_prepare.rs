@@ -357,3 +357,10 @@ impl Route {
         })
     }
 }
+
+crate::native::inputs::fields! {
+    RuntimeKwargs {
+        provider,
+        request_overrides || {},
+    }
+}

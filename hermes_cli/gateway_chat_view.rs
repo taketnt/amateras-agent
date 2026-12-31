@@ -284,6 +284,33 @@ impl GatewayChatView {
     }
 }
 
+crate::native::inputs::fields! {
+    Event {
+        params => {},
+    }
+    Params {
+        admission_id,
+        payload => {},
+        session_id,
+        type_field ["type"],
+    }
+    Payload {
+        admission_id,
+        content || "",
+        delta,
+        failure_reason,
+        is_error => false,
+        model,
+        name || "tool",
+        result,
+        status,
+        tool_call_id || null,
+        tool_name,
+        unsaved,
+        warning,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

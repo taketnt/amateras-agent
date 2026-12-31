@@ -371,6 +371,14 @@ pub fn matches_no_effect_tool_names(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::fields! {
+    Msg {
+        projected_orphan ["_projected_orphan"],
+        role,
+        tool_call_id,
+    }
+}
+
 #[cfg(test)]
 mod wire_ownership_tests {
     use super::*;

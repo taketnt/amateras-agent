@@ -833,3 +833,16 @@ crate::native::patterns::compiled!(
     ENTRA_TENANT_PATTERN,
     r#"\A(?:[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\z"#
 );
+
+crate::native::inputs::fields! {
+    Extra {
+        client_id,
+        host,
+        port,
+        service_url,
+        tenant_id,
+    }
+    Payload {
+        expires_in => 3600,
+    }
+}

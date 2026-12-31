@@ -253,3 +253,15 @@ impl TeamsIntake {
 }
 
 crate::native::patterns::compiled!(TEMPLATE_KEY_PATTERN, r#"\{([a-zA-Z0-9_.]+)\}"#);
+
+crate::native::inputs::fields! {
+    Body {
+        value,
+    }
+    Extra {
+        accepted_resources || [],
+        allowed_source_cidrs,
+        client_state,
+        health_path => "/health",
+    }
+}

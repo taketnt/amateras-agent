@@ -572,6 +572,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Args {
+        action,
+        preset || "full",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Event::*, *};

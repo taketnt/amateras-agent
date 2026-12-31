@@ -132,3 +132,10 @@ pub fn consume_chat_stream<T>(
     }
     result
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        model,
+        timeout,
+    }
+}

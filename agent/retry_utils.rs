@@ -514,6 +514,17 @@ crate::native::patterns::compiled!(
     r#"(?i)\A(?:\s+on\s+(?:[A-Za-z]{3,9}\.?\s+\d{1,2}|\d{4}-\d{2}-\d{2})\b)"#
 );
 
+crate::native::inputs::fields! {
+    Body {
+        cloudflare_error,
+        error,
+        retry_after,
+    }
+    Response {
+        response_metadata ["ResponseMetadata"],
+    }
+}
+
 #[cfg(test)]
 mod provider_timing_tests {
     use super::*;

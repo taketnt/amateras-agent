@@ -114,3 +114,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Some("180"),
     )]
 };
+
+crate::native::inputs::fields! {
+    Args {
+        action,
+        timeout,
+    }
+}

@@ -74,3 +74,9 @@ pub fn lookup_entities(key: &str) -> Option<&'static str> {
 }
 
 pub const ORDERED_FILE_URL_KEYS: &[&str] = &["url_private_download", "url_private"];
+
+crate::native::inputs::fields! {
+    Message {
+        blocks,
+    }
+}

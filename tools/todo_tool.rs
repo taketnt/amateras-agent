@@ -208,3 +208,10 @@ pub fn lookup_status_markers(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        merge => false,
+        todos,
+    }
+}

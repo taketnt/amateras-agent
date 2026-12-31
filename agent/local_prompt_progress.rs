@@ -90,3 +90,16 @@ impl PromptReadingClock {
         Some(spent)
     }
 }
+
+crate::native::inputs::fields! {
+    Chunk {
+        choices,
+        prompt_progress,
+    }
+    Extra {
+        prompt_progress,
+    }
+    Kwargs {
+        extra_body,
+    }
+}

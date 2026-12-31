@@ -511,3 +511,37 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::patterns::compiled!(OWNER_SCOPE_PATTERN, r#"\A(?:[0-9a-f]{64})\z"#);
+
+crate::native::inputs::fields! {
+    Kwargs {
+        active_run_id,
+        bind_declared_conversation,
+        durable_approvals,
+        history_from_session,
+        request_id,
+        resume_unanswered_turn,
+        run_owner_scope,
+        session_id,
+        stream_delta_callback,
+        tool_progress_callback,
+        walked_from,
+    }
+    Options {
+        confirmed_runtime_lock,
+        requested_model,
+        requested_provider,
+        route,
+        session_model,
+    }
+    Params {
+        admission_id,
+        payload || {},
+        type_field ["type"],
+    }
+    Payload {
+        prompt_id,
+    }
+    RuntimeKwargs {
+        provider || "",
+    }
+}

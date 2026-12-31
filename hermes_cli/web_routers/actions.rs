@@ -31,3 +31,14 @@ pub fn lookup_update_refusal_error_codes(key: &str) -> Option<&'static str> {
 pub fn matches_allowed_update_channels(value: &str) -> bool {
     matches!(value, "stable" | "canary" | "main")
 }
+
+crate::native::inputs::fields! {
+    Body {
+        action => "drain",
+        action_id,
+        channel,
+        escalate,
+        force,
+        suppress_notification => false,
+    }
+}

@@ -396,10 +396,11 @@ fn trajectory_assistant(
     redact: &Redactor<'_>,
 ) -> Result<String, String> {
     let mut body = String::new();
-    if let Some(reason) = row["reasoning"].as_str().filter(|s| !s.trim().is_empty()) {
+    let msg = wire_inputs::Msg(row);
+    if let Some(reason) = msg.reasoning().as_str().filter(|s| !s.trim().is_empty()) {
         body.push_str(&format!("<think>\n{}\n</think>\n", text(reason, redact)?));
     }
-    let content = trajectory_content(&row["content"]);
+    let content = trajectory_content(msg.content());
     let raw = match &content {
         Value::Array(parts) => parts
             .iter()
@@ -438,9 +439,9 @@ fn trajectory_response(
     redact: &Redactor<'_>,
 ) -> Result<String, String> {
     let name = call
-        .and_then(|c| c["function"]["name"].as_str())
+        .and_then(|c| wire_inputs::ToolCall(c).function()["name"].as_str())
         .unwrap_or("unknown");
-    let mut content = trajectory_content(&row["content"]);
+    let mut content = trajectory_content(wire_inputs::Msg(row).content());
     if let Some(raw) = content
         .as_str()
         .filter(|s| s.trim_start().starts_with(['{', '[']))
@@ -951,6 +952,31 @@ pub fn matches_transient_transport_errors(value: &str) -> bool {
             | "APIConnectionError"
             | "APITimeoutError"
     )
+}
+
+crate::native::inputs::fields! {
+    Body {
+        error,
+    }
+    ClientKwargs {
+        timeout,
+    }
+    Msg {
+        content,
+        name,
+        reasoning,
+        role,
+    }
+    Payload {
+        code,
+        error,
+        error_description,
+        message,
+        type_field ["type"],
+    }
+    ToolCall {
+        function,
+    }
 }
 
 #[cfg(test)]

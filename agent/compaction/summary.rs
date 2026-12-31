@@ -887,6 +887,29 @@ pub const ORDERED_SUMMARY_PERMANENT_QUOTA_MARKERS: &[&str] = &[
 
 pub const ORDERED_STALE_REPLAY_PRUNE_KEYS: &[&str] = &["codex_reasoning_items"];
 
+crate::native::inputs::fields! {
+    CallKwargs {
+        max_tokens,
+        task || "compression",
+    }
+    Message {
+        content,
+        role,
+    }
+    Msg {
+        content,
+        effect_disposition,
+        name,
+        todo_snapshot_synthetic ["_todo_snapshot_synthetic"],
+        tool_call_id || "",
+        tool_calls || [],
+        tool_name || "",
+    }
+    Response {
+        choices,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

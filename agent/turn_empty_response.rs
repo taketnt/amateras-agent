@@ -444,6 +444,13 @@ crate::native::patterns::compiled!(
     r#"(?i)<think>|<thinking>|<reasoning>"#
 );
 
+crate::native::inputs::fields! {
+    Msg {
+        display_kind,
+        role,
+    }
+}
+
 #[cfg(test)]
 mod empty_decision_tests {
     use super::EmptyResponseVerdict::*;

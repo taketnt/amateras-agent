@@ -214,3 +214,24 @@ pub fn matches_composite_toolsets(value: &str) -> bool {
         "research" | "development" | "analysis" | "content_creation" | "full_stack"
     )
 }
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        inference_config ["inferenceConfig"],
+    }
+    Kwargs {
+        explicit,
+        focus,
+        requeue_attempts ["_requeue_attempts"] => 0,
+        task_cfg,
+    }
+    Msg {
+        codex_reasoning_items,
+        reasoning,
+        reasoning_content,
+        reasoning_details,
+        role,
+        thinking_prefill ["_thinking_prefill"],
+        tool_calls,
+    }
+}

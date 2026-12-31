@@ -223,6 +223,12 @@ impl Pager {
     }
 }
 
+crate::native::inputs::fields! {
+    Message {
+        role,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

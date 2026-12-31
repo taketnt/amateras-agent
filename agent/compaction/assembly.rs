@@ -71,6 +71,21 @@ pub const ORDERED_INTERIM_ASSISTANT_FLAGS: &[&str] = &[
     "_kanban_stop_synthetic",
 ];
 
+crate::native::inputs::fields! {
+    Message {
+        content,
+        finish_reason,
+        role,
+        timestamp,
+        tool_calls,
+    }
+    Msg {
+        display_kind,
+        role,
+        timestamp,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

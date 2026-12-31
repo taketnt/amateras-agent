@@ -185,3 +185,9 @@ crate::hermes_cli::config::readers! {
         batch,
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        action => "status",
+    }
+}

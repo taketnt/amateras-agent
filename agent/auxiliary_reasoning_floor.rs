@@ -89,3 +89,9 @@ crate::hermes_cli::config::readers! {
         enabled,
     }
 }
+
+crate::native::inputs::fields! {
+    RejectedKwargs {
+        model || "",
+    }
+}

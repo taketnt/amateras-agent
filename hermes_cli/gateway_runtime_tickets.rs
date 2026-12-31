@@ -279,6 +279,18 @@ pub fn cmd_gateway_tickets(
         })
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        instance_id,
+        served_profiles,
+        state,
+    }
+    Request {
+        id,
+        purpose,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

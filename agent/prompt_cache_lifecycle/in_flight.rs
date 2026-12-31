@@ -43,3 +43,10 @@ pub fn request_split(api: &Value, estimate: impl Fn(&[Value]) -> u64) -> (u64, u
         estimate(&messages[cut..]),
     )
 }
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        messages || [],
+        system,
+    }
+}

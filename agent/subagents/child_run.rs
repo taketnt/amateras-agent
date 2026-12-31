@@ -92,3 +92,12 @@ crate::native::records::snapshot! {
         retries: i64,
     }
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        content => "",
+        role,
+        tool_call_id,
+        tool_calls || [],
+    }
+}

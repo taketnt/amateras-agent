@@ -173,3 +173,11 @@ crate::hermes_cli::config::readers! {
         mcp_servers,
     }
 }
+
+crate::native::inputs::fields! {
+    Request {
+        checkpoints,
+        cwd_explicit,
+        toolsets,
+    }
+}

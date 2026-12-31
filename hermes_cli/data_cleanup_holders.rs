@@ -170,6 +170,15 @@ pub fn lookup_owner_stop_hints(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    Response {
+        already_stopping,
+        drain_timeout => 30.0,
+        pausing,
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

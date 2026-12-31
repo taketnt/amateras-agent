@@ -1396,6 +1396,12 @@ crate::native::patterns::compiled!(
     r#"stale code: booted on (\S+), disk is at (\S+)\)"#
 );
 
+crate::native::inputs::fields! {
+    Payload {
+        multiplex_active => false,
+    }
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

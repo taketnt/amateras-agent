@@ -476,6 +476,13 @@ pub const ORDERED_CONTRACT_FIELDS: &[&str] = &[
 
 crate::native::patterns::compiled!(JSON_OBJECT_PATTERN, r#"(?s)\{.*?\}"#);
 
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        role,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

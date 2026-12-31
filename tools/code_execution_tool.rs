@@ -62,3 +62,17 @@ crate::hermes_cli::config::readers! {
 pub fn matches_execution_modes(value: &str) -> bool {
     matches!(value, "project" | "strict")
 }
+
+crate::native::inputs::fields! {
+    Args {
+        code => "",
+        reset => false,
+    }
+    Kwargs {
+        conversation_id,
+        enabled_tools,
+        session_id,
+        task_id,
+        turn_id,
+    }
+}

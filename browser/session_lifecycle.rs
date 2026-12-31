@@ -93,3 +93,10 @@ impl TabActivity {
         out
     }
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        id,
+        result || {},
+    }
+}

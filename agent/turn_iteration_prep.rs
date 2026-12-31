@@ -265,3 +265,13 @@ pub fn has_live_tool_tail(rows: &[Value]) -> bool {
         .take_while(|m| m["role"] == "tool")
         .any(|m| m["_projected_orphan"] != true)
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content => "",
+    }
+    Msg {
+        content,
+        role,
+    }
+}

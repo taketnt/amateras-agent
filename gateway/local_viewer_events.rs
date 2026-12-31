@@ -160,3 +160,14 @@ impl ViewerEvents {
         data
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        sep => " ",
+    }
+    Payload {
+        parent_id,
+        phase,
+        subagent_id,
+    }
+}

@@ -46,3 +46,10 @@ pub fn replace_listener_verb<H: WorkerHost>(
     }
     Ok(json!({"pid":std::process::id(),"instance_id":instance,"listener_pid":pid}))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        instance_id,
+        listener_pid,
+    }
+}

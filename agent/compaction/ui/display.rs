@@ -1023,3 +1023,22 @@ crate::native::patterns::compiled!(
     SKILLS_BLOCK_PATTERN,
     r#"(?s)<available_skills>.*?</available_skills>"#
 );
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+    }
+    Payload {
+        categories || [],
+        context_estimated,
+        context_max || 0,
+        context_percent || 0,
+        context_source,
+        context_used || 0,
+        estimated_total || 0,
+        outcome,
+        prompt_cache,
+        prompt_cache_miss,
+        scope,
+    }
+}

@@ -67,6 +67,12 @@ pub fn finalize_session(host: &dyn Lifecycle, args: &Value) -> Results {
     host.plugins(HOOK, args)
 }
 
+crate::native::inputs::fields! {
+    Kwargs {
+        session_id || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

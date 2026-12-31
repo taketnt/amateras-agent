@@ -388,6 +388,13 @@ impl<H: SupervisorHost> LlamaServerSupervisor<H> {
         unloaded
     }
 }
+crate::native::inputs::fields! {
+    Msg {
+        content || "",
+        reasoning_content || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

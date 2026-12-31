@@ -202,3 +202,14 @@ pub fn lookup_heartbeat_actions(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        index,
+        text,
+    }
+    Params {
+        action,
+        args,
+    }
+}

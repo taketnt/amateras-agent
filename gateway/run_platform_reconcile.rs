@@ -249,3 +249,9 @@ crate::native::records::record! {
 crate::native::failure::named! {
     PlatformConfigUnreadable: ["Exception"],
 }
+
+crate::native::inputs::fields! {
+    Params {
+        home,
+    }
+}

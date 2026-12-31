@@ -142,3 +142,9 @@ pub fn lookup_mime_ext(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        text,
+    }
+}

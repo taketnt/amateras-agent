@@ -287,3 +287,14 @@ pub fn matches_setting_commands(value: &str) -> bool {
             | "personality"
     )
 }
+
+crate::native::inputs::fields! {
+    Params {
+        arg => "",
+        ask_owner,
+        attachments,
+        command => "",
+        name => "",
+        profile,
+    }
+}

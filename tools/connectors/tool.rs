@@ -121,3 +121,10 @@ fn hidden_status() {
     );
     assert!(filter_hosted_rows(&rows, Some("error"), None, &|_| true).is_empty());
 }
+
+crate::native::inputs::fields! {
+    Args {
+        action || "status",
+        connectors,
+    }
+}

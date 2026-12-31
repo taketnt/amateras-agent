@@ -67,3 +67,10 @@ pub fn render_history_for_side_question(history: &[Value], budget: usize) -> Str
     };
     format!("{prefix}{}", lines[first..].join("\n"))
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        role,
+        tool_calls,
+    }
+}

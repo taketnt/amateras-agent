@@ -29,3 +29,9 @@ pub fn is_image_part(part: &Value) -> bool {
     )
 }
 pub use crate::session_rules::timestamps::strip_leading_timestamp_prefixes;
+
+crate::native::inputs::fields! {
+    Message {
+        display_metadata,
+    }
+}

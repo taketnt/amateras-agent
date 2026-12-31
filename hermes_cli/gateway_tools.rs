@@ -211,6 +211,12 @@ pub fn session_tools(result: &Value) -> (Vec<Value>, BTreeMap<String, String>) {
     (tools, groups)
 }
 
+crate::native::inputs::fields! {
+    Usage {
+        active_subagents,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

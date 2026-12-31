@@ -130,6 +130,18 @@ impl CliStream {
     }
 }
 
+crate::native::inputs::fields! {
+    Kwargs {
+        duration => 0.0,
+        moa_count,
+        moa_index,
+        percent,
+        result,
+        sep => " ",
+        tool_call_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

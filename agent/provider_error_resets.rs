@@ -95,3 +95,9 @@ pub fn vendor_reset(headers: &Value, now: f64) -> Option<f64> {
 }
 
 crate::native::patterns::compiled!(DURATION_COMPONENT_PATTERN, r#"(\d+(?:\.\d+)?)(ms|h|m|s)"#);
+
+crate::native::inputs::fields! {
+    Payload {
+        resets_in_seconds,
+    }
+}

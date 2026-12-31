@@ -457,3 +457,14 @@ crate::native::records::snapshot! {
         tools,
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        role,
+        tool_calls,
+    }
+    Msg {
+        content,
+    }
+}

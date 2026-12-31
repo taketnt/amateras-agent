@@ -24,7 +24,7 @@ pub fn coerce_request_bool(v: &Value, default: bool) -> bool {
     request_flag(v).unwrap_or(default)
 }
 pub fn request_reasoning_config(options: &Value) -> Option<Value> {
-    let r = &options["reasoning"];
+    let r = wire_inputs::ModelOptions(options).reasoning();
     let effort = clean_request_string(options.get("reasoning_effort").unwrap_or(&r["effort"]))
         .unwrap_or("")
         .to_ascii_lowercase();
@@ -61,17 +61,18 @@ pub fn request_agent_overrides(
     allow_bare_model: bool,
 ) -> Value {
     let mut out = json!({});
-    let provider = clean_request_string(&body["provider"]);
+    let fields = wire_inputs::Body(body);
+    let provider = clean_request_string(fields.provider());
     if let Some(p) = provider {
         out["requested_provider"] = json!(p);
     }
-    if let Some(m) = clean_request_string(&body["model"])
+    if let Some(m) = clean_request_string(fields.model())
         .filter(|s| Some(*s) != virtual_model && (provider.is_some() || allow_bare_model))
     {
         out["requested_model"] = json!(m);
     }
-    if body["model_options"].is_object() {
-        out["model_options"] = body["model_options"].clone();
+    if fields.model_options().is_object() {
+        out["model_options"] = fields.model_options().clone();
     }
     out
 }
@@ -137,5 +138,18 @@ pub fn resolve_agent_runtime(
 crate::hermes_cli::config::readers! {
     RouteCfg {
         provider,
+    }
+}
+
+crate::native::inputs::fields! {
+    Body {
+        model,
+        model_options,
+        provider,
+    }
+    ModelOptions {
+        fast,
+        reasoning,
+        service_tier,
     }
 }

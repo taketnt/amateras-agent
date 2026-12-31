@@ -194,3 +194,9 @@ crate::native::records::snapshot! {
 pub fn matches_native_sdk_providers(value: &str) -> bool {
     matches!(value, "bedrock" | "vertex" | "google" | "google-genai")
 }
+
+crate::native::inputs::fields! {
+    ClientKwargs {
+        base_url,
+    }
+}

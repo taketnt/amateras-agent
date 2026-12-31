@@ -172,3 +172,12 @@ impl ProviderTransport for AnthropicTransport {
         })
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        base_url,
+        model,
+        strip_tool_prefix => false,
+        tool_names,
+    }
+}

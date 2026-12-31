@@ -288,3 +288,25 @@ pub fn begin_loop_aux_attempt<'a>(
 pub fn end_loop_aux_attempt(slot: &mut Option<AuxCallHooks<'_>>, result: Result<&Value, &Value>) {
     finish_aux_call_hooks(slot.take(), result);
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        instructions,
+        max_completion_tokens,
+        max_tokens,
+        messages,
+        system,
+        tools || [],
+    }
+    Metadata {
+        plugin_id,
+        retry_count || 0,
+    }
+    Payload {
+        aux_task,
+        usage,
+    }
+    Response {
+        choices,
+    }
+}

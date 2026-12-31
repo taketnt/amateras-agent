@@ -226,3 +226,10 @@ crate::hermes_cli::config::readers! {
         terminal_cwd ["terminal", "cwd"],
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        cwd,
+        profile,
+    }
+}

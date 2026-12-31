@@ -43,3 +43,12 @@ pub fn apply_read(
 pub fn matches_account_changes(value: &str) -> bool {
     matches!(value, "connect" | "reconnect" | "rename")
 }
+
+crate::native::inputs::fields! {
+    Args {
+        force => false,
+    }
+    Response {
+        results => [],
+    }
+}

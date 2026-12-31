@@ -391,3 +391,9 @@ crate::native::patterns::compiled!(
     TABLE_SEPARATOR_PATTERN,
     r#"\A(?:^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*){1,}\|?\s*$)"#
 );
+
+crate::native::inputs::fields! {
+    Kwargs {
+        timeout,
+    }
+}

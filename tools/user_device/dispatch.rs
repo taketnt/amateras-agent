@@ -166,3 +166,18 @@ pub fn describe(tool: &str, args: &Value, redact: impl Fn(&str) -> String) -> Va
     };
     json!({"summary":clip(&redact(&summary),500),"detail":clip(&redact(&detail),1_000_000)})
 }
+
+crate::native::inputs::fields! {
+    Args {
+        background,
+        command || "",
+        new_string || "",
+        old_string || "",
+        patch || "",
+        path || "",
+        workdir,
+    }
+    Kwargs {
+        task_id,
+    }
+}

@@ -40,3 +40,10 @@ pub fn readiness(
         Err(e) => json!({"ok":false,"error":e}),
     })
 }
+
+crate::native::inputs::fields! {
+    Params {
+        profile,
+        provider || null,
+    }
+}

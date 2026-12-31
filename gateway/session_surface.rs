@@ -184,3 +184,9 @@ impl SurfaceTurn {
             "_gateway_turn_context_notes":notes.iter().filter(|s|!s.is_empty()).cloned().collect::<Vec<_>>().join("\n\n")})
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        client,
+    }
+}

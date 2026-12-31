@@ -94,3 +94,19 @@ pub fn replay_cap_honoured(mode: &str, model: &str, effective: Option<u64>) -> b
 }
 
 crate::native::patterns::compiled!(OPENAI_REASONING_MODEL_PATTERN, r#"(^|/)(gpt-[5-9]|o[1-9])"#);
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        extra_body || {},
+        model || "",
+        reasoning_effort,
+        thinking,
+    }
+    Extra {
+        reasoning,
+        reasoning_effort,
+    }
+    Kwargs {
+        extra_body,
+    }
+}

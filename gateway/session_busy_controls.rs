@@ -230,3 +230,13 @@ pub fn correct(
     }
     Ok(result)
 }
+
+crate::native::inputs::fields! {
+    Params {
+        attachments,
+        execution_generation,
+        profile,
+        text,
+        value,
+    }
+}

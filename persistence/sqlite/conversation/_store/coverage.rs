@@ -313,3 +313,12 @@ pub fn tail_originals<'a>(active: &'a [i64], tail: usize, merged: &HashSet<i64>)
         width = need;
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        row_id ["_row_id"],
+        tool_call_id,
+        tool_calls,
+    }
+}

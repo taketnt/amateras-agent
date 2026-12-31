@@ -22,3 +22,15 @@ pub const ROUTER: &[Route] = &[
     Route::new("GET", "/webapp/launch", "launch_page").router("webapp"),
     Route::new("GET", "/webapp/window", "child_window_page").router("webapp"),
 ];
+
+crate::native::inputs::fields! {
+    Body {
+        experiments,
+    }
+    Params {
+        channel,
+        query,
+        route,
+        ticket,
+    }
+}

@@ -164,3 +164,11 @@ crate::native::patterns::compiled!(
     PR_URL_PATTERN,
     r#"^https://github\.com/[\w.-]+/[\w.-]+/pull/(\d+)/?$"#
 );
+
+crate::native::inputs::fields! {
+    Arguments {
+        exclude_pinned,
+        profile,
+        recents_profile,
+    }
+}

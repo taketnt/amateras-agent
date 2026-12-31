@@ -275,6 +275,12 @@ pub fn matches_not_expected_states(value: &str) -> bool {
     matches!(value, "stopped" | "startup_failed")
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        action_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

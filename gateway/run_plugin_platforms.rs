@@ -153,3 +153,9 @@ impl PlatformRefresh<'_> {
         Ok(plan)
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        plugin,
+    }
+}

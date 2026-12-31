@@ -301,3 +301,40 @@ pub fn matches_connection_local_methods(value: &str) -> bool {
 }
 
 crate::native::patterns::compiled!(END_REASON_PATTERN, r#"\A(?:[a-z][a-z_]{0,31})\z"#);
+
+crate::native::inputs::fields! {
+    Params {
+        accept_hooks,
+        admission_id,
+        admission_ids,
+        cursor,
+        display_projection,
+        end_reason,
+        execution_generation,
+        hold_queue,
+        include_result,
+        input_id,
+        input_ids,
+        interrupt_admission_id,
+        last_seen => 0,
+        limit => 200,
+        max_bytes,
+        observe_computer,
+        omit_messages,
+        picker => false,
+        profile,
+        query,
+        queued,
+        replay_epoch,
+        request_id,
+        reset_to_session_id,
+        source,
+        submission_id,
+        text,
+        workspace,
+    }
+    Request {
+        id,
+        method,
+    }
+}

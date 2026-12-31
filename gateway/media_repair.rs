@@ -181,3 +181,15 @@ pub fn repair_explicit_computer_use_media_paths(
     }
     repaired
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        call_id || "",
+        content,
+        name,
+        role,
+        tool_call_id,
+        tool_calls || [],
+        tool_name,
+    }
+}

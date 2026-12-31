@@ -145,6 +145,16 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    Body {
+        error,
+        type_field ["type"],
+    }
+    Kwargs {
+        default_query,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

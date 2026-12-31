@@ -304,3 +304,15 @@ pub const ORDERED_CLAUDE_CODE_PREFIXES: &[&str] = &[
 ];
 
 pub const ORDERED_CLAUDE_CODE_NAMES: &[&str] = &["claude", "claude-code"];
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        tools,
+    }
+    Kwargs {
+        base_url,
+    }
+    Msg {
+        content,
+    }
+}

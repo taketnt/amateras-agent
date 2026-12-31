@@ -92,3 +92,9 @@ pub fn row_delivery(row: &Value, head: Option<&Value>) -> &'static str {
         "started"
     }
 }
+
+crate::native::inputs::fields! {
+    Body {
+        if_busy,
+    }
+}

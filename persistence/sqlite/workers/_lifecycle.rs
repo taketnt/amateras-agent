@@ -286,3 +286,11 @@ pub fn handle(db: &Connection, sid: &str, op: &str, p: &Value) -> WorkerResult<V
     };
     Ok(json!({"value":value}))
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        model_config,
+        row_id,
+        turn_started_at,
+    }
+}

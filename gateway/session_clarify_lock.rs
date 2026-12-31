@@ -23,3 +23,11 @@ pub fn clarify_lock(
         },
     )
 }
+
+crate::native::inputs::fields! {
+    Params {
+        answer => "",
+        question_id,
+        request_id,
+    }
+}

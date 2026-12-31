@@ -449,6 +449,52 @@ pub const ORDERED_GEMINI_SIGNATURE_HOSTS: &[&str] = &[
 
 crate::native::patterns::compiled!(MISTRAL_TOOL_ID_PATTERN, r#"\A(?:^[A-Za-z0-9]{9}$)\z"#);
 
+crate::native::inputs::fields! {
+    ApiKwargs {
+        extra_body,
+        tools,
+    }
+    Kwargs {
+        base_url,
+        provider,
+        provider_profile,
+    }
+    Msg {
+        reasoning_details,
+        role,
+        tool_call_id,
+        tool_calls,
+    }
+    OpenaiCompatExtra {
+        google => {},
+    }
+    Params {
+        cache_scope_id,
+        data_use,
+        endpoint_reasoning,
+        ephemeral_max_output_tokens,
+        extra_body_additions,
+        is_kimi => false,
+        is_openrouter => false,
+        lmstudio_reasoning_options,
+        max_tokens,
+        max_tokens_param_fn,
+        model_lower,
+        ollama_num_ctx,
+        openrouter_min_coding_score,
+        profile_endpoint => false,
+        provider_preferences,
+        provider_profile,
+        qwen_session_metadata,
+        reasoning_config,
+        request_compat,
+        session_id,
+        supports_reasoning => false,
+        temperature,
+        timeout,
+    }
+}
+
 #[cfg(test)]
 mod cache_scope_tests {
     use super::*;

@@ -499,3 +499,17 @@ crate::native::patterns::compiled!(
     DUPLICATE_FIELD_PATTERN,
     r#"duplicate field[^a-z0-9_]{0,4}([a-z_][a-z0-9_]*)"#
 );
+
+crate::native::inputs::fields! {
+    ApiKwargs {
+        tools,
+    }
+    Message {
+        role,
+    }
+    Msg {
+        content,
+        role,
+        tool_calls,
+    }
+}

@@ -69,3 +69,9 @@ impl EyesRetirement {
 }
 
 crate::native::patterns::compiled!(UNSAFE_NAME_CHARS_PATTERN, r#"[^\w+'\-:]+"#);
+
+crate::native::inputs::fields! {
+    Msg {
+        reactions,
+    }
+}

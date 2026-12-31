@@ -446,6 +446,12 @@ crate::native::records::record! {
     }
 }
 
+crate::native::inputs::fields! {
+    Arguments {
+        connector_alias,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

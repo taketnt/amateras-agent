@@ -191,6 +191,15 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Message {
+        content,
+        display_kind,
+        display_metadata,
+        role,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

@@ -106,6 +106,13 @@ pub fn continue_update_in_fresh_interpreter(
     }))
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        had_desktop_app_before_update => false,
+        windows_gateway_resume,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

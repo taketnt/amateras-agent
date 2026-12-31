@@ -334,3 +334,9 @@ pub fn matches_content_clauses(value: &str) -> bool {
             | "media_filenames_length"
     )
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        unattended,
+    }
+}

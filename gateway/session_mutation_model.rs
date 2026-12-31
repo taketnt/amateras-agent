@@ -126,3 +126,10 @@ crate::native::records::record! {
         api_mode: String => "",
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        confirm,
+        provider => "",
+    }
+}

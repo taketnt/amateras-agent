@@ -185,6 +185,12 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Metadata {
+        summary ["Summary"] => "",
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn sample(key: &str) -> Manifest {
     Manifest {

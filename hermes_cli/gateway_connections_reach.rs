@@ -69,6 +69,12 @@ pub fn plugin_ticket_unsupported(status: u16, body: &Value) -> bool {
     }
 }
 
+crate::native::inputs::fields! {
+    Body {
+        detail || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

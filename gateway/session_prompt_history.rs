@@ -136,3 +136,10 @@ impl History<'_> {
         Ok(json!({"ok":true,"remembered":true}))
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        profile,
+        text,
+    }
+}

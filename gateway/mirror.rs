@@ -143,3 +143,10 @@ pub fn mirror_to_session(
     };
     messages.append(SessionId(id), message, None, 300.0).is_ok()
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        role => "assistant",
+    }
+}

@@ -446,3 +446,9 @@ pub fn lookup_wav_mime_ext(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        result || "",
+    }
+}

@@ -206,6 +206,14 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Request {
+        apply_mode => "git",
+        completion_message,
+        expected_sha,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

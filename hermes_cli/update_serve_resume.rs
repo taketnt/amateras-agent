@@ -87,6 +87,12 @@ pub fn main(context: &Path, result: &Path, host: &mut impl ResumeHost) -> i32 {
     0
 }
 
+crate::native::inputs::fields! {
+    Request {
+        home,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

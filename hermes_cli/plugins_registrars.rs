@@ -81,3 +81,16 @@ fn unloading_a_previous_generation_keeps_new_owner() {
     assert!(r.has_scoped_provider("web_search", "exa", "a"));
     assert!(!r.has_scoped_provider("web_search", "exa", "b"));
 }
+
+crate::native::inputs::fields! {
+    Options {
+        admit,
+        article => "a",
+        context_register,
+        identity,
+        normalize => "strip",
+        param,
+        register,
+        reject_message,
+    }
+}

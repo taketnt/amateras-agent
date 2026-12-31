@@ -44,3 +44,12 @@ text.push(']');row.as_object_mut().unwrap().remove("tool_calls");row["content"]=
 }row
 }).collect())
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        role,
+        tool_call_id || "",
+        tool_calls,
+    }
+}

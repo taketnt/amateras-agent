@@ -96,3 +96,11 @@ impl TurnReceipt<'_> {
         Some(receipt)
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        display_kind,
+        role,
+        row_id ["_row_id"],
+    }
+}

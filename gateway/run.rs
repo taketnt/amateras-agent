@@ -363,3 +363,23 @@ crate::native::patterns::compiled!(
     DOCKER_VOLUME_SPEC_PATTERN,
     r#"^(?P<host>.+):(?P<container>/[^:]+?)(?::(?P<options>[^:]+))?$"#
 );
+
+crate::native::inputs::fields! {
+    Extra {
+        dm_policy,
+        group_policy,
+    }
+    Message {
+        db_persisted ["_db_persisted"],
+    }
+    Msg {
+        content,
+        db_persisted ["_db_persisted"],
+        display_metadata,
+        mirror,
+        mirror_source => "another session",
+        observed,
+        role,
+        timestamp,
+    }
+}

@@ -420,6 +420,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        refusal_receipt => true,
+        siblings => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

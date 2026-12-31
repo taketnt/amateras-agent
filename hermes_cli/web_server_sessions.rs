@@ -16,3 +16,9 @@ crate::hermes_cli::config::readers! {
         min_interval_hours => 24,
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        expected_generation,
+    }
+}

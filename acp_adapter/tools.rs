@@ -280,3 +280,21 @@ pub const ORDERED_PRIORITY_KEYS: &[&str] = &[
     "total",
     "next_run",
 ];
+
+crate::native::inputs::fields! {
+    Args {
+        content || "",
+        file_content || "",
+        new_string || "",
+        old_string || "",
+        session_id || "",
+        target || "memory",
+        tasks,
+        todos,
+    }
+    Arguments {
+        line,
+        offset,
+        path,
+    }
+}

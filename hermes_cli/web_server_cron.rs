@@ -30,3 +30,13 @@ crate::hermes_cli::config::readers! {
         platforms_api_server_extra ["platforms", "api_server", "extra"],
     }
 }
+
+crate::native::inputs::fields! {
+    Body {
+        claimed,
+        error || "cron run refused by the gateway",
+    }
+    Extra {
+        port || 0,
+    }
+}

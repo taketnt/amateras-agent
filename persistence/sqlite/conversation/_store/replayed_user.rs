@@ -125,3 +125,12 @@ impl ReplayUserIndex {
         false
     }
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        role,
+        timestamp,
+        tool_calls,
+    }
+}

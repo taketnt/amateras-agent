@@ -861,3 +861,9 @@ fn run_attempt(
         }
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        db_row_snapshot ["_db_row_snapshot"],
+    }
+}

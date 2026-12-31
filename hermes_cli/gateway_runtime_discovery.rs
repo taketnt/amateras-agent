@@ -116,6 +116,15 @@ pub fn missing_owner_state(host: &impl DiscoveryHost, home: &Path) -> &'static s
     }
 }
 
+crate::native::inputs::fields! {
+    Response {
+        id,
+        ok,
+        protocol,
+        result,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

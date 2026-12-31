@@ -124,11 +124,13 @@ pub fn prepare_context(
     {
         return Err("missing_user_message");
     }
-    let mut history = body["conversation_history"]
+    let fields = wire_inputs::Body(body);
+    let mut history = fields
+        .conversation_history()
         .as_array()
         .cloned()
         .unwrap_or_default();
-    let mut instructions = body["instructions"].clone();
+    let mut instructions = fields.instructions().clone();
     if history.is_empty() {
         if let Some(prev) = prior {
             history = prev["conversation_history"]
@@ -138,12 +140,12 @@ pub fn prepare_context(
             if instructions.is_null() {
                 instructions = prev["instructions"].clone()
             }
-        } else if body["previous_response_id"].is_string() {
+        } else if fields.previous_response_id().is_string() {
             return Err("previous_response_not_found");
         }
     }
     history.extend_from_slice(earlier);
-    if body["truncation"] == "auto" {
+    if fields.truncation() == "auto" {
         super::api_server::auto_truncate_response_history(
             &mut history,
             super::api_server::RESPONSES_AUTO_TRUNCATION_HISTORY_LIMIT,
@@ -157,5 +159,19 @@ pub fn prepare_context(
 crate::hermes_cli::config::readers! {
     Settings {
         ephemeral_system_prompt,
+    }
+}
+
+crate::native::inputs::fields! {
+    Body {
+        conversation,
+        conversation_history,
+        instructions,
+        model,
+        previous_response_id,
+        truncation,
+    }
+    Payload {
+        text => "",
     }
 }

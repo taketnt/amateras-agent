@@ -202,6 +202,15 @@ fn retire(
     }
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        kind,
+        pid,
+        runtime_protocol,
+        start_time,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

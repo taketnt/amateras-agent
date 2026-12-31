@@ -137,3 +137,16 @@ pub fn hello(host: &mut impl HelloHost, p: &Value) -> SessionResult<Value> {
         json!({"capabilities_result":applied,"skin_etag":host.skin_etag(),"per_session_replay":replay,"open_requests":requests}),
     )
 }
+
+crate::native::inputs::fields! {
+    Params {
+        capabilities,
+        replay_budget_bytes,
+        session_epochs,
+        session_profiles,
+        watermarks,
+    }
+    Request {
+        id,
+    }
+}

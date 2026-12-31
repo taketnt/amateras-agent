@@ -478,3 +478,9 @@ crate::native::records::snapshot! {
 pub fn matches_sequential_deadline_exempt_tools(value: &str) -> bool {
     matches!(value, "delegate_task" | "manage_connections")
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+    }
+}

@@ -900,3 +900,35 @@ crate::native::patterns::compiled!(
     GCHAT_THREAD_ID_PATTERN,
     r#"^spaces/[A-Za-z0-9_-]+/threads/[A-Za-z0-9_-]+$"#
 );
+
+crate::native::inputs::fields! {
+    Body {
+        thread || {},
+    }
+    Extra {
+        bootstrap_spaces,
+        debug_raw,
+        http_events_url,
+        project_id,
+        service_account_json,
+        subscription_name,
+    }
+    Kwargs {
+        metadata,
+    }
+    Metadata {
+        job_id,
+    }
+    Msg {
+        argument_text ["argumentText"],
+        attachment || [],
+        sender || {},
+        slash_command ["slashCommand"] || {},
+        space || {},
+        text || "",
+        thread || {},
+    }
+    Payload {
+        name,
+    }
+}

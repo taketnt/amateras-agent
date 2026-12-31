@@ -159,3 +159,10 @@ crate::native::patterns::compiled!(
 );
 
 crate::native::patterns::compiled!(NAMES_ONLY_PATTERN, r#"\[names only\]:\s*(.+)$"#);
+
+crate::native::inputs::fields! {
+    Msg {
+        content,
+        role,
+    }
+}

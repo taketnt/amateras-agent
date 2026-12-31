@@ -6,7 +6,9 @@ use serde_json::{json, Value};
 pub fn run_user_message(input: &Value) -> Result<&str, &'static str> {
     let message = match input {
         Value::String(s) => Some(s.as_str()),
-        Value::Array(items) => items.last().and_then(|v| v.get("content")?.as_str()),
+        Value::Array(items) => items
+            .last()
+            .and_then(|v| wire_inputs::Msg(v).content().as_str()),
         _ => None,
     };
     message
@@ -344,9 +346,10 @@ impl Runs {
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
         // Refuse unimplemented session/model options instead of silently dropping them.
+        let input = wire_inputs::Body(&body).input();
         if body.as_object().map(|o| o.len()) != Some(1)
-            || !body["input"].is_string()
-            || run_user_message(&body["input"]).is_err()
+            || !input.is_string()
+            || run_user_message(input).is_err()
         {
             return Err((400, "invalid_request"));
         }
@@ -461,3 +464,27 @@ pub const ORDERED_SUBAGENT_EVENT_KEYS: &[&str] = &[
     "files_written",
     "output_tail",
 ];
+
+crate::native::inputs::fields! {
+    Body {
+        conversation_history,
+        input,
+        instructions,
+        message,
+        model,
+        previous_response_id,
+        request_id,
+        session_id,
+        text || "",
+    }
+    Event {
+        event,
+    }
+    Kwargs {
+        result,
+    }
+    Msg {
+        content,
+        role,
+    }
+}

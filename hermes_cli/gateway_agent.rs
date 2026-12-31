@@ -269,6 +269,81 @@ crate::native::patterns::compiled!(
     r#"\A(?:^\[(Audio|Video) attached at: (.+?)(?: \| [^\]\n]*)?\]$)"#
 );
 
+crate::native::inputs::fields! {
+    Params {
+        admission_id,
+        backend || "",
+        display_name || "",
+        env_var || "",
+        execution_generation,
+        finite,
+        hint || "",
+        metadata,
+        origin || "",
+        payload || {},
+        prompt || "",
+        questions,
+        session_id,
+        site || "",
+        type_field ["type"],
+    }
+    Payload {
+        admission_id,
+        already_streamed,
+        args,
+        choices || [],
+        command || "",
+        count,
+        description || "",
+        duration_s,
+        id,
+        index,
+        inline_diff,
+        is_error,
+        jobs,
+        label,
+        level || "info",
+        message,
+        multi_select,
+        name,
+        optional,
+        percent,
+        preview,
+        profile,
+        progress,
+        provider || "",
+        question || "",
+        result,
+        scope,
+        status || "",
+        tool_call_id || "",
+        tool_id,
+        tool_name || "tool",
+        total,
+        ttl_ms,
+        why,
+    }
+    Usage {
+        avg_latency_s,
+        completion_tokens,
+        compression_count,
+        compressions,
+        config_context_length,
+        context_length,
+        context_max || 0,
+        context_tokens,
+        context_used,
+        input_tokens,
+        last_prompt_tokens,
+        model,
+        output_tokens,
+        prompt_tokens,
+        provider,
+        rate_limit,
+        tokens_per_s,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

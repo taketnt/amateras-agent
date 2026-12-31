@@ -26,3 +26,12 @@ pub const ROUTER: &[Route] = &[
         Param::new("profile", Kind::Str, false),
     ]),
 ];
+
+crate::native::inputs::fields! {
+    Payload {
+        action,
+        operations,
+        summary,
+        target,
+    }
+}

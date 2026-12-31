@@ -237,3 +237,15 @@ pub fn link_legacy_display_copies(
     }
     Ok(())
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        compressed_summary ["_compressed_summary"],
+        content,
+        row_id ["_row_id"],
+        timestamp,
+        tool_call_id,
+        tool_calls,
+        tool_name,
+    }
+}

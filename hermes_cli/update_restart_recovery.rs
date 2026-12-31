@@ -213,6 +213,15 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 
 crate::native::patterns::compiled!(SUPERVISOR_PATTERN, r#"\A(?:^[a-z0-9][a-z0-9_-]{0,31}$)\z"#);
 
+crate::native::inputs::fields! {
+    Payload {
+        env_provenance,
+        profiles,
+        serve_units,
+        supervisors,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

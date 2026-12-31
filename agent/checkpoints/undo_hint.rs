@@ -435,6 +435,12 @@ pub fn undo_hint_payload(
     Some(json!({"files":files,"text":format_undo_rollback_hint(&files)}))
 }
 
+crate::native::inputs::fields! {
+    Message {
+        timestamp,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -203,3 +203,11 @@ impl<S: SessionRepository, R: RoutingRepository, M: SessionMaintenance> PruneCon
         )
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        empty,
+        ids,
+        never_active_days,
+    }
+}

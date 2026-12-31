@@ -136,3 +136,18 @@ crate::hermes_cli::config::readers! {
         deliver => "log",
     }
 }
+
+crate::native::inputs::fields! {
+    Event {
+        name,
+        server,
+    }
+    Payload {
+        challenge,
+        cursor,
+        data,
+        error,
+        event_id ["eventId"],
+        type_field ["type"],
+    }
+}

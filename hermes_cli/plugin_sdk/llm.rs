@@ -165,6 +165,13 @@ impl Llm<'_> {
     }
 }
 
+crate::native::inputs::fields! {
+    Message {
+        content,
+        role,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

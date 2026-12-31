@@ -390,3 +390,21 @@ pub fn lookup_approval_choice_to_decision(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    Params {
+        command || "",
+        cwd,
+        developer_instructions ["developerInstructions"],
+        grant_root ["grantRoot"],
+        item_id ["itemId"] || "",
+        reason,
+        server_name ["serverName"] || "",
+        thread_id ["threadId"],
+        turn || {},
+        turn_id ["turnId"],
+    }
+    Response {
+        turn_id ["turnId"],
+    }
+}

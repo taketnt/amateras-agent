@@ -504,3 +504,9 @@ impl ToolRegistry {
 crate::native::failure::named! {
     CheckFnTimeout: ["Exception"],
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        error,
+    }
+}

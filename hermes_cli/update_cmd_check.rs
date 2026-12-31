@@ -237,6 +237,15 @@ pub fn select_apply_target(
     Ok(result)
 }
 
+crate::native::inputs::fields! {
+    Kwargs {
+        creationflags => 0,
+    }
+    Request {
+        release_tag,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

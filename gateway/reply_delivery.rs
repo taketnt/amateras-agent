@@ -287,3 +287,9 @@ fn committed_reply_visibility_matches_memory() {
         assert_eq!(current.get("display_kind").is_some(), silent);
     }
 }
+
+crate::native::inputs::fields! {
+    Metadata {
+        pending_silence_turn,
+    }
+}

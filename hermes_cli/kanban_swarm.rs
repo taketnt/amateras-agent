@@ -320,6 +320,12 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    Payload {
+        value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

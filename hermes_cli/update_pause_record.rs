@@ -289,6 +289,15 @@ crate::native::failure::named! {
     RecordUnknown: ["OSError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    Body {
+        claimer,
+        install_root,
+        owner,
+        rev || 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

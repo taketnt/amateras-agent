@@ -85,3 +85,10 @@ impl Worktree {
 crate::native::failure::named! {
     WorktreeUnavailable: ["RuntimeError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        branch => "",
+        path => "",
+    }
+}

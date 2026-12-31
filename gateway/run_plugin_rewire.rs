@@ -187,3 +187,9 @@ pub fn reconcile_plugin_mcp_servers<T>(
     queue.cancel(&owner.home);
     queue.queue_selected(owners, retiring, Some(profile))
 }
+
+crate::native::inputs::fields! {
+    Params {
+        home,
+    }
+}

@@ -208,6 +208,13 @@ pub const ORDERED_REGISTRY_KEYS: &[&str] = &[
     "disconnectedCloudMachines",
 ];
 
+crate::native::inputs::fields! {
+    Payload {
+        description,
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

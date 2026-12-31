@@ -110,3 +110,10 @@ crate::native::records::labels! {
         Withheld => "withheld",
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        categories || [],
+        estimated_total || 0,
+    }
+}

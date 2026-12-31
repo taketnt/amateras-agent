@@ -148,3 +148,10 @@ crate::native::patterns::compiled!(
     MCP_TEARDOWN_ERROR_PATTERN,
     r#"^MCP call failed: RuntimeError: MCP .+ was aborted by a .+ teardown;"#
 );
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        effect_disposition,
+    }
+}

@@ -92,3 +92,10 @@ impl InlineToolContext<'_> {
         ids
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        server => "",
+        target || "memory",
+    }
+}

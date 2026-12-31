@@ -403,3 +403,13 @@ crate::hermes_cli::config::readers! {
         codex_responses_compact_threshold,
     }
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        codex_reasoning_items,
+    }
+    RespKwargs {
+        input || [],
+        model,
+    }
+}

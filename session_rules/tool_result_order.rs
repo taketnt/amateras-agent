@@ -81,3 +81,9 @@ pub(crate) fn replay(messages: &[Value]) -> Cow<'_, [Value]> {
     apply(&mut copy, plans);
     Cow::Owned(copy)
 }
+
+crate::native::inputs::fields! {
+    Msg {
+        role,
+    }
+}

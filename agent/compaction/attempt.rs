@@ -198,3 +198,15 @@ crate::native::patterns::compiled!(
     GATEWAY_REPLY_POINTER_PATTERN,
     r#"(?s)\A(?:\[Triggering message id: [^\n]*\]\n\n)?\[Replying to(?: your previous message| an earlier scheduled cron delivery \([^)\n]*\))?: ".*?"\]\n\n"#
 );
+
+crate::native::inputs::fields! {
+    Msg {
+        reasoning,
+        reasoning_content,
+        reasoning_details,
+        role,
+        row_id ["_row_id"],
+        tool_call_id || "",
+        tool_name || "",
+    }
+}

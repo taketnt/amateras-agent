@@ -231,3 +231,11 @@ impl<R: AdmissionRepository> Queue<'_, R> {
         Ok(rows)
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        cli_turn_v1 => {},
+        display_v1 || {},
+        text,
+    }
+}

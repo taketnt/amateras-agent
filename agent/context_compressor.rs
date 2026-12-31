@@ -260,6 +260,23 @@ pub const ORDERED_PINNED_ROUTE_FIELDS: &[&str] = &[
     "provider", "model", "base_url", "api_key", "api_mode", "timeout",
 ];
 
+crate::native::inputs::fields! {
+    Kwargs {
+        boundary_reason,
+        old_session_id,
+        persistence,
+    }
+    Msg {
+        effect_disposition,
+        tool_call_id => "",
+        tool_calls => [],
+    }
+    Usage {
+        completion_tokens => 0,
+        prompt_tokens => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

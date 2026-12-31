@@ -19,3 +19,9 @@ pub fn project(request: &mut Value, options: &Value) {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    Message {
+        tool_calls,
+    }
+}

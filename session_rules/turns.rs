@@ -170,3 +170,27 @@ pub const ORDERED_SUMMARY_CARRIER_DURABLE_DISPLAY_METADATA_KEYS: &[&str] =
 pub fn matches_open_turn_tail_roles(value: &str) -> bool {
     matches!(value, "user" | "tool")
 }
+
+crate::native::inputs::fields! {
+    Message {
+        content,
+        display_kind,
+        display_metadata,
+        role,
+        timestamp,
+        tool_call_id,
+        tool_calls,
+    }
+    Metadata {
+        interrupted,
+    }
+    Msg {
+        codex_message_items,
+        codex_reasoning_items,
+        observed,
+        reasoning,
+        reasoning_content,
+        reasoning_details,
+        role,
+    }
+}

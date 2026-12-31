@@ -23,3 +23,9 @@ impl<T> ClientSlot<T> {
         Ok(())
     }
 }
+
+crate::native::inputs::fields! {
+    RequestKwargs {
+        base_url => "",
+    }
+}

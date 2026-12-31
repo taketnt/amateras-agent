@@ -253,3 +253,25 @@ pub fn matches_image_suffixes(value: &str) -> bool {
         ".avif" | ".bmp" | ".gif" | ".heic" | ".heif" | ".jpeg" | ".jpg" | ".png" | ".webp"
     )
 }
+
+crate::native::inputs::fields! {
+    Event {
+        channel_context,
+        media_types,
+        media_urls,
+        message_type,
+        reply_to_message_id,
+        reply_to_text,
+        source,
+    }
+    Params {
+        display_kind,
+        reply_to,
+        title_preview,
+    }
+    Payload {
+        attachments_v1,
+        local_automation_v1,
+        text,
+    }
+}

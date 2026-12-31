@@ -122,6 +122,12 @@ pub fn chat_catalog_ids(items: &Value) -> Vec<String> {
         .collect()
 }
 
+crate::native::inputs::fields! {
+    Metadata {
+        tags,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

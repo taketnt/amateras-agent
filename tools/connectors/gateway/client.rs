@@ -294,6 +294,15 @@ crate::native::patterns::compiled!(
     r#"[A-Za-z][A-Za-z0-9+.-]*://\S+"#
 );
 
+crate::native::inputs::fields! {
+    Payload {
+        code,
+        error,
+        family,
+        issues,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

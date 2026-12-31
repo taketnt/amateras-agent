@@ -230,6 +230,16 @@ crate::native::failure::named! {
     RequestDeferred: ["Exception"],
 }
 
+crate::native::inputs::fields! {
+    ApiKwargs {
+        input,
+        messages,
+    }
+    Payload {
+        extra_body,
+    }
+}
+
 #[cfg(test)]
 mod outgoing_history_tests {
     use super::*;

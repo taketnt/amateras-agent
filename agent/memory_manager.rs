@@ -474,3 +474,13 @@ impl MemoryManager {
 }
 
 crate::native::patterns::compiled!(TOKEN_PATTERN, r#"[A-Za-z0-9_\-./+]{16,}"#);
+
+crate::native::inputs::fields! {
+    Kwargs {
+        agent_context,
+        agent_identity,
+    }
+    Params {
+        require_checkpoint,
+    }
+}

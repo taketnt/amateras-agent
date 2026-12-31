@@ -85,3 +85,9 @@ impl BubbleCleanup {
         true
     }
 }
+
+crate::native::inputs::fields! {
+    Response {
+        failed,
+    }
+}

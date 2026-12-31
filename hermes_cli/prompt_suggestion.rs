@@ -87,3 +87,10 @@ fn only_completed_current_turn_can_offer_text() {
     state.advance("message.complete", &event);
     assert!(!state.advance("prompt.suggestion", &event));
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        text,
+        turn_id,
+    }
+}

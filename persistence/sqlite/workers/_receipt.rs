@@ -549,6 +549,19 @@ pub fn apply_worker_receipt(
     db.commit()?;
     Ok(result)
 }
+crate::native::inputs::fields! {
+    Msg {
+        role,
+    }
+    Payload {
+        prompt_cache_clock,
+        source,
+        task,
+        ttl_seconds => 300,
+        turn_lease_holder,
+    }
+}
+
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;

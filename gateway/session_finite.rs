@@ -130,3 +130,10 @@ pub fn execute_finite_admission<R>(
     );
     execute(&turn.0, row)
 }
+
+crate::native::inputs::fields! {
+    Params {
+        finite,
+        unattended,
+    }
+}

@@ -523,3 +523,13 @@ crate::native::patterns::compiled!(
     BYTE_SIZE_PATTERN,
     r#"(?i)\b(\d+(?:\.\d+)?)\s*(bytes?|kib|kb|mib|mb|gib|gb)\b"#
 );
+
+crate::native::inputs::fields! {
+    Message {
+        role,
+    }
+    Msg {
+        content,
+        role,
+    }
+}

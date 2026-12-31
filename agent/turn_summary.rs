@@ -148,3 +148,9 @@ pub fn format_token_flow(count: i64, arrow: &str) -> String {
         _ => format!("{arrow} {:.1}M tok", count as f64 / 1_000_000.),
     }
 }
+
+crate::native::inputs::fields! {
+    Payload {
+        diff,
+    }
+}

@@ -145,3 +145,46 @@ crate::hermes_cli::config::readers! {
 pub fn matches_goal_mode_block_allowed_kinds(value: &str) -> bool {
     matches!(value, "dependency" | "needs_input")
 }
+
+crate::native::inputs::fields! {
+    Args {
+        artifacts,
+        assignee,
+        board,
+        body,
+        child_id,
+        completion_contract,
+        content_type,
+        created_cards,
+        filename,
+        goal_max_turns,
+        initial_status || "running",
+        kind,
+        limit,
+        max_runtime_seconds,
+        metadata,
+        model,
+        note,
+        parent_id,
+        parents || [],
+        priority,
+        project_id,
+        provider,
+        reason,
+        result,
+        reviewer || null,
+        session_id,
+        skills,
+        status,
+        summary,
+        task_id,
+        tenant,
+        title,
+        until,
+        workspace_kind,
+        workspace_path,
+    }
+    Metadata {
+        artifacts,
+    }
+}

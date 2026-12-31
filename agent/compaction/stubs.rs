@@ -589,3 +589,39 @@ crate::native::records::snapshot! {
         messages: serde_json::Value,
     }
 }
+
+crate::native::inputs::fields! {
+    Args {
+        content,
+        operations,
+        path => ".",
+        ref_field ["ref"] => "",
+        target => "content",
+        tasks,
+        url => "",
+        urls => [],
+    }
+    Body {
+        executed,
+        exit_code,
+        output,
+        status,
+    }
+    Msg {
+        effect_disposition,
+        role,
+        tool_call_id => "",
+    }
+    Payload {
+        code,
+        completion_reason,
+        count,
+        error,
+        exit_code,
+        job,
+        outcome_uncertain,
+        responses,
+        status,
+        success,
+    }
+}

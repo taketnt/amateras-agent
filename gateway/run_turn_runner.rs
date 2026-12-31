@@ -101,3 +101,9 @@ pub const ORDERED_FAILURE_DESCRIPTOR_KEYS: &[&str] = &[
     "primary_auth_failure",
     "tools_may_have_run",
 ];
+
+crate::native::inputs::fields! {
+    RuntimeKwargs {
+        provider,
+    }
+}

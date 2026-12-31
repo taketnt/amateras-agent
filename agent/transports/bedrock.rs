@@ -106,3 +106,16 @@ impl ProviderTransport for BedrockTransport {
             .to_owned()
     }
 }
+
+crate::native::inputs::fields! {
+    Kwargs {
+        model,
+    }
+    Params {
+        guardrail_config,
+        max_tokens,
+        reasoning_config,
+        region => "us-east-1",
+        temperature,
+    }
+}

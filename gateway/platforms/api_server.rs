@@ -7,10 +7,11 @@ use std::{
 };
 use tiny_http::{Method, Request, Response, Server};
 
-type Reply = Response<Cursor<Vec<u8>>>;
+type Reply = tiny_http::ResponseBox;
 fn json_reply(code: u16, data: Value) -> Reply {
     Response::from_string(data.to_string())
         .with_status_code(code)
+        .boxed()
         .with_header(
             "Content-Type: application/json"
                 .parse::<tiny_http::Header>()
@@ -49,94 +50,117 @@ fn read_json(req: &mut Request) -> Result<Value, Failure> {
         })?;
     serde_json::from_slice(&bytes).map_err(|_| (400, "invalid_json"))
 }
+/// One waiting completion per server. Keep the remaining workers available for
+/// approval replies even while an HTTP client is reading a long-lived SSE body.
+struct WaitSlot;
+static WAITING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+impl WaitSlot {
+    fn acquire() -> Result<Self, Failure> {
+        WAITING
+            .compare_exchange(
+                false,
+                true,
+                std::sync::atomic::Ordering::Acquire,
+                std::sync::atomic::Ordering::Relaxed,
+            )
+            .map(|_| Self)
+            .map_err(|_| (429, "run_busy"))
+    }
+}
+impl Drop for WaitSlot {
+    fn drop(&mut self) {
+        WAITING.store(false, std::sync::atomic::Ordering::Release)
+    }
+}
+
+struct CompletionBody {
+    _slot: WaitSlot,
+    run: Arc<super::api_server_runs::Run>,
+    options: super::api_server_openai_routes::CompletionRequest,
+    pending: Cursor<Vec<u8>>,
+    finished: bool,
+}
+impl std::io::Read for CompletionBody {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        if out.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            let n = self.pending.read(out)?;
+            if n != 0 || self.finished {
+                return Ok(n);
+            }
+            let state = self.run.wait_for_change(std::time::Duration::from_secs(10));
+            let data = if state["status"] == "running" {
+                super::api_server_openai_routes::SSE_KEEPALIVE.to_owned()
+            } else {
+                self.finished = true;
+                self.options
+                    .terminal_frames(&state)
+                    .map_err(std::io::Error::other)?
+            };
+            self.pending = Cursor::new(data.into_bytes());
+        }
+    }
+}
+
 fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply, Failure> {
-    use super::api_server_openai_routes::{parse_chat_messages, parse_responses_input};
+    use super::api_server_openai_routes::CompletionRequest;
     let key = header(req, "Idempotency-Key")?.map(str::to_owned);
-    let body = read_json(req)?;
-    let invalid = (400, "unsupported_request");
-    let input = if chat { "messages" } else { "input" };
-    for (k, v) in body.as_object().ok_or(invalid)? {
-        match k.as_str() {
-            "model" if v == "amateras" => (),
-            "stream" | "store" if v == false => (),
-            field if field == input => (),
-            _ => return Err(invalid),
-        }
-    }
-    let raw = &body[input];
-    let text = if !chat && raw.is_string() {
-        raw.as_str().unwrap().to_owned()
-    } else {
-        let [turn] = raw.as_array().ok_or(invalid)?.as_slice() else {
-            return Err(invalid);
-        };
-        if turn["role"] != "user"
-            || turn.as_object().is_none_or(|obj| {
-                obj.keys()
-                    .any(|k| !matches!(k.as_str(), "role" | "content" | "type"))
-            })
-            || turn.get("type").is_some_and(|v| v != "message")
-            || !turn["content"].is_string()
-        {
-            return Err(invalid);
-        }
-        let messages = if chat {
-            parse_chat_messages(std::slice::from_ref(turn), false)
-                .map_err(|_| invalid)?
-                .1
-        } else {
-            parse_responses_input(raw, false).map_err(|_| invalid)?
-        };
-        messages
-            .first()
-            .and_then(|m| m["content"].as_str())
-            .ok_or(invalid)?
-            .to_owned()
-    };
-    if text.trim().is_empty() {
-        return Err(invalid);
-    }
-    // Leave workers available to answer approval requests, even on replay.
-    static WAITER: Mutex<()> = Mutex::new(());
-    let _slot = WAITER.try_lock().map_err(|_| (429, "run_busy"))?;
+    let options =
+        CompletionRequest::parse(&read_json(req)?, chat).map_err(|reason| (400, reason))?;
+    let slot = WaitSlot::acquire()?;
     let actor = crate::gateway::approval_actor::Actor::local_operator();
     let (run, replayed) = {
         let mut runs = runs.lock().unwrap();
-        let (receipt, replayed) = runs.admit(json!({"input":text}), key, &actor)?;
+        let (receipt, replayed) = runs.admit(json!({"input":options.input}), key, &actor)?;
         (
             runs.find(receipt["run_id"].as_str().ok_or((500, "invalid_receipt"))?)?,
             replayed,
         )
     };
-    let state = run.wait_for_result();
-    let id = state["run_id"].as_str().ok_or((500, "invalid_run"))?;
-    let created = state["created_at"].as_f64().unwrap_or_default() as u64;
-    let output = &state["output"];
-    let mut reply = match state["status"].as_str() {
-        Some("completed") if chat => json_reply(
-            200,
-            json!({
-                "id":format!("chatcmpl-{id}"),"object":"chat.completion","model":"amateras","created":created,
-                "choices":[{"index":0,"message":{"role":"assistant","content":output},"finish_reason":"stop"}]
-            }),
-        ),
-        Some("completed") => json_reply(
-            200,
-            json!({
-                "id":format!("resp_{id}"),"object":"response","model":"amateras","created_at":created,
-                "status":"completed","store":false,"error":null,
-                "output":[{"id":format!("msg_{id}"),"type":"message","role":"assistant","status":"completed",
-                "content":[{"type":"output_text","text":output,"annotations":[]}]}]
-            }),
-        ),
-        Some("waiting_for_approval" | "running") => json_reply(
-            202,
-            json!({"run_id":id,"status":state["status"],"poll":format!("/v1/runs/{id}")}),
-        ),
-        _ => json_reply(
-            422,
-            json!({"run_id":id,"error":{"type":"run_error","code":state["status"],"message":"Run did not complete"}}),
-        ),
+    let mut reply = if options.stream {
+        let start = options
+            .initial_frames(&run.snapshot())
+            .map_err(|_| (500, "invalid_run"))?;
+        let reader = CompletionBody {
+            _slot: slot,
+            run,
+            options,
+            pending: Cursor::new(start.into_bytes()),
+            finished: false,
+        };
+        Response::new(
+            tiny_http::StatusCode(200),
+            vec![
+                "Content-Type: text/event-stream; charset=utf-8"
+                    .parse()
+                    .unwrap(),
+                "X-Accel-Buffering: no".parse().unwrap(),
+            ],
+            reader,
+            None,
+            None,
+        )
+        .with_chunked_threshold(1)
+        .boxed()
+    } else {
+        let state = run.wait_for_result();
+        let id = state["run_id"].as_str().ok_or((500, "invalid_run"))?;
+        match state["status"].as_str() {
+            Some("completed") => json_reply(
+                200,
+                options.snapshot(&state).map_err(|_| (500, "invalid_run"))?,
+            ),
+            Some("waiting_for_approval" | "running") => json_reply(
+                202,
+                json!({"run_id":id,"status":state["status"],"poll":format!("/v1/runs/{id}")}),
+            ),
+            _ => json_reply(
+                422,
+                json!({"run_id":id,"error":{"type":"run_error","code":state["status"],"message":"Run did not complete"}}),
+            ),
+        }
     };
     if replayed {
         reply.add_header(
@@ -206,7 +230,7 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
     } else {
         ": pending\n\n".into()
     };
-    Ok(Response::from_string(frame).with_header(
+    Ok(Response::from_string(frame).boxed().with_header(
         "Content-Type: text/event-stream"
             .parse::<tiny_http::Header>()
             .unwrap(),
@@ -251,6 +275,20 @@ pub fn serve(port: u16) -> Result<(), String> {
                             .parse::<tiny_http::Header>()
                             .unwrap(),
                     );
+                    for key in [
+                        "Content-Security-Policy",
+                        "Permissions-Policy",
+                        "X-Content-Type-Options",
+                        "X-Frame-Options",
+                        "X-XSS-Protection",
+                        "Referrer-Policy",
+                    ] {
+                        if let Some(value) = lookup_security_headers(key) {
+                            if let Ok(h) = tiny_http::Header::from_bytes(key, value) {
+                                reply.add_header(h);
+                            }
+                        }
+                    }
                     let _ = request.respond(reply);
                 }
             });

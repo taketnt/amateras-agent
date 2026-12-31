@@ -381,34 +381,15 @@ fn apply_step(v: u64, doc: &mut Value, inputs: &MigrationInputs) -> Result<bool,
         47 if doc["compression"]["threshold_tokens"] == 256000 => {
             remove(&mut doc["compression"], "threshold_tokens");
         }
-        48 => {
-            if let Some(terminal) = doc.get_mut("terminal") {
-                for key in [
-                    "docker_image",
-                    "modal_image",
-                    "daytona_image",
-                    "singularity_image",
-                ] {
-                    let Some(image) = terminal[key].as_str() else {
-                        continue;
-                    };
-                    let image = if key == "singularity_image" {
-                        image.strip_prefix("docker://").unwrap_or("")
-                    } else {
-                        image
-                    };
-                    if matches!(
-                        image,
-                        "nikolaik/python-nodejs:python3.11-nodejs20"
-                            | "nikolaik/python-nodejs:python3.14-nodejs22"
-                    ) {
-                        remove(terminal, key);
-                    }
-                }
-            }
-        }
-        49 if doc["terminal"]["vercel_runtime"] == "node24" => {
-            remove(&mut doc["terminal"], "vercel_runtime");
+        48 if matches!(
+            doc["terminal"]["docker_image"].as_str(),
+            Some(
+                "nikolaik/python-nodejs:python3.11-nodejs20"
+                    | "nikolaik/python-nodejs:python3.14-nodejs22"
+            )
+        ) =>
+        {
+            remove(&mut doc["terminal"], "docker_image");
         }
         50 => {
             if let Some(security) = doc.get_mut("security") {

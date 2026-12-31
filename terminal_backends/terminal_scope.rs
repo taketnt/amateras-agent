@@ -58,39 +58,28 @@ impl DeferredTerminalPolicy {
     }
 }
 fn allowed(key: &str) -> bool {
-    matches!(
-        key,
-        "ENV"
-            | "DEGRADED_MODE"
-            | "CWD"
-            | "TEMP_DIR"
-            | "TIMEOUT"
-            | "LIFETIME_SECONDS"
-            | "DOCKER_IMAGE"
-            | "SSH_HOST"
-            | "SSH_USER"
-            | "SSH_PORT"
-            | "SSH_SYNC_FILES"
-            | "CONTAINER_CPU"
-            | "CONTAINER_MEMORY"
-            | "CONTAINER_DISK"
-            | "CONTAINER_PERSISTENT"
-            | "DOCKER_VOLUMES"
-            | "DOCKER_MOUNT_CWD_TO_WORKSPACE"
-            | "DOCKER_NETWORK"
-            | "DOCKER_SHM_SIZE"
-            | "DOCKER_RUN_AS_HOST_USER"
-            | "DOCKER_SNAP_COMPAT"
-            | "DOCKER_PERSIST_ACROSS_PROCESSES"
-            | "DOCKER_SHARED_CONTAINER_KEY"
-            | "DOCKER_ORPHAN_REAPER"
-            | "SANDBOX_DIR"
-            | "PERSISTENT_SHELL"
-            | "HOME_MODE"
-    )
+    key == "ENV"
+        || (key.bytes().all(|b| !b.is_ascii_lowercase())
+            && crate::hermes_cli::terminal_env::KEYS
+                .iter()
+                .any(|entry| *entry != "backend" && entry.eq_ignore_ascii_case(key)))
+}
+fn reset_directory_on_switch(env: &mut Variables, next: Option<&str>) {
+    if let Some(name) = next {
+        if env.get("TERMINAL_ENV").is_some_and(|old| old != name) {
+            env.remove("TERMINAL_CWD");
+        }
+    }
 }
 fn apply(env: &mut Variables, mapping: &Value) {
     if let Some(fields) = mapping.as_object() {
+        reset_directory_on_switch(
+            env,
+            fields
+                .get("backend")
+                .or_else(|| fields.get("env_type"))
+                .and_then(Value::as_str),
+        );
         for (key, value) in fields {
             if value.is_null() || (key == "env_type" && fields.contains_key("backend")) {
                 continue;
@@ -108,6 +97,7 @@ fn apply(env: &mut Variables, mapping: &Value) {
                 .map(str::to_owned)
                 .unwrap_or_else(|| value.to_string());
             if name == "CWD" && matches!(text.trim(), "." | "auto" | "cwd") {
+                env.remove("TERMINAL_CWD");
                 continue;
             }
             env.insert(format!("TERMINAL_{name}"), text);
@@ -153,9 +143,12 @@ pub fn build_profile_terminal_scope(
         || overlay
             .get("TERMINAL_DOCKER_IMAGE")
             .is_some_and(|s| Some(s) != values.get("TERMINAL_DOCKER_IMAGE"));
-    for (k, v) in dotenv.iter().chain(overlay) {
-        if k.strip_prefix("TERMINAL_").is_some_and(allowed) {
-            values.insert(k.clone(), v.clone());
+    for layer in [dotenv, overlay] {
+        reset_directory_on_switch(&mut values, layer.get("TERMINAL_ENV").map(String::as_str));
+        for (k, v) in layer {
+            if k.strip_prefix("TERMINAL_").is_some_and(allowed) {
+                values.insert(k.clone(), v.clone());
+            }
         }
     }
     for doc in [config, managed] {
@@ -172,11 +165,11 @@ pub fn build_profile_terminal_scope(
         if pinned { "1" } else { "0" }.into(),
     );
     let backend = values.get("TERMINAL_ENV").map(String::as_str).unwrap_or("");
-    if backend.trim().is_empty()
+    if !crate::agent::terminal_env_provider::valid_backend_name(backend)
         || (owner.is_some()
             && matches!(
                 backend.trim().to_ascii_lowercase().as_str(),
-                "local" | "ssh"
+                "local" | "ssh" | "docker"
             ))
     {
         return Err("Hosted sandbox required or invalid backend".into());
@@ -196,4 +189,29 @@ pub fn build_profile_terminal_scope(
         task: None,
         values,
     })
+}
+
+/// Load only the requested profile. Managed settings are supplied by the host,
+/// not read from arbitrary paths in the user document.
+pub fn load_profile_terminal_scope(
+    home: &Path,
+    owner: Option<SandboxIdentity>,
+    dotenv: &Variables,
+    overlay: &Variables,
+    managed: &Value,
+) -> Result<TerminalScope, String> {
+    use crate::hermes_cli::{config_backend::read_config_doc, config_defaults::default_config};
+    if !home.is_absolute() || home.is_symlink() {
+        return Err("invalid terminal profile directory".into());
+    }
+    let raw = read_config_doc(home)?;
+    build_profile_terminal_scope(
+        home,
+        owner,
+        &default_config()["terminal"],
+        dotenv,
+        overlay,
+        &raw,
+        managed,
+    )
 }

@@ -19,20 +19,39 @@ pub fn valid_id(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }
 pub fn valid_image(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 512
-        && !s.starts_with('-')
-        && !s.starts_with('/')
-        && !s.contains("://")
-        && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"._-/:".contains(&b))
+    if s.is_empty()
+        || s.len() > 512
+        || s.starts_with(['-', '/'])
+        || s.contains("://")
+        || s.to_ascii_lowercase().contains("nousresearch/")
+    {
+        return false;
+    }
+    let base = if let Some((base, digest)) = s.split_once('@') {
+        let Some(hex) = digest.strip_prefix("sha256:") else {
+            return false;
+        };
+        if hex.len() != 64 || !hex.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return false;
+        }
+        base
+    } else {
+        s
+    };
+    base.split('/').all(|part| {
+        !part.is_empty()
+            && !matches!(part, "." | "..")
+            && !part.starts_with(':')
+            && !part.ends_with(':')
+            && !part.contains("::")
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-:".contains(&b))
+    })
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
     Ssh,
-    Daytona,
-    Modal,
-    Vercel,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Release {

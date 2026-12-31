@@ -80,7 +80,7 @@ pub fn cwd_follows_host_mount(cwd: &str, mount: &str) -> bool {
         && (is_unusable_container_cwd(cwd, None) || cwd == "/workspace")
 }
 pub fn is_container_backend(backend: &str) -> bool {
-    matches!(backend, "docker" | "modal" | "daytona" | "vercel_sandbox")
+    backend == "docker"
 }
 pub fn lexical_path(path: &str) -> String {
     let absolute = path.starts_with('/');
@@ -142,4 +142,150 @@ pub fn coerce_ssh_remote_cwd(
         }
     }
     text.into()
+}
+
+use super::{plugin::SandboxIdentity, streams::TerminalResult, workspace_paths::WorkspacePaths};
+use crate::agent::terminal_env_provider::{
+    Capabilities, Resources, Settings, SshEndpoint, BUILTINS,
+};
+
+pub fn parse_switch(value: &str) -> TerminalResult<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "true" | "yes" | "y" | "on" | "1" => Ok(true),
+        "false" | "no" | "n" | "off" | "0" => Ok(false),
+        _ => Err("invalid terminal boolean"),
+    }
+}
+
+pub fn verify_identity(
+    scope: &TerminalScope,
+    principal: Option<&SandboxIdentity>,
+) -> TerminalResult<()> {
+    match (scope.owner(), principal) {
+        (None, None) => Ok(()),
+        (Some(owner), Some(user))
+            if owner.agent() == user.agent() && owner.tenant() == user.tenant() =>
+        {
+            Ok(())
+        }
+        _ => Err("terminal principal does not match profile"),
+    }
+}
+
+fn numeric<T: FromStr>(scope: &TerminalScope, key: &str, default: &str) -> TerminalResult<T> {
+    scope
+        .terminal_env(key, default)
+        .trim()
+        .parse()
+        .map_err(|_| "invalid numeric terminal setting")
+}
+
+/// Resolve a remote working directory without consulting the host's filesystem.
+/// The remote home must come from the host's verified session, never HOME.
+pub fn resolve_initial_cwd(
+    scope: &TerminalScope,
+    caps: &Capabilities,
+    remote_home: Option<&str>,
+) -> TerminalResult<String> {
+    let name = scope.terminal_env("TERMINAL_ENV", "");
+    let requested = scope.terminal_env("TERMINAL_CWD", "").trim();
+    let fallback = match name {
+        "local" => scope.home().to_str().ok_or("invalid profile home")?,
+        "docker" => "/workspace",
+        "ssh" => "~",
+        _ => caps.default_cwd.as_deref().unwrap_or("/root"),
+    };
+    let cwd = if matches!(requested, "" | "." | "auto" | "cwd") {
+        fallback
+    } else {
+        requested
+    };
+    if cwd.chars().any(char::is_control) {
+        return Err("invalid terminal directory");
+    }
+    if name == "local" {
+        let path = super::local::resolve_local_initial_cwd(cwd, None, scope.home(), |p| p.is_dir());
+        return path.to_str().map(str::to_owned).ok_or("invalid local path");
+    }
+    if cwd.starts_with('~') && cwd != "~" && !cwd.starts_with("~/") {
+        return Err("named remote home unsupported");
+    }
+    let home = remote_home.and_then(plugin_sandbox_home);
+    if (cwd.starts_with('~') || !cwd.starts_with('/') && name == "ssh") && home.is_none() {
+        return Err("remote home required");
+    }
+    if name == "ssh" {
+        let mut paths = WorkspacePaths::new(scope);
+        paths.remote_home = home.as_deref();
+        let resolved = if cwd.starts_with(['~', '/']) {
+            paths.resolve_ssh_path(cwd)
+        } else {
+            lexical_path(&format!(
+                "{}/{cwd}",
+                home.as_deref().ok_or("remote home required")?
+            ))
+        };
+        return Ok(resolved);
+    }
+    if !caps.is_remote && !caps.is_container {
+        return Err("plugin path policy required");
+    }
+    if cwd.starts_with('/') {
+        return Ok(lexical_path(cwd));
+    }
+    let (root, tail) = if let Some(rest) = cwd.strip_prefix('~') {
+        (home.as_deref().ok_or("remote home required")?, rest)
+    } else {
+        (fallback, cwd)
+    };
+    let path = lexical_path(&format!("{root}/{tail}"));
+    if !in_sandbox_home(&path, root) {
+        return Err("terminal path escapes working directory");
+    }
+    Ok(path)
+}
+
+pub fn resolve_settings(
+    scope: &TerminalScope,
+    task: &str,
+    caps: &Capabilities,
+    remote_home: Option<&str>,
+) -> TerminalResult<Settings> {
+    let name = scope.terminal_env("TERMINAL_ENV", "");
+    if scope.bound_terminal_task().is_some_and(|id| id != task) {
+        return Err("foreign terminal task");
+    }
+    if scope.owner().is_some() && (BUILTINS.contains(&name) || !caps.serves_hosted_scopes) {
+        return Err("hosted sandbox provider required");
+    }
+    let ssh = if name == "ssh" {
+        Some(SshEndpoint {
+            host: scope.terminal_env("TERMINAL_SSH_HOST", "").into(),
+            user: scope.terminal_env("TERMINAL_SSH_USER", "").into(),
+            port: numeric(scope, "TERMINAL_SSH_PORT", "22")?,
+        })
+    } else {
+        None
+    };
+    let resources = if caps.is_container {
+        Some(Resources {
+            cpu: numeric(scope, "TERMINAL_CONTAINER_CPU", "1")?,
+            memory_mb: numeric(scope, "TERMINAL_CONTAINER_MEMORY", "5120")?,
+            disk_mb: numeric(scope, "TERMINAL_CONTAINER_DISK", "51200")?,
+            persistent: parse_switch(scope.terminal_env("TERMINAL_CONTAINER_PERSISTENT", "true"))?,
+        })
+    } else {
+        None
+    };
+    let settings = Settings {
+        task_id: task.into(),
+        cwd: resolve_initial_cwd(scope, caps, remote_home)?,
+        timeout: std::time::Duration::from_secs(numeric(scope, "TERMINAL_TIMEOUT", "180")?),
+        image: (name == "docker")
+            .then(|| scope.terminal_env("TERMINAL_DOCKER_IMAGE", "").to_owned()),
+        resources,
+        ssh,
+    };
+    settings.validate(name, caps)?;
+    Ok(settings)
 }

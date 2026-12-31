@@ -12,7 +12,7 @@ use std::{
 };
 
 pub type Names = BTreeSet<String>;
-type Handler = Arc<dyn Fn(&Value) -> String + Send + Sync>;
+type Handler = Arc<dyn Fn(&ApprovalContext, &Value) -> String + Send + Sync>;
 pub type Probe = Arc<dyn Fn() -> bool + Send + Sync>;
 pub type SchemaOverride = Arc<dyn Fn() -> Value + Send + Sync>;
 pub type DeadlineFloor = Arc<dyn Fn(&Value) -> Duration + Send + Sync>;
@@ -69,8 +69,16 @@ impl ToolEntry {
             dynamic_schema_overrides: None,
             deadline_floor: None,
             registration_order: 0,
-            handler: Arc::new(handler),
+            handler: Arc::new(move |_, args| handler(args)),
         }
+    }
+    /// Supply the same authenticated turn context that passed dispatch approval.
+    pub fn with_context_handler(
+        mut self,
+        handler: impl Fn(&ApprovalContext, &Value) -> String + Send + Sync + 'static,
+    ) -> Self {
+        self.handler = Arc::new(handler);
+        self
     }
     pub fn definition(&self) -> Value {
         let mut schema = self.schema.clone();
@@ -457,10 +465,11 @@ impl ToolRegistry {
         additional(&normalized).map_err(error)?;
         gate.authorize(ctx, name, &normalized).map_err(error)?;
         let handler = e.handler.clone();
+        let context = ctx.clone();
         let name = name.to_owned();
         Ok(Box::new(move || {
             bound_error(flag_unknown_args(
-                handler(&normalized),
+                handler(&context, &normalized),
                 &name,
                 &unknown,
                 &valid,

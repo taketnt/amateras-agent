@@ -412,6 +412,22 @@ amateras verify . --detect-only --json
 - `skills` はローカルに置いたスキルを検索します。`skills config` で無効にするスキルを選べます。`bundles` で複数のスキルをまとめて管理できます。
 - `verify --detect-only` はプロジェクトからビルド・テストなどのコマンドを検出します。`--save` を付けるとプロジェクト内の `.amateras/environment.json` に保存します。次回から保存済みの定義を優先します。実行にはRust APIで許可済みの実行環境を渡す必要があります。
 
+### 端末の実行先を選ぶ
+
+`amateras setup terminal --list` で現在の設定を確認できます。次の例は設定のプレビューです。末尾に `--apply` を付けたときだけ、使用中のプロファイルの `config.yaml` に保存します。設定中に接続やコンテナの起動は行いません。
+
+```sh
+amateras setup terminal local --cwd /work
+amateras setup terminal ssh --host node.example.org --user developer --port 22
+amateras setup terminal docker --image team/shell:1 --memory 2048 --cpu 2
+```
+
+実行先を切り替えると、作業場所の指定がない限り、ローカルはプロファイルのホーム、SSH は接続先のホーム、自己管理の Docker は `/workspace` に戻ります。未登録の実行先では実行を拒否します。Apple container は外部プラグインで追加する方式です。
+
+Rust から会話に組み込む場合は、ホストが `BackendRegistry` に実行先を登録し、`prepare` と `create_prepared` でセッションに結び付けます。`TerminalTool::new` にその環境と承認処理を渡し、`register` で会話のツール一覧に追加します。端末の設定を保存しただけで、会話にシェル実行権限が付くことはありません。
+
+バックグラウンド実行に対応したホストでは、`register_process_tool` で `process_manage` を追加できます。`terminal` が返した `process_id` を使い、同じセッションで `poll`、`wait`（最大10秒）、`kill` を実行できます。ホストは定期的に期限切れを確認してください。セッションをまたぐ復元や完了通知は未対応です。
+
 ### ローカル設定の確認と変更
 
 `amateras config path` で現在のプロファイルの `config.yaml` を確認できます。`get` は既定値を重ねた結果を返し、`--raw` はファイルに保存した値だけを返します。どちらも環境変数の参照は展開せず、認証情報の項目は伏せます。任意の文章や URL に含まれる秘密までは判定できません。
@@ -700,6 +716,8 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 機能名からRust実装へ、移植元から参照時点のPythonソースへ移動できます。
 
 ### 移植しない機能
+
+- Daytona、Modal、Vercel の外部サンドボックスと関連する認証・設定機能は移植しません。
 
 - `hermes dashboard`、`hermes serve`：Hermes Agent 1.0.6 で非推奨になったため移植しません。起動処理の [`hermes_cli/subcommands/dashboard.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/subcommands/dashboard.py) と [`hermes_cli/main_dashboard.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/main_dashboard.py)、[`hermes_cli/web_server.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_server.py) の単独起動 `start_server`、ブラウザ画面の `web/` が対象です。Webアプリが使うAPI（`/api/...`、`/api/ws`）と認証は、上流と同じくGatewayに組み込んで提供します。
 
@@ -1998,7 +2016,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tools/schema_sanitizer](tools/schema_sanitizer.rs) | [tools/schema_sanitizer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schema_sanitizer.py) | 1.0.6 | 一部対応 | サービス別の定義調整、引数検証と共通のローカル参照解決 |
 | [tools/schemas](tools/schemas.rs) | [tools/schemas.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schemas.py) | 1.0.6 | 一部対応 | 利用可能ツールの定義生成 |
 | [tools/toolsets](tools/toolsets.rs) | [tools/toolsets.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/toolsets.py) | 1.0.6 | 一部対応 | ツールセットの選択と構成。文字列化リストの解釈を設定診断と共通化 |
-| [terminal_backends/config](terminal_backends/config.rs) | [terminal_backends/config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/config.py) | 1.0.6 | 一部対応 | プロファイル別の端末設定 |
+| [terminal_backends/config](terminal_backends/config.rs) | [terminal_backends/config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/config.py) | 1.0.6 | 一部対応 | SSHとコンテナの初期ディレクトリ、接続先、資源制限の解決 |
 | [terminal_backends/environment](terminal_backends/environment.rs) | [terminal_backends/environment.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/environment.py) | 1.0.6 | 一部対応 | 許可と世代を照合した前景実行 |
 | [terminal_backends/environment_foreground](terminal_backends/environment_foreground.rs) | [terminal_backends/environment_foreground.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/environment_foreground.py) | 1.0.6 | 一部対応 | 前景処理の重複防止と割り込み |
 | [terminal_backends/environment_output](terminal_backends/environment_output.rs) | [terminal_backends/environment_output.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/environment_output.py) | 1.0.6 | 一部対応 | 出力の上限管理 |
@@ -2019,14 +2037,21 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [terminal_backends/process_registry_termination](terminal_backends/process_registry_termination.rs) | [terminal_backends/process_registry_termination.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/process_registry_termination.py) | 1.0.6 | 一部対応 | 終了操作の権限と対象の検査 |
 | [terminal_backends/process_registry_wait](terminal_backends/process_registry_wait.rs) | [terminal_backends/process_registry_wait.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/process_registry_wait.py) | 1.0.6 | 一部対応 | 処理結果の待機期限 |
 | [terminal_backends/process_registry_wsl](terminal_backends/process_registry_wsl.rs) | [terminal_backends/process_registry_wsl.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/process_registry_wsl.py) | 1.0.6 | 一部対応 | WSLのプロセス情報の扱い |
-| [terminal_backends/streams](terminal_backends/streams.rs) | [terminal_backends/streams.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/streams.py) | 1.0.6 | 一部対応 | 入出力と実行ホストのインターフェース |
+| [terminal_backends/streams](terminal_backends/streams.rs) | [terminal_backends/streams.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/streams.py) | 1.0.6 | 一部対応 | 承認済みプロセスの起動と監視、出力制限、終了処理 |
 | [terminal_backends/teardown_scope](terminal_backends/teardown_scope.rs) | [terminal_backends/teardown_scope.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/teardown_scope.py) | 1.0.6 | 一部対応 | 所有者単位の終了処理 |
-| [terminal_backends/terminal_scope](terminal_backends/terminal_scope.rs) | [terminal_backends/terminal_scope.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/terminal_scope.py) | 1.0.6 | 一部対応 | タスク単位の設定と識別情報 |
+| [terminal_backends/terminal_scope](terminal_backends/terminal_scope.rs) | [terminal_backends/terminal_scope.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/terminal_scope.py) | 1.0.6 | 一部対応 | プロファイルごとの設定の統合、実行先変更時の作業場所の初期化 |
 | [terminal_backends/workspace_paths](terminal_backends/workspace_paths.rs) | [terminal_backends/workspace_paths.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/workspace_paths.py) | 1.0.6 | 一部対応 | 作業ディレクトリの解決 |
-| [terminal_backends/backends](terminal_backends/backends.rs) | [terminal_backends/backends.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/backends.py) | 1.0.6 | 一部対応 | 明示登録した実行先の選択 |
+| [terminal_backends/backends](terminal_backends/backends.rs) | [terminal_backends/backends.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/backends.py) | 1.0.6 | 一部対応 | 実行先の登録、設定の検証、セッションに限定した起動と停止 |
+| [agent/terminal_env_provider](agent/terminal_env_provider.rs) | [agent/terminal_env_provider.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/terminal_env_provider.py) | 1.0.6 | 一部対応 | 実行先の能力、設定と診断の型。ホストが明示登録 |
+| [agent/terminal_env_registry](agent/terminal_env_registry.rs) | [agent/terminal_env_registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/agent/terminal_env_registry.py) | 1.0.6 | 一部対応 | プロファイル別の登録・照会と環境変数の除外。自動検出なし |
+| [hermes_cli/bang_shell](hermes_cli/bang_shell.rs) | [hermes_cli/bang_shell.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/bang_shell.py) | 1.0.6 | 一部対応 | 対話CLIの ! 入力判定と承認済みローカル実行のAPI。入力画面との接続は未対応 |
+| [tools/terminal_tool](tools/terminal_tool.rs) | [tools/terminal_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/terminal_tool.py) | 1.0.6 | 一部対応 | セッション限定のコマンド実行とバックグラウンド開始。実行ホストの登録が必要 |
+| [tools/terminal_tool_background](tools/terminal_tool_background.rs) | [tools/terminal_tool_background.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/terminal_tool_background.py) | 1.0.6 | 一部対応 | 同じセッションでの状態取得、短時間の待機と終了要求。永続化と完了通知は未対応 |
+| [tools/terminal_tool_guards](tools/terminal_tool_guards.rs) | [tools/terminal_tool_guards.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/terminal_tool_guards.py) | 1.0.6 | 一部対応 | 引数・作業場所・時間制限の検証。承認は実行直前にも確認 |
+| [tools/terminal_tool_result](tools/terminal_tool_result.rs) | [tools/terminal_tool_result.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/terminal_tool_result.py) | 1.0.6 | 一部対応 | 終了コード、割り込み、出力省略とパイプラインの状態 |
+| [tools/terminal_hints](tools/terminal_hints.rs) | [tools/terminal_hints.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/terminal_hints.py) | 1.0.6 | 一部対応 | 失敗時の対処とパイプ処理などで見落としやすい失敗の推定 |
 | [terminal_backends/conformance](terminal_backends/conformance.rs) | [terminal_backends/conformance.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/conformance.py) | 1.0.6 | 一部対応 | 環境の適合性確認 |
 | [terminal_backends/credential_files](terminal_backends/credential_files.rs) | [terminal_backends/credential_files.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/credential_files.py) | 1.0.6 | 一部対応 | 資格情報ファイルのパス判定。マウントなし |
-| [terminal_backends/daytona](terminal_backends/daytona.rs) | [terminal_backends/daytona.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/daytona.py) | 1.0.6 | 一部対応 | 既存環境の再利用条件 |
 | [terminal_backends/device](terminal_backends/device.rs) | [terminal_backends/device.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/device.py) | 1.0.6 | 一部対応 | 端末の所有者と操作の照合 |
 | [terminal_backends/docker](terminal_backends/docker.rs) | [terminal_backends/docker.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/docker.py) | 1.0.6 | 一部対応 | 既存のローカルイメージと実行条件 |
 | [terminal_backends/docker_egress](terminal_backends/docker_egress.rs) | [terminal_backends/docker_egress.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/docker_egress.py) | 1.0.6 | 一部対応 | コンテナの外部通信制御 |
@@ -2034,12 +2059,10 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [terminal_backends/docker_ownership](terminal_backends/docker_ownership.rs) | [terminal_backends/docker_ownership.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/docker_ownership.py) | 1.0.6 | 一部対応 | コンテナ所有者の検証 |
 | [terminal_backends/env_passthrough](terminal_backends/env_passthrough.rs) | [terminal_backends/env_passthrough.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/env_passthrough.py) | 1.0.6 | 一部対応 | 許可された環境変数の選別 |
 | [terminal_backends/file_sync](terminal_backends/file_sync.rs) | [terminal_backends/file_sync.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/file_sync.py) | 1.0.6 | 一部対応 | 公開可能なファイルの同期判定 |
-| [terminal_backends/lifecycle](terminal_backends/lifecycle.rs) | [terminal_backends/lifecycle.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/lifecycle.py) | 1.0.6 | 一部対応 | 実行中環境の保持とアイドル回収 |
+| [terminal_backends/lifecycle](terminal_backends/lifecycle.rs) | [terminal_backends/lifecycle.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/lifecycle.py) | 1.0.6 | 一部対応 | 所有者・設定が一致する環境の再利用、期限切れと休止の管理 |
 | [terminal_backends/local](terminal_backends/local.rs) | [terminal_backends/local.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/local.py) | 1.0.6 | 一部対応 | ローカル実行ホストの承認境界 |
 | [terminal_backends/local_secret_handoff](terminal_backends/local_secret_handoff.rs) | [terminal_backends/local_secret_handoff.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/local_secret_handoff.py) | 1.0.6 | 一部対応 | 秘密変数名の世代管理。値の転送なし |
 | [terminal_backends/macos_open](terminal_backends/macos_open.rs) | [terminal_backends/macos_open.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/macos_open.py) | 1.0.6 | 一部対応 | macOSで開く操作の計画 |
-| [terminal_backends/managed_modal](terminal_backends/managed_modal.rs) | [terminal_backends/managed_modal.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/managed_modal.py) | 1.0.6 | 一部対応 | 期限・応答・中止の判定のみ。Nous接続なし |
-| [terminal_backends/modal](terminal_backends/modal.rs) | [terminal_backends/modal.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/modal.py) | 1.0.6 | 一部対応 | 実行環境の設定と寿命管理 |
 | [terminal_backends/plugin](terminal_backends/plugin.rs) | [terminal_backends/plugin.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/plugin.py) | 1.0.6 | 一部対応 | プロバイダーの明示登録 |
 | [terminal_backends/plugin_secret_env](terminal_backends/plugin_secret_env.rs) | [terminal_backends/plugin_secret_env.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/plugin_secret_env.py) | 1.0.6 | 一部対応 | プラグインの秘密項目名の抽出 |
 | [terminal_backends/pty_query_responder](terminal_backends/pty_query_responder.rs) | [terminal_backends/pty_query_responder.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/pty_query_responder.py) | 1.0.6 | 一部対応 | 端末制御シーケンスの応答判定 |
@@ -2048,7 +2071,6 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [terminal_backends/sudo](terminal_backends/sudo.rs) | [terminal_backends/sudo.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/sudo.py) | 1.0.6 | 一部対応 | 権限昇格コマンドの静的識別 |
 | [terminal_backends/sudo_askpass](terminal_backends/sudo_askpass.rs) | [terminal_backends/sudo_askpass.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/sudo_askpass.py) | 1.0.6 | 一部対応 | 入力方式の検査。パスワード送信なし |
 | [terminal_backends/sudo_password_note](terminal_backends/sudo_password_note.rs) | [terminal_backends/sudo_password_note.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/sudo_password_note.py) | 1.0.6 | 一部対応 | バックエンド単位の通知重複抑止 |
-| [terminal_backends/vercel_sandbox](terminal_backends/vercel_sandbox.rs) | [terminal_backends/vercel_sandbox.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/vercel_sandbox.py) | 1.0.6 | 一部対応 | サンドボックスの資源設定 |
 | [ツール呼び出し](tools/calls.rs) | [`tools/calls.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/calls.py) | 1.0.6 | 一部対応 | 既定の `todo_list` と登録ツールの単独実行、引数検査と実行前後の処理 |
 | [タスク管理](tools/todo_tool.rs) | [`tools/todo_tool.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/todo_tool.py) | 1.0.6 | 一部対応 | 読み取り・置換・IDによる更新に対応。不正な項目の扱いはビルド別。保存済みタスクの版番号も復元 |
 | [Gateway用キー](session_keys.rs) | [`session_keys.py`](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/session_keys.py) | 1.0.6 | 一部対応 | 空の名前空間を `default` と解釈。メッセージの配送は未対応 |
@@ -2796,7 +2818,7 @@ fn run_report(
 | [hermes_cli/platform_actions](hermes_cli/platform_actions.rs) | [hermes_cli/platform_actions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/platform_actions.py) | 1.0.6 | 一部対応 | 接続・権限・対象の照合。上流のリアクションとスレッド名変更は採用5種で未対応 |
 | [hermes_cli/platforms](hermes_cli/platforms.rs) | [hermes_cli/platforms.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/platforms.py) | 1.0.6 | 一部対応 | 採用5種の表示と既定ツールセット。外部プラットフォームの追加登録は対象外 |
 | [hermes_cli/setup_platforms](hermes_cli/setup_platforms.rs) | [hermes_cli/setup_platforms.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/setup_platforms.py) | 1.0.6 | 一部対応 | 選択、配信先と再起動計画。起動はホスト側 |
-| [hermes_cli/setup_terminal](hermes_cli/setup_terminal.rs) | [hermes_cli/setup_terminal.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/setup_terminal.py) | 1.0.6 | 一部対応 | 端末設定案と実行先の検証。SDK導入や接続は未対応 |
+| [hermes_cli/setup_terminal](hermes_cli/setup_terminal.rs) | [hermes_cli/setup_terminal.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/setup_terminal.py) | 1.0.6 | 一部対応 | ローカル・SSH・自己管理Dockerの設定確認、変更検知と保存。接続はホスト側 |
 | [hermes_cli/terminal_env](hermes_cli/terminal_env.rs) | [hermes_cli/terminal_env.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/terminal_env.py) | 1.0.6 | 一部対応 | 端末変数の優先順位、イメージと作業先。資格情報の中継なし |
 | [hermes_cli/terminal_notify](hermes_cli/terminal_notify.rs) | [hermes_cli/terminal_notify.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/terminal_notify.py) | 1.0.6 | 一部対応 | 通知の制御文字検査と端末別エンコード。出力はホスト側 |
 | [hermes_cli/tools_config](hermes_cli/tools_config.rs) | [hermes_cli/tools_config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/tools_config.py) | 1.0.6 | 一部対応 | プラットフォーム別のツール選択と部分的な無効化の判定。保存にはホストの認可が必要 |

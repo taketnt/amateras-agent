@@ -150,3 +150,94 @@ pub fn command_from_argv(argv: &[String]) -> TerminalResult<String> {
         .collect::<Vec<_>>()
         .join(" "))
 }
+
+/// Session-owned service. The handle is never exposed to a different session,
+/// even if the next process has the same human-readable name.
+pub(crate) struct Service {
+    child: Arc<dyn ProcessHandle>,
+    started: std::time::Instant,
+    timeout: Duration,
+    output: super::environment_output::BoundedOutputCollector,
+    code: Option<i32>,
+    timed_out: bool,
+}
+pub struct ServiceStatus {
+    pub running: bool,
+    pub returncode: Option<i32>,
+    pub timed_out: bool,
+    pub output: String,
+    pub total_chars: usize,
+    pub cut: Option<super::environment_output::OutputCut>,
+}
+impl Service {
+    pub(crate) fn new(
+        child: Arc<dyn ProcessHandle>,
+        timeout: Duration,
+        output_limit: usize,
+    ) -> Self {
+        Self {
+            child,
+            started: std::time::Instant::now(),
+            timeout,
+            output: super::environment_output::BoundedOutputCollector::new(output_limit),
+            code: None,
+            timed_out: false,
+        }
+    }
+    pub(crate) fn running(&self) -> bool {
+        self.child.is_running()
+    }
+    pub(crate) fn stop(&mut self, force: bool) {
+        if self.running() {
+            self.child.terminate(force)
+        }
+    }
+    pub(crate) fn expire(&mut self) {
+        if self.code.is_none() && self.started.elapsed() >= self.timeout && self.child.is_running()
+        {
+            self.stop(true);
+            self.timed_out = true;
+            self.code = Some(124)
+        }
+    }
+    pub(crate) fn poll(
+        &mut self,
+        host: &dyn ExecutionHost,
+        scope: &Scope,
+        wait: Duration,
+    ) -> TerminalResult<ServiceStatus> {
+        if self.child.scope() != scope || !host.current(scope) {
+            return Err("foreign terminal service");
+        }
+        if host.interrupted(scope) {
+            self.stop(true);
+            return Err("service interrupted");
+        }
+        self.expire();
+        if self.code.is_none() {
+            let remaining = self.timeout.saturating_sub(self.started.elapsed());
+            let p = self.child.poll(wait.min(remaining))?;
+            if !host.current(scope) || self.child.scope() != scope || host.interrupted(scope) {
+                self.stop(true);
+                return Err("terminal service generation changed");
+            }
+            self.output.append(&p.scrubbed_output);
+            self.code = p.exit_code;
+            self.expire();
+        }
+        let (output, cut) = self.output.render("");
+        Ok(ServiceStatus {
+            running: self.running(),
+            returncode: self.code,
+            timed_out: self.timed_out,
+            output,
+            total_chars: self.output.total_chars(),
+            cut,
+        })
+    }
+}
+impl Drop for Service {
+    fn drop(&mut self) {
+        self.stop(true)
+    }
+}

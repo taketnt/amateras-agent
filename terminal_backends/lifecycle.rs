@@ -1,6 +1,6 @@
 //! Registry owned by one execution host. Exclusive borrows pin environments during use.
 use super::{
-    backends::{BackendRegistry, Environment, Options},
+    backends::{BackendRegistry, Environment, Options, Prepared},
     plugin::SandboxIdentity,
     streams::{Scope, TerminalResult},
 };
@@ -20,6 +20,7 @@ struct Slot {
     environment: Environment,
     activity: Instant,
     closing: bool,
+    home: Option<std::path::PathBuf>,
 }
 #[derive(Default)]
 pub struct Lifecycle {
@@ -32,7 +33,24 @@ impl Lifecycle {
         task: &str,
         options: Options,
     ) -> TerminalResult<&mut Environment> {
-        if task.trim().is_empty() {
+        self.ensure(registry, task, options, None)
+    }
+    pub fn ensure_prepared(
+        &mut self,
+        registry: &BackendRegistry,
+        plan: Prepared,
+    ) -> TerminalResult<&mut Environment> {
+        let task = plan.settings.task_id.clone();
+        self.ensure(registry, &task, plan.options.clone(), Some(plan))
+    }
+    fn ensure(
+        &mut self,
+        registry: &BackendRegistry,
+        task: &str,
+        options: Options,
+        plan: Option<Prepared>,
+    ) -> TerminalResult<&mut Environment> {
+        if !crate::agent::terminal_env_provider::clean_label(task) || task.trim() != task {
             return Err("missing terminal task");
         }
         let key = Key {
@@ -40,15 +58,34 @@ impl Lifecycle {
             principal: options.principal.clone(),
             scope: options.scope.clone(),
         };
+        let home = plan.as_ref().map(|p| p.profile_home().to_owned());
+        if self
+            .slots
+            .keys()
+            .any(|k| k.scope == key.scope && k.principal != key.principal)
+        {
+            return Err("terminal scope belongs to another principal");
+        }
         let slot = match self.slots.entry(key) {
             std::collections::btree_map::Entry::Occupied(e) => {
-                if e.get().environment.backend() != options.backend || e.get().closing {
+                let existing = &e.get().environment;
+                if !registry.owns(existing)
+                    || e.get().home != home
+                    || existing.initial != options
+                    || existing.configured.as_ref() != plan.as_ref().map(|p| &p.settings)
+                    || e.get().closing
+                {
                     return Err("terminal task already bound");
                 }
                 e.into_mut()
             }
             std::collections::btree_map::Entry::Vacant(e) => e.insert(Slot {
-                environment: registry.create_environment(options)?,
+                environment: if let Some(plan) = plan {
+                    registry.create_prepared(plan)?
+                } else {
+                    registry.create_environment(options)?
+                },
+                home,
                 activity: Instant::now(),
                 closing: false,
             }),
@@ -109,7 +146,10 @@ impl Lifecycle {
         let now = Instant::now();
         let mut expired = Vec::new();
         for (k, slot) in &mut self.slots {
-            if slot.environment.provider.has_running_process(&k.scope) {
+            slot.environment.expire_services();
+            if slot.environment.active_services() > 0
+                || slot.environment.provider.has_running_process(&k.scope)
+            {
                 slot.activity = now;
                 continue;
             }

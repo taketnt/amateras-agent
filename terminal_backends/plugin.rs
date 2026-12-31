@@ -1,5 +1,6 @@
 //! Typed provider boundary. Hosts register already-provisioned implementations explicitly.
 use super::streams::{ExecutionHost, Scope, TerminalResult};
+use crate::agent::terminal_env_provider::{Binding, Capabilities, Check, Settings, SetupUi};
 use std::{path::Path, sync::Arc};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -16,6 +17,15 @@ pub struct SandboxIdentity {
     agent: String,
 }
 impl SandboxIdentity {
+    pub fn tenant(&self) -> &str {
+        &self.tenant
+    }
+    pub fn user(&self) -> &str {
+        &self.user
+    }
+    pub fn agent(&self) -> &str {
+        &self.agent
+    }
     pub fn new(tenant: &str, user: &str, agent: &str) -> TerminalResult<Self> {
         if [tenant, user, agent]
             .iter()
@@ -34,7 +44,31 @@ pub trait Provider: Send + Sync {
     fn name(&self) -> &str;
     fn kind(&self) -> Kind;
     fn uses_host_filesystem(&self) -> bool;
+    /// Cheap local availability only. Discovery must not start a service.
     fn available(&self) -> bool;
+    fn capabilities(&self) -> Capabilities {
+        Capabilities::new(self.name(), self.kind())
+    }
+    fn check_requirements(&self, _settings: &Settings) -> TerminalResult<()> {
+        self.available()
+            .then_some(())
+            .ok_or("terminal backend unavailable")
+    }
+    fn probe(&self) -> Check {
+        Check::availability(self.name(), self.available())
+    }
+    fn doctor_checks(&self) -> Vec<Check> {
+        vec![self.probe()]
+    }
+    fn setup_instructions(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn post_setup(&self, _ui: &mut dyn SetupUi) -> TerminalResult<()> {
+        Ok(())
+    }
+    fn bind_configured(&self, request: Binding<'_>) -> TerminalResult<Opening> {
+        self.bind(request.scope, request.principal)
+    }
     /// Return an already-bound host. This operation must not spawn a process.
     fn bind(&self, scope: &Scope, principal: Option<&SandboxIdentity>) -> TerminalResult<Opening>;
     fn has_running_process(&self, _scope: &Scope) -> bool {

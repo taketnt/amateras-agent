@@ -88,6 +88,14 @@ impl Provider for RecordingSandboxProvider {
     fn kind(&self) -> Kind {
         Kind::Sandbox
     }
+    fn capabilities(&self) -> crate::agent::terminal_env_provider::Capabilities {
+        let mut caps =
+            crate::agent::terminal_env_provider::Capabilities::new(self.name(), self.kind());
+        caps.serves_hosted_scopes = true;
+        caps.supports_streams = true;
+        caps.default_cwd = Some("/workspace".into());
+        caps
+    }
     fn uses_host_filesystem(&self) -> bool {
         false
     }

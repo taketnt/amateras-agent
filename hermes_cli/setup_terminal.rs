@@ -3,44 +3,9 @@ use super::terminal_env::{resolve_terminal_env, Env};
 use serde_json::{json, Value};
 use std::path::Path;
 
-pub const BUILTINS: &[&str] = &[
-    "local",
-    "docker",
-    "modal",
-    "ssh",
-    "daytona",
-    "vercel_sandbox",
-];
-
-pub fn read_nearest_vercel_project(start: &Path, approved: bool) -> Env {
-    if !approved {
-        return Env::new();
-    }
-    let Ok(path) = start.canonicalize() else {
-        return Env::new();
-    };
-    for dir in path.ancestors().skip(usize::from(path.is_file())) {
-        let link = dir.join(".vercel/project.json");
-        if !link.exists() {
-            continue;
-        }
-        let Some(data) = std::fs::read_to_string(link)
-            .ok()
-            .and_then(|s| serde_json::from_str::<Value>(s.trim_start_matches('\u{feff}')).ok())
-        else {
-            return Env::new();
-        };
-        return ["projectId", "orgId"]
-            .into_iter()
-            .filter_map(|k| {
-                let s = data[k].as_str()?.trim();
-                (!s.is_empty()).then(|| (k.into(), s.into()))
-            })
-            .collect();
-    }
-    Env::new()
-}
-
+pub use crate::agent::terminal_env_provider::BUILTINS;
+use crate::agent::terminal_env_provider::{valid_backend_name, Resources, SshEndpoint};
+use crate::terminal_backends::{backends::BackendRegistry, remote_common::valid_image};
 pub struct TerminalSetup {
     pub terminal: Value,
     pub env_changes: Env,
@@ -60,140 +25,111 @@ pub fn setup_terminal_backend(
     let Some(name) = selection else {
         return Ok(None);
     };
-    let plugin = plugins.iter().any(|p| p == name);
-    if (!BUILTINS.contains(&name) && !plugin)
-        || name.is_empty()
-        || !name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+    if !valid_backend_name(name)
+        || (!BUILTINS.contains(&name) && !plugins.iter().any(|n| n == name))
     {
         return Err("unknown terminal backend");
     }
-    let mut t = super::terminal_env::normalize_terminal_mapping(current);
+    if !(current.is_object() || current.is_null()) || !(answers.is_object() || answers.is_null()) {
+        return Err("invalid terminal settings");
+    }
+    let mut t = if current.is_null() {
+        json!({})
+    } else {
+        current.clone()
+    };
+    let previous = t
+        .get("backend")
+        .or_else(|| t.get("env_type"))
+        .and_then(Value::as_str)
+        .unwrap_or("local");
+    let switched = previous != name;
+    t.as_object_mut().unwrap().remove("env_type");
     t["backend"] = json!(name);
-    let mut warnings = Vec::new();
     let mut changes = json!({"backend":name});
-    match name {
-        "local" if t["cwd"].is_null() => t["cwd"] = json!(home),
-        "docker" | "daytona" | "modal" => {
-            let key = format!("{name}_image");
-            let image = answers[&key]
-                .as_str()
-                .or_else(|| t[&key].as_str())
-                .unwrap_or_default()
-                .trim()
-                .to_owned();
-            if image.is_empty()
-                || image.starts_with('-')
-                || image.contains(char::is_whitespace)
-                || image.to_ascii_lowercase().contains("nousresearch/")
-            {
-                return Err("provide an approved sandbox image");
-            }
-            t[&key] = json!(image);
-            if name == "modal" {
-                t["modal_mode"] = json!("direct");
-                changes["modal_mode"] = json!("direct");
-            }
+    let mut warnings = Vec::new();
+    if let Some(cwd) = answers.get("cwd") {
+        let s = cwd
+            .as_str()
+            .filter(|s| !s.trim().is_empty() && !s.chars().any(char::is_control))
+            .ok_or("invalid working directory")?;
+        t["cwd"] = json!(s);
+        changes["cwd"] = json!(s);
+    } else if switched || t["cwd"].is_null() {
+        let cwd = match name {
+            "local" => home
+                .to_str()
+                .filter(|_| home.is_absolute())
+                .ok_or("expected absolute home")?,
+            "ssh" => "~",
+            "docker" => "/workspace",
+            _ => "auto",
+        };
+        if switched && !t["cwd"].is_null() {
+            warnings.push("working directory reset for the selected backend")
         }
-        "vercel_sandbox" => {
-            let image = answers["vercel_image"]
+        t["cwd"] = json!(cwd);
+        changes["cwd"] = json!(cwd);
+    }
+    for key in ["timeout", "lifetime_seconds"] {
+        if let Some(v) = answers.get(key) {
+            let n = super::terminal_env::terminal_env_value(v)
+                .parse::<u64>()
+                .map_err(|_| "invalid terminal duration")?;
+            if n == 0 && key == "timeout" {
+                return Err("positive timeout required");
+            }
+            t[key] = json!(n);
+            changes[key] = json!(n)
+        }
+    }
+    match name {
+        "docker" => {
+            let image = answers
+                .get("docker_image")
+                .unwrap_or(&t["docker_image"])
                 .as_str()
                 .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .or_else(|| t["vercel_image"].as_str())
-                .unwrap_or("vercel/sandbox/universal:latest");
-            if image.starts_with('-')
-                || image.contains(char::is_whitespace)
-                || image.to_ascii_lowercase().contains("nousresearch/")
-            {
-                return Err("invalid sandbox image");
-            }
-            changes["vercel_image"] = json!(image);
-            t["vercel_image"] = changes["vercel_image"].clone();
-            if !t["vercel_runtime"].as_str().unwrap_or("").is_empty() {
-                warnings.push("vercel_runtime overrides the selected image");
-            }
-            if !matches!(t["container_disk"].as_i64(), None | Some(0 | 51200)) {
-                warnings.push("custom Vercel disk sizing is unsupported");
-            }
-            t["container_disk"] = json!(51200);
-            for (k, default) in [
-                ("container_cpu", "1"),
-                ("container_memory", "5120"),
-                ("container_persistent", "yes"),
+                .filter(|s| valid_image(s))
+                .ok_or("provide an approved local image")?
+                .to_owned();
+            t["docker_image"] = json!(image);
+            changes["docker_image"] = json!(image);
+            let settings = resource_settings(&t, answers)?;
+            for (key, value) in [
+                ("container_cpu", json!(settings.cpu)),
+                ("container_memory", json!(settings.memory_mb)),
+                ("container_disk", json!(settings.disk_mb)),
+                ("container_persistent", json!(settings.persistent)),
             ] {
-                let value = answers
-                    .get(k)
-                    .or_else(|| t.get(k))
-                    .map(super::terminal_env::terminal_env_value)
-                    .unwrap_or_else(|| default.into());
-                let v = value.trim();
-                match k {
-                    "container_cpu" => {
-                        if let Ok(n) = v.parse::<f64>() {
-                            if n.is_finite() {
-                                t[k] = json!(n);
-                            }
-                        }
-                    }
-                    "container_memory" => {
-                        if let Ok(n) = v.parse::<i64>() {
-                            t[k] = json!(n);
-                        }
-                    }
-                    _ => {
-                        t[k] = json!(matches!(
-                            v.to_ascii_lowercase().as_str(),
-                            "yes" | "true" | "1" | "y"
-                        ))
-                    }
+                if answers.get(key).is_some() {
+                    t[key] = value.clone();
+                    changes[key] = value
                 }
             }
-            for (key, var) in [
-                ("projectId", "VERCEL_PROJECT_ID"),
-                ("orgId", "VERCEL_TEAM_ID"),
+        }
+        "ssh" => {
+            let host = string_setting(&t, answers, "ssh_host", "")?;
+            let user = string_setting(&t, answers, "ssh_user", "")?;
+            let port = number_setting(&t, answers, "ssh_port", "22")?;
+            SshEndpoint {
+                host: host.clone(),
+                user: user.clone(),
+                port,
+            }
+            .validate()?;
+            for (key, value) in [
+                ("ssh_host", json!(host)),
+                ("ssh_user", json!(user)),
+                ("ssh_port", json!(port)),
             ] {
-                if let Some(v) = answers[key].as_str().filter(|s| !s.trim().is_empty()) {
-                    if !v
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
-                    {
-                        return Err("invalid project identifier");
-                    }
-                    changes[var] = json!(v);
-                }
+                t[key] = value.clone();
+                changes[key] = value;
             }
         }
-        "ssh" if !plugin => {
-            for k in ["ssh_host", "ssh_user", "ssh_port"] {
-                if let Some(v) = answers.get(k) {
-                    let s = super::terminal_env::terminal_env_value(v);
-                    if s.is_empty() {
-                        continue;
-                    }
-                    if s.starts_with('-')
-                        || !s
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b"_-.:".contains(&b))
-                    {
-                        return Err("invalid SSH setting");
-                    }
-                    if k == "ssh_port" && s.parse::<u16>().unwrap_or(0) == 0 {
-                        return Err("invalid SSH port");
-                    }
-                    changes[k] = json!(s);
-                }
-            }
-        }
-        _ => {}
+        _ => (),
     }
-    let mut env_changes = resolve_terminal_env(&changes, &Value::Null, &Env::new(), true).values;
-    for var in ["VERCEL_PROJECT_ID", "VERCEL_TEAM_ID"] {
-        if let Some(v) = changes[var].as_str() {
-            env_changes.insert(var.into(), v.into());
-        }
-    }
+    let env_changes = resolve_terminal_env(&changes, &Value::Null, &Env::new(), true).values;
     let setup = TerminalSetup {
         terminal: t,
         env_changes,
@@ -204,6 +140,186 @@ pub fn setup_terminal_backend(
         .ok_or("terminal configuration declined")
 }
 
+fn string_setting(
+    current: &Value,
+    answers: &Value,
+    key: &str,
+    default: &str,
+) -> Result<String, &'static str> {
+    answers
+        .get(key)
+        .or_else(|| current.get(key))
+        .map_or(Ok(default.to_owned()), |v| {
+            v.as_str()
+                .map(|s| s.trim().to_owned())
+                .ok_or("expected terminal string")
+        })
+}
+fn number_setting<T: std::str::FromStr>(
+    current: &Value,
+    answers: &Value,
+    key: &str,
+    default: &str,
+) -> Result<T, &'static str> {
+    answers
+        .get(key)
+        .or_else(|| current.get(key))
+        .map(super::terminal_env::terminal_env_value)
+        .as_deref()
+        .unwrap_or(default)
+        .parse()
+        .map_err(|_| "invalid numeric terminal setting")
+}
+fn resource_settings(current: &Value, answers: &Value) -> Result<Resources, &'static str> {
+    let persistent = answers
+        .get("container_persistent")
+        .or_else(|| current.get("container_persistent"))
+        .map(super::terminal_env::terminal_env_value)
+        .unwrap_or_else(|| "true".into());
+    let limits = Resources {
+        cpu: number_setting(current, answers, "container_cpu", "1")?,
+        memory_mb: number_setting(current, answers, "container_memory", "5120")?,
+        disk_mb: number_setting(current, answers, "container_disk", "51200")?,
+        persistent: crate::terminal_backends::config::parse_switch(&persistent)?,
+    };
+    limits.validate()?;
+    Ok(limits)
+}
+
+/// Commit only the reviewed terminal section to the exact profile version.
+pub fn save_terminal_setup(
+    home: &Path,
+    registry: &BackendRegistry,
+    name: &str,
+    answers: &Value,
+    approve: impl FnOnce(&TerminalSetup) -> bool,
+) -> Result<super::config_backend::WriteReceipt, String> {
+    use super::config_backend::{parse, read_versioned, update_config};
+    let (source, version) = read_versioned(home)?;
+    let doc = parse(&source)?;
+    let plugins = registry.plugin_names();
+    let plan = setup_terminal_backend(
+        &doc["terminal"],
+        Some(name),
+        answers,
+        home,
+        &plugins,
+        approve,
+    )?
+    .ok_or("terminal setup cancelled")?;
+    update_config(home, version, |doc| {
+        doc["terminal"] = plan.terminal;
+        Ok(())
+    })
+}
+
+const USAGE:&str="amateras setup terminal [--list | BACKEND [options] [--apply]]\n  --cwd PATH  --timeout SECONDS  --lifetime-seconds SECONDS\n  ssh: --host HOST [--user USER] [--port PORT]\n  docker: --image IMAGE [--cpu N] [--memory MB] [--disk MB] [--persistent BOOL]";
+
+fn parse_options(backend: &str, words: &[&str]) -> Result<(Value, bool), String> {
+    let mut fields = json!({});
+    let mut apply = false;
+    let mut args = words.iter().copied();
+    while let Some(option) = args.next() {
+        if option == "--apply" {
+            if apply {
+                return Err("duplicate --apply".into());
+            }
+            apply = true;
+            continue;
+        }
+        let key = match (backend, option) {
+            (_, "--cwd") => "cwd",
+            (_, "--timeout") => "timeout",
+            (_, "--lifetime-seconds") => "lifetime_seconds",
+            ("ssh", "--host") => "ssh_host",
+            ("ssh", "--port") => "ssh_port",
+            ("ssh", "--user") => "ssh_user",
+            ("docker", "--image") => "docker_image",
+            ("docker", "--cpu") => "container_cpu",
+            ("docker", "--memory") => "container_memory",
+            ("docker", "--disk") => "container_disk",
+            ("docker", "--persistent") => "container_persistent",
+            _ => return Err("unsupported option for selected terminal backend".into()),
+        };
+        if fields.get(key).is_some() {
+            return Err("duplicate terminal option".into());
+        }
+        let value = args
+            .next()
+            .filter(|s| !s.starts_with("--") && !s.trim().is_empty())
+            .ok_or("missing terminal option value")?;
+        fields[key] = json!(value)
+    }
+    Ok((fields, apply))
+}
+
+pub fn terminal_command(
+    home: &Path,
+    registry: &BackendRegistry,
+    args: &[&str],
+) -> Result<String, String> {
+    use super::config_backend::{parse, read_versioned, update_config};
+    if matches!(args, ["--help"] | ["-h"]) {
+        return Ok(USAGE.into());
+    }
+    let (source, version) = read_versioned(home)?;
+    let doc = parse(&source)?;
+    let current = doc["terminal"]
+        .get("backend")
+        .or_else(|| doc["terminal"].get("env_type"))
+        .and_then(Value::as_str)
+        .unwrap_or("local");
+    let plugins = registry.plugin_names();
+    if args.is_empty() || args == ["--list"] {
+        let mut rows = Vec::new();
+        for name in BUILTINS
+            .iter()
+            .copied()
+            .chain(plugins.iter().map(String::as_str))
+        {
+            let marker = if name == current { "*" } else { " " };
+            let origin = if BUILTINS.contains(&name) {
+                "built-in"
+            } else {
+                "plugin"
+            };
+            rows.push(format!("{marker} {name} ({origin})"))
+        }
+        if !BUILTINS.contains(&current) && !plugins.iter().any(|p| p == current) {
+            rows.push("* unregistered backend (no local fallback)".into())
+        }
+        return Ok(rows.join("\n"));
+    }
+    let (answers, apply) = parse_options(args[0], &args[1..])?;
+    let plan = setup_terminal_backend(
+        &doc["terminal"],
+        Some(args[0]),
+        &answers,
+        home,
+        &plugins,
+        |_| true,
+    )?
+    .ok_or("setup cancelled")?;
+    let mut summary = format!("terminal.backend = {}", args[0]);
+    for warning in &plan.warnings {
+        summary.push_str(&format!("\n{warning}"))
+    }
+    if !apply {
+        return Ok(format!("{summary}\nPreview only. Use --apply to save."));
+    }
+    let receipt = update_config(home, version, |doc| {
+        doc["terminal"] = plan.terminal;
+        Ok(())
+    })?;
+    Ok(format!(
+        "{summary}\n{}",
+        if receipt.changed {
+            "Saved config.yaml"
+        } else {
+            "No changes"
+        }
+    ))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,23 +336,5 @@ mod tests {
             setup_terminal_backend(&Value::Null, Some("local"), &Value::Null, p, &[], |_| false)
                 .is_err()
         );
-    }
-
-    #[test]
-    fn resets_unsupported_disk_and_keeps_invalid_cpu_input() {
-        let plan = setup_terminal_backend(
-            &json!({"container_cpu":4,"container_disk":64}),
-            Some("vercel_sandbox"),
-            &json!({"container_cpu":"oops","container_persistent":"no"}),
-            Path::new("/tmp"),
-            &[],
-            |_| true,
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(plan.terminal["container_cpu"], 4);
-        assert_eq!(plan.terminal["container_disk"], 51200);
-        assert_eq!(plan.terminal["container_persistent"], false);
-        assert_eq!(plan.warnings.len(), 1);
     }
 }

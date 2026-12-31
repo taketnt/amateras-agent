@@ -178,7 +178,6 @@ pub fn card_boundary(
             mounts = json!({"scope":"host","source":"configured"});
             "configured"
         }
-        "modal" | "managed_modal" | "daytona" | "vercel_sandbox" => "configured",
         _ => "unknown",
     };
     let availability = match live {

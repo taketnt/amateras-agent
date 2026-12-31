@@ -236,6 +236,17 @@ fn run_original(args: &[String]) -> Result<(), String> {
             )?;
             println!("{}", json!({"id":id,"pinned":pinned}));
         }
+        [cmd, section, rest @ ..] if cmd == "setup" && section == "terminal" => {
+            let home = amateras_agent::amateras_constants::get_amateras_home()?;
+            let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
+            let registry = amateras_agent::terminal_backends::backends::BackendRegistry::default();
+            println!(
+                "{}",
+                amateras_agent::hermes_cli::setup_terminal::terminal_command(
+                    &home, &registry, &words,
+                )?
+            );
+        }
         [cmd, ..] if cmd == "config" => {
             let home = amateras_agent::amateras_constants::get_amateras_home()?;
             let words = args.iter().map(String::as_str).collect::<Vec<_>>();
@@ -308,6 +319,7 @@ fn run_original(args: &[String]) -> Result<(), String> {
             println!("amateras kanban [--board SLUG] <action>");
             println!("amateras completion [bash|zsh|fish]");
             println!("amateras skin [list|use|set]");
+            println!("amateras setup terminal [--list | BACKEND [options] [--apply]]");
             println!("amateras skills <list|search|browse|inspect|config>");
             println!("amateras bundles <list|show|create|delete|reload>");
             println!("amateras verify [PATH] --detect-only [--save] [--json]");

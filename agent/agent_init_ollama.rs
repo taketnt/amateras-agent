@@ -31,3 +31,9 @@ pub fn clamp_compressor_to_ollama_num_ctx(window: &mut u64, num_ctx: Option<u64>
     }
     false
 }
+
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        ollama_num_ctx,
+    }
+}

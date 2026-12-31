@@ -205,6 +205,13 @@ impl HostModels<'_> {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+        providers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -93,3 +93,9 @@ fn invalid_deadline_uses_default_and_zero_runs_inline() {
     );
     assert_eq!(run_with_load_deadline(Duration::ZERO, || Ok(7)), Ok(7));
 }
+
+crate::hermes_cli::config::readers! {
+    PluginsCfg {
+        load_timeout_seconds,
+    }
+}

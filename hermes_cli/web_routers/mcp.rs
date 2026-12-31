@@ -125,3 +125,15 @@ pub const ROUTER: &[Route] = &[
     )
     .router("mcp"),
 ];
+
+crate::hermes_cli::config::readers! {
+    ServerConfig {
+        url,
+    }
+    Cfg {
+        url,
+        headers,
+        auth,
+        oauth_redirect_uri ["oauth", "redirect_uri"],
+    }
+}

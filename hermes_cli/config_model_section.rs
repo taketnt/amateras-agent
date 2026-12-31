@@ -133,6 +133,13 @@ pub fn normalize_with_warnings(
     Value::Object(result)
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+        api_base,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

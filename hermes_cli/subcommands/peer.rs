@@ -233,3 +233,9 @@ const SPEC: &str = r###"[
 ]"###;
 
 super::_shared::define_commands!(SPEC);
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        bot_peers,
+    }
+}

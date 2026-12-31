@@ -425,6 +425,21 @@ pub fn persist_tool_selection(
         }
     ))
 }
+crate::hermes_cli::config::readers! {
+    Cfg {
+        url,
+        command,
+        args,
+        auth,
+        headers,
+        tools,
+    }
+    ToolsCfg {
+        include,
+        exclude,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

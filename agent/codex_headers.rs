@@ -39,3 +39,9 @@ pub fn required_codex_headers(base_url: &str) -> Option<Value> {
         })
     })
 }
+
+crate::hermes_cli::config::readers! {
+    LoadConfigReadonly {
+        agent_codex_request_compression ["agent", "codex_request_compression"] => true,
+    }
+}

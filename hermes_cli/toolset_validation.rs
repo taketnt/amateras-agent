@@ -160,6 +160,12 @@ impl Resolver<'_> {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        mcp_servers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

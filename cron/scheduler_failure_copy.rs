@@ -256,6 +256,12 @@ pub fn source_failure_notice(name: &str, id: &str, text: &str) -> Option<String>
 pub fn blocked_config_notice(name: &str, reason: &str) -> String {
     format!("⛔ Cron '{name}' did not run. {} Nothing was charged. Amateras will retry at the next scheduled time without repeating this alert. Check `amateras cron doctor`.",sentence(reason))
 }
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

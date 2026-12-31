@@ -113,3 +113,9 @@ impl ProbeCache {
         Some(result)
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model,
+    }
+}

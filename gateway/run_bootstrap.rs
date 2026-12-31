@@ -141,6 +141,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::hermes_cli::config::readers! {
+    AgentCfg {
+        environment_probe => true,
+    }
+}
+
 #[cfg(test)]
 mod identify_tests {
     use super::*;

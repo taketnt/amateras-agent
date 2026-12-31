@@ -59,3 +59,14 @@ fn normalize(raw: &str) -> Option<String> {
     };
     Some(format!("{scheme}://{userinfo}{host}{suffix}"))
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        providers,
+        custom_providers,
+    }
+    ModelCfg {
+        base_url,
+        provider,
+    }
+}

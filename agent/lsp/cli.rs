@@ -109,3 +109,9 @@ pub fn run_lsp_command(
         _ => Err("unknown LSP subcommand or invalid arguments"),
     }
 }
+
+crate::hermes_cli::config::readers! {
+    LspCfg {
+        servers,
+    }
+}

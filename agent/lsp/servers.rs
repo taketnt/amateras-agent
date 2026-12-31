@@ -825,3 +825,13 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("VIRTUAL_ENV", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        command,
+        extensions,
+        root_markers,
+        description,
+        language_id,
+    }
+}

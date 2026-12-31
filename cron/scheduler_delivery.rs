@@ -802,6 +802,23 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        cron_mirror_delivery ["cron", "mirror_delivery"] => false,
+        cron_standalone_send_timeout_seconds ["cron", "standalone_send_timeout_seconds"] => 60,
+    }
+    CronCfg {
+        delivery,
+        wrap_response => true,
+    }
+    DeliveryCfg {
+        notify => true,
+    }
+    UserCfg {
+        cron,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{

@@ -75,3 +75,10 @@ pub fn smart_verdict(command: &str, review: Option<&str>, policy: Decision) -> D
         _ => Decision::Ask,
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        extra_body,
+        reasoning_effort,
+    }
+}

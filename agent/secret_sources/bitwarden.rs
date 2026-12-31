@@ -32,3 +32,17 @@ pub fn project_values(rows: &Value, project: &str) -> Result<Values, ErrorKind> 
     }
     Ok(values)
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        project_id,
+        auto_install => true,
+        encrypted_cache,
+        cache_ttl_seconds => 300,
+        server_url => "",
+    }
+    EncryptedCfg {
+        enabled => false,
+        max_stale_seconds => 0,
+    }
+}

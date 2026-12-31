@@ -61,3 +61,9 @@ pub fn classify(message: &str) -> ErrorKind {
     }
     ErrorKind::Other
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        enabled,
+    }
+}

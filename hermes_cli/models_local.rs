@@ -263,6 +263,25 @@ impl OllamaCatalogCache {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        base_url,
+        api,
+        url,
+    }
+    ModelCfg {
+        provider => "",
+        base_url => "",
+    }
+    Config {
+        base_url,
+        context_length,
+    }
+    LoadConfig {
+        context_length,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -42,3 +42,9 @@ pub fn parse_report(doc: &Value) -> Option<Report> {
     }
     Some(result)
 }
+
+crate::hermes_cli::config::readers! {
+    SkillsCfg {
+        tier1_advisory => true,
+    }
+}

@@ -72,3 +72,9 @@ pub(super) fn worker_child_request(
         None => json!({"refused":r.refused}),
     })
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        delegation,
+    }
+}

@@ -49,3 +49,9 @@ pub fn contained_host_path(home: &Path, relative: &Path) -> Option<PathBuf> {
     let file = cursor.canonicalize().ok()?;
     (file.starts_with(base) && file.is_file()).then_some(file)
 }
+
+crate::hermes_cli::config::readers! {
+    LoadUserConfigEffective {
+        terminal_credential_files ["terminal", "credential_files"],
+    }
+}

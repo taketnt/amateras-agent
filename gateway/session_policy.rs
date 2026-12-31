@@ -305,3 +305,20 @@ pub fn build_policy(
         "safe_mode":safe,"ignore_user_config":ignored,"coding_posture":false,"edit_approval_policy":"ask"}),
     )
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+        model_api_key_from ["model", "api_key_from"],
+        agent_service_tier ["agent", "service_tier"],
+        agent,
+        checkpoints,
+        mcp_servers,
+        agent_disabled_toolsets ["agent", "disabled_toolsets"],
+    }
+    Cfg {
+        agent => {},
+        max_turns,
+        gateway => {},
+    }
+}

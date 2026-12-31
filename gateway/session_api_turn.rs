@@ -500,3 +500,12 @@ pub fn approval_notification(prompt: &Value) -> Option<Value> {
     result["allow_permanent"] = json!(allowed("always"));
     Some(result)
 }
+
+crate::hermes_cli::config::readers! {
+    Settings {
+        room_dispatch,
+        room_execution_policy,
+        route,
+        requested_model,
+    }
+}

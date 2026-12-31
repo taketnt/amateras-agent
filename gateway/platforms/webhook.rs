@@ -226,3 +226,23 @@ fn render_key(template: &str, event: &Event) -> String {
     rendered.push_str(rest);
     rendered
 }
+
+crate::hermes_cli::config::readers! {
+    RouteConfig {
+        toolsets,
+        profile,
+        signature,
+        deliver => "log",
+        deliver_extra => {},
+        mirror_to_session,
+        enabled => true,
+        events => [],
+        script,
+        deliver_only,
+        prompt => "",
+        skills => [],
+        cron_job,
+        coalesce,
+        batch,
+    }
+}

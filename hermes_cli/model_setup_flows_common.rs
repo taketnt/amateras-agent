@@ -193,6 +193,12 @@ pub fn replaced_credential_ids(
     plan
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model,
+    }
+}
+
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;

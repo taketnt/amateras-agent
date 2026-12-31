@@ -106,3 +106,16 @@ pub fn apply_media_policy_env(config: &Value, routed: bool, env: &mut Environmen
         env.insert(ALLOW_DIRS.into(), dirs);
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        media_delivery_allow_dirs,
+        trust_recent_files_seconds,
+    }
+    Config {
+        gateway => {},
+    }
+    GatewayCfg {
+        media_delivery_allow_dirs,
+    }
+}

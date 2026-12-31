@@ -233,3 +233,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_IGNORE_RULES", InputType::Text, None)]
 };
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        gateway_platforms ["gateway", "platforms"],
+        platforms_telegram ["platforms", "telegram"],
+    }
+}

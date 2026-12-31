@@ -211,3 +211,9 @@ pub fn install_plan(home: &Path, id: &str, manager: &str) -> Option<Value> {
         _ => None,
     }
 }
+
+crate::hermes_cli::config::readers! {
+    LspCfg {
+        package_manager,
+    }
+}

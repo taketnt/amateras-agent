@@ -185,3 +185,12 @@ pub fn apply_answer(
     op.settle_if_all_resolved(now);
     Ok(())
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        enabled => true,
+    }
+    Cfg {
+        url,
+    }
+}

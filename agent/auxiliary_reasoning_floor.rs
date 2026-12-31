@@ -83,3 +83,9 @@ impl ReasoningFloors {
             || local_caps["mandatory"] == true
     }
 }
+
+crate::hermes_cli::config::readers! {
+    ReasoningConfig {
+        enabled,
+    }
+}

@@ -89,6 +89,22 @@ pub fn load_cli_config(
     Ok(read)
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        agent => {},
+        prefill_messages_file => "",
+        browser => {},
+        auxiliary => {},
+        model,
+    }
+    AgentCfg {
+        prefill_messages_file => "",
+    }
+    User {
+        security_redact_secrets ["security", "redact_secrets"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::config_env_refs::Environment;

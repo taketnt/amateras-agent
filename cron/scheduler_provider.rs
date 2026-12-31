@@ -149,6 +149,12 @@ pub fn start_ticker(
     Ok(thread)
 }
 
+crate::hermes_cli::config::readers! {
+    LoadConfig {
+        cron_provider ["cron", "provider"] => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

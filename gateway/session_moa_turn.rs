@@ -113,3 +113,9 @@ fn named_presets_survive_queue_and_restore() {
     );
     assert_eq!(event, json!({"text":"original"}));
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        moa,
+    }
+}

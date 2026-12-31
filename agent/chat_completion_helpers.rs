@@ -780,6 +780,17 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        agent,
+        enabled,
+        effort,
+    }
+    AgentCfg {
+        local_stream_stale_timeout,
+    }
+}
+
 #[cfg(test)]
 mod chat_recovery_tests {
     use super::*;

@@ -131,3 +131,13 @@ impl TaskScope {
         Ok(())
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        toolsets,
+        platform_toolsets,
+    }
+    LoadConfig {
+        kanban_auto_subscribe_on_create ["kanban", "auto_subscribe_on_create"] => true,
+    }
+}

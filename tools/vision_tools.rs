@@ -83,3 +83,10 @@ pub(super) static SOURCE: super::schemas::Source = {
         ],
     )
 };
+
+crate::hermes_cli::config::readers! {
+    VisionCfg {
+        timeout,
+        temperature,
+    }
+}

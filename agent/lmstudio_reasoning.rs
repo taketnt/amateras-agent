@@ -28,3 +28,10 @@ pub fn resolve_lmstudio_effort(config: &Value, allowed: &[Value]) -> Option<Stri
             .any(|s| word(s) == selected))
     .then(|| selected.into())
 }
+
+crate::hermes_cli::config::readers! {
+    ReasoningConfig {
+        enabled,
+        effort,
+    }
+}

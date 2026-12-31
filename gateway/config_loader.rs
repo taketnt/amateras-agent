@@ -188,3 +188,18 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("GATEWAY_ALLOW_ALL_USERS", InputType::Text, None)]
 };
+
+crate::hermes_cli::config::readers! {
+    YamlCfg {
+        platforms,
+        gateway,
+        allow_all_users,
+        require_mention,
+        telegram,
+        signal => {},
+    }
+    PlatformCfg {
+        extra => {},
+        channel_overrides,
+    }
+}

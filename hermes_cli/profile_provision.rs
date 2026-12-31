@@ -257,6 +257,13 @@ pub fn provision_profile(
     Ok(made)
 }
 
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        provider,
+        default,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

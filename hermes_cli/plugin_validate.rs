@@ -263,6 +263,15 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_HOME", InputType::Text, None)]
 };
 
+crate::hermes_cli::config::readers! {
+    Config {
+        trust,
+        tool_costs,
+        spend_limit,
+        cost_unit,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

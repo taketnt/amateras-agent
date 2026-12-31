@@ -472,6 +472,15 @@ pub(crate) fn request_input(request: &Value, options: &Value) -> usize {
     for_route(rows, options).saturating_add(estimate_tools_tokens_rough(tools))
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        context_length,
+    }
+    Config {
+        moa,
+    }
+}
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

@@ -36,3 +36,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("WAYLAND_DISPLAY", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    DashboardConfig {
+        trusted_proxies => [],
+    }
+    DashCfg {
+        replay_coalesce_deltas,
+    }
+}

@@ -154,3 +154,12 @@ impl<E, H> EngineCollector<E, H> {
         true
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        context,
+    }
+    ContextCfg {
+        engine,
+    }
+}

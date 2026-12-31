@@ -98,6 +98,16 @@ pub fn warn_retired_models_at_startup(config: &Value, mut stderr: impl Write) {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+    }
+    ModelCfg {
+        default,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

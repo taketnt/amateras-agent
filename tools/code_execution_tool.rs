@@ -49,3 +49,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("AMATERAS_RPC_TOKEN", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Config {
+        env_type,
+    }
+    Cfg {
+        kernel_idle_timeout => 1800,
+    }
+}

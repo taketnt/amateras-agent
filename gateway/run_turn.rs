@@ -56,3 +56,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("GATEWAY_PROXY_URL", InputType::Text, None)]
 };
+
+crate::hermes_cli::config::readers! {
+    UserConfig {
+        platform_toolsets,
+        agent_disabled_toolsets ["agent", "disabled_toolsets"],
+    }
+}

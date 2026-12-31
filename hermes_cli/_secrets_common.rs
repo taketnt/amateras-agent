@@ -91,6 +91,13 @@ pub fn disable_secret_source(
     Ok(())
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        secrets,
+        enabled,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

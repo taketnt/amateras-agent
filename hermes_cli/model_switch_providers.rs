@@ -134,6 +134,26 @@ pub fn list_picker_providers(
     rows
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        custom_providers,
+        model_aliases,
+        model,
+    }
+    ModelCfg {
+        provider,
+        auth_mode,
+        base_url,
+        aliases,
+    }
+    EpCfg {
+        name,
+        api_mode,
+        default_model => "",
+        model => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

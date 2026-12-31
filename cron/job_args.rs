@@ -501,6 +501,15 @@ pub fn gateway_liveness_notice(running: Option<bool>, plural: bool) -> Value {
     }
     result
 }
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model,
+    }
+    ModelCfg {
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -478,6 +478,16 @@ impl<'a> Maintenance<'a> {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        auto_prune => false,
+        retention_days => 7,
+        min_interval_hours => 24,
+        max_total_size_mb => 500,
+        enabled => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::pruning::tests::{MockGit, Tmp};

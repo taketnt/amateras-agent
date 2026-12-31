@@ -528,6 +528,25 @@ pub fn migration_due_for_doc(raw: &Value, latest: u64) -> Result<bool, String> {
     Ok(plan.needs_write || !plan.review.is_empty())
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        custom_providers,
+        compression => {},
+        auxiliary,
+        delegation,
+        display,
+        agent,
+        plugins,
+        platform_toolsets,
+        mcp_servers,
+        security,
+        prompt_caching,
+    }
+    PluginsCfg {
+        disabled => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

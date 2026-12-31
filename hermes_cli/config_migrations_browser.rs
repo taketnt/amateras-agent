@@ -160,6 +160,12 @@ pub fn migrate_to_52(config: &mut Value, inputs: &BrowserInputs) -> Result<Chang
     Ok(changes)
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        browser,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

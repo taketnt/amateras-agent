@@ -281,6 +281,12 @@ pub fn refuse_unresolved_model(
         .map_err(|_| PreflightError::LogUnavailable)?;
     Err(PreflightError::MissingModel(message))
 }
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

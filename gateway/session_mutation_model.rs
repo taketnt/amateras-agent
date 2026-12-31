@@ -108,3 +108,11 @@ pub fn prepare_model(
     out["policy"] = old;
     Ok(out)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+        providers,
+        custom_providers,
+    }
+}

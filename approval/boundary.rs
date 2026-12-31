@@ -187,3 +187,13 @@ pub fn card_boundary(
     };
     json!({"host":if env=="device"{"device"}else{"tool_host"},"availability":availability,"mounts":mounts,"network":network})
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        docker_extra_args,
+        docker_volumes,
+        container_persistent => true,
+        docker_mount_cwd_to_workspace,
+        docker_network => true,
+    }
+}

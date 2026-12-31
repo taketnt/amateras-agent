@@ -170,3 +170,17 @@ pub fn resolve_child_runtime(
         json!({"provider":provider,"model":model,"base_url":url,"api_mode":mode,"reasoning_effort":effort,"max_tokens":parent["max_tokens"].as_u64()}),
     )
 }
+
+crate::hermes_cli::config::readers! {
+    UserConfig {
+        delegation,
+    }
+    Cfg {
+        api_mode,
+        request_overrides,
+        fallback_providers,
+    }
+    RoutingCfg {
+        fallback_providers,
+    }
+}

@@ -387,3 +387,25 @@ impl McpRuntimeStore {
             .is_some_and(|t| t.elapsed() < Duration::from_secs(CIRCUIT_BREAKER_COOLDOWN_SEC))
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        timeout,
+        lifecycle,
+    }
+    Cfg {
+        enabled => true,
+        disabled => false,
+        url,
+        command,
+        auth,
+        headers,
+        args,
+        cwd,
+        protocol,
+        tools,
+        trust,
+        required => false,
+        supports_parallel_tool_calls => false,
+    }
+}

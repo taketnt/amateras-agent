@@ -319,6 +319,17 @@ pub fn native_input(kind: &str, options: &Value) -> bool {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model,
+        agent,
+    }
+    ModelCfg {
+        default,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

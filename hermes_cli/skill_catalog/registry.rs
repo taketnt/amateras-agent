@@ -135,3 +135,9 @@ impl Registry {
             .collect()
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        plugins,
+    }
+}

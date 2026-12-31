@@ -128,3 +128,9 @@ pub fn unknown_admission_current(repo: &impl AdmissionRepository, sid: &str) -> 
         .iter()
         .any(|r| r.status == AdmissionStatus::Unknown))
 }
+
+crate::hermes_cli::config::readers! {
+    Settings {
+        room_dispatch,
+    }
+}

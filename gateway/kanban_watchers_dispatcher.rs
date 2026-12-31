@@ -205,3 +205,15 @@ impl Dispatcher {
         out
     }
 }
+
+crate::hermes_cli::config::readers! {
+    KanbanCfg {
+        max_spawn,
+        dispatch_stale_timeout_seconds => 0,
+        default_assignee,
+        reconcile_orphans => true,
+    }
+    Cfg {
+        kanban,
+    }
+}

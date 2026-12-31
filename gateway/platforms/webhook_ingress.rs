@@ -90,3 +90,9 @@ pub fn finalize_webhook(
         reason: "webhook_complete",
     })
 }
+
+crate::hermes_cli::config::readers! {
+    RouteConfig {
+        coalesce,
+    }
+}

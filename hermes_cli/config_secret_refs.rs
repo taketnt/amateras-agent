@@ -270,6 +270,13 @@ pub fn config_path_api_key_env(key: &str, cfg: &Value) -> Option<String> {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model,
+        delegation,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

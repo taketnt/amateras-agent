@@ -112,3 +112,19 @@ impl Service {
         self.detach(|_, _| true)
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        lsp,
+    }
+    LspCfg {
+        servers,
+        enabled,
+        wait_mode => "document",
+        install_strategy => "manual",
+        broken_retry_seconds,
+        warmup_timeout,
+        exclude_roots,
+        trusted_workspaces,
+    }
+}

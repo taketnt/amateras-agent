@@ -152,3 +152,20 @@ pub fn list_session_model_picker_providers(
         })
         .collect()
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model,
+        model_catalog,
+        providers,
+    }
+    ModelCfg {
+        default,
+        model,
+        provider,
+        base_url,
+    }
+    CatalogCfg {
+        excluded_providers,
+    }
+}

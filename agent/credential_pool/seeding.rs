@@ -35,3 +35,18 @@ pub fn normalize(provider: &str, entries: &mut [Entry]) {
         e.priority = i as u64
     }
 }
+
+crate::hermes_cli::config::readers! {
+    CpConfig {
+        api_key,
+        name,
+        base_url,
+    }
+    Config {
+        model,
+    }
+    ModelCfg {
+        provider,
+        base_url,
+    }
+}

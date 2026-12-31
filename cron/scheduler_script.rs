@@ -104,6 +104,13 @@ pub fn inspect_script(home: &Path, name: &str, limit: usize) -> Result<Vec<u8>, 
     Ok(read_script(&resolve_script_path(home, name)?, limit))
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        cron => {},
+        home => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

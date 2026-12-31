@@ -362,6 +362,13 @@ pub fn add_prompt_cache_key(request: &mut Value, options: &Value, supported: boo
     }
 }
 
+crate::hermes_cli::config::readers! {
+    ReasoningConfig {
+        enabled,
+        effort => "medium",
+    }
+}
+
 #[cfg(test)]
 mod cache_scope_tests {
     use super::*;

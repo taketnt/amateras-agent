@@ -75,3 +75,20 @@ pub fn default_schema() -> Value {
     fields["model_context_length"] = json!({"type":"number","category":"general","description":"Context window size. Set to zero for automatic detection."});
     json!({"fields":fields,"category_order":["general","agent","terminal","display","delegation","memory","compression","security","browser","voice","tts","stt","logging","discord","auxiliary"]})
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        memory,
+        providers,
+    }
+    Config {
+        model,
+    }
+    SlotCfg {
+        base_url,
+        model => "",
+    }
+    DiskCfg {
+        model,
+    }
+}

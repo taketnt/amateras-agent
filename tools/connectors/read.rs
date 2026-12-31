@@ -106,3 +106,9 @@ fn conflicting_facets() {
         Err("NOT_READ_ONLY")
     );
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        trust,
+    }
+}

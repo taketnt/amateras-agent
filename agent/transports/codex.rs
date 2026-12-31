@@ -410,3 +410,10 @@ impl ProviderTransport for CodexTransport {
         })
     }
 }
+
+crate::hermes_cli::config::readers! {
+    ReasoningConfig {
+        enabled,
+        effort,
+    }
+}

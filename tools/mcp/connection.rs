@@ -207,3 +207,31 @@ impl<S: Session> MCPServerTask<S> {
         Err(Failure::Protocol)
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        client_cert,
+        client_key,
+        auth,
+        single_instance,
+        sampling => {},
+        elicitation => {},
+        url,
+        transport,
+        skip_preflight,
+        headers,
+        ssl_verify => true,
+        strict_redirect_headers,
+        oauth,
+        identity_header,
+        command,
+        args => [],
+        protocol => "auto",
+    }
+    SamplingConfig {
+        enabled => true,
+    }
+    ElicitationConfig {
+        enabled => true,
+    }
+}

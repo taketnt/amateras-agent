@@ -81,3 +81,9 @@ pub fn stop_impl<T: Teardown>(
     state.stop_task = false;
     Ok(())
 }
+
+crate::hermes_cli::config::readers! {
+    UserCfg {
+        gateway,
+    }
+}

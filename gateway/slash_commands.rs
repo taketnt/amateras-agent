@@ -210,3 +210,12 @@ pub fn fenced_truncated_diff(diff: &str) -> String {
         short.chars().take(3000).collect::<String>()
     )
 }
+
+crate::hermes_cli::config::readers! {
+    LoadConfig {
+        kanban_auto_subscribe_on_create ["kanban", "auto_subscribe_on_create"] => true,
+    }
+    UserConfig {
+        display_tool_progress_command ["display", "tool_progress_command"],
+    }
+}

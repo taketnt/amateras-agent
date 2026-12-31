@@ -170,6 +170,12 @@ pub fn parse_pack(
     )
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        plugins_entries ["plugins", "entries"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

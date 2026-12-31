@@ -84,6 +84,12 @@ pub fn chromium_missing_hint(config: &Value, home: &Path, host: &impl Runtime) -
     "Chromium is not installed. Configure browser.executable_path.".into()
 }
 
+crate::hermes_cli::config::readers! {
+    LoadConfigReadonly {
+        browser_executable_path ["browser", "executable_path"] => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

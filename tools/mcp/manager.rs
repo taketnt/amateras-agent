@@ -338,3 +338,17 @@ impl<H: TransportHost> MCPManager<H> {
         result
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        lazy => false,
+    }
+    SrvCfg {
+        supports_parallel_tool_calls => false,
+    }
+    Cfg {
+        args => [],
+        command,
+        transport => "http",
+    }
+}

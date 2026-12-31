@@ -314,3 +314,14 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None)]
 };
+
+crate::hermes_cli::config::readers! {
+    Config {
+        known_builtin_toolsets,
+        known_plugin_toolsets => {},
+        platform_toolsets,
+        toolsets,
+        agent_disabled_toolsets ["agent", "disabled_toolsets"],
+        mcp_servers,
+    }
+}

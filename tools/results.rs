@@ -912,3 +912,9 @@ fn caps_and_errors() {
     assert_eq!(generate_preview("あいう\nえお", 5), ("あいう\n", true));
     assert!(truncate_head_tail("secret!", 1, "OUTPUT", &|_| Err("mask")).is_err());
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        tool_output,
+    }
+}

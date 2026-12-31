@@ -110,3 +110,14 @@ pub fn check_write(path: &str, text: &str) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        security_protected_instruction_files ["security", "protected_instruction_files"] => true,
+        security_protected_instruction_extra_patterns ["security", "protected_instruction_extra_patterns"] => [],
+    }
+    Config {
+        env_type,
+        container_persistent => true,
+    }
+}

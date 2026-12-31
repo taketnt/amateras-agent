@@ -153,3 +153,13 @@ pub fn local_display_config(display: &Value) -> Value {
     }
     Value::Object(d)
 }
+
+crate::hermes_cli::config::readers! {
+    UserConfig {
+        display,
+    }
+    DisplayCfg {
+        platforms,
+        tool_progress_overrides,
+    }
+}

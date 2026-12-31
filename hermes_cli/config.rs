@@ -16,6 +16,49 @@ use super::{
 use serde_json::{json, Value};
 use std::path::Path;
 
+/// Traverse literal dictionary keys. Missing paths and explicit null are distinct.
+/// Unlike CLI dotted paths, this never joins keys or indexes arrays.
+pub fn cfg_get<'a>(cfg: &'a Value, keys: &[&str]) -> Option<&'a Value> {
+    cfg.as_object()?;
+    keys.iter()
+        .try_fold(cfg, |node, key| node.as_object()?.get(*key))
+}
+
+// Each view takes its own input object. A provider block or session override
+// must not accidentally inherit keys from the root document. Defaults are
+// shared immutable values and are only constructed on the first miss.
+macro_rules! readers {
+    (@path $name:ident) => { &[stringify!($name)] };
+    (@path $name:ident [$($key:literal),+]) => { &[$($key),+] };
+    (@fallback) => { &serde_json::Value::Null };
+    (@fallback $default:tt) => {{
+        static DEFAULT: std::sync::LazyLock<serde_json::Value> =
+            std::sync::LazyLock::new(|| serde_json::json!($default));
+        &*DEFAULT
+    }};
+    ($($scope:ident { $($name:ident $([$($key:literal),+])? $(=> $default:tt)?,)+ })+) => {
+        /// Raw dictionary reads, before caller-specific coercion or validation.
+        pub mod config_inputs {
+            use $crate::hermes_cli::config::{cfg_get, readers};
+            $(
+                #[derive(Clone, Copy)]
+                pub struct $scope<'a>(pub &'a serde_json::Value);
+                impl<'a> $scope<'a> {
+                    $(
+                        pub fn $name(self) -> &'a serde_json::Value {
+                            match cfg_get(self.0, readers!(@path $name $([$($key),+])?)) {
+                                Some(value) => value,
+                                None => readers!(@fallback $($default)?),
+                            }
+                        }
+                    )+
+                }
+            )+
+        }
+    };
+}
+pub(crate) use readers;
+
 pub fn split_key_path(key: &str) -> Result<Vec<String>, String> {
     if key.len() > 4096 || key.chars().any(char::is_control) {
         return Err("invalid config path".into());
@@ -72,6 +115,19 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("VISUAL", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Config {
+        custom_providers,
+        fallback_model,
+        model,
+        platform_toolsets,
+        terminal,
+    }
+    UserConfig {
+        model,
+    }
+}
 
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {

@@ -54,6 +54,16 @@ pub fn main_model_pin(
     }
     Ok((provider.map(|s| s.to_lowercase()), Some(model)))
 }
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model,
+    }
+    ModelCfg {
+        default,
+        model,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

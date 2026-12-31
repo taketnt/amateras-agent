@@ -597,3 +597,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("AMATERAS_PLATFORM", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    SkillsCfg {
+        disabled,
+        external_dirs,
+    }
+}

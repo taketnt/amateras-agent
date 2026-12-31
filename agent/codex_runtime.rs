@@ -191,3 +191,13 @@ impl Thread {
             && params.get("turnId").unwrap_or(&params["turn"]["id"]) == turn_id
     }
 }
+
+crate::hermes_cli::config::readers! {
+    AgentCfg {
+        stream_drain_timeout,
+    }
+    ReasoningConfig {
+        enabled,
+        effort,
+    }
+}

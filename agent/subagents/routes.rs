@@ -128,3 +128,20 @@ pub fn validate_parameters(task: &Value, schema: &Value) -> Check<()> {
     }
     Ok(())
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model,
+        providers,
+        custom_providers,
+    }
+    ModelCfg {
+        default,
+        model,
+        provider,
+    }
+    Config {
+        fallback_providers,
+        reasoning_effort,
+    }
+}

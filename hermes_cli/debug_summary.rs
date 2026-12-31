@@ -54,3 +54,9 @@ pub fn config_shape(config: &Value, schema: &Value) -> Value {
     }
     shape(config, schema, 0)
 }
+
+crate::hermes_cli::config::readers! {
+    RawConfig {
+        toolsets,
+    }
+}

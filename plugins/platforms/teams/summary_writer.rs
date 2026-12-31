@@ -218,3 +218,13 @@ impl TeamsSummaryWriter<'_> {
         }
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        incoming_webhook_url,
+        chat_id,
+        team_id,
+        channel_id,
+        access_token,
+    }
+}

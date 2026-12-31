@@ -150,6 +150,24 @@ pub fn resolve_runtime_provider(
     })
 }
 
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        api_mode,
+        openai_runtime,
+        base_url,
+        api_key,
+    }
+    Cfg {
+        default,
+        model,
+        provider,
+        base_url,
+    }
+    FullCfg {
+        providers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -195,3 +195,9 @@ impl ClientEnvScope {
         Value::Object(out)
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        terminal,
+    }
+}

@@ -140,3 +140,9 @@ impl Drop for Registry {
         }
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        hooks,
+    }
+}

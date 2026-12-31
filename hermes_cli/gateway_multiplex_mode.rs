@@ -68,6 +68,13 @@ pub fn resolve_multiplex_mode(
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        gateway,
+        multiplex_profiles,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

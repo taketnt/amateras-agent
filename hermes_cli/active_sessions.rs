@@ -121,6 +121,16 @@ pub fn admit(entries: &mut Vec<Value>, entry: Value, config: &Value) -> Result<(
     Ok(())
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        max_concurrent_sessions,
+        gateway,
+    }
+    GatewayCfg {
+        max_concurrent_sessions,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

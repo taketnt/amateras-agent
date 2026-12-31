@@ -173,3 +173,12 @@ impl TurnLivenessWatchdog {
         Ok(stop)
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        agent,
+    }
+    AgentCfg {
+        turn_liveness,
+    }
+}

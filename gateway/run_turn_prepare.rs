@@ -321,3 +321,9 @@ pub fn prepare_turn(
         lease,
     })
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        gateway_runtime,
+    }
+}

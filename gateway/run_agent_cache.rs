@@ -289,3 +289,9 @@ impl<T> Cache<T> {
         out
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        memory_provider ["memory", "provider"],
+    }
+}

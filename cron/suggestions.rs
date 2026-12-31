@@ -276,6 +276,15 @@ impl SuggestionStore {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        cron,
+    }
+    CronCfg {
+        proactive,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

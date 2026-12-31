@@ -121,3 +121,9 @@ pub fn build_model_state(
     }
     Some(json!({"availableModels":choices,"currentModelId":selected}))
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        providers,
+    }
+}

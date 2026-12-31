@@ -136,6 +136,12 @@ pub fn notify_memory_provider(
         .is_some_and(|name| check_path(name) && approved_call(home, name).is_ok())
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        memory_provider ["memory", "provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

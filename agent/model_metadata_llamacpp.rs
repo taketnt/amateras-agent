@@ -129,3 +129,9 @@ pub fn apply_llamacpp_props(cache: &mut Value, endpoint: &LocalEndpoint) -> io::
     }
     Ok(())
 }
+
+crate::hermes_cli::config::readers! {
+    Settings {
+        n_ctx,
+    }
+}

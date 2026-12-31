@@ -214,3 +214,9 @@ pub fn quick_command_reply(
     }
     redact(text).unwrap_or_else(|| "[REDACTED]".into())
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        quick_commands,
+    }
+}

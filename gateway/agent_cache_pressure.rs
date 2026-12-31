@@ -116,3 +116,9 @@ pub fn plan_pressure_evictions<T>(
         .take(max)
         .collect()
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        agent_agent_cache ["agent", "agent_cache"],
+    }
+}

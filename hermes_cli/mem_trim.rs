@@ -162,6 +162,18 @@ impl Trimmer {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        context,
+    }
+    Settings {
+        enabled,
+        cooldown_seconds,
+        log_every_n,
+        info_log_min_delta_mb,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -64,3 +64,16 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_SESSION_KEY", InputType::Text, None)]
 };
+
+crate::hermes_cli::config::readers! {
+    Settings {
+        confirmed_runtime_lock,
+        route_source,
+        route,
+        requested_runtime,
+    }
+    ModelCfg {
+        provider,
+        default,
+    }
+}

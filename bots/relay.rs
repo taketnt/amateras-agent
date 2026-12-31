@@ -281,3 +281,9 @@ impl<'a> Relay<'a> {
             .transpose()
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        bot_mode,
+    }
+}

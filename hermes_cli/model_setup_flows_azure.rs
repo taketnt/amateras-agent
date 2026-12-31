@@ -169,6 +169,19 @@ pub fn model_flow_azure_foundry(
     )
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model => {},
+    }
+    ModelCfg {
+        provider,
+        base_url => "",
+        api_mode => "",
+        auth_mode,
+        entra,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

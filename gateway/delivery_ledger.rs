@@ -291,3 +291,9 @@ impl DeliveryLedger<'_> {
             .collect())
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        gateway_delivery_ledger ["gateway", "delivery_ledger"] => true,
+    }
+}

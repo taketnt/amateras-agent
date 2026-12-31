@@ -104,3 +104,9 @@ impl WebsitePolicy {
         None
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        security => {},
+    }
+}

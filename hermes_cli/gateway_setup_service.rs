@@ -228,6 +228,15 @@ pub fn ensure_gateway_service(status: &Status, importing: bool, install: bool) -
     }
 }
 
+crate::hermes_cli::config::readers! {
+    GwCfg {
+        service_install_choice,
+    }
+    GatewayCfg {
+        service_install_choice,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

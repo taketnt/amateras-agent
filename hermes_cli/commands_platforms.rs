@@ -162,3 +162,10 @@ pub fn slack_subcommand_map(
     }
     mapping
 }
+
+crate::hermes_cli::config::readers! {
+    MenuCfg {
+        priority_mode,
+        priority,
+    }
+}

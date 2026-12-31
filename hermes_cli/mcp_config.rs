@@ -662,6 +662,42 @@ pub fn mcp_command(
     Ok(json!({"ok":true,"name":name}))
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        mcp_servers,
+        connect_timeout => 30,
+        tools,
+        plugins,
+        url,
+        oauth,
+    }
+    ToolsCfg {
+        include,
+        exclude,
+    }
+    PluginsCfg {
+        mcp_tools,
+    }
+    RawCfg {
+        plugins,
+        mcp_servers,
+    }
+    ServerConfig {
+        oauth,
+        auth,
+        url,
+        headers,
+    }
+    Cfg {
+        command,
+        headers => {},
+        url,
+    }
+    OauthCfg {
+        flow => "browser",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -120,6 +120,15 @@ pub fn get_default_model_from_cache<'a>(catalog: &'a Value, provider: &str) -> O
         .find_map(|(id, row)| (row["default"] == true).then_some(id))
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model_catalog,
+    }
+    ProviderCfg {
+        url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

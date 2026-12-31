@@ -37,3 +37,26 @@ pub const ROUTER: &[Route] = &[
         .body("ModelAssignment", true)
         .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        name => "",
+        provider => "",
+        base_url => "",
+        context_length,
+    }
+    Cfg {
+        auxiliary => {},
+        model => {},
+        moa,
+    }
+    SlotCfg {
+        base_url => "",
+        provider => "auto",
+        model => "",
+        reasoning_effort,
+    }
+    RawCfg {
+        moa,
+    }
+}

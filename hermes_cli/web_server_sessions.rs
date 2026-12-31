@@ -8,3 +8,11 @@ pub fn mutation_refusal_status(reason: &str) -> u16 {
         _ => 409,
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        auto_archive => false,
+        auto_archive_days => 3,
+        min_interval_hours => 24,
+    }
+}

@@ -162,6 +162,21 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        base_url,
+        provider,
+        auth_mode,
+        api_key,
+        api,
+    }
+    Config {
+        providers,
+        custom_providers,
+        local_runtime_enabled ["local_runtime", "enabled"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

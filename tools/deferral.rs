@@ -975,6 +975,22 @@ pub fn resolve_underlying_call(
     }
     Ok(entries)
 }
+crate::hermes_cli::config::readers! {
+    ToolsCfg {
+        tool_search,
+    }
+    Cfg {
+        model,
+    }
+    ModelCfg {
+        model,
+        default,
+        context_length,
+        provider,
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

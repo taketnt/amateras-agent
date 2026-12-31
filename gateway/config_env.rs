@@ -158,3 +158,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("WEBHOOK_ENABLED", InputType::Flag, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    YamlCfg {
+        gateway,
+        platforms,
+    }
+}

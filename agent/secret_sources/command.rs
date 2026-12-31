@@ -16,3 +16,9 @@ pub fn parse_dotenv_map(bytes: &[u8]) -> Result<Values, ErrorKind> {
     }
     Ok(entries)
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        command,
+    }
+}

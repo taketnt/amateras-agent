@@ -108,3 +108,10 @@ pub fn check_extra_args_collisions(
         Err("Docker egress policy override")
     }
 }
+
+crate::hermes_cli::config::readers! {
+    ProxyCfg {
+        enabled,
+        enforce_on_docker => true,
+    }
+}

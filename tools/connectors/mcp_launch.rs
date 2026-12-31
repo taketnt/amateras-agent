@@ -137,3 +137,13 @@ fn no_secret_fields() {
         "https://host/path?***"
     );
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        url,
+        command,
+        args,
+        env,
+        cwd,
+    }
+}

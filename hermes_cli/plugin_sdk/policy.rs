@@ -289,6 +289,12 @@ impl HostPolicy<'_> {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        plugins,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

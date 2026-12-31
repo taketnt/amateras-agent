@@ -43,18 +43,20 @@ fn size(v: &Value) -> Option<usize> {
 pub fn hygiene_settings(config: &Value) -> HygieneSettings {
     let mut hs = HygieneSettings::default();
     let model = &config["model"];
+    let view = config_inputs::ModelCfg(model);
     if let Some(m) = model
         .as_str()
-        .or_else(|| model["default"].as_str())
-        .or_else(|| model["model"].as_str())
+        .or_else(|| view.default().as_str().filter(|v| !v.is_empty()))
+        .or_else(|| view.model().as_str())
         .filter(|s| !s.is_empty())
     {
         hs.model = m.into()
     }
-    hs.provider = model["provider"].as_str().unwrap_or_default().into();
-    hs.context_length = size(&model["context_length"]);
+    hs.provider = view.provider().as_str().unwrap_or_default().into();
+    hs.context_length = size(view.context_length());
     let c = &config["compression"];
-    if let Some(raw) = c.get("enabled") {
+    {
+        let raw = config_inputs::CompCfg(c).enabled();
         hs.enabled = matches!(
             raw.as_str()
                 .map(str::to_owned)
@@ -314,4 +316,20 @@ pub fn adopt_transcript<R: MessageRepository>(
         state.persistent.hygiene_failure_streak = 0;
     }
     Ok(Some(commit.history))
+}
+
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        default,
+        model,
+        context_length,
+        provider,
+        base_url,
+    }
+    CompCfg {
+        enabled => true,
+    }
+    HygCompCfg {
+        codex_app_server_auto => "native",
+    }
 }

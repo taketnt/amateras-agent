@@ -64,6 +64,12 @@ pub fn is_runtime_read_key(
         || plugin_keys().iter().any(|key| covered(&path, key))
 }
 
+crate::hermes_cli::config::readers! {
+    LoadConfig {
+        memory_provider ["memory", "provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -128,3 +128,11 @@ pub fn handle_mcp_event_control(
         kind => Decision::Reply(200, json!({"status":"ignored","type":kind})),
     }
 }
+
+crate::hermes_cli::config::readers! {
+    RouteConfig {
+        mcp_event,
+        prompt,
+        deliver => "log",
+    }
+}

@@ -99,6 +99,19 @@ pub fn configured_policy(
     Ok(policy)
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        mcp_servers,
+    }
+    ToolsCfg {
+        include,
+        exclude,
+    }
+    SrvCfg {
+        tools,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

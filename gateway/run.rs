@@ -12,6 +12,64 @@ use super::{
 };
 use serde_json::{json, Value};
 use std::{collections::HashSet, io, path::Path, time::Duration};
+/// Per-profile housekeeping parameters. The host owns the store and clock.
+#[derive(Debug, PartialEq)]
+pub struct RetentionPlan {
+    pub archive_idle_days: Option<f64>,
+    pub min_interval_hours: u32,
+    pub prune: Option<PrunePlan>,
+}
+#[derive(Debug, PartialEq)]
+pub struct PrunePlan {
+    pub retention_days: u32,
+    pub min_vacuum_interval_days: u32,
+    pub vacuum: bool,
+}
+pub fn retention_plan(config: &Value) -> Result<Option<RetentionPlan>, &'static str> {
+    let s = config_inputs::SessCfg(&config["sessions"]);
+    // A malformed flag cannot authorize a destructive operation.
+    let archive = s.auto_archive() == true;
+    let prune = s.auto_prune() == true;
+    if !archive && !prune {
+        return Ok(None);
+    }
+    let count = |v: &Value| {
+        v.as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .or_else(|| v.as_str()?.trim().parse::<u32>().ok())
+            .ok_or("invalid session retention interval")
+    };
+    let archive_idle_days = if archive {
+        let v = s.auto_archive_days();
+        Some(
+            v.as_f64()
+                .or_else(|| v.as_str()?.trim().parse().ok())
+                .filter(|n| n.is_finite() && *n > 0.)
+                .ok_or("invalid session archive age")?,
+        )
+    } else {
+        None
+    };
+    let prune = if prune {
+        let retention_days = count(s.retention_days())?;
+        if retention_days == 0 {
+            return Err("session retention must be positive");
+        }
+        Some(PrunePlan {
+            retention_days,
+            min_vacuum_interval_days: count(s.min_vacuum_interval_days())?,
+            vacuum: s.vacuum_after_prune() == true,
+        })
+    } else {
+        None
+    };
+    Ok(Some(RetentionPlan {
+        archive_idle_days,
+        min_interval_hours: count(s.min_interval_hours())?,
+        prune,
+    }))
+}
+
 pub struct GatewayRunner<T> {
     pub settings: RuntimeSettings,
     pub lifecycle: Lifecycle,
@@ -125,3 +183,67 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("VIRTUAL_ENV", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Config {
+        compression,
+    }
+    CompressionCfg {
+        progress_notices => false,
+    }
+    UserConfig {
+        display,
+        gateway,
+    }
+    AgentCfg {
+        environment_probe => true,
+        max_turns,
+        reconnect_attention_after,
+    }
+    Cfg {
+        sessions => {},
+    }
+    TaskCfg {
+        provider => "",
+    }
+    LocalCfg {
+        terminal => {},
+        auxiliary => {},
+        agent => {},
+        sessions => {},
+        display => {},
+        timezone => "",
+        security => {},
+        gateway => {},
+        network => {},
+    }
+    SecurityCfg {
+        redact_secrets,
+    }
+    GatewayCfg {
+        trust_recent_files_seconds,
+    }
+    NetworkCfg {
+        force_ipv4,
+    }
+    LocalModelCfg {
+        default,
+        provider,
+    }
+    ModelCfg {
+        default,
+        model,
+        context_length,
+        provider,
+        base_url,
+    }
+    SessCfg {
+        auto_archive => false,
+        auto_prune => false,
+        auto_archive_days => 3,
+        min_interval_hours => 24,
+        retention_days => 90,
+        min_vacuum_interval_days => 30,
+        vacuum_after_prune => true,
+    }
+}

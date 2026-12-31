@@ -119,6 +119,26 @@ pub fn preview_base_url(requested: &str, model: &str, config: &Value) -> Option<
         .map(|route| route.base_url)
 }
 
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        api_mode,
+        auth_mode,
+        entra,
+        default,
+        base_url,
+        provider,
+        api_key,
+        api,
+        openai_runtime,
+    }
+    Cfg {
+        model,
+    }
+    Config {
+        model,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

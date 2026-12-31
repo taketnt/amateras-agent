@@ -36,3 +36,10 @@ pub fn slot_metrics(label: &str, usage: &Value, output: Option<&str>) -> Value {
     }
     result
 }
+
+crate::hermes_cli::config::readers! {
+    MoaCfg {
+        save_traces,
+        trace_dir,
+    }
+}

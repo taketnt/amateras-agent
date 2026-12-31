@@ -274,3 +274,9 @@ impl<S: Session> Runtime<S> {
         closed
     }
 }
+
+crate::hermes_cli::config::readers! {
+    NewCfg {
+        supports_parallel_tool_calls => false,
+    }
+}

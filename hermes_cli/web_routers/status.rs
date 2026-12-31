@@ -65,3 +65,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_HOSTING", InputType::Text, None)]
 };
+
+crate::hermes_cli::config::readers! {
+    TerminalCfg {
+        backend,
+    }
+    Cfg {
+        model,
+    }
+}

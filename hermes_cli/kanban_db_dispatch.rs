@@ -161,6 +161,15 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        max_spawn,
+        max_in_progress,
+        max_in_progress_per_profile,
+        default_assignee,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

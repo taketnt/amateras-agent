@@ -152,3 +152,11 @@ pub fn commit_local_session(
     }
     store.reserve(epoch, binding, client, owner)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+        enabled,
+        effort,
+    }
+}

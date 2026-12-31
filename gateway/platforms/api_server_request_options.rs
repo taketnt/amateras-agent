@@ -125,3 +125,9 @@ pub fn resolve_agent_runtime(
         service_tier: tier,
     })
 }
+
+crate::hermes_cli::config::readers! {
+    RouteCfg {
+        provider,
+    }
+}

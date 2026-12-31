@@ -107,3 +107,9 @@ fn projection_preserves_disable_controls_and_vendor_overrides() {
         &json!({"forwards_max_tokens":true})
     )));
 }
+
+crate::hermes_cli::config::readers! {
+    ReasoningConfig {
+        enabled,
+    }
+}

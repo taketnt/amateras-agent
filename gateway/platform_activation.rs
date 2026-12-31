@@ -90,3 +90,10 @@ pub fn configured_plugin_entries<'a>(
         .filter(|e| e.plugin())
         .collect()
 }
+
+crate::hermes_cli::config::readers! {
+    YamlCfg {
+        gateway,
+        platforms,
+    }
+}

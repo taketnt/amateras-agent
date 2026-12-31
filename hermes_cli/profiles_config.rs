@@ -73,6 +73,12 @@ pub fn migrate_profile_config_if_outdated(
     migrate(profile_dir, interactive, quiet).is_ok()
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        update,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

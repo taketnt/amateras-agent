@@ -280,3 +280,10 @@ pub fn normalize_stream_usage(events: &mut Vec<Value>) {
     }
     events.truncate(end);
 }
+
+crate::hermes_cli::config::readers! {
+    ReasoningConfig {
+        enabled,
+        effort => "medium",
+    }
+}

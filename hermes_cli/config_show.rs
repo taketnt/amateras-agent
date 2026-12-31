@@ -99,6 +99,19 @@ pub fn show_config(config: &Value) -> String {
     lines.join("\n")
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model => "not set",
+        agent => {},
+        display => {},
+        terminal => {},
+        compression => {},
+        auxiliary_compression ["auxiliary", "compression"] => {},
+        auxiliary_vision ["auxiliary", "vision"] => {},
+        timezone => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

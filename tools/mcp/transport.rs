@@ -290,3 +290,16 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("PATHEXT", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Config {
+        headers,
+        env,
+        cwd,
+        url,
+    }
+    Cfg {
+        command,
+        oauth,
+    }
+}

@@ -366,6 +366,20 @@ pub fn stated_window(message: &str) -> Option<usize> {
         .find(|n| (1024..=10_000_000).contains(n))
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        compression,
+        model,
+        agent,
+    }
+    ModelCfg {
+        context_length,
+    }
+    AgentCfg {
+        max_tokens,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

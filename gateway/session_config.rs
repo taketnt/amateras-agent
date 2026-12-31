@@ -217,3 +217,12 @@ pub fn set_local_voice_mode(
     }
     Ok(changed)
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        display,
+        agent_daybreak ["agent", "daybreak"],
+        agent_service_tier ["agent", "service_tier"],
+        terminal_cwd ["terminal", "cwd"],
+    }
+}

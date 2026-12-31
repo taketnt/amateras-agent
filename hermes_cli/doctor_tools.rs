@@ -148,6 +148,14 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::hermes_cli::config::readers! {
+    Config {
+        browser_cdp_url ["browser", "cdp_url"],
+        browser_engine ["browser", "engine"],
+        browser_cloud_provider ["browser", "cloud_provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

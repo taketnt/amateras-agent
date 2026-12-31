@@ -282,3 +282,13 @@ pub fn a2a_list(
 ) -> Result<Vec<String>, String> {
     journal.list_conversations(scope)
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        a2a_agents,
+        platforms_a2a ["platforms", "a2a"],
+    }
+    A2aCfg {
+        enabled,
+    }
+}

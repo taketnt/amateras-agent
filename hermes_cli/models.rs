@@ -86,6 +86,22 @@ pub fn valid_model_id(id: &str) -> bool {
         && !id.chars().any(|c| c.is_control() || c.is_whitespace())
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        providers => {},
+        custom_providers => [],
+    }
+    ProviderCfg {
+        key_env,
+        api_key_env,
+        base_url => "",
+        api => "",
+        url => "",
+        api_key => "",
+        extra_headers => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

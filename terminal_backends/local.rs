@@ -144,3 +144,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("SHELL", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    TerminalCfg {
+        shell_init_files,
+        auto_source_bashrc => true,
+    }
+}

@@ -276,3 +276,66 @@ crate::native::records::record! {
         holder => null,
     }
 }
+
+impl Holds {
+    /// Transfer an observed interval only when the same fenced holder still owns the lock.
+    pub fn detach_hygiene(
+        &mut self,
+        key: &str,
+        job: DetachedHygiene,
+        wait_started: f64,
+        acquired: Option<f64>,
+        now: f64,
+        fenced: impl Fn(&str) -> bool,
+    ) -> bool {
+        if key.is_empty()
+            || job.holder.is_empty()
+            || job.session_id.is_empty()
+            || !wait_started.is_finite()
+            || !now.is_finite()
+            || now < wait_started
+            || !fenced(&job.holder)
+        {
+            return false;
+        }
+        if self.detached.get(key).is_some_and(|current| {
+            current.generation > job.generation
+                || (current.generation == job.generation && current.holder != job.holder)
+        }) {
+            return false;
+        }
+        if let Some(start) = acquired.filter(|s| s.is_finite()) {
+            self.note_turn_hold_observed(key, &job.holder, start.max(wait_started), now, |_| true);
+        }
+        self.register_detached(key, job);
+        true
+    }
+    /// Ignore a callback if the admission has moved to a different worker.
+    pub fn settle_detached(
+        &mut self,
+        session: &super::run_turn_hygiene::HygieneSession<'_>,
+        holder: &str,
+        state: &mut super::session_state::SessionState,
+        now: f64,
+        committed: bool,
+    ) -> Result<bool, String> {
+        let key = session.key;
+        if !self.detached.get(key).is_some_and(|job| {
+            job.session_id == session.sid
+                && job.holder == holder
+                && job.generation == session.generation
+        }) {
+            return Ok(false);
+        }
+        if state.persistent.owns_hygiene_attempt(session.generation) {
+            if committed {
+                session.store.reset_hygiene_failure_streak(key)?;
+                state.persistent.hygiene_failure_streak = 0;
+            } else {
+                session.record_failure(state, now, super::run_turn::HygieneFailure::HoldExpired)?;
+            }
+        }
+        self.forget_detached(key, session.generation, holder);
+        Ok(true)
+    }
+}

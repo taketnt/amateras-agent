@@ -314,7 +314,7 @@ pub fn fire_post_compaction(
     );
 }
 
-fn commas(n: u64) -> String {
+pub(crate) fn commas(n: u64) -> String {
     let raw = n.to_string();
     let mut out = String::new();
     for (i, c) in raw.chars().enumerate() {

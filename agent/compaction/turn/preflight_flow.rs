@@ -289,7 +289,12 @@ pub enum Pass {
 
 /// A committed transcript must include the reanchored user index, updated history
 /// and any temporarily detached, undispatched steer rows.
+use crate::agent::conversation_compression::CompressionProgress;
 pub trait PreflightHost {
+    fn compression_progress(&mut self, _status: CompressionProgress) {}
+    fn idle_seconds(&self) -> Option<u64> {
+        None
+    }
     fn compress(
         &mut self,
         input: &CompactionOutcome,
@@ -373,6 +378,7 @@ pub fn run_preflight_compression(
                 return Action::Continue;
             }
         }
+        host.compression_progress(CompressionProgress::PreApi { tokens: p.tokens });
         match host.compress(&v.transcript, Phase::PreApi, p.tokens, overflow) {
             Pass::Interrupted(out) => {
                 if let Some(out) = out {
@@ -443,6 +449,14 @@ pub fn run_turn_start_compaction(
             *out = projected;
             return Action::Continue;
         }
+    }
+    if phase == Phase::TurnStart {
+        host.compression_progress(CompressionProgress::Preflight {
+            tokens,
+            threshold: p.threshold,
+        });
+    } else if let Some(seconds) = host.idle_seconds() {
+        host.compression_progress(CompressionProgress::Idle { seconds, tokens });
     }
     match host.compress(out, phase, tokens, false) {
         Pass::Committed(mut next) => {

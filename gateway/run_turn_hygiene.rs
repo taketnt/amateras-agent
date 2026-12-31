@@ -1,6 +1,9 @@
 //! Estimate pressure and reconcile host-authorized compaction. No summarizer is started.
+use super::run::{hygiene_cooldown_for_failure, HYGIENE_TURNHOLD_RETRY_SECONDS};
 pub use super::run_turn::hygiene_no_commit_reason;
+use super::run_turn::HygieneFailure;
 use super::{run_turn::bound_model_input_without_hygiene, session_state::SessionState};
+use crate::persistence::sqlite::authority::coordination::SQLiteCoordinationRepository;
 use crate::persistence::{conversation::messages::MessageRepository, core::identity::SessionId};
 use serde_json::Value;
 #[derive(Clone)]
@@ -270,14 +273,8 @@ pub fn record_failure_cooldown<R: MessageRepository>(
     hs: &HygieneSettings,
     redacted_reason: Option<String>,
 ) -> Result<f64, R::Error> {
-    let streak = state.persistent.hygiene_failure_streak.saturating_add(1);
-    let seconds = (hs.cooldown
-        * match streak {
-            1 => 1.0,
-            2 => 3.0,
-            _ => 9.0,
-        })
-    .min(3600.0);
+    let streak = state.persistent.next_hygiene_failure();
+    let seconds = hygiene_cooldown_for_failure(streak, hs.cooldown);
     repo.record_compression_cooldown(SessionId(sid.into()), now + seconds, redacted_reason)?;
     state.persistent.hygiene_failure_streak = streak;
     Ok(seconds)
@@ -300,18 +297,10 @@ pub fn adopt_transcript<R: MessageRepository>(
     plan: &HygienePlan,
     commit: Commit,
 ) -> Result<Option<Vec<Value>>, R::Error> {
-    if commit.generation != state.persistent.run_generation
-        || commit.sid != current_sid
-        || commit.aborted
-        || !commit.committed
-        || !(commit.rotated || commit.in_place)
-    {
+    if !commit.admissible(state, current_sid) {
         return Ok(None);
     }
-    if commit.history.len() < plan.msg_count
-        || (plan.approx_tokens > 0
-            && (commit.tokens as u128) * 100 <= (plan.approx_tokens as u128) * 95)
-    {
+    if commit.made_progress(plan) {
         repo.clear_compression_cooldown(SessionId(current_sid.into()))?;
         state.persistent.hygiene_failure_streak = 0;
     }
@@ -331,5 +320,136 @@ crate::hermes_cli::config::readers! {
     }
     HygCompCfg {
         codex_app_server_auto => "native",
+    }
+}
+
+impl Commit {
+    fn admissible(&self, state: &SessionState, sid: &str) -> bool {
+        state.persistent.owns_hygiene_attempt(self.generation)
+            && self.sid == sid
+            && !self.aborted
+            && self.committed
+            && (self.rotated || self.in_place)
+    }
+    pub fn made_progress(&self, plan: &HygienePlan) -> bool {
+        self.committed
+            && !self.aborted
+            && (self.rotated || self.in_place)
+            && crate::agent::turn_context::compression_made_progress(
+                plan.msg_count,
+                self.history.len(),
+                plan.approx_tokens,
+                self.tokens,
+            )
+    }
+}
+
+/// A handle bound to one admitted turn. It never starts a summarizer or publishes a transcript.
+pub struct HygieneSession<'a> {
+    pub(crate) store: &'a SQLiteCoordinationRepository,
+    pub(crate) key: &'a str,
+    pub(crate) sid: &'a str,
+    pub(crate) generation: u64,
+    pub settings: HygieneSettings,
+}
+impl HygieneSession<'_> {
+    /// If the host's bounded lock probe failed, an unknown lock cannot authorize another compressor.
+    pub fn plan(
+        &self,
+        history: &[Value],
+        window: usize,
+        last_tokens: usize,
+        estimate: impl FnOnce(&[Value]) -> usize,
+        now: f64,
+        lock: Option<bool>,
+    ) -> HygienePlan {
+        let cooldown = !now.is_finite()
+            || match self.store.hygiene_cooldown(self.sid) {
+                Ok(Some(row)) => row.until.is_some_and(|until| until > now),
+                _ => true,
+            };
+        hygiene_plan(
+            &self.settings,
+            history,
+            window,
+            last_tokens,
+            estimate,
+            cooldown,
+            lock.into(),
+        )
+    }
+    pub fn record_failure(
+        &self,
+        state: &mut SessionState,
+        now: f64,
+        failure: HygieneFailure,
+    ) -> Result<Option<f64>, String> {
+        if !state.persistent.owns_hygiene_attempt(self.generation) {
+            return Ok(None);
+        }
+        if !now.is_finite() {
+            return Err("invalid session hygiene clock".into());
+        }
+        if failure == HygieneFailure::HoldExpired {
+            self.store.defer_hygiene(
+                self.sid,
+                now + HYGIENE_TURNHOLD_RETRY_SECONDS,
+                failure.reason(),
+            )?;
+            return Ok(Some(HYGIENE_TURNHOLD_RETRY_SECONDS));
+        }
+        let base = self.settings.cooldown;
+        if base < 0. || !base.is_finite() {
+            return Ok(None);
+        }
+        let streak = self.store.record_hygiene_failure(
+            self.key,
+            self.sid,
+            |n| now + hygiene_cooldown_for_failure(n, base),
+            failure.reason(),
+        )?;
+        state.persistent.hygiene_failure_streak = streak;
+        Ok(Some(hygiene_cooldown_for_failure(streak, base)))
+    }
+    /// Called after the host confirms durable commit. A stale result cannot clear another turn's backoff.
+    pub fn adopt(
+        &self,
+        state: &mut SessionState,
+        plan: &HygienePlan,
+        commit: Commit,
+    ) -> Result<Option<Vec<Value>>, String> {
+        if commit.generation != self.generation || !commit.admissible(state, self.sid) {
+            return Ok(None);
+        }
+        if commit.made_progress(plan) {
+            self.store.clear_hygiene_failure(self.key, self.sid)?;
+            state.persistent.hygiene_failure_streak = 0;
+        }
+        Ok(Some(commit.history))
+    }
+}
+impl From<Option<bool>> for CompressionState {
+    fn from(active: Option<bool>) -> Self {
+        match active {
+            Some(true) => Self::Active,
+            Some(false) => Self::Idle,
+            None => Self::Unknown,
+        }
+    }
+}
+impl WaitDecision {
+    pub fn failure(
+        self,
+        elapsed: f64,
+        hs: &HygieneSettings,
+        cancelled: bool,
+    ) -> Option<HygieneFailure> {
+        match self {
+            Self::Wait(_) => None,
+            Self::HoldExceeded => Some(HygieneFailure::HoldExpired),
+            Self::Timeout if cancelled => Some(HygieneFailure::CommitCancelled),
+            Self::Timeout if elapsed >= hs.ceiling => Some(HygieneFailure::TotalCeiling),
+            Self::Timeout => Some(HygieneFailure::IdleTimeout),
+        }
     }
 }

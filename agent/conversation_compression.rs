@@ -232,3 +232,60 @@ crate::native::records::record! {
         selected_in_place: bool => false,
     }
 }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CompressionProgress {
+    Start,
+    Heartbeat,
+    Done,
+    PreApi {
+        tokens: u64,
+    },
+    Preflight {
+        tokens: u64,
+        threshold: u64,
+    },
+    Idle {
+        seconds: u64,
+        tokens: u64,
+    },
+    TooLarge {
+        tokens: u64,
+        attempt: usize,
+        cap: usize,
+    },
+    Messages {
+        before: usize,
+        after: usize,
+    },
+    Tokens {
+        before: u64,
+        after: u64,
+    },
+    Reduced {
+        old: u64,
+        new: u64,
+    },
+}
+impl CompressionProgress {
+    pub fn render(self) -> String {
+        use super::compaction::{
+            conversation_compression_lease::{
+                COMPACTION_HEARTBEAT_STATUS, COMPACTION_STATUS_MARKER,
+            },
+            ui::display::commas,
+        };
+        match self{
+ Self::Start=>format!("🗜️ {COMPACTION_STATUS_MARKER} — summarizing earlier conversation so I can continue..."),
+ Self::Heartbeat=>COMPACTION_HEARTBEAT_STATUS.into(),
+ Self::Done=>"✓ Context compaction complete — continuing turn...".into(),
+ Self::PreApi{tokens}=>format!("📦 Pre-API compression: ~{} tokens near the context/output limit. Compacting before the next model call.",commas(tokens)),
+ Self::Preflight{tokens,threshold}=>format!("📦 Preflight compression: ~{} tokens >= {} threshold. This may take a moment.",commas(tokens),commas(threshold)),
+ Self::Idle{seconds,tokens}=>format!("💤 Resumed after {seconds}s idle — compacting ~{} tokens before continuing.",commas(tokens)),
+ Self::TooLarge{tokens,attempt,cap}=>format!("🗜️ Context too large (~{} tokens) — compressing ({attempt}/{cap})...",commas(tokens)),
+ Self::Messages{before,after}=>format!("🗜️ Compressed {before} → {after} messages, retrying..."),
+ Self::Tokens{before,after}=>format!("🗜️ Compressed ~{} → ~{} tokens, retrying...",commas(before),commas(after)),
+ Self::Reduced{old,new}=>format!("🗜️ Context reduced to {} tokens (was {}), retrying...",commas(new),commas(old)),
+ }
+    }
+}

@@ -4,7 +4,10 @@
 use crate::agent::compaction::{
     conversation_compression_lease::LockApi, conversation_compression_store::ConversationReader,
 };
-use crate::persistence::sqlite::_schema_ddl::ensure_compression_schema;
+use crate::persistence::sqlite::{
+    _schema_ddl::ensure_compression_schema,
+    conversation::_store::compression::{snapshot, write_hygiene_deadline, CooldownSnapshot},
+};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde_json::Value;
 use std::{
@@ -187,7 +190,74 @@ pub struct SQLiteCoordinationRepository {
     reader: Option<Arc<dyn ConversationReader + Send + Sync>>,
 }
 
+fn advance_hygiene(db: &Connection, key: &str) -> rusqlite::Result<u64> {
+    if key.is_empty() {
+        return Ok(1);
+    }
+    db.execute(
+        "INSERT INTO gateway_hygiene_state(session_key,failure_streak) VALUES(?1,1)
+ ON CONFLICT(session_key) DO UPDATE SET failure_streak=gateway_hygiene_state.failure_streak+1",
+        [key],
+    )?;
+    db.query_row(
+        "SELECT failure_streak FROM gateway_hygiene_state WHERE session_key=?1",
+        [key],
+        |row| row.get(0),
+    )
+}
+fn clear_hygiene(db: &Connection, key: &str) -> rusqlite::Result<()> {
+    if !key.is_empty() {
+        db.execute(
+            "DELETE FROM gateway_hygiene_state WHERE session_key=?1",
+            [key],
+        )?;
+    }
+    Ok(())
+}
+
 impl SQLiteCoordinationRepository {
+    pub fn increment_hygiene_failure_streak(&self, key: &str) -> Result<u64, String> {
+        if key.is_empty() {
+            return Ok(1);
+        }
+        self.write(None, |db| advance_hygiene(db, key))
+    }
+    pub fn reset_hygiene_failure_streak(&self, key: &str) -> Result<(), String> {
+        if key.is_empty() {
+            return Ok(());
+        }
+        self.write(None, |db| clear_hygiene(db, key))
+    }
+    pub fn hygiene_cooldown(&self, sid: &str) -> Result<Option<CooldownSnapshot>, String> {
+        let db = self.connection(None)?;
+        snapshot(&db, sid).map_err(error)
+    }
+    /// The counter follows the conversation across rotations. The deadline belongs
+    /// to this transcript. A failed or missing transcript must roll back both.
+    pub fn record_hygiene_failure(
+        &self,
+        key: &str,
+        sid: &str,
+        deadline: impl FnOnce(u64) -> f64,
+        reason: &str,
+    ) -> Result<u64, String> {
+        self.write(None, |db| {
+            let streak = advance_hygiene(db, key)?;
+            write_hygiene_deadline(db, sid, Some(deadline(streak)), Some(reason))?;
+            Ok(streak)
+        })
+    }
+    pub fn defer_hygiene(&self, sid: &str, until: f64, reason: &str) -> Result<(), String> {
+        self.write(None, |db| {
+            write_hygiene_deadline(db, sid, Some(until), Some(reason))
+        })
+    }
+    pub fn clear_hygiene_failure(&self, key: &str, sid: &str) -> Result<(), String> {
+        self.write(None, |db| {
+            write_hygiene_deadline(db, sid, None, None)?;
+            clear_hygiene(db, key)
+        })
+    }
     pub fn new(mut conn: Connection) -> rusqlite::Result<Self> {
         ensure_compression_schema(&mut conn)?;
         Ok(Self {

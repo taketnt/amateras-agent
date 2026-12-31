@@ -35,6 +35,8 @@ pub fn ensure_compression_schema(conn: &mut Connection) -> Result<()> {
     tx.execute_batch("CREATE TABLE IF NOT EXISTS compression_locks(
  session_id TEXT PRIMARY KEY,holder TEXT NOT NULL,acquired_at REAL NOT NULL,expires_at REAL NOT NULL);
  CREATE INDEX IF NOT EXISTS idx_compression_locks_expires ON compression_locks(expires_at);
+ CREATE TABLE IF NOT EXISTS gateway_hygiene_state(
+ session_key TEXT PRIMARY KEY,failure_streak INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS session_turn_leases(
  conversation_id TEXT PRIMARY KEY,holder TEXT NOT NULL,acquired_at REAL NOT NULL,expires_at REAL NOT NULL);")?;
     tx.commit()

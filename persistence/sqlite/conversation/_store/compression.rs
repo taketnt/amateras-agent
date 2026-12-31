@@ -10,7 +10,27 @@ pub struct CooldownSnapshot {
     pub error: Option<String>,
 }
 
-fn snapshot(db: &Connection, sid: &str) -> Result<Option<CooldownSnapshot>> {
+/// Caller owns the write transaction, including any corresponding session-key streak.
+pub(crate) fn write_hygiene_deadline(
+    db: &Connection,
+    sid: &str,
+    until: Option<f64>,
+    reason: Option<&str>,
+) -> Result<()> {
+    if sid.is_empty() || until.is_some_and(|t| !t.is_finite()) {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    let changed = if let Some(deadline) = until {
+        db.execute("UPDATE sessions SET compression_failure_cooldown_until=CASE WHEN compression_failure_cooldown_until>?1 THEN compression_failure_cooldown_until ELSE ?1 END,compression_failure_error=?2 WHERE id=?3",params![deadline,reason,sid])?
+    } else {
+        db.execute("UPDATE sessions SET compression_failure_cooldown_until=NULL,compression_failure_error=NULL WHERE id=?1",[sid])?
+    };
+    if changed != 1 {
+        return Err(rusqlite::Error::QueryReturnedNoRows);
+    }
+    Ok(())
+}
+pub(crate) fn snapshot(db: &Connection, sid: &str) -> Result<Option<CooldownSnapshot>> {
     if sid.is_empty() {
         return Ok(None);
     }

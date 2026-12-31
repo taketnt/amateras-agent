@@ -63,3 +63,26 @@ crate::hermes_cli::config::readers! {
         agent_disabled_toolsets ["agent", "disabled_toolsets"],
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HygieneFailure {
+    IdleTimeout,
+    TotalCeiling,
+    CommitCancelled,
+    HoldExpired,
+    SummaryAborted,
+}
+impl HygieneFailure {
+    /// Fixed diagnostics only. Provider errors may contain messages or credentials.
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::IdleTimeout => {
+                "session hygiene compression timed out with no output from the summary model"
+            }
+            Self::TotalCeiling => "session hygiene compression total ceiling exhausted",
+            Self::CommitCancelled => "session hygiene compression cancelled at commit fence",
+            Self::HoldExpired => "hygiene compression deferred: turn-hold budget expired",
+            Self::SummaryAborted => "session hygiene compression aborted",
+        }
+    }
+}

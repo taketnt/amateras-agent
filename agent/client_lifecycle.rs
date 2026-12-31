@@ -1,0 +1,25 @@
+//! Replacing a client retires its cache slot. Active requests keep their handle until completion.
+use std::sync::Arc;
+pub struct ClientSlot<T> {
+    current: Arc<T>,
+    generation: u64,
+}
+impl<T> ClientSlot<T> {
+    pub fn new(client: T) -> Self {
+        Self {
+            current: Arc::new(client),
+            generation: 0,
+        }
+    }
+    pub fn acquire(&self) -> (u64, Arc<T>) {
+        (self.generation, self.current.clone())
+    }
+    pub fn replace(&mut self, expected: u64, next: T) -> Result<(), T> {
+        if self.generation != expected || self.generation == u64::MAX {
+            return Err(next);
+        }
+        self.current = Arc::new(next);
+        self.generation += 1;
+        Ok(())
+    }
+}

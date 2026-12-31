@@ -218,13 +218,48 @@ pub mod persistence {
     }
 }
 pub mod agent {
+    pub mod backend_identity;
+    pub mod client_lifecycle;
+    pub mod credential_auth_recovery;
+    pub mod credential_persistence;
+    pub mod credential_pool_admin;
+    pub mod credential_pool_bound_refresh;
+    pub mod credential_pool_errors;
+    pub mod credential_pool_model_cooldowns;
+    pub mod credential_pool_plugin;
+    pub mod credential_pool_selection;
+    pub mod credential_pool_timestamps;
+    pub mod credential_source;
+    pub mod credential_sources;
+    pub mod custom_entry_pool;
+    pub mod opencode_affinity;
+    pub mod process_bootstrap;
+    pub mod provider_route_hooks;
+    pub mod proxy_bypass;
+    pub mod route_binding;
+    pub mod route_verdicts;
+    pub mod served_model;
+    pub mod credential_pool {
+        pub mod entries;
+        pub mod logins;
+        pub mod pool;
+        pub mod providers;
+        pub mod seeding;
+    }
     pub mod coding_context;
+    pub mod fast_mode;
+    pub mod lmstudio_reasoning;
+    pub mod moonshot_schema;
+    pub mod provider_error_resets;
+    pub mod rate_limit_tracker;
+    pub mod reasoning_params;
     pub mod skill_bundles;
     pub mod skill_commands;
     pub mod skill_preprocessing;
     pub mod skill_utils;
     pub mod skills_index_delta;
     pub mod verification_evidence;
+    pub mod wire_projection;
     pub mod verify {
         pub mod environment;
         pub mod recipes;

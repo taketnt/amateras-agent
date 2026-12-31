@@ -50,7 +50,8 @@ pub fn resolve_request_compat(options: &Value) -> RequestCompat {
             "system"
         }
         .into(),
-        max_tokens_param: None,
+        max_tokens_param: super::provider_route_hooks::model_forces_max_completion_tokens(model)
+            .then(|| "max_completion_tokens".to_owned()),
         unsupported_params: BTreeSet::new(),
         stream_usage: None,
         prompt_cache_key: if profile.is_null() {

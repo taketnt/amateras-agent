@@ -15,6 +15,7 @@ use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 pub trait Provider {
+    fn begin_user_turn(&mut self, _history: &[Value]) {}
     /// Implementations with structured failures can opt into recovery.
     /// A plain transport Err is never parsed as an HTTP response.
     fn attempt_for_turn(
@@ -117,6 +118,7 @@ impl Stdio {
     /// Receives status on the calling thread. An empty line clears the status.
     pub fn with_wait_notices(mut notify: impl FnMut(&str)) -> impl Provider {
         ObservedStdio {
+            speed: Default::default(),
             attended: true,
             notify: move |event| {
                 if let StreamEvent::Wait(line) = event {
@@ -143,6 +145,7 @@ impl Stdio {
     ) -> impl Provider {
         let scope = RepairScope::new(monitor, options["session_id"].as_str().unwrap_or_default());
         ObservedStdio {
+            speed: Default::default(),
             attended: options["attended"] == true,
             notify,
             preview: true,
@@ -155,6 +158,7 @@ impl Stdio {
         let enabled =
             !quiet && io::stderr().is_terminal() && std::env::var("TERM").as_deref() != Ok("dumb");
         ObservedStdio {
+            speed: Default::default(),
             attended: enabled,
             notify: move |event| {
                 if enabled {
@@ -176,6 +180,7 @@ impl Stdio {
     }
 }
 struct ObservedStdio<F> {
+    speed: crate::agent::fast_mode::Window,
     attended: bool,
     scope: RepairScope,
     notify: F,
@@ -183,6 +188,10 @@ struct ObservedStdio<F> {
     options: Value,
 }
 impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
+    fn begin_user_turn(&mut self, history: &[Value]) {
+        self.speed
+            .begin_turn(&self.options, history, std::time::Instant::now())
+    }
     fn outage_route(&self) -> Option<crate::agent::provider_outage_budget::Route> {
         let part = |k: &str| self.options[k].as_str().unwrap_or_default();
         Some(crate::agent::provider_outage_budget::Route::new(
@@ -201,15 +210,22 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
         retry: RetryOptions,
         patch: &RetryPatch,
     ) -> Result<Attempt, String> {
-        invoke(
+        let active = self.speed.apply(&self.options, std::time::Instant::now());
+        let result = invoke(
             history,
             RequestKind::Turn(retry, Some(patch)),
             control,
             &mut self.notify,
             self.preview,
-            &self.options,
+            &active,
             Some(&self.scope),
-        )
+        );
+        if matches!(&result,Ok(Attempt::Failed(f)) if f.no_fast_capacity) {
+            if let Some(model) = self.options["model"].as_str() {
+                self.speed.mark_unavailable(model);
+            }
+        }
+        result
     }
     fn empty_response_guard(&self) -> EmptyResponseGuard {
         local_empty_guard(&self.options)

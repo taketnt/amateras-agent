@@ -175,6 +175,7 @@ impl Attempt {
 /// an HTTP body, raw error, credentials or request messages in diagnostics.
 #[derive(Debug)]
 pub struct ProviderFailure {
+    pub(crate) no_fast_capacity: bool,
     pub reason: FailoverReason,
     pub status: Option<u16>,
     pub(crate) usage: ResponseUsage,
@@ -460,6 +461,12 @@ impl ProviderFailure {
         Self {
             reason: classified.reason,
             status,
+            no_fast_capacity: inherited
+                && super::fast_mode::fast_mode_unprovisioned(
+                    status.unwrap_or_default(),
+                    headers,
+                    request,
+                ),
             usage: ResponseUsage::from_response(response, options),
             connect: super::turn_recovery_autorecover::is_connect_failure(source),
             partial: has_partial(response),

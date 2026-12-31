@@ -636,7 +636,20 @@ fn reset_at(e: &Value, body: &Value, now: f64) -> Option<f64> {
             }
         }
     }
-    None
+    use super::provider_error_resets::{body_reset, vendor_reset};
+    [e, body, &body["error"]]
+        .iter()
+        .find_map(|p| body_reset(p, now, false).map(|(t, _)| t))
+        .or_else(|| {
+            [
+                &e["headers"],
+                &e["response"]["headers"],
+                &body["metadata"]["headers"],
+                &body["error"]["metadata"]["headers"],
+            ]
+            .iter()
+            .find_map(|h| vendor_reset(h, now))
+        })
 }
 
 /// The host supplies an exception envelope with message, body, status_code, headers, type
@@ -902,6 +915,18 @@ pub fn classify_api_error(e: &Value, provider: &str, model: &str, now: f64) -> C
     );
     let mut ctx = json!({"reason":reason.as_str(),"code":code,"status_code":status});
     if reason == RateLimit {
+        let headers = super::retry_utils::provider_headers(e);
+        if let Some(state) = super::rate_limit_tracker::parse(headers, provider, now) {
+            ctx["rate_limits"] = state.report(now)
+        }
+        if let Some(s) = super::provider_error_resets::unified_status(headers).filter(|s| {
+            matches!(
+                s.as_str(),
+                "allowed" | "allowed_warning" | "blocked" | "rejected"
+            )
+        }) {
+            ctx["unified_status"] = json!(s)
+        }
         if let Some(at) = reset {
             ctx["reset_at"] = json!(at);
         }

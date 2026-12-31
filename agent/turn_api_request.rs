@@ -49,6 +49,8 @@ pub fn build_planned_kwargs(plan: AssembledRequest, options: &Value) -> Value {
     if compat.prompt_cache_key && !compat.unsupported_params.contains("prompt_cache_key") {
         super::transports::chat_completions::add_prompt_cache_key(&mut request, options, true);
     }
+    super::wire_projection::project(&mut request, options);
+    super::fast_mode::project(&mut request, options);
     if let Some(map) = request.as_object_mut() {
         map.retain(|key, _| !compat.unsupported_params.contains(key));
     }

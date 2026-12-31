@@ -99,3 +99,11 @@ impl DelegationContext {
         result
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_KANBAN_DB", InputType::Text, None),
+        Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None),
+    ]
+};

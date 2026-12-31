@@ -170,3 +170,12 @@ pub fn invoke_api_request_error_hook(
     }
     hook("api_request_error", sanitize_hook_payload(&payload))
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AMATERAS_PLUGIN_PAYLOAD_MAX_CHARS",
+        InputType::Integer,
+        Some("50000"),
+    )]
+};

@@ -203,3 +203,11 @@ pub fn check_systemd_timing_alignment(
         "expected_min":expected,"mismatch":actual<(expected as f64)}),
     )
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_HOME", InputType::Text, None),
+        Input::new("INVOCATION_ID", InputType::Text, None),
+    ]
+};

@@ -141,3 +141,8 @@ pub fn is_trusted_workspace(root: &Path, trusted: &[PathBuf], operator: &HashSet
         || find_git_worktree(root)
             .is_some_and(|p| operator.contains(&p) && is_inside_workspace(root, &p))
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None)]
+};

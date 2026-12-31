@@ -48,3 +48,11 @@ pub fn build_kanban_stop_nudge(
     }
     Some(format!("Task {id} still requires a board handoff. Complete it with kanban_complete, request review with kanban_request_review, or report a blocker with kanban_block. For a review use kanban_complete or kanban_request_changes."))
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_KANBAN_STOP_NUDGE", InputType::Flag, None),
+        Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None),
+    ]
+};

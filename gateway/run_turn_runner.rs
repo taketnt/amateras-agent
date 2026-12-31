@@ -59,3 +59,8 @@ pub fn settled_result<T, E>(outcome: &str, ready: impl FnOnce() -> Result<T, E>)
         ready().ok()
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_SESSION_KEY", InputType::Text, None)]
+};

@@ -264,3 +264,13 @@ pub(super) fn preserve(existing: Option<&str>, replacement: &str, whole: bool) -
     }
     result
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_NATIVE_FILE_READ", InputType::Text, None),
+        Input::new("LOCALAPPDATA", InputType::Text, None),
+        Input::new("SCOOP", InputType::Text, None),
+        Input::new("USERPROFILE", InputType::Text, None),
+    ]
+};

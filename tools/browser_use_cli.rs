@@ -1,5 +1,5 @@
 //! Model-facing contract only. The host supplies any implementation.
-pub(super) const DEFINITIONS: &str = r####"[
+const DEFINITIONS: &str = r####"[
   [
     "browser-use",
     {
@@ -30,3 +30,26 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(super) static SOURCE: super::schemas::Source = {
+    use super::schemas::{Registration, Source};
+    Source::new(
+        DEFINITIONS,
+        &[Registration {
+            name: "browser_exec",
+            icon: "🌐",
+            compatibility: &["local"],
+            handler_checked: &[],
+            result_limit: None,
+            asynchronous: false,
+        }],
+    )
+};
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("BH_AGENT_WORKSPACE", InputType::Text, None),
+        Input::new("BU_NAME", InputType::Text, None),
+    ]
+};

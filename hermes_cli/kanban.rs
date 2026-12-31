@@ -356,6 +356,14 @@ pub fn run(words: &[&str]) -> Output {
     dispatch(&boards, &args, now)
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_KANBAN_RUN_ID", InputType::Text, None),
+        Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

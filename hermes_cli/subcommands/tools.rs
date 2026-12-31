@@ -1,6 +1,4 @@
 //! tools argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -47,7 +45,8 @@ const SPEC: &str = r###"[
             "key": "names",
             "flags": [],
             "n": "+",
-            "help": "Toolset name (e.g. web) or MCP tool in server:tool form"
+            "help": "Toolset name (e.g. web) or MCP tool in server:tool form",
+            "metavar": "NAME"
           },
           {
             "key": "platform",
@@ -74,7 +73,8 @@ const SPEC: &str = r###"[
             "key": "names",
             "flags": [],
             "n": "+",
-            "help": "Toolset name or MCP tool in server:tool form"
+            "help": "Toolset name or MCP tool in server:tool form",
+            "metavar": "NAME"
           },
           {
             "key": "platform",
@@ -100,7 +100,8 @@ const SPEC: &str = r###"[
           {
             "key": "post_setup_key",
             "flags": [],
-            "help": "Post-setup hook key (e.g. chromium, cua_driver, kittentts)"
+            "help": "Post-setup hook key (e.g. chromium, cua_driver, kittentts)",
+            "metavar": "KEY"
           }
         ],
         "children": [],
@@ -119,11 +120,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid tools argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

@@ -258,6 +258,15 @@ pub fn mcp_envelope(raw: &str, limit: usize) -> Value {
     out
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_GATEWAY_SESSION", InputType::Text, None),
+        Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None),
+        Input::new("_AMATERAS_GATEWAY", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

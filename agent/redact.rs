@@ -121,3 +121,8 @@ impl Policy {
         rendered
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_REDACT_SECRETS", InputType::Flag, None)]
+};

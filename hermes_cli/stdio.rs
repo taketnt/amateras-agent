@@ -111,6 +111,17 @@ impl StdioConfig {
     }
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_DISABLE_WINDOWS_UTF8", InputType::Text, None),
+        Input::new("EDITOR", InputType::Text, None),
+        Input::new("LOCALAPPDATA", InputType::Text, None),
+        Input::new("PATH", InputType::Text, None),
+        Input::new("VISUAL", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

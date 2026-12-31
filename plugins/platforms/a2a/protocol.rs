@@ -470,3 +470,13 @@ impl Journal {
         Ok(list)
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("A2A_MAX_PINGPONG_TURNS", InputType::Integer, None),
+        Input::new("A2A_PROVIDER_ORG", InputType::Text, None),
+        Input::new("A2A_PROVIDER_URL", InputType::Text, None),
+        Input::new("A2A_RATE_LIMIT", InputType::Integer, None),
+    ]
+};

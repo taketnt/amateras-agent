@@ -575,6 +575,15 @@ impl<T> Bookkeeping for LocalHost<'_, T> {
     }
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "_AMATERAS_CRON_EXTERNAL_WORKER",
+        InputType::Text,
+        None,
+    )]
+};
+
 #[cfg(test)]
 mod local_host_tests {
     use super::*;

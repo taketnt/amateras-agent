@@ -277,3 +277,8 @@ fn separate_tenants_and_bound_comments() -> Result<()> {
     assert!(s.contains("worker `user`"));
     Ok(())
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("TERMINAL_TIMEOUT", InputType::Integer, None)]
+};

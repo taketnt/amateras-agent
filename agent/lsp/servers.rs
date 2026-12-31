@@ -817,3 +817,11 @@ pub fn resolve_command(
 ) -> Option<Vec<String>> {
     Some(server.build_spawn(root, ctx)?.command)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("PSES_BUNDLE_PATH", InputType::Text, None),
+        Input::new("VIRTUAL_ENV", InputType::Text, None),
+    ]
+};

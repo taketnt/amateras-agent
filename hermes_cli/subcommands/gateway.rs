@@ -1,6 +1,4 @@
 //! gateway argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -45,7 +43,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--listen"
             ],
-            "help": "Bind the gateway HTTP/WS listener to HOST:PORT for this run (e.g. 127.0.0.1:9119, 0.0.0.0:9119, [::1]:9119) without modifying config.yaml. Overrides webapp.host/webapp.port."
+            "help": "Bind the gateway HTTP/WS listener to HOST:PORT for this run (e.g. 127.0.0.1:9119, 0.0.0.0:9119, [::1]:9119) without modifying config.yaml. Overrides webapp.host/webapp.port.",
+            "metavar": "HOST:PORT"
           },
           {
             "key": "replace",
@@ -819,11 +818,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid gateway argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

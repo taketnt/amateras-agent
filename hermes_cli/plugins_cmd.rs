@@ -169,6 +169,11 @@ pub fn cmd_plugin_doctor(
     doctor_plugin(&path, host)
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("LOCALAPPDATA", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

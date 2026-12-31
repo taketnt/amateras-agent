@@ -383,3 +383,12 @@ pub fn await_bounded_durable_cleanup(task: &CleanupTask) -> (bool, bool) {
     task.wedged.store(true, Ordering::Release);
     (false, false)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AMATERAS_GATEWAY_BUSY_ACK_ENABLED",
+        InputType::Flag,
+        None,
+    )]
+};

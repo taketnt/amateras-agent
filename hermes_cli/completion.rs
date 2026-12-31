@@ -18,46 +18,68 @@ fn atom(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
 }
 
-fn walk(tree: &mut Tree, path: &str) -> String {
-    let mut argv: Vec<_> = path.split_whitespace().collect();
-    if argv.len() > 12 {
-        return String::new();
-    }
-    argv.push("--help");
-    let Ok(Parsed::Help(help)) = _registry::parse(&argv) else {
-        return String::new();
-    };
-    let mut lines = help.lines();
-    let usage = lines.next().unwrap_or("");
+fn walk(tree: &mut Tree, path: &str, spec: &serde_json::Value) -> String {
+    let label = |item: &serde_json::Value| clean(item["help"].as_str().unwrap_or_default());
     let mut entries = BTreeMap::new();
-    for token in usage.split_ascii_whitespace() {
-        for flag in token.trim_matches(['[', ']']).split('/') {
-            if atom(flag) && flag.starts_with('-') {
-                entries.insert(flag.to_owned(), String::new());
+    entries.insert("--help".into(), "Show help".into());
+    entries.insert("-h".into(), "Show help".into());
+    for arg in spec["args"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|arg| arg["hidden"] != true)
+    {
+        let choices: BTreeMap<_, _> = arg["choices"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .filter(|s| *s != "telemetry" && (atom(s) || *s == "skills.sh"))
+            .map(|v| (v.to_owned(), String::new()))
+            .collect();
+        let flags = arg["flags"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if flags.is_empty() {
+            entries.extend(choices);
+            continue;
+        }
+        for flag in flags
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .filter(|s| atom(s) && s.starts_with('-'))
+        {
+            entries.insert(flag.into(), label(arg));
+            if (arg["action"].is_null() || arg["action"] == "append")
+                && (arg["n"].is_null() || arg["n"] == "1")
+            {
+                tree.insert(format!("{path} {flag}"), choices.clone());
             }
         }
     }
-    entries.insert("--help".to_owned(), "Show help".to_owned());
-    let mut description = String::new();
-    for line in lines {
-        if usage.ends_with(" <action>") && line.starts_with("  ") {
-            let name = line.split_whitespace().next().unwrap_or("");
-            if atom(name) && !name.starts_with('-') {
-                let child = format!("{path} {name}");
-                let label = walk(tree, &child);
-                entries.insert(name.to_owned(), label);
-            }
-        } else if description.is_empty() {
-            description = clean(line);
+    for child in spec["children"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| c["hidden"] != true)
+    {
+        if let Some(name) = child["name"].as_str().filter(|s| atom(s)) {
+            let description = walk(tree, &format!("{path} {name}"), child);
+            entries.insert(name.into(), description);
         }
     }
-    if path == "completion" {
-        for shell in ["bash", "zsh", "fish"] {
-            entries.insert(shell.into(), String::new());
-        }
-    }
-    tree.insert(path.to_owned(), entries);
-    description
+    tree.insert(path.into(), entries);
+    label(spec)
+}
+
+/// Only literal option names from the registry are embedded in shell code.
+fn value_cases(tree: &Tree) -> String {
+    tree.keys()
+        .filter(|path| path.contains(" -"))
+        .map(|s| format!("'{s}'"))
+        .collect::<Vec<_>>()
+        .join("|")
 }
 
 fn registry() -> Tree {
@@ -65,7 +87,9 @@ fn registry() -> Tree {
     let mut top = BTreeMap::new();
     for &(name, _) in _registry::BUILTINS {
         if atom(name) {
-            top.insert(name.into(), walk(&mut tree, name));
+            if let Some(spec) = _registry::definition(name) {
+                top.insert(name.into(), walk(&mut tree, name, spec));
+            }
         }
     }
     for flag in ["-p", "--profile", "-h", "--help", "-V", "--version"] {
@@ -90,6 +114,11 @@ _amateras_completion() {
     COMPREPLY=()
     for ((i=1; i<COMP_CWORD; i++)); do
         word="${COMP_WORDS[i]}"
+        case "$route $word" in
+            @value_cases@)
+                if ((i+1 == COMP_CWORD)); then route="$route $word"; break; fi
+                ((i+=1)); continue ;;
+        esac
         case "$word" in
             -p|--profile) ((i+=1)); continue ;;
             -*) continue ;;
@@ -99,7 +128,9 @@ _amateras_completion() {
     case "$route" in
 "#,
     );
-    for (path, entries) in registry() {
+    let tree = registry();
+    out = out.replace("@value_cases@", &value_cases(&tree));
+    for (path, entries) in tree {
         let words = entries.keys().cloned().collect::<Vec<_>>().join(" ");
         let profiles = if profile_path(&path) { "; names=1" } else { "" };
         out.push_str(&format!(
@@ -138,6 +169,11 @@ _amateras() {
     local -i i names=0
     for ((i=2; i<CURRENT; i++)); do
         word="$words[i]"
+        case "$route $word" in
+            @value_cases@)
+                if ((i+1 == CURRENT)); then route="$route $word"; break; fi
+                ((i+=1)); continue ;;
+        esac
         case "$word" in
             -p|--profile) ((i+=1)); continue ;;
             -*) continue ;;
@@ -147,7 +183,9 @@ _amateras() {
     case "$route" in
 "#,
     );
-    for (path, entries) in registry() {
+    let tree = registry();
+    out = out.replace("@value_cases@", &value_cases(&tree));
+    for (path, entries) in tree {
         let words = entries
             .iter()
             .map(|(name, help)| format!("'{name}:{help}'"))
@@ -196,10 +234,21 @@ function __amateras_candidates
     set -l tokens (commandline -opc)
     set -l route
     set -l skip 0
+    set -l pending
     for word in $tokens[2..-1]
         if test $skip = 1
             set skip 0
             continue
+        end
+        if test -n "$pending"
+            set pending
+            continue
+        end
+        set -l option (string join ' ' -- $route "$word")
+        switch "$option"
+            case @value_cases@
+                set pending "$word"
+                continue
         end
         switch "$word"
             case '-p' '--profile'
@@ -214,6 +263,9 @@ function __amateras_candidates
         __amateras_profiles
         return
     end
+    if test -n "$pending"
+        set -a route "$pending"
+    end
     set -l key ''
     if test (count $route) -gt 0
         set key (string join ' ' -- $route)
@@ -221,7 +273,9 @@ function __amateras_candidates
     switch "$key"
 "#,
     );
-    for (path, entries) in registry() {
+    let tree = registry();
+    out = out.replace("@value_cases@", &value_cases(&tree).replace('|', " "));
+    for (path, entries) in tree {
         out.push_str(&format!("        case '{path}'\n"));
         if profile_path(&path) {
             out.push_str("            __amateras_profiles\n");
@@ -255,6 +309,87 @@ pub fn run(words: &[&str]) -> Result<String, (i32, String)> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn structured_value_candidates() {
+        let tree = registry();
+        let options = &tree["skills browse --source"];
+        assert!(options.contains_key("official") && options.contains_key("skills.sh"));
+        assert!(!tree["skills browse"].contains_key("SOURCE"));
+        for (name, _) in _registry::BUILTINS {
+            assert_eq!(_registry::definition(name).unwrap()["name"], *name);
+        }
+        assert!(_registry::definition("missing").is_none());
+        assert!(_registry::command_help(&["backup"])
+            .unwrap()
+            .contains("--keep N"));
+        assert!(_registry::command_help(&["gateway"]).is_ok());
+    }
+
+    #[test]
+    fn completion_ignores_hidden_and_unsafe_values() {
+        let spec = serde_json::json!({"args":[{"flags":["--hidden"],"hidden":true},
+        {"flags":["--kind"],"choices":["ok","$(touch)","telemetry"]}],"children":[{"name":"unsafe;"}]});
+        let mut tree = Tree::new();
+        walk(&mut tree, "root", &spec);
+        assert!(!tree["root"].contains_key("--hidden"));
+        assert_eq!(tree["root --kind"].keys().collect::<Vec<_>>(), ["ok"]);
+        assert_eq!(tree.len(), 2);
+        assert!(!generate_fish().contains("@value_cases@"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn generated_shell_candidates() {
+        use std::{
+            io::Write,
+            process::{Command, Stdio},
+        };
+        for (shell, args, script, exercise) in [
+            (
+                "/bin/bash",
+                vec!["--noprofile", "--norc"],
+                generate_bash(),
+                r#"
+COMP_WORDS=(amateras skills browse --source off)
+COMP_CWORD=4
+_amateras_completion
+[[ "${COMPREPLY[*]}" == official ]] || exit 41
+COMP_WORDS=(amateras skills browse --source official --pa)
+COMP_CWORD=5
+_amateras_completion
+[[ "${COMPREPLY[*]}" == --page ]] || exit 42
+"#,
+            ),
+            (
+                "/bin/zsh",
+                vec!["-f"],
+                generate_zsh(),
+                r#"
+_describe() { print -r -- "${candidates[*]}" }
+words=(amateras skills browse --source off)
+CURRENT=5
+[[ "$(_amateras)" == *official* ]] || exit 43
+words=(amateras skills browse --source official --pa)
+CURRENT=6
+[[ "$(_amateras)" == *--page* ]] || exit 44
+"#,
+            ),
+        ] {
+            let mut child = Command::new(shell)
+                .args(args)
+                .env_clear()
+                .stdin(Stdio::piped())
+                .spawn()
+                .unwrap();
+            writeln!(
+                child.stdin.take().unwrap(),
+                "compdef() {{ :; }}\n{script}\n{exercise}"
+            )
+            .unwrap();
+            let result = child.wait().unwrap();
+            assert!(result.success(), "{shell} {result}");
+        }
+    }
     #[test]
     fn registry_includes_nested_options() {
         let tree = registry();

@@ -161,6 +161,18 @@ pub fn notification_sequence(
     seq
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("OSC7577_TOKEN", InputType::Text, None),
+        Input::new(
+            "WARP_CLI_AGENT_PROTOCOL_VERSION",
+            InputType::Integer,
+            Some("1"),
+        ),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

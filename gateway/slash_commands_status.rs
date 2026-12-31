@@ -85,3 +85,8 @@ pub fn capped_rows(rows: &[Value], redact: impl Fn(&str) -> String) -> Value {
     }).collect::<Vec<_>>();
     json!({"rows":visible,"remaining":rows.len().saturating_sub(LIST_CAP)})
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("MATRIX_SESSION_SCOPE", InputType::Text, None)]
+};

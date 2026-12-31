@@ -294,6 +294,11 @@ pub fn build_bundle_invocation_message(
     Some((blocks.join("\n\n"), loaded, missing))
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_BUNDLES_DIR", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

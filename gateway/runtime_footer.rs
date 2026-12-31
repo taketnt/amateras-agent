@@ -178,3 +178,8 @@ pub fn send_footer_unless_captioned(
         }
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("TERMINAL_CWD", InputType::Text, None)]
+};

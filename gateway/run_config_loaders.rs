@@ -233,3 +233,12 @@ pub fn agent_timeout(cfg: &Value, env: &PublicEnv, key: &str, default: f64) -> f
     }
     parse_timeout_keeping_zero(raw.or_else(|| v.as_str()), default, true)
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new(
+        "AMATERAS_PREFILL_MESSAGES_FILE",
+        InputType::Text,
+        None,
+    )]
+};

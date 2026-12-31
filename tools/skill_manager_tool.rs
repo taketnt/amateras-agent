@@ -1,5 +1,5 @@
 //! Model-facing contract only. The host supplies any implementation.
-pub(super) const DEFINITIONS: &str = r####"[
+const DEFINITIONS: &str = r####"[
   [
     "skills",
     {
@@ -190,3 +190,29 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(super) static SOURCE: super::schemas::Source = {
+    use super::schemas::{Registration, Source};
+    Source::new(
+        DEFINITIONS,
+        &[Registration {
+            name: "skill_manage",
+            icon: "📝",
+            compatibility: &[
+                "action",
+                "name",
+                "content",
+                "category",
+                "file_path",
+                "file_content",
+                "old_string",
+                "new_string",
+                "replace_all",
+                "absorbed_into",
+            ],
+            handler_checked: &[],
+            result_limit: None,
+            asynchronous: false,
+        }],
+    )
+};

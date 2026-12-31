@@ -56,3 +56,20 @@ pub(crate) fn resolve_parent(path: &std::path::Path) -> Result<PathBuf, String> 
         .map_err(|e| e.to_string())?
         .join(name))
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_CONTAINER", InputType::Text, None),
+        Input::new("AMATERAS_DATA_DIR_SUFFIX", InputType::Text, None),
+        Input::new("AMATERAS_GID", InputType::Integer, None),
+        Input::new("AMATERAS_HOME", InputType::Text, None),
+        Input::new("AMATERAS_HOME_MODE", InputType::Text, None),
+        Input::new("AMATERAS_MANAGED", InputType::Text, None),
+        Input::new("AMATERAS_SKIP_CHMOD", InputType::Text, None),
+        Input::new("AMATERAS_UID", InputType::Integer, None),
+        Input::new("LOCALAPPDATA", InputType::Text, None),
+        Input::new("PATH", InputType::Text, None),
+        Input::new("SUDO_USER", InputType::Text, None),
+    ]
+};

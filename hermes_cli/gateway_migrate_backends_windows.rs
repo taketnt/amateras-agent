@@ -102,6 +102,11 @@ pub fn drive_kind<'a>(item: &'a Value, host: &Value) -> Result<&'a str, &'static
     Ok(kind)
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("PROGRAMDATA", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

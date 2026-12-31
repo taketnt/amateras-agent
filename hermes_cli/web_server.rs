@@ -339,3 +339,11 @@ impl Route {
         op
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("GATEWAY_HEALTH_TIMEOUT", InputType::Number, Some("1")),
+        Input::new("GATEWAY_HEALTH_URL", InputType::Text, None),
+    ]
+};

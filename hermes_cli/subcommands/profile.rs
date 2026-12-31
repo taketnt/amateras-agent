@@ -1,6 +1,4 @@
 //! profile argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -68,7 +66,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--clone-from"
             ],
-            "help": "Source profile to clone from; implies --clone unless --clone-all is set"
+            "help": "Source profile to clone from; implies --clone unless --clone-all is set",
+            "metavar": "SOURCE"
           },
           {
             "key": "clone_channels",
@@ -265,7 +264,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--name"
             ],
-            "help": "Custom alias name (default: profile name)"
+            "help": "Custom alias name (default: profile name)",
+            "metavar": "NAME"
           }
         ],
         "children": [],
@@ -385,7 +385,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--name"
             ],
-            "help": "Profile name (default: inferred from archive)"
+            "help": "Profile name (default: inferred from archive)",
+            "metavar": "NAME"
           }
         ],
         "children": [],
@@ -411,7 +412,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--name"
             ],
-            "help": "Override profile name (default: read from manifest)"
+            "help": "Override profile name (default: read from manifest)",
+            "metavar": "NAME"
           },
           {
             "key": "alias",
@@ -512,11 +514,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid profile argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

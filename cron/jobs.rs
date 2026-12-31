@@ -3026,6 +3026,11 @@ pub fn compute_next_run(schedule: &Value, after: f64, timezone: Option<&str>) ->
     }
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_MACHINE_ID", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

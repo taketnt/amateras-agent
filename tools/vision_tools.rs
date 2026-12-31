@@ -1,5 +1,5 @@
 //! Model-facing contract only. The host supplies any implementation.
-pub(super) const DEFINITIONS: &str = r####"[
+const DEFINITIONS: &str = r####"[
   [
     "vision",
     {
@@ -58,3 +58,28 @@ pub(super) const DEFINITIONS: &str = r####"[
     }
   ]
 ]"####;
+
+pub(super) static SOURCE: super::schemas::Source = {
+    use super::schemas::{Registration, Source};
+    Source::new(
+        DEFINITIONS,
+        &[
+            Registration {
+                name: "vision_analyze",
+                icon: "👁️",
+                compatibility: &[],
+                handler_checked: &["question"],
+                result_limit: None,
+                asynchronous: true,
+            },
+            Registration {
+                name: "video_analyze",
+                icon: "🎬",
+                compatibility: &[],
+                handler_checked: &["question"],
+                result_limit: None,
+                asynchronous: true,
+            },
+        ],
+    )
+};

@@ -167,6 +167,16 @@ pub fn verify_and_restore_one_state_db(
     Ok(true)
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_ACTION_ID", InputType::Text, None),
+        Input::new("AMATERAS_CUA_DRIVER_CMD", InputType::Text, None),
+        Input::new("HOME", InputType::Text, None),
+        Input::new("TERM", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -81,3 +81,8 @@ pub const ROUTER: &[Route] = &[
         Param::new("profile", Kind::Str, false),
     ]),
 ];
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("MINIMAX_PORTAL_BASE_URL", InputType::Text, None)]
+};

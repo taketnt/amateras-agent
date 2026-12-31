@@ -37,6 +37,15 @@ pub fn affordable_max_tokens_from_error(message: &str) -> Option<u64> {
     (cap >= 512).then_some(cap)
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_OPENROUTER_CACHE", InputType::Text, None),
+        Input::new("AMATERAS_OPENROUTER_CACHE_TTL", InputType::Text, None),
+        Input::new("OPENAI_BASE_URL", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

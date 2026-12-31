@@ -67,3 +67,8 @@ pub const ROUTER: &[Route] = &[
     .router("audio"),
     Route::new("WEBSOCKET", "/api/audio/speak-stream", "speak_stream_ws").router("audio"),
 ];
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("ELEVENLABS_API_KEY", InputType::Text, None)]
+};

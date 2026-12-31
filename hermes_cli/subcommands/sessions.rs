@@ -1,6 +1,4 @@
 //! sessions argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -41,7 +39,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--workspace"
             ],
-            "help": "Only sessions in one workspace: a git repo root or project dir (matched by path substring or basename)."
+            "help": "Only sessions in one workspace: a git repo root or project dir (matched by path substring or basename).",
+            "metavar": "NEEDLE"
           }
         ],
         "children": [],
@@ -63,7 +62,8 @@ const SPEC: &str = r###"[
             "key": "output",
             "flags": [],
             "n": "?",
-            "help": "Where to write. jsonl/html/trace: a file path, or a directory (existing, or ending in /) to write a default-named file into; - for stdout (jsonl/trace only; jsonl requires OUTPUT). md/qmd: a directory, one file per session (default: <amateras home>/session-exports)"
+            "help": "Where to write. jsonl/html/trace: a file path, or a directory (existing, or ending in /) to write a default-named file into; - for stdout (jsonl/trace only; jsonl requires OUTPUT). md/qmd: a directory, one file per session (default: <amateras home>/session-exports)",
+            "metavar": "OUTPUT"
           },
           {
             "key": "format",
@@ -121,7 +121,8 @@ const SPEC: &str = r###"[
             "key": "older_than",
             "flags": [
               "--older-than"
-            ]
+            ],
+            "metavar": "AGE"
           },
           {
             "key": "newer_than",
@@ -382,7 +383,8 @@ const SPEC: &str = r###"[
             "key": "older_than",
             "flags": [
               "--older-than"
-            ]
+            ],
+            "metavar": "AGE"
           },
           {
             "key": "newer_than",
@@ -605,7 +607,8 @@ const SPEC: &str = r###"[
             "key": "older_than",
             "flags": [
               "--older-than"
-            ]
+            ],
+            "metavar": "AGE"
           },
           {
             "key": "newer_than",
@@ -927,7 +930,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--db"
             ],
-            "help": "Convert another Amateras SQLite store (e.g. kanban.db) instead of the profile's state.db"
+            "help": "Convert another Amateras SQLite store (e.g. kanban.db) instead of the profile's state.db",
+            "metavar": "PATH"
           },
           {
             "key": "force",
@@ -1070,7 +1074,8 @@ const SPEC: &str = r###"[
             "flags": [
               "--session"
             ],
-            "help": "Refresh only this session (id or unique prefix)"
+            "help": "Refresh only this session (id or unique prefix)",
+            "metavar": "SESSION_ID"
           },
           {
             "key": "json",
@@ -1359,11 +1364,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid sessions argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

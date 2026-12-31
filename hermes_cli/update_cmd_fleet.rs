@@ -198,6 +198,11 @@ pub fn reconcile_survivors(
     signal_stale_fleet_survivors(&stale, state, gateway_drain_budget(seconds), host)
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[Input::new("AMATERAS_HOME", InputType::Text, None)]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -229,6 +229,18 @@ pub fn show_status(
     lines
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("OPENROUTER_API_KEY", InputType::Text, None),
+        Input::new("SUDO_PASSWORD", InputType::Text, None),
+        Input::new("TERMINAL_CONTAINER_PERSISTENT", InputType::Text, None),
+        Input::new("TERMINAL_ENV", InputType::Text, None),
+        Input::new("TERMINAL_VERCEL_IMAGE", InputType::Text, None),
+        Input::new("TERMINAL_VERCEL_RUNTIME", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -111,6 +111,37 @@ fn assign(out: &mut Value, arg: &Value, raw: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+/// Expose the same lazily decoded tree to argument parsing and shell completion.
+/// An optional child module contributes commands below the single root.
+macro_rules! define_commands {
+    ($spec:expr $(, $child:ident)?) => {
+        pub fn commands() -> &'static [serde_json::Value] {
+            static TREE: std::sync::OnceLock<Vec<serde_json::Value>> = std::sync::OnceLock::new();
+            TREE.get_or_init(|| {
+                let roots: Vec<serde_json::Value> =
+                    serde_json::from_str($spec).expect(concat!("invalid argument schema in ",module_path!()));
+                $(
+                    let mut roots=roots;
+                    roots[0]["children"].as_array_mut().expect("missing parent")
+                        .extend_from_slice(super::$child::commands());
+                )?
+                roots
+            })
+        }
+        pub fn parse(words:&[&str])->super::_shared::ParseResult {
+            super::_shared::parse(commands(),words)
+        }
+    };
+}
+pub(crate) use define_commands;
+
+fn metavar(arg: &Value) -> String {
+    arg["metavar"]
+        .as_str()
+        .map(str::to_owned)
+        .unwrap_or_else(|| key(arg).to_ascii_uppercase())
+}
+
 pub fn usage(spec: &Value, path: &str) -> String {
     let mut text = format!("usage: amateras {path}");
     for arg in items(&spec["args"]) {
@@ -121,7 +152,7 @@ pub fn usage(spec: &Value, path: &str) -> String {
         let required =
             arg["required"] == true || (positional(arg) && matches!(arity(arg), "1" | "+"));
         let mut label = if positional(arg) {
-            key(arg).to_ascii_uppercase()
+            metavar(arg)
         } else {
             let mut s = flags
                 .iter()
@@ -130,7 +161,7 @@ pub fn usage(spec: &Value, path: &str) -> String {
                 .join("/");
             if arg["action"].is_null() || arg["action"] == "append" {
                 s.push(' ');
-                s.push_str(&key(arg).to_ascii_uppercase());
+                s.push_str(&metavar(arg));
             }
             s
         };
@@ -211,7 +242,7 @@ pub fn usage(spec: &Value, path: &str) -> String {
             heading = true
         }
         let label = if positional(arg) {
-            key(arg).to_ascii_uppercase()
+            metavar(arg)
         } else {
             items(&arg["flags"])
                 .iter()

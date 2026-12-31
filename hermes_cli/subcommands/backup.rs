@@ -1,6 +1,4 @@
 //! backup argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -40,7 +38,8 @@ const SPEC: &str = r###"[
           "--keep"
         ],
         "type": "_non_negative_keep",
-        "help": "After a full backup, delete older amateras-backup-*.zip files in the output directory beyond the newest N (default 3; 0 keeps everything)"
+        "help": "After a full backup, delete older amateras-backup-*.zip files in the output directory beyond the newest N (default 3; 0 keeps everything)",
+        "metavar": "N"
       },
       {
         "key": "routines_paused",
@@ -63,11 +62,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid backup argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

@@ -93,6 +93,15 @@ pub fn private_launch(state: &AppState<'_>) -> bool {
     policy(state).launch_link && !state.auth_required
 }
 
+impl AppState<'_> {
+    pub fn visible(&self, route: &super::web_server::Route) -> bool {
+        route.surface.is_empty() || route_on(self, route.surface).is_ok()
+    }
+    pub fn http_routes(&self) -> impl Iterator<Item = &'static super::web_server::Route> + '_ {
+        super::web_server::routes().filter(|r| r.method != "WEBSOCKET" && self.visible(r))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,14 +126,5 @@ mod tests {
             state.ui_surface = Some(name);
             assert!(!policy(&state).client_direct_voice && !policy(&state).html_token);
         }
-    }
-}
-
-impl AppState<'_> {
-    pub fn visible(&self, route: &super::web_server::Route) -> bool {
-        route.surface.is_empty() || route_on(self, route.surface).is_ok()
-    }
-    pub fn http_routes(&self) -> impl Iterator<Item = &'static super::web_server::Route> + '_ {
-        super::web_server::routes().filter(|r| r.method != "WEBSOCKET" && self.visible(r))
     }
 }

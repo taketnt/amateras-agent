@@ -308,3 +308,11 @@ impl GatewayConfig {
         )
     }
 }
+
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("GATEWAY_MULTIPLEX_PROFILES", InputType::Text, None),
+        Input::new("GATEWAY_ON_ALL_ADAPTERS_DOWN", InputType::Text, None),
+    ]
+};

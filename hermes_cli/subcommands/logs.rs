@@ -1,6 +1,4 @@
 //! logs argument definitions. Execution belongs to the registered handler.
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const SPEC: &str = r###"[
   {
@@ -37,28 +35,32 @@ const SPEC: &str = r###"[
         "flags": [
           "--level"
         ],
-        "help": "Minimum log level to show (DEBUG, INFO, WARNING, ERROR)"
+        "help": "Minimum log level to show (DEBUG, INFO, WARNING, ERROR)",
+        "metavar": "LEVEL"
       },
       {
         "key": "session",
         "flags": [
           "--session"
         ],
-        "help": "Filter lines containing this session ID substring"
+        "help": "Filter lines containing this session ID substring",
+        "metavar": "ID"
       },
       {
         "key": "since",
         "flags": [
           "--since"
         ],
-        "help": "Show lines since TIME ago (e.g. 1h, 30m, 2d)"
+        "help": "Show lines since TIME ago (e.g. 1h, 30m, 2d)",
+        "metavar": "TIME"
       },
       {
         "key": "component",
         "flags": [
           "--component"
         ],
-        "help": "Filter by component: gateway, agent, tools, cli, cron, gui"
+        "help": "Filter by component: gateway, agent, tools, cli, cron, gui",
+        "metavar": "NAME"
       }
     ],
     "children": [],
@@ -76,11 +78,4 @@ const SPEC: &str = r###"[
   }
 ]"###;
 
-pub fn commands() -> &'static [Value] {
-    static SCHEMA: OnceLock<Vec<Value>> = OnceLock::new();
-    SCHEMA.get_or_init(|| serde_json::from_str(SPEC).expect("invalid logs argument schema"))
-}
-
-pub fn parse(words: &[&str]) -> super::_shared::ParseResult {
-    super::_shared::parse(commands(), words)
-}
+super::_shared::define_commands!(SPEC);

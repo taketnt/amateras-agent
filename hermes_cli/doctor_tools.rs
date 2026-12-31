@@ -134,6 +134,20 @@ pub fn check_tools(r: &mut Report, cfg: &Value, facts: &ToolFacts) -> Finding {
     f
 }
 
+pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
+    use crate::hermes_cli::env_loader::{Input, InputType};
+    &[
+        Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None),
+        Input::new("BROWSER_CDP_URL", InputType::Text, None),
+        Input::new("DAYTONA_API_KEY", InputType::Text, None),
+        Input::new("TERMINAL_CONTAINER_DISK", InputType::Text, None),
+        Input::new("TERMINAL_CONTAINER_PERSISTENT", InputType::Flag, None),
+        Input::new("TERMINAL_ENV", InputType::Text, None),
+        Input::new("TERMINAL_SSH_HOST", InputType::Text, None),
+        Input::new("TERMINAL_VERCEL_RUNTIME", InputType::Text, None),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

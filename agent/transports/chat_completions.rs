@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 pub struct ChatCompletionsTransport;
 const TIMEOUT: &str = "Connect timeout, please try again later.";
 pub fn router_timeout_shim_may_follow(text: &str) -> bool {
-    TIMEOUT.starts_with(text.trim_start())
+    !text.is_empty() && TIMEOUT.starts_with(text.trim_start())
 }
 pub fn is_router_timeout_shim(r: &Value) -> bool {
     let msg = &r["choices"][0]["message"];

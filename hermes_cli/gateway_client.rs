@@ -441,6 +441,13 @@ fn model_selection(params: &Value) -> bool {
 }
 
 const COMMAND_METHODS: &[&str] = &[
+    "session.steer",
+    "prompt.btw",
+    "prompt.background",
+    "subagent.list",
+    "subagent.interrupt",
+    "subagent.steer",
+    "subagent.tail",
     "commands.catalog",
     "slash.exec",
     "skills.manage",

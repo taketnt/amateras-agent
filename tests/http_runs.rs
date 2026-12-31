@@ -491,3 +491,128 @@ fn request_boolean_options() {
     }
     assert_eq!(request_flag(&Value::Null), None);
 }
+
+fn read_turn(server: &mut Server) -> Value {
+    let mut line = String::new();
+    BufReader::new(server.0.stdout.as_mut().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    serde_json::from_str(&line).unwrap()
+}
+fn respond(server: &mut Server) {
+    writeln!(
+        server.0.stdin.as_mut().unwrap(),
+        "{}",
+        json!({"role":"assistant","content":"ok"})
+    )
+    .unwrap();
+}
+#[test]
+fn conversation_history_chat_replay() {
+    let mut server = Server::start();
+    let headers = format!("{AUTH}Idempotency-Key: history-chat\r\n");
+    let path = "/v1/chat/completions";
+    let mut body = json!({"messages":[
+        {"role":"system","content":"brief"},
+        {"role":"user","content":"one"},
+        {"role":"assistant","content":"first"},
+        {"role":"user","content":"two"}]});
+    respond(&mut server);
+    let (status, _, answer) = server.request(path, &headers, &body.to_string());
+    assert_eq!(status, 200, "{answer}");
+    let request = read_turn(&mut server);
+    assert_eq!(request["messages"], body["messages"]);
+    body["stream"] = json!(true);
+    let (status, h, _) = server.request(path, &headers, &body.to_string());
+    assert_eq!(status, 200);
+    assert!(h.contains("idempotency-replayed: true"));
+    body["messages"][1]["content"] = json!("changed");
+    assert_eq!(server.request(path, &headers, &body.to_string()).0, 409);
+}
+#[test]
+fn conversation_history_responses_restart() {
+    let mut server = Server::start();
+    let headers = format!("{AUTH}Idempotency-Key: history-response\r\n");
+    let path = "/v1/responses";
+    let mut body = json!({"instructions":"concise","conversation_history":[{"role":"user","content":"private-prior-query"}],
+        "input":[{"role":"assistant","content":[{"type":"output_text","text":"first"}]},
+        {"role":"user","content":"next"}]});
+    respond(&mut server);
+    let (status, _, answer) = server.request(path, &headers, &body.to_string());
+    assert_eq!(status, 200, "{answer}");
+    let request = read_turn(&mut server);
+    assert_eq!(request["messages"][0]["content"], "concise");
+    assert_eq!(request["messages"][1]["content"], "private-prior-query");
+    assert_eq!(request["messages"][2]["content"], "first");
+    assert_eq!(request["messages"][3]["content"], "next");
+    let server = server.restart("local-test");
+    assert!(server
+        .request(path, &headers, &body.to_string())
+        .1
+        .contains("idempotency-replayed: true"));
+    body["instructions"] = json!("detailed");
+    assert_eq!(server.request(path, &headers, &body.to_string()).0, 409);
+    let db = std::fs::read(server.2.join("runs_idempotency.db")).unwrap();
+    assert!(!String::from_utf8_lossy(&db).contains("private-prior-query"));
+}
+#[test]
+fn conversation_history_rejects_private_fields() {
+    let server = Server::start();
+    for row in [
+        json!({"role":"assistant","content":"a","tool_calls":[]}),
+        json!({"role":"tool","content":"x"}),
+        json!({"role":"user","content":"x","_compressed_summary":true}),
+        json!({"role":"assistant","content":[{"type":"input_image","image_url":"x"}]}),
+    ] {
+        let body = json!({"conversation_history":[row],"input":"hi"});
+        assert_eq!(
+            server.request("/v1/responses", AUTH, &body.to_string()).0,
+            400
+        );
+    }
+}
+
+#[test]
+fn history_projection_truncation() {
+    use amateras_agent::gateway::platforms::api_server_openai_routes::CompletionRequest;
+    let mut rows: Vec<_> = (0..106)
+        .map(|i| json!({"role":"user","content":i.to_string()}))
+        .collect();
+    rows[2]["content"] = json!("[CONTEXT SUMMARY]: keep");
+    let body = json!({"input":"last","conversation_history":rows,"truncation":"auto"});
+    let request = CompletionRequest::parse(&body, false).unwrap();
+    assert_eq!(request.history.len(), 100);
+    assert_eq!(request.history[0]["content"], "[CONTEXT SUMMARY]: keep");
+    assert_eq!(request.history[1]["content"], "7");
+    assert_eq!(request.history[99]["content"], "105");
+    assert_eq!(request.input, "last");
+}
+
+#[test]
+fn history_projection_hidden_rows() {
+    use amateras_agent::gateway::platforms::api_server_store::message_response;
+    let diagnostic = json!({"_row_id":99,"display_kind":"hidden","display_metadata":{"notification_category":"diagnostic"},"content":"private","reasoning":"secret","tool_calls":[{}],"role":"assistant"});
+    assert_eq!(
+        message_response(&diagnostic),
+        json!({"id":99,"role":"assistant","display_kind":"hidden","content":""})
+    );
+    let summary = json!({"id":1,"role":"user","content":"[CONTEXT SUMMARY]: notes","reasoning_content":"secret","finish_reason":"stop"});
+    assert_eq!(
+        message_response(&summary),
+        json!({"id":1,"role":"user","display_kind":"hidden","content":""})
+    );
+}
+
+#[test]
+fn history_projection_summary_order() {
+    use amateras_agent::gateway::platforms::api_server::auto_truncate_response_history;
+    let mut rows = vec![
+        json!({"content":"one","_compressed_summary":true}),
+        json!({"content":"two","_compressed_summary":true}),
+        json!({"content":"last"}),
+    ];
+    auto_truncate_response_history(&mut rows, 0);
+    assert_eq!(rows.len(), 3);
+    auto_truncate_response_history(&mut rows, 1);
+    assert_eq!(rows[0]["content"], "one");
+}

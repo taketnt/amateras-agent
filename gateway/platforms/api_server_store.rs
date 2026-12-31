@@ -6,7 +6,8 @@ use crate::persistence::{
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
-pub fn message_response(row: &Value) -> Value {
+pub fn message_response(source: &Value) -> Value {
+    let row = super::api_server::project_client_message(source);
     let mut result = json!({});
     for name in [
         "id",
@@ -30,7 +31,7 @@ pub fn message_response(row: &Value) -> Value {
             result[name] = value.clone()
         }
     }
-    if let Some(id) = row["_row_id"].as_i64() {
+    if let Some(id) = source["_row_id"].as_i64() {
         result["id"] = json!(id)
     }
     result

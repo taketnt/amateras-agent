@@ -860,6 +860,10 @@ fn flattened(m: &Value) -> String {
         .trim()
         .to_owned()
 }
+pub fn is_compaction_summary_message(row: &Value) -> bool {
+    row.is_object() && is_summary(row, &flattened(row))
+}
+
 pub fn project_compaction_message_for_display(m: &Value) -> Option<Value> {
     let mut out = m.as_object()?.clone();
     let text = flattened(m);

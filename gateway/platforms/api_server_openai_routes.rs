@@ -647,8 +647,55 @@ pub fn sse_frame(data: &Value) -> Result<String, &'static str> {
     Ok(format!("event: {event}\ndata: {data}\n\n"))
 }
 
+// Validate the closed text-only subset before normalization. In particular,
+// no tool call, approval metadata or hidden model state can enter history.
+fn validate_local_messages(
+    rows: &[Value],
+    implicit_user: bool,
+    system: bool,
+) -> Result<(), &'static str> {
+    let invalid = "unsupported_request";
+    for turn in rows {
+        if turn.as_object().is_none_or(|obj| {
+            obj.keys()
+                .any(|key| !matches!(key.as_str(), "role" | "content" | "type"))
+        }) || turn.get("type").is_some_and(|t| t != "message")
+        {
+            return Err(invalid);
+        }
+        match turn.get("role") {
+            None if implicit_user && rows.len() == 1 => {}
+            Some(role) if role == "user" || role == "assistant" || (system && role == "system") => {
+            }
+            _ => return Err(invalid),
+        }
+        let content = &turn["content"];
+        if content.is_string() {
+            continue;
+        }
+        for part in content.as_array().ok_or(invalid)? {
+            if part.is_string() {
+                continue;
+            }
+            if !part["type"]
+                .as_str()
+                .is_some_and(super::api_server::matches_text_part_types)
+                || !part["text"].is_string()
+                || part
+                    .as_object()
+                    .is_none_or(|obj| obj.keys().any(|k| !matches!(k.as_str(), "type" | "text")))
+            {
+                return Err(invalid);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// One local turn. Both wire formats share the same durable run and key binding.
 pub struct CompletionRequest {
+    pub history: Vec<Value>,
+    pub(super) context_id: Option<String>,
     pub input: String,
     pub stream: bool,
     pub chat: bool,
@@ -677,6 +724,9 @@ impl CompletionRequest {
                             .ok_or(invalid)?;
                     }
                 }
+                "conversation_history" if !chat && v.is_array() => {}
+                "instructions" if !chat && v.is_string() => {}
+                "truncation" if !chat && (v == "auto" || v == "disabled") => {}
                 k if k == field => {}
                 _ => return Err(invalid),
             }
@@ -685,57 +735,71 @@ impl CompletionRequest {
             return Err(invalid);
         }
         let raw = &body[field];
-        let input = if let Some(s) = raw.as_str().filter(|_| !chat) {
-            s.to_owned()
+        let mut context = json!({});
+        let rows = if chat {
+            let messages = raw.as_array().ok_or(invalid)?;
+            validate_local_messages(messages, false, true)?;
+            let (system, rows) = parse_chat_messages(messages, false).map_err(|_| invalid)?;
+            context["instructions"] = json!(system);
+            rows
         } else {
-            let [turn] = raw.as_array().ok_or(invalid)?.as_slice() else {
-                return Err(invalid);
-            };
-            if turn.as_object().is_none_or(|o| {
-                o.keys()
-                    .any(|k| !matches!(k.as_str(), "role" | "type" | "content"))
-            }) || turn.get("type").is_some_and(|t| t != "message")
-                || (chat && turn["role"] != "user")
-                || turn.get("role").is_some_and(|r| r != "user")
-            {
-                return Err(invalid);
+            if let Some(items) = raw.as_array() {
+                validate_local_messages(items, true, false)?;
             }
-            let content = &turn["content"];
-            if let Some(parts) = content.as_array() {
-                for part in parts {
-                    if part.is_string() {
-                        continue;
-                    }
-                    if !part["type"]
-                        .as_str()
-                        .is_some_and(super::api_server::matches_text_part_types)
-                        || !part["text"].is_string()
-                        || part.as_object().is_none_or(|obj| {
-                            obj.keys().any(|k| !matches!(k.as_str(), "type" | "text"))
-                        })
-                    {
-                        return Err(invalid);
-                    }
-                }
-            } else if !content.is_string() {
-                return Err(invalid);
+            if let Some(items) = body["conversation_history"].as_array() {
+                validate_local_messages(items, false, false)?;
+                context["conversation_history"] = Value::Array(
+                    parse_conversation_history(&body["conversation_history"])
+                        .map_err(|_| invalid)?,
+                );
             }
-            let rows = if chat {
-                parse_chat_messages(std::slice::from_ref(turn), false)
-                    .map_err(|_| invalid)?
-                    .1
-            } else {
-                parse_responses_input(raw, false).map_err(|_| invalid)?
-            };
-            rows.first()
-                .and_then(|row| row["content"].as_str())
-                .ok_or(invalid)?
-                .to_owned()
+            context["instructions"] = body["instructions"].clone();
+            context["truncation"] = body["truncation"].clone();
+            parse_responses_input(raw, false).map_err(|_| invalid)?
         };
-        if input.trim().is_empty() {
+        if rows
+            .iter()
+            .chain(
+                context["conversation_history"]
+                    .as_array()
+                    .into_iter()
+                    .flatten(),
+            )
+            .any(|m| m["content"].as_str().is_none_or(|s| s.trim().is_empty()))
+        {
             return Err(invalid);
         }
+        // Bind retries to all supplied history, even messages dropped by
+        // automatic truncation. Keep the original one-message key encoding.
+        let context_id = if rows.len() > 1
+            || context["conversation_history"]
+                .as_array()
+                .is_some_and(|rows| !rows.is_empty())
+            || context["instructions"].is_string()
+            || context["truncation"].is_string()
+        {
+            context["input"] = json!(rows);
+            Some(responses_fingerprint(&context))
+        } else {
+            None
+        };
+        let mut prepared =
+            super::api_server_response_admissions::prepare_context(&context, &rows, None, "")
+                .map_err(|_| invalid)?;
+        let input = prepared["user_message"].as_str().ok_or(invalid)?.to_owned();
+        let mut history = prepared["conversation_history"]
+            .as_array_mut()
+            .map(std::mem::take)
+            .unwrap_or_default();
+        if let Some(system) = prepared["instructions"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+        {
+            history.insert(0, json!({"role":"system","content":system}));
+        }
         Ok(Self {
+            history,
+            context_id,
             input,
             stream,
             chat,

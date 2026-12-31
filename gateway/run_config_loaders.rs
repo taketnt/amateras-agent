@@ -260,3 +260,7 @@ crate::hermes_cli::config::readers! {
         human_delay_mode ["human_delay", "mode"] => "off",
     }
 }
+
+pub fn matches_dm_chat_types(value: &str) -> bool {
+    matches!(value, "dm" | "private" | "direct" | "")
+}

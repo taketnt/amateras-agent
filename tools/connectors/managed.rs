@@ -39,3 +39,7 @@ pub fn apply_read(
     operation.transition(name, to, actor, reason)?;
     Ok(true)
 }
+
+pub fn matches_account_changes(value: &str) -> bool {
+    matches!(value, "connect" | "reconnect" | "rename")
+}

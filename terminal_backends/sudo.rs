@@ -19,3 +19,9 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("SUDO_PASSWORD", InputType::Text, None)]
 };
+
+pub const ORDERED_SUDO_HEADLESS_FAILURES: &[&str] = &[
+    "sudo: a password is required",
+    "sudo: no tty present",
+    "sudo: a terminal is required",
+];

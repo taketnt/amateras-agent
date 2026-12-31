@@ -244,3 +244,7 @@ pub fn committed_submission_payload(
     }
     attested_submission_payload(root, prompt, attachments, &json!(hashes), true)
 }
+
+pub fn matches_permanent_file_refusals(value: &str) -> bool {
+    matches!(value, "invalid_params" | "permission_denied")
+}

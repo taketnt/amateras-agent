@@ -294,6 +294,20 @@ crate::native::records::record! {
     }
 }
 
+pub fn lookup_mechanism_descriptions(key: &str) -> Option<&'static str> {
+    match key {
+        "systemd" => Some("systemctl restart (drain-first SIGUSR1 when supported)"),
+        "launchd" => Some("launchctl kickstart -k (drain-first, per-label domain)"),
+        "desktop" => Some("Desktop app respawns its serve backend"),
+        "windows-service" => Some("sc.exe stop before venv mutation, sc.exe start after update"),
+        "respawn-argv" => Some("stop before code swap, relaunch with recorded launch args"),
+        "desktop-ssh" => {
+            Some("the remote Desktop that spawned it over SSH respawns it when it reconnects")
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

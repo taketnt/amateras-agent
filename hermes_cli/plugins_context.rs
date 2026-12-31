@@ -267,6 +267,28 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+pub fn matches_plugin_category_roots(value: &str) -> bool {
+    matches!(
+        value,
+        "image_gen"
+            | "video_gen"
+            | "web"
+            | "browser"
+            | "tts"
+            | "transcription"
+            | "memory"
+            | "context_engine"
+            | "cron_providers"
+            | "computer_use"
+            | "platforms"
+            | "delegation"
+            | "secret_sources"
+            | "terminal_env"
+            | "model-providers"
+            | "config_backends"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

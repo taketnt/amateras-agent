@@ -59,3 +59,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("AMATERAS_REDACT_SECRETS", InputType::Text, None),
     ]
 };
+
+pub fn matches_handoff_shared_chat_types(value: &str) -> bool {
+    matches!(
+        value,
+        "group" | "channel" | "forum" | "room" | "supergroup" | "thread"
+    )
+}

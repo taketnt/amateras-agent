@@ -136,3 +136,18 @@ pub fn resolve_slack_user_target(
 crate::native::failure::named! {
     SharedBotTargetRefused: ["PermissionError", "OSError", "Exception"],
 }
+
+pub fn matches_video_exts(value: &str) -> bool {
+    matches!(value, ".mp4" | ".mov" | ".avi" | ".mkv" | ".webm" | ".3gp")
+}
+
+pub fn matches_image_exts(value: &str) -> bool {
+    matches!(value, ".jpg" | ".jpeg" | ".png" | ".webp" | ".gif")
+}
+
+pub fn matches_audio_exts(value: &str) -> bool {
+    matches!(
+        value,
+        ".ogg" | ".opus" | ".mp3" | ".m2a" | ".wav" | ".m4a" | ".flac"
+    )
+}

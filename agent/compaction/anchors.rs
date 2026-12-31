@@ -209,6 +209,9 @@ pub fn build_anchor_index(text: &str) -> String {
     format!("\n\n{LEAN_ANCHOR_HEADING}\n{}\n(Exact identifiers from the compacted region — use these verbatim, and as session_search query anchors to recover their full context.)",sections.join("\n"))
 }
 
+pub const ORDERED_BRANCH_KINDS: &[&str] =
+    &["fix", "feat", "docs", "refactor", "chore", "salvage", "ent"];
+
 #[cfg(test)]
 mod tests {
     use super::*;

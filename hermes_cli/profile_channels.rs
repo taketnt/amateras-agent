@@ -190,6 +190,14 @@ pub fn shared_channel_credentials(
         .collect()
 }
 
+pub const ORDERED_POLICY_MARKERS: &[&str] = &[
+    "_ALLOWED_USERS",
+    "_ALLOW_ALL_USERS",
+    "_ALLOWED_CHATS",
+    "_HOME_CHANNEL",
+    "_HOME_ADDRESS",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

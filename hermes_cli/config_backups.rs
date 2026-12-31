@@ -268,6 +268,12 @@ pub fn load_newest_good_backup(
         .filter(Value::is_object)
 }
 
+pub const ORDERED_LEGACY_SIBLING_GLOBS: &[&str] = &[
+    "config.yaml.bak.[0-9]*",
+    "config.yaml.corrupt.*.bak",
+    "config.yaml.bak-pre-migrate-*",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

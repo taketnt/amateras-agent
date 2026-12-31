@@ -413,6 +413,15 @@ crate::native::records::record! {
     }
 }
 
+pub fn lookup_script_runners(key: &str) -> Option<&'static str> {
+    match key {
+        "pnpm" => Some("pnpm {}"),
+        "bun" => Some("bun run {}"),
+        "yarn" => Some("yarn {}"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

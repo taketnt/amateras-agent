@@ -325,3 +325,17 @@ crate::hermes_cli::config::readers! {
         mcp_servers,
     }
 }
+
+pub fn matches_default_off_toolsets(value: &str) -> bool {
+    matches!(
+        value,
+        "spotify"
+            | "discord"
+            | "discord_admin"
+            | "video"
+            | "video_gen"
+            | "x_search"
+            | "a2a"
+            | "kanban"
+    )
+}

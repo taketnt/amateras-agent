@@ -203,6 +203,26 @@ crate::native::records::record! {
     }
 }
 
+pub const ORDERED_XAI_ROWS: &[&str] = &["xai", "xai-oauth"];
+
+pub fn lookup_openrouter_descriptions(key: &str) -> Option<&'static str> {
+    match key {
+        "deepseek/deepseek-v4-pro-0813" => Some("dated snapshot of v4-pro"),
+        "deepseek/deepseek-v4.1-flash-1017" | "deepseek/deepseek-v4.1-flash-1214" => {
+            Some("dated snapshot of v4.1-flash")
+        }
+        "moonshotai/kimi-k3" => Some("recommended"),
+        "z-ai/glm-5.3" => Some("default"),
+        "z-ai/glm-5.3-flashx" => Some("high-speed tier of glm-5.3-flash"),
+        "openrouter/pareto-code" => {
+            Some("auto-routes to cheapest coder meeting openrouter.min_coding_score")
+        }
+        _ => None,
+    }
+}
+
+pub const ORDERED_XAI_CURATED_EXTRAS: &[&str] = &["grok-4.6", "grok-4.5", "grok-composer-2.5-fast"];
+
 #[cfg(test)]
 mod tests {
     use super::*;

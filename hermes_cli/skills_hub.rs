@@ -215,6 +215,34 @@ pub fn run(words: &[&str]) -> Output {
     }
 }
 
+pub fn lookup_skill_metric_sources(key: &str) -> Option<&'static str> {
+    match key {
+        "official" => Some("catalog"),
+        "url" => Some("url"),
+        "bundled" => Some("bundled"),
+        _ => None,
+    }
+}
+
+pub fn lookup_diff_status_line(key: &str) -> Option<&'static str> {
+    match key {
+        "added" => Some("[green]+ only in your copy:[/] {path}"),
+        "removed" => Some("[red]- only in stock:[/] {path}"),
+        "binary" => Some("[yellow]~ {path}:[/] binary file differs"),
+        _ => None,
+    }
+}
+
+pub fn lookup_trust_style(key: &str) -> Option<&'static str> {
+    match key {
+        "builtin" => Some("bright_cyan"),
+        "trusted" => Some("green"),
+        "community" => Some("yellow"),
+        "local" => Some("dim"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

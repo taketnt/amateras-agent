@@ -317,3 +317,7 @@ pub fn build_api_messages(
     }
     Ok((rows, system))
 }
+
+pub fn matches_untitled_platforms(value: &str) -> bool {
+    matches!(value, "cron")
+}

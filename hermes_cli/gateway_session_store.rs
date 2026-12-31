@@ -206,6 +206,77 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+pub fn matches_reads(value: &str) -> bool {
+    matches!(
+        value,
+        "get_session"
+            | "get_session_title"
+            | "get_session_by_title"
+            | "resolve_resume_session_id"
+            | "get_messages_as_conversation"
+            | "get_resume_conversations"
+            | "assert_resume_safe"
+            | "is_kanban_owned_session"
+            | "list_sessions_rich"
+            | "search_sessions"
+            | "get_next_title_in_lineage"
+            | "get_handoff_state"
+            | "get_meta"
+            | "get_compression_tip"
+            | "resolve_session_by_title"
+            | "get_messages"
+            | "session_count"
+            | "sanitize_title"
+            | "session_yolo_enabled"
+            | "get_session_model_config_value"
+    )
+}
+
+pub const ORDERED_LAUNCH_POLICY: &[&str] = &[
+    "model",
+    "provider",
+    "toolsets",
+    "reasoning",
+    "api_key",
+    "base_url",
+    "max_turns",
+    "ignore_rules",
+    "checkpoints",
+    "pass_session_id",
+    "skills",
+];
+
+pub fn matches_generation_fenced(value: &str) -> bool {
+    matches!(
+        value,
+        "delete" | "rewind" | "reset" | "branch" | "model" | "compress" | "workspace"
+    )
+}
+
+pub fn matches_gateway_owned(value: &str) -> bool {
+    matches!(
+        value,
+        "create_session"
+            | "reopen_session"
+            | "append_messages_batch"
+            | "flush_token_counts"
+            | "update_session_model"
+            | "patch_session_model_config"
+            | "maybe_auto_archive"
+            | "maybe_auto_prune_and_vacuum"
+            | "set_meta"
+            | "update_token_counts"
+            | "close"
+    )
+}
+
+pub fn matches_counted_repairs(value: &str) -> bool {
+    matches!(
+        value,
+        "prune_empty_ghost_sessions" | "finalize_orphaned_compression_sessions"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

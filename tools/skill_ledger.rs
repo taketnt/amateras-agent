@@ -21,3 +21,7 @@ pub fn change(origin: Origin, name: &str, old: Option<&Files>, new: &Files) -> C
         after: content_hash(new),
     }
 }
+
+pub fn matches_package_restore_actions(value: &str) -> bool {
+    matches!(value, "delete" | "archive" | "purge")
+}

@@ -227,6 +227,18 @@ crate::native::failure::named! {
     IdempotencyConflict: ["ToolGatewayError", "RuntimeError", "Exception"],
 }
 
+pub fn lookup_uncertain_link_hints(key: &str) -> Option<&'static str> {
+    match key {
+        "CONNECTION_REQUIRED" => {
+            Some("This app is not connected. Show the user the connect_url to connect it.")
+        }
+        "CONNECTION_EXPIRED" => {
+            Some("The connection expired. Show the user the connect_url to reconnect.")
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

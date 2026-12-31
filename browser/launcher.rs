@@ -102,3 +102,6 @@ crate::native::records::record! {
         foreign: bool => false,
     }
 }
+
+pub const ORDERED_CHROMIUM_SANDBOX_BYPASS_ARGS: &[&str] =
+    &["--no-sandbox", "--disable-dev-shm-usage"];

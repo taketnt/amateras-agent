@@ -432,3 +432,11 @@ crate::native::records::record! {
         indexed: i64 => 0,
     }
 }
+
+pub fn lookup_fts_order_by(key: &str) -> Option<&'static str> {
+    match key {
+        "newest" => Some("ORDER BY m.timestamp DESC, rank"),
+        "oldest" => Some("ORDER BY m.timestamp ASC, rank"),
+        _ => None,
+    }
+}

@@ -63,3 +63,14 @@ pub fn slack_file_marker(file: &Value) -> String {
         _ => format!("[file: {name}]"),
     }
 }
+
+pub fn lookup_entities(key: &str) -> Option<&'static str> {
+    match key {
+        "&lt;" => Some("<"),
+        "&gt;" => Some(">"),
+        "&amp;" => Some("&"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_FILE_URL_KEYS: &[&str] = &["url_private_download", "url_private"];

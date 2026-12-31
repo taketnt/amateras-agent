@@ -26,3 +26,22 @@ pub fn skill_file_path(path: &str, file: &str) -> Option<String> {
 pub fn rate_limited(status: u16, remaining: Option<&str>) -> bool {
     status == 429 || status == 403 && remaining == Some("0")
 }
+
+pub fn lookup_github_tap_providers(key: &str) -> Option<&'static str> {
+    match key {
+        "openai/skills" => Some("OpenAI"),
+        "anthropics/skills" => Some("Anthropic"),
+        "huggingface/skills" => Some("HuggingFace"),
+        "nvidia/skills" => Some("NVIDIA"),
+        "voltagent/awesome-agent-skills" => Some("VoltAgent"),
+        "garrytan/gstack" => Some("gstack"),
+        "minimax-ai/cli" => Some("MiniMax"),
+        "wandb/skills" => Some("Weights & Biases"),
+        "qdrant/skills" => Some("Qdrant"),
+        "pinecone-io/skills" => Some("Pinecone"),
+        "makenotion/skills" => Some("Notion"),
+        "airtable/skills" => Some("Airtable"),
+        "shopify/shopify-ai-toolkit" => Some("Shopify"),
+        _ => None,
+    }
+}

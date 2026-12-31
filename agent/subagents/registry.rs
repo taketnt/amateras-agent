@@ -224,3 +224,14 @@ pub fn ancestor_session_ids(start: &str, parents: &BTreeMap<String, String>) -> 
 crate::native::failure::named! {
     StoppedBeforeStart: ["Exception"],
 }
+
+pub const ORDERED_PRIVATE_RECORD_KEYS: &[&str] = &[
+    "agent",
+    "owner_session_id",
+    "owner_transport",
+    "owner_session_record",
+    "accepting_steer",
+    "goal_preview",
+    "owner_profile_home",
+    "start_claimed",
+];

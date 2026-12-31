@@ -239,6 +239,16 @@ impl VisionMessagePrep {
     }
 }
 
+pub fn lookup_data_url_suffixes(key: &str) -> Option<&'static str> {
+    match key {
+        "image/png" => Some(".png"),
+        "image/gif" => Some(".gif"),
+        "image/webp" => Some(".webp"),
+        "image/jpeg" | "image/jpg" => Some(".jpg"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -26,3 +26,10 @@ pub const ROUTER: &[Route] = &[
         Param::new("platform_user_id", Kind::Str, true),
     ]),
 ];
+
+pub fn matches_not_ready(value: &str) -> bool {
+    matches!(
+        value,
+        "relay_not_provisioned" | "connector_unreachable" | "connector_unavailable"
+    )
+}

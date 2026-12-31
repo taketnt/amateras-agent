@@ -128,3 +128,7 @@ crate::hermes_cli::config::readers! {
         extra_dm_policy ["extra", "dm_policy"],
     }
 }
+
+pub fn matches_whatsapp_onboarding_terminal_statuses(value: &str) -> bool {
+    matches!(value, "connected" | "error" | "expired" | "cancelled")
+}

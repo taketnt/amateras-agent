@@ -43,3 +43,14 @@ crate::native::records::record! {
 crate::native::failure::named! {
     ReviewMediaUnsupported: ["ValueError", "Exception"],
 }
+
+pub const ORDERED_NATIVE_MEDIA_KINDS: &[&str] = &["image", "audio", "video"];
+
+pub const ORDERED_USAGE_COUNTERS: &[&str] = &[
+    "input_tokens",
+    "output_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+    "reasoning_tokens",
+    "api_calls",
+];

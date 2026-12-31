@@ -345,6 +345,10 @@ crate::native::records::record! {
     }
 }
 
+pub fn matches_loopback_hosts(value: &str) -> bool {
+    matches!(value, "127.0.0.1" | "localhost" | "::1")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

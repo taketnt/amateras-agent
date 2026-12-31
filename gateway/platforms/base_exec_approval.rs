@@ -471,3 +471,56 @@ pub fn card_shows_whole_command(
         result["success"] == true && clear(&raw["warnings"]) && clear(&raw["partial_overflow"]);
     proof
 }
+
+pub const ORDERED_SCHEDULE_KEYS: &[&str] = &[
+    "gateway.exec_approval.header",
+    "gateway.exec_approval.action_once",
+    "gateway.exec_approval.action_session",
+    "gateway.exec_approval.action_always",
+    "gateway.exec_approval.deadline",
+    "gateway.exec_approval.timed_out_notice",
+    "gateway.exec_approval.timed_out_card_body",
+    "gateway.exec_approval.text_body",
+    "gateway.exec_approval.text_choice_once",
+    "gateway.exec_approval.text_choice_session",
+    "gateway.exec_approval.text_choice_always",
+    "gateway.exec_approval.truncated_full_above",
+    "gateway.exec_approval.truncated_deny_only",
+    "platform.discord.approval.question",
+    "platform.discord.approval.requested_command_label",
+    "platform.slack.approval.fallback_text",
+    "platform.matrix.approval.typed_hint_once",
+    "platform.matrix.approval.typed_hint_session",
+    "platform.matrix.approval.typed_hint_always",
+    "platform.feishu.approval.action_session",
+    "platform.feishu.approval.action_always",
+    "platform.telegram.approval.action_once",
+    "platform.telegram.approval.action_session",
+    "platform.telegram.approval.action_always",
+];
+
+pub fn matches_schedule_batch_own(value: &str) -> bool {
+    matches!(
+        value,
+        "gateway.exec_approval.header"
+            | "gateway.exec_approval.deadline"
+            | "gateway.exec_approval.timed_out_notice"
+            | "gateway.exec_approval.text_choice_once"
+            | "platform.discord.approval.question"
+            | "platform.slack.approval.fallback_text"
+            | "platform.matrix.approval.typed_hint_once"
+    )
+}
+
+pub fn matches_schedule_edit_own(value: &str) -> bool {
+    matches!(
+        value,
+        "gateway.exec_approval.header"
+            | "gateway.exec_approval.deadline"
+            | "gateway.exec_approval.timed_out_notice"
+            | "gateway.exec_approval.text_choice_once"
+            | "platform.discord.approval.question"
+            | "platform.slack.approval.fallback_text"
+            | "platform.matrix.approval.typed_hint_once"
+    )
+}

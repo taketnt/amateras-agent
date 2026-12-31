@@ -316,3 +316,54 @@ crate::native::records::record! {
 crate::native::failure::named! {
     LiveEndpointUnavailable: ["ConnectionError", "OSError", "Exception"],
 }
+
+pub fn matches_safe_env_keys_case_insensitive(value: &str) -> bool {
+    matches!(
+        value,
+        "ALLUSERSPROFILE"
+            | "APPDATA"
+            | "COMMONPROGRAMFILES"
+            | "COMMONPROGRAMFILES(X86)"
+            | "COMMONPROGRAMW6432"
+            | "COMPUTERNAME"
+            | "COMSPEC"
+            | "HOMEDRIVE"
+            | "HOMEPATH"
+            | "LOCALAPPDATA"
+            | "NUMBER_OF_PROCESSORS"
+            | "OS"
+            | "PATHEXT"
+            | "PROCESSOR_ARCHITECTURE"
+            | "PROGRAMDATA"
+            | "PROGRAMFILES"
+            | "PROGRAMFILES(X86)"
+            | "PROGRAMW6432"
+            | "PUBLIC"
+            | "SYSTEMDRIVE"
+            | "SYSTEMROOT"
+            | "TEMP"
+            | "TMP"
+            | "USERDOMAIN"
+            | "USERNAME"
+            | "USERPROFILE"
+            | "WINDIR"
+            | "NODEFAULTCURRENTDIRECTORYINEXEPATH"
+    )
+}
+
+pub fn matches_safe_env_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "PATH" | "HOME" | "USER" | "LANG" | "LC_ALL" | "TERM" | "SHELL" | "TMPDIR"
+    )
+}
+
+pub fn lookup_managed_launchers(key: &str) -> Option<&'static str> {
+    match key {
+        "npx" | "npm" | "node" => Some("npm"),
+        "uv" | "uvx" => Some("uv"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_DEPRECATED_TIMING_KNOBS: &[&str] = &["connect_timeout", "keepalive_interval"];

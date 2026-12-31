@@ -99,3 +99,53 @@ pub fn classify(command: &str) -> Decision {
         Decision::Ask
     }
 }
+
+pub fn matches_bash_options_with_arg(value: &str) -> bool {
+    matches!(
+        value,
+        "-O" | "+O" | "-o" | "+o" | "--init-file" | "--rcfile"
+    )
+}
+
+pub fn matches_shell_names(value: &str) -> bool {
+    matches!(value, "bash" | "sh" | "zsh" | "ksh" | "dash")
+}
+
+pub fn matches_quote_masked_hardline_descriptions(value: &str) -> bool {
+    matches!(value, "redirect to raw block device" | "fork bomb")
+}
+
+pub fn matches_shell_command_transitions(value: &str) -> bool {
+    matches!(
+        value,
+        "if" | "then" | "else" | "elif" | "do" | "while" | "until" | "!" | "coproc"
+    )
+}
+
+pub fn matches_command_wrapper_words(value: &str) -> bool {
+    matches!(
+        value,
+        "sudo"
+            | "env"
+            | "exec"
+            | "nohup"
+            | "setsid"
+            | "time"
+            | "command"
+            | "builtin"
+            | "nice"
+            | "timeout"
+            | "stdbuf"
+            | "ionice"
+            | "chrt"
+            | "taskset"
+            | "chroot"
+    )
+}
+
+pub fn matches_shell_carrier_names(value: &str) -> bool {
+    matches!(
+        value,
+        "eval" | "sh" | "bash" | "zsh" | "ksh" | "dash" | "source" | "."
+    )
+}

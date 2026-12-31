@@ -70,3 +70,15 @@ crate::hermes_cli::config::readers! {
 crate::native::failure::named! {
     ImageGenerationInterrupted: ["Exception"],
 }
+
+pub fn matches_container_home_envs(value: &str) -> bool {
+    matches!(value, "DockerEnvironment" | "ModalEnvironment")
+}
+
+pub fn lookup_size_key_by_style(key: &str) -> Option<&'static str> {
+    match key {
+        "image_size_preset" => Some("image_size"),
+        "aspect_ratio" => Some("aspect_ratio"),
+        _ => None,
+    }
+}

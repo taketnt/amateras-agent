@@ -150,6 +150,13 @@ pub fn audit_plugin_dir(
     report
 }
 
+pub const ORDERED_STREAMING_MARKERS: &[&str] = &[
+    "StreamingResponse",
+    "EventSourceResponse",
+    ".websocket(",
+    "WebSocket",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -165,20 +165,13 @@ fn resource(v: &Value, reader: &impl ResourceReader, link: bool) -> Vec<Value> {
             return note("[Resource link only]");
         };
         if !kind.starts_with("image/") {
-            kind = match path
-                .extension()
-                .and_then(|s| s.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase()
-                .as_str()
-            {
-                "png" => "image/png".into(),
-                "jpg" | "jpeg" => "image/jpeg".into(),
-                "webp" => "image/webp".into(),
-                "gif" => "image/gif".into(),
-                "bmp" => "image/bmp".into(),
-                _ => kind,
-            };
+            if let Some(ext) = path.extension().and_then(|s| s.to_str()) {
+                if let Some(mime) =
+                    lookup_image_suffix_mime(&format!(".{}", ext.to_ascii_lowercase()))
+                {
+                    kind = mime.into();
+                }
+            }
         }
         reader.read_permitted(&path, MAX_ACP_RESOURCE_BYTES)
     } else if let Some(body) = v["text"].as_str() {
@@ -209,7 +202,7 @@ fn resource(v: &Value, reader: &impl ResourceReader, link: bool) -> Vec<Value> {
         }
         return note("[Image omitted]");
     }
-    if data.contains(&0) && !kind.starts_with("text/") {
+    if data.contains(&0) && !kind.starts_with("text/") && !matches_text_resource_mime_types(&kind) {
         return note("[Binary file omitted]");
     }
     let mut body = String::from_utf8_lossy(&data)
@@ -270,4 +263,30 @@ pub fn content_blocks_to_openai_user_content(
         );
     }
     Value::Array(parts)
+}
+
+pub fn matches_text_resource_mime_types(value: &str) -> bool {
+    matches!(
+        value,
+        "application/json"
+            | "application/javascript"
+            | "application/typescript"
+            | "application/xml"
+            | "application/x-yaml"
+            | "application/yaml"
+            | "application/toml"
+            | "application/sql"
+    )
+}
+
+pub fn lookup_image_suffix_mime(key: &str) -> Option<&'static str> {
+    match key {
+        ".png" => Some("image/png"),
+        ".jpg" | ".jpeg" => Some("image/jpeg"),
+        ".gif" => Some("image/gif"),
+        ".webp" => Some("image/webp"),
+        ".bmp" => Some("image/bmp"),
+        ".svg" => Some("image/svg+xml"),
+        _ => None,
+    }
 }

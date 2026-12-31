@@ -96,6 +96,27 @@ pub fn core_override_findings(api: &Api, sites: &[Site]) -> Vec<String> {
         .collect()
 }
 
+pub fn matches_mutators(value: &str) -> bool {
+    matches!(
+        value,
+        "append"
+            | "extend"
+            | "insert"
+            | "remove"
+            | "pop"
+            | "clear"
+            | "update"
+            | "setdefault"
+            | "add"
+            | "discard"
+            | "popitem"
+    )
+}
+
+pub fn matches_container_ctors(value: &str) -> bool {
+    matches!(value, "set" | "dict" | "list" | "frozenset")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

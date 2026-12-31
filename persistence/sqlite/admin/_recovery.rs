@@ -199,3 +199,45 @@ pub fn recover_session_database(
     report.insert("ok".into(), json!(true));
     Ok(report)
 }
+
+pub const ORDERED_DEPENDENT_TABLES: &[&str] = &[
+    "messages",
+    "session_model_usage",
+    "compression_locks",
+    "telegram_dm_topic_bindings",
+];
+
+pub const ORDERED_TOPIC_TABLES: &[&str] = &["telegram_dm_topic_mode", "telegram_dm_topic_bindings"];
+
+pub const ORDERED_RUNTIME_TABLES: &[&str] = &[
+    "runtime_epoch",
+    "session_admissions",
+    "worker_executions",
+    "worker_receipts",
+];
+
+pub const ORDERED_GENERATED_META_KEYS: &[&str] = &[
+    "fts_storage_version",
+    "fts_optimize_available",
+    "fts_rebuild_high_water",
+    "fts_rebuild_progress",
+    "fts_cjk_stale",
+    "fts_cjk_rebuild_high_water",
+    "fts_cjk_rebuild_progress",
+    "telegram_dm_topic_schema_version",
+    "fts_tool_full_content_high_water",
+    "fts_self_repair",
+];
+
+pub fn matches_canonical_tables(value: &str) -> bool {
+    matches!(
+        value,
+        "system_prompts"
+            | "sessions"
+            | "messages"
+            | "session_model_usage"
+            | "compression_locks"
+            | "gateway_routing"
+            | "async_delegations"
+    )
+}

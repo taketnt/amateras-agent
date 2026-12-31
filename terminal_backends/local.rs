@@ -161,3 +161,7 @@ crate::native::records::record! {
         term_sent_at: f64,
     }
 }
+
+pub fn matches_spawn_compatible_shells(value: &str) -> bool {
+    matches!(value, "bash" | "zsh" | "sh" | "dash" | "ksh" | "mksh")
+}

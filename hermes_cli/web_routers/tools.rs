@@ -120,3 +120,11 @@ crate::hermes_cli::config::readers! {
         backend,
     }
 }
+
+pub fn lookup_model_catalog_toolsets(key: &str) -> Option<&'static str> {
+    match key {
+        "image_gen" => Some("image_gen"),
+        "video_gen" => Some("video_gen"),
+        _ => None,
+    }
+}

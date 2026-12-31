@@ -613,3 +613,43 @@ crate::native::records::record! {
         staging_failed: bool => false,
     }
 }
+
+pub const ORDERED_MEDIA_DELIVERY_EXTS: &[&str] = &[
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff", ".svg", ".mp4", ".mov", ".avi",
+    ".mkv", ".webm", ".3gp", ".mp3", ".m2a", ".wav", ".ogg", ".opus", ".m4a", ".flac", ".pdf",
+    ".docx", ".doc", ".odt", ".rtf", ".txt", ".md", ".epub", ".xlsx", ".xls", ".ods", ".csv",
+    ".tsv", ".json", ".xml", ".yaml", ".yml", ".kmz", ".kml", ".geojson", ".gpx", ".pptx", ".ppt",
+    ".odp", ".key", ".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar", ".apk", ".ipa",
+    ".html", ".htm",
+];
+
+pub fn matches_truthy(value: &str) -> bool {
+    matches!(value, "1" | "true" | "yes" | "on")
+}
+
+pub fn matches_video_exts(value: &str) -> bool {
+    matches!(value, ".mp4" | ".mov" | ".avi" | ".mkv" | ".webm" | ".3gp")
+}
+
+pub fn matches_telegram_audio_attachment_exts(value: &str) -> bool {
+    matches!(value, ".mp3" | ".m4a")
+}
+
+pub fn matches_image_exts(value: &str) -> bool {
+    matches!(value, ".jpg" | ".jpeg" | ".png" | ".webp" | ".gif")
+}
+
+pub fn matches_media_kind_keys(value: &str) -> bool {
+    matches!(value, "audio" | "video" | "file" | "image")
+}
+
+pub const ORDERED_IMAGE_URL_MARKERS: &[&str] = &[
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    "fal.media",
+    "fal-cdn",
+    "replicate.delivery",
+];

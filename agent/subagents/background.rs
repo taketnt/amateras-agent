@@ -130,3 +130,18 @@ impl StallMonitor {
         now.saturating_sub(*self.since.get_or_insert(now)) >= STALL_GRACE_SECONDS
     }
 }
+
+pub const ORDERED_ROUTING_KEYS: &[&str] = &["scope_id", "user_id", "user_name", "private_to"];
+
+pub const ORDERED_ACTIVE_STATES: &[&str] = &["running", "stalling"];
+
+pub const ORDERED_LIVE_STATES: &[&str] = &["running", "stalling", "finalizing"];
+
+pub const ORDERED_FENCED_FIELDS: &[&str] = &["session_key", "parent_session_id"];
+
+pub const ORDERED_STALL_META_KEYS: &[&str] = &[
+    "stalled_after_quiet_seconds",
+    "stall_threshold_seconds",
+    "stall_phase",
+    "stall_grace_seconds",
+];

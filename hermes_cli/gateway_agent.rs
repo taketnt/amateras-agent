@@ -242,6 +242,28 @@ crate::native::failure::named! {
     ClipRefused: ["ValueError", "Exception"],
 }
 
+pub fn lookup_counter_from_usage(key: &str) -> Option<&'static str> {
+    match key {
+        "session_input_tokens" => Some("input_tokens"),
+        "session_output_tokens" => Some("output_tokens"),
+        "session_prompt_tokens" => Some("prompt_tokens"),
+        "session_completion_tokens" => Some("completion_tokens"),
+        "session_total_tokens" => Some("total_tokens"),
+        "session_cache_read_tokens" => Some("cache_read_tokens"),
+        "session_cache_write_tokens" => Some("cache_write_tokens"),
+        "session_reasoning_tokens" => Some("reasoning_tokens"),
+        "session_api_calls" => Some("api_calls"),
+        _ => None,
+    }
+}
+
+pub fn matches_undelivered_correction_reasons(value: &str) -> bool {
+    matches!(
+        value,
+        "execution_not_ready" | "stale_generation" | "unsupported_control"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

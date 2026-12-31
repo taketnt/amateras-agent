@@ -212,3 +212,71 @@ pub fn build_tool_abandoned(id: &str, name: &str) -> Value {
         true,
     )
 }
+
+pub fn matches_polished_tools(value: &str) -> bool {
+    matches!(
+        value,
+        "todo"
+            | "memory"
+            | "session_search"
+            | "delegate_task"
+            | "read_file"
+            | "write_file"
+            | "patch"
+            | "search_files"
+            | "terminal"
+            | "process"
+            | "execute_code"
+            | "skill_view"
+            | "skills_list"
+            | "skill_manage"
+            | "web_search"
+            | "web_extract"
+            | "browser_navigate"
+            | "browser_click"
+            | "browser_type"
+            | "browser_press"
+            | "browser_scroll"
+            | "browser_back"
+            | "browser_snapshot"
+            | "browser_console"
+            | "browser_get_images"
+            | "browser_vision"
+            | "vision_analyze"
+            | "image_generate"
+            | "text_to_speech"
+            | "cronjob"
+            | "send_message"
+            | "clarify"
+            | "discord"
+            | "discord_admin"
+            | "kanban_create"
+            | "kanban_show"
+            | "kanban_comment"
+            | "kanban_complete"
+            | "kanban_block"
+            | "kanban_request_review"
+            | "kanban_request_changes"
+            | "kanban_link"
+            | "kanban_heartbeat"
+    )
+}
+
+pub const ORDERED_PRIORITY_KEYS: &[&str] = &[
+    "message",
+    "status",
+    "id",
+    "task_id",
+    "issue_id",
+    "title",
+    "name",
+    "entity_id",
+    "state",
+    "service",
+    "url",
+    "path",
+    "file_path",
+    "count",
+    "total",
+    "next_run",
+];

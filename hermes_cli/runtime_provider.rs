@@ -168,6 +168,27 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_vertex_names(value: &str) -> bool {
+    matches!(
+        value,
+        "vertex" | "google-vertex" | "vertex-ai" | "gcp-vertex" | "vertexai"
+    )
+}
+
+pub const ORDERED_LOCAL_BYPASS_CLOUD_HOSTS: &[&str] =
+    &["openrouter.ai", "anthropic.com", "openai.com"];
+
+pub fn lookup_host_mandated_api_modes(key: &str) -> Option<&'static str> {
+    match key {
+        "api.x.ai" | "cli-chat-proxy.grok.com" | "api.meta.ai" | "api.router.com" => {
+            Some("codex_responses")
+        }
+        "api.actual.inc" => Some("chat_completions"),
+        "api.anthropic.com" => Some("anthropic_messages"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

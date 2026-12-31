@@ -819,6 +819,43 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn lookup_legacy_home_target_env_vars(key: &str) -> Option<&'static str> {
+    match key {
+        "QQBOT_HOME_CHANNEL" => Some("QQ_HOME_CHANNEL"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_HOME_TARGET_PRIORITY: &[&str] = &[
+    "matrix",
+    "telegram",
+    "discord",
+    "slack",
+    "signal",
+    "mattermost",
+    "sms",
+    "email",
+    "dingtalk",
+    "feishu",
+    "wecom",
+    "weixin",
+    "bluebubbles",
+    "qqbot",
+    "whatsapp",
+    "whatsapp_cloud",
+];
+
+pub fn matches_known_delivery_platforms(value: &str) -> bool {
+    matches!(value, "webhook")
+}
+
+pub fn lookup_thread_reply_chat_type(key: &str) -> Option<&'static str> {
+    match key {
+        "slack" | "matrix" | "telegram" => Some("group"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{

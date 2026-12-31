@@ -204,6 +204,25 @@ pub fn cmd_repair_profiles(
     Ok(i32::from(!failures.is_empty()))
 }
 
+pub fn lookup_kind_labels(key: &str) -> Option<&'static str> {
+    match key {
+        "mislabelled" => Some("profile_name disagrees with the row's own session key"),
+        "wrong_store" => Some("rows in another profile's store"),
+        "legacy_main" => Some("legacy agent:main rows inside a named profile's store"),
+        "stale_receipt" => Some("local/API receipts an older repair left on agent:main"),
+        "unclaimed_namespace" => Some("rows keyed to a profile that does not exist"),
+        "crossed_parent" => Some("parent_session_id crossing profile namespaces"),
+        "routing_stray" => Some("routing rows outside the default store"),
+        "routing_unclaimed" => Some("routing rows for a profile that does not exist"),
+        "topic_profile_less" => Some("Telegram topic bindings without their bot's profile"),
+        "voice_profile_less" => Some("voice-mode entries without their bot's profile"),
+        "sessions_json_unclaimed" => {
+            Some("sessions.json entries for a profile that does not exist")
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

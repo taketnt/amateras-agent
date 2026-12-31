@@ -206,3 +206,19 @@ crate::native::records::record! {
         network_known: bool => true,
     }
 }
+
+pub fn matches_remote_sandbox(value: &str) -> bool {
+    matches!(
+        value,
+        "modal" | "managed_modal" | "daytona" | "vercel_sandbox"
+    )
+}
+
+pub fn lookup_network_policy(key: &str) -> Option<&'static str> {
+    match key {
+        "none" => Some("off"),
+        "host" => Some("unrestricted"),
+        "bridge" | "default" => Some("on"),
+        _ => None,
+    }
+}

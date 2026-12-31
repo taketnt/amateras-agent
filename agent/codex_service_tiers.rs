@@ -240,6 +240,13 @@ impl PersistentCatalogs {
     }
 }
 
+pub fn matches_persistent_route_providers(value: &str) -> bool {
+    matches!(
+        value,
+        "" | "custom" | "openai" | "openai-api" | "openai-codex"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -201,3 +201,52 @@ crate::hermes_cli::config::readers! {
         effort,
     }
 }
+
+pub fn matches_codex_progress_delta_types(value: &str) -> bool {
+    matches!(
+        value,
+        "response.output_text.delta"
+            | "response.reasoning_summary_text.delta"
+            | "response.text.delta"
+            | "response.audio.delta"
+            | "response.function_call_arguments.delta"
+            | "response.reasoning_text.delta"
+            | "response.refusal.delta"
+    )
+}
+
+pub fn matches_mcp_like_item_types(value: &str) -> bool {
+    matches!(value, "mcpToolCall" | "dynamicToolCall")
+}
+
+pub fn lookup_stable_id_prefixes(key: &str) -> Option<&'static str> {
+    match key {
+        "commandExecution" => Some("exec"),
+        "fileChange" => Some("apply_patch"),
+        _ => None,
+    }
+}
+
+pub fn matches_codex_tool_item_types(value: &str) -> bool {
+    matches!(
+        value,
+        "commandExecution" | "fileChange" | "mcpToolCall" | "dynamicToolCall" | "webSearch"
+    )
+}
+
+pub fn lookup_static_tool_names(key: &str) -> Option<&'static str> {
+    match key {
+        "commandExecution" => Some("exec_command"),
+        "fileChange" => Some("apply_patch"),
+        "webSearch" => Some("web_search"),
+        _ => None,
+    }
+}
+
+pub fn lookup_preview_fields(key: &str) -> Option<&'static str> {
+    match key {
+        "commandExecution" => Some("command"),
+        "webSearch" => Some("query"),
+        _ => None,
+    }
+}

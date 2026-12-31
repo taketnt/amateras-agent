@@ -246,3 +246,10 @@ pub fn claim_start_fields(row: &Value) -> Value {
         start_user_prompt_payload(row)
     }
 }
+
+pub fn matches_image_suffixes(value: &str) -> bool {
+    matches!(
+        value,
+        ".avif" | ".bmp" | ".gif" | ".heic" | ".heif" | ".jpeg" | ".jpg" | ".png" | ".webp"
+    )
+}

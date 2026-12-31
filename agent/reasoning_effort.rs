@@ -529,6 +529,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_astra_model_ids(value: &str) -> bool {
+    matches!(value, "gpt-6-astra" | "gpt-6-astra-900k")
+}
+
+pub const ORDERED_DASHSCOPE_PRESERVE_MODELS: &[&str] =
+    &["qwen3.6", "qwen3.7", "qwen3.8", "kimi-k2.6", "kimi-k2.7"];
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -379,6 +379,30 @@ crate::native::records::record! {
     }
 }
 
+pub fn matches_loopback_hosts(value: &str) -> bool {
+    matches!(value, "localhost" | "127.0.0.1" | "::1" | "0.0.0.0")
+}
+
+pub fn lookup_bool_flags(key: &str) -> Option<&'static str> {
+    match key {
+        "--global" => Some("is_global"),
+        "--session" => Some("is_session"),
+        "--refresh" => Some("force_refresh"),
+        "--once" => Some("is_once"),
+        _ => None,
+    }
+}
+
+pub fn lookup_value_flags(key: &str) -> Option<&'static str> {
+    match key {
+        "--provider" => Some("explicit_provider"),
+        "--reasoning" => Some("reasoning_effort"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_OPAQUE_MODEL_PREFIXES: &[&str] = &["ri.language-model-service..language-model."];
+
 #[cfg(test)]
 mod tests {
     use super::*;

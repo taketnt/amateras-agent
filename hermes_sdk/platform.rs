@@ -209,3 +209,52 @@ pub fn route_key(method: &str, path: &str) -> Result<String, &'static str> {
     }
     Ok(format!("{method} {path}"))
 }
+
+pub fn matches_plugin_adapter_exports(value: &str) -> bool {
+    matches!(value, "PluginAdapter" | "CardAdapter")
+}
+
+pub const ORDERED_CALLBACK_FIELDS: &[&str] = &[
+    "available",
+    "create",
+    "configured",
+    "seed",
+    "credential",
+    "standalone_send",
+    "parse_target",
+    "target_ref_syntax",
+    "config_connected",
+    "binds_port",
+    "setup",
+];
+
+pub fn matches_gateway_adapter_exports(value: &str) -> bool {
+    matches!(
+        value,
+        "ApprovalCard"
+            | "Attachment"
+            | "Authorized"
+            | "ButtonPress"
+            | "ChatInfo"
+            | "ClarifyCard"
+            | "DeleteTransport"
+            | "Dispatch"
+            | "EditTransport"
+            | "HomeChat"
+            | "Inbound"
+            | "IntakeAllowed"
+            | "Media"
+            | "Outbound"
+            | "PlatformAdapter"
+            | "PlatformSettings"
+            | "ProcessingTransport"
+            | "Receipt"
+            | "ReportFailure"
+            | "ReportStatus"
+            | "ResumeTransport"
+            | "RouteRequest"
+            | "RouteResponse"
+            | "TypingTransport"
+            | "VoiceTransport"
+    )
+}

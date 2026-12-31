@@ -439,3 +439,10 @@ crate::hermes_cli::config::readers! {
         transport,
     }
 }
+
+pub fn lookup_wav_mime_ext(key: &str) -> Option<&'static str> {
+    match key {
+        "audio/wav" | "audio/x-wav" | "audio/wave" => Some(".wav"),
+        _ => None,
+    }
+}

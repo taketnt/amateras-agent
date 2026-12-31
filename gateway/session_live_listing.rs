@@ -164,3 +164,10 @@ pub fn live_entries(
     }
     Ok(out)
 }
+
+pub fn matches_skipped_reasons(value: &str) -> bool {
+    matches!(
+        value,
+        "permission_denied" | "profile_mismatch" | "not_found"
+    )
+}

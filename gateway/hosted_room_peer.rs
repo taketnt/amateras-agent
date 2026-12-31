@@ -523,3 +523,14 @@ crate::native::failure::named! {
     HostedRoomPeerError: ["ValueError", "Exception"],
     HostedRoomGrantError: ["HostedRoomPeerError", "ValueError", "Exception"],
 }
+
+pub const ORDERED_GRANT_SCOPE: &[&str] = &[
+    "grant_id",
+    "room_id",
+    "home_install_id",
+    "authority_gateway_id",
+    "authority_epoch",
+    "member_id",
+    "target_install_id",
+    "target_profile",
+];

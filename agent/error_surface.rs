@@ -294,3 +294,7 @@ pub fn build_error_surface_from_exception(
         "failure_resets_at":error.error_context["reset_at"]});
     build_error_surface_from_result(&synthetic, provider, model)
 }
+
+pub fn matches_free_tier_retryable_kinds(value: &str) -> bool {
+    matches!(value, "rate_limited" | "at_capacity" | "outage")
+}

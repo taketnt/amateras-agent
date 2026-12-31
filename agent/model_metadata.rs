@@ -481,6 +481,93 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub const ORDERED_GROK_EFFORT_CAPABLE_PREFIXES: &[&str] = &[
+    "grok-3-mini",
+    "grok-4.20-multi-agent",
+    "grok-4.3",
+    "grok-4.5",
+    "grok-4.6",
+];
+
+pub fn matches_local_hosts(value: &str) -> bool {
+    matches!(value, "localhost" | "127.0.0.1" | "::1" | "0.0.0.0")
+}
+
+pub fn prefix_boundary_matched_key_prefixes(value: &str) -> bool {
+    ["solar-"].iter().any(|part| value.starts_with(part))
+}
+
+pub const ORDERED_CONTEXT_LENGTH_KEYS: &[&str] = &[
+    "context_length",
+    "context_window",
+    "context_size",
+    "max_context_length",
+    "max_position_embeddings",
+    "max_model_len",
+    "max_input_tokens",
+    "max_sequence_length",
+    "max_seq_len",
+    "n_ctx_train",
+    "n_ctx",
+    "ctx_size",
+];
+
+pub fn suffix_container_local_suffixes(value: &str) -> bool {
+    [".docker.internal", ".containers.internal", ".lima.internal"]
+        .iter()
+        .any(|part| value.ends_with(part))
+}
+
+pub const ORDERED_CODEX_900K_SNAPSHOT_BASES: &[&str] = &[
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+    "gpt-5.6-luna",
+    "gpt-6-sol",
+    "gpt-6-luna",
+];
+
+pub fn matches_anthropic_fast_mode_models(value: &str) -> bool {
+    matches!(
+        value,
+        "claude-opus-4-8"
+            | "claude-opus-5"
+            | "claude-opus-5-5"
+            | "claude-fable-5-2"
+            | "claude-mythos-5-2"
+    )
+}
+
+pub fn matches_pre_catalog_stale_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "minimax-m3"
+            | "muse-spark-1.3"
+            | "muse-spark"
+            | "grok-4.3"
+            | "grok-4.6"
+            | "grok-4.7"
+            | "grok-4-fast"
+            | "grok-4.20"
+            | "claude-haiku-5"
+            | "gpt-5.6"
+            | "qwen3.6-plus"
+            | "deepseek-flash"
+            | "deepseek-v4.1-flash"
+            | "deepseek-v4-flash"
+            | "deepseek-v4-pro"
+            | "deepseek-chat"
+            | "deepseek-reasoner"
+    )
+}
+
+pub const ORDERED_TOKEN_RATE_FIELDS: &[&str] = &[
+    "prompt",
+    "completion",
+    "cache_read",
+    "cache_write",
+    "cache_write_1h",
+];
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

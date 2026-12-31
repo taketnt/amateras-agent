@@ -134,3 +134,10 @@ macro_rules! claim_operations{
     }};
 }
 claim_operations!(claim, ack, defer, release, drop_claim);
+
+pub fn lookup_receipt_refusal_fields(key: &str) -> Option<&'static str> {
+    match key {
+        "delegation_capacity" => Some("outstanding_reports"),
+        _ => None,
+    }
+}

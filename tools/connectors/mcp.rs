@@ -200,3 +200,13 @@ crate::native::records::record! {
         attempt: serde_json::Value => null,
     }
 }
+
+pub fn lookup_bare_errors(key: &str) -> Option<&'static str> {
+    match key {
+        "CancelledError" => {
+            Some("tool discovery was interrupted; run the same action again to list the tools")
+        }
+        "TimeoutError" => Some("the server did not answer in time"),
+        _ => None,
+    }
+}

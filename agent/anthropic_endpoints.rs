@@ -58,3 +58,72 @@ pub fn is_claude_platform_endpoint(url: &str) -> bool {
         || is_bedrock_runtime_endpoint(url)
         || is_vertex_ai_endpoint(url)
 }
+
+pub fn prefix_deepseek_thinking_model_prefixes(value: &str) -> bool {
+    [
+        "deepseek-r",
+        "deepseek-v4",
+        "deepseek_v4",
+        "deepseek-pro",
+        "deepseek_pro",
+        "deepseek-flash",
+        "deepseek_flash",
+    ]
+    .iter()
+    .any(|part| value.starts_with(part))
+}
+
+pub fn matches_kimi_family_exact_slugs(value: &str) -> bool {
+    matches!(value, "k3")
+}
+
+pub fn prefix_kimi_family_model_prefixes(value: &str) -> bool {
+    [
+        "kimi-",
+        "kimi_",
+        "moonshot-",
+        "moonshot_",
+        "k1.",
+        "k1-",
+        "k2.",
+        "k2-",
+        "k25",
+        "k2.5",
+        "k3.",
+        "k3-",
+    ]
+    .iter()
+    .any(|part| value.starts_with(part))
+}
+
+fn model_slug(model: &str) -> String {
+    model
+        .trim()
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+}
+pub fn model_name_is_kimi_family(model: &str) -> bool {
+    let slug = model_slug(model);
+    matches_kimi_family_exact_slugs(&slug) || prefix_kimi_family_model_prefixes(&slug)
+}
+pub fn model_name_is_deepseek_thinking(model: &str) -> bool {
+    prefix_deepseek_thinking_model_prefixes(&model_slug(model))
+}
+pub fn is_kimi_family_endpoint(url: &str, model: &str) -> bool {
+    model_name_is_kimi_family(model)
+        || host(&normalize_base_url_text(url)).is_some_and(|h| {
+            ["api.kimi.com", "moonshot.ai", "moonshot.cn"]
+                .iter()
+                .any(|d| matches_domain(h, d))
+        })
+}
+pub fn is_deepseek_anthropic_endpoint(url: &str) -> bool {
+    let normalized = normalize_base_url_text(url);
+    host(&normalized).is_some_and(|h| matches_domain(h, "api.deepseek.com"))
+        && normalized
+            .split(['?', '#'])
+            .next()
+            .is_some_and(|p| p.contains("/anthropic"))
+}

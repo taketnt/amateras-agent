@@ -176,3 +176,38 @@ pub fn map_lost_and_found_rows(rows: &[Vec<Value>]) -> Vec<(&'static str, Value)
 crate::native::failure::named! {
     LostAndFoundError: ["RuntimeError", "Exception"],
 }
+
+pub fn matches_handoff_states(value: &str) -> bool {
+    matches!(value, "pending" | "running" | "completed" | "failed")
+}
+
+pub fn matches_known_sources(value: &str) -> bool {
+    matches!(
+        value,
+        "cli"
+            | "telegram"
+            | "discord"
+            | "slack"
+            | "whatsapp"
+            | "signal"
+            | "matrix"
+            | "irc"
+            | "email"
+            | "x"
+            | "twitter"
+            | "api"
+            | "gateway"
+            | "web"
+            | "dashboard"
+            | "tool"
+            | "subagent"
+            | "cron"
+            | "recovered"
+            | "imported"
+            | "acp"
+    )
+}
+
+pub fn matches_title_sources(value: &str) -> bool {
+    matches!(value, "derived" | "llm" | "user")
+}

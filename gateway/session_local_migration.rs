@@ -213,3 +213,7 @@ crate::hermes_cli::config::readers! {
         provider,
     }
 }
+
+pub fn matches_terminal_surfaces(value: &str) -> bool {
+    matches!(value, "cli" | "tui")
+}

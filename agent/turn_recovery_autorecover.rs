@@ -250,3 +250,12 @@ impl Recovery {
         }
     }
 }
+
+pub fn lookup_stop_hints(key: &str) -> Option<&'static str> {
+    match key {
+        "cli" | "tui" | "desktop" => Some("press Esc to stop"),
+        "api_server" => Some("cancel the request to stop"),
+        "cron" => Some(""),
+        _ => None,
+    }
+}

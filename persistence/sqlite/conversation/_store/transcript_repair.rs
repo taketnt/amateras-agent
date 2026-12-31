@@ -130,3 +130,5 @@ pub fn resolve_and_repair_transcript_batch(
 ) -> Result<usize> {
     super::prune_rewrite::apply_updates(db, sid, repairs, &[], false)
 }
+
+pub const ORDERED_LIVE_MISSING_METADATA: &[&str] = &["display_kind", "display_metadata"];

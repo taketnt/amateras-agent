@@ -372,3 +372,17 @@ crate::native::records::labels! {
         Relay => "relay",
     }
 }
+
+pub fn matches_port_binding_platform_values(value: &str) -> bool {
+    matches!(
+        value,
+        "webhook"
+            | "api_server"
+            | "msgraph_webhook"
+            | "bluebubbles"
+            | "sms"
+            | "whatsapp_cloud"
+            | "line"
+            | "teams"
+    )
+}

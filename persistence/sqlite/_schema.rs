@@ -160,3 +160,11 @@ pub fn merge_fts_incrementally(db: &Connection, max_pages: u32, max_commands: u3
     }
     Ok(count)
 }
+
+pub const ORDERED_RETIRED_CJK_TRIGGERS: &[&str] = &[
+    "messages_fts_cjk_insert",
+    "messages_fts_cjk_delete",
+    "messages_fts_cjk_update",
+];
+
+pub const ORDERED_FTS_TABLES: &[&str] = &["messages_fts", "messages_fts_trigram"];

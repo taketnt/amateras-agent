@@ -433,6 +433,57 @@ crate::native::failure::named! {
     ArtifactPreservationError: ["RuntimeError", "Exception"],
 }
 
+pub const ORDERED_TASK_EMPTY_IS_NULL_COLUMNS: &[&str] = &[
+    "model_override",
+    "provider_override",
+    "reasoning_effort",
+    "goal_max_turns",
+    "block_kind",
+];
+
+pub const ORDERED_TASK_EPOCH_COLUMNS: &[&str] = &[
+    "created_at",
+    "started_at",
+    "completed_at",
+    "claim_expires",
+    "last_heartbeat_at",
+    "scheduled_until",
+];
+
+pub const ORDERED_TASK_OPTIONAL_COLUMNS: &[&str] = &[
+    "branch_name",
+    "project_id",
+    "tenant",
+    "result",
+    "idempotency_key",
+    "worker_pid",
+    "max_runtime_seconds",
+    "current_run_id",
+    "workflow_template_id",
+    "current_step_key",
+    "max_retries",
+    "session_id",
+    "completion_contract",
+];
+
+pub const ORDERED_TICK_ACTIVITY_FIELDS: &[&str] = &[
+    "spawned",
+    "reclaimed",
+    "promoted",
+    "reconciled_orphans",
+    "reaped_terminal_workers",
+    "crashed",
+    "stale",
+    "timed_out",
+    "auto_blocked",
+    "rate_limited",
+    "auto_assigned_default",
+    "respawn_guarded",
+    "skipped_per_profile_capped",
+    "skipped_unassigned",
+    "skipped_nonspawnable",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

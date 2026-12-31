@@ -242,3 +242,19 @@ crate::native::records::record! {
         backoff: f64 => 1.0,
     }
 }
+
+pub const ORDERED_MCP_TYPE_EXPORTS: &[&str] = &[
+    "CreateMessageResult",
+    "CreateMessageResultWithTools",
+    "ErrorData",
+    "SamplingCapability",
+    "SamplingToolsCapability",
+    "TextContent",
+    "ToolUseContent",
+    "ElicitRequestParams",
+    "ElicitResult",
+    "ServerNotification",
+    "ToolListChangedNotification",
+    "PromptListChangedNotification",
+    "ResourceListChangedNotification",
+];

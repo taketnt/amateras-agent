@@ -89,3 +89,10 @@ pub(super) fn matches_path(pattern: &str, path: &str) -> bool {
     }
     segments.next().is_none()
 }
+
+pub fn matches_body_headers(value: &str) -> bool {
+    matches!(
+        value,
+        "content-length" | "content-type" | "content-encoding"
+    )
+}

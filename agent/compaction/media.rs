@@ -507,3 +507,14 @@ impl ImageCache {
         true
     }
 }
+
+pub fn lookup_image_suffix_by_mime(key: &str) -> Option<&'static str> {
+    match key {
+        "image/png" => Some(".png"),
+        "image/gif" => Some(".gif"),
+        "image/webp" => Some(".webp"),
+        "image/jpeg" | "image/jpg" => Some(".jpg"),
+        "image/bmp" => Some(".bmp"),
+        _ => None,
+    }
+}

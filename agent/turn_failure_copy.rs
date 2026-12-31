@@ -238,3 +238,6 @@ pub fn nonretryable_copy(reason: &str, label: &str, model: &str, summary: &str) 
     };
     format!("{body}\n\nProvider said: {summary}")
 }
+
+pub const ORDERED_QWEN_API_KEY_PROVIDERS: &[&str] =
+    &["alibaba-token-plan", "alibaba-coding-plan", "alibaba"];

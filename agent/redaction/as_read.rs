@@ -76,3 +76,5 @@ fn registered_values_are_hidden_after_ansi_normalization() {
     assert!(!s.contains("abcd"));
     assert!(!s.contains("EFGH"));
 }
+
+pub const ORDERED_KEY_BLOCK_CUES: &[&str] = &["PRIVATE KEY", "Private-Lines:"];

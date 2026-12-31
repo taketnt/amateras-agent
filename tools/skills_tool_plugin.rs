@@ -23,3 +23,17 @@ pub fn linked_file<'a>(files: &'a super::skills_hub_models::Files, path: &str) -
     super::skills_tool::vetted(raw).ok()?;
     Some(raw)
 }
+
+pub const ORDERED_INJECTION_PATTERNS: &[&str] = &[
+    "ignore previous instructions",
+    "ignore all previous",
+    "you are now",
+    "disregard your",
+    "forget your instructions",
+    "new instructions:",
+    "system prompt:",
+    "<system>",
+    "]]>",
+];
+
+pub const ORDERED_SUPPORT_DIRS: &[&str] = &["references", "templates", "assets", "scripts"];

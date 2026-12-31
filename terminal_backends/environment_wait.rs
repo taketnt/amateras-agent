@@ -72,3 +72,17 @@ impl WaitTrace {
         }
     }
 }
+
+pub fn lookup_fmt(key: &str) -> Option<&'static str> {
+    match key {
+        "ENTER" => Some("timeout=%ss activity_cb=%s initial_interrupt=%s"),
+        "INTERRUPT DETECTED" => Some("iter=%d elapsed=%.1fs — killing process group"),
+        "TIMEOUT" => Some("iter=%d timeout=%ss"),
+        "HEARTBEAT" => Some("iter=%d elapsed=%.0fs interrupt=%s activity_cb=%s%s"),
+        "EXCEPTION_EXIT" => {
+            Some("iter=%d elapsed=%.1fs — killing subprocess group before re-raise")
+        }
+        "EXIT (natural)" => Some("iter=%d elapsed=%.1fs returncode=%s"),
+        _ => None,
+    }
+}

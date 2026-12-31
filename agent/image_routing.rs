@@ -117,6 +117,35 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub const ORDERED_IMAGE_EXTS: &[&str] = &[
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff", ".tif", ".heic",
+];
+
+pub fn matches_universally_supported_mimes(value: &str) -> bool {
+    matches!(
+        value,
+        "image/png" | "image/jpeg" | "image/gif" | "image/webp"
+    )
+}
+
+pub fn matches_default_captions(value: &str) -> bool {
+    matches!(
+        value,
+        "What do you see in this image?" | "What's in this attachment?"
+    )
+}
+
+pub fn lookup_suffix_mimes(key: &str) -> Option<&'static str> {
+    match key {
+        ".jpg" | ".jpeg" => Some("image/jpeg"),
+        ".png" => Some("image/png"),
+        ".gif" => Some("image/gif"),
+        ".webp" => Some("image/webp"),
+        ".bmp" => Some("image/bmp"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

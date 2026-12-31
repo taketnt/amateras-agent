@@ -409,3 +409,24 @@ crate::hermes_cli::config::readers! {
         supports_parallel_tool_calls => false,
     }
 }
+
+pub const ORDERED_KEYED_SETS: &[&str] = &["connecting", "parallel_safe"];
+
+pub const ORDERED_KEYED_LEDGERS: &[&str] = &[
+    "servers",
+    "scope_keys",
+    "tool_scopes",
+    "adopted_identities",
+    "connect_errors",
+    "lazy_configs",
+    "lazy_fingerprints",
+    "lazy_tool_names",
+    "connect_retry_after",
+    "connect_failures",
+    "error_counts",
+    "breaker_opened_at",
+    "errors_all_application",
+    "trust_levels",
+    "tool_read_only_hints",
+    "cost_policies",
+];

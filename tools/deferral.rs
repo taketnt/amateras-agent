@@ -991,6 +991,10 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_schema_literal_keys(value: &str) -> bool {
+    matches!(value, "const" | "default" | "enum" | "example" | "examples")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

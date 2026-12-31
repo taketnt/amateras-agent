@@ -47,6 +47,15 @@ pub fn run_backup_command(
     }
 }
 
+pub fn lookup_subcommands(key: &str) -> Option<&'static str> {
+    match key {
+        "snapshot" => Some("_handle_snapshot_command"),
+        "export" => Some("_handle_export_command"),
+        "import" => Some("_handle_import_command"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

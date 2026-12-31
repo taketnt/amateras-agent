@@ -50,3 +50,7 @@ crate::hermes_cli::config::readers! {
 crate::native::failure::named! {
     BitwardenConfigError: ["RuntimeError", "Exception"],
 }
+
+pub fn matches_loopback_hosts(value: &str) -> bool {
+    matches!(value, "localhost" | "127.0.0.1" | "::1" | "[::1]")
+}

@@ -36,3 +36,13 @@ impl Probes {
         self.0.clear()
     }
 }
+
+pub fn matches_pure_hooks(value: &str) -> bool {
+    matches!(
+        value,
+        "request_headers"
+            | "max_tokens_param"
+            | "reasoning_payload"
+            | "replays_function_thought_signature"
+    )
+}

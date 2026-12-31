@@ -117,3 +117,14 @@ pub fn plan(
     }
     Ok(Plan { skills, changes })
 }
+
+pub const ORDERED_ADVISORY_KEYS: &[&str] = &["lint_warnings", "lint_hint"];
+
+pub fn lookup_text_slot_owner(key: &str) -> Option<&'static str> {
+    match key {
+        "content" => Some("create (and a full-rewrite patch)"),
+        "new_string" => Some("a targeted patch (with old_string)"),
+        "file_content" => Some("write_file"),
+        _ => None,
+    }
+}

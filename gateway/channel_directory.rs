@@ -289,3 +289,13 @@ pub fn format_directory_for_display(directory: &Value) -> String {
         out.join("\n")
     }
 }
+
+pub fn matches_skip_session_discovery(value: &str) -> bool {
+    matches!(value, "local" | "api_server" | "webhook")
+}
+
+pub fn prefix_slack_raw_id_prefixes(value: &str) -> bool {
+    ["C0", "D0", "G0"]
+        .iter()
+        .any(|part| value.starts_with(part))
+}

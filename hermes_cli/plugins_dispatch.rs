@@ -320,6 +320,37 @@ crate::native::records::record! {
     }
 }
 
+pub fn matches_hook_timeout_bounded_hooks(value: &str) -> bool {
+    matches!(
+        value,
+        "on_tool_start"
+            | "post_tool_call"
+            | "transform_terminal_output"
+            | "transform_tool_result"
+            | "transform_llm_output"
+            | "pre_llm_call"
+            | "post_llm_call"
+            | "pre_api_request"
+            | "post_api_request"
+            | "api_request_error"
+            | "pre_auxiliary_call"
+            | "post_auxiliary_call"
+            | "pre_verify"
+            | "pre_background_review"
+            | "on_session_start"
+            | "on_session_end"
+            | "on_session_open"
+            | "on_steer_drained"
+            | "post_gateway_admission"
+            | "pre_command"
+            | "post_compaction"
+    )
+}
+
+pub fn matches_hook_caller_thread_hooks(value: &str) -> bool {
+    matches!(value, "subagent_stop" | "llm_http_response")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

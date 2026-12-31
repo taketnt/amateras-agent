@@ -13,13 +13,14 @@ pub fn authorize_goal(
     args: &str,
     admin: bool,
 ) -> Result<(), &'static str> {
-    if !policy.can_run(user, "goal") {
-        return Err("permission_denied");
-    }
     let mut words = args.split_whitespace();
     let verb = words.next().unwrap_or("").to_ascii_lowercase();
-    if matches!(verb.as_str(), "add" | "remove" | "subgoals") && !policy.can_run(user, "goal-add") {
-        return Err("goal_add_denied");
+    if !policy.can_run_form(user, "goal", args) {
+        return Err(if crate::hermes_cli::goal_command::is_subgoal_form(args) {
+            "goal_add_denied"
+        } else {
+            "permission_denied"
+        });
     }
     if verb == "gate" && words.next().is_some_and(|s| s.eq_ignore_ascii_case("add")) && !admin {
         return Err("gateway.goal.gate_add_admin_only");

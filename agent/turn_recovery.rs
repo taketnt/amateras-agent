@@ -773,6 +773,32 @@ crate::native::records::record! {
     }
 }
 
+pub const ORDERED_STREAM_DROP_MARKERS: &[&str] = &[
+    "connection lost",
+    "connection reset",
+    "connection closed",
+    "network connection",
+    "network error",
+    "terminated",
+];
+
+pub fn lookup_zai_policy_notes(key: &str) -> Option<&'static str> {
+    match key {
+        "zai_coding_overload_long" => Some(" (Z.AI Coding overload adaptive long backoff)"),
+        "zai_coding_overload_short" => Some(" (Z.AI Coding overload short retry)"),
+        _ => None,
+    }
+}
+
+pub fn lookup_welcome_surface_kinds(key: &str) -> Option<&'static str> {
+    match key {
+        "rate_limited" => Some("rate_limited"),
+        "at_capacity" | "admission_closed" => Some("at_capacity"),
+        "model_not_free" | "feature_not_free" => Some("model_not_free"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

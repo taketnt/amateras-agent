@@ -846,3 +846,11 @@ crate::native::records::record! {
         seed_diagnostics_on_first_push => false,
     }
 }
+
+pub fn lookup_npm_arch(key: &str) -> Option<&'static str> {
+    match key {
+        "amd64" => Some("x64"),
+        "arm64" => Some("arm64"),
+        _ => None,
+    }
+}

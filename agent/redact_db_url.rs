@@ -10,3 +10,10 @@ pub fn mask(text: &str) -> String {
     let safe = USERINFO.replace_all(text, "$1***@");
     PASSWORD.replace_all(&safe, "$1***").into_owned()
 }
+
+pub fn matches_userinfo_placeholder_words(value: &str) -> bool {
+    matches!(
+        value,
+        "password" | "passwd" | "pass" | "pw" | "pwd" | "secret" | "token"
+    )
+}

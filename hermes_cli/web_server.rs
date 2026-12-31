@@ -357,3 +357,7 @@ crate::hermes_cli::config::readers! {
         replay_coalesce_deltas,
     }
 }
+
+pub fn matches_query_token_api_paths(value: &str) -> bool {
+    matches!(value, "/api/files/download")
+}

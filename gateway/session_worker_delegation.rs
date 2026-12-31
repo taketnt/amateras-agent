@@ -84,3 +84,14 @@ pub(super) fn persist_worker_delegation(
     };
     Ok(json!({"value":value}))
 }
+
+pub fn lookup_delivery(key: &str) -> Option<&'static str> {
+    match key {
+        "claim" => Some("claim_delegation_delivery"),
+        "ack" => Some("ack_delegation_delivery"),
+        "drop" => Some("drop_delegation_delivery"),
+        "defer" => Some("defer_delegation_delivery"),
+        "release" => Some("release_delegation_delivery"),
+        _ => None,
+    }
+}

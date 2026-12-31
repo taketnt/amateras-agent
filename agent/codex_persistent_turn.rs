@@ -225,3 +225,9 @@ crate::native::records::record! {
         span: i64 => 0,
     }
 }
+
+pub const ORDERED_CODEX_ONLY_TOOLS: &[&str] = &[
+    "update_up_next",
+    "send_message_to_user_async",
+    "send_user_message_async",
+];

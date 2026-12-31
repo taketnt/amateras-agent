@@ -158,6 +158,17 @@ pub fn save_plugin_settings(
     Ok(values.keys().cloned().collect())
 }
 
+pub fn lookup_field_types(key: &str) -> Option<&'static str> {
+    match key {
+        "str" | "string" => Some("string"),
+        "int" | "integer" | "float" | "number" => Some("number"),
+        "bool" | "boolean" => Some("boolean"),
+        "list" | "array" | "dict" | "object" => Some("json"),
+        "secret" => Some("secret"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

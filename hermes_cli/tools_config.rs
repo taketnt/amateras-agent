@@ -218,6 +218,10 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_config_only_toolsets(value: &str) -> bool {
+    matches!(value, "stt")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

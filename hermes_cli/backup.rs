@@ -264,6 +264,29 @@ crate::native::failure::named! {
     BackupInProgressError: ["RuntimeError", "Exception"],
 }
 
+pub const ORDERED_QUICK_STATE_FILES: &[&str] = &[
+    "state.db",
+    "config.yaml",
+    ".env",
+    "auth.json",
+    "cron/jobs.json",
+    "cron/executions.db",
+    "gateway_state.json",
+    "channel_directory.json",
+    "channel_aliases.json",
+    "processes.json",
+    "gateway/discord_message_recovery.db",
+    "projects.db",
+    "response_store.db",
+    "memory_store.db",
+    "verification_evidence.db",
+    "kanban.db",
+    "kanban/boards",
+    "pairing",
+    "platforms/pairing",
+    "feishu_comment_pairing.json",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -203,6 +203,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_HOME", InputType::Text, None)]
 };
 
+pub fn matches_fresh_restart_supervisors(value: &str) -> bool {
+    matches!(value, "systemd" | "launchd" | "service" | "s6")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -547,3 +547,16 @@ crate::native::records::record! {
         diverged_at: String,
     }
 }
+
+pub fn lookup_kind_codes(key: &str) -> Option<&'static str> {
+    match key {
+        "model" => Some("m"),
+        "tools" => Some("t"),
+        "system" => Some("s"),
+        "user" => Some("u"),
+        "assistant" => Some("a"),
+        "tool" => Some("T"),
+        "other" => Some("o"),
+        _ => None,
+    }
+}

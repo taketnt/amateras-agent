@@ -212,6 +212,18 @@ pub fn execute_plan(
     Ok(saved)
 }
 
+pub fn lookup_archive_reasons(key: &str) -> Option<&'static str> {
+    match key {
+        "dirty" => Some("uncommitted changes"),
+        "unpushed" => Some("unpushed commits"),
+        _ => None,
+    }
+}
+
+pub fn matches_protected_branches(value: &str) -> bool {
+    matches!(value, "main" | "master" | "develop" | "dev" | "trunk")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

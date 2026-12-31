@@ -67,3 +67,5 @@ crate::native::records::record! {
         local_sidecar: bool,
     }
 }
+
+pub const ORDERED_HARNESS_PASSTHROUGH_KEYS: &[&str] = &["BROWSER_USE_API_KEY"];

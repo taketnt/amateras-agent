@@ -216,6 +216,25 @@ crate::native::failure::named! {
     StepFailed: ["RuntimeError", "Exception"],
 }
 
+pub fn matches_enabled(value: &str) -> bool {
+    matches!(
+        value,
+        "enabled" | "enabled-runtime" | "linked" | "linked-runtime" | "alias" | "indirect"
+    )
+}
+
+pub const ORDERED_RESTORE_STEPS: &[&str] = &[
+    "stop_gateway",
+    "restore_files",
+    "restore_gateway_service",
+    "start_old_backend",
+    "verify_old_backend",
+];
+
+pub fn matches_respawned(value: &str) -> bool {
+    matches!(value, "manual" | "startup-folder")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

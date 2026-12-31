@@ -345,6 +345,32 @@ pub fn alias_duplicate_occurrence_wire_ids(
     paired
 }
 
+pub fn matches_provisional_finish_reasons(value: &str) -> bool {
+    matches!(value, "verification_required" | "verify_hook_continue")
+}
+
+pub fn matches_no_effect_tool_names(value: &str) -> bool {
+    matches!(
+        value,
+        "read_file"
+            | "search_files"
+            | "session_search"
+            | "skill_view"
+            | "skills_list"
+            | "web_extract"
+            | "web_search"
+            | "vision_analyze"
+            | "browser_snapshot"
+            | "browser_get_images"
+            | "browser_console"
+            | "read_terminal"
+            | "read_window_below"
+            | "kanban_show"
+            | "kanban_list"
+            | "kanban_attachments"
+    )
+}
+
 #[cfg(test)]
 mod wire_ownership_tests {
     use super::*;

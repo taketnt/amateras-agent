@@ -24,13 +24,20 @@ pub struct Access<'a> {
 }
 impl Access<'_> {
     pub fn permits(&self, name: &str) -> bool {
+        self.permits_form(name, "")
+    }
+    fn permits_form(&self, name: &str, args: &str) -> bool {
         let platform = self.source["platform"].as_str().unwrap_or("");
         self.authenticated
             && !self.user.is_empty()
             && supported(platform)
             && self.source["is_bot"] != true
             && self.source["delivered_via_upstream_relay"] != true
-            && self.policy.can_run(self.user, name)
+            && (if name == "goal" {
+                self.policy.can_run_form(self.user, name, args)
+            } else {
+                self.policy.can_run(self.user, name)
+            })
             && !matches!(name, "login" | "billing" | "topup" | "yolo")
     }
     pub fn help(&self, gate: impl Fn(&str) -> bool) -> Vec<Value> {
@@ -59,7 +66,7 @@ impl Access<'_> {
             .iter()
             .find(|c| c.name == name)
             .ok_or("unknown_command")?;
-        if !self.permits(&name) || !cmd.gateway_config_gate.is_none_or(&gate) {
+        if !self.permits_form(&name, &args) || !cmd.gateway_config_gate.is_none_or(&gate) {
             return Err("permission_denied");
         }
         let mut intent = json!({"name":name,"args":args,"platform":self.source["platform"]});

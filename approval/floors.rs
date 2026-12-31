@@ -166,3 +166,7 @@ pub fn check_command(command: &str, approvals: &Value) -> Result<(), &'static st
     }
     Ok(())
 }
+
+pub fn matches_prefix_words(value: &str) -> bool {
+    matches!(value, "builtin" | "command" | "time" | "!")
+}

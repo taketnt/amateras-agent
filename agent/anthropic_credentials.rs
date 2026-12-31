@@ -44,3 +44,5 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 crate::native::failure::named! {
     KeychainUnreadableError: ["RuntimeError", "Exception"],
 }
+
+pub const ORDERED_SPENT_REFRESH_TOKEN_KEYS: &[&str] = &["refreshTokenExpiresAt"];

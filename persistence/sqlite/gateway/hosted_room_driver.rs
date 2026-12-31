@@ -824,3 +824,28 @@ impl HostedRoomDriverRepository for HostedStore {
         self.with(placement,false,|c|rows(c,"SELECT * FROM hosted_room_driver_tasks WHERE room_id=? AND thread_id=? AND turn_id=?",params![identity.room_id(),identity.thread_id(),identity.turn_id()])?.pop().map(task).transpose())
     }
 }
+
+pub const ORDERED_TASK_COLUMN_ORDER: &[&str] = &[
+    "room_id",
+    "task_id",
+    "thread_id",
+    "turn_id",
+    "source_event_seq",
+    "payload_json",
+    "payload_digest",
+    "status",
+    "execution_generation",
+    "cancel_generation",
+    "run_gateway_id",
+    "run_process_generation",
+    "run_lease_generation",
+    "cancel_id",
+    "settlement_id",
+    "settlement_status",
+    "result_json",
+    "created_at",
+    "updated_at",
+    "started_at",
+    "terminal_at",
+    "indeterminate_at",
+];

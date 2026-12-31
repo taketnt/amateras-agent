@@ -42,3 +42,10 @@ crate::native::records::labels! {
         Unsupported => "unsupported",
     }
 }
+
+pub fn matches_remote_env_backends(value: &str) -> bool {
+    matches!(
+        value,
+        "docker" | "modal" | "ssh" | "daytona" | "vercel_sandbox"
+    )
+}

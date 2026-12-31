@@ -149,3 +149,84 @@ crate::native::records::record! {
 crate::native::failure::named! {
     CodexUnsupportedVideoError: ["ValueError", "Exception"],
 }
+
+pub fn matches_role_message_phases(value: &str) -> bool {
+    matches!(value, "commentary" | "final_answer")
+}
+
+pub fn lookup_audio_role_omissions(key: &str) -> Option<&'static str> {
+    match key {
+        "assistant" => Some("only user messages can carry audio"),
+        "tool" => Some("this endpoint takes audio only in user messages"),
+        _ => None,
+    }
+}
+
+pub fn matches_responses_builtin_tool_types(value: &str) -> bool {
+    matches!(
+        value,
+        "web_search"
+            | "web_search_preview"
+            | "file_search"
+            | "code_interpreter"
+            | "image_generation"
+            | "computer_use_preview"
+            | "local_shell"
+            | "clock"
+    )
+}
+
+pub fn matches_video_part_types(value: &str) -> bool {
+    matches!(value, "video" | "video_url" | "input_video")
+}
+
+pub fn matches_response_message_statuses(value: &str) -> bool {
+    matches!(value, "completed" | "incomplete" | "in_progress")
+}
+
+pub fn matches_text_part_types(value: &str) -> bool {
+    matches!(value, "text" | "input_text" | "output_text")
+}
+
+pub fn matches_image_part_types(value: &str) -> bool {
+    matches!(value, "image_url" | "input_image")
+}
+
+pub fn matches_audio_part_types(value: &str) -> bool {
+    matches!(value, "audio" | "input_audio")
+}
+
+pub const ORDERED_OPENAI_ALL_TURNS_FAMILIES: &[&str] = &["gpt-5.4", "gpt-5.5", "gpt-5.6", "gpt-6"];
+
+pub fn matches_server_side_tool_call_types(value: &str) -> bool {
+    matches!(
+        value,
+        "web_search_call"
+            | "file_search_call"
+            | "code_interpreter_call"
+            | "image_generation_call"
+            | "computer_call"
+            | "local_shell_call"
+            | "mcp_call"
+            | "clock_call"
+    )
+}
+
+pub fn lookup_audio_media_types(key: &str) -> Option<&'static str> {
+    match key {
+        "wav" | "x-wav" | "wave" | "vnd.wave" => Some("audio/wav"),
+        "mp3" | "mpeg" => Some("audio/mpeg"),
+        "m4a" | "x-m4a" | "mp4" => Some("audio/mp4"),
+        "webm" => Some("audio/webm"),
+        "ogg" => Some("audio/ogg"),
+        _ => None,
+    }
+}
+
+pub fn matches_client_video_call_types(value: &str) -> bool {
+    matches!(value, "video_metadata_call" | "video_read_call")
+}
+
+pub fn matches_incomplete_statuses(value: &str) -> bool {
+    matches!(value, "queued" | "in_progress" | "incomplete")
+}

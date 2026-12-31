@@ -247,3 +247,9 @@ pub fn operation(
     }
     Ok(out)
 }
+
+pub const ORDERED_RUN_JOB_FLAGS: &[&str] = &[
+    "_model_unreachable",
+    "_session_storage_busy",
+    "_quota_hold_seconds",
+];

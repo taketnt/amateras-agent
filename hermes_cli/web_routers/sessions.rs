@@ -185,3 +185,37 @@ pub const MANAGE_ROUTER: &[Route] = &[
         .router("sessions")
         .body("SessionPrune", true),
 ];
+
+pub const ORDERED_PRUNE_ROW_KEYS: &[&str] = &[
+    "id",
+    "source",
+    "title",
+    "model",
+    "started_at",
+    "last_active",
+    "message_count",
+];
+
+pub const ORDERED_PRUNE_STR_FILTERS: &[&str] = &[
+    "source",
+    "title_like",
+    "end_reason",
+    "cwd_prefix",
+    "model_like",
+    "provider",
+    "user_id",
+    "chat_id",
+    "chat_type",
+    "branch_like",
+];
+
+pub const ORDERED_PRUNE_NUM_FILTERS: &[&str] = &[
+    "min_messages",
+    "max_messages",
+    "min_tokens",
+    "max_tokens",
+    "min_cost",
+    "max_cost",
+    "min_tool_calls",
+    "max_tool_calls",
+];

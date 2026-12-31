@@ -29,3 +29,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("AMATERAS_KANBAN_TURN_RECOVERY", InputType::Text, None),
     ]
 };
+
+pub fn matches_off_values(value: &str) -> bool {
+    matches!(value, "0" | "false" | "no" | "off")
+}

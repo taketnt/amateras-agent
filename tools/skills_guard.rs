@@ -31,3 +31,132 @@ pub fn inspect(files: &Files) -> Result<Vec<Finding>, &'static str> {
     }
     Ok(findings)
 }
+
+pub fn matches_shell_keywords(value: &str) -> bool {
+    matches!(
+        value,
+        "if" | "then"
+            | "else"
+            | "elif"
+            | "fi"
+            | "do"
+            | "done"
+            | "while"
+            | "until"
+            | "!"
+            | "{"
+            | "}"
+            | "esac"
+            | "coproc"
+    )
+}
+
+pub fn matches_docstring_exempt_pattern_ids(value: &str) -> bool {
+    matches!(value, "python_os_environ")
+}
+
+pub fn matches_transparent_prefixes(value: &str) -> bool {
+    matches!(
+        value,
+        "sudo"
+            | "doas"
+            | "su"
+            | "runuser"
+            | "env"
+            | "nohup"
+            | "nice"
+            | "ionice"
+            | "time"
+            | "timeout"
+            | "stdbuf"
+            | "chrt"
+            | "taskset"
+            | "setsid"
+            | "unbuffer"
+            | "exec"
+            | "command"
+            | "builtin"
+            | "eval"
+            | "xargs"
+            | "parallel"
+            | "watch"
+            | "strace"
+            | "ltrace"
+            | "nsenter"
+            | "chroot"
+            | "flock"
+            | "firejail"
+            | "proxychains"
+            | "proxychains4"
+            | "torsocks"
+            | "busybox"
+            | "ssh"
+            | "docker"
+            | "podman"
+            | "kubectl"
+            | "systemd-run"
+            | "caffeinate"
+    )
+}
+
+pub fn matches_js_suffixes(value: &str) -> bool {
+    matches!(
+        value,
+        ".js" | ".mjs" | ".cjs" | ".jsx" | ".ts" | ".mts" | ".cts" | ".tsx" | ""
+    )
+}
+
+pub fn matches_doc_note_ids(value: &str) -> bool {
+    matches!(value, "sudo_usage" | "bind_all_interfaces")
+}
+
+pub fn matches_padded_code_exempt_suffixes(value: &str) -> bool {
+    matches!(value, ".md" | ".txt" | ".html" | ".xml" | ".tex" | ".css")
+}
+
+pub const ORDERED_SOURCE_PREFIX_ALIASES: &[&str] =
+    &["skills-sh/", "skills.sh/", "skils-sh/", "skils.sh/"];
+
+pub const ORDERED_TRUSTED_REPOS: &[&str] = &[
+    "openai/skills",
+    "anthropics/skills",
+    "huggingface/skills",
+    "NVIDIA/skills",
+    "wandb/skills",
+    "qdrant/skills",
+    "pinecone-io/skills",
+    "makenotion/skills",
+    "Airtable/skills",
+    "Shopify/Shopify-AI-Toolkit",
+];
+
+pub fn matches_suspicious_binary_extensions(value: &str) -> bool {
+    matches!(
+        value,
+        ".exe"
+            | ".dll"
+            | ".so"
+            | ".dylib"
+            | ".bin"
+            | ".dat"
+            | ".com"
+            | ".msi"
+            | ".dmg"
+            | ".app"
+            | ".deb"
+            | ".rpm"
+    )
+}
+
+pub fn matches_path_reference_pattern_ids(value: &str) -> bool {
+    matches!(
+        value,
+        "ssh_dir_access"
+            | "aws_dir_access"
+            | "gpg_dir_access"
+            | "kube_dir_access"
+            | "docker_dir_access"
+            | "ssh_backdoor"
+            | "system_passwd_access"
+    )
+}

@@ -242,3 +242,16 @@ crate::native::failure::named! {
     CrossAgentHandleRefused: ["PermissionError", "OSError", "Exception"],
     HostedSandboxRequired: ["RuntimeError", "Exception"],
 }
+
+pub const ORDERED_REQUIRED_OPERATIONS: &[&str] = &[
+    "execute",
+    "cleanup",
+    "start_process",
+    "attach_process",
+    "stop_process",
+    "stop_idle",
+];
+
+pub fn matches_lifecycle(value: &str) -> bool {
+    matches!(value, "cleanup" | "stop_idle")
+}

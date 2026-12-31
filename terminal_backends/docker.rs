@@ -274,3 +274,17 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_DOCKER_BINARY", InputType::Text, None)]
 };
+
+pub const ORDERED_HOST_CWD_FALLBACK_MOUNTS: &[&str] = &["/host-cwd", "/host-cwd-2", "/host-cwd-3"];
+
+pub fn matches_s6_init_entrypoints(value: &str) -> bool {
+    matches!(value, "/init" | "/package/admin/s6-overlay/command/init")
+}
+
+pub const ORDERED_DOCKER_SEARCH_PATHS: &[&str] = &[
+    "/usr/local/bin/docker",
+    "/opt/homebrew/bin/docker",
+    "/Applications/Docker.app/Contents/Resources/bin/docker",
+];
+
+pub const ORDERED_NETWORK_FLAGS: &[&str] = &["--network", "--net"];

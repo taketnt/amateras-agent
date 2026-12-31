@@ -264,6 +264,15 @@ pub fn local() -> &'static Facts {
     static LOCAL: OnceLock<Facts> = OnceLock::new();
     LOCAL.get_or_init(collect)
 }
+pub fn lookup_windows_build_arch(key: &str) -> Option<&'static str> {
+    match key {
+        "win-amd64" => Some("amd64"),
+        "win-arm64" => Some("arm64"),
+        "win32" => Some("x86"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

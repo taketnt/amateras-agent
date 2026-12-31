@@ -317,3 +317,42 @@ pub fn hardline_detection_variants(command: &str) -> Result<Vec<String>, Incompl
 pub fn requires_review(command: &str) -> bool {
     segments(command).is_err()
 }
+
+pub fn matches_su_value_long(value: &str) -> bool {
+    matches!(
+        value,
+        "--shell" | "--group" | "--supp-group" | "--whitelist-environment" | "--user"
+    )
+}
+
+pub fn matches_wrapper_words(value: &str) -> bool {
+    matches!(
+        value,
+        "sudo"
+            | "doas"
+            | "env"
+            | "exec"
+            | "nohup"
+            | "setsid"
+            | "time"
+            | "command"
+            | "builtin"
+            | "nice"
+            | "ionice"
+            | "stdbuf"
+            | "timeout"
+            | "xargs"
+            | "prlimit"
+            | "flock"
+            | "unbuffer"
+            | "screen"
+    )
+}
+
+pub fn matches_literal_heredoc_readers(value: &str) -> bool {
+    matches!(value, "cat" | "tee")
+}
+
+pub fn matches_multi_call_words(value: &str) -> bool {
+    matches!(value, "busybox" | "toybox")
+}

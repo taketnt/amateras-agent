@@ -107,6 +107,14 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("PROGRAMDATA", InputType::Text, None)]
 };
 
+pub fn matches_actions_without_serving(value: &str) -> bool {
+    matches!(value, "register" | "password")
+}
+
+pub fn matches_startup_suffixes(value: &str) -> bool {
+    matches!(value, ".lnk" | ".cmd" | ".bat" | ".vbs" | ".ps1")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

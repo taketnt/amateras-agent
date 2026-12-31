@@ -324,6 +324,84 @@ pub fn restore_interrupted_pull(host: &mut impl RecoveryHost) -> Result<bool, St
     Ok(changed)
 }
 
+pub fn matches_git_value_options(value: &str) -> bool {
+    matches!(
+        value,
+        "-C" | "-c"
+            | "--git-dir"
+            | "--work-tree"
+            | "--namespace"
+            | "--config-env"
+            | "--super-prefix"
+            | "--attr-source"
+    )
+}
+
+pub fn matches_reader_git(value: &str) -> bool {
+    matches!(
+        value,
+        "annotate"
+            | "blame"
+            | "cat-file"
+            | "check-attr"
+            | "check-ignore"
+            | "check-mailmap"
+            | "check-ref-format"
+            | "cherry"
+            | "count-objects"
+            | "describe"
+            | "diff"
+            | "diff-files"
+            | "diff-index"
+            | "diff-tree"
+            | "for-each-ref"
+            | "fsmonitor--daemon"
+            | "grep"
+            | "help"
+            | "log"
+            | "ls-files"
+            | "ls-remote"
+            | "ls-tree"
+            | "merge-base"
+            | "name-rev"
+            | "range-diff"
+            | "rev-list"
+            | "rev-parse"
+            | "shortlog"
+            | "show"
+            | "show-branch"
+            | "show-ref"
+            | "status"
+            | "var"
+            | "verify-commit"
+            | "verify-tag"
+            | "version"
+            | "whatchanged"
+            | "credential"
+            | "credential-cache"
+            | "credential-store"
+            | "fetch"
+            | "fetch-pack"
+            | "http-fetch"
+            | "index-pack"
+            | "pack-objects"
+            | "remote-http"
+            | "remote-https"
+            | "upload-pack"
+    )
+}
+
+pub fn matches_never_locks(value: &str) -> bool {
+    matches!(value, "credential-cache--daemon" | "fsmonitor--daemon")
+}
+
+pub const ORDERED_GIT_LOCATION_ENV: &[&str] = &[
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

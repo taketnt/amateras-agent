@@ -7,3 +7,29 @@ pub fn check_origin(expected: &Origin, host: &str, origin: Option<&str>) -> Resu
     }
     Ok(())
 }
+
+pub fn matches_loopback_host_values(value: &str) -> bool {
+    matches!(value, "localhost" | "127.0.0.1" | "::1")
+}
+
+pub fn matches_relay_headers(value: &str) -> bool {
+    matches!(
+        value,
+        "forwarded"
+            | "x-forwarded-for"
+            | "x-forwarded-host"
+            | "x-forwarded-proto"
+            | "x-forwarded-port"
+            | "x-forwarded-server"
+            | "x-forwarded-prefix"
+            | "x-real-ip"
+            | "cf-connecting-ip"
+            | "cf-ray"
+            | "true-client-ip"
+            | "via"
+    )
+}
+
+pub fn matches_loopback_hosts(value: &str) -> bool {
+    matches!(value, "127.0.0.1" | "::1" | "localhost" | "testclient")
+}

@@ -253,6 +253,8 @@ pub fn cmd_fallback_check(config: &Value, live: bool, host: &mut impl Diagnostic
         "dropped_entries":describe_dropped_fallback_entries(config)})
 }
 
+pub const ORDERED_NOT_PROBED: &[&str] = &["auto", "moa"];
+
 #[cfg(test)]
 mod tests {
     use super::*;

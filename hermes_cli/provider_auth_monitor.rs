@@ -136,6 +136,17 @@ impl Monitor {
     }
 }
 
+pub const ORDERED_MATERIAL_KEYS: &[&str] = &[
+    "id",
+    "access_token",
+    "refresh_token",
+    "id_token",
+    "expires_at",
+    "expires_at_ms",
+    "auth_type",
+    "source",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

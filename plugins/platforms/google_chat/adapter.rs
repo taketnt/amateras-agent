@@ -882,3 +882,6 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("GOOGLE_CHAT_SERVICE_ACCOUNT_JSON", InputType::Text, None),
     ]
 };
+
+pub const ORDERED_TRANSPORT_ERROR_PHRASES: &[&str] =
+    &["timeout", "timed out", "broken pipe", "remote disconnected"];

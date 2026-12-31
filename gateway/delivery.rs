@@ -325,3 +325,10 @@ crate::native::records::record! {
         unknown_platform => null,
     }
 }
+
+pub const ORDERED_THREAD_ROUTING_KEYS: &[&str] = &[
+    "thread_id",
+    "message_thread_id",
+    "direct_messages_topic_id",
+    "telegram_direct_messages_topic_id",
+];

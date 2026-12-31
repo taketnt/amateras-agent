@@ -265,3 +265,12 @@ crate::hermes_cli::config::readers! {
         transport_fallback,
     }
 }
+
+pub fn lookup_unattended_turn_starters(key: &str) -> Option<&'static str> {
+    match key {
+        "kanban_wake" => Some("a Kanban notification"),
+        "process_notification" => Some("a background process notification"),
+        "delegation_result" => Some("a background delegation's result"),
+        _ => None,
+    }
+}

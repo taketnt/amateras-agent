@@ -222,3 +222,5 @@ crate::hermes_cli::config::readers! {
         skills_guard_agent_created ["skills", "guard_agent_created"],
     }
 }
+
+pub const ORDERED_ALLOWED_SUBDIRS: &[&str] = &["references", "templates", "scripts", "assets"];

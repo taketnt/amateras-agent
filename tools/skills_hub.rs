@@ -13,3 +13,5 @@ pub fn parse_index(source: &str, rows: &Value) -> Result<Vec<SkillMeta>, &'stati
         .map(|v| SkillMeta::from_row(source, v).ok_or("invalid skill entry"))
         .collect()
 }
+
+pub const ORDERED_CREDENTIAL_HEADERS: &[&str] = &["authorization", "proxy-authorization", "cookie"];

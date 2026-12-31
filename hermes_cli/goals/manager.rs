@@ -440,6 +440,40 @@ crate::native::records::record! {
     }
 }
 
+pub fn lookup_contract_labels(key: &str) -> Option<&'static str> {
+    match key {
+        "outcome" => Some("Outcome"),
+        "verification" => Some("Verification"),
+        "constraints" => Some("Constraints"),
+        "boundaries" => Some("Boundaries"),
+        "stop_when" => Some("Stop when blocked"),
+        _ => None,
+    }
+}
+
+pub fn lookup_contract_aliases(key: &str) -> Option<&'static str> {
+    match key {
+        "outcome" | "goal" | "done" | "done when" => Some("outcome"),
+        "verification" | "verify" | "verified by" | "evidence" | "proof" => Some("verification"),
+        "constraints" | "constraint" | "preserve" | "must not" | "do not change" => {
+            Some("constraints")
+        }
+        "boundaries" | "boundary" | "scope" | "allowed" | "files" => Some("boundaries"),
+        "stop when" | "stop_when" | "blocked" | "stop if blocked" | "give up when" => {
+            Some("stop_when")
+        }
+        _ => None,
+    }
+}
+
+pub const ORDERED_CONTRACT_FIELDS: &[&str] = &[
+    "outcome",
+    "verification",
+    "constraints",
+    "boundaries",
+    "stop_when",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

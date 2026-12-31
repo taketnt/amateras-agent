@@ -607,3 +607,13 @@ impl<H: ProcessHost> ProcessRegistry<H> {
         ))
     }
 }
+
+pub const ORDERED_WATCHER_ROUTE_KEYS: &[&str] = &[
+    "platform",
+    "chat_id",
+    "user_id",
+    "user_name",
+    "thread_id",
+    "message_id",
+    "private_to",
+];

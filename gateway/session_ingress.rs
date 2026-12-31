@@ -316,3 +316,21 @@ impl DeliveryState {
         self.completed.remove(id);
     }
 }
+
+pub fn matches_content_clauses(value: &str) -> bool {
+    matches!(
+        value,
+        "text"
+            | "auto_skill"
+            | "channel_prompt"
+            | "channel_context"
+            | "reply_expected"
+            | "media_urls"
+            | "media_types"
+            | "media_text_inlined"
+            | "media_types_length"
+            | "media_text_inlined_length"
+            | "media_filenames"
+            | "media_filenames_length"
+    )
+}

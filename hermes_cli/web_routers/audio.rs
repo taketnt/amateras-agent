@@ -72,3 +72,27 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("ELEVENLABS_API_KEY", InputType::Text, None)]
 };
+
+pub fn lookup_speak_mime_by_ext(key: &str) -> Option<&'static str> {
+    match key {
+        ".mp3" => Some("audio/mpeg"),
+        ".ogg" | ".opus" => Some("audio/ogg"),
+        ".wav" => Some("audio/wav"),
+        ".flac" => Some("audio/flac"),
+        _ => None,
+    }
+}
+
+pub fn lookup_audio_mime_extensions(key: &str) -> Option<&'static str> {
+    match key {
+        "audio/aac" => Some(".aac"),
+        "audio/flac" => Some(".flac"),
+        "audio/m4a" | "audio/x-m4a" => Some(".m4a"),
+        "audio/mp3" | "audio/mpeg" => Some(".mp3"),
+        "audio/mp4" => Some(".mp4"),
+        "audio/ogg" => Some(".ogg"),
+        "audio/wav" | "audio/wave" | "audio/x-wav" => Some(".wav"),
+        "audio/webm" | "video/webm" => Some(".webm"),
+        _ => None,
+    }
+}

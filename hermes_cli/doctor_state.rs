@@ -183,6 +183,11 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("TMPDIR", InputType::Text, None)]
 };
 
+pub const ORDERED_MALFORMED_DB_MARKERS: &[&str] = &[
+    "malformed database schema",
+    "database disk image is malformed",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

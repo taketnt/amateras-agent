@@ -364,6 +364,59 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+pub fn matches_delegated_child_denied_board_actions(value: &str) -> bool {
+    matches!(
+        value,
+        "create"
+            | "new"
+            | "rm"
+            | "remove"
+            | "delete"
+            | "switch"
+            | "use"
+            | "rename"
+            | "set-default-workdir"
+            | "import"
+    )
+}
+
+pub fn matches_delegated_child_denied_actions(value: &str) -> bool {
+    matches!(
+        value,
+        "init"
+            | "create"
+            | "swarm"
+            | "assign"
+            | "reclaim"
+            | "reassign"
+            | "link"
+            | "unlink"
+            | "claim"
+            | "comment"
+            | "attach"
+            | "attach-rm"
+            | "complete"
+            | "edit"
+            | "block"
+            | "schedule"
+            | "unblock"
+            | "promote"
+            | "archive"
+            | "dispatch"
+            | "daemon"
+            | "repair"
+            | "heartbeat"
+            | "notify-subscribe"
+            | "notify-unsubscribe"
+            | "specify"
+            | "decompose"
+            | "request-review"
+            | "request-changes"
+            | "reopen-review"
+            | "gc"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

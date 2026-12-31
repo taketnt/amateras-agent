@@ -1002,3 +1002,10 @@ impl SessionReading<'_> {
         result
     }
 }
+
+pub fn matches_context_sources(value: &str) -> bool {
+    matches!(
+        value,
+        "local_estimate" | "provider_usage" | "provider_usage_plus_estimate"
+    )
+}

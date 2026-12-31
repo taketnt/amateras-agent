@@ -144,3 +144,18 @@ pub fn deliver_local(
     let params = json!({"id":id,"profile":profile,"session_id":pin["session_id"],"message":plan.message,"author":plan.author});
     live_delivery::deliver_to_live_owner(store, host, actor, &params, now)
 }
+
+pub fn lookup_blocked_detail(key: &str) -> Option<&'static str> {
+    match key {
+        "waiting_approval" => {
+            Some("is waiting for its user to approve a command in its own Bot Chat")
+        }
+        "waiting_clarify" => {
+            Some("is waiting for its user to answer a question in its own Bot Chat")
+        }
+        "paused" => {
+            Some("is not starting new turns right now (its gateway is restarting or updating)")
+        }
+        _ => None,
+    }
+}

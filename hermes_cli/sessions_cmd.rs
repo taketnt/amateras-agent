@@ -480,6 +480,42 @@ pub fn run(words: &[&str]) -> Result<String, (i32, String)> {
     }
 }
 
+pub const ORDERED_FILTER_ARGS: &[&str] = &[
+    "older_than",
+    "newer_than",
+    "before",
+    "after",
+    "source",
+    "title",
+    "end_reason",
+    "cwd",
+    "min_messages",
+    "max_messages",
+    "model",
+    "provider",
+    "user",
+    "chat_id",
+    "chat_type",
+    "branch",
+    "min_tokens",
+    "max_tokens",
+    "min_cost",
+    "max_cost",
+    "min_tool_calls",
+    "max_tool_calls",
+];
+
+pub fn lookup_backfill_labels(key: &str) -> Option<&'static str> {
+    match key {
+        "backfill" => Some("Rebuilding index"),
+        _ => None,
+    }
+}
+
+pub fn matches_held_store_actions(value: &str) -> bool {
+    matches!(value, "optimize" | "optimize-storage" | "prune")
+}
+
 #[cfg(test)]
 mod cli_tests {
     use super::*;

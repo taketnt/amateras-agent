@@ -102,3 +102,11 @@ crate::native::records::record! {
         backoff_s: f64,
     }
 }
+
+pub fn matches_watchdog_exit_reasons(value: &str) -> bool {
+    matches!(value, "loop_liveness_watchdog" | "shutdown_watchdog")
+}
+
+pub fn matches_drainable_gateway_states(value: &str) -> bool {
+    matches!(value, "running" | "degraded")
+}

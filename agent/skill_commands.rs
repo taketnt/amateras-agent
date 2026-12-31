@@ -208,3 +208,7 @@ crate::hermes_cli::config::readers! {
         skills,
     }
 }
+
+pub fn matches_scan_skip_parts(value: &str) -> bool {
+    matches!(value, ".git" | ".github" | ".hub" | ".archive" | ".locks")
+}

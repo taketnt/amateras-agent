@@ -22,3 +22,9 @@ crate::native::records::record! {
         report: String => "",
     }
 }
+
+pub const ORDERED_FULL_LOGS: &[&str] = &["agent", "gateway", "gui", "desktop", "update", "handoff"];
+
+pub const ORDERED_REPORT_LOGS: &[&str] = &[
+    "agent", "errors", "gateway", "gui", "desktop", "update", "handoff",
+];

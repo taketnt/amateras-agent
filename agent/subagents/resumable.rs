@@ -285,3 +285,7 @@ impl<'a> Resumable<'a> {
         self.put(id, &write, Some(&old), now)
     }
 }
+
+pub fn matches_finished(value: &str) -> bool {
+    matches!(value, "resumable" | "completed" | "stopped" | "superseded")
+}

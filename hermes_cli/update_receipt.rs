@@ -271,6 +271,10 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_not_expected_states(value: &str) -> bool {
+    matches!(value, "stopped" | "startup_failed")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

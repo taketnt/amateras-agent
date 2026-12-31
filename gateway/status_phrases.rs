@@ -158,3 +158,5 @@ pub fn choose_status_phrase(
     recent.drain(..recent.len().saturating_sub(6));
     choice
 }
+
+pub const ORDERED_YAML_SUFFIXES: &[&str] = &[".yaml", ".yml"];

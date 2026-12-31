@@ -59,3 +59,19 @@ impl Revocation {
 crate::native::failure::named! {
     SkillRevoked: ["Exception"],
 }
+
+pub const ORDERED_REPO_METADATA: &[&str] = &["source_url", "repo_url", "upstream_repo"];
+
+pub fn lookup_repo_hosts(key: &str) -> Option<&'static str> {
+    match key {
+        "github.com" | "raw.githubusercontent.com" | "codeload.github.com" | "skills.sh" => {
+            Some("")
+        }
+        "api.github.com" => Some("repos"),
+        "cdn.jsdelivr.net" => Some("gh"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_SKILLS_SH_PREFIXES: &[&str] =
+    &["skills-sh/", "skills.sh/", "skils-sh/", "skils.sh/"];

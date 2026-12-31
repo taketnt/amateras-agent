@@ -173,6 +173,14 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+pub fn lookup_warp_last_broken(key: &str) -> Option<&'static str> {
+    match key {
+        "stable" => Some("v0.2026.03.25.08.24.stable_05"),
+        "preview" => Some("v0.2026.03.25.08.24.preview_05"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

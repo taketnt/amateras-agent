@@ -236,6 +236,17 @@ impl Tree {
     }
 }
 
+pub fn lookup_preserve_reasons(key: &str) -> Option<&'static str> {
+    match key {
+        "dirty" => Some("uncommitted changes"),
+        "unpushed" => Some("unpushed commits"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_REMOTE_TRUNK_CANDIDATES: &[&str] =
+    &["origin/HEAD", "origin/main", "origin/master"];
+
 #[cfg(test)]
 mod tests {
     use super::*;

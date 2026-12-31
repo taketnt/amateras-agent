@@ -190,3 +190,7 @@ crate::native::records::record! {
         config: Option<serde_json::Map<String, serde_json::Value>>,
     }
 }
+
+pub fn matches_native_sdk_providers(value: &str) -> bool {
+    matches!(value, "bedrock" | "vertex" | "google" | "google-genai")
+}

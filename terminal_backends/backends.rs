@@ -556,3 +556,14 @@ crate::hermes_cli::config::readers! {
         passthrough_env => true,
     }
 }
+
+pub fn matches_bound_env_types(value: &str) -> bool {
+    matches!(value, "device")
+}
+
+pub fn lookup_probe_failed_reasons(key: &str) -> Option<&'static str> {
+    match key {
+        "docker" => Some("Docker is installed but the Docker daemon is not running"),
+        _ => None,
+    }
+}

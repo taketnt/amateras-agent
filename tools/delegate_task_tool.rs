@@ -108,3 +108,5 @@ pub(super) fn narrow(schema: &mut serde_json::Value, max: usize, independent: bo
     }
     true
 }
+
+pub const ORDERED_MODEL_HIDDEN_TASK_FIELDS: &[&str] = &["acp_command", "acp_args"];

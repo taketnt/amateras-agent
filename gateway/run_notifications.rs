@@ -399,3 +399,15 @@ pub fn process_completion_event(
     }
     e
 }
+
+pub fn matches_video_exts(value: &str) -> bool {
+    matches!(value, ".mp4" | ".mov" | ".avi" | ".mkv" | ".webm" | ".3gp")
+}
+
+pub fn matches_image_exts(value: &str) -> bool {
+    matches!(value, ".jpg" | ".jpeg" | ".png" | ".webp" | ".gif")
+}
+
+pub fn matches_self_clearing_storage_causes(value: &str) -> bool {
+    matches!(value, "compression" | "compression_closed" | "turn_lease")
+}

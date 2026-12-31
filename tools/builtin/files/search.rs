@@ -662,6 +662,24 @@ fn run(
     Ok(result)
 }
 
+pub const ORDERED_MACOS_TCC_PROTECTED_HOME_DIRS: &[&str] = &[
+    "Desktop",
+    "Documents",
+    "Downloads",
+    "Library",
+    "Movies",
+    "Music",
+    "Pictures",
+];
+
+pub fn lookup_output_mode_flags(key: &str) -> Option<&'static str> {
+    match key {
+        "files_only" => Some("-l"),
+        "count" => Some("-c"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

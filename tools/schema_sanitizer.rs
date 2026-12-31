@@ -430,3 +430,10 @@ pub fn strip_slash_enum(tools: &mut [Value]) -> usize {
         }
     })
 }
+
+pub fn matches_non_schema_list_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "required" | "enum" | "examples" | "dependentRequired"
+    )
+}

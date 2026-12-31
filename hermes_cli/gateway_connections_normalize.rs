@@ -304,6 +304,10 @@ crate::native::failure::named! {
     ConnectionStoreBusy: ["RuntimeError", "Exception"],
 }
 
+pub fn matches_kinds(value: &str) -> bool {
+    matches!(value, "local" | "remote" | "cloud" | "ssh")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

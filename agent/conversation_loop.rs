@@ -386,6 +386,22 @@ fn drive(
     Err("step budget exhausted".into())
 }
 
+pub const ORDERED_CTX_FIELDS: &[&str] = &[
+    "user_message",
+    "original_user_message",
+    "conversation_history",
+    "effective_task_id",
+    "turn_id",
+    "_should_review_memory",
+    "_plugin_user_context",
+    "_ext_prefetch_cache",
+    "messages",
+    "active_system_prompt",
+    "current_turn_user_idx",
+    "_preflight_compression_blocked",
+    "_spoken_reply_note",
+];
+
 #[cfg(test)]
 mod continuation_loop_tests {
     use super::*;

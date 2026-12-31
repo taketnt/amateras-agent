@@ -382,6 +382,34 @@ crate::native::records::record! {
     }
 }
 
+pub fn matches_mcp_auth_modes(value: &str) -> bool {
+    matches!(value, "oauth" | "none")
+}
+
+pub fn matches_shells(value: &str) -> bool {
+    matches!(
+        value,
+        "sh" | "bash" | "zsh" | "dash" | "ksh" | "cmd" | "powershell" | "pwsh"
+    )
+}
+
+pub fn matches_loopback_hosts(value: &str) -> bool {
+    matches!(value, "127.0.0.1" | "localhost" | "::1")
+}
+
+pub const ORDERED_LITERAL_SECRET_PREFIXES: &[&str] = &[
+    "sk-",
+    "ghp_",
+    "gho_",
+    "ghu_",
+    "ghs_",
+    "github_pat_",
+    "xoxb-",
+    "xoxp-",
+    "AIza",
+    "AKIA",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

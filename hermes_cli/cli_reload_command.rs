@@ -29,6 +29,14 @@ pub fn run_reload_command(host: &mut dyn ReloadHost, cmd: &str) -> Result<String
     }
 }
 
+pub fn lookup_subcommands(key: &str) -> Option<&'static str> {
+    match key {
+        "mcp" => Some("_confirm_and_reload_mcp"),
+        "skills" => Some("_cmd_reload_skills"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

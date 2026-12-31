@@ -262,3 +262,54 @@ crate::native::failure::named! {
     MultiplexConfigError: ["RuntimeError", "Exception"],
     HygieneTurnHoldExceeded: ["Exception"],
 }
+
+pub fn matches_docker_media_output_container_paths(value: &str) -> bool {
+    matches!(value, "/output" | "/outputs")
+}
+
+pub fn matches_gateway_raw_text_platforms(value: &str) -> bool {
+    matches!(
+        value,
+        "local" | "api_server" | "webhook" | "msgraph_webhook"
+    )
+}
+
+pub const ORDERED_ASSISTANT_REPLAY_FIELDS: &[&str] = &[
+    "reasoning",
+    "reasoning_content",
+    "reasoning_details",
+    "codex_reasoning_items",
+    "codex_message_items",
+    "finish_reason",
+];
+
+pub const ORDERED_TURN_STACK_DUMP_FRAME_MARKERS: &[&str] = &[
+    "run_conversation",
+    "run_sync",
+    "_run_sync_with_timeout_lifecycle",
+    "finalize_turn",
+    "end_turn",
+    "run_in_session",
+    "_hmwa_resolve_session",
+    "_hmwa_prepare_turn",
+    "_handle_message_with_agent",
+];
+
+pub fn matches_transient_network_error_class_names(value: &str) -> bool {
+    matches!(
+        value,
+        "TimedOut"
+            | "NetworkError"
+            | "ReadError"
+            | "WriteError"
+            | "ConnectError"
+            | "ConnectTimeout"
+            | "ReadTimeout"
+            | "WriteTimeout"
+            | "PoolTimeout"
+            | "RemoteProtocolError"
+            | "ServerDisconnectedError"
+            | "ClientConnectorError"
+            | "ClientOSError"
+    )
+}

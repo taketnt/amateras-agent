@@ -98,6 +98,28 @@ crate::native::records::record! {
     }
 }
 
+pub fn matches_flat_namespace_resellers(value: &str) -> bool {
+    matches!(value, "opencode-go" | "opencode")
+}
+
+pub fn matches_host_identity_alias_exceptions(value: &str) -> bool {
+    matches!(value, "openai")
+}
+
+pub fn matches_responses_native_hosts(value: &str) -> bool {
+    matches!(value, "api.meta.ai" | "api.router.com")
+}
+
+pub fn lookup_transport_to_api_mode(key: &str) -> Option<&'static str> {
+    match key {
+        "openai_chat" => Some("chat_completions"),
+        "anthropic_messages" => Some("anthropic_messages"),
+        "codex_responses" => Some("codex_responses"),
+        "bedrock_converse" => Some("bedrock_converse"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

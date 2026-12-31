@@ -74,3 +74,9 @@ pub fn is_slack_file_url(url: &str) -> bool {
 pub fn is_slack_signin_redirect(url: &str) -> bool {
     slack_path(url) == Some("")
 }
+
+pub fn suffix_host_suffixes(value: &str) -> bool {
+    [".slack.com", ".slack-files.com"]
+        .iter()
+        .any(|part| value.ends_with(part))
+}

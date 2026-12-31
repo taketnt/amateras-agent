@@ -9,3 +9,7 @@ pub fn is_transport_field(key: &str) -> bool {
         "token" | "ticket" | "internal" | "display_ticket" | "attach" | "access_token"
     )
 }
+
+pub fn matches_wildcard_hosts(value: &str) -> bool {
+    matches!(value, "0.0.0.0" | "::")
+}

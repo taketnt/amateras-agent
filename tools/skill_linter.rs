@@ -47,3 +47,35 @@ crate::native::records::record! {
         message: String,
     }
 }
+
+pub const ORDERED_MARKETING_WORDS: &[&str] = &[
+    "powerful",
+    "comprehensive",
+    "seamless",
+    "advanced",
+    "cutting-edge",
+    "state-of-the-art",
+    "revolutionary",
+    "robust",
+];
+
+pub const ORDERED_FORBIDDEN_FILES: &[&str] = &[
+    "README.md",
+    "CHANGELOG.md",
+    "install.sh",
+    ".env",
+    ".env.example",
+    ".gitignore",
+];
+
+pub const ORDERED_EXPECTED_SECTIONS: &[&str] = &["When to Use", "When to use"];
+
+pub fn lookup_shell_util_to_tool(key: &str) -> Option<&'static str> {
+    match key {
+        "grep" | "rg" => Some("search_files"),
+        "cat" | "head" | "tail" => Some("read_file"),
+        "sed" | "awk" => Some("patch"),
+        "find" | "ls" => Some("search_files (target='files')"),
+        _ => None,
+    }
+}

@@ -215,3 +215,14 @@ pub fn result_failed(name: &str, raw: &str) -> bool {
             Value::Bool(true) => true,
         }
 }
+
+pub fn matches_read_search_tools(value: &str) -> bool {
+    matches!(value, "read_file" | "search_files")
+}
+
+pub fn matches_agent_loop_tools(value: &str) -> bool {
+    matches!(
+        value,
+        "todo_list" | "memory" | "session_search" | "delegate_task"
+    )
+}

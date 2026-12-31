@@ -130,6 +130,18 @@ crate::native::failure::named! {
     FileChangedSinceBackup: ["RuntimeError", "Exception"],
 }
 
+pub const ORDERED_SHOW_PROPS: &[&str] = &[
+    "MainPID",
+    "ActiveState",
+    "UnitFileState",
+    "FragmentPath",
+    "ExecStart",
+    "ControlGroup",
+    "Environment",
+    "EnvironmentFiles",
+    "User",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

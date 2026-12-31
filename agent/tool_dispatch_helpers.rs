@@ -441,3 +441,9 @@ pub fn trajectory_content(content: &Value) -> Value {
     }
     content.clone()
 }
+
+pub fn prefix_untrusted_tool_prefixes(value: &str) -> bool {
+    ["browser_", "mcp_"]
+        .iter()
+        .any(|part| value.starts_with(part))
+}

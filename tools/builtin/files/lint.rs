@@ -56,3 +56,13 @@ crate::hermes_cli::config::readers! {
         trusted_workspaces,
     }
 }
+
+pub fn lookup_linters(key: &str) -> Option<&'static str> {
+    match key {
+        ".js" => Some("node --check {file} 2>&1"),
+        ".ts" => Some("npx --no-install tsc --noEmit {file} 2>&1"),
+        ".go" => Some("go vet {file} 2>&1"),
+        ".rs" => Some("rustfmt --check {file} 2>&1"),
+        _ => None,
+    }
+}

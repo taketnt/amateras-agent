@@ -105,3 +105,36 @@ crate::hermes_cli::config::readers! {
         reasoning_overrides,
     }
 }
+
+pub fn lookup_transport_labels(key: &str) -> Option<&'static str> {
+    match key {
+        "chat_completions" => Some("Chat Completions"),
+        "codex_responses" => Some("Responses API"),
+        "anthropic_messages" => Some("Anthropic Messages"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_SNAKE_ORIGIN_BOUND_FIELDS: &[&str] = &[
+    "api_key",
+    "key_env",
+    "api_key_env",
+    "key_cmd",
+    "extra_headers",
+];
+
+pub fn matches_desktop_api_modes(value: &str) -> bool {
+    matches!(
+        value,
+        "chat_completions" | "codex_responses" | "anthropic_messages"
+    )
+}
+
+pub fn lookup_transport_routes(key: &str) -> Option<&'static str> {
+    match key {
+        "chat_completions" => Some("/chat/completions"),
+        "codex_responses" => Some("/responses"),
+        "anthropic_messages" => Some("/messages"),
+        _ => None,
+    }
+}

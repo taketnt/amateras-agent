@@ -212,3 +212,7 @@ impl ViewerCloses<'_> {
         Ok(ended)
     }
 }
+
+pub fn matches_reset_reasons(value: &str) -> bool {
+    matches!(value, "new_session")
+}

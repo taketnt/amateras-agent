@@ -77,3 +77,10 @@ pub fn rewrite_pruned_rows(
 ) -> Result<usize> {
     apply_updates(db, sid, repairs, held, true)
 }
+
+pub fn matches_prune_fixed_columns(value: &str) -> bool {
+    matches!(
+        value,
+        "session_id" | "role" | "tool_call_id" | "timestamp" | "active" | "display_identity"
+    )
+}

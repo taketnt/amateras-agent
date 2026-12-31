@@ -373,3 +373,26 @@ pub fn receipt_lines(entry: &Value) -> Vec<String> {
     }
     lines
 }
+
+pub fn matches_shells(value: &str) -> bool {
+    matches!(value, "bash" | "sh" | "zsh")
+}
+
+pub fn matches_uv_run_flags(value: &str) -> bool {
+    matches!(
+        value,
+        "--frozen"
+            | "--locked"
+            | "--no-sync"
+            | "--no-project"
+            | "--isolated"
+            | "--offline"
+            | "--active"
+            | "-q"
+            | "--quiet"
+            | "--all-extras"
+            | "--dev"
+            | "--no-dev"
+            | "--"
+    )
+}

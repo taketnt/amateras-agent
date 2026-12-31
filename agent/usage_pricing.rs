@@ -232,3 +232,46 @@ pub(crate) fn response_cost(raw: &Value, usage: &CanonicalUsage, options: &Value
         .unwrap_or(&options["profile"]["pricing"]);
     estimated_usd(&usage.tokens, rates)
 }
+
+pub fn lookup_snapshot_provider_aliases(key: &str) -> Option<&'static str> {
+    match key {
+        "anthropic" => Some("anthropic"),
+        "openai" | "openai-api" => Some("openai"),
+        "minimax" => Some("minimax"),
+        "minimax-cn" => Some("minimax-cn"),
+        _ => None,
+    }
+}
+
+pub fn lookup_models_dev_direct_hosts(key: &str) -> Option<&'static str> {
+    match key {
+        "openai" => Some("openai.com"),
+        "xai" => Some("x.ai"),
+        "anthropic" => Some("anthropic.com"),
+        "google" => Some("googleapis.com"),
+        "deepseek" => Some("deepseek.com"),
+        "xiaomi" => Some("xiaomimimo.com"),
+        _ => None,
+    }
+}
+
+pub const ORDERED_PER_RESPONSE_FIELDS: &[&str] = &[
+    "raw_usage",
+    "cache_write_by_ttl",
+    "cache_reported",
+    "cache_write_reported",
+    "prompt_reported",
+];
+
+pub fn matches_google_provider_names(value: &str) -> bool {
+    matches!(
+        value,
+        "google"
+            | "gemini"
+            | "vertex"
+            | "google-gemini"
+            | "google-ai-studio"
+            | "google-vertex"
+            | "vertex-ai"
+    )
+}

@@ -54,3 +54,18 @@ pub(crate) fn compact_result(db: &Connection, id: &str) -> rusqlite::Result<usiz
     db.execute("UPDATE state_meta SET value=? WHERE key=?", [updated, key])?;
     Ok(raw.chars().count())
 }
+
+pub const ORDERED_MUTATION_TRANSCRIPT_FIELDS: &[&str] = &["target_message", "summary", "title"];
+
+pub fn prefix_derived_local_prefixes(value: &str) -> bool {
+    ["bot-chat:", "a2a:"]
+        .iter()
+        .any(|part| value.starts_with(part))
+}
+
+pub const ORDERED_RECEIPT_SESSION_PATHS: &[&str] = &[
+    "$.result.session_id",
+    "$.result.target_message.session_id",
+    "$.result.target_session_id",
+    "$.result.previous_target_session_id",
+];

@@ -55,3 +55,11 @@ crate::hermes_cli::config::readers! {
         terminal_credential_files ["terminal", "credential_files"],
     }
 }
+
+pub fn matches_home_relative_backends(value: &str) -> bool {
+    matches!(value, "ssh" | "daytona" | "vercel_sandbox")
+}
+
+pub fn matches_mountable_service_tokens(value: &str) -> bool {
+    matches!(value, "google_token.json" | "google_client_secret.json")
+}

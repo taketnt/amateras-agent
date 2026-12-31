@@ -139,6 +139,27 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub fn matches_chat_scoped_thread_platforms(value: &str) -> bool {
+    matches!(value, "telegram" | "slack" | "matrix" | "mattermost")
+}
+
+pub fn matches_transient_net_exc_names(value: &str) -> bool {
+    matches!(
+        value,
+        "ConnectError"
+            | "ConnectTimeout"
+            | "ReadTimeout"
+            | "WriteTimeout"
+            | "PoolTimeout"
+            | "NetworkError"
+            | "TimeoutException"
+            | "ClientConnectorError"
+            | "ClientConnectorDNSError"
+            | "ServerTimeoutError"
+            | "ClientOSError"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -357,3 +357,11 @@ crate::native::records::record! {
         content: Option<serde_json::Map<String, serde_json::Value>> => null,
     }
 }
+
+pub fn lookup_unsubmitted(key: &str) -> Option<&'static str> {
+    match key {
+        "cancelled" | "timed_out" => Some("cancel"),
+        "undelivered" => Some("decline"),
+        _ => None,
+    }
+}

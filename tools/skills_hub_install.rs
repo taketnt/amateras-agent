@@ -42,3 +42,10 @@ pub fn bundle_content_hash(files: &Files) -> Result<String, &'static str> {
         files,
     )?))
 }
+
+pub fn lookup_source_id_aliases(key: &str) -> Option<&'static str> {
+    match key {
+        "skills.sh" => Some("skills-sh"),
+        _ => None,
+    }
+}

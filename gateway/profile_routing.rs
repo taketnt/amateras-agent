@@ -154,3 +154,7 @@ crate::native::records::record! {
         user_id => null,
     }
 }
+
+pub fn matches_whatsapp_identity_platforms(value: &str) -> bool {
+    matches!(value, "whatsapp" | "whatsapp_cloud")
+}

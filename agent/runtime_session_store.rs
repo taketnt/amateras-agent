@@ -365,3 +365,7 @@ crate::native::failure::named! {
     WorkerReceiptTimeout: ["TimeoutError", "OSError", "Exception"],
     WorkerOwnerChanged: ["WorkerPersistenceError", "RuntimeError", "Exception"],
 }
+
+pub fn matches_capacity_releasable(value: &str) -> bool {
+    matches!(value, "compression.archive")
+}

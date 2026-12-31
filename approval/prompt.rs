@@ -172,3 +172,21 @@ pub fn request_elicitation_consent(
         _ => "decline",
     }
 }
+
+pub fn lookup_cli_choice_i18n(key: &str) -> Option<&'static str> {
+    match key {
+        "once" => Some("approval.allowed_once"),
+        "session" => Some("approval.allowed_session"),
+        "always" => Some("approval.allowed_always"),
+        "deny" => Some("approval.denied"),
+        _ => None,
+    }
+}
+
+pub fn lookup_header_keys(key: &str) -> Option<&'static str> {
+    match key {
+        "schedule" => Some("schedule"),
+        "schedule_edit" => Some("schedule_edit"),
+        _ => None,
+    }
+}

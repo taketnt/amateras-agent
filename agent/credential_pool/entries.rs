@@ -119,3 +119,32 @@ impl Entry {
         v
     }
 }
+
+pub fn matches_extra_keys(value: &str) -> bool {
+    matches!(
+        value,
+        "token_type"
+            | "scope"
+            | "client_id"
+            | "portal_base_url"
+            | "obtained_at"
+            | "expires_in"
+            | "agent_key_id"
+            | "agent_key_expires_in"
+            | "agent_key_reused"
+            | "agent_key_obtained_at"
+            | "tls"
+            | "secret_source"
+            | "secret_fingerprint"
+            | "claude_owner_fp"
+            | "auth_method"
+            | "account_tier"
+            | "anon_token"
+            | "user_id"
+            | "org_id"
+            | "failure_reason"
+            | "cooldown_kind"
+            | "transient_strikes"
+            | "transient_at"
+    )
+}

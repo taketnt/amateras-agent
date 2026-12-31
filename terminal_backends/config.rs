@@ -289,3 +289,7 @@ pub fn resolve_settings(
     settings.validate(name, caps)?;
     Ok(settings)
 }
+
+pub fn matches_container_backends(value: &str) -> bool {
+    matches!(value, "docker" | "modal" | "daytona" | "vercel_sandbox")
+}

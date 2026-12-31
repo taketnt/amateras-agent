@@ -137,3 +137,12 @@ pub fn render_reference_chips(text: &str, visible: impl Fn(&Path) -> bool) -> St
     }
     result
 }
+
+pub fn lookup_openers(key: &str) -> Option<&'static str> {
+    match key {
+        ")" => Some("("),
+        "]" => Some("["),
+        "}" => Some("{"),
+        _ => None,
+    }
+}

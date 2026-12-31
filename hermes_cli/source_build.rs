@@ -83,6 +83,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+pub fn matches_npmrc_secrets(value: &str) -> bool {
+    matches!(value, "otp" | "key" | "cert")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -287,3 +287,20 @@ crate::hermes_cli::config::readers! {
         effort => "medium",
     }
 }
+
+pub const ORDERED_CLAUDE_CODE_PREFIXES: &[&str] = &[
+    "~/.local/bin",
+    "~/.claude/local",
+    "~/bin",
+    "~/.npm-global/bin",
+    "~/.bun/bin",
+    "~/.volta/bin",
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "~/.local/share/mise/command-wrappers/bin",
+    "~/.local/share/mise/shims",
+    "~/.asdf/shims",
+    "~/.nix-profile/bin",
+];
+
+pub const ORDERED_CLAUDE_CODE_NAMES: &[&str] = &["claude", "claude-code"];

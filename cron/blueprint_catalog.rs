@@ -1382,6 +1382,19 @@ crate::native::failure::named! {
     BlueprintFillError: ["ValueError", "Exception"],
 }
 
+pub fn lookup_day_to_dow(key: &str) -> Option<&'static str> {
+    match key {
+        "sunday" => Some("0"),
+        "monday" => Some("1"),
+        "tuesday" => Some("2"),
+        "wednesday" => Some("3"),
+        "thursday" => Some("4"),
+        "friday" => Some("5"),
+        "saturday" => Some("6"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

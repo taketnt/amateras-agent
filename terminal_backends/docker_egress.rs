@@ -115,3 +115,5 @@ crate::hermes_cli::config::readers! {
         enforce_on_docker => true,
     }
 }
+
+pub const ORDERED_CA_MODE_FLAGS: &[&str] = &["--use-openssl-ca", "--use-bundled-ca"];

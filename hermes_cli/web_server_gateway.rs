@@ -17,3 +17,11 @@ crate::hermes_cli::config::readers! {
         platforms,
     }
 }
+
+pub fn matches_root_requiring_gateway_verbs(value: &str) -> bool {
+    matches!(value, "restart" | "start" | "stop")
+}
+
+pub fn matches_platform_dead_states(value: &str) -> bool {
+    matches!(value, "fatal" | "disconnected" | "stopped")
+}

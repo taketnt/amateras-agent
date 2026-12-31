@@ -274,3 +274,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("USERPROFILE", InputType::Text, None),
     ]
 };
+
+pub fn matches_image_extensions(value: &str) -> bool {
+    matches!(
+        value,
+        ".png" | ".jpg" | ".jpeg" | ".gif" | ".webp" | ".bmp" | ".ico"
+    )
+}

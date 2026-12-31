@@ -138,6 +138,20 @@ pub fn agent_init_failure_message(
     format!("The agent could not start. Your message was not sent. {reason}")
 }
 
+pub fn lookup_reason_keys(key: &str) -> Option<&'static str> {
+    match key {
+        "auth" | "auth_permanent" => Some("auth"),
+        "billing" => Some("billing"),
+        "model_not_found" => Some("model_not_found"),
+        "rate_limit" | "upstream_rate_limit" => Some("rate_limit"),
+        "upstream_blocked" => Some("upstream_blocked"),
+        "overloaded" => Some("overloaded"),
+        "server_error" => Some("server_error"),
+        "timeout" => Some("timeout"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

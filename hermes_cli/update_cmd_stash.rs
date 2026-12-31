@@ -232,6 +232,24 @@ pub fn restore_stashed_changes(
     Ok(Disposition::RestoredRetained)
 }
 
+pub fn matches_non_runtime_suffixes(value: &str) -> bool {
+    matches!(
+        value,
+        ".md"
+            | ".mdx"
+            | ".rst"
+            | ".txt"
+            | ".adoc"
+            | ".png"
+            | ".jpg"
+            | ".jpeg"
+            | ".gif"
+            | ".svg"
+            | ".webp"
+            | ".ico"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -196,6 +196,30 @@ crate::native::failure::named! {
     PluginRunsProfile: ["PluginOperationError", "Exception"],
 }
 
+pub fn matches_bundled_default_on_kinds(value: &str) -> bool {
+    matches!(value, "backend" | "platform" | "model-provider")
+}
+
+pub fn matches_manifest_names(value: &str) -> bool {
+    matches!(value, "plugin.yaml" | "plugin.yml" | "plugin.json")
+}
+
+pub fn matches_github_browser_segments(value: &str) -> bool {
+    matches!(
+        value,
+        "actions"
+            | "blob"
+            | "commit"
+            | "commits"
+            | "issues"
+            | "pull"
+            | "pulls"
+            | "releases"
+            | "tree"
+            | "wiki"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

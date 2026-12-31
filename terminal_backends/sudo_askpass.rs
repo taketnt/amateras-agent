@@ -25,3 +25,21 @@ pub fn has_own_stdin_or_askpass(command: &str) -> bool {
                 .any(|w| w == "--askpass" || (!w.starts_with("--") && w.contains('A')))
     })
 }
+
+pub fn matches_value_long_options(value: &str) -> bool {
+    matches!(
+        value,
+        "--user"
+            | "--group"
+            | "--prompt"
+            | "--close-from"
+            | "--chdir"
+            | "--chroot"
+            | "--role"
+            | "--type"
+            | "--other-user"
+            | "--command-timeout"
+            | "--host"
+            | "--login-class"
+    )
+}

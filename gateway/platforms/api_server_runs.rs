@@ -390,3 +390,39 @@ impl Runs {
         Ok((accepted_response(&id, "started", false).0, false))
     }
 }
+
+pub fn lookup_room_control_permissions(key: &str) -> Option<&'static str> {
+    match key {
+        "/stop" | "/cancel" | "/resolve-unknown" => Some("stop"),
+        "/approval" | "/clarify" => Some("approve"),
+        _ => None,
+    }
+}
+
+pub fn matches_subagent_text_keys(value: &str) -> bool {
+    matches!(value, "goal" | "summary" | "output_tail")
+}
+
+pub const ORDERED_SUBAGENT_EVENT_KEYS: &[&str] = &[
+    "goal",
+    "task_count",
+    "task_index",
+    "subagent_id",
+    "child_session_id",
+    "delegation_id",
+    "parent_id",
+    "depth",
+    "model",
+    "tool_count",
+    "status",
+    "summary",
+    "duration_seconds",
+    "input_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+    "api_calls",
+    "cost_usd",
+    "files_read",
+    "files_written",
+    "output_tail",
+];

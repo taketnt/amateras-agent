@@ -3031,6 +3031,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_MACHINE_ID", InputType::Text, None)]
 };
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        cron => {},
+    }
+}
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

@@ -337,6 +337,15 @@ pub fn stale_channel_records(config: &Value, installs: &Path) -> Vec<(String, &'
     rows
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        update,
+    }
+    UpdateCfg {
+        installs,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

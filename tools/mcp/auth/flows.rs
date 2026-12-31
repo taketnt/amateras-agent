@@ -123,3 +123,26 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("WAYLAND_DISPLAY", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        client_metadata_url,
+        cimd,
+        client_id,
+        client_secret,
+        token_endpoint_auth_method,
+        redirect_uri,
+        redirect_host,
+        user_agent,
+        scope,
+        application_type => "native",
+        timeout => 300,
+    }
+    Config {
+        oauth,
+        connect_timeout,
+    }
+    OauthCfg {
+        timeout,
+    }
+}

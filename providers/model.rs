@@ -192,3 +192,10 @@ pub fn call_usage(usage: &Value) -> Value {
     }
     result
 }
+
+crate::hermes_cli::config::readers! {
+    ReasoningConfig {
+        effort,
+        enabled,
+    }
+}

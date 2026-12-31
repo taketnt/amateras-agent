@@ -200,3 +200,16 @@ pub fn adopt_legacy_session<G>(
     .map_err(|_| AuthorityRefusal::new("invalid_params"))?;
     commit_local_session(store, epoch, &binding, Some(owner), None)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        gateway,
+        model,
+        providers,
+        custom_providers,
+    }
+    ModelCfg {
+        default,
+        provider,
+    }
+}

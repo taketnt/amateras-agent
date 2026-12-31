@@ -396,3 +396,10 @@ pub fn prune_pre_checkpoint_items(
     out.extend_from_slice(&items[last + 1..]);
     out
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        codex_responses_native => "auto",
+        codex_responses_compact_threshold,
+    }
+}

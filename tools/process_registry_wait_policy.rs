@@ -18,7 +18,7 @@ pub struct Delivery {
 }
 impl Delivery {
     pub fn from_config(cfg: &Value, env_mode: Option<&str>) -> Self {
-        let mode = &cfg["display"]["background_process_notifications"];
+        let mode = config_inputs::EffectiveConfig(cfg).display_background_process_notifications();
         let off = |v: &str| v.trim().eq_ignore_ascii_case("off");
         Self {
             notifications_enabled: mode != false
@@ -56,9 +56,17 @@ impl Delivery {
 }
 #[derive(Default)]
 pub struct WaitPolicy {
+    disabled: bool,
     tracked: VecDeque<(String, u64, u32)>,
 }
 impl WaitPolicy {
+    pub fn from_config(cfg: &Value) -> Self {
+        Self {
+            disabled: config_inputs::EffectiveConfig(cfg).terminal_process_wait_auto_notify()
+                == false,
+            ..Self::default()
+        }
+    }
     pub fn forget(&mut self, id: &str) {
         self.tracked.retain(|v| v.0 != id);
     }
@@ -87,6 +95,9 @@ impl WaitPolicy {
         caller: &Caller,
         delivery: Delivery,
     ) -> bool {
+        if self.disabled || !output.is_object() {
+            return false;
+        }
         let id = &row.key.id;
         let running = match action {
             "wait" => output["status"] == "timeout",
@@ -140,5 +151,12 @@ impl WaitPolicy {
         }
         output["notify_on_complete"] = json!(true);
         !row.notify_on_complete
+    }
+}
+
+crate::hermes_cli::config::readers! {
+    EffectiveConfig {
+        terminal_process_wait_auto_notify ["terminal", "process_wait_auto_notify"] => true,
+        display_background_process_notifications ["display", "background_process_notifications"],
     }
 }

@@ -93,6 +93,169 @@ pub fn init_usage_state(state: &mut Value) {
     }
 }
 
+fn int_value(v: &Value) -> Option<i64> {
+    v.as_i64()
+        .or_else(|| v.as_str()?.trim().parse().ok())
+        .or_else(|| v.as_bool().map(i64::from))
+        .or_else(|| {
+            v.as_f64()
+                .filter(|n| n.is_finite() && n.abs() < i64::MAX as f64)
+                .map(|n| n as i64)
+        })
+}
+fn apply_agent_section(state: &mut Value, config: &Value) {
+    use crate::native::json_truthy;
+    let root = config_inputs::AgentCfg(config);
+    let a = config_inputs::AgentSection(&config["agent"]);
+    let m = config_inputs::ModelSection(&config["model"]);
+    state["fast_auto_seconds"] = root.agent_fast_auto_seconds().clone();
+    state["_skill_nudge_interval"] =
+        json!(int_value(root.skills_creation_nudge_interval()).unwrap_or(10));
+    state["budget_warning_ratio"] = json!(super::iteration_budget::normalize_budget_warning_ratio(
+        a.budget_warning_ratio()
+    ));
+    state["_tool_use_enforcement"] = a.tool_use_enforcement().clone();
+    state["_execution_guidance"] = a.execution_guidance().clone();
+    state["_intent_ack_continuation"] = a.intent_ack_continuation().clone();
+    if state["run_budget_seconds"].is_null() {
+        state["run_budget_seconds"] = json!(normalize_run_budget_seconds(a.run_budget_seconds()))
+    }
+    let (enabled, cost) =
+        super::empty_response_guard::resolve_guard_settings(a.empty_response_guard());
+    state["_empty_guard_enabled"] = enabled.into();
+    state["_empty_guard_cost_threshold_usd"] = cost.into();
+    let verbosity = a
+        .text_verbosity()
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    state["text_verbosity"] =
+        json!(matches!(verbosity.as_str(), "low" | "medium" | "high").then_some(verbosity));
+    for (key, v) in [
+        ("_stall_guards", a.stall_guards()),
+        ("_task_completion_guidance", a.task_completion_guidance()),
+        (
+            "_parallel_tool_call_guidance",
+            a.parallel_tool_call_guidance(),
+        ),
+        ("_environment_probe", a.environment_probe()),
+        ("_bot_mode_protocol", a.bot_mode_protocol()),
+    ] {
+        state[key] = json_truthy(v).into()
+    }
+    state["_session_title_hint"] = Value::Null;
+    state["_platform_hint_overrides"] = config["platform_hints"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default()
+        .into();
+    state["_api_max_retries"] = int_value(a.api_max_retries()).unwrap_or(3).max(1).into();
+    state["_auto_recovery_cycles"] = int_value(a.auto_recovery_cycles())
+        .unwrap_or(5)
+        .max(0)
+        .into();
+    let jit = m
+        .lmstudio_load_mode()
+        .as_str()
+        .is_some_and(|s| s.trim().eq_ignore_ascii_case("jit"));
+    state["lmstudio_load_mode"] = json!(if jit { "jit" } else { "explicit" });
+    let streaming = m.streaming();
+    let disabled = streaming == false
+        || streaming == 0
+        || streaming.as_str().is_some_and(|s| {
+            matches!(
+                s.trim().to_ascii_lowercase().as_str(),
+                "false" | "no" | "0" | "off"
+            )
+        });
+    state["_disable_streaming"] = disabled.into();
+    state["_disable_streaming_seed"] = disabled.into();
+    state["_stream_5xx_probe_ts"] = Value::Null;
+}
+
+pub fn parse_compression_config(
+    config: &Value,
+    model: &str,
+    provider: &str,
+    api_mode: Option<&str>,
+) -> Result<Value, &'static str> {
+    use super::compaction::{
+        conversation_compression_checkpoint::refuse_checkpoint_required_on_codex_app_server,
+        native_compaction::native_compaction_settings,
+    };
+    use crate::utils::env::is_truthy_value;
+    let raw = &config["compression"];
+    let cfg = config_inputs::Cfg(raw);
+    let flag = |k: &str, default: bool| {
+        raw.get(k).map_or(default, |v| {
+            v == true
+                || v == 1
+                || v.as_str().is_some_and(|s| {
+                    matches!(s.to_ascii_lowercase().as_str(), "true" | "1" | "yes")
+                })
+        })
+    };
+    let float = |v: &Value| {
+        v.as_f64()
+            .or_else(|| v.as_str()?.trim().parse().ok())
+            .filter(|n| n.is_finite())
+            .ok_or("invalid compression ratio")
+    };
+    let global = float(cfg.threshold())?;
+    let suggested = super::auxiliary_client::compression_threshold_for_model(
+        model,
+        provider,
+        flag("codex_gpt55_autoraise", true),
+    );
+    let (threshold, notice) = resolve_compression_threshold(
+        global,
+        suggested,
+        model,
+        provider.trim().eq_ignore_ascii_case("openai-codex") && suggested != Some(0.75),
+    );
+    let checkpoint = is_truthy_value(cfg.checkpoint_required(), false);
+    refuse_checkpoint_required_on_codex_app_server(checkpoint, api_mode)
+        .map_err(|_| "compression.checkpoint_required is incompatible with codex_app_server")?;
+    let (native, limit) = native_compaction_settings(raw);
+    let thresholds: serde_json::Map<_, _> = raw["model_thresholds"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, v)| v.is_number())
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let mode = cfg
+        .codex_app_server_auto()
+        .as_str()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let attempts = int_value(cfg.max_attempts())
+        .filter(|n| *n > 0)
+        .unwrap_or(3)
+        .min(10);
+    let strict = |v: &Value| int_value(v).ok_or("invalid compression count");
+    let mut result = json!({
+    "enabled":flag("enabled",true),"threshold":threshold,"autoraise_notice_enabled":flag("codex_gpt55_autoraise_notice",true),
+    "threshold_tokens":raw.get("threshold_tokens").and_then(int_value).filter(|n|*n>0),
+    "target_ratio":float(cfg.target_ratio())?,"max_attempts":attempts,
+    "protect_last":strict(cfg.protect_last_n())?,"protect_first":strict(cfg.protect_first_n())?.max(0),
+    "tail_mode":cfg.tail_mode().as_str().unwrap_or("lean").trim().to_ascii_lowercase(),
+    "min_tail_users":int_value(cfg.min_tail_user_messages()).unwrap_or(1).max(1),
+    "proactive_prune_tokens":int_value(cfg.proactive_prune_tokens()).unwrap_or(0).max(0),
+    "proactive_prune_min_chars":int_value(cfg.proactive_prune_min_result_chars()).unwrap_or(8000),
+    "proactive_prune_min_reclaim":int_value(cfg.proactive_prune_min_reclaim_tokens()).unwrap_or(4096).max(0),
+    "abort_on_summary_failure":flag("abort_on_summary_failure",false),
+    "model_thresholds":thresholds,"checkpoint_required":checkpoint,"in_place":true,
+    "codex_app_server_auto":if matches!(mode.as_str(),"off"|"hermes"){mode.as_str()}else{"native"},
+    "codex_responses_native":native,"codex_responses_compact_threshold":limit,
+    "idle_compact_after_seconds":strict(cfg.idle_compact_after_seconds())?.max(0),
+    "prepare_ahead":is_truthy_value(cfg.prepare_ahead(),true)
+    });
+    result["threshold_autoraised"] = notice.unwrap_or_default();
+    Ok(result)
+}
+
 pub fn init_agent(
     params: &Value,
     now: f64,
@@ -138,6 +301,22 @@ pub fn init_agent(
     state["_memory_write_context"] = "foreground".into();
     init_turn_state(&mut state, &params["run_budget_seconds"], now);
     init_usage_state(&mut state);
+    let config = &params["config"];
+    apply_agent_section(&mut state, config);
+    let mut compression = parse_compression_config(
+        config,
+        text("model"),
+        state["provider"].as_str().unwrap_or_default(),
+        params["api_mode"].as_str(),
+    )?;
+    state["_compression_threshold_autoraised"] = compression["threshold_autoraised"].take();
+    super::compaction::native_compaction::apply_live_compaction_settings(
+        &mut state,
+        &config["compression"],
+    );
+    state["compression_enabled"] = compression["enabled"].clone();
+    state["compression_checkpoint_required"] = compression["checkpoint_required"].clone();
+    state["_compression_settings"] = compression;
     let local = parse_endpoint(url).is_some_and(|p| loopback(&p.host));
     let cfg = &params["model_config"];
     state["_ollama_num_ctx"] = json!(configure_ollama_num_ctx(
@@ -167,4 +346,73 @@ pub fn init_agent(
     );
     state["session_id"] = id.into();
     Ok(state)
+}
+
+crate::hermes_cli::config::readers! {
+    AgentCfg {
+        agent_fast_auto_seconds ["agent", "fast_auto_seconds"] => 60,
+        tool_loop_guardrails => {},
+        skills_creation_nudge_interval ["skills", "creation_nudge_interval"] => 10,
+        providers,
+        model => {},
+        auxiliary_compression ["auxiliary", "compression"] => {},
+        custom_providers,
+    }
+    MemConfig {
+        nudge_interval => 10,
+        memory_char_limit => 2200,
+        user_char_limit => 1375,
+        provider => "",
+    }
+    Cfg {
+        threshold => 0.50,
+        codex_app_server_auto => "native",
+        micro_compact,
+        target_ratio => 0.20,
+        protect_last_n => 20,
+        max_attempts => 3,
+        protect_first_n => 3,
+        checkpoint_required,
+        tail_mode => "lean",
+        min_tail_user_messages => 1,
+        proactive_prune_tokens => 0,
+        proactive_prune_min_result_chars => 8000,
+        proactive_prune_min_reclaim_tokens => 4096,
+        idle_compact_after_seconds => 0,
+        prepare_ahead,
+    }
+    DefaultConfig {
+        compression_threshold_tokens ["compression", "threshold_tokens"],
+    }
+    ModelCfg {
+        base_url,
+        provider,
+        default,
+    }
+    CpModelCfg {
+        context_length,
+    }
+    AuxCfg {
+        context_length,
+    }
+    AgentSection {
+        budget_warning_ratio,
+        tool_use_enforcement => "auto",
+        execution_guidance => "auto",
+        run_budget_seconds,
+        empty_response_guard,
+        intent_ack_continuation => "auto",
+        text_verbosity,
+        stall_guards => true,
+        task_completion_guidance => true,
+        parallel_tool_call_guidance => true,
+        environment_probe => true,
+        bot_mode_protocol => true,
+        api_max_retries => 3,
+        auto_recovery_cycles => 5,
+    }
+    ModelSection {
+        lmstudio_load_mode => "explicit",
+        streaming => "true",
+    }
 }

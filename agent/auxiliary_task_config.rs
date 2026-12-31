@@ -149,3 +149,9 @@ fn remove_credential_fields(v: &mut Value) {
         _ => {}
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        auxiliary => {},
+    }
+}

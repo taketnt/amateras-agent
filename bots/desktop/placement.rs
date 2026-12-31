@@ -52,6 +52,12 @@ pub fn terminal_environment<T>(
     }
     lookup(&placement.backend)
 }
+crate::hermes_cli::config::readers! {
+    Cfg {
+        placement,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

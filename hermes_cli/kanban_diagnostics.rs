@@ -695,6 +695,35 @@ pub fn compute_with_host(
     out.sort_by_key(|d| std::cmp::Reverse((rank(d.severity), d.last_seen_at)));
     out
 }
+crate::hermes_cli::config::readers! {
+    RawConfig {
+        model,
+        kanban,
+    }
+    ModelCfg {
+        provider,
+        default,
+        model,
+        name,
+    }
+    Config {
+        triage_aux_status,
+        auxiliary,
+        kanban,
+        failure_limit,
+    }
+    Cfg {
+        spawn_failure_threshold => 3,
+        failure_limit,
+        crash_threshold => 2,
+        blocked_stale_hours => 24,
+        block_cycle_threshold,
+    }
+    KanbanCfg {
+        diagnostics,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

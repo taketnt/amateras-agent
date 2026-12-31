@@ -133,6 +133,12 @@ pub fn unsupported_method(name: &str) -> bool {
     )
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        plugins,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

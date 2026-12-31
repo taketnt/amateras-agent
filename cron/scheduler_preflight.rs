@@ -130,6 +130,15 @@ pub fn preflight_job_config(
     Ok(())
 }
 
+crate::hermes_cli::config::readers! {
+    CronCfg {
+        preflight => true,
+    }
+    Cfg {
+        cron,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

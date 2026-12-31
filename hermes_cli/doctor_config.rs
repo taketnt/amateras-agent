@@ -177,6 +177,33 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_MANAGED_DIR", InputType::Text, None)]
 };
 
+crate::hermes_cli::config::readers! {
+    RawConfig {
+        plugins,
+        model,
+        agent,
+        max_turns,
+        custom_providers,
+        providers,
+    }
+    LoadConfigReadonly {
+        compression_micro_compact ["compression", "micro_compact"],
+    }
+    Cfg {
+        providers,
+        model,
+    }
+    ModelCfg {
+        provider,
+        key_env,
+        api_key,
+        base_url,
+    }
+    AgentCfg {
+        max_turns,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

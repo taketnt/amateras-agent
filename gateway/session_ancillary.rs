@@ -395,3 +395,9 @@ pub fn read(
         _ => Err(invalid()),
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        agent_disabled_toolsets ["agent", "disabled_toolsets"],
+    }
+}

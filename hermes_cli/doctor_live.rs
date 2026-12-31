@@ -130,6 +130,13 @@ pub fn maybe_run_live_checks(
     f
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        doctor,
+        mcp_servers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -171,6 +171,18 @@ pub fn with_oauth_transaction<T>(
     local_operation()
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        url,
+        command,
+        auth,
+        headers,
+        args,
+        env,
+        tools,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

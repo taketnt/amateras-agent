@@ -239,3 +239,9 @@ impl ProviderRegistry {
         Ok(handler())
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        memory_provider ["memory", "provider"],
+    }
+}

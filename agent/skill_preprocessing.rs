@@ -46,3 +46,11 @@ pub fn substitute_template_vars(
     rendered.push_str(rest);
     rendered
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        template_vars => true,
+        inline_shell => false,
+        inline_shell_timeout => 10,
+    }
+}

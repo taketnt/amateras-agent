@@ -402,3 +402,17 @@ pub fn prepare_inbound_message_text(
     }
     Some(text)
 }
+
+crate::hermes_cli::config::readers! {
+    MsgCfg {
+        model => {},
+        custom_providers,
+    }
+    MsgModelCfg {
+        context_length,
+        default,
+        model,
+        base_url,
+        provider,
+    }
+}

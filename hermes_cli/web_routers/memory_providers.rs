@@ -35,3 +35,12 @@ pub const ROUTER: &[Route] = &[
         Param::new("profile", Kind::Str, false),
     ]),
 ];
+
+crate::hermes_cli::config::readers! {
+    Config {
+        memory,
+    }
+    MemoryConfig {
+        provider,
+    }
+}

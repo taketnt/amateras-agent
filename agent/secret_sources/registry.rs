@@ -51,3 +51,11 @@ pub fn apply_all(
     }
     result
 }
+
+crate::hermes_cli::config::readers! {
+    SecretsCfg {
+        sources,
+        preserve_existing,
+        profile_alias => true,
+    }
+}

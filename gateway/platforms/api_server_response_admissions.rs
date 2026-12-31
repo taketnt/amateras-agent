@@ -147,3 +147,9 @@ pub fn prepare_context(
         json!({"session_id":selected_session,"conversation_history":history,"user_message":user,"instructions":instructions}),
     )
 }
+
+crate::hermes_cli::config::readers! {
+    Settings {
+        ephemeral_system_prompt,
+    }
+}

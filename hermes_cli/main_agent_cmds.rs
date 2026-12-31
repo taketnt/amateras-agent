@@ -178,6 +178,15 @@ pub fn set_project_trust(config: &mut Value, path: &Path, trust: bool) -> Result
     Ok(true)
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        memory,
+    }
+    SkillsCfg {
+        trusted_project_dirs,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

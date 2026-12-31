@@ -103,3 +103,10 @@ pub const ROUTER: &[Route] = &[
     .body("SideloadBody", true)
     .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+crate::hermes_cli::config::readers! {
+    Config {
+        local_runtime,
+        local_runtime_enabled ["local_runtime", "enabled"],
+    }
+}

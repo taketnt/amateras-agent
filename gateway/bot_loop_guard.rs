@@ -248,3 +248,9 @@ impl BotLoopGuard {
         }
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        gateway_bot_loop_guard ["gateway", "bot_loop_guard"],
+    }
+}

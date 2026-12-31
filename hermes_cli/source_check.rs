@@ -132,6 +132,15 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_REVISION", InputType::Text, None)]
 };
 
+crate::hermes_cli::config::readers! {
+    DesktopConfig {
+        branch,
+    }
+    ProfileConfig {
+        updates_check ["updates", "check"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

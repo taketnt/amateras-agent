@@ -165,3 +165,11 @@ pub fn commit_refresh(
     publish(next, &validated);
     Ok(Some(next))
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        agent,
+        checkpoints,
+        mcp_servers,
+    }
+}

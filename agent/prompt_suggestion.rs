@@ -36,3 +36,9 @@ impl Backoff {
         self.skipped == 0
     }
 }
+
+crate::hermes_cli::config::readers! {
+    LoadConfigReadonly {
+        display_prompt_suggestions ["display", "prompt_suggestions"] => true,
+    }
+}

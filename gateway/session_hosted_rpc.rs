@@ -386,3 +386,9 @@ impl HostedRoomAuthorityRpc {
         }
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        agent,
+    }
+}

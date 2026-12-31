@@ -166,6 +166,12 @@ pub fn plan_retry(job: &mut Value, cause: &str, now: f64, enabled: bool) -> bool
     job["state"] = json!("scheduled");
     true
 }
+crate::hermes_cli::config::readers! {
+    CronCfg {
+        retry_unreachable,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

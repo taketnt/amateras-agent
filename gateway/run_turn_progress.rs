@@ -287,3 +287,9 @@ impl Progress {
         false
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        display_tool_progress_command ["display", "tool_progress_command"],
+    }
+}

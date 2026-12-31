@@ -249,3 +249,10 @@ fn handle_send(
     }
     Ok(result)
 }
+
+crate::hermes_cli::config::readers! {
+    UserConfig {
+        platforms => {},
+        secrets,
+    }
+}

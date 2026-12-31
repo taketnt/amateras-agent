@@ -13,3 +13,13 @@ pub fn provider_schema(fields: &Value) -> Vec<&Value> {
         .filter(|item| item.is_object())
         .collect()
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        memory,
+        plugins,
+    }
+    MemoryCfg {
+        provider_config,
+    }
+}

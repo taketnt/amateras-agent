@@ -296,6 +296,14 @@ pub fn compression_deadline_scope<R>(
     fence.clock.bind(run)
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        context_timeout_seconds,
+        context_total_ceiling_seconds,
+        context_hard_ceiling_seconds,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

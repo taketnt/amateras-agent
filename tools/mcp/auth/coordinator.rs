@@ -64,3 +64,14 @@ impl StagedSignIn {
         bindings.bind_issuer(&self.server, &self.resource, &self.issuer)
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        redirect_uri,
+        redirect_host,
+        timeout => 300,
+        flow => "browser",
+        client_id,
+        client_secret,
+    }
+}

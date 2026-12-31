@@ -239,3 +239,11 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("AMATERAS_PROFILE", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        a2a_served_agents,
+        url,
+        push_notification_config_url ["pushNotificationConfig", "url"],
+    }
+}

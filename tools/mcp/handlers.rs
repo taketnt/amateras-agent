@@ -253,3 +253,19 @@ pub fn call_utility(
         .ok_or("Missing prompt messages")?;
     Ok(json!({"messages":messages,"description":result["description"]}))
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        url,
+        headers,
+        tools,
+        timeout,
+        env,
+        client_cert,
+        client_key,
+        ssl_verify => true,
+        strict_redirect_headers,
+        auth,
+        command,
+    }
+}

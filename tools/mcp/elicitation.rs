@@ -338,3 +338,15 @@ pub fn ask_form(
         json!({"action":"accept","content":content})
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        max_rpm => 10,
+        max_tokens_cap => 4096,
+        max_tool_rounds => 5,
+        expose_client_tools,
+        model,
+        allowed_models => [],
+        log_level => "info",
+    }
+}

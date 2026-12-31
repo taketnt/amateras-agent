@@ -133,6 +133,20 @@ pub fn cmd_fallback(
     Ok(list(&config, status))
 }
 
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        provider,
+        default,
+        model,
+    }
+    Config {
+        model,
+    }
+    AfterCfg {
+        model,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

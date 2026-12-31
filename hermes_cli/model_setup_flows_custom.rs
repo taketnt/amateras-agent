@@ -241,6 +241,18 @@ pub fn model_flow_named_custom(
     })
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+    }
+    CurrentModelCfg {
+        api_mode,
+    }
+    Cfg {
+        providers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

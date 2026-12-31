@@ -164,6 +164,12 @@ pub fn raise_if_declared_key_missing(
     })
 }
 
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

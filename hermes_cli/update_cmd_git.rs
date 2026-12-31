@@ -223,6 +223,12 @@ pub fn is_amateras_origin(url: &str) -> bool {
     })
 }
 
+crate::hermes_cli::config::readers! {
+    UpdateCfg {
+        auto_switch_parked_branch => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

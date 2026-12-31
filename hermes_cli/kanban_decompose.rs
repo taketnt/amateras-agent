@@ -391,6 +391,15 @@ pub fn decompose_task(
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        kanban => {},
+    }
+    KanbanCfg {
+        auto_promote_children => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

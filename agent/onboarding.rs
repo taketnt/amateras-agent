@@ -118,3 +118,12 @@ fn contact_is_opt_in_and_atomic() {
         Some(PLAIN_INTRO_NOTE)
     );
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        onboarding,
+    }
+    Cfg {
+        onboarding,
+    }
+}

@@ -199,3 +199,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         None,
     )]
 };
+
+crate::hermes_cli::config::readers! {
+    ReasoningConfig {
+        enabled,
+        effort => "medium",
+    }
+}

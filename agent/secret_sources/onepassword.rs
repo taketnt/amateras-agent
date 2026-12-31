@@ -23,3 +23,12 @@ pub fn bootstrap_names(env: &Values) -> Vec<&str> {
         .filter(|k| *k == "OP_SERVICE_ACCOUNT_TOKEN" || k.starts_with("OP_SESSION_"))
         .collect()
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        env,
+        binary_path,
+        account,
+        cache_ttl_seconds => 300,
+    }
+}

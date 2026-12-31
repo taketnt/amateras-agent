@@ -37,3 +37,9 @@ pub fn ensure_install_id(
     }
     id
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        monitoring,
+    }
+}

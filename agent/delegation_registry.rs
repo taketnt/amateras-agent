@@ -70,3 +70,9 @@ impl Registry {
         self.backend_status(&configured_backend(config))
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        backend,
+    }
+}

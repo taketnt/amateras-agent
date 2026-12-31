@@ -152,3 +152,9 @@ impl SlashConfirm {
         (c.created.elapsed() < timeout).then_some((c.command, choice))
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        approvals,
+    }
+}

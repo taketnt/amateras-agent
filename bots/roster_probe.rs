@@ -218,3 +218,23 @@ pub fn stored_prompt_capability_stale(prompt: &str, current: &str) -> bool {
 pub fn stored_bot_chat_prompt_needs_upgrade(prompt: &str, enabled: bool) -> bool {
     enabled && !has_bot_chat_epoch(prompt)
 }
+
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        context_length,
+        supports_vision,
+    }
+    Cfg {
+        skills,
+        model,
+        agent,
+        platform_toolsets,
+        mcp_servers,
+    }
+    SkillsCfg {
+        disabled,
+    }
+    AgentCfg {
+        disabled_toolsets,
+    }
+}

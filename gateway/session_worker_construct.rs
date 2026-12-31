@@ -222,3 +222,12 @@ pub fn routing_agent_kwargs(config: &Value) -> Result<Value, &'static str> {
         Err(INVALID)
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        checkpoints => {},
+        provider_routing,
+        openrouter_min_coding_score ["openrouter", "min_coding_score"],
+        agent_service_tier ["agent", "service_tier"] => "",
+    }
+}

@@ -168,3 +168,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("SSH_TTY", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        url,
+        oauth,
+        headers,
+        auth,
+    }
+}

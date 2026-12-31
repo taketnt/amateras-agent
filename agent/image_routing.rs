@@ -106,6 +106,17 @@ pub fn decide_image_input_mode(options: &Value) -> ImageMode {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        custom_providers,
+        model,
+        providers,
+    }
+    ModelCfg {
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

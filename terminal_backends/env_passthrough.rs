@@ -29,3 +29,9 @@ impl EnvPassthrough {
             .collect()
     }
 }
+
+crate::hermes_cli::config::readers! {
+    LoadUserConfigEffective {
+        terminal_env_passthrough ["terminal", "env_passthrough"],
+    }
+}

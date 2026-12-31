@@ -146,6 +146,15 @@ pub fn agent_scheduling_allowed(runtime: &impl PluginRuntime, home: Option<&Path
     cfg["cron"]["allow_agent_scheduling"] == true
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        cron,
+    }
+    CronCfg {
+        allow_agent_scheduling,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

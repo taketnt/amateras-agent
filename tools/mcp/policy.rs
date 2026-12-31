@@ -379,3 +379,11 @@ impl McpPolicy {
         self.gate.revoke(&name, &scoped)
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        tool_costs,
+        spend_limit,
+        cost_unit,
+    }
+}

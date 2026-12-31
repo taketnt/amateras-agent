@@ -70,3 +70,10 @@ fn redact_reference_text(policy: &Policy, text: &str) -> String {
     let clean = EMAIL.replace_all(&masked, "[redacted email]");
     PHONE.replace_all(&clean, "[redacted phone]").into_owned()
 }
+
+crate::hermes_cli::config::readers! {
+    MoaCfg {
+        presets,
+        default_preset,
+    }
+}

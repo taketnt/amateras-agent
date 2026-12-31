@@ -121,6 +121,19 @@ pub fn enrich_model_switch_warnings_for_gateway(
     merge_preflight_compression_warning(result, agent, messages.as_deref(), config, preview);
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model => {},
+    }
+    ModelCfg {
+        context_length,
+        default,
+        model,
+        provider,
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

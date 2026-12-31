@@ -212,3 +212,9 @@ impl PlatformChangeLedger {
         self.latest.remove(profile);
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Settings {
+        extra,
+    }
+}

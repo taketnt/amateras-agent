@@ -216,6 +216,12 @@ pub fn parse_hooks(block: &Value) -> ParsedHooks {
 pub fn iter_configured_hooks(cfg: &Value) -> Vec<ShellHookSpec> {
     parse_hooks(&cfg["hooks"]).specs
 }
+crate::hermes_cli::config::readers! {
+    Cfg {
+        hooks,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

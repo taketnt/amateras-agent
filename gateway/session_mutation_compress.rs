@@ -192,3 +192,15 @@ pub fn prepare_compress(
     };
     Ok(out)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        compression,
+        custom_providers,
+        model,
+        compression_model_thresholds ["compression", "model_thresholds"],
+    }
+    ModelCfg {
+        context_length,
+    }
+}

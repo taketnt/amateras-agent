@@ -241,6 +241,23 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+    }
+    ModelCfg {
+        default,
+        name,
+        base_url,
+    }
+    TerminalCfg {
+        backend => "local",
+        container_persistent => true,
+        vercel_runtime,
+        vercel_image,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -129,6 +129,21 @@ pub fn model_command(home: &Path, words: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        moa,
+        model,
+    }
+    ModelCfg {
+        base_url,
+        provider,
+    }
+    VertexCfg {
+        project_id,
+        region,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

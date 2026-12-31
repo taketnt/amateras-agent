@@ -201,6 +201,30 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::hermes_cli::config::readers! {
+    EarlySecCfg {
+        redact_secrets,
+    }
+    EarlyNetCfg {
+        force_ipv4,
+    }
+    Cfg {
+        model,
+    }
+    Config {
+        model,
+        security,
+        providers,
+    }
+    ModelCfg {
+        provider,
+        api_key,
+    }
+    SecurityCfg {
+        allow_data_training_tiers_noninteractive,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

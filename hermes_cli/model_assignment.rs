@@ -80,6 +80,20 @@ pub fn apply_inherited_model_assignment(
     Ok(selected)
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        providers,
+    }
+    CurCfg {
+        provider => "",
+    }
+    ModelCfg {
+        provider,
+        default,
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

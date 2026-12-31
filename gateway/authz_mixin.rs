@@ -319,3 +319,9 @@ pub fn shared_bot_target_allowed(
     }
     matched
 }
+
+crate::hermes_cli::config::readers! {
+    GroupCfg {
+        allow_from,
+    }
+}

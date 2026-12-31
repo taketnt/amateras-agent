@@ -288,6 +288,12 @@ pub fn ensure_engine(host: &mut impl Packages, requested: &str) -> Result<Engine
         .filter(|e| e.tag == format!("b{version}"))
         .ok_or_else(|| format!("llama.cpp {resolved} install has no usable pinned binary"))
 }
+crate::hermes_cli::config::readers! {
+    Config {
+        local_runtime,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

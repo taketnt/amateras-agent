@@ -22,3 +22,9 @@ pub fn coerce_privacy_filter(raw: &Value) -> Privacy {
         _ => Privacy::Off,
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        default_preset,
+    }
+}

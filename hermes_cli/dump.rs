@@ -252,6 +252,23 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("TERMINAL_ENV", InputType::Text, None)]
 };
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model => "",
+        toolsets => [],
+        fallback_providers => [],
+        terminal_backend ["terminal", "backend"] => "local",
+        mcp_servers ["mcp", "servers"] => {},
+        memory_provider ["memory", "provider"] => "",
+    }
+    ModelCfg {
+        default,
+        model,
+        name,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

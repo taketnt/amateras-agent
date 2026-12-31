@@ -94,3 +94,10 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+crate::hermes_cli::config::readers! {
+    Config {
+        group_sessions_recall_scope ["group_sessions", "recall_scope"],
+        group_sessions_recall_operators ["group_sessions", "recall_operators"],
+    }
+}

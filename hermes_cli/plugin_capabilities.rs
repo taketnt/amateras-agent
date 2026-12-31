@@ -199,6 +199,12 @@ pub fn record_consent(
     Ok(())
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        plugins_entries ["plugins", "entries"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

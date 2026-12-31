@@ -325,6 +325,13 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("USER", InputType::Text, None)]
 };
 
+crate::hermes_cli::config::readers! {
+    Config {
+        terminal_modal_mode ["terminal", "modal_mode"],
+        terminal_backend ["terminal", "backend"] => "local",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

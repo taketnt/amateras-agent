@@ -267,3 +267,13 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("API_SERVER_PORT", InputType::Integer, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    ModelConfig {
+        browser_model_lock,
+    }
+    RouteCfg {
+        model,
+        provider,
+    }
+}

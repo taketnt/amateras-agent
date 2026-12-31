@@ -170,3 +170,19 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("TERMINAL_SSH_SYNC_FILES", InputType::Flag, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Config {
+        env_type,
+        docker_mount_cwd_to_workspace,
+        docker_volumes => [],
+        host_cwd,
+    }
+    ContainerConfig {
+        docker_orphan_reaper => true,
+        docker_shared_container_key => "",
+    }
+    RawConfig {
+        terminal,
+    }
+}

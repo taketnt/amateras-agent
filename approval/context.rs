@@ -255,3 +255,13 @@ impl ScopedGate {
         }
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        approvals => {},
+    }
+    Cfg {
+        transport,
+        transport_fallback,
+    }
+}

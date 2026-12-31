@@ -918,6 +918,13 @@ fn delegation(e: &Value, host: &impl Renderer) -> String {
     lines.join("\n")
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

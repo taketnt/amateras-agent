@@ -7,3 +7,9 @@ pub fn norm_url(raw: &str) -> &str {
 pub fn serves(address: &str, target: &str) -> bool {
     !norm_url(target).is_empty() && norm_url(address) == norm_url(target)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        credential_pool_strategies,
+    }
+}

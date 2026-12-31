@@ -347,3 +347,13 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("GATEWAY_HEALTH_URL", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        dashboard_basic_auth ["dashboard", "basic_auth"],
+        plugins_disabled ["plugins", "disabled"],
+    }
+    DashCfg {
+        replay_coalesce_deltas,
+    }
+}

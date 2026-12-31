@@ -366,6 +366,12 @@ impl Startup {
         }
     }
 }
+crate::hermes_cli::config::readers! {
+    RawConfig {
+        mcp_servers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -128,3 +128,9 @@ pub fn refused_turn_result(row: &Value, refusal: &str) -> Value {
         json!({"final_response":refusal,"messages":[]})
     }
 }
+
+crate::hermes_cli::config::readers! {
+    ModelConfig {
+        context_length,
+    }
+}

@@ -83,3 +83,9 @@ pub fn checked_route(
     }
     Ok(route)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        backends,
+    }
+}

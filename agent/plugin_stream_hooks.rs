@@ -33,3 +33,9 @@ impl Observer {
         std::mem::take(&mut *self.queue.lock().unwrap_or_else(|e| e.into_inner()))
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        plugins_stream_reasoning_deltas ["plugins", "stream_reasoning_deltas"] => false,
+    }
+}

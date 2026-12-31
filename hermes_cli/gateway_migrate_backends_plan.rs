@@ -359,6 +359,15 @@ pub fn format_plan(plan: &Value, dry_run: bool) -> Vec<String> {
     lines
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        dashboard_basic_auth ["dashboard", "basic_auth"],
+        dashboard,
+        webapp,
+        secrets,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

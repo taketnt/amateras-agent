@@ -50,3 +50,9 @@ pub fn local_linter(extension: &str, trusted: bool, lsp: bool) -> Option<&'stati
         _ => None,
     }
 }
+
+crate::hermes_cli::config::readers! {
+    LspCfg {
+        trusted_workspaces,
+    }
+}

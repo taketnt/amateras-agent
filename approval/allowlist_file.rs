@@ -70,3 +70,9 @@ fn malformed_lists_and_concurrent_edits_fail_closed() {
     .unwrap();
     assert!(config.get(KEY).is_none());
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        command_allowlist,
+    }
+}

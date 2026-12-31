@@ -536,3 +536,23 @@ impl Prepared {
         self.profile.home()
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        local_persistent => true,
+        vercel_runtime,
+        container_disk => 51200,
+        modal_mode,
+        ssh_host,
+        ssh_user,
+    }
+    SshConfig {
+        host,
+        allow_empty_user,
+        port => 22,
+        key => "",
+        sync_files => true,
+        persistent => true,
+        passthrough_env => true,
+    }
+}

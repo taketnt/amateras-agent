@@ -75,3 +75,17 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("GATEWAY_RELAY_SECRET", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        gateway,
+        gateway_platforms ["gateway", "platforms"],
+        platforms,
+        require_mention,
+        free_response_channels,
+    }
+    PlatCfg {
+        require_mention,
+        free_response_channels,
+    }
+}

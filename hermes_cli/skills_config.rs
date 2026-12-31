@@ -89,6 +89,15 @@ pub fn read_selection(text: &str) -> Result<Value, &'static str> {
     super::config_backend::parse(text).map_err(|_| "invalid profile configuration")
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        skills,
+    }
+    SkillsCfg {
+        disabled,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

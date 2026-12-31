@@ -119,6 +119,12 @@ impl ProfileProbe for Readiness<'_> {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

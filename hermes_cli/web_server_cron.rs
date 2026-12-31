@@ -21,3 +21,12 @@ pub fn string_list(value: &Value, keep_empty: bool) -> Option<Vec<String>> {
         .collect();
     (keep_empty || !checked.is_empty()).then_some(checked)
 }
+
+crate::hermes_cli::config::readers! {
+    LoadConfig {
+        cron_provider ["cron", "provider"] => "",
+    }
+    ProfileCfg {
+        platforms_api_server_extra ["platforms", "api_server", "extra"],
+    }
+}

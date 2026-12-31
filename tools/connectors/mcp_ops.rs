@@ -146,3 +146,20 @@ fn precedence_and_visibility() {
     assert_eq!(result.len(), 1);
     assert_eq!(result[0]["tool_count"], 1);
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        url,
+        command,
+        args,
+        env,
+        cwd,
+        auth,
+    }
+    Config {
+        mcp_servers,
+    }
+    RawCfg {
+        headers,
+    }
+}

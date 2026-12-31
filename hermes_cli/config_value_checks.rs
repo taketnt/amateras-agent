@@ -280,6 +280,12 @@ pub fn validate_config_structure(config: &Value, defaults: &Value) -> Vec<Config
     issues
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        timezone,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

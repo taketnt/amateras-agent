@@ -434,6 +434,19 @@ pub fn get_custom_provider_extra_headers(base_url: &str, config: &Value, provide
     normalize_extra_headers(&v["extra_headers"])
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        custom_providers,
+        providers,
+    }
+    ModelCfg {
+        context_length,
+    }
+    ProviderCfg {
+        enabled => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

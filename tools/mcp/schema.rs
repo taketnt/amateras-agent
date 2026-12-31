@@ -429,3 +429,13 @@ pub fn truncate_mcp_text_result(text: &str, max_chars: usize) -> String {
             .skip(size - keep + keep / 2)
             .collect::<String>()
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        tools,
+        command,
+        args,
+        url,
+        transport,
+    }
+}

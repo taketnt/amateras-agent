@@ -870,6 +870,12 @@ pub fn get_prompt_toolkit_style_overrides(skin: &Value) -> BTreeMap<String, Stri
         .collect()
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        display,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

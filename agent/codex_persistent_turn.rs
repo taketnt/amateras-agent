@@ -209,3 +209,10 @@ impl PersistentTurnState {
         true
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        enabled,
+        effort,
+    }
+}

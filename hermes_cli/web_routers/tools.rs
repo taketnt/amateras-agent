@@ -108,3 +108,15 @@ pub const ROUTER: &[Route] = &[
     .router("tools")
     .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+crate::hermes_cli::config::readers! {
+    SectionCfg {
+        model,
+    }
+    Config {
+        terminal,
+    }
+    TerminalCfg {
+        backend,
+    }
+}

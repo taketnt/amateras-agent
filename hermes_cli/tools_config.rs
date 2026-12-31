@@ -206,6 +206,18 @@ impl Catalog<'_> {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        platform_toolsets,
+        agent_disabled_toolsets ["agent", "disabled_toolsets"],
+        agent,
+        mcp_servers,
+    }
+    AgentCfg {
+        disabled_toolsets,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

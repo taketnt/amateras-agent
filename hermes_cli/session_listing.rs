@@ -222,6 +222,12 @@ pub fn format_gateway_session_listing(
     lines.push(translate("gateway.sessions.listing_footer_more", None));
     lines.join("\n")
 }
+crate::hermes_cli::config::readers! {
+    SessionsCfg {
+        show_subagents,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -120,6 +120,12 @@ pub fn print_tool_listing(
     Ok(out)
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        agent_disabled_toolsets ["agent", "disabled_toolsets"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

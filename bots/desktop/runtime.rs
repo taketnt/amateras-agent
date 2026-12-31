@@ -173,6 +173,13 @@ pub fn operate<T>(
     }
     commit(state, lease.epoch, action)
 }
+crate::hermes_cli::config::readers! {
+    Cfg {
+        auto_start => false,
+        geometry,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

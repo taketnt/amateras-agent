@@ -1342,6 +1342,42 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::hermes_cli::config::readers! {
+    CronCfg {
+        allow_agent_scheduling,
+        cleanup_timeout_seconds,
+    }
+    AgentCfg {
+        disabled_toolsets,
+        prefill_messages_file => "",
+    }
+    Cfg {
+        mcp_servers,
+        agent => {},
+        prefill_messages_file => "",
+    }
+    Ucfg {
+        cron => {},
+    }
+    LocalCfg {
+        model,
+        cron,
+        network => {},
+        agent_max_turns ["agent", "max_turns"],
+        max_turns,
+        provider_routing,
+        openrouter_min_coding_score ["openrouter", "min_coding_score"],
+    }
+    ModelCfg {
+        default,
+        model,
+        name,
+    }
+    NetCfg {
+        force_ipv4,
+    }
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

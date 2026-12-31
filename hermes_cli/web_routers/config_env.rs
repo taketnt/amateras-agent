@@ -90,3 +90,18 @@ pub const ROUTER: &[Route] = &[
         .body("EnvVarReveal", true)
         .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        name => "",
+        base_url => "",
+    }
+    Cfg {
+        providers,
+        custom_providers,
+        agent,
+    }
+    AgentCfg {
+        reasoning_overrides,
+    }
+}

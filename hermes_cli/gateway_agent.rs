@@ -231,6 +231,13 @@ impl GatewayAgent {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        enabled,
+        effort,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

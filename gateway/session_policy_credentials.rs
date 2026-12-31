@@ -280,3 +280,15 @@ pub fn disable_dropped_secrets(config: &Value, dropped: &BTreeSet<Route>) -> Ses
     }
     Ok(result)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+        providers,
+        custom_providers,
+        auxiliary,
+    }
+    ModelCfg {
+        base_url,
+    }
+}

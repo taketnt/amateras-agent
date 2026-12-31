@@ -158,3 +158,9 @@ pub fn apply_chat_pick(
     publish(&saved);
     Ok(saved)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+    }
+}

@@ -120,6 +120,12 @@ impl Consent {
         Ok(())
     }
 }
+crate::hermes_cli::config::readers! {
+    Cfg {
+        hooks_auto_accept => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

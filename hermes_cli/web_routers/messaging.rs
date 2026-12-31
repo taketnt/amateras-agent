@@ -117,3 +117,14 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Some("300"),
     )]
 };
+
+crate::hermes_cli::config::readers! {
+    Config {
+        platforms,
+    }
+    PlatCfg {
+        home_channel,
+        enabled,
+        extra_dm_policy ["extra", "dm_policy"],
+    }
+}

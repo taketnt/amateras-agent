@@ -241,6 +241,18 @@ pub fn load_agent_plugin(root: &Path, data: &Path) -> Result<Package> {
     })
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        url,
+        headers,
+        command,
+        args => [],
+        env => {},
+        cwd,
+        mcp_servers ["mcpServers"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

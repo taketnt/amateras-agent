@@ -8,3 +8,9 @@ pub fn serving_profile_name<'a>(profile: Option<&'a str>, current: &'a str) -> &
         profile.unwrap_or(current).trim()
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        approvals,
+    }
+}

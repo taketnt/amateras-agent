@@ -16,3 +16,9 @@ pub fn public_url(raw: &str) -> Option<String> {
     }
     Some(format!("{root}{}", normalise_prefix(path).ok()?))
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        webapp,
+    }
+}

@@ -81,3 +81,9 @@ impl BackendSelection {
         Ok(true)
     }
 }
+
+crate::hermes_cli::config::readers! {
+    UserConfig {
+        delegation,
+    }
+}

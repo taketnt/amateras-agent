@@ -174,6 +174,24 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("LOCALAPPDATA", InputType::Text, None)]
 };
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        plugins,
+    }
+    PluginsCfg {
+        disabled,
+        entries,
+        mcp_tools,
+    }
+    Config {
+        plugins,
+        memory,
+    }
+    MemoryCfg {
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

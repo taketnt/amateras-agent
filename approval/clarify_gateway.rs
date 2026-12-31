@@ -325,3 +325,10 @@ pub fn resolve_clarify_timeout(config: &Value) -> i64 {
         .or_else(|| value.as_str()?.trim().parse().ok())
         .unwrap_or(90)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        clarify_timeout ["clarify", "timeout"],
+        agent_clarify_timeout ["agent", "clarify_timeout"] => 90,
+    }
+}

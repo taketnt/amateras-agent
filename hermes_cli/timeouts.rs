@@ -102,6 +102,15 @@ impl Timeouts<'_> {
     }
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        providers => {},
+    }
+    ProviderConfig {
+        models => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

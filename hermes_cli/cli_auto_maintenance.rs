@@ -172,6 +172,18 @@ pub fn run_state_db_auto_maintenance(
     events
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        auto_archive => false,
+        auto_archive_days => 3,
+        min_interval_hours => 24,
+        auto_prune => false,
+        retention_days => 90,
+        min_vacuum_interval_days => 30,
+        vacuum_after_prune => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -94,3 +94,14 @@ pub fn resolve_launch_route(params: &Value, config: &Value) -> ControlResult {
     }
     Ok(out)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+        providers,
+        custom_providers,
+    }
+    ModelCfg {
+        provider,
+    }
+}

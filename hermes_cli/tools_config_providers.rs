@@ -71,6 +71,40 @@ pub fn provider_readiness_status(
     "ready"
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        web,
+        browser_cloud_provider ["browser", "cloud_provider"],
+        browser_engine ["browser", "engine"],
+        image_gen => {},
+    }
+    WebCfg {
+        provider_tier,
+        use_gateway,
+    }
+    GenCfg {
+        provider,
+        use_gateway,
+    }
+    ImageCfg {
+        provider,
+        use_gateway,
+    }
+    C {
+        computer_use_backend ["computer_use", "backend"],
+        x_search_provider ["x_search", "provider"],
+    }
+    CurCfg {
+        model,
+        provider,
+    }
+    VisionCfg {
+        provider,
+        model,
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -371,6 +371,12 @@ pub fn delegate<'a>(
         .retain(|(k, _)| !k.eq_ignore_ascii_case("content-length"));
     Ok(response)
 }
+crate::hermes_cli::config::readers! {
+    Config {
+        plugins,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

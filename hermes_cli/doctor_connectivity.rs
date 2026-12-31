@@ -129,6 +129,22 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+    }
+    ModelCfg {
+        provider,
+        entra,
+    }
+    Cfg {
+        model,
+    }
+    EntraCfg {
+        scope,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -294,6 +294,14 @@ pub fn resume_route(
     (chosen, route)
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+        gateway_runtime,
+        browser_model_lock,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

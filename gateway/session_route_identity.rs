@@ -103,3 +103,13 @@ pub fn same_route(a: &Value, b: &Value, config: &Value) -> bool {
     }
     normalize_route_base_url(&url) == normalize_route_base_url(&other)
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+    }
+    ModelCfg {
+        provider,
+        base_url,
+    }
+}

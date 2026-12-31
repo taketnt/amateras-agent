@@ -235,6 +235,24 @@ pub fn merge_endpoint_seed(
     merged
 }
 
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        provider,
+    }
+    Cfg {
+        providers,
+        custom_providers,
+    }
+    SourceCfg {
+        model,
+        providers,
+    }
+    DstCfg {
+        providers,
+        custom_providers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

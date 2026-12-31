@@ -169,6 +169,13 @@ pub fn gate_manifest(
     }
 }
 
+crate::hermes_cli::config::readers! {
+    LoadConfig {
+        plugins_disabled ["plugins", "disabled"] => [],
+        plugins_enabled ["plugins", "enabled"],
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn sample(key: &str) -> Manifest {
     Manifest {

@@ -447,3 +447,9 @@ pub fn execute_tool_calls_segmented(
         ToolTimeouts::uniform(timeout),
     )
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        image_gen,
+    }
+}

@@ -97,3 +97,13 @@ pub(super) fn narrow(schema: &mut serde_json::Value, memory: bool, user: bool) -
     }
     true
 }
+
+crate::hermes_cli::config::readers! {
+    MemCfg {
+        memory_char_limit => 2200,
+        user_char_limit => 1375,
+    }
+    Config {
+        memory,
+    }
+}

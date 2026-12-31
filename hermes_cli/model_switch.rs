@@ -293,6 +293,29 @@ pub fn select_model(config: &mut Value, provider: &str, model: &str) -> Result<(
     Ok(())
 }
 
+crate::hermes_cli::config::readers! {
+    Cfg {
+        model => {},
+        api_key => "",
+        key_env,
+        api_key_env,
+        base_url,
+        api,
+        url,
+        models => {},
+    }
+    ModelCfg {
+        default,
+        provider,
+        persist_switch_by_default => false,
+        base_url,
+        model,
+    }
+    Config {
+        model,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -46,6 +46,89 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+/// Only the Codex route applies a raised trigger for capped context windows.
+pub fn compression_threshold_for_model(
+    model: &str,
+    provider: &str,
+    autoraise: bool,
+) -> Option<f64> {
+    let slug = model.trim().rsplit('/').next()?.to_ascii_lowercase();
+    if slug == "trinity-large-thinking" {
+        return Some(0.75);
+    }
+    if !provider.trim().eq_ignore_ascii_case("openai-codex") || slug.ends_with("-900k") {
+        return None;
+    }
+    if slug == "gpt-5.3-codex-spark" {
+        return Some(0.70);
+    }
+    let capped = if slug.contains("astra") {
+        !slug.contains("900k")
+    } else {
+        slug == "gpt-daybreak-blue-latest"
+            || [
+                "gpt-5.4",
+                "gpt-5.5",
+                "gpt-5.6",
+                "gpt-6-sol",
+                "gpt-6.1-sol",
+                "gpt-6-luna",
+            ]
+            .iter()
+            .any(|family| {
+                slug.strip_prefix(family)
+                    .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with(['-', '.']))
+            })
+    };
+    (autoraise && capped).then_some(0.85)
+}
+
+crate::hermes_cli::config::readers! {
+    LocalCfg {
+        model_default_headers ["model", "default_headers"],
+        model_extra_headers ["model", "extra_headers"],
+    }
+    OrConfig {
+        response_cache => false,
+        response_cache_ttl => 300,
+    }
+    ReasoningCfg {
+        enabled,
+        effort,
+    }
+    Cfg {
+        auxiliary_free_only ["auxiliary", "free_only"] => false,
+        auxiliary_openrouter_model ["auxiliary", "openrouter_model"],
+    }
+    ModelCfg {
+        default,
+        provider,
+        base_url,
+    }
+    LoadConfig {
+        auxiliary_transient_retries ["auxiliary", "transient_retries"],
+    }
+    TaskConfig {
+        provider => "",
+        model => "",
+        base_url => "",
+        api_key => "",
+        key_env,
+        api_key_env,
+        api_mode,
+        extra_body,
+        reasoning_effort,
+    }
+    Config {
+        provider,
+        model,
+        reasoning_effort,
+    }
+    ReasoningConfig {
+        enabled,
+    }
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

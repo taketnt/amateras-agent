@@ -105,6 +105,15 @@ pub fn session_platform(ctx: &SessionContext) -> String {
     .trim()
     .to_lowercase()
 }
+crate::hermes_cli::config::readers! {
+    Cfg {
+        tools,
+    }
+    ToolsCfg {
+        connectors,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

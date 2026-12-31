@@ -138,6 +138,12 @@ pub fn resolve_declared_api_key_provider(
     })
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        providers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

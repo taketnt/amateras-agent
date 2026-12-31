@@ -124,3 +124,22 @@ pub fn personality_selection(raw: &str, available: &Value) -> PolicyResult<Value
     }
     Ok(json!({"personality":name,"evict":true}))
 }
+
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        provider,
+        context_length,
+        model,
+    }
+    Cfg {
+        providers,
+        custom_providers,
+        model_catalog_excluded_providers ["model_catalog", "excluded_providers"],
+    }
+    LocalModelCfg {
+        provider,
+        default,
+        model,
+        base_url,
+    }
+}

@@ -129,6 +129,12 @@ pub fn combined_selection_warning(warnings: &[SelectionWarning]) -> Option<Selec
     })
 }
 
+crate::hermes_cli::config::readers! {
+    ModelCfg {
+        switch_context_confirm_tokens,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -174,3 +174,9 @@ impl WebhookRouteProcessor<'_> {
         }
     }
 }
+
+crate::hermes_cli::config::readers! {
+    RouteConfig {
+        filters,
+    }
+}

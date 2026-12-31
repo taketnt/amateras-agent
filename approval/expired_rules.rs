@@ -267,3 +267,10 @@ impl Drop for Ticket<'_> {
         self.rules.settled.notify_all();
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        approvers_only,
+        approvers,
+    }
+}

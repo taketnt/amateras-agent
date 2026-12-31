@@ -431,3 +431,11 @@ pub fn parse_liveness(v: &Value) -> Result<Liveness, &'static str> {
         pid_field: field("pid", "pid")?,
     })
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        client_cert,
+        client_key,
+        identity_header,
+    }
+}

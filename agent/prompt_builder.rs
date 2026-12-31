@@ -567,3 +567,11 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("AMATERAS_SESSION_PLATFORM", InputType::Text, None),
     ]
 };
+
+crate::hermes_cli::config::readers! {
+    Config {
+        cwd => "",
+        timeout => 180,
+        host_cwd,
+    }
+}

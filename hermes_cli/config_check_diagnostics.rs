@@ -55,6 +55,12 @@ pub fn config_check_diagnostics(
     toolset_issues
 }
 
+crate::hermes_cli::config::readers! {
+    Config {
+        platform_toolsets,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -209,3 +209,13 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         None,
     )]
 };
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        kanban => {},
+    }
+    KanbanCfg {
+        notify_in_gateway => true,
+        dispatch_in_gateway => true,
+    }
+}

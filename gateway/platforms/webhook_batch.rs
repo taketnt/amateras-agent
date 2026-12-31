@@ -174,3 +174,14 @@ pub fn batch_context(events: &[QueuedEvent], limit: usize) -> String {
     }
     parts.join("\n\n")
 }
+
+crate::hermes_cli::config::readers! {
+    Settings {
+        max_events,
+        window_seconds,
+        max_wait_seconds,
+    }
+    RouteConfig {
+        batch,
+    }
+}

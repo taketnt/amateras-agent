@@ -160,3 +160,10 @@ impl<'a> PolicyScope<'a> {
         self.profile_routed
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        agent,
+        approvals,
+    }
+}

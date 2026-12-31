@@ -260,3 +260,10 @@ pub fn stream<T>(
 ) -> io::Result<T> {
     get(endpoint, path, timeout).map(|r| consume(&r))
 }
+
+crate::hermes_cli::config::readers! {
+    Settings {
+        ssl_ca_cert,
+        ssl_verify,
+    }
+}

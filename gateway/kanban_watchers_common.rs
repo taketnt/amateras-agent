@@ -93,3 +93,13 @@ pub fn process_service<T: Send + 'static>(
         .name("kanban-service".into())
         .spawn(job)
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        kanban => {},
+    }
+    Kcfg {
+        auto_decompose_per_tick => 3,
+        auto_decompose => true,
+    }
+}

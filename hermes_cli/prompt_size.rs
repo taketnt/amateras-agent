@@ -137,3 +137,16 @@ fn shared_index_bytes_sum_to_utf8_row() {
     );
     assert_eq!(json_bytes(&json!({"a":[1,2]})), r#"{"a": [1, 2]}"#.len());
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        agent,
+    }
+    ModelCfg {
+        default,
+        model,
+    }
+    AgentCfg {
+        disabled_toolsets,
+    }
+}

@@ -216,3 +216,9 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+crate::hermes_cli::config::readers! {
+    LoadConfig {
+        skills_guard_agent_created ["skills", "guard_agent_created"],
+    }
+}

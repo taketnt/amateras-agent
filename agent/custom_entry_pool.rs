@@ -28,3 +28,9 @@ pub fn eligible(config: &Value, source: &str, address: &str) -> bool {
     super::credential_pool::providers::serves(address, target)
         && (!declares(config) || owns(config, source))
 }
+
+crate::hermes_cli::config::readers! {
+    Config {
+        model,
+    }
+}

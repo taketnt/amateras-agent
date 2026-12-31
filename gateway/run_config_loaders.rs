@@ -242,3 +242,21 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         None,
     )]
 };
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        prefill_messages_file => "",
+        agent_prefill_messages_file ["agent", "prefill_messages_file"] => "",
+    }
+    LoadGatewayConfig {
+        agent_daybreak ["agent", "daybreak"],
+        display_show_reasoning ["display", "show_reasoning"],
+        gateway_signal_interrupt_grace_timeout ["gateway", "signal_interrupt_grace_timeout"],
+        display_background_process_notifications ["display", "background_process_notifications"],
+    }
+    Config {
+        display_busy_input_mode ["display", "busy_input_mode"] => "",
+        display_busy_text_mode ["display", "busy_text_mode"] => "",
+        human_delay_mode ["human_delay", "mode"] => "off",
+    }
+}

@@ -175,3 +175,16 @@ fn cycles_do_not_enter_host_or_publish_failed_replacement() {
         .is_err());
     assert!(manager.failed.contains_key("exa"));
 }
+
+crate::hermes_cli::config::readers! {
+    PluginsCfg {
+        hook_callback_timeout,
+    }
+    RawConfig {
+        plugins,
+    }
+    PluginsConfig {
+        enabled,
+        disabled => [],
+    }
+}

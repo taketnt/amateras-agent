@@ -242,6 +242,13 @@ pub fn read_worker_log_from_offset(
     };
     read().unwrap_or_default()
 }
+crate::hermes_cli::config::readers! {
+    KanbanCfg {
+        worker_log_rotate_bytes,
+        worker_log_backup_count,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

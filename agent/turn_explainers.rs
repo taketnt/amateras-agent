@@ -174,3 +174,9 @@ pub fn record_file_mutation_result(
         }
     }
 }
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        display,
+    }
+}

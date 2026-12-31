@@ -122,3 +122,10 @@ pub const ROUTER: &[Route] = &[
         .router("ops")
         .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+crate::hermes_cli::config::readers! {
+    Cfg {
+        memory,
+        hooks,
+    }
+}

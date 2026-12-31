@@ -170,6 +170,12 @@ pub fn stale_route_notice(
     )
 }
 
+crate::hermes_cli::config::readers! {
+    UserConfig {
+        model,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

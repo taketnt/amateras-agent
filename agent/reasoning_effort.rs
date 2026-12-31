@@ -516,6 +516,19 @@ pub fn rejection_listed_efforts(message: &str) -> Vec<&'static str> {
     levels
 }
 
+crate::hermes_cli::config::readers! {
+    ReasoningConfig {
+        effort,
+        enabled,
+    }
+    ThinkingConfig {
+        thinking_level ["thinkingLevel"],
+    }
+    ModelCfg {
+        reasoning_efforts,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

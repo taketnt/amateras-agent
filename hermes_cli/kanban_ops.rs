@@ -488,6 +488,12 @@ pub fn repair(path: &Path, args: &Value) -> Output {
     }
     report(&v, args)
 }
+crate::hermes_cli::config::readers! {
+    Cfg {
+        kanban => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

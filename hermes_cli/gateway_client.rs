@@ -440,10 +440,35 @@ fn model_selection(params: &Value) -> bool {
         })
 }
 
+const COMMAND_METHODS: &[&str] = &[
+    "commands.catalog",
+    "slash.exec",
+    "skills.manage",
+    "plugins.manage",
+    "tools.list",
+    "tools.configure",
+    "mcp.servers.list",
+    "reload.env",
+    "reload.mcp",
+    "browser.manage",
+    "connectors.catalog",
+];
+
+#[test]
+fn command_methods_have_contracts() {
+    for method in COMMAND_METHODS {
+        assert!(registry::v1(method).is_some(), "{method}");
+    }
+    assert!(!COMMAND_METHODS.contains(&"mcp.servers.set_api_key"));
+}
+
 impl Transport for Socket {
     fn authorize(&self, method: &str, params: &Value) -> bool {
         if registry::v1(method).is_none_or(|contract| contract.check_input(params).is_err()) {
             return false;
+        }
+        if COMMAND_METHODS.contains(&method) {
+            return self.negotiated;
         }
         if method == "session.mutate" {
             return self.negotiated && model_selection(params);

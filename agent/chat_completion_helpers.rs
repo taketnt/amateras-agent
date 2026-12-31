@@ -364,6 +364,101 @@ impl ControlPrefix {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum StreamRepair {
+    #[default]
+    None,
+    OmitUsage,
+    NonStreaming,
+}
+
+fn unknown_field(msg: &str) -> bool {
+    [
+        "extra",
+        "not supported",
+        "unrecognized",
+        "unexpected",
+        "unknown",
+    ]
+    .iter()
+    .any(|word| msg.contains(word))
+}
+
+/// Inspect just the diagnostic and field location. A validation error can
+/// echo the complete prompt in "input", including unrelated parameter names.
+pub fn rejects_stream_options(status: Option<u16>, body: &Value, message: &str) -> bool {
+    if !matches!(status, Some(400 | 422)) {
+        return false;
+    }
+    let rejects = |error: &Value, text: &str| {
+        let mut named = error["param"] == "stream_options"
+            || error["loc"]
+                .as_array()
+                .is_some_and(|items| items.iter().any(|v| v == "stream_options"));
+        let mut unknown = false;
+        for field in [
+            Some(text),
+            error["message"].as_str(),
+            error["msg"].as_str(),
+            error["type"].as_str(),
+            error["code"].as_str(),
+            error["detail"].as_str(),
+            error.as_str(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let lower = field.to_ascii_lowercase();
+            named |= lower.contains("stream_options");
+            unknown |= unknown_field(&lower);
+        }
+        named && unknown
+    };
+    [body, &body["error"]].into_iter().any(|error| {
+        rejects(error, message)
+            || error["detail"]
+                .as_array()
+                .is_some_and(|items| items.iter().any(|item| rejects(item, "")))
+    })
+}
+
+pub(crate) fn stream_repair(
+    status: Option<u16>,
+    body: &Value,
+    message: &str,
+    request: &Value,
+    options: &Value,
+) -> StreamRepair {
+    if request["stream"] != true || !matches!(status, None | Some(400 | 422)) {
+        return StreamRepair::None;
+    }
+    if rejects_stream_options(status, body, message) {
+        return if request["stream_options"].is_object() {
+            StreamRepair::OmitUsage
+        } else {
+            StreamRepair::None
+        };
+    }
+    let msg = message.to_ascii_lowercase();
+    if msg.contains("stream_options")
+        || super::chat_completion_local::streams_llamacpp(options, None)
+        || options["_managed_llamacpp"] == true
+    {
+        return StreamRepair::None;
+    }
+    let bad_order = options["api_mode"] == "anthropic_messages"
+        && options["provider"] != "bedrock"
+        && msg.contains("unexpected event order");
+    if bad_order
+        || (msg.contains("stream") && msg.contains("not supported"))
+        || body["error"]["code"] == "provider_stream_empty_frame"
+        || body["code"] == "provider_stream_empty_frame"
+    {
+        return StreamRepair::NonStreaming;
+    }
+    StreamRepair::None
+}
+
 pub fn parse_provider_sse_events(text: &str) -> Vec<Value> {
     let mut events = Vec::new();
     let mut event = Value::Null;

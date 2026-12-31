@@ -2,6 +2,21 @@
 use super::chat_completion_helpers::estimate_request_context_tokens;
 use serde_json::Value;
 use std::time::Duration;
+/// A non-streaming request cannot be cancelled via the local router.
+pub fn streams_llamacpp(
+    options: &Value,
+    state: Option<&crate::hermes_cli::local_runtime::endpoint::Endpoint>,
+) -> bool {
+    matches!(
+        options["api_mode"].as_str().unwrap_or_default(),
+        "" | "chat_completions"
+    ) && crate::hermes_cli::local_runtime::capabilities::is_managed_provider(
+        options["provider"].as_str().unwrap_or_default(),
+        options["base_url"].as_str().unwrap_or_default(),
+        state,
+    )
+}
+
 pub fn stale_giveup() -> i64 {
     std::env::var("AMATERAS_STREAM_STALE_GIVEUP")
         .ok()

@@ -783,6 +783,8 @@ fn read_frames(
     let mut failure: Option<String> = None;
     let mut rejected: Option<Value> = None;
     let mut partial = false;
+    let mut keepalive = false;
+    let mut payload_seen = false;
     let terminated;
     loop {
         let offset = frame.len();
@@ -836,12 +838,15 @@ fn read_frames(
             }
             let data = event["data"].as_str().unwrap_or_default().trim();
             if data.is_empty() {
+                keepalive |= event["comments"].as_array().is_some_and(|v| !v.is_empty())
+                    || matches!(event["event"].as_str(), Some("ping" | "keepalive"));
                 continue;
             }
             if data == "[DONE]" {
                 done = true;
                 continue;
             }
+            payload_seen = true;
             // Drain a failed reply to its own terminator so the next turn
             // cannot mistake its remaining chunks for a fresh answer.
             if let Some(error) = rejected.as_mut() {
@@ -956,10 +961,18 @@ fn read_frames(
             if error["model"].is_null() {
                 error["model"] = stream.model.into();
             }
-            error["_partial_stream"] = Value::Bool(partial);
+            error["_partial_stream"] = Value::Bool(partial || error["_partial_stream"] == true);
             return Ok(error);
         }
         return Err(err);
+    }
+    // EOF cannot prove ownership of the next request. Only a complete,
+    // keepalive-only event stream may change channels without user output.
+    if structured && terminated && keepalive && !payload_seen {
+        return Ok(
+            serde_json::json!({"error":{"code":"provider_stream_empty_frame",
+            "message":"Empty provider keepalive stream."}}),
+        );
     }
     let mut response = stream.finish().map_err(|e| stream_error(&e))?;
     if enabled
@@ -1474,6 +1487,29 @@ mod provider_stream_tests {
     }
     const ERROR:&str="event: error\ndata: {\"status_code\":503,\"message\":\"private\",\"usage\":{\"prompt_tokens\":5}}\n\n";
     const END: &str = "data: [DONE]\n\n";
+    #[test]
+    fn stream_boundary_keepalive_only_requires_done() {
+        assert!(read(": ping\n\n").is_err());
+        assert!(read(END).is_err());
+        for frame in [": ping\n\n", "event: ping\r\n\r\n"] {
+            let error = read(&format!("{frame}{END}")).unwrap();
+            assert_eq!(error["error"]["code"], "provider_stream_empty_frame");
+        }
+    }
+    #[test]
+    fn stream_boundary_keepalive_then_output() {
+        let data = json!({"choices":[{"delta":{"content":"yes"},"finish_reason":"stop"}]});
+        let v = read(&format!(": ping\n\ndata: {data}\n\n{END}")).unwrap();
+        assert_eq!(v["choices"][0]["message"]["content"], "yes");
+    }
+    #[test]
+    fn stream_boundary_preserve_partial_marker() {
+        let v = read(&format!(
+            "data: {{\"status_code\":422,\"_partial_stream\":true}}\n\n{END}"
+        ))
+        .unwrap();
+        assert_eq!(v["_partial_stream"], true);
+    }
     #[test]
     fn consumes_only_one_response() {
         let input = format!("{ERROR}{END}{{\"role\":\"assistant\",\"content\":\"next\"}}\n");

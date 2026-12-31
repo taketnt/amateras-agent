@@ -1669,6 +1669,51 @@ mod provider_attempt_tests {
         assert!(p.delays.is_empty());
     }
     #[test]
+    fn stream_compat_usage_rejected_once_in_turn() {
+        let error = json!({"status_code":422,"detail":[{"type":"extra_forbidden","loc":["body","stream_options"]}]});
+        let mut p = host(vec![error, write(), done(), done()]);
+        p.policy.attempts = 1;
+        p.options =
+            json!({"stream":true,"stream_options":{"include_usage":true},"max_tokens":1234});
+        let mut a = Agent::default();
+        a.turn("one", &mut p, 3).unwrap();
+        a.turn("two", &mut p, 1).unwrap();
+        assert_eq!(p.seen[0]["messages"], p.seen[1]["messages"]);
+        for i in [1, 2] {
+            assert_eq!(p.seen[i]["stream"], true);
+            assert!(p.seen[i].get("stream_options").is_none());
+            assert_eq!(p.seen[i]["max_tokens"], 1234);
+        }
+        assert_eq!(p.seen[3]["stream_options"]["include_usage"], true);
+        assert!(p.delays.is_empty());
+    }
+    #[test]
+    fn stream_compat_separate_channel_repair() {
+        let mut p = host(vec![
+            json!({"status_code":400,"error":{"message":"Unknown stream_options"}}),
+            json!({"status_code":400,"error":{"message":"Streaming not supported on this model"}}),
+            done(),
+        ]);
+        p.options = json!({"stream":true,"stream_options":{"include_usage":true}});
+        successful(&mut p);
+        assert_eq!(p.seen[1]["stream"], true);
+        assert_eq!(p.seen[2]["stream"], false);
+        assert!(p.seen[2].get("stream_options").is_none());
+        assert!(p.delays.is_empty());
+    }
+    #[test]
+    fn stream_compat_no_replay_after_output_or_duplicate() {
+        let error = json!({"status_code":400,"error":{"message":"unexpected stream_options"}});
+        for partial in [false, true] {
+            let mut first = error.clone();
+            first["_partial_stream"] = partial.into();
+            let mut p = host(vec![first, error.clone(), done()]);
+            p.options = json!({"stream":true,"stream_options":{"include_usage":true}});
+            assert!(Agent::default().turn("one", &mut p, 3).is_err());
+            assert_eq!(p.seen.len(), if partial { 1 } else { 2 });
+        }
+    }
+    #[test]
     fn reasoning_repair_is_local_to_turn() {
         let refusal = json!({"status_code":400,"error":{"message":"reasoning is mandatory. Supported levels: low"}});
         let mut p = host(vec![refusal.clone(), refusal, write(), done(), done()]);

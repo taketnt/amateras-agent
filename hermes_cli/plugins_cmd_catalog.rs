@@ -120,6 +120,15 @@ pub fn capability_changes(before: &Value, after: &Value) -> Value {
     result
 }
 
+crate::native::records::record! {
+    pub struct RepinResult {
+        sha: String,
+        changed: bool,
+        installed_name: String,
+        warnings: Vec<String>,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

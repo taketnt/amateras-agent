@@ -197,3 +197,12 @@ crate::hermes_cli::config::readers! {
         docker_network => true,
     }
 }
+
+crate::native::records::record! {
+    pub struct ExtraArgs {
+        mounts: Vec<String> => [],
+        mounts_known: bool => true,
+        network: Option<String> => null,
+        network_known: bool => true,
+    }
+}

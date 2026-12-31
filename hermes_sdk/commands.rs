@@ -343,3 +343,28 @@ pub enum Extension {
     Locale(LocaleDir),
     Idle(IdleTask),
 }
+
+crate::native::records::record! {
+    AuxiliaryTask {
+        name,
+        display_name,
+        description,
+        defaults,
+        inherit_from,
+    }
+}
+
+crate::native::records::record! {
+    Skill {
+        name,
+        path,
+        description,
+    }
+}
+
+crate::native::records::record! {
+    LocaleDir {
+        name,
+        path,
+    }
+}

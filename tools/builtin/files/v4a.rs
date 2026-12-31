@@ -200,6 +200,40 @@ pub fn apply_update(op: &PatchOperation, source: &str) -> Result<String, &'stati
     }
     Ok(text)
 }
+crate::native::records::record! {
+    pub struct HunkLine {
+        prefix: String,
+        content: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ApplyResult {
+        ok: bool,
+        payload: String,
+        lsp: Option<String> => null,
+        lint: Option<serde_json::Map<String, serde_json::Value>> => null,
+        write: Option<Vec<serde_json::Value>> => null,
+        notes: Vec<String> => [],
+    }
+}
+
+crate::native::records::labels! {
+    PatchShape {
+        Replace => "replace",
+        V4a => "patch",
+    }
+}
+
+crate::native::records::labels! {
+    OperationType {
+        Add => "add",
+        Update => "update",
+        Delete => "delete",
+        Move => "move",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

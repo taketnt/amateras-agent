@@ -12,3 +12,11 @@ pub fn issue(issues: &mut Vec<ConfigIssue>, severity: &str, message: &str, hint:
         hint: hint.into(),
     });
 }
+
+crate::native::records::record! {
+    ConfigIssue {
+        severity,
+        message,
+        hint,
+    }
+}

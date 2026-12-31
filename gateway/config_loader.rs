@@ -203,3 +203,9 @@ crate::hermes_cli::config::readers! {
         channel_overrides,
     }
 }
+
+crate::native::records::record! {
+    pub struct UnregisteredPlatform {
+        value: String,
+    }
+}

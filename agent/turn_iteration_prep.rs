@@ -224,3 +224,43 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None)]
 };
+
+crate::native::records::record! {
+    pub struct IterationPrep {
+        action: String,
+        messages: serde_json::Value,
+        request_logger: serde_json::Value,
+        current_turn_user_idx: serde_json::Value,
+        active_system_prompt: serde_json::Value => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ApiCallAnnouncement {
+        action: String,
+        thinking_spinner: serde_json::Value,
+    }
+}
+
+crate::native::records::record! {
+    pub struct IterationStart {
+        action: String,
+        original_user_message: serde_json::Value,
+        api_call_count: serde_json::Value,
+        interrupted: serde_json::Value,
+        _turn_exit_reason: serde_json::Value,
+    }
+}
+
+crate::native::records::record! {
+    pub struct RetryRestartVerdict {
+        action: String,
+        current_turn_user_idx: serde_json::Value,
+        final_response: serde_json::Value,
+        retry_count: serde_json::Value,
+        restart_count: serde_json::Value,
+        api_call_count: serde_json::Value,
+        _preflight_compression_blocked: serde_json::Value,
+        _turn_exit_reason: serde_json::Value,
+    }
+}

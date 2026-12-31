@@ -244,6 +244,28 @@ pub fn record_verify_run(
     .map_err(|e| e.to_string())
 }
 
+crate::native::records::record! {
+    pub struct ShellSegment {
+        tokens: Vec<String>,
+        following_operator: Option<String> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct VerificationEvidence {
+        command: String,
+        canonical_command: String,
+        kind: String,
+        scope: String,
+        status: String,
+        exit_code: i64,
+        cwd: String,
+        root: String,
+        session_id: String,
+        output_summary: String => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

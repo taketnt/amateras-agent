@@ -230,3 +230,10 @@ impl<B: HostedBackend> ScopedEnvironment<B> {
         self.inner.stop_idle(scope)
     }
 }
+
+crate::native::records::record! {
+    ProcessRef {
+        sandbox,
+        name,
+    }
+}

@@ -303,3 +303,12 @@ crate::hermes_cli::config::readers! {
         oauth,
     }
 }
+
+crate::native::records::record! {
+    pub struct OsvCacheEntry {
+        verdict: Option<String>,
+        soft_expiry: f64,
+        hard_expiry: f64,
+        is_error: bool => false,
+    }
+}

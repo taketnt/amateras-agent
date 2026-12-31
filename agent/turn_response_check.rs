@@ -321,6 +321,36 @@ pub(crate) fn validate_turn_message(msg: &Value, recoverable: bool) -> Result<bo
     }
 }
 
+crate::native::records::record! {
+    pub struct ResponseCheckVerdict {
+        action: String,
+        thinking_spinner: serde_json::Value,
+        messages: serde_json::Value,
+        active_system_prompt: serde_json::Value,
+        finish_reason: serde_json::Value,
+        retry_count: serde_json::Value,
+        compression_attempts: serde_json::Value,
+        length_continue_retries: serde_json::Value,
+        truncated_response_parts: serde_json::Value,
+        truncated_tool_call_retries: serde_json::Value,
+        _preflight_compression_blocked: serde_json::Value,
+        _last_preflight_pressure: serde_json::Value,
+        api_duration: serde_json::Value,
+        result: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct InvalidResponseVerdict {
+        action: String,
+        thinking_spinner: serde_json::Value,
+        active_system_prompt: serde_json::Value,
+        retry_count: serde_json::Value,
+        compression_attempts: serde_json::Value,
+        result: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
+    }
+}
+
 #[cfg(test)]
 mod length_choice_tests {
     use super::*;

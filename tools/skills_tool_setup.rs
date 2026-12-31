@@ -34,3 +34,11 @@ pub fn missing(meta: &Value, available: &BTreeSet<String>) -> Vec<String> {
         .filter(|name| !available.contains(name))
         .collect()
 }
+
+crate::native::records::labels! {
+    pub enum SkillReadinessStatus {
+        Available => "available",
+        SetupNeeded => "setup_needed",
+        Unsupported => "unsupported",
+    }
+}

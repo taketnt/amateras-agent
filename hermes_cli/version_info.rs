@@ -151,6 +151,20 @@ pub fn amateras_user_agent(product: &str) -> String {
     format!("{product}/{}", get_version_info(false).base_version)
 }
 
+crate::native::records::record! {
+    VersionInfo {
+        base_version,
+        derived_version,
+        distance,
+        commit,
+        branch,
+        source,
+        dirty => false,
+        commit_date => null,
+        distribution => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

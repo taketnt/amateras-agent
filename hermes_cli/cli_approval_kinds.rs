@@ -242,6 +242,14 @@ pub fn batch_full_text(description: &str, jobs: &[BatchJob]) -> (String, String)
     (header.into(), listed.join("\n"))
 }
 
+crate::native::records::record! {
+    BatchJob {
+        index,
+        summary,
+        name => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

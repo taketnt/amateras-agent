@@ -121,3 +121,25 @@ fn scan<'a>(rows: &'a [Value], f: Fences, completed: &mut Vec<&'a str>) -> &'sta
         "verified_post_tool_answer_only"
     }
 }
+
+crate::native::records::labels! {
+    pub enum ContinuationReason {
+        Eligible => "verified_post_tool_answer_only",
+        FenceUnreadable => "fence_unreadable",
+        UnverifiedWorkerHold => "unverified_worker_hold",
+        UserStopped => "user_stopped",
+        PendingWait => "pending_wait",
+        FollowupAlreadyStarted => "followup_already_started",
+        MissingTurnAnchor => "missing_turn_anchor",
+        MalformedRow => "malformed_row",
+        UnexpectedUserRow => "unexpected_user_row",
+        UnexpectedMessageRole => "unexpected_message_role",
+        AlreadyAnswered => "already_answered",
+        ParallelToolRound => "parallel_tool_round",
+        UnidentifiedToolCall => "unidentified_tool_call",
+        UnansweredToolCall => "unanswered_tool_call",
+        UnmatchedToolResult => "unmatched_tool_result",
+        UnverifiedToolResult => "unverified_tool_result",
+        NoVerifiedToolResult => "no_verified_tool_result",
+    }
+}

@@ -148,6 +148,24 @@ pub fn evaluate_provider_auth_health(
     }
 }
 
+crate::native::records::labels! {
+    AuthHealthStatus {
+        Healthy => "healthy",
+        Stale => "stale",
+        Absent => "absent",
+    }
+}
+
+crate::native::records::labels! {
+    StaleReason {
+        RefreshRejected => "refresh_rejected",
+        ExpiredNoRefresh => "expired_no_refresh",
+        ApiRejected401 => "api_rejected_401",
+        MissingTokens => "missing_tokens",
+        ProbeUnreachable => "probe_unreachable",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

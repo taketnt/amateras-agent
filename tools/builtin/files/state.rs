@@ -144,6 +144,16 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::native::records::labels! {
+    Refusal {
+        SiblingWrote => "sibling_wrote",
+        Changed => "changed",
+        Partial => "partial_view",
+        Unseen => "never_read",
+        BlindPatch => "blind_patch",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

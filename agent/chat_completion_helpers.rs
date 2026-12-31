@@ -831,6 +831,20 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct NonStreamWatchdogs {
+        stale_timeout: f64,
+        codex: bool,
+        est_tokens: i64,
+        ttfb_enabled: bool,
+        ttfb_timeout: f64,
+        idle_enabled: bool,
+        idle_timeout: f64,
+        idle_requires_progress: bool,
+        progress_timeout: f64 => 0.0,
+    }
+}
+
 #[cfg(test)]
 mod chat_recovery_tests {
     use super::*;

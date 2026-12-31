@@ -330,6 +330,23 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct PreparedMedia {
+        kind: String,
+        path: String,
+        parts: Vec<std::collections::BTreeMap<String, serde_json::Value>>,
+        hint: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Probe {
+        duration: Option<f64>,
+        has_video: bool,
+        has_audio: bool,
+    }
+}
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

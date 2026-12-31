@@ -269,3 +269,10 @@ impl CompressionHold {
         Decision::Wait(POLL_SECONDS.min(remaining).min(limit - credit))
     }
 }
+
+crate::native::records::record! {
+    CompressionLockRead {
+        active,
+        holder => null,
+    }
+}

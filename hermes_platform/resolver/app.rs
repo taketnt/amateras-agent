@@ -322,6 +322,29 @@ impl Probeable for AppResolver<'_> {
         p
     }
 }
+crate::native::records::record! {
+    AppLocation {
+        kind,
+        value,
+        file => "",
+    }
+}
+
+crate::native::records::record! {
+    pub struct Endpoint {
+        url: String,
+        token: String => "",
+    }
+}
+
+crate::native::records::record! {
+    pub struct Session {
+        pid: Option<i64>,
+        url: String,
+        token: String,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

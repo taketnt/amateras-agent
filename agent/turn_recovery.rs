@@ -755,6 +755,24 @@ impl WireRepair {
     }
 }
 
+crate::native::records::record! {
+    pub struct ClassifiedErrorVerdict {
+        action: String,
+        result: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+        status_code: Option<i64>,
+        messages: Vec<std::collections::BTreeMap<String, serde_json::Value>>,
+        active_system_prompt: serde_json::Value,
+        conversation_history: serde_json::Value,
+        retry_count: i64,
+        max_retries: i64,
+        compression_attempts: i64,
+        provider_overflow_recovery_pending: bool,
+        is_rate_limited: bool,
+        wrapped_output_cap_budget: Option<i64>,
+        is_zai_coding_overload: bool,
+    }
+}
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

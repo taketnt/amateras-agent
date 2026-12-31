@@ -131,3 +131,22 @@ impl ModelFacts<'_> {
         self.usage.iter().find(|u| u.provider == id)
     }
 }
+
+crate::native::records::record! {
+    ProviderRow {
+        id,
+        label,
+        custom => false,
+        base_url => "",
+        sign_in => false,
+        model_count => 0,
+    }
+}
+
+crate::native::records::record! {
+    ModelRoute {
+        provider,
+        model,
+        base_url => "",
+    }
+}

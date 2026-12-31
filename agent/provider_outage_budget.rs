@@ -285,6 +285,27 @@ impl<'a> Budget<'a> {
         })
     }
 }
+crate::native::records::record! {
+    pub struct OutageRoute {
+        session_id: String,
+        provider: String,
+        base_url: String,
+        model: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct OutageRecord {
+        first_outage_at: f64,
+        deadline_at: f64,
+        total_attempts: i64,
+        remaining_attempts: i64,
+        last_attempt_at: Option<f64> => null,
+        closed_at: Option<f64> => null,
+        closed_reason: Option<String> => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -57,3 +57,12 @@ impl Index {
         Ok(target)
     }
 }
+
+crate::native::records::record! {
+    pub struct ReadDenyIndex {
+        hub_dirs: Vec<String>,
+        credential_files: std::collections::BTreeSet<String>,
+        denied_dirs: Vec<(String, String, String)>,
+        under: Vec<String>,
+    }
+}

@@ -255,3 +255,12 @@ pub use crate::terminal_backends::{
     backends::Environment as TerminalEnvironment, plugin::Provider as TerminalEnvironmentProvider,
     streams::ProcessHandle,
 };
+
+crate::native::records::record! {
+    pub struct ShellScript {
+        script: String,
+        login: bool,
+        timeout: i64,
+        stdin: Option<String>,
+    }
+}

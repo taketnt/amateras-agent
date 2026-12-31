@@ -100,6 +100,13 @@ pub fn bring_root_slot_up(manager: &mut impl Manager) -> Result<&'static str, St
     }
 }
 
+crate::native::records::record! {
+    FoldDecision {
+        folded,
+        root_should_start,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

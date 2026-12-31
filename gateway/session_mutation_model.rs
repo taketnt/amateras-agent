@@ -116,3 +116,13 @@ crate::hermes_cli::config::readers! {
         custom_providers,
     }
 }
+
+crate::native::records::record! {
+    pub struct Route {
+        provider: String,
+        model: String,
+        base_url: String,
+        api_key: serde_json::Value,
+        api_mode: String => "",
+    }
+}

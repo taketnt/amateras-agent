@@ -181,6 +181,16 @@ pub fn classify_user_row_provenance(
     }
 }
 
+crate::native::records::record! {
+    UserRowProvenance {
+        is_synthetic,
+        human_text,
+        has_merged_human,
+        explicit_user => false,
+        is_summary => false,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

@@ -132,6 +132,26 @@ pub enum Surface {
     Env(SessionEnv),
 }
 
+crate::native::records::record! {
+    PromptSession {
+        session_id => "",
+        conversation_id => "",
+        model => "",
+        provider => "",
+        platform => "",
+        profile_name => "",
+        cwd => "",
+        client => "",
+        client_version => "",
+    }
+}
+
+crate::native::records::record! {
+    RedactionPatterns {
+        patterns,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

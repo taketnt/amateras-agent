@@ -828,6 +828,15 @@ pub fn get_active_id(db: &Connection) -> Result<Option<String>> {
     }
 }
 
+crate::native::records::record! {
+    pub struct ProjectFolder {
+        path: String,
+        label: Option<String> => null,
+        is_primary: bool => false,
+        added_at: i64 => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

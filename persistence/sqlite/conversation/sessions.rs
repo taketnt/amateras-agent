@@ -497,3 +497,9 @@ impl Store {
         result
     }
 }
+
+crate::native::records::record! {
+    pub struct DbPathRef {
+        db_path: std::path::PathBuf,
+    }
+}

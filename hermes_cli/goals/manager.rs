@@ -430,6 +430,16 @@ impl GoalManager {
         Ok(false)
     }
 }
+crate::native::records::record! {
+    pub struct GoalContract {
+        outcome: String => "",
+        verification: String => "",
+        constraints: String => "",
+        boundaries: String => "",
+        stop_when: String => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

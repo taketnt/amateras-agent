@@ -72,3 +72,18 @@ pub trait WorkerCompressionRepository {
         peer: ConversationPeer,
     ) -> Result<Option<i64>, PersistenceError>;
 }
+
+crate::native::records::record! {
+    WorkerCooldown {
+        cooldown_until,
+        error => null,
+    }
+}
+
+crate::native::records::record! {
+    WorkerCooldownSnapshot {
+        session_exists,
+        cooldown_until => null,
+        error => null,
+    }
+}

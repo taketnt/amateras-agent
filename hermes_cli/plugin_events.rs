@@ -91,6 +91,40 @@ pub fn inventory(services: Services<'_>) -> Result<Value, &'static str> {
     Ok(view)
 }
 
+crate::native::records::record! {
+    pub struct SessionSummary {
+        session_id: String,
+        title: Option<String>,
+        source: String,
+        message_count: i64,
+    }
+}
+
+crate::native::records::record! {
+    pub struct RegisteredTool {
+        name: String,
+        toolset: String,
+        description: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct RegisteredPlugin {
+        key: String,
+        name: String,
+        version: String,
+        kind: String,
+        enabled: bool,
+    }
+}
+
+crate::native::records::record! {
+    pub struct RegisteredPlatform {
+        name: String,
+        plugin_name: String => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -252,6 +252,44 @@ pub fn parent_superseded_note(tip_end_reason: Option<&str>, tip_exists: bool) ->
     (!is_automatic_end_reason(Some(reason))).then(|| format!("its parent session ended ({reason})"))
 }
 
+crate::native::records::record! {
+    SubagentLimits {
+        ttl_hours,
+        max_resumable,
+    }
+}
+
+crate::native::records::record! {
+    AutoStart {
+        written,
+        cancelled,
+    }
+}
+
+crate::native::records::record! {
+    DelegationRoute {
+        delegation_id [one DelegationId],
+        origin_session,
+        origin_ui_session_id,
+        parent_session_id [optional SessionId],
+        origin_session_id,
+        task,
+        result,
+        dispatched_at,
+        updated_at,
+    }
+}
+
+crate::native::records::record! {
+    GaveUpCompletion {
+        unit_updated_at,
+        event,
+        result,
+        owner_pid,
+        owner_started_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

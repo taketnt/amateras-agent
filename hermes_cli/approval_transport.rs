@@ -280,6 +280,14 @@ pub fn tool_gate(
     })
 }
 
+crate::native::records::record! {
+    ApprovalDecision {
+        request_id,
+        request_digest,
+        choice,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

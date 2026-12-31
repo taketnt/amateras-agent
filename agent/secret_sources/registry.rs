@@ -59,3 +59,13 @@ crate::hermes_cli::config::readers! {
         profile_alias => true,
     }
 }
+
+crate::native::records::record! {
+    pub struct AppliedVar {
+        name: String,
+        source: String,
+        shape: String,
+        overrode_env: bool,
+        authoritative: bool => false,
+    }
+}

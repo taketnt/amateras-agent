@@ -347,6 +347,31 @@ impl WorkerTurnLease {
     }
 }
 
+crate::native::records::record! {
+    WorkerTurnLease {
+        holder,
+        ttl_seconds => 300.0,
+    }
+}
+
+crate::native::records::labels! {
+    WorkerKind {
+        Cron => "cron",
+        Child => "child",
+        Compute => "compute",
+        Kanban => "kanban",
+    }
+}
+
+crate::native::records::labels! {
+    WorkerStatus {
+        Registered => "registered",
+        Running => "running",
+        Unknown => "unknown",
+        Terminal => "terminal",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

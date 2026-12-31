@@ -302,6 +302,51 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    OrphanReport {
+        orphan_id [one SessionId],
+        source,
+        message_count,
+        started_at,
+        last_active,
+        donor_id [optional SessionId],
+        session_key,
+        evidence,
+        adoptable,
+        reason,
+    }
+}
+
+crate::native::records::record! {
+    NeverActiveSession {
+        session_id [one SessionId],
+        session_key,
+        source,
+        chat_id,
+        chat_type,
+        user_id,
+        started_at,
+    }
+}
+
+crate::native::records::record! {
+    NeverActivePrune {
+        sessions_deleted,
+        routing_entries_deleted,
+        sessions_skipped,
+        deleted_ids [many SessionId],
+        removed_ids [many SessionId],
+    }
+}
+
+crate::native::records::record! {
+    GatewayRuntime {
+        provider => null,
+        base_url => null,
+        api_mode => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

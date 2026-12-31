@@ -239,6 +239,15 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::native::records::record! {
+    SpawnTag {
+        install,
+        purpose,
+        spawner_pid,
+        spawner_create,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

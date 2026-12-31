@@ -300,6 +300,15 @@ pub fn install_distribution(
     atomic_json_write(&scratch.join(MANIFEST_FILENAME), &plan.manifest).map_err(|e| e.to_string())
 }
 
+crate::native::records::record! {
+    pub struct EnvRequirement {
+        name: String,
+        description: String => "",
+        required: bool => true,
+        default: Option<String> => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

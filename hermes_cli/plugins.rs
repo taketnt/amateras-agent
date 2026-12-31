@@ -188,3 +188,12 @@ crate::hermes_cli::config::readers! {
         disabled => [],
     }
 }
+
+crate::native::records::record! {
+    pub struct PreToolCallDirective {
+        action: Option<String> => null,
+        message: Option<String> => null,
+        rule_key: Option<String> => null,
+        modified_args: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
+    }
+}

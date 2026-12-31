@@ -387,3 +387,19 @@ crate::hermes_cli::config::readers! {
         cost_unit,
     }
 }
+
+crate::native::records::record! {
+    pub struct ToolCost {
+        low: f64,
+        high: f64,
+        note: String => "",
+    }
+}
+
+crate::native::records::labels! {
+    RetrySafety {
+        PreDispatch => "pre_dispatch",
+        SafeReadOnly => "safe_read_only",
+        UnsafeNoReplay => "unsafe_no_replay",
+    }
+}

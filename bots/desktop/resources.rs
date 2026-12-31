@@ -82,6 +82,13 @@ pub fn memory_blocker(info: MemoryInfo, need: u64) -> Option<String> {
         .unwrap_or_default();
     Some(format!("Not enough free memory for a desktop: {available} MB available{limit}, {need} MB needed (bot_desktop.min_free_memory_mb)"))
 }
+crate::native::records::record! {
+    MemoryInfo {
+        available_mb,
+        limit_mb,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

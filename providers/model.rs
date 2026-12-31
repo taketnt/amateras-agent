@@ -199,3 +199,10 @@ crate::hermes_cli::config::readers! {
         enabled,
     }
 }
+
+crate::native::records::record! {
+    ApiEndpoint {
+        base_url,
+        env_vars,
+    }
+}

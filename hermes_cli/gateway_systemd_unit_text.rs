@@ -287,6 +287,15 @@ pub fn repair_command(
     Some(argv)
 }
 
+crate::native::records::record! {
+    SystemIdentity {
+        username,
+        group,
+        home,
+        uid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

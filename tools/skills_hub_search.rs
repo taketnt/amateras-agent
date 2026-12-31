@@ -41,3 +41,20 @@ impl Index {
         hits.into_iter().take(limit).map(|(_, m)| m).collect()
     }
 }
+
+crate::native::records::record! {
+    pub struct Validator {
+        url: String,
+        etag: String,
+        at: f64,
+        sha256: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Changed {
+        body: serde_json::Map<String, serde_json::Value>,
+        etag: String,
+        url: String,
+    }
+}

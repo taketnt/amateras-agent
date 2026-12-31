@@ -387,3 +387,17 @@ impl GatewayStreamConsumer {
         status
     }
 }
+
+crate::native::records::record! {
+    pub struct Tick {
+        got_done: bool => false,
+        got_segment_break: bool => false,
+        got_flush: bool => false,
+        flush_event: serde_json::Value => null,
+        got_reopen_seed: bool => false,
+        approval_boundary: Option<Vec<serde_json::Value>> => null,
+        commentary_text: Option<String> => null,
+        update_visible: bool => false,
+        draft_final_fresh_send: bool => false,
+    }
+}

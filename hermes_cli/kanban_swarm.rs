@@ -300,6 +300,26 @@ fn create_swarm_uncommitted(
     )?;
     Ok(created)
 }
+crate::native::records::record! {
+    SwarmWorkerSpec {
+        profile,
+        title,
+        body,
+        skills => [],
+        priority => 0,
+        max_runtime_seconds => null,
+    }
+}
+
+crate::native::records::record! {
+    SwarmCreated {
+        root_id,
+        worker_ids,
+        verifier_id,
+        synthesizer_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

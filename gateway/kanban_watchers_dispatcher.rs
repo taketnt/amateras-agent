@@ -217,3 +217,16 @@ crate::hermes_cli::config::readers! {
         kanban,
     }
 }
+
+crate::native::records::record! {
+    pub struct DispatcherSettings {
+        interval: f64,
+        max_spawn: serde_json::Value,
+        max_in_progress: Option<i64>,
+        failure_limit: i64,
+        stale_timeout_seconds: i64,
+        reconcile_orphans: bool,
+        default_assignee: Option<String>,
+        max_in_progress_per_profile: Option<i64>,
+    }
+}

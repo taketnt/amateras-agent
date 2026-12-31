@@ -18,3 +18,14 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("TELEGRAM_ONBOARDING_URL", InputType::Text, None)]
 };
+
+crate::native::records::record! {
+    pub struct TelegramOnboardingPairing {
+        poll_token: String,
+        expires_at: String,
+        expires_at_ts: f64,
+        bot_token: Option<String> => null,
+        bot_username: Option<String> => null,
+        owner_user_id: Option<String> => null,
+    }
+}

@@ -190,3 +190,12 @@ impl RecoverableHandleCache<Mutex<Connection>> {
         })
     }
 }
+
+crate::native::records::record! {
+    pub struct Unavailable {
+        failures: i64 => 0,
+        next_retry_at: f64 => 0.0,
+        in_flight: bool => false,
+        error: String => "",
+    }
+}

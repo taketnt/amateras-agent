@@ -163,3 +163,11 @@ crate::hermes_cli::config::readers! {
         headers,
     }
 }
+
+crate::native::records::record! {
+    pub struct McpInstallOutcome {
+        probed_tools: Vec<String>,
+        registered: bool,
+        registration_error: String => "",
+    }
+}

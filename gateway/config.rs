@@ -104,6 +104,41 @@ impl StreamingConfig {
         self.globally_enabled() && local.unwrap_or(true)
     }
 }
+impl ChannelOverride {
+    pub fn from_dict(entry: &Value) -> Self {
+        let text = |key: &str| entry[key].as_str().map(str::to_owned);
+        Self {
+            model: text("model"),
+            provider: text("provider"),
+            system_prompt: text("system_prompt"),
+            allow_silence: entry["allow_silence"]
+                .as_bool()
+                .or_else(|| entry["allow_silence"].as_str().and_then(bool_token)),
+            idle_compact_after_seconds: integer(&entry["idle_compact_after_seconds"])
+                .map(|v| v.max(0)),
+        }
+    }
+    pub fn to_dict(&self) -> Value {
+        let mut out = json!({"model":self.model,"provider":self.provider,"system_prompt":self.system_prompt,"allow_silence":self.allow_silence,"idle_compact_after_seconds":self.idle_compact_after_seconds});
+        if let Some(fields) = out.as_object_mut() {
+            fields.retain(|_, v| !v.is_null())
+        }
+        out
+    }
+}
+
+impl Platform {
+    pub fn token_env_name(self) -> Option<&'static str> {
+        match self {
+            Self::Telegram => Some("TELEGRAM_BOT_TOKEN"),
+            Self::Discord => Some("DISCORD_BOT_TOKEN"),
+            Self::Slack => Some("SLACK_BOT_TOKEN"),
+            Self::Mattermost => Some("MATTERMOST_TOKEN"),
+            Self::Matrix => Some("MATRIX_ACCESS_TOKEN"),
+            _ => None,
+        }
+    }
+}
 pub struct PlatformConfig {
     pub settings: PlatformSettings,
     pub gateway_restart_notification: bool,
@@ -127,20 +162,10 @@ impl PlatformConfig {
         let mut overrides = json!({});
         if let Some(entries) = row["channel_overrides"].as_object() {
             for (name, entry) in entries.iter().filter(|(_, v)| v.is_object()) {
-                let mut item = json!({});
-                for k in ["model", "provider", "system_prompt"] {
-                    if let Some(s) = entry[k].as_str() {
-                        item[k] = json!(s)
-                    }
-                }
-                if let Some(n) = integer(&entry["idle_compact_after_seconds"]) {
-                    item["idle_compact_after_seconds"] = json!(n.max(0))
-                }
-                if let Some(flag) = entry
-                    .get("allow_silence")
-                    .filter(|v| v.is_boolean() || v.is_string())
-                {
-                    item["allow_silence"] = flag.clone()
+                let mut item = ChannelOverride::from_dict(entry).to_dict();
+                // Keep the original spelling in the profile snapshot.
+                if let Some(raw) = entry["allow_silence"].as_str() {
+                    item["allow_silence"] = json!(raw)
                 }
                 overrides[name.as_str()] = item;
             }
@@ -316,3 +341,34 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("GATEWAY_ON_ALL_ADAPTERS_DOWN", InputType::Text, None),
     ]
 };
+
+crate::native::records::record! {
+    pub struct ChannelOverride {
+        model: Option<String> => null,
+        provider: Option<String> => null,
+        system_prompt: Option<String> => null,
+        allow_silence: Option<bool> => null,
+        idle_compact_after_seconds: Option<i64> => null,
+    }
+}
+
+crate::native::records::labels! {
+    pub enum Platform {
+        Local => "local",
+        Telegram => "telegram",
+        Discord => "discord",
+        Whatsapp => "whatsapp",
+        WhatsappCloud => "whatsapp_cloud",
+        Slack => "slack",
+        Signal => "signal",
+        Mattermost => "mattermost",
+        Matrix => "matrix",
+        Email => "email",
+        Sms => "sms",
+        ApiServer => "api_server",
+        Webhook => "webhook",
+        MsgraphWebhook => "msgraph_webhook",
+        Bluebubbles => "bluebubbles",
+        Relay => "relay",
+    }
+}

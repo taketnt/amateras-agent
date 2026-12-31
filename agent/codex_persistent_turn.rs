@@ -216,3 +216,12 @@ crate::hermes_cli::config::readers! {
         effort,
     }
 }
+
+crate::native::records::record! {
+    pub struct Ledger {
+        anchor: i64,
+        prefix_hash: String,
+        items: Vec<std::collections::BTreeMap<String, serde_json::Value>>,
+        span: i64 => 0,
+    }
+}

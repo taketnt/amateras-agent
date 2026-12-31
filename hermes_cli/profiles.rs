@@ -94,3 +94,27 @@ crate::hermes_cli::config::readers! {
         gateway,
     }
 }
+
+crate::native::records::record! {
+    pub struct ProfileInfo {
+        name: String,
+        path: std::path::PathBuf,
+        is_default: bool,
+        gateway_running: bool,
+        model: Option<String> => null,
+        provider: Option<String> => null,
+        has_env: bool => false,
+        skill_count: i64 => 0,
+        alias_path: Option<std::path::PathBuf> => null,
+        alias_name: Option<String> => null,
+        distribution_name: Option<String> => null,
+        distribution_version: Option<String> => null,
+        distribution_source: Option<String> => null,
+        description: String => "",
+        description_auto: bool => false,
+        display_name: String => "",
+        bot_title: String => "",
+        ui_meta: serde_json::Map<String, serde_json::Value> => {},
+        previous_names: Vec<String> => [],
+    }
+}

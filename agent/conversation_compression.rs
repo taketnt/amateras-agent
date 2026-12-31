@@ -197,3 +197,38 @@ pub(crate) fn recover_provider_window(
         .as_ref()
         .is_some_and(CompactionReport::changed))
 }
+
+crate::native::records::record! {
+    pub struct CommitOutcome {
+        compressed: Vec<serde_json::Value>,
+        commit_started_at: f64,
+        split_status: String => "not_applicable",
+        session_commit_succeeded: bool => false,
+        compacted_in_place: bool => false,
+        made_progress: bool => false,
+        rolled_back: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct SummaryPhase {
+        messages: Vec<serde_json::Value>,
+        compressed: serde_json::Value => null,
+        messages_before_compression: Option<Vec<serde_json::Value>> => null,
+        approx_tokens: Option<i64> => null,
+        pre_msg_count: i64 => 0,
+        abort_prompt: Option<String> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Attempt {
+        snapshot: serde_json::Map<String, serde_json::Value>,
+        generation: i64,
+        started_at: f64,
+        seed: std::collections::BTreeMap<String, serde_json::Value>,
+        durable_cooldown_authoritative: Option<bool> => null,
+        durable_cooldown_state: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
+        selected_in_place: bool => false,
+    }
+}

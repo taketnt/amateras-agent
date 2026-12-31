@@ -105,3 +105,31 @@ pub fn build_session_key(
     );
     Some(parts.join(":"))
 }
+
+crate::native::records::labels! {
+    pub enum Platform {
+        Local => "local",
+        Telegram => "telegram",
+        Discord => "discord",
+        Whatsapp => "whatsapp",
+        WhatsappCloud => "whatsapp_cloud",
+        Slack => "slack",
+        Signal => "signal",
+        Mattermost => "mattermost",
+        Matrix => "matrix",
+        Email => "email",
+        Sms => "sms",
+        Dingtalk => "dingtalk",
+        ApiServer => "api_server",
+        Webhook => "webhook",
+        MsgraphWebhook => "msgraph_webhook",
+        Feishu => "feishu",
+        Wecom => "wecom",
+        WecomCallback => "wecom_callback",
+        Weixin => "weixin",
+        Bluebubbles => "bluebubbles",
+        Qqbot => "qqbot",
+        Yuanbao => "yuanbao",
+        Relay => "relay",
+    }
+}

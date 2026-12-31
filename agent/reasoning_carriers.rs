@@ -414,6 +414,18 @@ pub fn for_request(rows: &[Value], options: &Value) -> Vec<Value> {
     )
 }
 
+crate::native::records::record! {
+    pub struct WireRoute {
+        model: serde_json::Value,
+        base_url: String,
+        gemini: bool,
+        profile: serde_json::Value,
+        keep_fn_sig: bool,
+        keys: Vec<String>,
+        scope: serde_json::Value,
+    }
+}
+
 #[cfg(test)]
 mod wire_tests {
     use super::*;

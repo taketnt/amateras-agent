@@ -137,6 +137,14 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct ProbeResult {
+        name: String,
+        status: String,
+        detail: String => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

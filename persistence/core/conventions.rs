@@ -137,6 +137,14 @@ pub fn stored_instant<'a>(
     None
 }
 
+crate::native::records::labels! {
+    RowVisibility {
+        Active => "active",
+        Rewound => "rewound",
+        CompactionArchived => "compaction_archived",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

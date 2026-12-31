@@ -218,3 +218,30 @@ crate::hermes_cli::config::readers! {
         extra,
     }
 }
+
+crate::native::records::record! {
+    BuildPrint {
+        config,
+        env => null,
+        ready => null,
+        plugin => "",
+    }
+}
+
+crate::native::records::record! {
+    PlatformPlan {
+        start,
+        restart,
+        stop,
+        forget => [],
+    }
+}
+
+crate::native::records::record! {
+    pub struct BootPlatformBaseline {
+        home: std::path::PathBuf,
+        credential_print: String,
+        dotenv: serde_json::Map<String, serde_json::Value>,
+        signature: Vec<serde_json::Value>,
+    }
+}

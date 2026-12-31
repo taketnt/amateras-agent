@@ -87,6 +87,28 @@ pub fn run_verify(
     Ok(json!({"recipe":recipe["name"],"ok":ok,"phases":phases,"readiness":ready}))
 }
 
+crate::native::records::record! {
+    pub struct PhaseResult {
+        phase: String,
+        command: String,
+        exit_code: Option<i64>,
+        duration: f64,
+        output_tail: String,
+        timed_out: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ReadinessResult {
+        url: String,
+        ready: bool,
+        status_code: Option<i64>,
+        duration: f64,
+        error: Option<String> => null,
+        output_tail: String => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

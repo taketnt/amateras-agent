@@ -499,6 +499,16 @@ impl Catalog {
         true
     }
 }
+crate::native::records::record! {
+    AssetFile {
+        path,
+        size_bytes,
+        local => null,
+        repo => null,
+        revision => "main",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

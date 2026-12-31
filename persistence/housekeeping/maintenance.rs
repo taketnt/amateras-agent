@@ -825,6 +825,169 @@ pub fn session_fingerprints(
     Ok(out)
 }
 
+crate::native::records::record! {
+    PruneCriteria {
+        last_active_before => null,
+        last_active_after => null,
+        started_before => null,
+        started_after => null,
+        title_like => null,
+        end_reason => null,
+        cwd_prefix => null,
+        min_messages => null,
+        max_messages => null,
+        model_like => null,
+        provider => null,
+        user_id => null,
+        chat_id => null,
+        chat_type => null,
+        branch_like => null,
+        min_tokens => null,
+        max_tokens => null,
+        min_cost => null,
+        max_cost => null,
+        min_tool_calls => null,
+        max_tool_calls => null,
+        archived => null,
+        include_pinned => false,
+        lineage_tips_only => false,
+        include_open => false,
+    }
+}
+
+crate::native::records::record! {
+    PruneCandidate {
+        session_id [one SessionId],
+        source,
+        title,
+        model,
+        started_at,
+        last_active,
+        ended_at,
+        message_count,
+        archived,
+    }
+}
+
+crate::native::records::record! {
+    PruneResult {
+        count,
+        deleted_ids [many SessionId] => [],
+        incomplete => false,
+    }
+}
+
+crate::native::records::record! {
+    PruneReclaimEstimate {
+        prunable,
+        total,
+        prunable_bytes,
+        total_bytes,
+    }
+}
+
+crate::native::records::record! {
+    SessionExportRow {
+        id [one SessionId],
+        runtime_revision,
+        runtime_generation,
+        source,
+        created_source,
+        user_id,
+        session_key,
+        chat_id,
+        chat_type,
+        thread_id,
+        display_name,
+        origin_json,
+        expiry_finalized,
+        model,
+        model_config,
+        system_prompt,
+        system_prompt_hash,
+        parent_session_id [optional SessionId],
+        started_at,
+        ended_at,
+        end_reason,
+        message_count,
+        tool_call_count,
+        input_tokens,
+        output_tokens,
+        cache_read_tokens,
+        cache_write_tokens,
+        reasoning_tokens,
+        cwd,
+        git_branch,
+        git_repo_root,
+        git_metadata_generation,
+        billing_provider,
+        billing_base_url,
+        billing_mode,
+        estimated_cost_usd,
+        actual_cost_usd,
+        cost_status,
+        cost_source,
+        pricing_version,
+        title,
+        title_source,
+        last_activity_at,
+        last_activity_description,
+        last_activity_provenance,
+        turn_started_at,
+        api_call_count,
+        handoff_state,
+        handoff_platform,
+        handoff_error,
+        compression_failure_cooldown_until,
+        compression_failure_error,
+        compression_fallback_streak,
+        compression_ineffective_count,
+        compression_recovery_deadline,
+        compression_overload_streak,
+        profile_name,
+        transport_profile,
+        rewind_count,
+        archived,
+        auto_archived,
+        pinned,
+        hidden,
+        last_read_at,
+        tool_names,
+        transcript_revision,
+        prompt_cache_clock,
+        project_id,
+        last_active => null,
+        reset_from [optional SessionId] => null,
+        branched_from [optional SessionId] => null,
+    }
+}
+
+crate::native::records::record! {
+    ForeignImportResult {
+        session_id [one SessionId],
+        already_imported,
+    }
+}
+
+crate::native::records::record! {
+    ImportResult {
+        ok,
+        imported,
+        skipped,
+        detached,
+        imported_ids [many SessionId] => [],
+        skipped_ids [many SessionId] => [],
+        errors => [],
+    }
+}
+
+crate::native::records::record! {
+    TreeServeFacts {
+        served,
+        chat_ids => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -41,3 +41,14 @@ impl Views {
         self.0.retain(|v| v.task != task)
     }
 }
+
+crate::native::records::record! {
+    pub struct View {
+        comparison: String,
+        call_id: String,
+        length: i64,
+        delivered: String,
+        requested: (String, String),
+        link: Option<std::path::PathBuf>,
+    }
+}

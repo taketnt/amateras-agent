@@ -48,6 +48,14 @@ pub fn provider_request_refusal(manifest: &Value, provider: &str) -> Refusal {
     }
 }
 
+crate::native::records::record! {
+    pub struct ProviderResponse {
+        status: i64,
+        headers: std::collections::BTreeMap<String, String>,
+        body: Vec<u8>,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

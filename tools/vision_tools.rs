@@ -90,3 +90,12 @@ crate::hermes_cli::config::readers! {
         temperature,
     }
 }
+
+crate::native::records::record! {
+    pub struct PreparedImage {
+        path: std::path::PathBuf,
+        mime: Option<String>,
+        size_bytes: i64,
+        crop_offset: serde_json::Map<String, serde_json::Value>,
+    }
+}

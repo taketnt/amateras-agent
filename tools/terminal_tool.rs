@@ -186,3 +186,32 @@ crate::hermes_cli::config::readers! {
         terminal,
     }
 }
+
+crate::native::records::record! {
+    pub struct SessionScope {
+        env_type: String,
+        persistent: bool,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ApprovalVerdict {
+        note: Option<String> => null,
+        approved_run: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ExecPlan {
+        config: std::collections::BTreeMap<String, serde_json::Value>,
+        env_type: String,
+        effective_task_id: String,
+        image: String,
+        cwd: String,
+        host_cwd: Option<String>,
+        effective_timeout: i64,
+        backends: std::collections::BTreeSet<String>,
+        promoted_from_foreground_timeout: Option<i64> => null,
+        auto_background_command: Option<String> => null,
+    }
+}

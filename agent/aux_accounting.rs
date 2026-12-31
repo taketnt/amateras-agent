@@ -54,3 +54,10 @@ pub fn record_aux_usage<R: UsageRepository>(
     )?;
     Ok(true)
 }
+
+crate::native::records::record! {
+    pub struct ServingCredential {
+        base_url: String,
+        api_key: Option<String>,
+    }
+}

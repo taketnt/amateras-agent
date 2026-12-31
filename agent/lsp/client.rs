@@ -173,3 +173,15 @@ impl Client {
 fn notify(method: &str, params: Value) -> Value {
     json!({"jsonrpc":"2.0","method":method,"params":params})
 }
+
+crate::native::records::record! {
+    pub struct DocState {
+        version: i64 => 0,
+        text: String => "",
+        push: Vec<std::collections::BTreeMap<String, serde_json::Value>> => [],
+        pull: Vec<std::collections::BTreeMap<String, serde_json::Value>> => [],
+        push_version: i64 => (-1),
+        pull_version: i64 => (-1),
+        seed_seen: bool => false,
+    }
+}

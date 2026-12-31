@@ -203,3 +203,12 @@ impl ChildProgressRelay {
         out
     }
 }
+
+crate::native::records::labels! {
+    pub enum DelegateEvent {
+        TaskProgress => "delegate.task_progress",
+        TaskThinking => "delegate.task_thinking",
+        TaskToolStarted => "delegate.tool_started",
+        TaskToolCompleted => "delegate.tool_completed",
+    }
+}

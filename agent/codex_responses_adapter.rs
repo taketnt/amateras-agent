@@ -118,3 +118,30 @@ pub fn completed_message_text(item: &Value) -> Option<String> {
         _ => None,
     }
 }
+
+crate::native::records::record! {
+    pub struct ResponsesEndpointQuirks {
+        replay_item_ids: bool => true,
+        prompt_cache_key: bool => true,
+        issuer_kind: String => "",
+        native_compaction: bool => true,
+        profile_reasoning: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ReplayItem {
+        position: f64,
+        wire: std::collections::BTreeMap<String, serde_json::Value>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct NativeReplayRoute {
+        is_xai_responses: bool,
+        drop_replay_item_ids: bool,
+        replay_encrypted_reasoning: bool,
+        current_issuer_kind: String,
+        current_issuer_model: Option<String>,
+    }
+}

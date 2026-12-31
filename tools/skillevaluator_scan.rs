@@ -48,3 +48,15 @@ crate::hermes_cli::config::readers! {
         tier1_advisory => true,
     }
 }
+
+crate::native::records::record! {
+    pub struct Tier1Finding {
+        check: String,
+        validator: String,
+        severity: String,
+        message: String,
+        file: String => "",
+        line: i64 => 0,
+        suggestion: String => "",
+    }
+}

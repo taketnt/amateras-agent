@@ -420,6 +420,15 @@ pub fn launch_args(
     }
     args
 }
+crate::native::records::record! {
+    WindowDecision {
+        window,
+        spill_bytes,
+        kv_on_gpu,
+        reasons => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

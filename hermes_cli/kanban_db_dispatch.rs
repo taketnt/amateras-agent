@@ -170,6 +170,41 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct DispatchResult {
+        reclaimed: i64 => 0,
+        promoted: i64 => 0,
+        reconciled_orphans: Vec<String> => [],
+        reaped_terminal_workers: Vec<String> => [],
+        spawned: Vec<(String, String, String)> => [],
+        skipped_unassigned: Vec<String> => [],
+        auto_assigned_default: Vec<String> => [],
+        skipped_nonspawnable: Vec<String> => [],
+        skipped_per_profile_capped: Vec<(String, String, i64)> => [],
+        crashed: Vec<String> => [],
+        auto_blocked: Vec<String> => [],
+        timed_out: Vec<String> => [],
+        stale: Vec<String> => [],
+        respawn_guarded: Vec<(String, String)> => [],
+        rate_limited: Vec<String> => [],
+        skipped_locked: bool => false,
+        memory_pressure: Option<String> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct DeadWorker {
+        kind: String,
+        code: Option<i64>,
+        error_text: String,
+        event_kind: String,
+        event_payload: serde_json::Map<String, serde_json::Value>,
+        protocol_violation: bool => false,
+        rate_limited: bool => false,
+        terminal_provider: bool => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

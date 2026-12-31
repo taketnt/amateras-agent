@@ -345,3 +345,70 @@ pub struct AdapterFactory {
     pub policy_env: PolicyEnv,
     pub traits: Value,
 }
+
+crate::native::records::record! {
+    HomeChat {
+        chat_id,
+        name => "Home",
+        thread_id => null,
+    }
+}
+
+crate::native::records::record! {
+    Attachment {
+        path,
+        mime_type,
+        text_inlined => null,
+    }
+}
+
+crate::native::records::record! {
+    ClarifyCard {
+        session_key,
+        clarify_id,
+        choices,
+        multi_select,
+    }
+}
+
+crate::native::records::record! {
+    ButtonPress {
+        platform,
+        chat_id,
+        user_id,
+        payload,
+        message_id => null,
+        thread_id => null,
+    }
+}
+
+crate::native::records::record! {
+    RouteRequest {
+        method,
+        path,
+        params,
+        query,
+        body [bytes],
+        content_type,
+    }
+}
+
+crate::native::records::record! {
+    RouteResponse {
+        status => 200,
+        body [bytes] => "",
+        content_type => "text/plain",
+    }
+}
+
+crate::native::records::record! {
+    PolicyEnv {
+        dm_policy => "",
+        group_policy => "",
+        allow_from => "",
+        group_allow_from => "",
+        allow_all => "",
+        case_insensitive => false,
+        wildcard => false,
+    }
+}

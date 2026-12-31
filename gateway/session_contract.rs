@@ -232,3 +232,27 @@ fn wire_states_and_actor_capabilities_are_profile_scoped() {
         "profile_mismatch"
     );
 }
+
+crate::native::records::record! {
+    SessionActor {
+        subject,
+        profile_id,
+        capabilities,
+        transport_id,
+    }
+}
+
+crate::native::records::record! {
+    SessionRef {
+        profile_id,
+        session_id,
+    }
+}
+
+crate::native::records::record! {
+    DetachedHoldWindow {
+        first_detected_at,
+        check_deadline_at,
+        remaining_s,
+    }
+}

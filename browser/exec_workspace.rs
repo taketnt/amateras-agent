@@ -112,3 +112,11 @@ impl WorkspaceSnapshot {
         Self::read(path).is_ok_and(|s| s == *self)
     }
 }
+
+crate::native::records::record! {
+    pub struct LoadedFile {
+        path: std::path::PathBuf,
+        role: String,
+        raw: Option<Vec<u8>>,
+    }
+}

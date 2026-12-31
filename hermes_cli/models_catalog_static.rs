@@ -195,6 +195,14 @@ pub fn group_providers(slugs: &[&str]) -> Vec<Value> {
         .collect()
 }
 
+crate::native::records::record! {
+    pub struct ProviderEntry {
+        slug: String,
+        label: String,
+        tui_desc: String,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

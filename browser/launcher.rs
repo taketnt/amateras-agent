@@ -86,3 +86,19 @@ impl BrowserApproval<'_> {
         host(&args)
     }
 }
+
+crate::native::records::record! {
+    pub struct LaunchedBrowser {
+        key: String,
+        pid: Option<i64>,
+        start_time: Option<i64>,
+        cdp_url: String,
+        http_url: String,
+        user_data_dir: String,
+        owned: bool,
+        ephemeral: bool,
+        home_key: String,
+        record_name: Option<String> => null,
+        foreign: bool => false,
+    }
+}

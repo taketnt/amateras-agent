@@ -194,3 +194,9 @@ crate::hermes_cli::config::readers! {
         url,
     }
 }
+
+crate::native::records::record! {
+    pub struct Work {
+        attempt: serde_json::Value => null,
+    }
+}

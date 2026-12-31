@@ -66,3 +66,10 @@ impl Episode {
         }
     }
 }
+
+crate::native::records::record! {
+    pub struct AuthRefresh {
+        refreshed: bool,
+        notes: Vec<(String, String)> => [],
+    }
+}

@@ -187,6 +187,14 @@ pub fn validate_record(record: &Value, name: &str, repository: &str) -> Result<(
     Ok(())
 }
 
+crate::native::records::record! {
+    pub struct ChannelResolution {
+        requested: serde_json::Map<String, serde_json::Value>,
+        terminal: serde_json::Map<String, serde_json::Value>,
+        manifest: Option<serde_json::Map<String, serde_json::Value>>,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

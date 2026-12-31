@@ -1685,6 +1685,191 @@ impl Default for ConversationMessage {
         }
     }
 }
+crate::native::records::record! {
+    RowStamp {
+        id [one MessageId],
+        timestamp,
+        db_row_snapshot,
+        message_uid,
+        tool_call_uids => null,
+        tool_call_uid => null,
+    }
+}
+
+crate::native::records::record! {
+    RowUids {
+        message_uid => null,
+        tool_call_uids => null,
+        tool_call_uid => null,
+    }
+}
+
+crate::native::records::record! {
+    PruneRewriteResult {
+        rewritten,
+        snapshots,
+    }
+}
+
+crate::native::records::record! {
+    Watermark {
+        last_active [optional MessageId],
+    }
+}
+
+crate::native::records::record! {
+    Reaction {
+        emoji,
+        author,
+        at,
+        seen => false,
+    }
+}
+
+crate::native::records::record! {
+    UnseenReaction {
+        row_id [one MessageId],
+        role,
+        emoji,
+        text,
+    }
+}
+
+crate::native::records::record! {
+    CompressionCooldown {
+        until,
+        error,
+    }
+}
+
+crate::native::records::record! {
+    ConversationMessage {
+        role,
+        content,
+        db_row_snapshot => null,
+        row_id [optional MessageId] => null,
+        message_uid => null,
+        tool_call_uids => null,
+        tool_call_uid => null,
+        absorbed_message_uids => [],
+        api_content => null,
+        display_kind => null,
+        display_metadata => null,
+        data_use => [],
+        compressed_summary => false,
+        timestamp => null,
+        tool_call_id => null,
+        tool_name => null,
+        effect_disposition => null,
+        tool_calls => null,
+        message_id => null,
+        observed => false,
+        finish_reason => null,
+        reasoning => null,
+        reasoning_content => null,
+        reasoning_details => null,
+        codex_reasoning_items => null,
+        codex_message_items => null,
+        absorbed_row_ids [many MessageId] => [],
+        merged_turn_prefix => null,
+        merged_durable_rows => null,
+        unnamed_durable_rows => null,
+        retired_durable_rows => null,
+        db_persisted => true,
+        projected_orphan => false,
+        _tool_call_uid_stored => false,
+    }
+}
+
+crate::native::records::record! {
+    ConversationRevision {
+        lineage_ids [many SessionId],
+        active_count,
+        max_active_id,
+        transcript_revision,
+    }
+}
+
+crate::native::records::record! {
+    PrUrlHit {
+        session_id [one SessionId],
+        content,
+    }
+}
+
+crate::native::records::record! {
+    ConversationPeer {
+        session_key,
+        source,
+    }
+}
+
+crate::native::records::record! {
+    MarkerPurgeReport {
+        dry_run,
+        rows_affected,
+        row_ids [many MessageId],
+        backup_path,
+    }
+}
+
+crate::native::records::record! {
+    RewindPlan {
+        target_row_id [one MessageId],
+        expected_active_ids [many MessageId],
+        expected_target_content,
+        scaffold,
+        prefix,
+        durable_prefix,
+        live_view,
+        live_text,
+        durable_user,
+        user_ordinal,
+    }
+}
+
+crate::native::records::record! {
+    UserTurnRewind {
+        prefix,
+        live_view,
+        live_text,
+        rewound_count,
+        turns_undone,
+    }
+}
+
+crate::native::records::record! {
+    TimelineEntry {
+        row_id [one MessageId],
+        preview,
+        timestamp,
+    }
+}
+
+crate::native::records::labels! {
+    TranscriptView {
+        Active => "active",
+        Display => "display",
+        All => "all",
+    }
+}
+
+crate::native::records::labels! {
+    ReplaceMode {
+        Destructive => "destructive",
+        PreserveExistingArchive => "preserve_existing_archive",
+        ArchiveDropped => "archive_dropped",
+    }
+}
+
+crate::native::records::labels! {
+    RowDisposition {
+        Appended => "appended",
+        Repaired => "repaired",
+        Adopted => "adopted",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

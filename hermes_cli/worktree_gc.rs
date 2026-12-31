@@ -135,6 +135,36 @@ pub fn worktrees_summary(
     (count, total)
 }
 
+crate::native::records::record! {
+    pub struct TreeRecord {
+        name: String,
+        path: String,
+        branch: String,
+        age_days: f64,
+        size_mb: Option<i64>,
+        verdict: String,
+        reason: String,
+        untracked: Vec<String> => [],
+    }
+}
+
+crate::native::records::record! {
+    pub struct BranchRecord {
+        name: String,
+        verdict: String,
+        reason: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ExternalTreeRecord {
+        path: String,
+        branch: String,
+        locked: bool,
+        missing: bool,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

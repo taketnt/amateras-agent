@@ -253,6 +253,34 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct AgentPluginDiagnostic {
+        scope: String,
+        message: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct AgentPluginSkill {
+        name: String,
+        description: String,
+        root: std::path::PathBuf,
+        skill_md: std::path::PathBuf,
+        frontmatter: std::collections::BTreeMap<String, serde_json::Value>,
+    }
+}
+
+crate::native::records::record! {
+    pub struct McpLaunch {
+        name: String,
+        transport: String,
+        target: Vec<String>,
+        cwd: String,
+        setting_names: Vec<String>,
+        untrusted: bool,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

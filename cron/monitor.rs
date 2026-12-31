@@ -184,6 +184,17 @@ pub fn commit_staged_monitor_state(
     true
 }
 
+crate::native::records::record! {
+    pub struct MonitorOutcome {
+        ok: bool,
+        changed: bool => false,
+        first_run: bool => false,
+        context_block: Option<String> => null,
+        error: Option<String> => null,
+        staged: Option<serde_json::Map<String, serde_json::Value>> => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

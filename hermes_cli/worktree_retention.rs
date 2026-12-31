@@ -358,6 +358,14 @@ pub fn removal_blocker(
     })
 }
 
+crate::native::records::record! {
+    Scan {
+        embedded => [],
+        entries => 0,
+        blind => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

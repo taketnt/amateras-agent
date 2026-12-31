@@ -301,6 +301,13 @@ pub fn remember(store: &SuggestionStore, key: &str, job: &Value, accepted: bool)
     )
 }
 
+crate::native::records::record! {
+    pub struct State {
+        asked: i64 => 0,
+        offered: bool => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

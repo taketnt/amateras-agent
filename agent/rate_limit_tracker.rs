@@ -61,3 +61,12 @@ impl State {
         out
     }
 }
+
+crate::native::records::record! {
+    pub struct RateLimitBucket {
+        limit: i64 => 0,
+        remaining: i64 => 0,
+        reset_seconds: f64 => 0.0,
+        captured_at: f64 => 0.0,
+    }
+}

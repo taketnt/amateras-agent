@@ -246,3 +246,11 @@ crate::hermes_cli::config::readers! {
         batch,
     }
 }
+
+crate::native::records::record! {
+    pub struct WebhookDeliveryIdentity {
+        profile: String,
+        route: String,
+        delivery_id: String,
+    }
+}

@@ -176,6 +176,15 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct PackInstallResult {
+        display: String,
+        ok: bool,
+        installed_name: Option<String> => null,
+        error: Option<String> => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

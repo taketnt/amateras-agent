@@ -68,6 +68,12 @@ fn valid_ids<'a>(ids: impl IntoIterator<Item = &'a SessionId>) -> BTreeSet<&'a s
         })
         .collect()
 }
+crate::native::records::record! {
+    SessionArtifacts {
+        transcript_dir,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

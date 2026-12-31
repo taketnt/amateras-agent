@@ -30,6 +30,14 @@ pub fn last_template_visible_role(rows: &[Value]) -> Option<&str> {
     rows.iter().rev().find_map(template_visible_role)
 }
 
+crate::native::records::record! {
+    pub struct TurnRequests {
+        ask: std::collections::BTreeMap<String, serde_json::Value>,
+        units: Vec<String>,
+        sources: Vec<std::collections::BTreeMap<String, serde_json::Value>>,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

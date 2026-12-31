@@ -1196,6 +1196,229 @@ pub struct SessionExists {
 pub struct RecentBrowseTimeout {
     pub cause: String,
 }
+crate::native::records::record! {
+    SessionCountQuery {
+        sources => null,
+        exclude_sources => [],
+        cwd_prefix => null,
+        min_message_count => 0,
+        include_archived => false,
+        archived_only => false,
+        exclude_children => false,
+        include_subagents => false,
+        local_created_sources => null,
+        include_hidden => true,
+    }
+}
+
+crate::native::records::record! {
+    SessionListRow {
+        session_id [one SessionId],
+        source,
+        title,
+        started_at,
+        ended_at,
+        end_reason,
+        parent_session_id [optional SessionId],
+        message_count,
+        model,
+        hidden,
+        archived,
+    }
+}
+
+crate::native::records::record! {
+    CronRunIdentity {
+        cron_job_id,
+        cron_execution_id,
+    }
+}
+
+crate::native::records::record! {
+    DeclaredScopeIdentity {
+        is_fork_child,
+        source,
+    }
+}
+
+crate::native::records::record! {
+    SessionTitleRef {
+        session_id [one SessionId],
+        title,
+    }
+}
+
+crate::native::records::record! {
+    DeleteManyOutcome {
+        deleted,
+        skipped_guarded [many SessionId],
+        removed_ids [many SessionId],
+    }
+}
+
+crate::native::records::record! {
+    ArchiveChange {
+        changed,
+        archived_ids [many SessionId] => [],
+    }
+}
+
+crate::native::records::record! {
+    SessionEdge {
+        session_id [one SessionId],
+        parent_session_id [optional SessionId],
+        started_at,
+    }
+}
+
+crate::native::records::record! {
+    BotChatHead {
+        owner [one SessionId],
+        tip [one SessionId],
+    }
+}
+
+crate::native::records::record! {
+    RosterSession {
+        id [one SessionId],
+        resolved_id [one SessionId],
+        title,
+        root_title,
+        preview,
+        started_at,
+        last_active,
+        message_count,
+    }
+}
+
+crate::native::records::record! {
+    RosterWorker {
+        id [one SessionId],
+        source,
+        title,
+        last_active,
+    }
+}
+
+crate::native::records::record! {
+    RecentSessionEntry {
+        session_id [one SessionId],
+        source,
+        model,
+        title,
+        started_at,
+        ended_at,
+        end_reason,
+        message_count,
+        tool_call_count,
+        last_active,
+        preview,
+        lineage_root_id [optional SessionId],
+        unread,
+    }
+}
+
+crate::native::records::record! {
+    SessionCwdUsage {
+        cwd,
+        sessions,
+        last_active,
+    }
+}
+
+crate::native::records::record! {
+    SkillScaffoldedSession {
+        session_id [one SessionId],
+        title,
+        content,
+    }
+}
+
+crate::native::records::record! {
+    RuntimeLock {
+        model => null,
+        provider => null,
+        model_options => null,
+        route_source => null,
+        confirmed => false,
+    }
+}
+
+crate::native::records::record! {
+    LiveListingRow {
+        id [one SessionId],
+        source,
+        title,
+        started_at,
+        ended_at,
+        message_count,
+        model,
+        hidden,
+        archived,
+        runtime_revision,
+        runtime_generation,
+        target_ended_at,
+    }
+}
+
+crate::native::records::record! {
+    PendingAdmissionRef {
+        admission_id,
+        seq,
+        status,
+        started_at => null,
+    }
+}
+
+crate::native::records::record! {
+    PickerRoot {
+        cwd,
+        git_repo_root,
+    }
+}
+
+crate::native::records::record! {
+    PickerSegment {
+        preview,
+        git_branch,
+        pinned,
+        last_active,
+    }
+}
+
+crate::native::records::labels! {
+    SessionLineageKind {
+        None => "none",
+        Delegate => "delegate",
+        Branch => "branch",
+        Reset => "reset",
+    }
+}
+
+crate::native::records::labels! {
+    TitleSource {
+        Derived => "derived",
+        Llm => "llm",
+        User => "user",
+    }
+}
+
+crate::native::records::labels! {
+    SessionOrder {
+        StartedAt => "started_at",
+        LastActive => "last_active",
+    }
+}
+
+crate::native::records::labels! {
+    SessionLifecycleStatus {
+        Empty => "empty",
+        Complete => "complete",
+        Interrupted => "interrupted",
+        Error => "error",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

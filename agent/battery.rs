@@ -102,3 +102,11 @@ fn boundaries() {
         "⚡ 100%"
     );
 }
+
+crate::native::records::record! {
+    BatteryStatus {
+        available,
+        percent => null,
+        plugged => null,
+    }
+}

@@ -114,6 +114,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    ConnectorConfig {
+        enabled => true,
+        disabled_connectors => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

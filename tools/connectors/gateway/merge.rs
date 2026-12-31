@@ -182,6 +182,25 @@ pub fn assemble_results(total: usize, groups: &[&[Value]]) -> Value {
     let errors = results.iter().filter(|v| v.get("error").is_some()).count();
     json!({"results":results,"success_count":total-errors,"error_count":errors,"total_count":total})
 }
+crate::native::records::record! {
+    PlannedCall {
+        position,
+        name,
+        connector,
+        tool,
+        arguments,
+    }
+}
+
+crate::native::records::record! {
+    CallTrace {
+        earlier_may_have_run => false,
+        final_unresolved => false,
+        account_unreported => null,
+        staging_answered => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

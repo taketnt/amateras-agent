@@ -701,3 +701,21 @@ fn headings() {
     );
     assert!(asks_to_publish("upload this"));
 }
+
+crate::native::records::record! {
+    pub struct Service {
+        name: String,
+        display_name: String => "",
+        connected: Option<bool> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Term {
+        word: String,
+        stem: String,
+        alternatives: std::collections::BTreeSet<String>,
+        weight: f64,
+        known: bool,
+    }
+}

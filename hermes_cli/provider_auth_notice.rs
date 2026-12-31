@@ -106,6 +106,13 @@ pub fn format_restored_cli_notice(entry: &Value) -> String {
     )
 }
 
+crate::native::records::record! {
+    ProviderAuthNoticeTrack {
+        entries => {},
+        last_checked_at => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

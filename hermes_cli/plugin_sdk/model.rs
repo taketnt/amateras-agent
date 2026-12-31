@@ -251,6 +251,13 @@ pub fn apply_effort(request: &mut Value, edit: &Value, original: &Value) -> Resu
     }
     Ok(())
 }
+crate::native::records::record! {
+    ReplyView {
+        remaining => 32768,
+        characters => 1048576,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -90,3 +90,12 @@ pub fn application(
     };
     App::new(&origin, "", max_body, "webapp")
 }
+
+crate::native::records::record! {
+    pub struct WebappMount {
+        dist: std::path::PathBuf,
+        home: std::path::PathBuf,
+        public_url: Option<String> => "",
+        isolate_listener: bool => false,
+    }
+}

@@ -129,6 +129,22 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct Changed {
+        body: std::collections::BTreeMap<String, serde_json::Value>,
+        etag: String,
+        url: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Validator {
+        url: String,
+        etag: String,
+        at: f64,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

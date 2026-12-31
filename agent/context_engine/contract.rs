@@ -74,3 +74,33 @@ pub trait ContextEngine {
         Ok(false)
     }
 }
+
+crate::native::records::record! {
+    TurnSnapshot {
+        messages,
+        usage,
+        turn_id => null,
+        task_id => null,
+        api_call_count => 0,
+        interrupted => false,
+        failed => false,
+        turn_exit_reason => null,
+    }
+}
+
+crate::native::records::record! {
+    StockCounts {
+        prompt,
+        completion,
+        total,
+        compressions,
+    }
+}
+
+crate::native::records::labels! {
+    OwnerRole {
+        Primary => "primary",
+        Subagent => "subagent",
+        BackgroundReview => "background_review",
+    }
+}

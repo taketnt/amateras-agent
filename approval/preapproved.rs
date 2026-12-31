@@ -166,3 +166,10 @@ pub fn format_skipped(report: &Skipped) -> String {
     }
     out
 }
+
+crate::native::records::record! {
+    Skipped {
+        items => [],
+        total => 0,
+    }
+}

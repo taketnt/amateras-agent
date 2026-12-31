@@ -138,3 +138,20 @@ pub fn require_compatible(verdict: CompatVerdict) -> Result<CompatVerdict, Compa
         Err(verdict)
     }
 }
+
+crate::native::records::record! {
+    StateRelease {
+        version,
+        schema_version,
+        features,
+    }
+}
+
+crate::native::records::labels! {
+    CompatStatus {
+        Compatible => "compatible",
+        IncompatibleDowngrade => "incompatible_downgrade",
+        IncompatibleUpgrade => "incompatible_upgrade",
+        Unverified => "unverified",
+    }
+}

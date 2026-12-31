@@ -83,3 +83,22 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("XDG_STATE_HOME", InputType::Text, None),
     ]
 };
+
+crate::native::records::record! {
+    pub struct GatewayLiveness {
+        running: bool,
+        pid: Option<i64>,
+        source: String,
+        health_body: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
+        probe_error: bool => false,
+        runtime: Option<std::collections::BTreeMap<String, serde_json::Value>> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct StormInfo {
+        count: i64,
+        window_s: f64,
+        backoff_s: f64,
+    }
+}

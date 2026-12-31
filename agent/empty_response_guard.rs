@@ -213,6 +213,17 @@ impl EmptyContext {
     }
 }
 
+crate::native::records::record! {
+    EmptyAttempt {
+        model,
+        provider,
+        finish_reason,
+        usage_present,
+        zero_output,
+        observed_generation,
+    }
+}
+
 #[cfg(test)]
 mod empty_guard_tests {
     use super::*;

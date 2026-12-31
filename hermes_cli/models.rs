@@ -102,6 +102,14 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct OpenRouterSnapshot {
+        curated: Vec<(String, String)>,
+        in_ttl: bool,
+        matches_manifest: bool,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

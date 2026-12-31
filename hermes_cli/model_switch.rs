@@ -316,6 +316,69 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::records::record! {
+    pub struct ModelFlagParseResult {
+        model_input: String,
+        explicit_provider: String => "",
+        reasoning_effort: String => "",
+        is_global: bool => false,
+        force_refresh: bool => false,
+        is_session: bool => false,
+        is_once: bool => false,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Switch {
+        raw_input: String,
+        current_provider: String,
+        current_model: String,
+        current_base_url: String,
+        current_api_key: String,
+        is_global: bool,
+        explicit_provider: String,
+        user_providers: Option<serde_json::Map<String, serde_json::Value>>,
+        custom_providers: Option<Vec<serde_json::Value>>,
+        new_model: String => "",
+        target_provider: String => "",
+        resolved_alias: String => "",
+        alias_endpoint_applied: bool => false,
+        provider_label: String => "",
+        api_key: String => "",
+        base_url: String => "",
+        api_mode: String => "",
+        validation_headers: serde_json::Map<String, serde_json::Value> => {},
+        suppress_ollama_headers: bool => false,
+        validation: serde_json::Map<String, serde_json::Value> => {},
+    }
+}
+
+crate::native::records::record! {
+    pub struct ModelIdentity {
+        vendor: String,
+        family: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct DirectAlias {
+        model: String,
+        provider: String,
+        base_url: String,
+        api_key: String => "",
+        key_env: String => "",
+    }
+}
+
+crate::native::records::record! {
+    pub struct StartupModelRoute {
+        model: String,
+        provider: String => "",
+        base_url: String => "",
+        api_key: String => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

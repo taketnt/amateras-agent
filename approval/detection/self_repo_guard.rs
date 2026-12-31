@@ -311,3 +311,12 @@ pub fn requires_review(command: &str) -> bool {
         Ok(None)
     )
 }
+
+crate::native::records::record! {
+    pub struct Heredoc {
+        delimiter: String,
+        strip_tabs: bool,
+        opener: i64,
+        body: Vec<String> => [],
+    }
+}

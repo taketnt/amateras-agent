@@ -231,6 +231,12 @@ impl StreamingWaitMonitor {
     }
 }
 
+crate::native::records::record! {
+    pub struct ProbeReceiptKey {
+        attempt: i64,
+    }
+}
+
 #[cfg(test)]
 mod stream_wait_tests {
     use super::*;

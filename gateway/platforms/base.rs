@@ -592,3 +592,24 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("HOME", InputType::Text, None)]
 };
+
+crate::native::records::record! {
+    pub struct CachedMedia {
+        path: String,
+        media_type: String,
+        kind: String,
+        display_name: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ExtractedResponse {
+        text_content: String,
+        images: Vec<serde_json::Value>,
+        media_files: Vec<serde_json::Value>,
+        local_files: Vec<serde_json::Value>,
+        force_document_attachments: bool,
+        pre_extract: String,
+        staging_failed: bool => false,
+    }
+}

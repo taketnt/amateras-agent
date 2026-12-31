@@ -485,6 +485,20 @@ pub fn read_gguf_header(path: &Path) -> io::Result<GGUFHeader> {
     all.path = path.into();
     Ok(all)
 }
+crate::native::records::record! {
+    GGUFHeader {
+        path,
+        version,
+        metadata => {},
+        n_tensors => 0,
+        tensor_bytes => 0,
+        embd_table_bytes => 0,
+        ffn_block_bytes => {},
+        lazy_candidate_bytes => {},
+        recurrent_blocks => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

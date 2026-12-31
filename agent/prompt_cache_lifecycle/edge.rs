@@ -131,3 +131,11 @@ impl EdgeFacts {
         }
     }
 }
+
+crate::native::records::record! {
+    Spent {
+        due_at,
+        tier_s,
+        witness,
+    }
+}

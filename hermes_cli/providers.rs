@@ -83,6 +83,21 @@ pub fn custom_provider_aliases(display_name: &str, key: &str) -> BTreeSet<String
     result
 }
 
+crate::native::records::record! {
+    pub struct ProviderDef {
+        id: String,
+        name: String,
+        transport: String,
+        api_key_env_vars: Vec<String>,
+        base_url: String => "",
+        base_url_env_var: String => "",
+        is_aggregator: bool => false,
+        auth_type: String => "api_key",
+        doc: String => "",
+        source: String => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

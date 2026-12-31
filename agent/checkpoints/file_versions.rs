@@ -368,6 +368,15 @@ impl<'a> CheckpointedFile<'a> {
     }
 }
 
+crate::native::records::record! {
+    FileVersion {
+        hash,
+        timestamp,
+        reason,
+        blob,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::pruning::tests::{MockGit, Tmp};

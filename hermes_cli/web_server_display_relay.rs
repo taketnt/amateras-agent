@@ -28,3 +28,11 @@ impl ObserveWatch {
         frame.get("result").is_some_and(Value::is_object) && frame.get("error").is_none()
     }
 }
+
+crate::native::records::record! {
+    pub struct Admission {
+        expires: f64,
+        api_origin: String,
+        admitted: Option<String>,
+    }
+}

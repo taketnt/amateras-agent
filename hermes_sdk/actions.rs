@@ -171,3 +171,78 @@ pub enum Action {
     },
     SkipSkills,
 }
+
+crate::native::records::record! {
+    pub struct ToolBlock {
+        message: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct RequestApproval {
+        message: Option<String> => null,
+        rule_key: Option<String> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ReplaceOutput {
+        text: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ReplaceResult {
+        text: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct BlockTurn {
+        message: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct AddContext {
+        text: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct ContinueTurn {
+        message: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Notice {
+        text: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Skip {
+        reason: Option<String> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct RewriteText {
+        text: String,
+    }
+}
+
+crate::native::records::record! {
+    pub struct Handled {
+        reply: Option<String> => null,
+    }
+}
+
+crate::native::records::record! {
+    pub struct TranscriptionOverrides {
+        model: Option<String> => null,
+        language: Option<String> => null,
+        prompt: Option<String> => null,
+    }
+}

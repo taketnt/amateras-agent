@@ -582,3 +582,10 @@ pub fn prune_tool_results_only(
     }
     changed
 }
+
+crate::native::records::record! {
+    pub struct RouteOffloadVerdict {
+        action: String,
+        messages: serde_json::Value,
+    }
+}

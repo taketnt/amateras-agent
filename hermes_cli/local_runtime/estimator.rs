@@ -313,6 +313,37 @@ impl policy::Estimator for ModelProfile {
         refusal(self, p, b, w, flash, overhead).map_or(Ok(()), |e| Err(e.message))
     }
 }
+crate::native::records::record! {
+    HardwareBudget {
+        usable_vram_bytes,
+        total_device_bytes,
+        ram_available_bytes,
+        uma => false,
+        gpu_name => "",
+        platform => "",
+        gpu_pci_id => null,
+        lazy_reads => true,
+        cpu_engine => false,
+        commit_room_bytes => null,
+    }
+}
+
+crate::native::records::record! {
+    PhysicsRefusal {
+        needed_bytes,
+        available_bytes,
+        message,
+    }
+}
+
+crate::native::records::labels! {
+    LayerKind {
+        Full => "full",
+        Swa => "swa",
+        Recurrent => "recurrent",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

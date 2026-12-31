@@ -59,3 +59,19 @@ impl BackendIdentity {
         }
     }
 }
+
+crate::native::records::record! {
+    BackendIdentity {
+        provider => "",
+        model => "",
+        base_url => "",
+    }
+}
+
+crate::native::records::labels! {
+    FailureScope {
+        Model => "model",
+        Credential => "credential",
+        Endpoint => "endpoint",
+    }
+}

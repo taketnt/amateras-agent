@@ -436,6 +436,14 @@ impl LengthRecovery {
     }
 }
 
+crate::native::records::record! {
+    pub struct RefusalVerdict {
+        action: String,
+        result: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+        active_system_prompt: serde_json::Value,
+    }
+}
+
 #[cfg(test)]
 mod length_recovery_tests {
     use super::*;

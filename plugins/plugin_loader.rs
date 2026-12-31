@@ -96,3 +96,11 @@ pub fn read_plugin_choice(config: &Value, path: &[&str], builtins: &[&str]) -> P
         disabled: names("disabled"),
     }
 }
+
+crate::native::records::record! {
+    PluginChoice {
+        selected => "",
+        enabled => [],
+        disabled => [],
+    }
+}

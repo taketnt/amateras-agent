@@ -73,6 +73,18 @@ pub fn current_cron_execution(home: &Path, delegated: bool) -> Option<CronExecut
 pub fn current_cron_execution_job(home: &Path, delegated: bool) -> Option<Value> {
     current(home, delegated, |b| b.delivery_job.clone())
 }
+crate::native::records::record! {
+    CronExecution {
+        job_id,
+        job_name,
+        execution_id,
+        source,
+        scheduled_instant,
+        started_at,
+        profile,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

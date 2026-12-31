@@ -9,8 +9,15 @@ pub fn register_model_provider(
     name: &str,
     choice: &PluginChoice,
 ) -> Result<(), String> {
+    let profile = bundled_profile(name)?;
+    if !choice.allows_import(name, &profile.aliases().collect::<Vec<_>>()) {
+        return Err("provider is not enabled".into());
+    }
+    registry.register_bundled([profile])
+}
+fn bundled_profile(name: &str) -> Result<crate::providers::ProviderProfile, String> {
     use super::model_providers::*;
-    let profile = match name {
+    Ok(match name {
         "anthropic" => anthropic::__init__::profile()?,
         "azure-foundry" => azure_foundry::__init__::profile()?,
         "bedrock" => bedrock::__init__::profile()?,
@@ -19,9 +26,27 @@ pub fn register_model_provider(
         "openrouter" => openrouter::__init__::profile()?,
         "vertex" => vertex::__init__::profile()?,
         _ => return Err("unknown provider".into()),
-    };
-    if !choice.allows_import(name, &profile.aliases().collect::<Vec<_>>()) {
-        return Err("provider is not enabled".into());
-    }
-    registry.register_bundled([profile])
+    })
+}
+/// Use a single policy snapshot for discovery and registration. No plugin import or probing.
+pub fn refresh_model_providers<'a>(
+    registries: &'a mut crate::providers::Registries,
+    home: &str,
+    restricted: bool,
+    choice: &PluginChoice,
+    custom_names: &[String],
+) -> Result<&'a crate::providers::Registry, String> {
+    registries.refresh(home, restricted, |registry| {
+        let mut profiles = Vec::new();
+        for name in crate::providers::ADOPTED_PROVIDERS {
+            let profile = bundled_profile(name)?;
+            let aliases = profile.aliases().collect::<Vec<_>>();
+            if choice.allows_import(name, &aliases) {
+                profiles.push(profile)
+            }
+        }
+        registry.register_bundled(profiles)?;
+        registry.set_named_custom(custom_names.iter().cloned());
+        Ok(())
+    })
 }

@@ -62,6 +62,9 @@ pub fn render_call_tool_result(result: &Value) -> Result<Value, String> {
     if !result.is_object() {
         return Err("Invalid MCP result envelope".into());
     }
+    // Normalize before testing reserved metadata names and comparing JSON with text.
+    let clean = crate::utils::text::strip_unicode_tags_deep(result)?;
+    let result = &clean;
     let mut parts = Vec::new();
     let mut len = 0usize;
     if let Some(value) = result.get("content") {

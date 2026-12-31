@@ -367,6 +367,66 @@ pub fn resolve_redirect(
     resolve_http_target(&url, policy, resolver)
 }
 
+/// A transport must connect to one of the supplied addresses without DNS
+/// resolution, automatic redirects, proxy substitution or credential forwarding.
+/// TLS identity and the Host header must use the original hostname.
+pub trait PinnedGet {
+    type Body;
+    type Error;
+    fn get(&mut self, target: &PinnedTarget) -> Result<Hop<Self::Body>, Self::Error>;
+}
+pub enum Hop<T> {
+    Response(T),
+    Redirect(String),
+}
+#[derive(Debug, PartialEq)]
+pub enum FetchError<E> {
+    Policy(Blocked),
+    Transport(E),
+    TooManyRedirects,
+    RedirectLoop,
+    Downgrade,
+}
+/// Resolve once per hop, including same-host redirects. No transport callback
+/// ever receives an unvalidated location. Only a GET without caller headers.
+pub fn guarded_get<C: PinnedGet>(
+    url: &str,
+    policy: &UrlPolicy,
+    resolver: &dyn Resolver,
+    max_redirects: usize,
+    client: &mut C,
+) -> Result<C::Body, FetchError<C::Error>> {
+    let mut target = resolve_http_target(url, policy, resolver).map_err(FetchError::Policy)?;
+    let mut visited = std::collections::BTreeSet::new();
+    let mut remaining = max_redirects.min(20);
+    loop {
+        if !visited.insert(target.url().to_owned()) {
+            return Err(FetchError::RedirectLoop);
+        }
+        match client.get(&target).map_err(FetchError::Transport)? {
+            Hop::Response(data) => return Ok(data),
+            Hop::Redirect(location) => {
+                remaining = remaining
+                    .checked_sub(1)
+                    .ok_or(FetchError::TooManyRedirects)?;
+                let next = resolve_redirect(&target, &location, policy, resolver)
+                    .map_err(FetchError::Policy)?;
+                if target
+                    .url()
+                    .get(..6)
+                    .is_some_and(|s| s.eq_ignore_ascii_case("https:"))
+                    && next
+                        .url()
+                        .get(..5)
+                        .is_some_and(|s| s.eq_ignore_ascii_case("http:"))
+                {
+                    return Err(FetchError::Downgrade);
+                }
+                target = next;
+            }
+        }
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

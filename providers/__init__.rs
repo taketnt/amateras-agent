@@ -227,3 +227,42 @@ impl Registry {
         })
     }
 }
+
+/// Hold separate snapshots even when a restricted worker shares a profile name.
+/// Dropping a profile invalidates both views. Failed loads publish nothing.
+#[derive(Default)]
+pub struct Registries {
+    snapshots: BTreeMap<(String, bool), Registry>,
+    generation: u64,
+}
+impl Registries {
+    pub fn get(&self, home: &str, restricted: bool) -> Option<&Registry> {
+        self.snapshots.get(&(home.to_owned(), restricted))
+    }
+    pub fn forget_home(&mut self, home: &str) {
+        self.snapshots.retain(|(key, _), _| key != home);
+    }
+    pub fn refresh(
+        &mut self,
+        home: &str,
+        restricted: bool,
+        build: impl FnOnce(&mut Registry) -> Result<(), String>,
+    ) -> Result<&Registry, String> {
+        if home.trim().is_empty() || home.trim() != home || home.chars().any(char::is_control) {
+            return Err("invalid provider home".into());
+        }
+        let mut staged = Registry::for_home(home, restricted);
+        build(&mut staged)?;
+        if staged.home != home || staged.safe_worker != restricted {
+            return Err("mismatched provider scope".into());
+        }
+        self.generation = self
+            .generation
+            .checked_add(1)
+            .ok_or("registry generation exhausted")?;
+        staged.generation = self.generation;
+        let key = (home.to_string(), restricted);
+        self.snapshots.insert(key.clone(), staged);
+        Ok(&self.snapshots[&key])
+    }
+}

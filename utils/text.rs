@@ -108,6 +108,59 @@ pub fn strip_ansi(text: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+pub fn sanitize_display_text(text: &str) -> String {
+    strip_ansi(text)
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+        .collect()
+}
+pub fn strip_unicode_tags(text: &str) -> String {
+    text.chars()
+        .filter(|c| !matches!(c, '\u{e0000}'..='\u{e007f}'))
+        .collect()
+}
+pub fn strip_tool_metadata_text(text: &str) -> String {
+    strip_unicode_tags(text)
+        .chars()
+        .filter(|c| !matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
+        .collect()
+}
+/// Reject ambiguous keys instead of overwriting a sibling field after stripping.
+pub fn strip_unicode_tags_deep(
+    value: &serde_json::Value,
+) -> Result<serde_json::Value, &'static str> {
+    use serde_json::Value;
+    fn visit(v: &Value, depth: usize) -> Result<Value, &'static str> {
+        if depth > 128 {
+            return Err("nested tool output too deep");
+        }
+        Ok(match v {
+            Value::String(s) => Value::String(strip_unicode_tags(s)),
+            Value::Array(items) => Value::Array(
+                items
+                    .iter()
+                    .map(|x| visit(x, depth + 1))
+                    .collect::<Result<_, _>>()?,
+            ),
+            Value::Object(map) => {
+                let mut clean = serde_json::Map::new();
+                for (key, value) in map {
+                    if clean
+                        .insert(strip_unicode_tags(key), visit(value, depth + 1)?)
+                        .is_some()
+                    {
+                        return Err("ambiguous tool output fields");
+                    }
+                }
+                Value::Object(clean)
+            }
+            other => other.clone(),
+        })
+    }
+    visit(value, 0)
+}
 #[cfg(test)]
 mod tests {
     use super::*;

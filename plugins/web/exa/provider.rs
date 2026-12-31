@@ -116,8 +116,14 @@ impl ExaWebSearchProvider {
         false
     }
     pub fn get_setup_schema(&self) -> Value {
-        json!({"name":"Exa","badge":"paid","web_tier":"paid","tag":"Web search with highlights and bounded page text",
-            "env_vars":[{"key":Self::KEY_ENV,"prompt":"Exa API key","url":"https://exa.ai"}]})
+        let mut schema = setup_schema(
+            Self::DISPLAY_NAME,
+            "paid",
+            "Web search with highlights and bounded page text",
+            Some((Self::KEY_ENV, "Exa API key", "https://exa.ai", false)),
+        );
+        schema["web_tier"] = "paid".into();
+        schema
     }
     pub fn search_request(query: &str, limit: usize) -> Result<Value, &'static str> {
         let query = query.trim();

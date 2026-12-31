@@ -125,6 +125,10 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::patterns::compiled!(PLUGIN_ID_PATTERN, r#"^[a-z0-9_-]{1,64}$"#);
+
+crate::native::patterns::compiled!(EVENT_PATTERN, r#"^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

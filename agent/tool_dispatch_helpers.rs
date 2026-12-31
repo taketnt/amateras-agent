@@ -447,3 +447,17 @@ pub fn prefix_untrusted_tool_prefixes(value: &str) -> bool {
         .iter()
         .any(|part| value.starts_with(part))
 }
+
+crate::native::patterns::compiled!(REDIRECT_OVERWRITE_PATTERN, r#"[^>]>[^>]|^>[^>]"#);
+
+crate::native::patterns::compiled!(
+    V4A_FILE_HEADER_PATTERN,
+    r#"(?m)^\*\*\*\s*(?:Update|Add|Delete)\s+File:\s*(.+)$"#
+);
+
+crate::native::patterns::compiled!(
+    V4A_MOVE_HEADER_PATTERN,
+    r#"(?m)^\*\*\*\s*Move\s+File:\s*(.+?)\s*->\s*(.+)$"#
+);
+
+crate::native::patterns::compiled!(DELIMITER_TOKEN_PATTERN, r#"(?i)untrusted_tool_result"#);

@@ -69,3 +69,14 @@ crate::native::records::snapshot! {
 }
 
 pub const ORDERED_HARNESS_PASSTHROUGH_KEYS: &[&str] = &["BROWSER_USE_API_KEY"];
+
+crate::native::patterns::compiled!(SESSION_PATTERN, r#"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"#);
+
+crate::native::patterns::compiled!(TASK_ID_SAFE_PATTERN, r#"[^A-Za-z0-9._-]+"#);
+
+crate::native::patterns::compiled!(
+    IMAGE_PATH_PATTERN,
+    r#"(?i)((?:[A-Za-z]:[\\/]|/)[^\s\"']+?\.(?:png|jpe?g|webp))"#
+);
+
+crate::native::patterns::compiled!(URL_PATTERN, r#"(?i)https?://[^\s'\"\\)]+"#);

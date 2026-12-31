@@ -1009,3 +1009,13 @@ pub fn matches_context_sources(value: &str) -> bool {
         "local_estimate" | "provider_usage" | "provider_usage_plus_estimate"
     )
 }
+
+crate::native::patterns::compiled!(
+    COMPACTED_COUNT_PATTERN,
+    r#"The (\d+) compacted message\(s\) remain fully preserved"#
+);
+
+crate::native::patterns::compiled!(
+    SKILLS_BLOCK_PATTERN,
+    r#"(?s)<available_skills>.*?</available_skills>"#
+);

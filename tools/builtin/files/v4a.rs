@@ -234,6 +234,12 @@ crate::native::records::labels! {
     }
 }
 
+crate::native::patterns::compiled!(BEGIN_MARKER_PATTERN, r#"^\*\*\*\s*Begin\s+Patch\s*$"#);
+
+crate::native::patterns::compiled!(END_MARKER_PATTERN, r#"^\*\*\*\s*End\s+Patch\s*$"#);
+
+crate::native::patterns::compiled!(HINT_PATTERN, r#"\A(?:@@\s*(.+?)\s*@@)"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

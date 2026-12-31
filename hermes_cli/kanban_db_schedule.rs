@@ -239,6 +239,10 @@ fn park(
     tx.commit()?;
     Ok(true)
 }
+crate::native::patterns::compiled!(MARKER_SEP_PATTERN, r#"\A(?:\s*[=:]\s*)"#);
+
+crate::native::patterns::compiled!(MARKER_UNREAD_PATTERN, r#"\A(?:[.,:]?\d|:|[Tt]\d)"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

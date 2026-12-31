@@ -339,6 +339,11 @@ pub fn staged_backup_file<T>(
     write(&stage.path.join(name))
 }
 
+crate::native::patterns::compiled!(
+    LEGACY_NAME_PATTERN,
+    r#"\A(?:(?:tmp.+\.db|\..+\.zip\.\d+-\d+\.partial)\z)\z"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

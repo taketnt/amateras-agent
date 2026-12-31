@@ -145,6 +145,8 @@ pub fn takeover(
     }
 }
 
+crate::native::patterns::compiled!(SHA_PATTERN, r#"\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

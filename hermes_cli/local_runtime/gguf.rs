@@ -499,6 +499,14 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::patterns::compiled!(SPLIT_PART_PATTERN, r#"-(\d{5})-of-(\d{5})\.gguf$"#);
+
+crate::native::patterns::compiled!(PART_SUFFIX_PATTERN, r#"-\d{5}-of-\d{5}$"#);
+
+crate::native::patterns::compiled!(FFN_WEIGHT_PATTERN, r#"\A(?:blk\.(\d+)\.ffn_.*\.weight)"#);
+
+crate::native::patterns::compiled!(SSM_CONV_PATTERN, r#"\A(?:blk\.(\d+)\.ssm_conv1d\.weight)"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

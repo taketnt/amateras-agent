@@ -51,8 +51,19 @@ pub fn is_router_timeout_shim(r: &Value) -> bool {
         && msg["tool_calls"].as_array().is_none_or(Vec::is_empty)
         && r["usage"]["completion_tokens"].as_u64().unwrap_or(0) == 0
 }
+/// Both halves of a tool exchange must use the same nine-character ID,
+/// including when a compatible proxy fronts a Mistral model.
+pub fn route_requires_mistral_tool_ids(provider: &str, model: &str, base_url: &str) -> bool {
+    let model = model.to_ascii_lowercase();
+    provider.trim().eq_ignore_ascii_case("mistral")
+        || crate::utils::urls::base_url_host_matches(base_url, "mistral.ai")
+        || ORDERED_MISTRAL_MODEL_MARKERS
+            .iter()
+            .any(|marker| model.contains(marker))
+}
+
 fn mistral_id(key: &str) -> String {
-    if key.len() == 9 && key.bytes().all(|b| b.is_ascii_alphanumeric()) {
+    if MISTRAL_TOOL_ID_PATTERN.is_match(key) {
         return key.into();
     }
     let mut n = Sha256::digest(key.as_bytes())[..8]
@@ -92,7 +103,12 @@ impl ProviderTransport for ChatCompletionsTransport {
     fn convert_messages(&self, messages: &[Value], p: &Value) -> Result<Value, String> {
         let mut out = vec![];
         let mut ids = HashMap::<&str, HashSet<String>>::new();
-        let mistral = p["mistral_tool_ids"] == true || p["provider"] == "mistral";
+        let mistral = p["mistral_tool_ids"] == true
+            || route_requires_mistral_tool_ids(
+                p["provider"].as_str().unwrap_or_default(),
+                p["model"].as_str().unwrap_or_default(),
+                p["base_url"].as_str().unwrap_or_default(),
+            );
         for m in messages {
             let role = m["role"].as_str().ok_or("missing message role")?;
             if !matches!(
@@ -430,6 +446,8 @@ pub const ORDERED_GEMINI_SIGNATURE_HOSTS: &[&str] = &[
     "generativelanguage.googleapis.com",
     "aiplatform.googleapis.com",
 ];
+
+crate::native::patterns::compiled!(MISTRAL_TOOL_ID_PATTERN, r#"\A(?:^[A-Za-z0-9]{9}$)\z"#);
 
 #[cfg(test)]
 mod cache_scope_tests {

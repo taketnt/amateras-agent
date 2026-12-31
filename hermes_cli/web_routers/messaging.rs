@@ -132,3 +132,5 @@ crate::hermes_cli::config::readers! {
 pub fn matches_whatsapp_onboarding_terminal_statuses(value: &str) -> bool {
     matches!(value, "connected" | "error" | "expired" | "cancelled")
 }
+
+crate::native::patterns::compiled!(TELEGRAM_USER_ID_PATTERN, r#"\A(?:\d+)\z"#);

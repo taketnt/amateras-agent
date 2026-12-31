@@ -288,3 +288,12 @@ pub const ORDERED_DOCKER_SEARCH_PATHS: &[&str] = &[
 ];
 
 pub const ORDERED_NETWORK_FLAGS: &[&str] = &["--network", "--net"];
+
+crate::native::patterns::compiled!(WORKSPACE_TASK_PATTERN, r#":ws:([0-9a-f]{16})$"#);
+
+crate::native::patterns::compiled!(LABEL_VALUE_OK_PATTERN, r#"[^A-Za-z0-9_.-]"#);
+
+crate::native::patterns::compiled!(
+    VOLUME_SPEC_PATTERN,
+    r#"^(?P<host>.+):(?P<container>/[^:]+)(?::(?P<mode>[^:]*))?$"#
+);

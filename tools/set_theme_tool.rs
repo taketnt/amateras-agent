@@ -52,3 +52,5 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+crate::native::patterns::compiled!(HEX_PATTERN, r#"^#[0-9a-fA-F]{6}$"#);

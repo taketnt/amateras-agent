@@ -181,6 +181,16 @@ pub fn lookup_warp_last_broken(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::patterns::compiled!(C0_AND_DEL_PATTERN, r#"[\x00-\x1f\x7f]"#);
+
+crate::native::patterns::compiled!(PROGRAM_MSG_CONTROLS_PATTERN, r#"[\x00-\x1f\x7f-\x9f]+"#);
+
+crate::native::patterns::compiled!(OSC7577_TOKEN_PATTERN, r#"\A(?:[A-Za-z0-9_-]{22,64})\z"#);
+
+crate::native::patterns::compiled!(OSC7577_CONTROLS_PATTERN, r#"[\x00-\x1f\x7f-\x9f]"#);
+
+crate::native::patterns::compiled!(OSC7577_WIN_DRIVE_PATTERN, r#"\A(?:[A-Za-z]:[\\/])"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

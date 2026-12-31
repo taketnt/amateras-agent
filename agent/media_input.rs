@@ -402,6 +402,8 @@ pub fn matches_audio_extensions(value: &str) -> bool {
     )
 }
 
+crate::native::patterns::compiled!(DURATION_PATTERN, r#"^(?:(\d+)m)?(\d+(?:\.\d+)?)s$"#);
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

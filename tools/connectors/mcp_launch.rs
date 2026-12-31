@@ -176,3 +176,9 @@ pub fn matches_wrappers(value: &str) -> bool {
             | "yarn"
     )
 }
+
+crate::native::patterns::compiled!(LONG_FLAG_PATTERN, r#"\A(?:--([^=:]+)([=:]?))"#);
+
+crate::native::patterns::compiled!(URL_PATTERN, r#"\b[A-Za-z][A-Za-z0-9+.-]*://[^\s]+"#);
+
+crate::native::patterns::compiled!(NEEDS_QUOTE_PATTERN, r#"[\s'\"\\;|&$`<>(){}]"#);

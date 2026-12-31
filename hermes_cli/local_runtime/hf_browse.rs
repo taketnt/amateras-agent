@@ -249,6 +249,15 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::patterns::compiled!(QUANT_PATTERN, r#"(?i)(?:IQ|Q)\d[_A-Z0-9]*|F16|BF16|F32"#);
+
+crate::native::patterns::compiled!(SPLIT_PATTERN, r#"(?i)-(\d{5})-of-(\d{5})\.gguf$"#);
+
+crate::native::patterns::compiled!(
+    COMPANION_PATTERN,
+    r#"(?i)(?:^|[-_.])(?:mmproj|dspark|mtp|draft)(?:[-_.]|$)"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

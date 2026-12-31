@@ -299,6 +299,8 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::native::patterns::compiled!(COMMIT_HASH_PATTERN, r#"^[0-9a-fA-F]{4,64}$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

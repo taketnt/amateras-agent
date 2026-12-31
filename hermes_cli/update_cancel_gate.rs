@@ -254,6 +254,8 @@ crate::native::failure::named! {
     CancelGateError: ["OSError", "Exception"],
 }
 
+crate::native::patterns::compiled!(ACTION_ID_PATTERN, r#"\A(?:^[A-Za-z0-9_-]{8,128}$)\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

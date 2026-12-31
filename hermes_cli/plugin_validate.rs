@@ -272,6 +272,8 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::patterns::compiled!(UPPER_SNAKE_PATTERN, r#"^[A-Z][A-Z0-9_]*$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -308,6 +308,13 @@ pub fn matches_kinds(value: &str) -> bool {
     matches!(value, "local" | "remote" | "cloud" | "ssh")
 }
 
+crate::native::patterns::compiled!(
+    HEADER_NAME_PATTERN,
+    r#"\A(?:^[!#$%&'*+.^_`|~0-9A-Za-z-]+$)"#
+);
+
+crate::native::patterns::compiled!(SSH_OWNERSHIP_ID_PATTERN, r#"^[0-9a-f]{32}$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

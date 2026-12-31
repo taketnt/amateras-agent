@@ -49,3 +49,5 @@ pub fn matches_remote_env_backends(value: &str) -> bool {
         "docker" | "modal" | "ssh" | "daytona" | "vercel_sandbox"
     )
 }
+
+crate::native::patterns::compiled!(ENV_VAR_NAME_PATTERN, r#"^[A-Za-z_][A-Za-z0-9_]*$"#);

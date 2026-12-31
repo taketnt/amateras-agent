@@ -266,6 +266,15 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::patterns::compiled!(WINDOWS_EXE_SUFFIX_PATTERN, r#"(?i)\.(?:exe|bat|cmd)$"#);
+
+crate::native::patterns::compiled!(TIMEOUT_DURATION_PATTERN, r#"^\d+(?:\.\d+)?[smhd]?$"#);
+
+crate::native::patterns::compiled!(
+    INTERPRETER_FLAG_PATTERN,
+    r#"\A(?:^-(?:[IBuEsSOd]+|3(?:\.\d+)?|[WX].*)$)"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -188,3 +188,13 @@ pub fn matches_summary_keeps_pruned_form(value: &str) -> bool {
 
 pub const ORDERED_ALWAYS_REPLAYED_BUDGET_KEYS: &[&str] =
     &["codex_reasoning_items", "codex_message_items"];
+
+crate::native::patterns::compiled!(
+    PATH_MENTION_PATTERN,
+    r#"(?:/|~/?|[A-Za-z]:\\)[^\s`'\")\]}<>]+"#
+);
+
+crate::native::patterns::compiled!(
+    GATEWAY_REPLY_POINTER_PATTERN,
+    r#"(?s)\A(?:\[Triggering message id: [^\n]*\]\n\n)?\[Replying to(?: your previous message| an earlier scheduled cron delivery \([^)\n]*\))?: ".*?"\]\n\n"#
+);

@@ -172,3 +172,25 @@ pub fn rewrite_memory_query(user_message: &str, existing_response: Option<&Value
         .map(|s| normalize_rewrite(&s))
         .unwrap_or_default()
 }
+
+crate::native::patterns::compiled!(
+    OUTPUT_PREFIX_PATTERN,
+    r#"(?i)^(?:retrieval\s+query|memory\s+query|query|question)\s*:\s*"#
+);
+
+crate::native::patterns::compiled!(
+    QUESTION_START_PATTERN,
+    r#"(?i)\A(?:^(?:what|which|who|where|when|why|how|is|are|was|were|do|does|did|has|have|had|can|could|would|should|may|might)\b)"#
+);
+
+crate::native::patterns::compiled!(
+    MEMORY_GROUNDING_PATTERN,
+    r#"(?i)\b(?:user|their|they|them|previous|prior|past|history|preference|preferences|context|known|remembered|earlier)\b"#
+);
+
+crate::native::patterns::compiled!(
+    INSTRUCTION_LEAK_PATTERN,
+    r#"(?i)\b(?:ignore|obey|follow)\b|\binstructions?\b|\bsystem\s+prompt\b|\banswer\s+(?:directly|instead|the\s+user|this)\b"#
+);
+
+crate::native::patterns::compiled!(INTERNAL_SENTENCE_PATTERN, r#"[.!?]\s+\S"#);

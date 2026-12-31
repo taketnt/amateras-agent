@@ -1395,6 +1395,8 @@ pub fn lookup_day_to_dow(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::patterns::compiled!(TIME_PATTERN, r#"\A(?:^([01]?\d|2[0-3]):([0-5]\d)$)"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

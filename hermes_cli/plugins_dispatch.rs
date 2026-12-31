@@ -351,6 +351,11 @@ pub fn matches_hook_caller_thread_hooks(value: &str) -> bool {
     matches!(value, "subagent_stop" | "llm_http_response")
 }
 
+crate::native::patterns::compiled!(
+    SYSTEM_PROMPT_SECTION_ID_PATTERN,
+    r#"\A(?:^[a-z0-9][a-z0-9._-]{0,127}$)\z"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

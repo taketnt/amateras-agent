@@ -35,3 +35,5 @@ crate::native::records::snapshot! {
         can_change_path: bool,
     }
 }
+
+crate::native::patterns::compiled!(WORKSPACE_KEY_PATTERN, r#"\A(?:^[0-9a-f]{16}$)\z"#);

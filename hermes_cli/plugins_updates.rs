@@ -126,6 +126,8 @@ pub fn check_updates(host: &mut dyn PluginHost, _args: &Value) -> Result<Value, 
     Ok(Value::Array(run_checks(&host.snapshot()?)?))
 }
 
+crate::native::patterns::compiled!(FULL_GIT_SHA_PATTERN, r#"\A(?:[0-9a-fA-F]{40})\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

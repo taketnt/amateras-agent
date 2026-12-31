@@ -257,6 +257,10 @@ pub fn matches_unlimited_spellings(value: &str) -> bool {
     )
 }
 
+crate::native::patterns::compiled!(ENV_VAR_NAME_PATTERN, r#"^[A-Za-z_][A-Za-z0-9_]*$"#);
+
+crate::native::patterns::compiled!(ENV_PLACEHOLDER_PATTERN, r#"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$"#);
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();

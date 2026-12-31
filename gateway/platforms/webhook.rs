@@ -270,3 +270,7 @@ pub const ORDERED_DELIVERY_ID_HEADERS: &[&str] =
 pub fn matches_pre_upgrade_families(value: &str) -> bool {
     matches!(value, "v2" | "github" | "linear" | "gitlab")
 }
+
+crate::native::patterns::compiled!(TEMPLATE_KEY_PATTERN, r#"\{([a-zA-Z0-9_.]+)\}"#);
+
+crate::native::patterns::compiled!(REPO_PATTERN, r#"\A(?:[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)\z"#);

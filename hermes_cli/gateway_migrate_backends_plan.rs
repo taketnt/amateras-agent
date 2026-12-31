@@ -387,6 +387,17 @@ pub fn matches_env_inert(value: &str) -> bool {
     )
 }
 
+crate::native::patterns::compiled!(ENV_ASSIGNMENT_PATTERN, r#"(?s)^[A-Za-z_][A-Za-z0-9_]*="#);
+
+crate::native::patterns::compiled!(
+    PYTHON_EXE_PATTERN,
+    r#"(?i)^pythonw?(\d+(\.\d+)*)?(\.exe)?$"#
+);
+
+crate::native::patterns::compiled!(SHORT_C_CLUSTER_PATTERN, r#"^-[A-Za-z]+c$"#);
+
+crate::native::patterns::compiled!(PAIR_PATTERN, r#"\A(?:[A-Za-z_][A-Za-z0-9_]*=)"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

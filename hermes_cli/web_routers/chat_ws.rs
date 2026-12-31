@@ -6,3 +6,5 @@ pub const ROUTER: &[Route] = &[
     Route::new("WEBSOCKET", "/api/pub", "pub_ws").router("chat_ws"),
     Route::new("WEBSOCKET", "/api/events", "events_ws").router("chat_ws"),
 ];
+
+crate::native::patterns::compiled!(VALID_CHANNEL_PATTERN, r#"^[A-Za-z0-9._-]{1,128}$"#);

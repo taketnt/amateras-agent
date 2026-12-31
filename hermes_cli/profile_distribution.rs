@@ -313,6 +313,16 @@ crate::native::failure::named! {
     DistributionError: ["Exception"],
 }
 
+crate::native::patterns::compiled!(
+    VERSION_OP_PATTERN,
+    r#"\A(?:^\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*$)"#
+);
+
+crate::native::patterns::compiled!(
+    GITHUB_SHORTHAND_PATTERN,
+    r#"^github\.com/[\w.-]+/[\w.-]+/?$"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

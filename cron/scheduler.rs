@@ -1391,6 +1391,11 @@ crate::native::failure::named! {
     CronPromptInjectionBlocked: ["Exception"],
 }
 
+crate::native::patterns::compiled!(
+    STALE_YIELD_PATTERN,
+    r#"stale code: booted on (\S+), disk is at (\S+)\)"#
+);
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

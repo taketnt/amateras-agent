@@ -43,3 +43,10 @@ pub fn matches_value_long_options(value: &str) -> bool {
             | "--login-class"
     )
 }
+
+crate::native::patterns::compiled!(REDIRECTION_PATTERN, r#"\A(?:^[0-9]*(?:[<>]|&>))"#);
+
+crate::native::patterns::compiled!(
+    BARE_REDIRECTION_PATTERN,
+    r#"\A(?:^[0-9]*(?:<<<|<<-?|<>|>>|>\||<|>)$)"#
+);

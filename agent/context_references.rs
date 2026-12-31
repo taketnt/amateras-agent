@@ -146,3 +146,5 @@ pub fn lookup_openers(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(WHITESPACE_PATTERN, r#"\s"#);

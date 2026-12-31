@@ -44,3 +44,7 @@ pub fn policy_client(policy: &Value) -> Option<Value> {
     let request: Value = serde_json::from_str(policy["request_json"].as_str()?).ok()?;
     normalized_client(&request["client"]).ok()
 }
+
+crate::native::patterns::compiled!(NAME_PATTERN, r#"\A(?:[a-z0-9][a-z0-9._-]{0,63})\z"#);
+
+crate::native::patterns::compiled!(VERSION_PATTERN, r#"\A(?:[!-~]{1,64})\z"#);

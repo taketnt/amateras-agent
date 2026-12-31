@@ -1030,3 +1030,28 @@ pub fn lookup_provider_code_families(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(
+    BYTE_SIZE_OVERFLOW_PATTERN,
+    r#"exceed|too large|too big|payload is below"#
+);
+
+crate::native::patterns::compiled!(
+    TOKEN_COUNT_PATTERN,
+    r#"\(tpm\)|\b(?:\d[\d,]*[km]?\s*tokens?|tokens?\s*(?:per minute|/min|limit)|too many tokens|prompt is too long|(?:maximum )?context (?:length|size)|maximum context)\b"#
+);
+
+crate::native::patterns::compiled!(
+    BYTE_QUANTITY_PATTERN,
+    r#"\b\d+(?:\.\d+)?\s*(?:bytes?|[kmg]i?b)\b"#
+);
+
+crate::native::patterns::compiled!(
+    ACCOUNT_GATING_TAIL_PATTERN,
+    r#"is not supported (?:when using|for) this account"#
+);
+
+crate::native::patterns::compiled!(
+    CONNECT_TO_UPSTREAM_PATTERN,
+    r#"\b(?:cannot|can't|could not|couldn't|unable to|failed to) connect to (?:the )?(?:upstream|backend|host|server|origin|endpoint|deployment)\b"#
+);

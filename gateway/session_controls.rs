@@ -299,3 +299,5 @@ impl AuthorityConnection {
 pub fn matches_connection_local_methods(value: &str) -> bool {
     matches!(value, "client.capabilities" | "client.activity")
 }
+
+crate::native::patterns::compiled!(END_REASON_PATTERN, r#"\A(?:[a-z][a-z_]{0,31})\z"#);

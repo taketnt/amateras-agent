@@ -238,3 +238,5 @@ crate::hermes_cli::config::readers! {
         disabled_toolsets,
     }
 }
+
+crate::native::patterns::compiled!(EPOCH_PATTERN, r#"(?m)^Capability epoch: ([0-9a-f]{12})$"#);

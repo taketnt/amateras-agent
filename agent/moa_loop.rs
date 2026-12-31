@@ -91,3 +91,8 @@ crate::native::records::snapshot! {
         temperature: serde_json::Value => null,
     }
 }
+
+crate::native::patterns::compiled!(
+    MOA_EMAIL_PATTERN,
+    r#"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"#
+);

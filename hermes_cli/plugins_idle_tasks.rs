@@ -283,6 +283,8 @@ impl<L> IdleTaskFence<L> {
     }
 }
 
+crate::native::patterns::compiled!(NAME_PATTERN, r#"^[a-z0-9][a-z0-9_-]{0,63}$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

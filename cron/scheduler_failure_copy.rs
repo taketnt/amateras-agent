@@ -262,6 +262,16 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::patterns::compiled!(
+    HTTP_STATUS_IN_TEXT_PATTERN,
+    r#"(?i)(?:\bHTTP\b|\bError code\b|\bstatus(?: code)?\b)\W{0,3}(\b[45]\d\d\b)"#
+);
+
+crate::native::patterns::compiled!(
+    LEADING_EXC_TYPE_PATTERN,
+    r#"\A(?:^(?:[\w.]+\.)?([A-Z]\w*(?:Error|Timeout|Exception))\s*:)"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

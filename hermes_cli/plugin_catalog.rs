@@ -240,6 +240,22 @@ pub fn matches_image_hosts(value: &str) -> bool {
     matches!(value, "raw.githubusercontent.com" | "github.com")
 }
 
+crate::native::patterns::compiled!(SHA_PATTERN, r#"^[0-9a-f]{40}$"#);
+
+crate::native::patterns::compiled!(VERSION_PATTERN, r#"^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$"#);
+
+crate::native::patterns::compiled!(NAME_PATTERN, r#"^[a-z0-9_-]{1,64}$"#);
+
+crate::native::patterns::compiled!(
+    DEFAULT_SPEC_CLAUSE_PATTERN,
+    r#"\A(?:^\s*(>=|<=|==|!=|>|<)\s*\d+(\.\d+)*\s*$)"#
+);
+
+crate::native::patterns::compiled!(
+    REVIEWED_FILE_PATTERN,
+    r#"^[A-Za-z0-9._@+-]+(?:/[A-Za-z0-9._@+-]+)*$"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

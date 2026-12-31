@@ -105,3 +105,8 @@ crate::native::records::snapshot! {
 
 pub const ORDERED_CHROMIUM_SANDBOX_BYPASS_ARGS: &[&str] =
     &["--no-sandbox", "--disable-dev-shm-usage"];
+
+crate::native::patterns::compiled!(
+    THROWAWAY_DIR_PATTERN,
+    r#"^[0-9a-f]{16}-(\d+)(?:-(\d+))?(-n[0-9a-f]{12})?$"#
+);

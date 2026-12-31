@@ -159,3 +159,10 @@ pub fn lookup_blocked_detail(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(
+    PEER_TARGET_PATTERN,
+    r#"^([a-z0-9][a-z0-9_-]{0,63})/([a-zA-Z0-9][a-zA-Z0-9_-]{0,63})$"#
+);
+
+crate::native::patterns::compiled!(LOCAL_TARGET_PATTERN, r#"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"#);

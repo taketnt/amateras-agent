@@ -1419,6 +1419,13 @@ crate::native::records::labels! {
     }
 }
 
+crate::native::patterns::compiled!(TITLE_CONTROL_PATTERN, r#"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]"#);
+
+crate::native::patterns::compiled!(
+    TITLE_INVISIBLE_PATTERN,
+    r#"[\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{2069}\x{feff}\x{fffc}\x{fff9}-\x{fffb}]"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

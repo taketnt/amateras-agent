@@ -568,6 +568,18 @@ pub const ORDERED_TOKEN_RATE_FIELDS: &[&str] = &[
     "cache_write_1h",
 ];
 
+crate::native::patterns::compiled!(
+    OLLAMA_TAG_PATTERN,
+    r#"(?i)\A(?:^(\d+\.?\d*b|latest|stable|q\d|fp?\d|instruct|chat|coder|vision|text))"#
+);
+
+crate::native::patterns::compiled!(
+    COMPLETION_SPLIT_PATTERN,
+    r#"\((\d+)\s+(?:tokens\s+)?in (?:the messages|your prompt|the prompt)\s*[;,]\s*(\d+)\s+(?:tokens\s+)?(?:in|for) the completion\)"#
+);
+
+crate::native::patterns::compiled!(CODEX_900K_SNAPSHOT_PATTERN, r#"^\d{4}-\d{2}-\d{2}$"#);
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

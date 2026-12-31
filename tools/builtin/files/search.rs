@@ -680,6 +680,16 @@ pub fn lookup_output_mode_flags(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::patterns::compiled!(
+    SEARCH_TIMEOUT_MARKER_PATTERN,
+    r#"\n?\[Command timed out after \d+s\]\s*$"#
+);
+
+crate::native::patterns::compiled!(
+    SEARCH_OUTPUT_PATTERN,
+    r#"\A(?:^([A-Za-z]:)?[^\s:][^\n]*?[:\-]\d|^[^\s:][^\s]*$)"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -504,3 +504,10 @@ pub fn lookup_availability_problems(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(MODULE_PATH_PATTERN, r#"'([^'\n]+?\.node)'|(\S+?\.node):"#);
+
+crate::native::patterns::compiled!(
+    ABI_VERSIONS_PATTERN,
+    r#"(?s)using\s+NODE_MODULE_VERSION (\d+)\..*?requires\s+NODE_MODULE_VERSION (\d+)"#
+);

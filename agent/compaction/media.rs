@@ -518,3 +518,8 @@ pub fn lookup_image_suffix_by_mime(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(
+    BYTE_SIZE_PATTERN,
+    r#"(?i)\b(\d+(?:\.\d+)?)\s*(bytes?|kib|kb|mib|mb|gib|gb)\b"#
+);

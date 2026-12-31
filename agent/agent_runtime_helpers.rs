@@ -1656,6 +1656,16 @@ pub fn intent_ack_continuation_mode(mode: &Value, model: &str, api_mode: &str) -
     }
 }
 
+/// A short announcement of further work, excluding requests for user input.
+pub fn trailing_continue_intent(text: &str) -> bool {
+    let text = text.trim();
+    if text.is_empty() || text.chars().take(401).count() > 400 {
+        return false;
+    }
+    let plain = wording::unquoted(&text.to_lowercase());
+    wording::trailing(&plain) && !wording::waits_in_plain(&plain)
+}
+
 /// Synthetic user nudges close the fragment window, but do not create a
 /// new user turn for the acknowledgement detector.
 pub fn tool_results_this_turn(messages: &[Value]) -> usize {

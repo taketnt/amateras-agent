@@ -396,3 +396,12 @@ pub fn matches_uv_run_flags(value: &str) -> bool {
             | "--"
     )
 }
+
+crate::native::patterns::compiled!(OPTS_ENV_PATTERN, r#"(?:^|\s)\w*OPTS\w*="#);
+
+crate::native::patterns::compiled!(PYTHON_PATTERN, r#"^python[\d.]*$"#);
+
+crate::native::patterns::compiled!(
+    SETUP_PATTERN,
+    r#"^(?:cd\s+\S+\s*(?:&&|;)\s*|[A-Za-z_][A-Za-z0-9_]*=[^\s'\x22]*\s+)+"#
+);

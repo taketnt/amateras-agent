@@ -73,3 +73,8 @@ fn preserves_existing_stamp_and_partial_final_line() {
     assert_eq!(child_returncode_for_supervisor(-15, true), 143);
     assert_eq!(child_returncode_for_supervisor(78, false), 78);
 }
+
+crate::native::patterns::compiled!(
+    TIMESTAMP_PREFIX_PATTERN,
+    r#"\A(?:^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}(?:\s|$))"#
+);

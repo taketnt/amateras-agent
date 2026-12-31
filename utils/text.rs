@@ -161,6 +161,17 @@ pub fn strip_unicode_tags_deep(
     }
     visit(value, 0)
 }
+crate::native::patterns::compiled!(HAS_ESCAPE_PATTERN, r#"[\x1b\x80-\x9f]"#);
+
+crate::native::patterns::compiled!(HAS_CONTROL_PATTERN, r#"[\x00-\x08\x0b-\x1f\x7f-\x9f]"#);
+
+crate::native::patterns::compiled!(CONTROL_CHARS_PATTERN, r#"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]"#);
+
+crate::native::patterns::compiled!(
+    BIDI_CONTROL_PATTERN,
+    r#"[\x{202a}-\x{202e}\x{2066}-\x{2069}]"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

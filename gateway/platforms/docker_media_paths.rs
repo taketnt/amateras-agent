@@ -202,3 +202,5 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         None,
     )]
 };
+
+crate::native::patterns::compiled!(WORKSPACE_KEY_PATTERN, r#"\A(?:^[0-9a-f]{16}$)\z"#);

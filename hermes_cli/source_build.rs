@@ -87,6 +87,11 @@ pub fn matches_npmrc_secrets(value: &str) -> bool {
     matches!(value, "otp" | "key" | "cert")
 }
 
+crate::native::patterns::compiled!(
+    NPMRC_SETTING_PATTERN,
+    r#"\A(?:[A-Za-z0-9][A-Za-z0-9_-]*)\z"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

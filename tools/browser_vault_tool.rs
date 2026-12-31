@@ -65,3 +65,5 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+crate::native::patterns::compiled!(RE_PHONE_PATTERN, r#"\A(?:(?:\(\s*)?\+?[\d\s().-]+)\z"#);

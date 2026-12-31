@@ -72,3 +72,5 @@ pub fn summary(
     json!({"machine":machine,"machine_kind":kind,"has_nvidia_gpu":f.gpu_class=="nvidia","nvidia_platform":nv,
         "locale":locale.filter(|s|!s.is_empty()),"full_name":account.and_then(|(login,name)|full_name_from(login,name))})
 }
+
+crate::native::patterns::compiled!(HANDLE_CHARS_PATTERN, r#"[\d_@/\\]"#);

@@ -281,6 +281,16 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::patterns::compiled!(OSC_SEQUENCE_PATTERN, r#"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"#);
+
+crate::native::patterns::compiled!(CONFLICT_OPEN_PATTERN, r#"(?m)^\s*\d+\|<<<<<<< "#);
+
+crate::native::patterns::compiled!(CONFLICT_CLOSE_PATTERN, r#"(?m)^\s*\d+\|>>>>>>> "#);
+
+crate::native::patterns::compiled!(LF_LINE_PATTERN, r#"[^\n]*\n|[^\n]+"#);
+
+crate::native::patterns::compiled!(GUTTER_PATTERN, r#"(?m)^\d+\|"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

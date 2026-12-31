@@ -509,3 +509,5 @@ crate::hermes_cli::config::readers! {
         requested_model,
     }
 }
+
+crate::native::patterns::compiled!(OWNER_SCOPE_PATTERN, r#"\A(?:[0-9a-f]{64})\z"#);

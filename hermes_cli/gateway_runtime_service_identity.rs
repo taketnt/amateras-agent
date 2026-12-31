@@ -417,6 +417,11 @@ crate::native::failure::named! {
     LogonOnlyTask: ["Exception"],
 }
 
+crate::native::patterns::compiled!(
+    PYTHON_EXECUTABLE_PATTERN,
+    r#"\A(?:python(?:w|\d+(?:\.\d+)*)?(?:\.exe)?)\z"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

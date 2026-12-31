@@ -109,3 +109,5 @@ impl WebhookCoalescer {
         std::mem::take(&mut self.pending).into_values().collect()
     }
 }
+
+crate::native::patterns::compiled!(PLACEHOLDER_PATTERN, r#"\{[a-zA-Z0-9_.]+\}"#);

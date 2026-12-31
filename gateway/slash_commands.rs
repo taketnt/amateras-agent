@@ -226,3 +226,5 @@ crate::hermes_cli::config::readers! {
         display_tool_progress_command ["display", "tool_progress_command"],
     }
 }
+
+crate::native::patterns::compiled!(JOB_NUMBERS_PATTERN, r#"\A(?:\d+(?:,\d+)*,?)\z"#);

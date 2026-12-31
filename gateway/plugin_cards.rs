@@ -236,3 +236,14 @@ impl CardPosts {
         json!({"ok":true,"card_id":id,"status":status})
     }
 }
+
+crate::native::patterns::compiled!(ID_PATTERN, r#"\A(?:[A-Za-z0-9_-]{1,64})\z"#);
+
+crate::native::patterns::compiled!(
+    PLUGIN_ID_PATTERN,
+    r#"\A(?:[A-Za-z0-9][A-Za-z0-9._/@:-]{0,127})\z"#
+);
+
+crate::native::patterns::compiled!(NAME_PATTERN, r#"\A(?:[a-z][a-z0-9-]{0,63})\z"#);
+
+crate::native::patterns::compiled!(ATTR_PATTERN, r#"\A(?:[a-z][A-Za-z0-9_-]{0,63})\z"#);

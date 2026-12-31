@@ -285,6 +285,13 @@ crate::native::failure::named! {
     AgentPluginError: ["ValueError", "Exception"],
 }
 
+crate::native::patterns::compiled!(PLACEHOLDER_PATTERN, r#"\$\{(PLUGIN_ROOT|PLUGIN_DATA)\}"#);
+
+crate::native::patterns::compiled!(
+    HEADER_NAME_PATTERN,
+    r#"\A(?:^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$)\z"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

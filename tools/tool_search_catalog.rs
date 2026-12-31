@@ -719,3 +719,5 @@ crate::native::records::snapshot! {
         known: bool,
     }
 }
+
+crate::native::patterns::compiled!(TOKEN_PATTERN, r#"[A-Za-z0-9]+"#);

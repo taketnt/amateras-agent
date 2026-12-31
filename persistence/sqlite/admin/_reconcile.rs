@@ -124,3 +124,5 @@ pub fn reconcile_drift_for_browse(file: &AdminFile) -> AdminResult<bool> {
 crate::native::failure::named! {
     BrowseBudgetExceeded: ["RuntimeError", "Exception"],
 }
+
+crate::native::patterns::compiled!(PROFILE_LABEL_PATTERN, r#"^[a-z0-9][a-z0-9_-]{0,63}$"#);

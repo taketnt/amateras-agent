@@ -152,3 +152,10 @@ pub fn stage_skills_index_note(
     };
     Some(delta.render(&current))
 }
+
+crate::native::patterns::compiled!(
+    BLOCK_PATTERN,
+    r#"(?s)<available_skills>\n?(.*?)</available_skills>"#
+);
+
+crate::native::patterns::compiled!(NAMES_ONLY_PATTERN, r#"\[names only\]:\s*(.+)$"#);

@@ -3,17 +3,9 @@
 /// An account with a partial output allowance can finish a smaller answer.
 /// Reject fractions and malformed separators instead of guessing a token cap.
 pub fn affordable_max_tokens_from_error(message: &str) -> Option<u64> {
-    let lower = message.to_ascii_lowercase();
-    let tail = lower.split_once("can only afford")?.1;
-    if !tail.starts_with(char::is_whitespace) {
-        return None;
-    }
-    let tail = tail.trim_start();
-    let n = tail
-        .find(|c: char| !c.is_ascii_digit() && c != ',')
-        .unwrap_or(tail.len());
-    let digits = tail[..n].trim_end_matches(',');
-    let suffix = &tail[n..];
+    let count = AFFORDABLE_TOKENS_PATTERN.captures(message)?.get(1)?;
+    let digits = count.as_str().trim_end_matches(',');
+    let suffix = &message[count.end()..];
     if suffix.starts_with(char::is_alphabetic)
         || suffix
             .strip_prefix('.')
@@ -331,6 +323,11 @@ pub fn lookup_api_key_provider_aux_models_fallback(key: &str) -> Option<&'static
 pub fn matches_fast_model_tasks(value: &str) -> bool {
     matches!(value, "title_generation")
 }
+
+crate::native::patterns::compiled!(
+    AFFORDABLE_TOKENS_PATTERN,
+    r#"(?i)can only afford\s+([0-9][0-9,]*)"#
+);
 
 #[cfg(test)]
 mod provider_limit_tests {

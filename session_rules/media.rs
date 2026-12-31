@@ -119,6 +119,13 @@ pub fn spillover_names_in_text(texts: &[&str]) -> HashSet<String> {
         .collect()
 }
 
+crate::native::patterns::compiled!(
+    API_IMAGE_NAME_PATTERN,
+    r#"\A(?:api_[0-9a-f]{32}\.(png|jpg|gif|webp))\z"#
+);
+
+crate::native::patterns::compiled!(SHA256_NAME_PATTERN, r#"\A(?:[0-9a-f]{64})\z"#);
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

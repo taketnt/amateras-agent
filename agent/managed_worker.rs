@@ -356,6 +356,8 @@ pub const ORDERED_APPROVAL_FRAME_FIELDS: &[&str] = &[
     "file_diff",
 ];
 
+crate::native::patterns::compiled!(OUTBOX_NAME_PATTERN, r#"\A(?:[A-Za-z0-9_-]{1,200})\z"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

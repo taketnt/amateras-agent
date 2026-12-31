@@ -395,6 +395,11 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::patterns::compiled!(
+    QUOTA_WORDS_PATTERN,
+    r#"\b(?:output\s+(?:limits?|tokens?)|tokens?\s*(?:per\s+minute|/\s*min(?:ute)?)|tpm)\b"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

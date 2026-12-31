@@ -365,3 +365,14 @@ pub fn lookup_unsubmitted(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(EMAIL_PATTERN, r#"^[^@\s]+@[^@\s]+\.[^@\s]+$"#);
+
+crate::native::patterns::compiled!(URI_PATTERN, r#"^[A-Za-z][A-Za-z0-9+.-]*:\S+$"#);
+
+crate::native::patterns::compiled!(RFC3339_DATE_PATTERN, r#"^\d{4}-\d{2}-\d{2}$"#);
+
+crate::native::patterns::compiled!(
+    RFC3339_DATE_TIME_PATTERN,
+    r#"\A(?:^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$)"#
+);

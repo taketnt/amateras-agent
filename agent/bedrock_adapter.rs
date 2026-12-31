@@ -839,3 +839,33 @@ pub(crate) fn apply_reasoning(model: &str, config: &Value, inference: &mut Value
     items.retain(|k, _| matches!(k.as_str(), "thinking" | "output_config" | "anthropic_beta"));
     (!items.is_empty()).then_some(fields)
 }
+
+crate::native::patterns::compiled!(
+    BEDROCK_OPENAI_HOST_PATTERN,
+    r#"(?i)^bedrock-mantle\.([a-z0-9-]+)\.api\.aws$"#
+);
+
+crate::native::patterns::compiled!(
+    BEDROCK_XAI_GROK_NO_SAMPLING_PATTERN,
+    r#"(?i)^(?:[a-z]+\.)?xai\.grok"#
+);
+
+crate::native::patterns::compiled!(
+    CACHE_POINT_PATH_PATTERN,
+    r#"(?i)#/(?P<path>[A-Za-z0-9_./\[\]-]*)"#
+);
+
+crate::native::patterns::compiled!(
+    CATALOG_FAMILY_ID_PATTERN,
+    r#"(?:^|[./])(?:anthropic|openai|xai)\.([a-z0-9][a-z0-9.:-]*)$"#
+);
+
+crate::native::patterns::compiled!(
+    APPLICATION_PROFILE_ARN_PATTERN,
+    r#":application-inference-profile/"#
+);
+
+crate::native::patterns::compiled!(
+    ARN_REGION_PATTERN,
+    r#"(?i)^arn:[^:]+:bedrock:([a-z0-9-]+):"#
+);

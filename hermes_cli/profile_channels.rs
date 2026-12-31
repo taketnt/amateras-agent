@@ -198,6 +198,11 @@ pub const ORDERED_POLICY_MARKERS: &[&str] = &[
     "_HOME_ADDRESS",
 ];
 
+crate::native::patterns::compiled!(
+    ENV_LINE_PATTERN,
+    r#"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*="#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

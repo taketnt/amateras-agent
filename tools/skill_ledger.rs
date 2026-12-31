@@ -25,3 +25,10 @@ pub fn change(origin: Origin, name: &str, old: Option<&Files>, new: &Files) -> C
 pub fn matches_package_restore_actions(value: &str) -> bool {
     matches!(value, "delete" | "archive" | "purge")
 }
+
+crate::native::patterns::compiled!(
+    BACKUP_ID_PATTERN,
+    r#"^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z(-\d{2})?$"#
+);
+
+crate::native::patterns::compiled!(ARCHIVE_TS_SUFFIX_PATTERN, r#"^(.+)-\d{14}$"#);

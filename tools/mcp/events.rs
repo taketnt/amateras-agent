@@ -329,3 +329,5 @@ impl EventRegistry {
         Ok(())
     }
 }
+
+crate::native::patterns::compiled!(ROUTE_SLUG_PATTERN, r#"[^a-z0-9_-]+"#);

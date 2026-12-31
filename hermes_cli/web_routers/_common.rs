@@ -71,3 +71,5 @@ pub fn bind(
     }
     Ok(out)
 }
+
+crate::native::patterns::compiled!(LEGACY_MASK_PATTERN, r#"\A(?:.{4}\.\.\..{4})\z"#);

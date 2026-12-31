@@ -310,6 +310,13 @@ pub fn disclosure(text: &str) -> String {
     String::new()
 }
 
+crate::native::patterns::compiled!(
+    GITHUB_PATTERN,
+    r#"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$"#
+);
+
+crate::native::patterns::compiled!(DISCLOSURE_PATTERN, r#"\bDisclosure\s*[:\x{2014}]\s*(.+)"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -547,6 +547,35 @@ pub fn prepare_spoken_text(text: &str, max_chars: Option<usize>) -> String {
     }
     result.trim_end().into()
 }
+crate::native::patterns::compiled!(MD_CODE_BLOCK_PATTERN, r#"```[\s\S]*?```"#);
+
+crate::native::patterns::compiled!(MD_LINK_PATTERN, r#"\[([^\]]+)\]\((?:[^()]|\([^)]*\))*\)"#);
+
+crate::native::patterns::compiled!(MD_IMAGE_PATTERN, r#"!\[([^\]]*)\]\((?:[^()]|\([^)]*\))*\)"#);
+
+crate::native::patterns::compiled!(MD_INLINE_CODE_PATTERN, r#"`([^`]+)`"#);
+
+crate::native::patterns::compiled!(MD_BOLD_PATTERN, r#"(?s)\*\*(.+?)\*\*"#);
+
+crate::native::patterns::compiled!(MD_UNDERSCORE_BOLD_PATTERN, r#"(?s)__(.+?)__"#);
+
+crate::native::patterns::compiled!(MD_STRIKE_PATTERN, r#"(?s)~~(.+?)~~"#);
+
+crate::native::patterns::compiled!(
+    MD_HEADING_LINE_PATTERN,
+    r#"(?m)^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$"#
+);
+
+crate::native::patterns::compiled!(MD_BLOCKQUOTE_PATTERN, r#"(?m)^\s*>\s?"#);
+
+crate::native::patterns::compiled!(MD_LIST_ITEM_PATTERN, r#"(?m)^\s*(?:[-*+]|\d+[.)])\s+"#);
+
+crate::native::patterns::compiled!(MD_HR_PATTERN, r#"(?m)^\s*[-*_]{3,}\s*$"#);
+
+crate::native::patterns::compiled!(MD_TABLE_PIPE_PATTERN, r#"\s*\|\s*"#);
+
+crate::native::patterns::compiled!(URL_PATTERN, r#"https?://\S+"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -169,3 +169,9 @@ crate::hermes_cli::config::readers! {
         priority,
     }
 }
+
+crate::native::patterns::compiled!(TG_INVALID_CHARS_PATTERN, r#"[^a-z0-9_]"#);
+
+crate::native::patterns::compiled!(TG_MULTI_UNDERSCORE_PATTERN, r#"_{2,}"#);
+
+crate::native::patterns::compiled!(SLACK_INVALID_CHARS_PATTERN, r#"[^a-z0-9_\-]"#);

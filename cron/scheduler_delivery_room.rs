@@ -147,6 +147,11 @@ pub fn deliver_to_room(
     )
     .map_err(error)
 }
+crate::native::patterns::compiled!(
+    ROOM_TOKEN_PATTERN,
+    r#"\A(?:^(?P<room>[A-Za-z0-9][A-Za-z0-9._:-]*)(?:@(?P<profile>[A-Za-z0-9_-]+))?$)\z"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

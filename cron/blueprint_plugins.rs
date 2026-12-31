@@ -132,6 +132,12 @@ pub fn plugin_blueprints<E>(
     registered.unwrap_or_default()
 }
 
+crate::native::patterns::compiled!(KEY_PATTERN, r#"^[a-z0-9][a-z0-9_-]{0,63}$"#);
+
+crate::native::patterns::compiled!(NAMESPACE_PATTERN, r#"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"#);
+
+crate::native::patterns::compiled!(SLOT_NAME_PATTERN, r#"^[A-Za-z_]\w{0,63}$"#);
+
 #[cfg(test)]
 mod tests {
     use super::*;

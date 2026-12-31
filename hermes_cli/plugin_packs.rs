@@ -193,6 +193,13 @@ pub fn matches_reserved_entry_keys(value: &str) -> bool {
     matches!(value, "granted_capabilities" | "capabilities_consent")
 }
 
+crate::native::patterns::compiled!(EXACT_SHA_PATTERN, r#"\A(?:^[0-9a-fA-F]{40}$)\z"#);
+
+crate::native::patterns::compiled!(
+    GITHUB_HTTPS_PATTERN,
+    r#"^https://github\.com/(?P<owner>[^/\s]+)/(?P<repo>[^/\s#]+?)(?:\.git)?$"#
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

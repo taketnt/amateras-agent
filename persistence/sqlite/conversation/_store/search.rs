@@ -440,3 +440,7 @@ pub fn lookup_fts_order_by(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::patterns::compiled!(LIKE_TOKEN_PATTERN, r#""[^"]+"|\S+"#);
+
+crate::native::patterns::compiled!(QUOTED_PHRASE_PATTERN, r#""[^"]*""#);

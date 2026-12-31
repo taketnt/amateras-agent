@@ -86,11 +86,7 @@ const CORE: &[&str] = &[
 ];
 
 pub fn valid_name(key: &str) -> bool {
-    let mut bytes = key.bytes();
-    bytes
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || c == b'_')
-        && bytes.all(|c| c.is_ascii_alphanumeric() || c == b'_')
+    super::config::ENV_VAR_NAME_PATTERN.is_match(key)
 }
 
 #[derive(Default)]
@@ -135,13 +131,12 @@ impl Routing {
 
     pub fn is_env_owned_elsewhere(&self, name: &str, own: Option<&str>) -> bool {
         let name = name.trim().to_ascii_uppercase();
-        let base = name
-            .rsplit_once('_')
-            .filter(|(_, n)| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
-            .map_or(name.as_str(), |(k, _)| k);
+        let base = NUMBERED_SIBLING_PATTERN.replace(&name, "");
         let prefix = format!("{}_", name.split('_').next().unwrap_or(""));
         let matches = |s: &str| {
-            s == name || s == base || (is_setup_hidden_env(&name) && s.starts_with(&prefix))
+            s == name
+                || s == base.as_ref()
+                || (is_setup_hidden_env(&name) && s.starts_with(&prefix))
         };
         name.starts_with("AMATERAS_")
             || CORE.iter().any(|s| matches(s))
@@ -153,7 +148,7 @@ impl Routing {
 
     pub fn is_env_setting_key(&self, key: &str) -> bool {
         valid_name(key)
-            && ((key.as_bytes()[0].is_ascii_uppercase() && key == key.to_ascii_uppercase())
+            && (ENV_SHAPE_PATTERN.is_match(key)
                 || self.is_registered_env_name(&key.to_ascii_uppercase()))
     }
 
@@ -193,6 +188,10 @@ impl Routing {
         Ok(changed || stale)
     }
 }
+
+crate::native::patterns::compiled!(ENV_SHAPE_PATTERN, r#"^[A-Z][A-Z0-9_]*$"#);
+
+crate::native::patterns::compiled!(NUMBERED_SIBLING_PATTERN, r#"_\d+$"#);
 
 #[cfg(test)]
 mod tests {

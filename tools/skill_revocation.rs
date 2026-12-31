@@ -75,3 +75,7 @@ pub fn lookup_repo_hosts(key: &str) -> Option<&'static str> {
 
 pub const ORDERED_SKILLS_SH_PREFIXES: &[&str] =
     &["skills-sh/", "skills.sh/", "skils-sh/", "skils.sh/"];
+
+crate::native::patterns::compiled!(REPO_PATTERN, r#"\A(?:[a-z0-9][a-z0-9-]*/[a-z0-9._-]+)\z"#);
+
+crate::native::patterns::compiled!(HASH_PATTERN, r#"\A(?:sha256:[0-9a-f]{16})\z"#);

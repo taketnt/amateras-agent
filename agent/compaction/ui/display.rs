@@ -959,3 +959,46 @@ pub fn compaction_summary(m: &Value) -> Option<Value> {
     }
     Some(json!({"summary":summary.trim(),"compacted_messages":n}))
 }
+
+use crate::agent::{
+    compaction::context_accounting::{anchored_reading_with, UsageAnchor},
+    model_metadata::RequestEstimator,
+    system_prompt::RequestState,
+};
+
+/// Resolve the same history prefix used by the owner. A prior turn's
+/// reasoning must not be counted again when extending its base anchor.
+#[derive(Default)]
+pub struct SessionReading<'a> {
+    pub model: &'a str,
+    pub compressor: Value,
+    pub turn_base: Option<&'a UsageAnchor>,
+    pub last: Option<&'a UsageAnchor>,
+    pub estimator: RequestEstimator<'a>,
+}
+impl SessionReading<'_> {
+    pub fn compute_session_context_breakdown(
+        &self,
+        request: &RequestState,
+        messages: &[Value],
+    ) -> Value {
+        let anchored = |anchor: &UsageAnchor, stale: bool| {
+            anchored_reading_with(messages, anchor, |rows| {
+                self.estimator.estimate_messages(rows, stale)
+            })
+        };
+        let reading = self
+            .turn_base
+            .and_then(|a| anchored(a, false))
+            .or_else(|| self.last.and_then(|a| anchored(a, true)))
+            .map(|(used, source)| (used as u64, source));
+        let mut result = request.prompt.snapshot(
+            &request.tools,
+            self.estimator.estimate_messages(messages, false) as u64,
+            &self.compressor,
+            reading,
+        );
+        result["model"] = Value::String(self.model.into());
+        result
+    }
+}

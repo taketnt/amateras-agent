@@ -28,6 +28,10 @@ pub trait Provider {
             .map(Box::new)
             .map(Attempt::Reply)
     }
+    /// An unbound transport uses the current turn's allowance only.
+    fn outage_route(&self) -> Option<crate::agent::provider_outage_budget::Route> {
+        None
+    }
     fn provider_policy(&self) -> ProviderPolicy {
         ProviderPolicy::default()
     }
@@ -179,6 +183,14 @@ struct ObservedStdio<F> {
     options: Value,
 }
 impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
+    fn outage_route(&self) -> Option<crate::agent::provider_outage_budget::Route> {
+        let part = |k: &str| self.options[k].as_str().unwrap_or_default();
+        Some(crate::agent::provider_outage_budget::Route::new(
+            part("provider"),
+            part("base_url"),
+            part("model"),
+        ))
+    }
     fn provider_policy(&self) -> ProviderPolicy {
         ProviderPolicy::from_options(&self.options, &local_config(), self.attended)
     }
@@ -294,6 +306,9 @@ fn local_policy(options: &Value) -> ContinuationPolicy {
     ContinuationPolicy::from_options(options, &local_config())
 }
 impl Provider for Stdio {
+    fn outage_route(&self) -> Option<crate::agent::provider_outage_budget::Route> {
+        Some(Default::default())
+    }
     fn provider_policy(&self) -> ProviderPolicy {
         ProviderPolicy::from_options(&Value::Null, &local_config(), false)
     }

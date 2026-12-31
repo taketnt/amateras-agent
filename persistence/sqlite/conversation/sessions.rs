@@ -18,6 +18,47 @@ fn err(e: rusqlite::Error) -> String {
 }
 
 impl Store {
+    pub(crate) fn session_id(&self) -> &str {
+        &self.id
+    }
+    pub(crate) fn has_metadata(&self, key: &str) -> Result<bool, String> {
+        crate::persistence::core::io_guard::check_storage_io("read session metadata")?;
+        crate::persistence::sqlite::housekeeping::state_meta::get(&self.db, key)
+            .map(|s| s.is_some())
+            .map_err(err)
+    }
+    /// Serialize metadata transitions with the owner's revision and retirement checks.
+    pub(crate) fn update_metadata<T>(
+        &mut self,
+        key: &str,
+        update: impl FnOnce(&str, Option<&str>) -> Result<(T, Option<String>), String>,
+    ) -> Result<T, String> {
+        use crate::persistence::sqlite::housekeeping::state_meta;
+        crate::persistence::core::io_guard::check_storage_io("update session metadata")?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(err)?;
+        ensure_not_rotated(&tx, &self.id)?;
+        let current: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sessions WHERE id=?1 AND revision=?2 AND archived=0)",
+                params![self.id, self.revision],
+                |r| r.get(0),
+            )
+            .map_err(err)?;
+        if !current {
+            return Err("session changed concurrently".into());
+        }
+        let old = state_meta::get(&tx, key).map_err(err)?;
+        let (result, value) = update(&self.id, old.as_deref())?;
+        if let Some(text) = value {
+            state_meta::set(&tx, key, &text).map_err(err)?
+        }
+        tx.commit().map_err(err)?;
+        Ok(result)
+    }
+
     pub fn open(
         path: &Path,
         id: &str,

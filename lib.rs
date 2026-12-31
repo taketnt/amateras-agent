@@ -277,6 +277,7 @@ pub mod agent {
     pub mod context_compressor_tail;
     pub mod context_compressor_window;
     pub mod context_default_record;
+    pub mod context_file_sources;
     pub mod context_pin;
     pub mod conversation_compression;
     pub mod conversation_compression_archive;
@@ -295,9 +296,13 @@ pub mod agent {
     pub mod native_compaction;
     pub mod output_budget_timeout;
     pub mod prepared_compaction;
+    pub mod prompt_builder;
     pub mod relay_compaction;
     pub mod replay_cleanup;
+    pub mod runtime_cwd;
     pub mod session_activity;
+    pub mod subdirectory_hints;
+    pub mod system_prompt;
     pub mod turn_context_compaction;
     pub mod turn_preflight;
     pub mod turn_preflight_gate;
@@ -651,6 +656,7 @@ pub mod agent {
     pub mod periodic_scheduler;
     pub mod process_transport;
     pub mod provider_base;
+    pub mod provider_outage_budget;
     pub mod provider_projection;
     pub mod provider_registry;
     pub mod reactions;

@@ -1676,7 +1676,7 @@ mod provider_recovery {
     }
     #[test]
     fn normal_attempt_limit_counts_the_first_request() {
-        let d = Dir::new();
+        let d = configured(3, 0);
         let (rows, _) = chat(
             &d,
             &input(&[busy(503), busy(503), busy(503), tool().0]),
@@ -1698,6 +1698,32 @@ mod provider_recovery {
         let (rows, _) = chat(&d, &input(&[e, answer().0]), false);
         assert_eq!(rows.len(), 1);
         assert_eq!(d.session().status()["usage"]["api_call_count"], 1);
+    }
+    #[test]
+    fn default_recovery_without_profile_overrides() {
+        let d = Dir::new();
+        let (rows, _) = chat(
+            &d,
+            &input(&[busy(503), busy(503), busy(503), answer().0]),
+            true,
+        );
+        assert_eq!(rows.len(), 5);
+        assert_eq!(d.session().status()["usage"]["api_call_count"], 4);
+        assert_eq!(dispatches(&d), 0);
+    }
+    #[test]
+    fn default_recovery_stops_after_five_cycles() {
+        let d = Dir::new();
+        fs::write(
+            d.0.join("config.yaml"),
+            r#"{"agent":{"api_max_retries":1}}"#,
+        )
+        .unwrap();
+        let mut replies = vec![busy(503); 6];
+        replies.push(tool().0);
+        let (rows, _) = chat(&d, &input(&replies), false);
+        assert_eq!(rows.len(), 6);
+        assert_eq!(dispatches(&d), 0);
     }
     #[test]
     fn explicit_auto_recovery_runs_once() {
@@ -1821,5 +1847,188 @@ fn provider_recovery_notifications() {
     for line in events.lines() {
         let row: Value = serde_json::from_str(line).unwrap();
         assert_eq!(row["event"], "warning");
+    }
+}
+
+mod durable_outage {
+    use super::*;
+    use amateras_agent::agent::{
+        interrupt_control::InterruptControl,
+        provider_outage_budget::Route,
+        turn_api_error::{Attempt, ProviderPolicy},
+        turn_recovery::RetryPatch,
+        turn_truncation::RetryOptions,
+    };
+    use rusqlite::Connection;
+    use std::fmt::Write as _;
+
+    fn record(d: &Dir) -> Value {
+        let db = Connection::open(d.db()).unwrap();
+        let text: String = db
+            .query_row(
+                "SELECT value FROM state_meta WHERE key GLOB 'provider_outage:s:*'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        serde_json::from_str(&text).unwrap()
+    }
+    fn input(d: &Dir, n: usize, ok: bool) -> Output {
+        let mut raw = format!(
+            "{}\n",
+            json!({"status_code":503,"headers":{"Retry-After":"0.001"},"error":{"message":"busy"}})
+        )
+        .repeat(n);
+        if ok {
+            writeln!(raw, "{}", answer().0).unwrap()
+        }
+        d.command(&["chat", "--session", "s", "go"], d.0.to_str(), &raw)
+    }
+    fn dir() -> Dir {
+        let d = Dir::new();
+        fs::write(
+            d.0.join("config.yaml"),
+            r#"{"agent":{"api_max_retries":1}}"#,
+        )
+        .unwrap();
+        d
+    }
+
+    #[test]
+    fn default_cycles_close_record_on_exhaustion() {
+        let d = dir();
+        let out = input(&d, 6, true);
+        assert!(!out.status.success());
+        assert_eq!(String::from_utf8(out.stdout).unwrap().lines().count(), 6);
+        let r = record(&d);
+        assert_eq!(r["total_attempts"], 5);
+        assert_eq!(r["remaining_attempts"], 0);
+        assert_eq!(r["closed_reason"], "exhausted");
+        assert_eq!(r["session_id"], "s");
+    }
+
+    #[test]
+    fn recovered_route_gets_new_budget_after_reopen() {
+        let d = dir();
+        assert!(input(&d, 2, true).status.success());
+        let r = record(&d);
+        assert_eq!(r["remaining_attempts"], 3);
+        assert_eq!(r["closed_reason"], "recovered");
+        assert!(input(&d, 1, true).status.success());
+        let next = record(&d);
+        assert_eq!(next["remaining_attempts"], 4);
+        assert_eq!(next["closed_reason"], "recovered")
+    }
+
+    #[test]
+    fn resumed_open_record_keeps_its_old_limit() {
+        let d = dir();
+        assert!(input(&d, 1, true).status.success());
+        let mut r = record(&d);
+        r["closed_reason"] = Value::Null;
+        r["closed_at"] = Value::Null;
+        r["remaining_attempts"] = json!(1);
+        let db = Connection::open(d.db()).unwrap();
+        db.execute(
+            "UPDATE state_meta SET value=? WHERE key GLOB 'provider_outage:s:*'",
+            [r.to_string()],
+        )
+        .unwrap();
+        let out = input(&d, 2, true);
+        assert!(!out.status.success());
+        assert_eq!(String::from_utf8(out.stdout).unwrap().lines().count(), 2);
+        assert_eq!(record(&d)["closed_reason"], "exhausted")
+    }
+
+    #[test]
+    fn disabled_and_successful_turns_create_no_record() {
+        let d = dir();
+        assert!(input(&d, 0, true).status.success());
+        fs::write(
+            d.0.join("config.yaml"),
+            r#"{"agent":{"api_max_retries":1,"auto_recovery_cycles":0}}"#,
+        )
+        .unwrap();
+        assert!(!input(&d, 1, true).status.success());
+        let db = Connection::open(d.db()).unwrap();
+        let n: i64 = db
+            .query_row(
+                "SELECT count(*) FROM state_meta WHERE key GLOB 'provider_outage:*'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(n, 0)
+    }
+
+    struct Host<'a> {
+        dir: &'a Dir,
+        stop: bool,
+        calls: usize,
+    }
+    impl Provider for Host<'_> {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            panic!()
+        }
+        fn provider_policy(&self) -> ProviderPolicy {
+            ProviderPolicy {
+                attempts: 1,
+                ..Default::default()
+            }
+        }
+        fn outage_route(&self) -> Option<Route> {
+            Some(Route::new(
+                "local",
+                "https://example.invalid/?token=private",
+                "m",
+            ))
+        }
+        fn attempt_for_turn(
+            &mut self,
+            _: &[Value],
+            _: &InterruptControl,
+            _: RetryOptions,
+            _: &RetryPatch,
+        ) -> Result<Attempt, String> {
+            self.calls += 1;
+            Attempt::from_response(
+                json!({"status_code":503,"message":"busy"}),
+                &Value::Null,
+                &Value::Null,
+            )
+        }
+        fn wait_for_provider_retry(&mut self, _: std::time::Duration, c: &InterruptControl) {
+            let mut r = record(self.dir);
+            assert_eq!(r["remaining_attempts"], 4);
+            assert!(!r.to_string().contains("private"));
+            if self.stop {
+                c.request(None, true, None, None);
+            } else {
+                r["closed_reason"] = json!("stopped");
+                r["closed_at"] = r["last_attempt_at"].clone();
+                let db = Connection::open(self.dir.db()).unwrap();
+                db.execute(
+                    "UPDATE state_meta SET value=? WHERE key GLOB 'provider_outage:s:*'",
+                    [r.to_string()],
+                )
+                .unwrap();
+            }
+        }
+    }
+    #[test]
+    fn checks_interruption_and_concurrent_stop_before_releasing_retry() {
+        for stop in [false, true] {
+            let d = dir();
+            let mut host = Host {
+                dir: &d,
+                stop,
+                calls: 0,
+            };
+            let mut s = d.session();
+            assert!(s.turn("go", &mut host, 5).is_err());
+            assert_eq!(host.calls, 1);
+            assert_eq!(record(&d)["closed_reason"], "stopped");
+            assert_eq!(s.status()["phase"], "stopped")
+        }
     }
 }

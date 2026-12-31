@@ -55,8 +55,20 @@ pub fn context_breakdown(
         &stats
     };
     let estimate = estimate(&sid, &rows)?;
+    project_reading(usage, &stats, &estimate, window)
+}
+
+// Keep the wire schema closed. The estimate is local state: it can
+// contain full prompts, raw rules and cache bookkeeping.
+fn project_reading(usage: &Value, stats: &Value, estimate: &Value, window: u64) -> ControlResult {
+    use crate::tui_gateway::contracts::{
+        base::Spec, sessions::wire::SessionContextBreakdownResult,
+    };
+    let active = estimate["context_max"].as_u64().is_some_and(|n| n > 0);
     let mut result = json!({"categories":estimate["categories"].as_array().cloned().unwrap_or_default(),
-        "estimated_total":estimate["estimated_total"].as_u64().unwrap_or_default()});
+        "estimated_total":estimate["estimated_total"].as_u64().unwrap_or_default(),
+        "context_max":0,"context_used":0,"context_percent":0,"context_estimated":false,
+        "context_source":"provider_usage","model":""});
     for k in [
         "context_max",
         "context_used",
@@ -65,12 +77,38 @@ pub fn context_breakdown(
         "context_source",
         "model",
     ] {
-        result[k] = usage.get(k).unwrap_or(&stats[k]).clone();
+        let preferred = if active || k == "model" {
+            estimate.get(k)
+        } else {
+            None
+        };
+        if let Some(value) = preferred
+            .filter(|v| !v.is_null() && (k != "model" || *v != ""))
+            .or_else(|| usage.get(k))
+            .or_else(|| stats.get(k))
+            .filter(|v| !v.is_null())
+        {
+            result[k] = value.clone();
+        }
+    }
+    if let Some(files) = estimate["context_files"].as_array() {
+        let mut entries = Vec::new();
+        for file in files {
+            let mut entry = json!({});
+            for k in ["label", "path", "chars", "est_tokens", "loaded", "status"] {
+                entry[k] = file[k].clone();
+            }
+            entries.push(entry);
+        }
+        result["context_files"] = Value::Array(entries);
     }
     if let Value::Object(gauge) = idle_gauge(&result, window) {
         for (k, v) in gauge {
-            result[k] = v;
+            result[k] = v
         }
     }
+    SessionContextBreakdownResult::MODEL
+        .check(&result)
+        .map_err(|_| AuthorityRefusal::new("invalid_context_breakdown"))?;
     Ok(result)
 }

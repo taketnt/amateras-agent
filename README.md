@@ -526,6 +526,12 @@ assert_eq!(result["ok"], true);
 
 秘密情報の取得元には呼び出し側で取得したデータを渡します。外部コマンドの起動や環境変数への書き込みは行いません。ログアウト時には呼び出し側でキャッシュを消去してください。
 
+## ツールの引数定義
+
+`tools::schemas::contracts` から、呼び出し側で実装済みの操作を選び、`Contract::register` でセッション別に登録できます。登録した処理には承認を経たコンテキストと検査済みの引数を渡します。保存先や委譲件数を指定しない場合、メモリ操作と委譲は一覧に含まれません。
+
+この一覧だけではファイル操作、ブラウザ操作、外部APIの呼び出しなどは実行できません。実行先の権限、パス、URL、操作固有の条件は呼び出し側でも検査してください。
+
 ## ローカルGateway
 
 両版の `amateras gateway PORT` は 127.0.0.1 のみで待ち受けます。単一利用者向けの接続検証用です。外部へ公開しないでください。空白を含まない印字可能なASCIIの秘密値を `AMATERAS_API_SERVER_KEY` に設定してください。全リクエストでBearer認証が必要です。
@@ -2256,7 +2262,36 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tools/process_registry_wait_policy](tools/process_registry_wait_policy.rs) | [tools/process_registry_wait_policy.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_registry_wait_policy.py) | 1.0.6 | 一部対応 | 待機時間と通知方針 |
 | [tools/registry](tools/registry.rs) | [tools/registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/registry.py) | 1.0.6 | 一部対応 | ツールの選択・登録、時間の申告、補正済みの引数を承認から実行まで保持する機能 |
 | [tools/schema_sanitizer](tools/schema_sanitizer.rs) | [tools/schema_sanitizer.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schema_sanitizer.py) | 1.0.6 | 一部対応 | サービス別の定義調整、引数検証と共通のローカル参照解決 |
-| [tools/schemas](tools/schemas.rs) | [tools/schemas.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schemas.py) | 1.0.6 | 一部対応 | 利用可能ツールの定義生成 |
+| [tools/schemas](tools/schemas.rs) | [tools/schemas.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/schemas.py) | 1.0.6 | 一部対応 | 利用可能ツールの定義生成。44操作の定義、セッション単位の明示登録、登録した引数定義に沿った再帰検査 |
+| [tools/annotate_preview_tool](tools/annotate_preview_tool.rs) | [tools/annotate_preview_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/annotate_preview_tool.py) | 1.0.6 | 一部対応 | annotate_previewのモデル向け引数定義と入力検査 |
+| [tools/browser_cdp_tool](tools/browser_cdp_tool.rs) | [tools/browser_cdp_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/browser_cdp_tool.py) | 1.0.6 | 一部対応 | browser_cdpのモデル向け引数定義と入力検査 |
+| [tools/browser_dialog_tool](tools/browser_dialog_tool.rs) | [tools/browser_dialog_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/browser_dialog_tool.py) | 1.0.6 | 一部対応 | browser_dialogのモデル向け引数定義と入力検査 |
+| [tools/browser_use_cli](tools/browser_use_cli.rs) | [tools/browser_use_cli.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/browser_use_cli.py) | 1.0.6 | 一部対応 | browser_execのモデル向け引数定義と入力検査 |
+| [tools/browser_vault_tool](tools/browser_vault_tool.rs) | [tools/browser_vault_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/browser_vault_tool.py) | 1.0.6 | 一部対応 | browser_vaultのモデル向け引数定義と入力検査 |
+| [tools/clarify_tool](tools/clarify_tool.rs) | [tools/clarify_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/clarify_tool.py) | 1.0.6 | 一部対応 | clarifyのモデル向け引数定義と入力検査 |
+| [tools/close_terminal_tool](tools/close_terminal_tool.rs) | [tools/close_terminal_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/close_terminal_tool.py) | 1.0.6 | 一部対応 | close_terminalのモデル向け引数定義と入力検査 |
+| [tools/code_execution_tool](tools/code_execution_tool.rs) | [tools/code_execution_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/code_execution_tool.py) | 1.0.6 | 一部対応 | execute_codeのモデル向け引数定義と入力検査 |
+| [tools/cronjob_tools](tools/cronjob_tools.rs) | [tools/cronjob_tools.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/cronjob_tools.py) | 1.0.6 | 一部対応 | cronjob_manageのモデル向け引数定義と入力検査 |
+| [tools/delegate_task_tool](tools/delegate_task_tool.rs) | [tools/delegate_task_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/delegate_task_tool.py) | 1.0.6 | 一部対応 | delegate_taskのモデル向け引数定義と入力検査、同時件数とグループ指定の制御 |
+| [tools/drive_preview_tool](tools/drive_preview_tool.rs) | [tools/drive_preview_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/drive_preview_tool.py) | 1.0.6 | 一部対応 | drive_previewのモデル向け引数定義と入力検査 |
+| [tools/focus_pane_tool](tools/focus_pane_tool.rs) | [tools/focus_pane_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/focus_pane_tool.py) | 1.0.6 | 一部対応 | focus_paneのモデル向け引数定義と入力検査 |
+| [tools/image_generation_tool](tools/image_generation_tool.rs) | [tools/image_generation_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/image_generation_tool.py) | 1.0.6 | 一部対応 | image_generateのモデル向け引数定義と入力検査 |
+| [tools/kanban_tools_schemas](tools/kanban_tools_schemas.rs) | [tools/kanban_tools_schemas.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/kanban_tools_schemas.py) | 1.0.6 | 一部対応 | Kanbanの15操作のモデル向け引数定義と入力検査 |
+| [tools/memory_tool](tools/memory_tool.rs) | [tools/memory_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/memory_tool.py) | 1.0.6 | 一部対応 | memoryのモデル向け引数定義と入力検査、保存先の制限 |
+| [tools/preview_tool](tools/preview_tool.rs) | [tools/preview_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/preview_tool.py) | 1.0.6 | 一部対応 | desktop_previewのモデル向け引数定義と入力検査 |
+| [tools/process_manage_tool](tools/process_manage_tool.rs) | [tools/process_manage_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/process_manage_tool.py) | 1.0.6 | 一部対応 | process_manageのモデル向け引数定義と入力検査 |
+| [tools/project_tools](tools/project_tools.rs) | [tools/project_tools.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/project_tools.py) | 1.0.6 | 一部対応 | desktop_projectのモデル向け引数定義と入力検査 |
+| [tools/react_to_message_tool](tools/react_to_message_tool.rs) | [tools/react_to_message_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/react_to_message_tool.py) | 1.0.6 | 一部対応 | react_to_messageのモデル向け引数定義と入力検査 |
+| [tools/read_terminal_tool](tools/read_terminal_tool.rs) | [tools/read_terminal_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/read_terminal_tool.py) | 1.0.6 | 一部対応 | read_terminalのモデル向け引数定義と入力検査 |
+| [tools/read_window_tool](tools/read_window_tool.rs) | [tools/read_window_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/read_window_tool.py) | 1.0.6 | 一部対応 | read_window_belowのモデル向け引数定義と入力検査 |
+| [tools/session_search_tool](tools/session_search_tool.rs) | [tools/session_search_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/session_search_tool.py) | 1.0.6 | 一部対応 | session_searchのモデル向け引数定義と入力検査 |
+| [tools/set_theme_tool](tools/set_theme_tool.rs) | [tools/set_theme_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/set_theme_tool.py) | 1.0.6 | 一部対応 | set_themeのモデル向け引数定義と入力検査 |
+| [tools/setup_beat_tool](tools/setup_beat_tool.rs) | [tools/setup_beat_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/setup_beat_tool.py) | 1.0.6 | 一部対応 | setup_beatのモデル向け引数定義と入力検査 |
+| [tools/skill_manager_tool](tools/skill_manager_tool.rs) | [tools/skill_manager_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/skill_manager_tool.py) | 1.0.6 | 一部対応 | skill_manageのモデル向け引数定義と入力検査 |
+| [tools/tip_tool](tools/tip_tool.rs) | [tools/tip_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tip_tool.py) | 1.0.6 | 一部対応 | show_tipのモデル向け引数定義と入力検査 |
+| [tools/tour_tool](tools/tour_tool.rs) | [tools/tour_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/tour_tool.py) | 1.0.6 | 一部対応 | gui_tourのモデル向け引数定義と入力検査 |
+| [tools/video_generation_tool](tools/video_generation_tool.rs) | [tools/video_generation_tool.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/video_generation_tool.py) | 1.0.6 | 一部対応 | video_generateのモデル向け引数定義と入力検査 |
+| [tools/vision_tools](tools/vision_tools.rs) | [tools/vision_tools.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/vision_tools.py) | 1.0.6 | 一部対応 | vision_analyze、video_analyzeのモデル向け引数定義と入力検査 |
 | [tools/toolsets](tools/toolsets.rs) | [tools/toolsets.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tools/toolsets.py) | 1.0.6 | 一部対応 | ツールセットの選択と構成。文字列化リストの解釈を設定診断と共通化 |
 | [terminal_backends/config](terminal_backends/config.rs) | [terminal_backends/config.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/config.py) | 1.0.6 | 一部対応 | SSHとコンテナの初期ディレクトリ、接続先、資源制限の解決 |
 | [terminal_backends/environment](terminal_backends/environment.rs) | [terminal_backends/environment.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/terminal_backends/environment.py) | 1.0.6 | 一部対応 | 許可と世代を照合した前景実行 |

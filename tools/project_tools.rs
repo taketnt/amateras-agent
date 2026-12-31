@@ -1,0 +1,34 @@
+//! Model-facing contract only. The host supplies any implementation.
+pub(super) const DEFINITIONS: &str = r####"[
+  [
+    "project",
+    {
+      "name": "desktop_project",
+      "description": "Create or switch desktop Projects (named workspaces). create: make one; pass path to anchor it to a repo/folder. This chat stays where it is and the active project is unchanged. switch: move this chat into an existing project by name/slug/id (the chat's workspace moves there, the sidebar follows); the intentional way to move the session, not `cd`. list: all projects + which one this chat is in.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "switch",
+              "list"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "create: human name. switch: name, slug, or id."
+          },
+          "path": {
+            "type": "string",
+            "description": "create: repo/folder to anchor to."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    }
+  ]
+]"####;

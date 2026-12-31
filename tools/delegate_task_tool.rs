@@ -1,0 +1,88 @@
+//! Model-facing contract only. The host supplies any implementation.
+pub(super) const DEFINITIONS: &str = r####"[
+  [
+    "delegation",
+    {
+      "name": "delegate_task",
+      "description": "Spawn one or more subagents in isolated contexts. Description is rebuilt at every get_definitions() call to reflect the user's current delegation limits.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "goal": {
+                  "type": "string",
+                  "description": "What this subagent should accomplish. Be specific and self-contained."
+                },
+                "context": {
+                  "type": "string",
+                  "description": "Background THIS child needs: file paths, error messages, constraints. Each child sees only its own context — repeat shared background in every task that needs it."
+                },
+                "output_schema": {
+                  "type": "object",
+                  "description": "JSON Schema this child's final answer must validate against (told to the child up front; parent validates with one bounded correction retry; result gains schema_valid, plus schema_errors on failure — the child's raw text is still returned as summary, never discarded). Keep it forgiving — require only fields you will read."
+                },
+                "images": {
+                  "type": "array",
+                  "description": "Images this child must SEE: local file paths or http(s) URLs — e.g. a screenshot the user sent, a design mock, a chart. Vision-capable children receive the pixels on their first turn; non-vision children get path hints for vision_analyze. Text files do NOT belong here — put paths in 'context' instead.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8
+                },
+                "group": {
+                  "type": "string",
+                  "description": "Result-delivery bucket. Tasks sharing a group return together in ONE message once all of them finish; a task with its own group returns alone when it finishes. Does not order execution; if B needs A's output, dispatch B after A returns."
+                }
+              },
+              "required": [
+                "goal"
+              ]
+            },
+            "description": "One entry per subagent; several run in parallel. The user sets the entry limit with delegation.max_concurrent_children. Required when spawning."
+          },
+          "action": {
+            "type": "string",
+            "description": "Live control of running children: 'list' = ids/goals/status/transcripts; 'steer' = queue course-correction text into one child without stopping it; 'stop' = end one child early (partial result still returns); 'continue' = give a FINISHED child a follow-up: it resumes its own conversation and returns like a spawn. Control actions return immediately; tasks are ignored unless spawning.",
+            "enum": [
+              "spawn",
+              "list",
+              "steer",
+              "stop",
+              "continue"
+            ],
+            "default": "spawn"
+          },
+          "subagent_id": {
+            "type": "string",
+            "description": "Required for action='steer'/'stop'/'continue' (ids from the spawn response or action='list')."
+          },
+          "message": {
+            "type": "string",
+            "description": "Required for action='steer': the course correction, delivered to the child as a user message after its current tool calls. Be directive and specific. For 'continue': the child's next instruction."
+          }
+        },
+        "required": []
+      }
+    }
+  ]
+]"####;
+
+pub(super) fn narrow(schema: &mut serde_json::Value, max: usize, independent: bool) -> bool {
+    if max == 0 {
+        return false;
+    }
+    let tasks = &mut schema["parameters"]["properties"]["tasks"];
+    tasks["maxItems"] = max.into();
+    let item = &mut tasks["items"];
+    if independent {
+        item["required"] = serde_json::json!(["goal", "group"]);
+    } else if let Some(props) = item["properties"].as_object_mut() {
+        props.remove("group");
+    }
+    true
+}

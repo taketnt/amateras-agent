@@ -433,7 +433,15 @@ impl ProviderFailure {
             .or_else(|| {
                 retry_utils::reset_instant_from_message(&classified.message, now).map(|t| t - now)
             });
-        let repair = super::turn_recovery::RequestEvidence::collect(&classified, request, options);
+        let mut repair =
+            super::turn_recovery::RequestEvidence::collect(&classified, request, options);
+        repair.stream = super::chat_completion_helpers::stream_repair(
+            status,
+            &body,
+            &classified.message,
+            request,
+            options,
+        );
         let coding_overload = retry_utils::is_zai_coding_overload_error(
             options["base_url"].as_str().unwrap_or_default(),
             &classified.model,
@@ -962,6 +970,55 @@ mod provider_plan_tests {
     fn steps(f: &ProviderFailure, policy: ProviderPolicy, count: usize) -> Vec<Next> {
         let mut seq = Sequence::default();
         (0..count).map(|_| seq.decide(f, policy, 1, 0.)).collect()
+    }
+    #[test]
+    fn stream_boundary_error_route_selection() {
+        let request = json!({"stream":true,"stream_options":{"include_usage":true}});
+        for (options, msg, expected) in [
+            (
+                json!({}),
+                "Streaming not supported",
+                Repair("stream_unavailable"),
+            ),
+            (
+                json!({"provider":"llama.cpp"}),
+                "Streaming not supported",
+                Stop,
+            ),
+            (
+                json!({"api_mode":"anthropic_messages"}),
+                "Unexpected event order",
+                Repair("stream_unavailable"),
+            ),
+            (
+                json!({"api_mode":"anthropic_messages","provider":"bedrock"}),
+                "Unexpected event order",
+                Stop,
+            ),
+            (json!({}), "Unexpected event order", Stop),
+        ] {
+            let error = json!({"status_code":400,"error":{"message":msg}});
+            assert_eq!(
+                decide(&ProviderFailure::from_response(&error, &request, &options).unwrap()),
+                expected
+            );
+        }
+        let error = json!({"error":{"code":"provider_stream_empty_frame"}});
+        assert_eq!(
+            decide(&ProviderFailure::from_response(&error, &request, &Value::Null).unwrap()),
+            Repair("stream_unavailable")
+        );
+    }
+    #[test]
+    fn stream_boundary_never_use_echoed_inputs() {
+        use crate::agent::chat_completion_helpers::rejects_stream_options;
+        let body = json!({"detail":[{"loc":["other"],"type":"extra_forbidden","input":"stream_options"},{"loc":["stream_options"],"type":"invalid"}]});
+        assert!(!rejects_stream_options(Some(422), &body, ""));
+        let body = json!({"error":{"param":"stream_options","message":"Unrecognized argument"}});
+        assert!(rejects_stream_options(Some(400), &body, ""));
+        for status in [None, Some(403), Some(429), Some(500)] {
+            assert!(!rejects_stream_options(status, &body, ""));
+        }
     }
     #[test]
     fn defaults_and_local_settings() {

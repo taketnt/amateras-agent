@@ -306,6 +306,7 @@ impl RetryState {
 /// another request are a smaller integer or a known reasoning level.
 #[derive(Default, Debug)]
 pub(crate) struct RequestEvidence {
+    pub stream: super::chat_completion_helpers::StreamRepair,
     pub output_cap: Option<u64>,
     pub affordable: Option<u64>,
     pub output_error: bool,
@@ -457,6 +458,7 @@ impl RequestEvidence {
 /// transcript or the host's configuration.
 #[derive(Default)]
 pub struct RetryPatch {
+    stream: super::chat_completion_helpers::StreamRepair,
     pub(crate) tools: Option<std::sync::Arc<[Value]>>,
     pub(crate) payload: super::turn_overflow::PayloadRecovery,
     output_cap: Option<u64>,
@@ -473,6 +475,15 @@ impl RetryPatch {
         self.tools.as_deref()
     }
     pub fn apply(&self, request: &mut Value) {
+        use super::chat_completion_helpers::StreamRepair;
+        if self.stream != StreamRepair::None && request["stream"] == true {
+            if let Some(obj) = request.as_object_mut() {
+                obj.remove("stream_options");
+                if self.stream == StreamRepair::NonStreaming {
+                    obj.insert("stream".into(), Value::Bool(false));
+                }
+            }
+        }
         if let Some(limit) = self.output_cap {
             if let Some(k) = output_key(request) {
                 if request[k].as_u64().is_some_and(|old| old > limit) {
@@ -548,6 +559,18 @@ pub(crate) struct Repairs {
 }
 impl Repairs {
     pub fn correct(&mut self, e: &RequestEvidence, state: &mut RetryState) -> Option<&'static str> {
+        use super::chat_completion_helpers::StreamRepair;
+        match e.stream {
+            StreamRepair::OmitUsage if self.patch.stream == StreamRepair::None => {
+                self.patch.stream = e.stream;
+                return Some("stream_options");
+            }
+            StreamRepair::NonStreaming if self.patch.stream != StreamRepair::NonStreaming => {
+                self.patch.stream = e.stream;
+                return Some("stream_unavailable");
+            }
+            _ => {}
+        }
         if let Some(n) = e.audio_budget.filter(|_| self.patch.audio_budget.is_none()) {
             self.patch.audio_budget = Some(n);
             return Some("audio_budget");

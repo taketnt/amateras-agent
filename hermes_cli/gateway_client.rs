@@ -191,6 +191,22 @@ impl<T: Transport> GatewayClient<T> {
         Ok(())
     }
 
+    /// Validate both directions for dynamically selected methods. Never retry
+    /// an invalid reply: the remote operation might already have completed.
+    pub fn call_checked(
+        &mut self,
+        method: &str,
+        params: Value,
+        timeout: Option<u64>,
+    ) -> Result<Value, Failure> {
+        let spec = registry::v1(method).ok_or(Failure::NotSent)?;
+        spec.check_input(&params).map_err(|_| Failure::NotSent)?;
+        let value = self.call(method, params, timeout)?;
+        spec.check_output(&value)
+            .map_err(|_| rpc_error(&json!({"message":"invalid_gateway_result"})))?;
+        Ok(value)
+    }
+
     pub fn call(
         &mut self,
         method: &str,

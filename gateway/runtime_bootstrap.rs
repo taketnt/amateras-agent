@@ -10,7 +10,7 @@ use std::{
 pub const DASHBOARD_LOGIN: &str = "dashboard-login";
 pub const TTL_SECONDS: u64 = 30;
 pub const MAX_ENTRIES: usize = 1024;
-fn capabilities(purpose: &str) -> Option<&'static [&'static str]> {
+pub(crate) fn capabilities(purpose: &str) -> Option<&'static [&'static str]> {
     Some(match purpose {
         "interactive" => &[
             "session:create",

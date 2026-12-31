@@ -175,6 +175,306 @@ const fn incoming<I: Spec>(kind: Kind, name: &'static str) -> Contract {
 
 pub const PLUGIN_CAPABILITY: &str = "plugin-rpc-v1";
 pub static CONTRACTS: &[Contract] = &[
+    rpc::<
+        profiles_vault_complete_foreign_subagents::CompleteSlashParams,
+        profiles_vault_complete_foreign_subagents::CompleteSlashResult,
+    >(Kind::Method, "complete.slash"),
+    rpc::<
+        crate::contracts::tools_commands::wire::AgentsListParams,
+        crate::contracts::tools_commands::wire::AgentsListResult,
+    >(Kind::Method, "agents.list"),
+    rpc::<
+        crate::contracts::tools_commands::wire::BrowserManageParams,
+        crate::contracts::tools_commands::wire::BrowserManageResult,
+    >(Kind::Method, "browser.manage"),
+    rpc::<
+        crate::contracts::tools_commands::wire::CliExecParams,
+        crate::contracts::tools_commands::wire::CliExecResult,
+    >(Kind::Method, "cli.exec"),
+    rpc::<
+        crate::contracts::tools_commands::wire::CommandDispatchParams,
+        crate::contracts::tools_commands::wire::CommandDispatchResult,
+    >(Kind::Method, "command.dispatch"),
+    rpc::<
+        crate::contracts::tools_commands::wire::CommandResolveParams,
+        crate::contracts::tools_commands::wire::CommandResolveResult,
+    >(Kind::Method, "command.resolve"),
+    rpc::<
+        crate::contracts::tools_commands::wire::CommandsCatalogParams,
+        crate::contracts::tools_commands::wire::CommandsCatalogResult,
+    >(Kind::Method, "commands.catalog"),
+    rpc::<
+        crate::contracts::tools_commands::wire::ConfigShowParams,
+        crate::contracts::tools_commands::wire::ConfigShowResult,
+    >(Kind::Method, "config.show"),
+    rpc::<
+        crate::contracts::connectors::wire::ConnectorAccountsParams,
+        crate::contracts::connectors::wire::ConnectorAccountsResult,
+    >(Kind::Method, "connectors.accounts"),
+    rpc::<
+        crate::contracts::connectors::wire::ConnectorAccountsRemoveParams,
+        crate::contracts::connectors::wire::ConnectorAccountsRemoveResult,
+    >(Kind::Method, "connectors.accounts.remove"),
+    rpc::<
+        crate::contracts::connectors::wire::ConnectorAccountsRenameParams,
+        crate::contracts::connectors::wire::ConnectorAccountRow,
+    >(Kind::Method, "connectors.accounts.rename"),
+    rpc::<
+        crate::contracts::common::wire::ProfileParams,
+        crate::contracts::connectors::wire::ConnectorsCatalogResult,
+    >(Kind::Method, "connectors.catalog"),
+    rpc::<
+        crate::contracts::connectors::wire::ConnectorsConnectParams,
+        crate::contracts::connectors::wire::ConnectorsConnectResult,
+    >(Kind::Method, "connectors.connect"),
+    rpc::<
+        crate::contracts::connectors::wire::ConnectorsListParams,
+        crate::contracts::connectors::wire::ConnectorsListResult,
+    >(Kind::Method, "connectors.list"),
+    rpc::<
+        crate::contracts::common::wire::ProfileParams,
+        crate::contracts::connectors::wire::ConnectorPolicyGetResult,
+    >(Kind::Method, "connectors.policy.get"),
+    rpc::<
+        crate::contracts::connectors::wire::ConnectorPolicySetParams,
+        crate::contracts::connectors::wire::ConnectorPolicySetResult,
+    >(Kind::Method, "connectors.policy.set"),
+    rpc::<
+        crate::contracts::connectors::wire::ConnectorToolsParams,
+        crate::contracts::connectors::wire::ConnectorToolsResult,
+    >(Kind::Method, "connectors.tools"),
+    rpc::<
+        crate::contracts::tools_commands::wire::CronManageParams,
+        crate::contracts::tools_commands::wire::CronManageResult,
+    >(Kind::Method, "cron.manage"),
+    rpc::<
+        crate::contracts::billing_delegation_pets::wire::DelegationPauseParams,
+        crate::contracts::billing_delegation_pets::wire::DelegationPauseResult,
+    >(Kind::Method, "delegation.pause"),
+    rpc::<
+        crate::contracts::common::wire::ProfileParams,
+        crate::contracts::billing_delegation_pets::wire::DelegationStatusResult,
+    >(Kind::Method, "delegation.status"),
+    rpc::<
+        crate::contracts::tools_commands::wire::InsightsGetParams,
+        crate::contracts::tools_commands::wire::InsightsGetResult,
+    >(Kind::Method, "insights.get"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::LearningNodeParams,
+        crate::contracts::tools_mcp_plugins::wire::LearningMutationResult,
+    >(Kind::Method, "learning.delete"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::LearningNodeParams,
+        crate::contracts::tools_mcp_plugins::wire::LearningDetailResult,
+    >(Kind::Method, "learning.detail"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::LearningEditParams,
+        crate::contracts::tools_mcp_plugins::wire::LearningMutationResult,
+    >(Kind::Method, "learning.edit"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::LearningFramesParams,
+        crate::contracts::tools_mcp_plugins::wire::LearningFramesResult,
+    >(Kind::Method, "learning.frames"),
+    rpc::<
+        crate::contracts::common::wire::ProfileParams,
+        crate::contracts::tools_mcp_plugins::wire::McpCatalogResult,
+    >(Kind::Method, "mcp.catalog"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::McpServersAddParams,
+        crate::contracts::tools_mcp_plugins::wire::McpServersAddResult,
+    >(Kind::Method, "mcp.servers.add"),
+    rpc::<
+        crate::contracts::common::wire::ProfileParams,
+        crate::contracts::tools_mcp_plugins::wire::McpServersListResult,
+    >(Kind::Method, "mcp.servers.list"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::McpOauthCallbackParams,
+        crate::contracts::tools_mcp_plugins::wire::McpOauthCallbackResult,
+    >(Kind::Method, "mcp.servers.oauth.callback"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::McpOauthFlowParams,
+        crate::contracts::tools_mcp_plugins::wire::McpOauthCancelResult,
+    >(Kind::Method, "mcp.servers.oauth.cancel"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::McpOauthFlowParams,
+        crate::contracts::tools_mcp_plugins::wire::McpOauthPollResult,
+    >(Kind::Method, "mcp.servers.oauth.poll"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::McpOauthStartParams,
+        crate::contracts::tools_mcp_plugins::wire::McpOauthStartResult,
+    >(Kind::Method, "mcp.servers.oauth.start"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::McpServerNameParams,
+        crate::contracts::tools_mcp_plugins::wire::McpServersRemoveResult,
+    >(Kind::Method, "mcp.servers.remove"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::McpServersSetApiKeyParams,
+        crate::contracts::tools_mcp_plugins::wire::McpServersSetApiKeyResult,
+    >(Kind::Method, "mcp.servers.set_api_key"),
+    rpc::<
+        crate::contracts::common::wire::ProfileParams,
+        crate::contracts::tools_mcp_plugins::wire::McpServersStatusResult,
+    >(Kind::Method, "mcp.servers.status"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::McpServersTestParams,
+        crate::contracts::tools_mcp_plugins::wire::McpServersTestResult,
+    >(Kind::Method, "mcp.servers.test"),
+    rpc::<
+        crate::contracts::billing_delegation_pets::wire::MessageReactParams,
+        crate::contracts::billing_delegation_pets::wire::MessageReactResult,
+    >(Kind::Method, "message.react"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::PluginCatalogLookupParams,
+        crate::contracts::tools_mcp_plugins::wire::PluginCatalogLookupResult,
+    >(Kind::Method, "plugins.catalog.lookup"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::PluginsListParams,
+        crate::contracts::tools_mcp_plugins::wire::PluginsListResult,
+    >(Kind::Method, "plugins.list"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::PluginsManageParams,
+        crate::contracts::tools_mcp_plugins::wire::PluginsManageResult,
+    >(Kind::Method, "plugins.manage"),
+    rpc::<
+        crate::contracts::tools_commands::wire::ProcessKillParams,
+        crate::contracts::tools_commands::wire::ProcessKillResult,
+    >(Kind::Method, "process.kill"),
+    rpc::<
+        crate::contracts::tools_commands::wire::ProcessListParams,
+        crate::contracts::tools_commands::wire::ProcessListResult,
+    >(Kind::Method, "process.list"),
+    rpc::<
+        crate::contracts::tools_commands::wire::ProcessStopParams,
+        crate::contracts::tools_commands::wire::ProcessStopResult,
+    >(Kind::Method, "process.stop"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsAddFolderParams,
+        crate::contracts::projects_pets::wire::ProjectResult,
+    >(Kind::Method, "projects.add_folder"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsArchiveParams,
+        crate::contracts::projects_pets::wire::ProjectsPayload,
+    >(Kind::Method, "projects.archive"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsCreateParams,
+        crate::contracts::projects_pets::wire::OptionalProjectResult,
+    >(Kind::Method, "projects.create"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectIdParams,
+        crate::contracts::projects_pets::wire::ProjectsPayload,
+    >(Kind::Method, "projects.delete"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsDiscoverReposParams,
+        crate::contracts::projects_pets::wire::ProjectsDiscoverReposResult,
+    >(Kind::Method, "projects.discover_repos"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsForCwdParams,
+        crate::contracts::projects_pets::wire::ProjectsForCwdResult,
+    >(Kind::Method, "projects.for_cwd"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectIdParams,
+        crate::contracts::projects_pets::wire::ProjectResult,
+    >(Kind::Method, "projects.get"),
+    rpc::<
+        crate::contracts::common::wire::ProfileParams,
+        crate::contracts::projects_pets::wire::ProjectsPayload,
+    >(Kind::Method, "projects.list"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsProjectSessionsParams,
+        crate::contracts::projects_pets::wire::ProjectsProjectSessionsResult,
+    >(Kind::Method, "projects.project_sessions"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsRecordReposParams,
+        crate::contracts::projects_pets::wire::ProjectsRecordReposResult,
+    >(Kind::Method, "projects.record_repos"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectFolderParams,
+        crate::contracts::projects_pets::wire::ProjectResult,
+    >(Kind::Method, "projects.remove_folder"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsSetActiveParams,
+        crate::contracts::projects_pets::wire::ActiveIdResult,
+    >(Kind::Method, "projects.set_active"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsSetAgentsParams,
+        crate::contracts::projects_pets::wire::ProjectResult,
+    >(Kind::Method, "projects.set_agents"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectFolderParams,
+        crate::contracts::projects_pets::wire::ProjectResult,
+    >(Kind::Method, "projects.set_primary"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsTreeParams,
+        crate::contracts::projects_pets::wire::ProjectsTreeResult,
+    >(Kind::Method, "projects.tree"),
+    rpc::<
+        crate::contracts::projects_pets::wire::ProjectsUpdateParams,
+        crate::contracts::projects_pets::wire::ProjectResult,
+    >(Kind::Method, "projects.update"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::ReloadEnvParams,
+        crate::contracts::tools_mcp_plugins::wire::ReloadEnvResult,
+    >(Kind::Method, "reload.env"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::ReloadMcpParams,
+        crate::contracts::tools_mcp_plugins::wire::ReloadMcpResult,
+    >(Kind::Method, "reload.mcp"),
+    rpc::<
+        crate::contracts::tools_commands::wire::RollbackDiffParams,
+        crate::contracts::tools_commands::wire::RollbackDiffResult,
+    >(Kind::Method, "rollback.diff"),
+    rpc::<
+        crate::contracts::tools_commands::wire::RollbackListParams,
+        crate::contracts::tools_commands::wire::RollbackListResult,
+    >(Kind::Method, "rollback.list"),
+    rpc::<
+        crate::contracts::tools_commands::wire::RollbackRestoreParams,
+        crate::contracts::tools_commands::wire::RollbackRestoreResult,
+    >(Kind::Method, "rollback.restore"),
+    rpc::<
+        crate::contracts::tools_commands::wire::ShellExecParams,
+        crate::contracts::tools_commands::wire::ShellExecResult,
+    >(Kind::Method, "shell.exec"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::SkillsManageParams,
+        crate::contracts::tools_mcp_plugins::wire::SkillsManageResult,
+    >(Kind::Method, "skills.manage"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::SkillsReloadParams,
+        crate::contracts::tools_mcp_plugins::wire::SkillsReloadResult,
+    >(Kind::Method, "skills.reload"),
+    rpc::<
+        crate::contracts::tools_commands::wire::SlashExecParams,
+        crate::contracts::tools_commands::wire::SlashExecResult,
+    >(Kind::Method, "slash.exec"),
+    rpc::<
+        crate::contracts::billing_delegation_pets::wire::SubagentSteerParams,
+        crate::contracts::billing_delegation_pets::wire::SubagentSteerResult,
+    >(Kind::Method, "subagent.steer"),
+    rpc::<
+        crate::contracts::tools_commands::wire::SystemBatteryParams,
+        crate::contracts::tools_commands::wire::SystemBatteryResult,
+    >(Kind::Method, "system.battery"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::ToolsConfigureParams,
+        crate::contracts::tools_mcp_plugins::wire::ToolsConfigureResult,
+    >(Kind::Method, "tools.configure"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::_SessionScoped,
+        crate::contracts::tools_mcp_plugins::wire::ToolsetsListResult,
+    >(Kind::Method, "tools.list"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::_SessionScoped,
+        crate::contracts::tools_mcp_plugins::wire::ToolsShowResult,
+    >(Kind::Method, "tools.show"),
+    rpc::<
+        crate::contracts::tools_mcp_plugins::wire::_SessionScoped,
+        crate::contracts::tools_mcp_plugins::wire::ToolsetsListResult,
+    >(Kind::Method, "toolsets.list"),
+    rpc::<
+        crate::contracts::tools_commands::wire::CanonicalShellExecParams,
+        crate::contracts::tools_commands::wire::ShellExecResult,
+    >(Kind::Canonical, "shell.exec"),
     rpc::<prompt_voice::ApprovalPendingParams, prompt_voice::ApprovalPendingResult>(
         Kind::Method,
         "approval.pending",
@@ -927,6 +1227,43 @@ pub static CONTRACTS: &[Contract] = &[
     incoming::<events::ToolStartPayload>(Kind::Event, "tool.start"),
 ];
 
+/// Describe supported wire formats without granting access to any operation.
+pub fn openrpc() -> Value {
+    use serde_json::json;
+    let mut defs = serde_json::Map::new();
+    let mut doc = json!({"openrpc":"1.3.2","info":{"title":"Amateras gateway","version":"1"},"methods":[],"x-canonical-methods":[],"x-canonical-namespaces":[],"x-notifications":[],"x-server-requests":[]});
+    for c in CONTRACTS {
+        let section = match c.kind {
+            Kind::Method => "methods",
+            Kind::Canonical => "x-canonical-methods",
+            Kind::Namespace => "x-canonical-namespaces",
+            Kind::Event => "x-notifications",
+            Kind::ServerRequest => "x-server-requests",
+        };
+        let input = if c.kind == Kind::Event {
+            "payload"
+        } else {
+            "params"
+        };
+        let mut method =
+            json!({"name":c.name,"params":[{"name":input,"schema":c.input.reference(&mut defs)}]});
+        if let Some(output) = c.output {
+            method["result"] = json!({"name":"result","schema":output.reference(&mut defs)})
+        }
+        if c.kind == Kind::Namespace {
+            method["x-prefix"] = json!("plugin.");
+            method["x-capability"] = json!(PLUGIN_CAPABILITY);
+            method["result"] = json!({"name":"result","schema":{}})
+        }
+        doc[section]
+            .as_array_mut()
+            .expect("fixed section")
+            .push(method);
+    }
+    doc["components"] = json!({"schemas":defs});
+    doc
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -936,8 +1273,8 @@ mod tests {
     #[test]
     fn every_transport_has_unique_names_and_complete_pairs() {
         for (kind, count) in [
-            (Kind::Method, 113),
-            (Kind::Canonical, 67),
+            (Kind::Method, 187),
+            (Kind::Canonical, 68),
             (Kind::Namespace, 1),
             (Kind::ServerRequest, 5),
             (Kind::Event, 60),

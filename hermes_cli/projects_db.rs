@@ -239,7 +239,7 @@ pub fn init_db(db: &mut Connection) -> Result<()> {
         Ok(())
     })
 }
-fn profile(db: &Connection) -> Result<String> {
+pub(crate) fn profile(db: &Connection) -> Result<String> {
     db.query_row(
         "SELECT profile FROM temp.project_context WHERE slot=1",
         [],

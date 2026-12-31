@@ -2759,6 +2759,23 @@ pub mod hermes_platform {
 }
 pub use hermes_platform as amateras_platform;
 pub mod tui_gateway {
+    pub mod command_discovery;
+    pub mod connection_capabilities;
+    pub mod event_replay;
+    pub mod method_ctx;
+    pub mod methods_complete;
+    pub mod methods_projects;
+    pub mod methods_tools;
+    pub mod project_tree;
+    pub mod project_tree_paging;
+    pub mod rpc_dispatch;
+    pub mod server;
+    pub mod server_requests;
+    pub mod session_registry;
+    pub mod session_transports;
+    pub mod transport;
+    pub mod ws;
+    pub mod ws_legacy_fallback;
     pub use amateras_terminal::contracts;
     pub mod _env;
     pub mod checkpoints;

@@ -318,7 +318,7 @@ pub mod wire {
         Object(
             &[
                 optional("profile", &Union(&[Text, Null])),
-                required("parent_session_id", &Text),
+                required("parent_session_id", &BoundedText(1, usize::MAX)),
                 optional("cols", &Union(&[Integer, Null])),
                 optional("source", &Union(&[Text, Null])),
                 optional("cwd", &Union(&[Text, Null])),

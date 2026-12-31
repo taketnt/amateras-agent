@@ -204,9 +204,17 @@ impl AuthorityConnection {
                     | "session.detach"
                     | "prompt.receipt"
                     | "config.get"
+                    | "session.transcript"
+                    | "session.account_usage"
+                    | "session.worktrees"
+                    | "session.export"
+                    | "prompt.history.list"
+                    | "rollback.session_diff"
                     | "session.stats" => "session:read",
                     "session.create" => "session:create",
                     "rollback.file_restore"
+                    | "session.automation"
+                    | "prompt.history.add"
                     | "session.control"
                     | "session.interrupt"
                     | "session.mutate"

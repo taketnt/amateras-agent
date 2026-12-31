@@ -1,0 +1,132 @@
+//! Session-specific discovery. Listing tools must not probe providers, evaluate
+//! schema callbacks, or register commands on behalf of a client.
+use super::{command_discovery::Catalog, method_ctx::Handler, methods_complete};
+use crate::{
+    gateway::{
+        session_contract::AuthorityRefusal,
+        session_controls::{denied, invalid, AuthorityConnection, ControlResult},
+    },
+    tools::registry::{Names, ToolRegistry},
+};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+pub struct Discovery<'a> {
+    subject: &'a str,
+    profile: &'a str,
+    session: Option<&'a str>,
+    catalog: &'a Catalog,
+    registry: &'a ToolRegistry,
+    visible: &'a Names,
+    enabled: &'a Names,
+}
+impl<'a> Discovery<'a> {
+    pub fn new(
+        subject: &'a str,
+        profile: &'a str,
+        session: Option<&'a str>,
+        catalog: &'a Catalog,
+        registry: &'a ToolRegistry,
+        visible: &'a Names,
+        enabled: &'a Names,
+    ) -> Self {
+        Self {
+            subject,
+            profile,
+            session,
+            catalog,
+            registry,
+            visible,
+            enabled,
+        }
+    }
+    fn bound(&self, actor: &AuthorityConnection) -> bool {
+        actor.profile() == self.profile && actor.subject() == self.subject
+    }
+    fn tools(&self, method: &str) -> Value {
+        let mut groups: BTreeMap<&str, Vec<(&str, &str)>> = BTreeMap::new();
+        for (name, tool) in self
+            .registry
+            .get_all_entries(self.session.unwrap_or_default())
+        {
+            if !self.visible.contains(&name) {
+                continue;
+            }
+            let line = tool.schema["description"]
+                .as_str()
+                .and_then(|s| s.lines().next())
+                .unwrap_or_default();
+            let desc = line.find(". ").map_or(line, |i| &line[..=i]);
+            groups
+                .entry(&tool.toolset)
+                .or_default()
+                .push((&tool.name, desc))
+        }
+        let mut rows = vec![];
+        let mut total = 0;
+        for (set, items) in groups {
+            let enabled = self.enabled.contains(set);
+            if method == "tools.show" {
+                if !enabled {
+                    continue;
+                }
+                total += items.len();
+                let tools: Vec<_> = items
+                    .iter()
+                    .map(|(name, desc)| json!({"name":name,"description":desc}))
+                    .collect();
+                rows.push(json!({"name":set,"tools":tools}))
+            } else {
+                let mut row =
+                    json!({"name":set,"description":"","tool_count":items.len(),"enabled":enabled});
+                if method == "tools.list" {
+                    row["tools"] = json!(items.iter().map(|i| i.0).collect::<Vec<_>>())
+                }
+                rows.push(row)
+            }
+        }
+        if method == "tools.show" {
+            json!({"sections":rows,"total":total})
+        } else {
+            json!({"toolsets":rows})
+        }
+    }
+}
+impl Handler for Discovery<'_> {
+    fn owns(&self, actor: &AuthorityConnection, sid: &str) -> bool {
+        self.bound(actor) && !sid.is_empty() && self.session == Some(sid)
+    }
+    fn accepts(&self, actor: &AuthorityConnection, method: &str) -> bool {
+        self.bound(actor)
+            && matches!(
+                method,
+                "tools.list"
+                    | "toolsets.list"
+                    | "tools.show"
+                    | "commands.catalog"
+                    | "command.resolve"
+                    | "complete.slash"
+            )
+    }
+    fn call(&mut self, actor: &AuthorityConnection, method: &str, p: &Value) -> ControlResult {
+        actor.authorize("session:read", p)?;
+        if !self.accepts(actor, method)
+            || p["session_id"]
+                .as_str()
+                .is_some_and(|sid| !self.owns(actor, sid))
+        {
+            return Err(denied());
+        }
+        match method {
+            "command.resolve" => self
+                .catalog
+                .resolve(p["name"].as_str().ok_or_else(invalid)?)
+                .ok_or_else(|| AuthorityRefusal::new("unknown_command")),
+            "commands.catalog" => Ok(self.catalog.describe()),
+            "complete.slash" => Ok(methods_complete::slash(
+                self.catalog,
+                p["text"].as_str().unwrap_or_default(),
+            )),
+            _ => Ok(self.tools(method)),
+        }
+    }
+}

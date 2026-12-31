@@ -12,6 +12,39 @@ pub struct ProfileCanonicalSession {
 
 // Wire definitions for the supported gateway operations.
 pub mod wire {
+    wire_type!(
+        CompleteSlashParams,
+        Object(
+            &[
+                optional("text", &Union(&[Text, Null])),
+                optional("profile", &Union(&[Text, Null])),
+                optional("session_id", &Union(&[Text, Null]))
+            ],
+            false
+        )
+    );
+    wire_type!(
+        CompletionItem,
+        Object(
+            &[
+                required("text", &Text),
+                optional("display", &Text),
+                optional("meta", &Text),
+                optional("kind", &Union(&[Text, Null]))
+            ],
+            false
+        )
+    );
+    wire_type!(
+        CompleteSlashResult,
+        Object(
+            &[
+                optional("items", &List(&Named(&CompletionItem::MODEL), usize::MAX)),
+                optional("replace_from", &Union(&[Integer, Null]))
+            ],
+            false
+        )
+    );
     use crate::contracts::base::{optional, required, wire_type, Shape::*};
     use crate::contracts::common::wire as common;
     use crate::contracts::config_free_tier_control::wire as config_free_tier_control;

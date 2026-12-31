@@ -921,6 +921,15 @@ pub(crate) fn repair_tool_call<'a>(raw: &str, available: &'a [&str]) -> Option<&
     }
     None
 }
+/// Only deliver after a real tool round, never on a synthetic retry prompt.
+pub(crate) fn pending_steer_for_request(agent: &crate::Agent, request: &[Value]) -> Option<Value> {
+    use super::turn_iteration_prep::has_live_tool_tail;
+    if !has_live_tool_tail(agent.history()) || !has_live_tool_tail(request) {
+        return None;
+    }
+    agent.interrupts.take_steer_for_dispatch()
+}
+
 #[cfg(test)]
 mod repair_tests {
     use super::*;

@@ -318,7 +318,7 @@ impl LengthRecovery {
     }
     pub(crate) fn request(
         &self,
-        agent: &crate::Agent,
+        agent: &mut crate::Agent,
         provider: &mut impl crate::Provider,
         empty: &super::turn_empty_response::EmptyTurn,
         patch: &mut super::turn_recovery::RetryPatch,
@@ -330,7 +330,18 @@ impl LengthRecovery {
         if !self.overlay.is_empty() {
             history.to_mut().extend_from_slice(&self.overlay);
         }
-        provider.attempt_for_turn(&history, &agent.interrupts, self.next, patch)
+        let steer = super::agent_runtime_helpers::pending_steer_for_request(agent, &history);
+        if let Some(row) = &steer {
+            history.to_mut().push(row.clone());
+        }
+        let result = provider.attempt_for_turn(&history, &agent.interrupts, self.next, patch);
+        if let Some(row) = steer {
+            agent.history.push(row);
+        }
+        if matches!(&result, Ok(super::turn_api_error::Attempt::Reply(_))) {
+            agent.interrupts.note_model_response();
+        }
+        result
     }
 
     /// Never keep a provider's unfinished tool arguments or reasoning fields.

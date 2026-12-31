@@ -68,16 +68,7 @@ pub fn message_contains_busy_steer(row: &Value) -> bool {
 }
 
 pub fn extract_steer_text_from_message(row: &Value) -> Option<String> {
-    let t = text(row);
-    let (_, rest) = t.split_once(STEER)?;
-    let (body, _) = rest.split_once(END_STEER)?;
-    let body = body
-        .split_once(']')
-        .map(|(_, tail)| tail)
-        .or_else(|| body.split_once('\n').map(|(_, tail)| tail))
-        .unwrap_or(body)
-        .trim();
-    (!body.is_empty()).then(|| body.to_owned())
+    crate::session_rules::turns::steer_display_text(row)
 }
 
 pub fn pruned_skill_reload_notice(compressed: &[Value]) -> String {

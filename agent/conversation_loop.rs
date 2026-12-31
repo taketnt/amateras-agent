@@ -80,6 +80,7 @@ fn drive(
     } else {
         &agent.history
     };
+    agent.interrupts.begin_turn_steering();
     provider.begin_user_turn(prior);
     if !adopted {
         let mut input = json!({"role":"user","content":prompt});

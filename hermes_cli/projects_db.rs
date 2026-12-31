@@ -837,6 +837,10 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    DiscoveryPolicyChanged: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

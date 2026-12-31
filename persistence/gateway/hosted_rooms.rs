@@ -1401,6 +1401,17 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    HostedRoomRefusal: ["PersistenceError", "Exception"],
+    OwedRevokesFullError: ["HostedRoomError", "PersistenceError", "ValueError", "Exception"],
+    EventAttachmentConflictError: ["EventCursorConflictError", "HostedRoomError", "Conflict", "PersistenceError", "ValueError", "Exception"],
+    AuthoritySupersededError: ["AuthorityConflictError", "HostedRoomError", "Conflict", "PersistenceError", "ValueError", "Exception"],
+    ReplicaError: ["HostedRoomError", "PersistenceError", "ValueError", "Exception"],
+    DriverValidationError: ["DriverStateError", "PersistenceError", "ValueError", "Exception"],
+    AttachmentQuotaError: ["AttachmentError", "PersistenceError", "ValueError", "Exception"],
+    AttachmentIntegrityError: ["AttachmentError", "PersistenceError", "ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

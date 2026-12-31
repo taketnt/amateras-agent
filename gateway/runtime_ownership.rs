@@ -220,3 +220,7 @@ pub fn exclusive_maintenance<T>(
     owner.reserve(provider, homes, record, Some(purpose))?;
     work(&owner)
 }
+
+crate::native::failure::named! {
+    OwnershipConflict: ["RuntimeError", "Exception"],
+}

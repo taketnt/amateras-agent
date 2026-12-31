@@ -167,3 +167,7 @@ crate::hermes_cli::config::readers! {
         approvals,
     }
 }
+
+crate::native::failure::named! {
+    RoomExecutionPolicyError: ["ValueError", "Exception"],
+}

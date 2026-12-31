@@ -135,6 +135,23 @@ pub fn api_response_payload_for_hook(
     )
 }
 
+/// Attach the known error name without exposing the original source chain.
+pub fn invoke_named_error_hook<E: crate::native::failure::NamedFailure>(
+    meta: &Value,
+    request: &Value,
+    error: &E,
+    redact: impl Fn(&str) -> String,
+    hook: impl FnOnce(&str, Value),
+) {
+    invoke_api_request_error_hook(
+        meta,
+        request,
+        E::KIND.name,
+        &redact(&error.to_string()),
+        hook,
+    )
+}
+
 pub fn invoke_api_request_error_hook(
     meta: &Value,
     request: &Value,

@@ -118,3 +118,7 @@ pub fn summary_text(result: &Value) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+crate::native::failure::named! {
+    CommandRefused: ["GatewayClientError", "ValueError", "Exception"],
+}

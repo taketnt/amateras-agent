@@ -113,3 +113,7 @@ impl GatewayPools {
         }
     }
 }
+
+crate::native::failure::named! {
+    ExecutorShutdownError: ["RuntimeError", "Exception"],
+}

@@ -212,6 +212,10 @@ pub fn apply(host: &mut impl MigrationHost, home: &Path, expected: &str) -> Resu
     Ok(status_payload_from(&record, None))
 }
 
+crate::native::failure::named! {
+    StepFailed: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

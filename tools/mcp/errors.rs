@@ -72,6 +72,11 @@ fn origin(url: &str) -> Result<Origin, &'static str> {
     Ok(Origin { secure, host, port })
 }
 /// Syntax only. The network host must additionally enforce its destination policy.
+pub fn checked_remote_url(url: &str) -> Result<String, failures::InvalidMcpUrlError> {
+    origin(url).map_err(failures::InvalidMcpUrlError::new)?;
+    Ok(url.trim().to_owned())
+}
+
 pub fn validate_remote_mcp_url(_server: &str, url: &str) -> Result<String, &'static str> {
     origin(url)?;
     Ok(url.trim().to_owned())
@@ -282,7 +287,10 @@ pub fn handshake_answered_with_unsupported_version(e: &Failure<'_>) -> bool {
         .contains("unsupported protocol version from the server")
 }
 pub fn is_auth_error(e: &Failure<'_>) -> bool {
-    matches!(e.kind, "auth" | "credentials_rejected" | "oauth") || e.status == Some(401)
+    matches!(
+        e.kind,
+        "auth" | "credentials_rejected" | "oauth" | "McpCredentialsRejectedError"
+    ) || e.status == Some(401)
 }
 pub fn is_streamable_http_rejection(e: &Failure<'_>) -> bool {
     !is_auth_error(e)
@@ -335,12 +343,42 @@ pub fn is_ts_session_gate_error(chain: &[Failure<'_>]) -> bool {
 pub fn node_abi_error(stderr: &str) -> bool {
     stderr.contains("NODE_MODULE_VERSION") || stderr.contains("ERR_DLOPEN_FAILED")
 }
+/// Extract version numbers without copying paths, environment values or
+/// arbitrary subprocess output into the diagnostic.
+pub fn node_abi_diagnostic(stderr: &str) -> Option<failures::NodeAbiMismatchError> {
+    if !node_abi_error(stderr) {
+        return None;
+    }
+    static VERSIONS: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
+        regex_lite::Regex::new(
+            r"(?s)using\s+NODE_MODULE_VERSION ([0-9]+)\..*?requires\s+NODE_MODULE_VERSION ([0-9]+)",
+        )
+        .unwrap()
+    });
+    let detail = VERSIONS
+        .captures(stderr)
+        .map(|v| {
+            format!(
+                " (built for NODE_MODULE_VERSION {}, runtime requires {})",
+                &v[1], &v[2]
+            )
+        })
+        .unwrap_or_default();
+    Some(failures::NodeAbiMismatchError::new(format!("Native Node addon failed to load{detail}. Rebuild the addon with the server's Node version.")))
+}
 pub fn classify_mcp_failure(e: &Failure<'_>) -> &'static str {
     if is_auth_error(e)
         || e.status == Some(403)
         || matches!(
             e.kind,
-            "non_mcp_endpoint" | "invalid_url" | "not_found" | "node_abi"
+            "non_mcp_endpoint"
+                | "invalid_url"
+                | "not_found"
+                | "node_abi"
+                | "InvalidMcpUrlError"
+                | "NodeAbiMismatchError"
+                | "NonMcpEndpointError"
+                | "McpCredentialsRejectedError"
         )
     {
         "permanent"
@@ -438,4 +476,10 @@ crate::hermes_cli::config::readers! {
         client_key,
         identity_header,
     }
+}
+
+crate::native::failure::named! {
+    NodeAbiMismatchError: ["RuntimeError", "Exception"],
+    InvalidMcpUrlError: ["ValueError", "Exception"],
+    NonMcpEndpointError: ["ConnectionError", "OSError", "Exception"],
 }

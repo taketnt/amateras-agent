@@ -118,6 +118,10 @@ pub fn admit_plugin_set_change(
     })
 }
 
+crate::native::failure::named! {
+    @ AdmissionRefused: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

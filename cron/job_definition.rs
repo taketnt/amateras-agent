@@ -289,6 +289,10 @@ pub fn import_job_definitions(
     }
     store.save_jobs(&result)
 }
+crate::native::failure::named! {
+    PausedDraftConflict: ["ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

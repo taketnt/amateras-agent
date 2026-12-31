@@ -172,3 +172,7 @@ pub fn map_lost_and_found_rows(rows: &[Vec<Value>]) -> Vec<(&'static str, Value)
     }
     result
 }
+
+crate::native::failure::named! {
+    LostAndFoundError: ["RuntimeError", "Exception"],
+}

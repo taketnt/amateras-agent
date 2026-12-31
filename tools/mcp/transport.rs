@@ -312,3 +312,7 @@ crate::native::records::record! {
         is_error: bool => false,
     }
 }
+
+crate::native::failure::named! {
+    LiveEndpointUnavailable: ["ConnectionError", "OSError", "Exception"],
+}

@@ -120,3 +120,7 @@ pub fn reconcile_drift_for_browse(file: &AdminFile) -> AdminResult<bool> {
     apply(file, false, Some(end))?;
     Ok(true)
 }
+
+crate::native::failure::named! {
+    BrowseBudgetExceeded: ["RuntimeError", "Exception"],
+}

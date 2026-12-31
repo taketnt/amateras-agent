@@ -242,6 +242,12 @@ pub trait ProfileRepairAdmin {
         -> AdminResult<BTreeSet<String>>;
 }
 
+crate::native::failure::named! {
+    @ SessionRecoveryError: ["RuntimeError", "Exception"],
+    SessionRecoverySafetyError: ["SessionRecoveryError", "RuntimeError", "Exception"],
+    SessionRecoverySourceError: ["SessionRecoveryError", "RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

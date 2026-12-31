@@ -234,6 +234,10 @@ impl<R: Registrar> Drop for Activation<'_, R> {
     }
 }
 
+crate::native::failure::named! {
+    ProviderRefused: ["ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{runtime::Activation as _, services::Service};

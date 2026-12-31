@@ -411,6 +411,10 @@ pub fn check_gateway_lifecycle(
     }
 }
 
+crate::native::failure::named! {
+    @ GatewayLifecycleBlocked: ["ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

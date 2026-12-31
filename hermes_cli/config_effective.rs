@@ -229,6 +229,10 @@ pub fn load_root_config(
     read_merged_without_secrets(root)
 }
 
+crate::native::failure::named! {
+    RootConfigUnavailable: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::config_env_refs::Environment;

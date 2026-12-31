@@ -282,3 +282,7 @@ impl TurnContext {
         })
     }
 }
+
+crate::native::failure::named! {
+    TurnAbandoned: ["Exception"],
+}

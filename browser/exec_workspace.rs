@@ -120,3 +120,7 @@ crate::native::records::record! {
         raw: Option<Vec<u8>>,
     }
 }
+
+crate::native::failure::named! {
+    UnshowableWorkspaceFile: ["Exception"],
+}

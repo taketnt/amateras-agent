@@ -94,6 +94,10 @@ pub fn wait_for_successor<T>(
     }
 }
 
+crate::native::failure::named! {
+    SuccessorWaitStopped: ["GatewayClientError", "ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

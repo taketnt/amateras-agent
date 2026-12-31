@@ -22,3 +22,7 @@ crate::hermes_cli::config::readers! {
         webapp,
     }
 }
+
+crate::native::failure::named! {
+    WebappAccessError: ["RuntimeError", "Exception"],
+}

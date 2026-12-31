@@ -95,3 +95,7 @@ pub fn install_packages<G>(
     let _claim = claim(&dir.join("install.lock")).map_err(|_| "install busy")?;
     install(manager, selected, timeout)
 }
+
+crate::native::failure::named! {
+    InstallBusy: ["RuntimeError", "Exception"],
+}

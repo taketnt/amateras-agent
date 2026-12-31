@@ -82,3 +82,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("_AMATERAS_GATEWAY", InputType::Text, None),
     ]
 };
+
+crate::native::failure::named! {
+    RestartSafeScopeUnavailable: ["RuntimeError", "Exception"],
+}

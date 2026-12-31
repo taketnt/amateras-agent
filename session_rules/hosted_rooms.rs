@@ -880,6 +880,13 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    WorkRecordError: ["ValueError", "Exception"],
+    InvalidStoredWorkRecord: ["WorkRecordError", "ValueError", "Exception"],
+    WorkRecordCapacityError: ["WorkRecordError", "ValueError", "Exception"],
+    WorkRecordPrefixError: ["WorkRecordError", "ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

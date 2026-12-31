@@ -106,6 +106,10 @@ pub fn check_storage_io(operation: &str) -> Result<(), String> {
     }
     Ok(())
 }
+crate::native::failure::named! {
+    StorageIOUnderMemoryLock: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -226,6 +226,10 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    RequestDeferred: ["Exception"],
+}
+
 #[cfg(test)]
 mod outgoing_history_tests {
     use super::*;

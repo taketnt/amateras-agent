@@ -22,3 +22,7 @@ pub fn freeze(value: &Value) -> Frozen {
 pub fn copy_value(value: &Value) -> Value {
     value.clone()
 }
+
+crate::native::failure::named! {
+    Unfreezable: ["TypeError", "Exception"],
+}

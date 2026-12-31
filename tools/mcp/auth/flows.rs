@@ -146,3 +146,7 @@ crate::hermes_cli::config::readers! {
         timeout,
     }
 }
+
+crate::native::failure::named! {
+    OAuthNonInteractiveError: ["RuntimeError", "Exception"],
+}

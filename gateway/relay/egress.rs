@@ -117,3 +117,7 @@ impl AttestedTargets {
         Ok(())
     }
 }
+
+crate::native::failure::named! {
+    RelayRouteUnknown: ["RuntimeError", "Exception"],
+}

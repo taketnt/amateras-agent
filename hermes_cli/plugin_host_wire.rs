@@ -177,6 +177,12 @@ impl Channel {
     }
 }
 
+crate::native::failure::named! {
+    PluginHostUnavailable: ["RuntimeError", "Exception"],
+    PluginHostUnsupported: ["RuntimeError", "Exception"],
+    HostCallableReleased: ["LookupError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

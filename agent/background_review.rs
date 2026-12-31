@@ -39,3 +39,7 @@ crate::native::records::record! {
         store: serde_json::Value => null,
     }
 }
+
+crate::native::failure::named! {
+    ReviewMediaUnsupported: ["ValueError", "Exception"],
+}

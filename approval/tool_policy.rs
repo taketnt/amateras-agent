@@ -128,3 +128,7 @@ crate::native::records::record! {
         value: Option<String> => null,
     }
 }
+
+crate::native::failure::named! {
+    ToolPolicyUnavailable: ["Exception"],
+}

@@ -237,3 +237,8 @@ crate::native::records::record! {
         name,
     }
 }
+
+crate::native::failure::named! {
+    CrossAgentHandleRefused: ["PermissionError", "OSError", "Exception"],
+    HostedSandboxRequired: ["RuntimeError", "Exception"],
+}

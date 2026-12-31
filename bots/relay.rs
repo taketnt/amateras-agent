@@ -287,3 +287,7 @@ crate::hermes_cli::config::readers! {
         bot_mode,
     }
 }
+
+crate::native::failure::named! {
+    MailboxBusyError: ["RuntimeError", "Exception"],
+}

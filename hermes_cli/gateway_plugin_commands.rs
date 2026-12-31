@@ -229,6 +229,10 @@ pub fn toolsets(reply: &Value) -> Value {
     json!({"toolsets":rows,"default_platforms":scoped,"portable_mcp_servers":servers})
 }
 
+crate::native::failure::named! {
+    CatalogUnavailable: ["Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -112,3 +112,7 @@ pub fn rewind_user_turn(db: &mut Connection, plan: RewindPlan) -> Result<RewindO
         turns_undone: plan.turns,
     })
 }
+
+crate::native::failure::named! {
+    RewindTargetUnavailableError: ["ValueError", "Exception"],
+}

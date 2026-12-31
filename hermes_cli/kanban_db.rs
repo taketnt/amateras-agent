@@ -428,6 +428,11 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    AttachmentTooLarge: ["ValueError", "Exception"],
+    ArtifactPreservationError: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

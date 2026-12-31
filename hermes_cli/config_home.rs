@@ -194,6 +194,10 @@ pub fn config_load_issue(error: &(dyn std::error::Error + 'static)) -> ConfigIss
     }
 }
 
+crate::native::failure::named! {
+    @ HomeInitializationError: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

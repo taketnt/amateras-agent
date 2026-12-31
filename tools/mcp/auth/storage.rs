@@ -108,3 +108,7 @@ pub fn with_refresh_fence<T>(
     db.busy_timeout(Duration::from_millis(previous.into()))?;
     result
 }
+
+crate::native::failure::named! {
+    RefreshFenceTimeout: ["RuntimeError", "Exception"],
+}

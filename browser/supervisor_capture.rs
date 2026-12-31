@@ -63,3 +63,7 @@ impl CapturedCdp {
         Ok(())
     }
 }
+
+crate::native::failure::named! {
+    CapturedCDPInvalid: ["RuntimeError", "Exception"],
+}

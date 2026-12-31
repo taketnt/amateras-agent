@@ -180,6 +180,11 @@ pub fn read_header_bytes_preopen(path: &Path, length: usize) -> Option<Vec<u8>> 
     Some(data)
 }
 
+crate::native::failure::named! {
+    UntrackableConnectionError: ["RuntimeError", "Exception"],
+    LiveConnectionError: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

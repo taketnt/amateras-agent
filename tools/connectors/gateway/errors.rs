@@ -221,6 +221,12 @@ pub fn uncertain_outcome(error: &Value, surface: Surface, final_send: bool) -> V
     out["hint"] = json!(hint);
     out
 }
+crate::native::failure::named! {
+    GatewayAuthError: ["ToolGatewayError", "RuntimeError", "Exception"],
+    GatewayUnavailable: ["ToolGatewayError", "RuntimeError", "Exception"],
+    IdempotencyConflict: ["ToolGatewayError", "RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

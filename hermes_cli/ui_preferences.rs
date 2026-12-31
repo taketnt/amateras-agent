@@ -204,6 +204,11 @@ pub fn replacement(
     ))
 }
 
+crate::native::failure::named! {
+    PreferencesError: ["ValueError", "Exception"],
+    PreferencesBusy: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

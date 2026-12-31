@@ -80,3 +80,7 @@ pub fn start_gateway_runtime_api(
         }
     }
 }
+
+crate::native::failure::named! {
+    ApiPortError: ["ValueError", "Exception"],
+}

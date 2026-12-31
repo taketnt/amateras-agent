@@ -166,6 +166,10 @@ crate::native::records::labels! {
     }
 }
 
+crate::native::failure::named! {
+    TransientAuthEvalError: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

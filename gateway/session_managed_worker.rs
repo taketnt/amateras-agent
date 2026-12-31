@@ -208,3 +208,7 @@ impl ManagedWorker {
         self.pending.take().ok_or("execution_unknown")
     }
 }
+
+crate::native::failure::named! {
+    ManagedExecutionUnknown: ["RuntimeError", "Exception"],
+}

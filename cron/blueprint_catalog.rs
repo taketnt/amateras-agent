@@ -1378,6 +1378,10 @@ pub fn blueprint_prefill(bp: &Value) -> Option<Value> {
     fill_blueprint(bp, &json!({}), None).ok()
 }
 
+crate::native::failure::named! {
+    BlueprintFillError: ["ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

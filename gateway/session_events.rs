@@ -299,3 +299,7 @@ pub fn read_then_lock<T, U>(
     }
     Err("overtaken")
 }
+
+crate::native::failure::named! {
+    Overtaken: ["Exception"],
+}

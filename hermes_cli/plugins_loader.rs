@@ -99,3 +99,8 @@ crate::hermes_cli::config::readers! {
         load_timeout_seconds,
     }
 }
+
+crate::native::failure::named! {
+    PluginLoadTimeout: ["Exception"],
+    PluginHomeMoved: ["RuntimeError", "Exception"],
+}

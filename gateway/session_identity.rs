@@ -124,3 +124,7 @@ pub fn restore_identity(
         .unwrap_or("default");
     resolve_identity(primary, transport, Some(runtime), true, lookup).map(Some)
 }
+
+crate::native::failure::named! {
+    IdentityUnresolved: ["RuntimeError", "Exception"],
+}

@@ -414,6 +414,10 @@ pub fn ensure_gateway_runtime(
     }
 }
 
+crate::native::failure::named! {
+    OverlayOutsideScope: ["Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

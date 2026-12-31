@@ -13,3 +13,7 @@ pub fn reset_status(entry: &mut Entry, now: f64) {
     entry.models = Default::default();
     entry.cleared = Some(now)
 }
+
+crate::native::failure::named! {
+    CredentialNotSavedError: ["RuntimeError", "Exception"],
+}

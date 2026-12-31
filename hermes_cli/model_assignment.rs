@@ -94,6 +94,10 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::failure::named! {
+    ModelAssignmentRejected: ["ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

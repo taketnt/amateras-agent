@@ -78,3 +78,7 @@ pub fn span_attrs(event: &MonitoringEvent) -> Value {
 pub fn project_batch(events: &[MonitoringEvent]) -> Vec<Value> {
     events.iter().map(span_attrs).collect()
 }
+
+crate::native::failure::named! {
+    OTLPUnavailable: ["RuntimeError", "Exception"],
+}

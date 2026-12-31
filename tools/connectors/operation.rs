@@ -283,6 +283,10 @@ impl ConnectionOperation {
         v
     }
 }
+crate::native::failure::named! {
+    IllegalTransition: ["ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

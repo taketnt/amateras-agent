@@ -184,6 +184,10 @@ pub fn verify_archive(tree: &Tree, archive: &Archive) -> bool {
             .is_some_and(Vec::is_empty)
 }
 
+crate::native::failure::named! {
+    ArchiveError: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -108,3 +108,8 @@ pub fn missing_provider_credentials_message(
     };
     format!("Provider '{provider}' is set in config.yaml but {problem}, or switch to a different provider.")
 }
+
+crate::native::failure::named! {
+    @ AuxiliaryClientUnavailable: ["RuntimeError", "Exception"],
+    ProviderNotConfiguredError: ["RuntimeError", "Exception"],
+}

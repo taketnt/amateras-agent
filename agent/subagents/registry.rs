@@ -220,3 +220,7 @@ pub fn ancestor_session_ids(start: &str, parents: &BTreeMap<String, String>) -> 
     }
     ids
 }
+
+crate::native::failure::named! {
+    StoppedBeforeStart: ["Exception"],
+}

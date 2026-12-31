@@ -20,7 +20,10 @@ pub struct FileVersion {
 }
 
 fn invalid(msg: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, msg)
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        failures::FileVersionError::new(msg),
+    )
 }
 fn hash(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
@@ -375,6 +378,10 @@ crate::native::records::record! {
         reason,
         blob,
     }
+}
+
+crate::native::failure::named! {
+    FileVersionError: ["ValueError", "Exception"],
 }
 
 #[cfg(test)]

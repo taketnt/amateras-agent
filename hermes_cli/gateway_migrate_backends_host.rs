@@ -126,6 +126,10 @@ pub fn identity_matches(before: &Value, now: &Value) -> bool {
         && before["home"] == now["home"]
 }
 
+crate::native::failure::named! {
+    FileChangedSinceBackup: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

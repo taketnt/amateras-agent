@@ -215,3 +215,7 @@ pub fn load_profile_terminal_scope(
         managed,
     )
 }
+
+crate::native::failure::named! {
+    TerminalPolicyUnavailable: ["Exception"],
+}

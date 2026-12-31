@@ -38,9 +38,11 @@ pub fn is_local_validation_error(error: &Value) -> bool {
         .as_str()
         .unwrap_or_default()
         .to_ascii_lowercase();
-    matches!(kind, "ValueError" | "TypeError")
+    let type_error = crate::native::failure::is_a(kind, "TypeError");
+    (type_error || crate::native::failure::is_a(kind, "ValueError"))
         && error["provider_stream_parse_error"] != true
-        && !(kind == "TypeError" && text.contains("nonetype") && text.contains("not iterable"))
+        && !super::api_error_summary::is_provider_stream_parse_error(kind, &text)
+        && !(type_error && text.contains("nonetype") && text.contains("not iterable"))
 }
 
 pub fn rebuild_primary_before_fallback(error: &Value, pending_fallback: bool) -> bool {

@@ -99,3 +99,7 @@ pub fn load_secret_store(
     }
     Ok(Some(ProviderSelection { directory }))
 }
+
+crate::native::failure::named! {
+    SecretStoreRefused: ["RuntimeError", "Exception"],
+}

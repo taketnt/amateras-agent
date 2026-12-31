@@ -357,3 +357,11 @@ impl<H: LocalOwner> Drop for RuntimeSessionStore<H> {
         self.close()
     }
 }
+
+crate::native::failure::named! {
+    WorkerPersistenceError: ["RuntimeError", "Exception"],
+    WorkerRPCRefused: ["WorkerPersistenceError", "RuntimeError", "Exception"],
+    WorkerOwnerUnavailable: ["WorkerPersistenceError", "RuntimeError", "Exception"],
+    WorkerReceiptTimeout: ["TimeoutError", "OSError", "Exception"],
+    WorkerOwnerChanged: ["WorkerPersistenceError", "RuntimeError", "Exception"],
+}

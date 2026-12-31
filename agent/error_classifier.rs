@@ -892,6 +892,7 @@ pub fn classify_api_error(e: &Value, provider: &str, model: &str, now: f64) -> C
             || has(m, PREMATURE_CLOSE_PATTERNS)
             || has(m, SERVER_DISCONNECT_PATTERNS)
             || has(text(e, "type"), TRANSPORT_TYPE_MARKERS)
+            || crate::native::failure::is_a(text(e, "type"), "OSError")
             || code == "deadline_exceeded" =>
         {
             Timeout

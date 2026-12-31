@@ -148,3 +148,7 @@ pub fn stop_returned(
     }
     Ok(None)
 }
+
+crate::native::failure::named! {
+    ClaimReturned: ["Exception"],
+}

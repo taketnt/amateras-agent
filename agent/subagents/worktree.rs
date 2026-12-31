@@ -81,3 +81,7 @@ impl Worktree {
         payload
     }
 }
+
+crate::native::failure::named! {
+    WorktreeUnavailable: ["RuntimeError", "Exception"],
+}

@@ -195,6 +195,11 @@ crate::native::records::record! {
     }
 }
 
+crate::native::failure::named! {
+    ChannelError: ["ValueError", "Exception"],
+    ChannelNotFound: ["ChannelError", "ValueError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

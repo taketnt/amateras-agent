@@ -110,6 +110,10 @@ pub fn create_through_gateway(
     Ok(Some(made))
 }
 
+crate::native::failure::named! {
+    GatewayCreateError: ["RuntimeError", "Exception"],
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

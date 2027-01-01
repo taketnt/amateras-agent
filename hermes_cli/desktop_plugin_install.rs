@@ -352,12 +352,12 @@ impl<'a> DesktopPublisher<'a> {
 /// The lock directory is also a private staging area on the destination
 /// filesystem. A previous copy that cannot be restored is retained, never
 /// silently cleaned up or taken over by a second writer.
-struct RootWriter {
+pub(super) struct RootWriter {
     path: PathBuf,
     keep_previous: bool,
 }
 impl RootWriter {
-    fn acquire(root: &Path) -> io::Result<Self> {
+    pub(super) fn acquire(root: &Path) -> io::Result<Self> {
         if directory(root)? != root {
             return Err(invalid_tree());
         }
@@ -374,6 +374,29 @@ impl RootWriter {
             keep_previous: false,
         })
     }
+    /// A reconciliation pass holds the same lock across multiple swaps.
+    /// Never recycle a failed rollback's backup as another package's scratch space.
+    pub(super) fn publish_tree(
+        &mut self,
+        target: &Path,
+        expected: Option<&str>,
+        tree: Option<&DesktopTree>,
+    ) -> io::Result<()> {
+        if self.keep_previous {
+            return Err(invalid_tree());
+        }
+        let incoming = self.path.join("incoming");
+        for path in [&incoming, &self.path.join("previous")] {
+            if !absent(path)? {
+                fs::remove_dir_all(path)?;
+            }
+        }
+        if let Some(tree) = tree {
+            tree.write(&incoming)?;
+        }
+        self.replace(target, expected, tree.map(|_| incoming.as_path()))
+    }
+
     fn replace(
         &mut self,
         target: &Path,

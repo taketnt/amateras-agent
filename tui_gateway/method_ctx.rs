@@ -22,6 +22,9 @@ pub enum Outgoing {
     },
 }
 pub trait Handler {
+    fn reload_skills(&mut self, _a: &AuthorityConnection, _p: &Value) -> ControlResult {
+        Err(AuthorityRefusal::new("unknown_method"))
+    }
     fn approval_replay(
         &mut self,
         _a: &AuthorityConnection,
@@ -109,6 +112,10 @@ impl<'a, H: Handler> WithDiscovery<'a, H> {
     }
 }
 impl<H: Handler> Handler for WithDiscovery<'_, H> {
+    fn reload_skills(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        let sid = a.session(p, "session:control")?;
+        self.discovery.rescan(a, p, || self.host.owner(a, sid))
+    }
     fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
         self.host.clarifications(a)
     }

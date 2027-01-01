@@ -2,11 +2,12 @@
 use crate::hermes_cli::commands::COMMAND_REGISTRY;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Catalog {
     pub(super) entries: Vec<Entry>,
     pub(super) canonical: BTreeMap<String, String>,
 }
+#[derive(Clone)]
 pub(super) struct Entry {
     pub name: String,
     pub description: String,
@@ -109,9 +110,27 @@ impl Catalog {
         }
         true
     }
+    pub(super) fn skill_snapshot(&self) -> crate::agent::skill_commands::Snapshot {
+        self.entries
+            .iter()
+            .filter(|e| e.skill.is_some())
+            .map(|e| (e.name[1..].to_lowercase(), e.description.clone()))
+            .collect()
+    }
+    pub(super) fn without_skills(&self) -> Self {
+        let mut base = self.clone();
+        base.entries.retain(|e| e.skill.is_none());
+        let names: std::collections::BTreeSet<_> = base.entries.iter().map(|e| &e.name).collect();
+        base.canonical.retain(|_, name| names.contains(name));
+        base
+    }
     pub(super) fn find(&self, raw: &str) -> Option<&Entry> {
-        let canonical = self.canonical.get(&key(raw))?;
-        self.entries.iter().find(|e| e.name == *canonical)
+        let name = key(raw);
+        let exact = self.canonical.get(&name);
+        let canonical = exact.or_else(|| self.canonical.get(&name.replace('_', "-")))?;
+        self.entries
+            .iter()
+            .find(|e| e.name == *canonical && (exact.is_some() || e.skill.is_some()))
     }
     pub fn resolve(&self, raw: &str) -> Option<Value> {
         let item = self.find(raw)?;

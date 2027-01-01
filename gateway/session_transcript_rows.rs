@@ -104,3 +104,102 @@ crate::native::inputs::checks! {
         role_is_system ["role"] eq => "system",
     }
 }
+
+/// Only accept embedded raster images. History reads never dereference a
+/// filesystem path or fetch a remote URL supplied by a stored message.
+fn image_part(part: &Value) -> Option<Value> {
+    use crate::hermes_cli::web_routers::chat_image_decode::{decode_data_url, extension};
+    let raw = part["image_url"]["url"]
+        .as_str()
+        .or_else(|| part["image_url"].as_str())?;
+    let (bytes, mime) = decode_data_url(raw, 1024 * 1024).ok()?;
+    if !matches!(
+        (mime, extension(&bytes)?),
+        ("image/png", ".png")
+            | ("image/jpeg", ".jpg")
+            | ("image/webp", ".webp")
+            | ("image/gif", ".gif")
+    ) {
+        return None;
+    }
+    Some(json!({"type":"image_url","image_url":{"url":raw.trim()}}))
+}
+
+/// Build a new wire object. Storage metadata, provider state and tool
+/// arguments must never be copied wholesale into a preview.
+pub fn display_row(message: Value, inline_images: bool) -> Option<Value> {
+    use crate::agent::compaction::ui::display::project_compaction_message_for_display;
+    use crate::persistence::sqlite::conversation::_store::uid_projection::flag;
+    if message["display_kind"] == "hidden"
+        || flag(&message["display_metadata"]["model_only"])
+        || flag(&message["display_metadata"]["compaction_inflight_task_restatement"])
+    {
+        return None;
+    }
+    let row = project_compaction_message_for_display(&message)?;
+    let role = row["role"].as_str()?;
+    if !matches!(role, "user" | "assistant" | "tool" | "system") {
+        return None;
+    }
+    let mut out = json!({"role":role});
+    for key in ["name", "tool_call_id", "display_kind"] {
+        if let Some(s) = row[key].as_str().filter(|s| s.len() <= 1024) {
+            out[key] = json!(s);
+        }
+    }
+    if let Some(ts) = row["timestamp"]
+        .as_f64()
+        .filter(|ts| ts.is_finite() && *ts >= 0.)
+    {
+        out["timestamp"] = json!(ts);
+    }
+    let mut parts = vec![];
+    let mut text = vec![];
+    match &row["content"] {
+        Value::String(s) => text.push(s.as_str()),
+        Value::Array(items) => {
+            for part in items {
+                if part["type"] == "image_url" {
+                    if inline_images {
+                        if let Some(image) = image_part(part) {
+                            parts.push(image);
+                        }
+                    }
+                } else if part.is_string()
+                    || matches!(
+                        part["type"].as_str(),
+                        Some("text" | "input_text" | "output_text")
+                    )
+                {
+                    if let Some(s) = part.as_str().or_else(|| part["text"].as_str()) {
+                        text.push(s);
+                        parts.push(json!({"type":"text","text":s}));
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    out["text"] = json!(text.join(" "));
+    if inline_images && !parts.is_empty() {
+        out["content"] = json!(parts);
+    }
+    if role == "assistant" {
+        let calls: Vec<_> = row["tool_calls"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(64)
+            .filter_map(|call| {
+                let id = call["id"].as_str()?;
+                let name = call["function"]["name"].as_str()?;
+                (id.len() <= 1024 && name.len() <= 1024)
+                    .then(|| json!({"id":id,"function":{"name":name}}))
+            })
+            .collect();
+        if !calls.is_empty() {
+            out["tool_calls"] = json!(calls);
+        }
+    }
+    Some(out)
+}

@@ -162,6 +162,19 @@ impl Transport {
         if let Err(e) = self.actor.authorize("session:read", p) {
             return error(id, 4001, &e.reason);
         }
+        if method == "session.transcript" {
+            return match host.stored_transcript(&self.actor, p) {
+                Ok(page)
+                    if page["session_id"] == p["session_id"]
+                        && page["subagent_id"] == p["subagent_id"] =>
+                {
+                    checked(spec, id, page)
+                }
+                Ok(_) => error(id, -32603, "invalid_result"),
+                Err(e) if e.reason == "unknown_method" => error(id, -32601, "unknown_method"),
+                Err(e) => error(id, 4001, &e.reason),
+            };
+        }
         if method == "profiles.create" {
             for cap in ["session:create", "session:control"] {
                 if let Err(e) = self.actor.authorize(cap, p) {

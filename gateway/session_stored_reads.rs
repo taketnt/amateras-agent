@@ -32,7 +32,7 @@ fn uint(v: &Value) -> bool {
     v.as_i64().is_some_and(|n| n >= 0)
 }
 fn decode_cursor(s: &str, params: &Value, order: &str) -> Result<Value> {
-    if s.len() > 1024 {
+    if s.len() > 1024 || s.len() % 4 == 1 {
         return Err(Error::InvalidQuery);
     }
     let mut bytes = vec![];
@@ -48,6 +48,9 @@ fn decode_cursor(s: &str, params: &Value, order: &str) -> Result<Value> {
             bits -= 8;
             bytes.push((acc >> bits) as u8);
         }
+    }
+    if bits > 0 && acc & ((1 << bits) - 1) != 0 {
+        return Err(Error::InvalidQuery);
     }
     let mut v: Value = serde_json::from_slice(&bytes).map_err(|_| Error::InvalidQuery)?;
     if v[0] == "t3" && v.as_array().map(Vec::len) == Some(8) {
@@ -226,7 +229,10 @@ pub(crate) fn read_transcript(
         let message = &rows[i];
         let is_message = slot == handoffs[i].len();
         let tool = is_message && message["role"] == "tool";
-        if !out.is_empty() && consumed >= limit && !(if latest { prev_tool } else { tool }) {
+        if !out.is_empty()
+            && consumed >= limit
+            && (consumed >= limit + 64 || !(if latest { prev_tool } else { tool }))
+        {
             break;
         }
         let display = if is_message {
@@ -298,6 +304,9 @@ pub(crate) fn read_transcript(
             whole
         ])))
     };
+    if next.as_ref().is_some_and(|c| c.len() > 1024) {
+        return Err(Error::InvalidQuery);
+    }
     Ok(json!({"session_id":params["session_id"],"rows":out,"next_cursor":next,"reset":!holds}))
 }
 
@@ -377,5 +386,147 @@ crate::native::inputs::checks! {
         has_tool_call_id ["tool_call_id"] truthy,
         role_is_assistant ["role"] eq => "assistant",
         role_is_tool ["role"] eq => "tool",
+    }
+}
+
+use super::{
+    session_contract::AuthorityRefusal,
+    session_controls::{denied, invalid, text, AuthorityConnection, ControlResult},
+    session_transcript_rows::display_row,
+    session_transcript_subagent::{stored_child_session, unavailable},
+};
+use crate::{
+    agent::compaction::ui::display::compaction_summary,
+    persistence::sqlite::conversation::_store::messages::display_read_fits,
+    tui_gateway::{contracts::registry::v1, method_ctx::Handler},
+};
+
+/// The host resolves the logical reference without attaching a viewer. Pin
+/// the route and the effective reader for the entire read, including retries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadBinding {
+    pub profile: String,
+    pub subject: String,
+    pub logical: String,
+    pub target: String,
+    pub generation: u64,
+    pub running: bool,
+    pub inline_images: bool,
+}
+pub trait TranscriptHost {
+    fn resolve_read(
+        &self,
+        a: &AuthorityConnection,
+        logical: &str,
+        subagent: Option<&str>,
+    ) -> ControlResult<ReadBinding>;
+    /// Check every physical segment, including previous compression
+    /// generations, against the effective reader and the current lease.
+    fn readable(&self, db: &Connection, binding: &ReadBinding, segment: &str) -> bool;
+}
+pub struct WithTranscripts<'a, H, O> {
+    pub host: &'a mut H,
+    pub owner: &'a O,
+    pub db: &'a Connection,
+}
+
+fn storage_error(_: Error) -> AuthorityRefusal {
+    AuthorityRefusal::new("transcript_unavailable")
+}
+
+impl<H, O: TranscriptHost> WithTranscripts<'_, H, O> {
+    fn snapshot(
+        &self,
+        db: &Connection,
+        b: &ReadBinding,
+        p: &Value,
+        sub: Option<&str>,
+        images: bool,
+    ) -> ControlResult {
+        let allowed = |s: &String| self.owner.readable(db, b, s);
+        if !allowed(&b.target) {
+            return Err(denied());
+        }
+        let parents = resume_lineage_ids(db, &b.target).map_err(storage_error)?;
+        if !parents.iter().all(allowed) {
+            return Err(denied());
+        }
+        let mut chain = if let Some(child) = sub {
+            let Some(ids) = stored_child_session(db, child, &parents).map_err(storage_error)?
+            else {
+                return Ok(unavailable(&b.logical, child, b.running));
+            };
+            if !ids.iter().all(allowed) {
+                return Err(denied());
+            }
+            ids
+        } else {
+            parents
+        };
+        let target = chain.last().ok_or_else(denied)?.clone();
+        let fits = |ids: &[String]| {
+            display_read_fits(db, ids, 16384, 32 * 1024 * 1024).map_err(storage_error)
+        };
+        // Oversized rotated histories fall back to the live segment. The
+        // cursor scope bit forces a reset on either side of this transition.
+        if !fits(&chain)? {
+            if chain.len() == 1 || !fits(std::slice::from_ref(&target))? {
+                return Err(AuthorityRefusal::new("transcript_too_large"));
+            }
+            chain = vec![target.clone()];
+        }
+        let mut page = read_transcript(db, &target, &chain, p, compaction_summary, |row| {
+            display_row(row, images)
+        })
+        .map_err(storage_error)?;
+        if let Some(child) = sub {
+            page["subagent_id"] = json!(child);
+            page["child_session_id"] = json!(target);
+            page["running"] = json!(b.running);
+            page["available"] = json!(true);
+        }
+        Ok(page)
+    }
+}
+impl<H: Handler, O: TranscriptHost> Handler for WithTranscripts<'_, H, O> {
+    fn downstream(&self) -> Option<&dyn Handler> {
+        Some(self.host)
+    }
+    fn downstream_mut(&mut self) -> Option<&mut dyn Handler> {
+        Some(self.host)
+    }
+    fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
+        self.host.owns(a, sid)
+    }
+    fn stored_transcript(&self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        a.authorize("session:read", p)?;
+        let spec = v1("session.transcript").ok_or_else(invalid)?;
+        spec.check_input(p).map_err(|_| invalid())?;
+        let (_, order, images) = transcript_params(p).map_err(|_| invalid())?;
+        let logical = text(&p["session_id"])?;
+        let sub = p["subagent_id"].as_str();
+        if logical.len() > 256 || sub.is_some_and(|s| s.trim().is_empty() || s.len() > 256) {
+            return Err(invalid());
+        }
+        if let Some(cursor) = p["cursor"].as_str() {
+            decode_cursor(cursor, p, order).map_err(|_| invalid())?;
+        }
+        let b = self.owner.resolve_read(a, logical, sub)?;
+        if b.logical != logical
+            || b.profile != a.profile()
+            || b.subject != a.subject()
+            || b.target.trim().is_empty()
+            || (images && !b.inline_images)
+        {
+            return Err(denied());
+        }
+        let result = in_one_read(self.db, |db| Ok(self.snapshot(db, &b, p, sub, images)))
+            .map_err(storage_error)??;
+        if self.owner.resolve_read(a, logical, sub)? != b {
+            return Err(denied());
+        }
+        spec.check_output(&result)
+            .map_err(|_| AuthorityRefusal::new("invalid_result"))?;
+        Ok(result)
     }
 }

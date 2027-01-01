@@ -785,16 +785,40 @@ pub mod roster {
     }
 
     fn preview(db: &Connection, id: &str) -> Result<String> {
-        let text:Option<String>=db.query_row("SELECT json_extract(body,'$.content') FROM messages
+        use super::super::_store::uid_projection::flag;
+        use crate::agent::compaction::ui::display::project_compaction_message_for_display;
+        let mut stmt = db.prepare(
+            "SELECT body FROM messages
             WHERE session_id=? AND json_valid(body) AND coalesce(json_extract(body,'$.active'),1)=1
             AND json_extract(body,'$.role') IN ('assistant','user')
-            AND json_type(body,'$.content')='text' AND trim(json_extract(body,'$.content'),char(9,10,13,32))<>''
-            ORDER BY seq DESC LIMIT 1",[id],|r|r.get(0)).optional()?;
-        let compact = text
-            .unwrap_or_default()
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
+            AND json_type(body,'$.content')='text' ORDER BY seq DESC",
+        )?;
+        let mut records = stmt.query([id])?;
+        let mut compact = String::new();
+        while let Some(record) = records.next()? {
+            let Ok(row) = serde_json::from_str::<Value>(&record.get::<_, String>(0)?) else {
+                continue;
+            };
+            if row["display_kind"] == "hidden"
+                || flag(&row["display_metadata"]["model_only"])
+                || flag(&row["display_metadata"]["compaction_inflight_task_restatement"])
+                || row["content"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("[STILL IN PROGRESS"))
+            {
+                continue;
+            }
+            let Some(shown) = project_compaction_message_for_display(&row) else {
+                continue;
+            };
+            let Some(text) = shown["content"].as_str() else {
+                continue;
+            };
+            compact = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            if !compact.is_empty() {
+                break;
+            }
+        }
         let mut chars = compact.chars();
         let mut excerpt: String = chars.by_ref().take(80).collect();
         if chars.next().is_some() {
@@ -827,6 +851,9 @@ pub mod roster {
         };
         let mut value = json!({"id":root.id,"title":title,"preview":preview(db,&tip)?,
             "started_at":target.started,"last_active":target.active,"message_count":target.count.max(0)});
+        if let Ok(count) = super::super::_store::messages::display_message_count(db, &tip) {
+            value["live_message_count"] = json!(count);
+        }
         value["resolved_id"] = json!(tip);
         value["root_title"] = json!(root.title);
         Ok(Some(value))

@@ -105,6 +105,12 @@ pub trait Handler {
             .ok_or(super::methods_browser::Failure::Unmounted)?
             .browser_manage(a, p)
     }
+    /// A preview is not a subscription and needs its own ownership check.
+    fn stored_transcript(&self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        self.downstream()
+            .ok_or_else(unknown_method)?
+            .stored_transcript(a, p)
+    }
     fn create_profile(
         &mut self,
         a: &AuthorityConnection,

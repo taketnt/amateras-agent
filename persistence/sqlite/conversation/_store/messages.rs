@@ -607,3 +607,35 @@ pub fn latest_conversation_boundary(
     let generation = super::sql_common::conversation_generation(db, source, session_key)?;
     Ok((generation > 0).then_some(generation))
 }
+
+/// Count the same display slots as a stored transcript, never the physical
+/// row count. Refuse oversized segments rather than loading them on every poll.
+pub fn display_message_count(db: &Connection, sid: &str) -> rusqlite::Result<usize> {
+    super::sql_common::in_one_read(db, |db| {
+        if !display_read_fits(db, &[sid.to_owned()], 4096, 8 * 1024 * 1024)? {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
+        let rows = super::stored_reads::display_generations(db, &[sid.to_owned()])?;
+        Ok(rows
+            .into_iter()
+            .map(|(_, slot)| slot)
+            .collect::<HashSet<_>>()
+            .len())
+    })
+}
+
+/// Check the actual message bodies, even if a session's counters are stale.
+pub(crate) fn display_read_fits(
+    db: &Connection,
+    ids: &[String],
+    rows: i64,
+    bytes: i64,
+) -> rusqlite::Result<bool> {
+    db.query_row(
+        "SELECT count(*)<=?2 AND coalesce(sum(n),0)<=?3 FROM
+        (SELECT length(CAST(body AS BLOB)) AS n FROM messages
+         WHERE session_id IN (SELECT value FROM json_each(?1)) LIMIT ?2+1)",
+        params![serde_json::json!(ids).to_string(), rows, bytes],
+        |r| r.get(0),
+    )
+}

@@ -613,3 +613,22 @@ crate::native::inputs::checks! {
         has_archived ["archived"] truthy,
     }
 }
+
+impl AuthorityConnection {
+    pub(crate) fn control_actor(
+        &self,
+        p: &Value,
+        transport: &str,
+    ) -> ControlResult<super::session_contract::SessionActor> {
+        self.session(p, "session:control")?;
+        if transport.trim().is_empty() {
+            return Err(denied());
+        }
+        Ok(super::session_contract::SessionActor {
+            subject: self.subject.clone(),
+            profile_id: self.profile.clone(),
+            capabilities: self.capabilities.iter().cloned().collect(),
+            transport_id: transport.into(),
+        })
+    }
+}

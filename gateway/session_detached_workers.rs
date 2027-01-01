@@ -264,3 +264,28 @@ crate::native::inputs::checks! {
         detached_workers_is_true ["detached_workers"] eq => true,
     }
 }
+
+/// Pick only an expired hold for the durable leader of the requested group.
+/// The owner must still compare the reservation again when committing its probe.
+pub fn expired_hold<'a>(
+    holds: &'a BTreeMap<String, Value>,
+    sid: &str,
+    leader: &str,
+    generation: i64,
+    now: f64,
+) -> Option<&'a Value> {
+    if sid.is_empty() || leader.is_empty() || generation < 1 || !now.is_finite() {
+        return None;
+    }
+    let mut found = holds.iter().filter(|(_, h)| {
+        h["target_session_id"] == sid
+            && h["admission_id"] == leader
+            && h["generation"] == generation
+    });
+    let (key, h) = found.next()?;
+    if found.next().is_some() || key.trim().is_empty() || h["execution_id"] != key.as_str() {
+        return None;
+    }
+    let deadline = h["check_deadline_at"].as_f64()?;
+    (deadline.is_finite() && deadline >= 0.0 && now >= deadline).then_some(h)
+}

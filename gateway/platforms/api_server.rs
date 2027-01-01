@@ -638,6 +638,8 @@ impl BrowserOrigins {
 fn capabilities(settings: &ListenerSettings) -> Value {
     let mut endpoints = json!({});
     for (name, method, path) in [
+        ("ui_preferences", "GET", "/api/ui-preferences"),
+        ("ui_preferences_update", "PATCH", "/api/ui-preferences"),
         ("health", "GET", "/health"),
         ("health_detailed", "GET", "/health/detailed"),
         ("skills", "GET", "/v1/skills"),
@@ -722,6 +724,7 @@ fn capabilities(settings: &ListenerSettings) -> Value {
     ] {
         features[name] = json!(false);
     }
+    features["ui_preferences"] = true.into();
     features["cors"] = (!settings.origins.0.is_empty()).into();
     features["inline_audio_input"] = settings.audio.into();
     features["max_concurrent_runs"] = settings.limit.into();
@@ -1149,6 +1152,39 @@ fn route(
         {
             return session_chat(req, runs, &encoded, stream, settings.audio);
         }
+    }
+    if path == "/api/ui-preferences" {
+        use crate::hermes_cli::web_routers::ui_preferences::Preferences;
+        let fail = |code| {
+            (
+                code,
+                match code {
+                    400 => "invalid_preference",
+                    422 => "invalid_preferences_patch",
+                    _ => "preferences_unavailable",
+                },
+            )
+        };
+        let store = Preferences::local().map_err(fail)?;
+        let doc = match req.method() {
+            Method::Get => store.get(),
+            Method::Patch => {
+                let mime = header(req, "Content-Type")?
+                    .unwrap_or_default()
+                    .split(';')
+                    .next()
+                    .unwrap_or_default()
+                    .trim();
+                if !mime.eq_ignore_ascii_case("application/json") {
+                    return Err((415, "expected_json"));
+                }
+                let body = read_json_limited(req, MAX_REQUEST_BYTES)?;
+                store.patch(&body)
+            }
+            _ => return Err((405, "method_not_allowed")),
+        }
+        .map_err(fail)?;
+        return Ok(json_reply(200, doc));
     }
     if path == "/api/sessions" || path.starts_with("/api/sessions/") {
         let method = req.method().as_str().to_owned();

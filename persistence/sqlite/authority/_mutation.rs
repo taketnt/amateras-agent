@@ -8,16 +8,23 @@ use super::{
 use crate::persistence::{
     authority::runtime::{mutation_receipt_key, parse_mutation, parse_project_membership},
     sqlite::conversation::_store::{
+        core::CANONICAL_BOT_CHAT_TITLE,
         local::POLICY_PREFIX,
         local_lineage::validate_local_lineage,
         model_config::compression_tip_on,
-        mutation_transcript::rewind_in_transaction,
+        mutation_transcript::rewind_with_handoff,
+        sessions::lineage,
         sql_common::resume_lineage_ids,
+        sql_common::RECOVERABLE_END_REASONS,
         titles,
         uid_projection::{active, id, stored_rows},
     },
 };
-use rusqlite::{params, Connection, Transaction};
+use crate::{
+    persistence::{authority::runtime::COMPACTED_TARGET_DETAIL, core::errors::AuthorityRefusal},
+    session_rules::turns::{split_user_originated_turn, typed_prompt_content},
+};
+use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde_json::{json, Value};
 
 #[allow(clippy::too_many_arguments)]
@@ -85,8 +92,8 @@ pub fn mutate_runtime_session(
         let mut affected = vec![sid.to_owned(), target.clone()];
         let mut result = match op {
             "rename" | "sidebar" | "archive" => {
-                affected = resume_lineage_ids(tx, sid).map_err(sql_error)?;
-                metadata(tx, sid, &affected, &payload)?
+                affected = lineage(tx, sid).map_err(sql_error)?;
+                metadata(tx, sid, &mut affected, &payload)?
             }
             "rewind" => {
                 require_idle(tx, &affected)?;
@@ -105,11 +112,16 @@ pub fn mutate_runtime_session(
         affected.sort();
         affected.dedup();
         for id in &affected {
-            tx.execute(
-                "UPDATE sessions SET runtime_revision=runtime_revision+1 WHERE id=?",
-                [id],
-            )
-            .map_err(sql_error)?;
+            if tx
+                .execute(
+                    "UPDATE sessions SET runtime_revision=runtime_revision+1 WHERE id=?",
+                    [id],
+                )
+                .map_err(sql_error)?
+                != 1
+            {
+                return Err(refuse("revision_conflict"));
+            }
         }
         let (updated, current) = _runtime::session(tx, sid)?;
         result["session_id"] = json!(sid);
@@ -133,31 +145,78 @@ pub fn mutate_runtime_session(
 fn metadata(
     tx: &Transaction<'_>,
     sid: &str,
-    ids: &[String],
+    ids: &mut Vec<String>,
     payload: &Value,
 ) -> RuntimeResult<Value> {
     let mut result = json!({});
+    let voice = payload["voice_chat"] == true;
+    let mut freed = None;
     for (key, v) in payload
         .as_object()
         .ok_or_else(|| refuse("invalid_params"))?
     {
         match key.as_str() {
+            "voice_chat" if voice => {
+                let tip = compression_tip_on(tx, sid).map_err(sql_error)?;
+                if tx.execute("UPDATE sessions SET model_config=json_set(coalesce(nullif(model_config,''),'{}'),'$._voice_chat',json('true')) WHERE id=?",[tip]).map_err(sql_error)?!=1{return Err(refuse("revision_conflict"))}
+            }
             "title" => {
                 let tip = compression_tip_on(tx, sid).map_err(sql_error)?;
-                if !titles::set_in_transaction(tx, &tip, v.as_str(), "user").map_err(sql_error)? {
-                    return Err(refuse("revision_conflict"));
-                }
-                let title = titles::get_session_title(tx, &tip).map_err(sql_error)?;
-                if title.is_none() {
-                    for id in ids {
-                        titles::set_in_transaction(tx, id, None, "user").map_err(sql_error)?;
+                let name =
+                    titles::sanitize_title(v.as_str()).map_err(|_| refuse("invalid_params"))?;
+                if !voice
+                    || titles::get_session_title(tx, &tip)
+                        .map_err(sql_error)?
+                        .is_none()
+                {
+                    freed = tx
+                        .query_row(
+                            "SELECT id FROM sessions WHERE title=? AND id<>?",
+                            params![name, tip],
+                            |r| r.get::<_, String>(0),
+                        )
+                        .optional()
+                        .map_err(sql_error)?;
+                    let written = match titles::set_in_transaction(
+                        tx,
+                        &tip,
+                        name.as_deref(),
+                        if voice { "derived" } else { "user" },
+                    ) {
+                        Err(rusqlite::Error::InvalidParameterName(_)) if voice => {
+                            freed = None;
+                            let next = titles::get_next_title_in_lineage(
+                                tx,
+                                name.as_deref().unwrap_or_default(),
+                            )
+                            .map_err(sql_error)?;
+                            titles::set_in_transaction(tx, &tip, Some(&next), "derived")
+                                .map_err(sql_error)?
+                        }
+                        Err(
+                            rusqlite::Error::InvalidParameterName(_)
+                            | rusqlite::Error::InvalidQuery,
+                        ) => return Err(refuse("invalid_params")),
+                        other => other.map_err(sql_error)?,
+                    };
+                    if !written {
+                        return Err(refuse("revision_conflict"));
+                    }
+                    if name.is_none() {
+                        for id in ids.iter().filter(|id| **id != tip) {
+                            if !titles::set_in_transaction(tx, id, None, "user")
+                                .map_err(sql_error)?
+                            {
+                                return Err(refuse("revision_conflict"));
+                            }
+                        }
                     }
                 }
-                result[key] = json!(title);
+                result[key] = json!(titles::get_session_title(tx, &tip).map_err(sql_error)?);
             }
             "project_membership" => {
                 let member = parse_project_membership(v)?;
-                for id in ids {
+                for id in ids.iter() {
                     tx.execute(
                         "UPDATE sessions SET project_id=? WHERE id=?",
                         params![member.stored_value(), id],
@@ -175,7 +234,7 @@ fn metadata(
 "archived"=>"UPDATE sessions SET archived=? WHERE id=?",
 _=>"UPDATE sessions SET last_read_at=CASE WHEN ? THEN 0.0 ELSE (julianday('now')-2440587.5)*86400 END WHERE id=?"
 };
-                for id in ids {
+                for id in ids.iter() {
                     tx.execute(statement, params![flag, id])
                         .map_err(sql_error)?;
                 }
@@ -184,6 +243,14 @@ _=>"UPDATE sessions SET last_read_at=CASE WHEN ? THEN 0.0 ELSE (julianday('now')
             _ => return Err(refuse("runtime_coordination_required")),
         }
     }
+    if payload["archived"] == true {
+        let segments = json!(ids).to_string();
+        let held=tx.execute("UPDATE sessions SET title=NULL,title_source=NULL WHERE title=? AND id IN (SELECT value FROM json_each(?))",params![CANONICAL_BOT_CHAT_TITLE,segments]).map_err(sql_error)?;
+        if held > 0 {
+            tx.execute("UPDATE sessions SET hidden=0,end_reason=CASE WHEN end_reason IN (SELECT value FROM json_each(?)) THEN NULL ELSE end_reason END WHERE id IN (SELECT value FROM json_each(?))",params![json!(RECOVERABLE_END_REASONS).to_string(),segments]).map_err(sql_error)?;
+        }
+    }
+    ids.extend(freed);
     Ok(result)
 }
 
@@ -193,30 +260,68 @@ fn rewind(tx: &Transaction<'_>, sid: &str, target: &str, payload: &Value) -> Run
         .ok_or_else(|| refuse("invalid_params"))?;
     let rows = stored_rows(tx, target).map_err(sql_error)?;
     let ids: Vec<_> = rows.iter().filter(|r| active(r)).filter_map(id).collect();
-    let row = rows
+    let unavailable = |compacted: bool| {
+        AuthorityRefusal::with_context(
+            "invalid_params",
+            Some("target_message_id"),
+            Some(if compacted {
+                COMPACTED_TARGET_DETAIL
+            } else {
+                "target user message is no longer in session history"
+            }),
+        )
+    };
+    let Some(row) = rows
         .iter()
         .find(|r| active(r) && id(r) == Some(rid) && r["role"] == "user")
-        .ok_or_else(|| refuse("invalid_params"))?;
-    if payload["preserve_compaction_handoff"] == true
-        || row["compacted"] == true
-        || row["compacted"] == 1
-    {
-        return Err(refuse("runtime_coordination_required"));
+    else {
+        let lineage = resume_lineage_ids(tx, target).map_err(sql_error)?;
+        let compacted:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM messages WHERE rowid=? AND session_id IN (SELECT value FROM json_each(?))
+        AND json_extract(body,'$.role')='user' AND (json_extract(body,'$.compacted')=1 OR (session_id<>? AND coalesce(json_extract(body,'$.active'),1)=1)))",
+            params![rid,json!(lineage).to_string(),target],|r|r.get(0)).map_err(sql_error)?;
+        return Err(unavailable(compacted).into());
+    };
+    let (handoff, live) = split_user_originated_turn(row);
+    let mut message = live.ok_or_else(|| unavailable(false))?;
+    if payload["preserve_compaction_handoff"] == true && handoff.is_none() {
+        return Err(unavailable(false).into());
     }
+    message["content"] = typed_prompt_content(&message["content"], row);
+    message["id"] = json!(rid);
+    message.as_object_mut().unwrap().retain(|key, _| {
+        !key.starts_with('_')
+            && !matches!(
+                key.as_str(),
+                "display_identity" | "display_order" | "active" | "compacted"
+            )
+    });
     let rev = tx
         .query_row("SELECT revision FROM sessions WHERE id=?", [target], |r| {
             r.get(0)
         })
         .map_err(sql_error)?;
-    let removed =
-        rewind_in_transaction(tx, target, rid, &ids, &row["content"], rev).map_err(sql_error)?;
-    let head = ids[..ids.len() - removed.len()].last();
-    tx.execute(
-        "UPDATE sessions SET runtime_generation=runtime_generation+1 WHERE id=?",
-        [sid],
+    let (removed, replacement) = rewind_with_handoff(
+        tx,
+        target,
+        rid,
+        &ids,
+        &row["content"],
+        rev,
+        handoff.as_ref(),
     )
     .map_err(sql_error)?;
+    let head = replacement.or_else(|| ids[..ids.len() - removed.len()].last().copied());
+    if tx
+        .execute(
+            "UPDATE sessions SET runtime_generation=runtime_generation+1 WHERE id=?",
+            [sid],
+        )
+        .map_err(sql_error)?
+        != 1
+    {
+        return Err(refuse("revision_conflict"));
+    }
     Ok(
-        json!({"rewound_count":removed.len(),"target_message":row,"new_head_id":head,"replacement_message_id":null}),
+        json!({"rewound_count":removed.len(),"target_message":message,"new_head_id":head,"replacement_message_id":replacement}),
     )
 }

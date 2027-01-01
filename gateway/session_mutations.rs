@@ -443,3 +443,65 @@ pub fn branch_session(
     }
     Ok(reply)
 }
+
+/// Hosts check their current binding before the write and invalidate cached
+/// state only once, after publication of the durable receipt.
+pub trait HistoryOwner {
+    fn authorize_history(
+        &self,
+        actor: &AuthorityConnection,
+        sid: &str,
+        operation: &str,
+    ) -> ControlResult<()>;
+    fn active_project(&self, project: &str) -> bool;
+    fn history_committed(&mut self, sid: &str, outcome: &MutationOutcome);
+}
+
+pub fn history_session(
+    store: &dyn SessionRuntimeRepository,
+    epoch: i64,
+    profile: &str,
+    actor: &AuthorityConnection,
+    params: &Value,
+    owner: &mut impl HistoryOwner,
+) -> ControlResult {
+    let sid = actor.session(params, "session:read")?;
+    actor.session(params, "session:control")?;
+    if actor.profile() != profile {
+        return Err(denied());
+    }
+    if !matches!(
+        params["operation"].as_str(),
+        Some("rewind" | "sidebar" | "archive" | "rename")
+    ) {
+        return Err(invalid());
+    }
+    let control = Control {
+        profile,
+        subject: actor.subject(),
+        capabilities: &["session:control"],
+    };
+    let outcome = mutate_session(
+        store,
+        epoch,
+        &control,
+        profile,
+        sid,
+        params,
+        |s, op| owner.authorize_history(actor, s, op).map_err(Into::into),
+        |id| owner.active_project(id),
+        |_, _, _| Err("invalid_params"),
+        |_, _| {},
+    )
+    .map_err(|e| match e {
+        PersistenceError::AuthorityRefusal(error) => error,
+        _ => AuthorityRefusal::new("storage_unavailable"),
+    })?;
+    let MutationResponse::Committed(result) = outcome else {
+        return Err(invalid());
+    };
+    if !result.replayed {
+        owner.history_committed(sid, &result)
+    }
+    Ok(Value::Object(result.result))
+}

@@ -620,3 +620,176 @@ crate::native::inputs::normalized! {
         content_strip ["content"] trim false false,
     }
 }
+
+const SUMMARY_END: &str =
+    "--- END OF CONTEXT SUMMARY — respond to the message below, not the summary above ---";
+const PRIOR_HEADER: &str = "[PRIOR CONTEXT — for reference only; not a new message]";
+const SUMMARY_DELIMITER: &str = "[END OF PRIOR CONTEXT — COMPACTION SUMMARY BELOW]";
+
+fn block_text(block: &Value) -> Option<&str> {
+    block.as_str().or_else(|| block["text"].as_str())
+}
+fn rewrite_text(block: &Value, text: &str) -> Value {
+    if block.is_string() {
+        return Value::from(text);
+    }
+    let mut copy = block.clone();
+    copy["text"] = Value::from(text);
+    copy
+}
+fn through_end(s: &str) -> &str {
+    s.find(SUMMARY_END)
+        .map_or(s, |i| &s[..i + SUMMARY_END.len()])
+}
+
+// A normal merge puts the live ask first. Legacy force-user-leading
+// compaction puts it after the summary. Never duplicate live media.
+fn summary_parts(content: &Value) -> (Value, Value) {
+    if let Some(s) = content.as_str() {
+        if let Some((prior, suffix)) = s.split_once(SUMMARY_DELIMITER) {
+            let prior = prior.trim();
+            return (
+                through_end(suffix.trim_start()).into(),
+                prior
+                    .strip_prefix(PRIOR_HEADER)
+                    .unwrap_or(prior)
+                    .trim_start()
+                    .into(),
+            );
+        }
+        let summary = through_end(s);
+        return (summary.into(), s[summary.len()..].trim_start().into());
+    }
+    let Some(parts) = content.as_array() else {
+        return (content.clone(), Value::Null);
+    };
+    for (i, part) in parts.iter().enumerate() {
+        if let Some((before, after)) =
+            block_text(part).and_then(|s| s.split_once(SUMMARY_DELIMITER))
+        {
+            let mut live = parts[..i].to_vec();
+            if !before.trim().is_empty() {
+                live.push(rewrite_text(part, before))
+            }
+            if let Some(j) = live.iter().position(|v| {
+                block_text(v).is_some_and(|text| text.trim_start().starts_with(PRIOR_HEADER))
+            }) {
+                if let Some(rest) =
+                    block_text(&live[j]).and_then(|s| s.trim_start().strip_prefix(PRIOR_HEADER))
+                {
+                    if rest.trim().is_empty() {
+                        live.remove(j);
+                    } else {
+                        live[j] = rewrite_text(&live[j], rest.trim_start())
+                    }
+                }
+            }
+            let suffix = through_end(after.trim_start());
+            let handoff = if suffix.is_empty() {
+                vec![]
+            } else {
+                vec![rewrite_text(part, suffix)]
+            };
+            return (handoff.into(), live.into());
+        }
+    }
+    let mut summary = Vec::new();
+    let mut live = Vec::new();
+    for (i, part) in parts.iter().enumerate() {
+        let Some(text) = block_text(part) else {
+            continue;
+        };
+        let head = through_end(text);
+        summary.push(rewrite_text(part, head));
+        if head.ends_with(SUMMARY_END) {
+            let rest = text[head.len()..].trim_start();
+            if !rest.is_empty() {
+                live.push(rewrite_text(part, rest))
+            }
+            live.extend_from_slice(&parts[i + 1..]);
+            break;
+        }
+    }
+    (summary.into(), live.into())
+}
+
+/// Project the durable summary and the human turn independently.
+pub fn split_user_originated_turn(row: &Value) -> (Option<Value>, Option<Value>) {
+    use crate::agent::compaction::row_kinds::{classify_row, is_summary_carrier, RowKind};
+    if row["role"] != "user" {
+        return (None, None);
+    }
+    let mut live = row.clone();
+    let summary = is_summary_carrier(row);
+    let handoff = if summary {
+        let (content, ask) = summary_parts(&row["content"]);
+        live["content"] = ask;
+        let mut h = serde_json::json!({"role":"user","content":content,"display_kind":"hidden","_compressed_summary":true});
+        if !row["timestamp"].is_null() {
+            h["timestamp"] = row["timestamp"].clone()
+        }
+        if let Some(flag) = row.get("_compressed_summary_has_user_turn") {
+            h["_compressed_summary_has_user_turn"] = Value::Bool(flag == true || flag == 1)
+        }
+        Some(h)
+    } else {
+        None
+    };
+    let kind = &row["display_kind"];
+    if (!kind.is_null() && kind != "" && kind != if summary { "hidden" } else { "steer" })
+        || row["display_metadata"]["model_only"] == true
+    {
+        return (handoff, None);
+    }
+    let fields = live.as_object_mut().unwrap();
+    for key in [
+        "_compressed_summary",
+        "_compressed_summary_has_user_turn",
+        "_db_persisted",
+        "display_kind",
+        "display_metadata",
+        "api_content",
+        "codex_message_items",
+        "_api_content",
+        "_api_content_hash",
+    ] {
+        fields.remove(key);
+    }
+    if summary {
+        fields.remove("_row_id");
+    }
+    if fields.contains_key("anthropic_content_blocks")
+        || fields.contains_key("bedrock_content_blocks")
+    {
+        let content = live["content"].clone();
+        super::turn_spans::rewrite_user_content(&mut live, content);
+    }
+    for key in ["reactions", "presentation"] {
+        if let Some(value) = row["display_metadata"].get(key) {
+            live["display_metadata"][key] = value.clone()
+        }
+    }
+    (
+        handoff,
+        (classify_row(&live) == RowKind::UserReal).then_some(live),
+    )
+}
+
+pub fn typed_prompt_content(content: &Value, row: &Value) -> Value {
+    use crate::agent::turn_context::PRE_LLM_BLOCK_WITHHELD_PROMPT as PLACEHOLDER;
+    let Some(prompt) = row["display_metadata"]["withheld_prompt"].as_str() else {
+        return content.clone();
+    };
+    if let Some(text) = content.as_str() {
+        return text.replace(PLACEHOLDER, prompt).into();
+    }
+    let mut copy = content.clone();
+    if let Some(parts) = copy.as_array_mut() {
+        for part in parts {
+            if let Some(text) = part["text"].as_str() {
+                part["text"] = text.replace(PLACEHOLDER, prompt).into()
+            }
+        }
+    }
+    copy
+}

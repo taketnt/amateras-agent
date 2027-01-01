@@ -172,6 +172,92 @@ crate::native::inputs::checks! {
     }
 }
 
+/// Filter withdrawn sources and unavailable catalog pins before planning or
+/// caching. A held candidate remains visible but is not a runnable update.
+pub fn profile_checks(
+    snapshot: &Value,
+    removed: &[Value],
+    catalog: &[Value],
+) -> Result<Vec<Value>, &'static str> {
+    use super::plugin_catalog::match_removed;
+    use super::plugins_cmd_catalog::same_source_catalog;
+    let mut rows = run_checks(snapshot)?;
+    for row in &mut rows {
+        let name = row["name"].as_str().ok_or("missing plugin name")?;
+        let old = &snapshot["installed"][name];
+        let next = &snapshot["staged"][name];
+        let source = old["source"]
+            .as_str()
+            .unwrap_or_default()
+            .split('#')
+            .next()
+            .unwrap_or_default();
+        let recalled = [
+            name,
+            source,
+            next["repo"].as_str().unwrap_or_default(),
+            old["catalog_name"].as_str().unwrap_or_default(),
+        ]
+        .into_iter()
+        .any(|s| !s.is_empty() && match_removed(s, removed).is_some());
+        let invalid_pin = if row["class"] == "catalog" && row["latest"].is_string() {
+            let id = old["catalog_name"].as_str().unwrap_or(name);
+            let mut matches = catalog.iter().filter(|v| v["name"] == id);
+            match (matches.next(), matches.next()) {
+                (Some(entry), None) => {
+                    entry["sha"] != row["latest"] || !same_source_catalog(entry, next)
+                }
+                _ => true,
+            }
+        } else {
+            false
+        };
+        if recalled
+            || invalid_pin
+            || (row["update_available"] == true
+                && (old["owned"] != true
+                    || !old["pinned"].is_boolean()
+                    || old["manifest"]["name"] != name
+                    || next["manifest"]["update_url"] != old["update_url"]
+                    || next["repo"]
+                        .as_str()
+                        .is_none_or(|s| s.contains(['@', '?', '#']))))
+        {
+            row["needs_fixing"] = json!("unverified installation or withdrawn source");
+            row["update_available"] = Value::Null;
+            row["latest"] = Value::Null;
+        } else if old["held_with_ref"] == true {
+            row["update_available"] = json!(false);
+            row["reason"] = json!("pinned revision");
+        }
+    }
+    Ok(rows)
+}
+
+/// Held is used by the planner but is not part of the v1 check result.
+pub fn public_check_results(rows: &[Value]) -> Vec<Value> {
+    rows.iter()
+        .map(|r| {
+            let mut out = json!({});
+            for k in [
+                "name",
+                "class",
+                "current",
+                "latest",
+                "update_available",
+                "needs_fixing",
+                "min_hermes",
+                "reason",
+            ] {
+                if let Some(value) = r.get(k) {
+                    out[k] = value.clone()
+                }
+            }
+            out
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

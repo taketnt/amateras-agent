@@ -234,10 +234,20 @@ impl Transport {
             "plugins.manage"
                 if matches!(
                     p["action"].as_str(),
-                    Some("settings" | "toggle" | "auto_update")
+                    Some(
+                        "settings"
+                            | "toggle"
+                            | "auto_update"
+                            | "check"
+                            | "update"
+                            | "update_all"
+                            | "remove"
+                    )
                 ) =>
             {
-                let cap = if p["action"] == "auto_update" && p["enable"].is_null() {
+                let cap = if p["action"] == "check"
+                    || (p["action"] == "auto_update" && p["enable"].is_null())
+                {
                     "session:read"
                 } else {
                     "session:control"

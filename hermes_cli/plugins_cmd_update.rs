@@ -72,6 +72,86 @@ crate::native::inputs::checks! {
     }
 }
 
+/// Gateway decisions carry only public review data or a private publication
+/// proposal. The latter must never be returned as a client result.
+#[derive(Debug)]
+pub enum UpdateDecision {
+    Current,
+    Review(Value),
+    Publish(Value),
+}
+
+pub fn review_update(
+    snapshot: &Value,
+    name: &str,
+    accept: bool,
+    force: bool,
+) -> Result<UpdateDecision, &'static str> {
+    use super::plugins_cmd_catalog::capability_changes;
+    use super::plugins_cmd_git::normalize_exact_revision;
+    use super::plugins_cmd_install::snapshot_generation;
+    snapshot_generation(snapshot)?;
+    let old = &snapshot["installed"][name];
+    let next = &snapshot["staged"][name];
+    if old["held_with_ref"] == true
+        || old["pinned"] != false
+        || old["owned"] != true
+        || old["manifest"]["name"] != name
+        || old["manifest"]["update_url"] != next["manifest"]["update_url"]
+    {
+        return Err("unmanaged or held installation");
+    }
+    let args = json!({"name":name,"force":force});
+    let proposal = match stage_proposal(snapshot, &args, true) {
+        Ok(plan) => plan,
+        Err("plugin scan blocked publication") => {
+            let verdict = match next["scan"].as_str() {
+                Some("caution") => "caution",
+                Some("dangerous") => "dangerous",
+                _ => "blocked",
+            };
+            return Ok(UpdateDecision::Review(
+                json!({"name":name,"ok":false,"scan_blocked":true,
+                "scan_verdict":verdict,"scan_findings":[],"error":"Plugin scan requires review"}),
+            ));
+        }
+        Err(e) => return Err(e),
+    };
+    let current = normalize_exact_revision(old["revision"].as_str().unwrap_or(""))?;
+    if proposal["revision"] == current {
+        return Ok(UpdateDecision::Current);
+    }
+    let delta = capability_changes(&old["manifest"], &next["manifest"]);
+    let changes = delta.as_object().ok_or("invalid capability changes")?;
+    if !changes.is_empty() && !accept {
+        let mut lines = Vec::new();
+        for (key, values) in changes {
+            let labels = values
+                .as_array()
+                .ok_or("invalid additions")?
+                .iter()
+                .map(|v| {
+                    v.as_str()
+                        .filter(|s| {
+                            !s.is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)
+                        })
+                        .ok_or("invalid capability label")
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            lines.push(format!("{key}: {}", labels.join(", ")));
+        }
+        return Ok(UpdateDecision::Review(
+            json!({"name":name,"ok":false,"sha":proposal["revision"],
+            "consent_required":true,"delta":delta,"delta_lines":lines,"error":"Additional capabilities require review"}),
+        ));
+    }
+    let mut plan = proposal;
+    plan["capability_changes"] = delta;
+    plan["accept_capabilities"] = json!(accept);
+    plan["force"] = json!(force);
+    Ok(UpdateDecision::Publish(plan))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

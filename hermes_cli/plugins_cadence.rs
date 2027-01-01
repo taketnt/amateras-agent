@@ -131,6 +131,37 @@ crate::native::inputs::checks! {
     }
 }
 
+/// Cache only verified public Git revision hints. A stale hint must not
+/// survive a new check that reports a held or unavailable revision.
+pub fn profile_check_cache(rows: &[Value], installs: &Map<String, Value>) -> Vec<Value> {
+    let eligible: Vec<_> = rows
+        .iter()
+        .filter(|row| {
+            let Some(name) = row["name"].as_str() else {
+                return false;
+            };
+            let Some(old) = installs.get(name) else {
+                return false;
+            };
+            let source = old["source"].as_str().unwrap_or_default();
+            let (repo, subdir) = source
+                .split_once('#')
+                .map_or((source, None), |(s, d)| (s, Some(d)));
+            !repo.contains(['@', '?'])
+                && super::plugins_cmd_git::canonical_source(repo, subdir).as_deref() == Ok(source)
+                && old["revision"]
+                    .as_str()
+                    .is_some_and(super::plugin_catalog::exact_sha)
+                && old["held_with_ref"] != true
+                && old["pinned"] == false
+                && row["held"] != true
+                && row["needs_fixing"].is_null()
+        })
+        .cloned()
+        .collect();
+    record_check_results(&eligible, installs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

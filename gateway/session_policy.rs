@@ -391,3 +391,24 @@ crate::native::inputs::fields! {
         enabled => false,
     }
 }
+
+crate::native::inputs::required! {
+    Config {
+        agent,
+        model,
+    }
+    Entry {
+        path,
+    }
+    Params {
+        base_url,
+        client,
+        client_env,
+        cwd,
+        max_turns,
+        provider,
+        reasoning,
+        run_budget,
+        service_tier,
+    }
+}

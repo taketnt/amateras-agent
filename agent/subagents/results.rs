@@ -306,3 +306,15 @@ crate::native::inputs::fields! {
         targets,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        summary,
+    }
+    Item {
+        text,
+    }
+    Tc {
+        id,
+    }
+}

@@ -164,3 +164,14 @@ crate::native::inputs::fields! {
         enabled => true,
     }
 }
+
+crate::native::inputs::required! {
+    ApiKwargs {
+        timeout,
+    }
+    Prepared {
+        aggregator,
+        aggregator_temperature,
+        messages,
+    }
+}

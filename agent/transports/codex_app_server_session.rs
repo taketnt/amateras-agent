@@ -435,3 +435,15 @@ crate::native::inputs::fields! {
 }
 
 pub const STDERR_TAIL_LINES: usize = 12;
+
+crate::native::inputs::required! {
+    Ch {
+        path,
+    }
+    Params {
+        reason,
+    }
+    TurnObj {
+        error,
+    }
+}

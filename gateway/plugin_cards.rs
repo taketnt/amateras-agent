@@ -258,3 +258,16 @@ crate::native::inputs::fields! {
         plugin_id,
     }
 }
+
+crate::native::inputs::required! {
+    Card {
+        directive,
+    }
+    Normalized {
+        card_id,
+        text,
+    }
+    Raw {
+        directive,
+    }
+}

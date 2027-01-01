@@ -418,6 +418,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Current {
+        status,
+    }
+    Queued {
+        status,
+    }
+    Row {
+        content,
+        error,
+        execution_id,
+        for_failure,
+        job,
+        job_json,
+        owner_pid,
+        owner_process_id,
+        owner_started_at,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

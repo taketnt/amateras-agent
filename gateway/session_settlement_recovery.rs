@@ -316,3 +316,43 @@ crate::native::inputs::fields! {
         error_surface,
     }
 }
+
+crate::native::inputs::required! {
+    Captured {
+        result,
+        session_usage,
+    }
+    CapturedResult {
+        failure_reason,
+        last_reasoning,
+        persisted_turn,
+        unsaved,
+        warning,
+    }
+    Complete {
+        status,
+        text,
+    }
+    Current {
+        status,
+    }
+    Member {
+        admission_id,
+    }
+    Row {
+        admission_id,
+        generation,
+        target_session_id,
+    }
+    Settled {
+        outcome,
+    }
+    Settlement {
+        prepared,
+        response,
+        settled,
+    }
+    Stored {
+        result,
+    }
+}

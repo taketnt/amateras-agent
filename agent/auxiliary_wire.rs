@@ -41,3 +41,9 @@ crate::native::inputs::fields! {
         model,
     }
 }
+
+crate::native::inputs::required! {
+    Kwargs {
+        messages,
+    }
+}

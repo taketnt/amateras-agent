@@ -111,3 +111,10 @@ pub fn bind_init_fallback_runtime(
     runtime["_fallback_activated"] = true.into();
     true
 }
+
+crate::native::inputs::required! {
+    Fb {
+        model,
+        provider,
+    }
+}

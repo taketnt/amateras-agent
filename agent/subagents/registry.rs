@@ -255,3 +255,9 @@ crate::native::inputs::fields! {
         subagent_id,
     }
 }
+
+crate::native::inputs::required! {
+    Prev {
+        owner_agent_session_id,
+    }
+}

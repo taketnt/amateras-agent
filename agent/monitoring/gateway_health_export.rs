@@ -114,6 +114,24 @@ pub fn lookup_severity_names(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::required! {
+    Sdk {
+        batch_log_record_processor ["BatchLogRecordProcessor"],
+        invalid_span_id ["INVALID_SPAN_ID"],
+        invalid_trace_id ["INVALID_TRACE_ID"],
+        log_record ["LogRecord"],
+        logger_provider ["LoggerProvider"],
+        meter_provider ["MeterProvider"],
+        observation ["Observation"],
+        otlplog_exporter ["OTLPLogExporter"],
+        otlpmetric_exporter ["OTLPMetricExporter"],
+        periodic_exporting_metric_reader ["PeriodicExportingMetricReader"],
+        resource ["Resource"],
+        severity_number ["SeverityNumber"],
+        trace_flags ["TraceFlags"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

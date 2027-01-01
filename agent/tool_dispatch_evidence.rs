@@ -29,3 +29,9 @@ pub fn refuse_unrecorded_dispatch(
     }
     check()
 }
+
+crate::native::inputs::required! {
+    Frame {
+        policy,
+    }
+}

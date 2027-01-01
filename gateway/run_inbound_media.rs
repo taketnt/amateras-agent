@@ -319,3 +319,9 @@ pub fn unprepared_user_text(
     }
     out.join("\n")
 }
+
+crate::native::inputs::required! {
+    Media {
+        length,
+    }
+}

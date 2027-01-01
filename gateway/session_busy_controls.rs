@@ -247,3 +247,31 @@ crate::native::inputs::fields! {
         busy_input_mode,
     }
 }
+
+crate::native::inputs::required! {
+    Committed {
+        media,
+        media_types,
+    }
+    Execution {
+        execution_generation,
+    }
+    Named {
+        submission,
+    }
+    Params {
+        execution_generation,
+        profile,
+        text,
+        value,
+    }
+    Reference {
+        path,
+    }
+    Result {
+        status,
+    }
+    Row {
+        status,
+    }
+}

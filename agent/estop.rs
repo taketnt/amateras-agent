@@ -44,3 +44,9 @@ crate::native::inputs::fields! {
         reason || null,
     }
 }
+
+crate::native::inputs::required! {
+    State {
+        reason,
+    }
+}

@@ -532,3 +532,12 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::required! {
+    ApiKwargs {
+        tools,
+    }
+    Block {
+        thinking,
+    }
+}

@@ -631,3 +631,18 @@ crate::native::inputs::fields! {
         data,
     }
 }
+
+crate::native::inputs::required! {
+    Block {
+        content,
+    }
+    Content {
+        text_summary,
+    }
+    Msg {
+        content,
+    }
+    Nxt {
+        content,
+    }
+}

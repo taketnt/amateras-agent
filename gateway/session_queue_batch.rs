@@ -445,3 +445,38 @@ crate::native::inputs::fields! {
         reply_to,
     }
 }
+
+crate::native::inputs::required! {
+    Descriptor {
+        identity,
+    }
+    Item {
+        size,
+    }
+    Media {
+        media,
+    }
+    Merged {
+        identities,
+    }
+    Native {
+        event,
+    }
+    Payload {
+        text,
+    }
+    Prepared {
+        admission_id,
+        goal_reply,
+        payload,
+        submission_ids,
+    }
+    Row {
+        admission_id,
+        goal_reply,
+        payload,
+        principal_id,
+        request_id,
+        seq,
+    }
+}

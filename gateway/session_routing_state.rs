@@ -109,3 +109,9 @@ impl SessionStoreHost {
         &self.stripes[h.finish() as usize % self.stripes.len()]
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        session_id,
+    }
+}

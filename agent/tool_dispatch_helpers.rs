@@ -493,3 +493,21 @@ crate::native::inputs::fields! {
         text_summary,
     }
 }
+
+crate::native::inputs::required! {
+    Args {
+        patch,
+    }
+    BlockBody {
+        error,
+    }
+    Entry {
+        name,
+    }
+    Item {
+        text,
+    }
+    Value {
+        text_summary,
+    }
+}

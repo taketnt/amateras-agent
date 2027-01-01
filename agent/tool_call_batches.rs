@@ -242,3 +242,12 @@ crate::native::inputs::fields! {
         tool_use_id ["toolUseId"],
     }
 }
+
+crate::native::inputs::required! {
+    Block {
+        tool_use ["toolUse"],
+    }
+    Entry {
+        name,
+    }
+}

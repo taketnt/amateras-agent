@@ -272,3 +272,9 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::required! {
+    Rebuilt {
+        content,
+    }
+}

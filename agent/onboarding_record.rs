@@ -336,6 +336,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Current {
+        facts,
+    }
+    Holder {
+        step,
+        was_active,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

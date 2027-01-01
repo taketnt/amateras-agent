@@ -201,3 +201,17 @@ crate::native::inputs::fields! {
         path,
     }
 }
+
+crate::native::inputs::required! {
+    Descriptor {
+        state,
+    }
+    Grant {
+        profile_id,
+        subject,
+    }
+    Scope {
+        path,
+        type_field ["type"],
+    }
+}

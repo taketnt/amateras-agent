@@ -283,3 +283,9 @@ crate::native::inputs::fields! {
         channel_overrides,
     }
 }
+
+crate::native::inputs::required! {
+    Section {
+        channel_overrides,
+    }
+}

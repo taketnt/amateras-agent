@@ -61,3 +61,9 @@ crate::native::inputs::fields! {
         state,
     }
 }
+
+crate::native::inputs::required! {
+    Descriptor {
+        instance_id,
+    }
+}

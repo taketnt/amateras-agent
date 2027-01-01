@@ -449,3 +449,13 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::required! {
+    Item {
+        encrypted_content,
+    }
+    Part {
+        image_url,
+        text,
+    }
+}

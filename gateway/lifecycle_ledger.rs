@@ -148,3 +148,18 @@ crate::native::inputs::fields! {
 
 pub const OOM_WINDOW_S: f64 = 900.0;
 pub const STATE_DB_INTEGRITY_DEADLINE_S: f64 = 1800.0;
+
+crate::native::inputs::required! {
+    Claim {
+        prior_oom_kill_seen,
+    }
+    Evidence {
+        oom_kill_seen,
+    }
+    Prior {
+        boot_id,
+    }
+    Record {
+        seconds,
+    }
+}

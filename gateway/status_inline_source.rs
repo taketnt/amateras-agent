@@ -164,3 +164,15 @@ pub fn recognizable_launcher(tokens: &[String], names: &BTreeSet<String>) -> boo
 }
 
 crate::native::patterns::compiled!(ASSIGNED_ARGV_PATTERN, r#"\bsys\.argv\s*=\s*\[(.*?)\]\s*;"#);
+
+crate::native::inputs::required! {
+    Launcher {
+        target,
+    }
+    Match {
+        target,
+    }
+    Wrapped {
+        b64,
+    }
+}

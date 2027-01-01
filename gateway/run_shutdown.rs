@@ -111,3 +111,16 @@ crate::native::inputs::fields! {
         thread_id,
     }
 }
+
+crate::native::inputs::required! {
+    Info {
+        pause_reason,
+    }
+    Job {
+        elapsed_s,
+        job_id,
+    }
+    Run {
+        restart_safe,
+    }
+}

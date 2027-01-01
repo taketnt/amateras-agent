@@ -314,6 +314,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Merged {
+        schedule,
+        timezone,
+    }
+    Receipt {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

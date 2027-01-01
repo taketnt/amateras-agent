@@ -130,3 +130,10 @@ crate::native::inputs::fields! {
         interrupted,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        admission_id,
+        status,
+    }
+}

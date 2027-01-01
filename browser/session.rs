@@ -122,3 +122,14 @@ crate::native::inputs::fields! {
         session_name => "",
     }
 }
+
+crate::native::inputs::required! {
+    Info {
+        features,
+        session_name,
+    }
+    SessionInfo {
+        cdp_url,
+        real_profile_choice,
+    }
+}

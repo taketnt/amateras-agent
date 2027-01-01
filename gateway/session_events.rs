@@ -312,3 +312,20 @@ crate::native::inputs::fields! {
         tool_id || "",
     }
 }
+
+crate::native::inputs::required! {
+    Frame {
+        params,
+    }
+    Progress {
+        at,
+        done,
+        generation,
+        started,
+        tools,
+    }
+    Replay {
+        events,
+        snapshot_required,
+    }
+}

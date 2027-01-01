@@ -182,3 +182,10 @@ crate::native::inputs::fields! {
         ext => "",
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        mime,
+        path,
+    }
+}

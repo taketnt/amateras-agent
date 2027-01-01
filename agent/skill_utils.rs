@@ -643,3 +643,15 @@ crate::native::inputs::fields! {
 pub const PROJECT_ROOT_MAX_DEPTH: usize = 64;
 pub const SKILL_PROMPT_DESC_LIMIT: usize = 60;
 pub const SKILL_PROMPT_DESC_LIMIT_MAX: usize = 1024;
+
+crate::native::inputs::required! {
+    Entry {
+        name,
+    }
+    Item {
+        default_field ["default"],
+    }
+    Var {
+        key,
+    }
+}

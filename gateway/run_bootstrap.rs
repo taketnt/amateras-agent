@@ -171,6 +171,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Descriptor {
+        drain_reason,
+    }
+    Outcome {
+        cancelled,
+        plan_restored,
+    }
+    Params {
+        store_pause,
+    }
+}
+
 #[cfg(test)]
 mod identify_tests {
     use super::*;

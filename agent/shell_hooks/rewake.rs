@@ -280,3 +280,20 @@ crate::native::inputs::fields! {
         edit_path,
     }
 }
+
+crate::native::inputs::required! {
+    Args {
+        path,
+    }
+    Event {
+        session_key,
+    }
+    Result {
+        error,
+        returncode,
+        timed_out,
+    }
+    WakeEvent {
+        session_key,
+    }
+}

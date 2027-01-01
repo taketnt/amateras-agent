@@ -201,3 +201,37 @@ crate::native::inputs::fields! {
         stop_generation,
     }
 }
+
+crate::native::inputs::required! {
+    Head {
+        owner_epoch,
+    }
+    Hold {
+        admission_id,
+        check_deadline_at,
+        execution_id,
+        first_detected_at,
+        generation,
+        pid,
+        target_session_id,
+    }
+    Params {
+        admission_id,
+        execution_generation,
+    }
+    Record {
+        admission_id,
+        birth,
+        execution_id,
+        generation,
+        pid,
+        socket,
+    }
+    Row {
+        admission_id,
+        generation,
+        owner_epoch,
+        status,
+        target_session_id,
+    }
+}

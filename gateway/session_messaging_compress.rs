@@ -119,3 +119,12 @@ crate::native::inputs::fields! {
         expected_generation,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        expected_revision,
+        operation,
+        payload,
+        request_id,
+    }
+}

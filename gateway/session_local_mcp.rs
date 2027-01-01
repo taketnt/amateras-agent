@@ -150,3 +150,36 @@ crate::native::inputs::fields! {
         type_field ["type"] => "stdio",
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        fingerprint,
+        names,
+        schemas,
+        scope,
+    }
+    Err {
+        loc,
+        type_field ["type"],
+    }
+    Payload {
+        mcp_servers,
+    }
+    Prepared {
+        snapshot,
+    }
+    Receipt {
+        policy,
+        session_id,
+    }
+    Result {
+        mcp_servers,
+    }
+    Spec {
+        args,
+        command,
+        name,
+        type_field ["type"],
+        url,
+    }
+}

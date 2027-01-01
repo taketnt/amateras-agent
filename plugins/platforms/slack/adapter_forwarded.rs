@@ -96,3 +96,15 @@ crate::native::inputs::fields! {
 
 pub const SLACK_FORWARDS_MAX_CHARS: usize = 8000;
 pub const DEDUPE_MIN_CHARS: usize = 20;
+
+crate::native::inputs::required! {
+    Att {
+        blocks,
+        channel_id,
+        channel_name,
+        ts,
+    }
+    Message {
+        blocks,
+    }
+}

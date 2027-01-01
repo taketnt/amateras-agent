@@ -304,6 +304,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Msg {
+        content,
+    }
+    Row {
+        api_content,
+        content,
+        display_kind,
+        display_metadata,
+        effect_disposition,
+        finish_reason,
+        observed,
+        platform_message_id,
+        role,
+        timestamp,
+        tool_call_id,
+        tool_calls,
+        tool_name,
+    }
+}
+
 #[cfg(test)]
 mod session_diagnostic_tests {
     use super::*;

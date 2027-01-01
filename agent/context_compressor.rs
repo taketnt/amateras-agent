@@ -311,6 +311,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Kwargs {
+        session_db,
+    }
+    Msg {
+        tool_calls,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

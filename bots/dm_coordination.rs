@@ -135,3 +135,19 @@ crate::native::inputs::fields! {
         error,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        command,
+        delivery_id,
+        dm_file,
+        label,
+    }
+    Record {
+        status,
+    }
+    Started {
+        detail,
+        error,
+    }
+}

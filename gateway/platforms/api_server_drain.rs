@@ -94,3 +94,10 @@ impl DrainGate {
         true
     }
 }
+
+crate::native::inputs::required! {
+    State {
+        abandoned,
+        ran,
+    }
+}

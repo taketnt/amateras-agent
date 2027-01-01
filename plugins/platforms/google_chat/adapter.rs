@@ -967,3 +967,23 @@ crate::native::inputs::fields! {
         type_field ["type"] => "",
     }
 }
+
+crate::native::inputs::required! {
+    Body {
+        cards_v2 ["cardsV2"],
+    }
+    Card {
+        card,
+    }
+    Envelope {
+        message,
+        thread_name,
+    }
+    Extra {
+        service_account_json,
+    }
+    Member {
+        member,
+        name,
+    }
+}

@@ -130,3 +130,26 @@ crate::native::inputs::fields! {
         model,
     }
 }
+
+crate::native::inputs::required! {
+    Child {
+        task_index,
+    }
+    Fields {
+        agent_running,
+        created,
+        last_activity,
+        model,
+        provider,
+        session_id,
+        title,
+        tokens,
+    }
+    Row {
+        elapsed,
+        model,
+        session_id,
+        session_key,
+        state,
+    }
+}

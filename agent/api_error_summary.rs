@@ -227,3 +227,12 @@ crate::native::inputs::fields! {
         message,
     }
 }
+
+crate::native::inputs::required! {
+    Err {
+        message,
+    }
+    Payload {
+        message,
+    }
+}

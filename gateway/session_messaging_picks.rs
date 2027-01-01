@@ -196,3 +196,17 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        expected_revision,
+        operation,
+        payload,
+        request_id,
+    }
+    Payload {
+        effort,
+        model,
+        reasoning,
+    }
+}

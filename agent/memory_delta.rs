@@ -356,3 +356,13 @@ crate::native::inputs::fields! {
         target,
     }
 }
+
+crate::native::inputs::required! {
+    Message {
+        api_content,
+        tool_call_id,
+    }
+    Result {
+        target,
+    }
+}

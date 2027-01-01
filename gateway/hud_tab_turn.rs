@@ -115,3 +115,9 @@ crate::native::inputs::fields! {
         batch_ids,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        payload,
+    }
+}

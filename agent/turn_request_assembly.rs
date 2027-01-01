@@ -154,3 +154,12 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::required! {
+    Am {
+        content,
+    }
+    Prepared {
+        messages,
+    }
+}

@@ -1104,6 +1104,69 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    ApiKwargs {
+        model_id ["modelId"],
+    }
+    ApiMsg {
+        content,
+    }
+    Current {
+        comments,
+        data,
+        fields,
+    }
+    DeltasWereSent {
+        yes,
+    }
+    ErrorObj {
+        code,
+        message,
+    }
+    FirstDeltaFired {
+        done,
+    }
+    LastChunkTime {
+        t,
+    }
+    Merged {
+        require_parameters,
+        sort,
+    }
+    ModelExtra {
+        reasoning_content,
+    }
+    PromptProgress {
+        progress,
+    }
+    ProviderToolInFlight {
+        yes,
+    }
+    Result {
+        error,
+        partial_tool_names,
+        response,
+    }
+    State {
+        cancelled,
+        current,
+        discarded_bytes,
+        discarded_chunks,
+    }
+    StreamAttemptState {
+        cancelled,
+        current,
+    }
+    Tc {
+        function,
+        id,
+        type_field ["type"],
+    }
+    TcDict {
+        function,
+    }
+}
+
 #[cfg(test)]
 mod chat_recovery_tests {
     use super::*;

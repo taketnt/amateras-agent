@@ -283,3 +283,12 @@ crate::native::inputs::fields! {
 }
 
 pub const GOAL_CHARS: usize = 160;
+
+crate::native::inputs::required! {
+    Known {
+        path,
+    }
+    Row {
+        path,
+    }
+}

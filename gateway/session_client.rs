@@ -55,3 +55,11 @@ crate::native::inputs::fields! {
         kind,
     }
 }
+
+crate::native::inputs::required! {
+    Value {
+        kind,
+        name,
+        version,
+    }
+}

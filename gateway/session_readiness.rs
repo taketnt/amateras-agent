@@ -47,3 +47,9 @@ crate::native::inputs::fields! {
         provider || null,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        profile,
+    }
+}

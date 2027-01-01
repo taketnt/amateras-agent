@@ -210,3 +210,9 @@ crate::native::inputs::fields! {
         show_commentary,
     }
 }
+
+crate::native::inputs::required! {
+    Part {
+        text,
+    }
+}

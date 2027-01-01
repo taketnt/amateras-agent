@@ -235,3 +235,9 @@ crate::native::inputs::fields! {
         result,
     }
 }
+
+crate::native::inputs::required! {
+    Frame {
+        id,
+    }
+}

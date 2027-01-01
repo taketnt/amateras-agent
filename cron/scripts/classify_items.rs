@@ -127,6 +127,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Data {
+        items,
+    }
+    Obj {
+        index_field ["index"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

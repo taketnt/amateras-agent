@@ -1408,6 +1408,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Values {
+        schedule,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

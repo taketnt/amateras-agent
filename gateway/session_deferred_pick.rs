@@ -142,3 +142,22 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        application_id,
+        principal_id,
+    }
+    Params {
+        payload,
+        request_id,
+    }
+    Pick {
+        payload,
+        reasoning,
+    }
+    Result {
+        confirm,
+        reason,
+    }
+}

@@ -152,10 +152,11 @@ pub fn normalize_converse_response(response: &Value) -> Result<NormalizedRespons
     let mut calls = Vec::new();
     let mut ids = BTreeSet::new();
     for block in blocks {
-        if let Some(s) = block["text"].as_str() {
-            text.push(s);
+        let member = required_inputs::Block(block);
+        if let Ok(Value::String(s)) = member.text() {
+            text.push(s.as_str());
             ordered.push(json!({"text":s}));
-        } else if let Some(reason) = block.get("reasoningContent") {
+        } else if let Ok(reason) = member.reasoning_content() {
             let mut r = Thinking::default();
             r.absorb(reason);
             if !r.text.is_empty() {
@@ -172,7 +173,7 @@ pub fn normalize_converse_response(response: &Value) -> Result<NormalizedRespons
             if !r.text.is_empty() || r.redacted.is_some() || !r.signature.is_empty() {
                 ordered.push(r.finish())
             }
-        } else if let Some(tool) = block.get("toolUse") {
+        } else if let Ok(tool) = member.tool_use() {
             let id = tool["toolUseId"]
                 .as_str()
                 .filter(|s| !s.is_empty())
@@ -945,5 +946,45 @@ crate::native::inputs::fields! {
         output_modalities ["outputModalities"] => [],
         provider_name ["providerName"] || "",
         response_streaming_supported ["responseStreamingSupported"] => false,
+    }
+}
+
+crate::native::inputs::required! {
+    Block {
+        reasoning_content ["reasoningContent"],
+        text,
+        tool_use ["toolUse"],
+    }
+    Cached {
+        models,
+        timestamp,
+    }
+    CurrentTool {
+        input_json,
+        name,
+        tool_use_id ["toolUseId"],
+    }
+    Delta {
+        reasoning_content ["reasoningContent"],
+        text,
+        tool_use ["toolUse"],
+    }
+    Event {
+        content_block_start ["contentBlockStart"],
+        content_block_stop ["contentBlockStop"],
+        message_stop ["messageStop"],
+        metadata,
+    }
+    Gr {
+        guardrail_identifier,
+        guardrail_version,
+    }
+    Reasoning {
+        reasoning_text ["reasoningText"],
+        redacted_content_base64 ["redactedContentBase64"],
+        text,
+    }
+    Start {
+        tool_use ["toolUse"],
     }
 }

@@ -186,3 +186,9 @@ crate::native::inputs::fields! {
         retryable,
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        delivery,
+    }
+}

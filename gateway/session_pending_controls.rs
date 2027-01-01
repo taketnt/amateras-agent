@@ -341,3 +341,30 @@ crate::native::inputs::fields! {
         why,
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        boundary,
+        edit,
+        file_diff,
+        kind,
+        request_id,
+        runs_on,
+        why,
+    }
+    Job {
+        index_field ["index"],
+        name,
+    }
+    Prompt {
+        choices,
+        deadline_at,
+        execution_generation,
+        kind,
+    }
+    Response {
+        answer,
+        choice,
+        include,
+    }
+}

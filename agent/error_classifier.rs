@@ -1098,3 +1098,22 @@ crate::native::inputs::fields! {
         reason,
     }
 }
+
+crate::native::inputs::required! {
+    Fallback {
+        retry_after,
+    }
+    Parsed {
+        reason,
+    }
+    Refusal {
+        reason,
+        retry_after,
+    }
+    Result {
+        error_context,
+    }
+    Verdict {
+        reason,
+    }
+}

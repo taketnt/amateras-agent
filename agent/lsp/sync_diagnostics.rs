@@ -97,3 +97,9 @@ crate::native::inputs::fields! {
         success => true,
     }
 }
+
+crate::native::inputs::required! {
+    Item {
+        code,
+    }
+}

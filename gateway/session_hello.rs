@@ -157,3 +157,9 @@ crate::native::inputs::fields! {
         open_requests || [],
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        events,
+    }
+}

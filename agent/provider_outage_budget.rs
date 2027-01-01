@@ -326,6 +326,17 @@ crate::native::inputs::fields! {
 pub const OUTAGE_DEADLINE_S: f64 = 3600.0;
 pub const DEADLINE_MARGIN_S: f64 = 1.0;
 
+crate::native::inputs::required! {
+    Data {
+        closed_at,
+        deadline_at,
+        first_outage_at,
+        last_attempt_at,
+        remaining_attempts,
+        total_attempts,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

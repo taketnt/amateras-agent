@@ -387,3 +387,50 @@ crate::native::inputs::fields! {
         platform,
     }
 }
+
+crate::native::inputs::required! {
+    Committed {
+        media,
+        media_types,
+    }
+    Data {
+        media,
+        media_types,
+    }
+    Envelope {
+        media,
+    }
+    Item {
+        mime,
+        path,
+    }
+    Media {
+        sha256,
+        size,
+    }
+    Payload {
+        native_text_v1,
+        text,
+    }
+    Prior {
+        user_name,
+    }
+    Reference {
+        path,
+        sha256,
+        size,
+    }
+    Resolved {
+        native_text_v1,
+    }
+    Retained {
+        native_text_v1,
+    }
+    Row {
+        payload,
+        status,
+    }
+    Source {
+        user_id,
+    }
+}

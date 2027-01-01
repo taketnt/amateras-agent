@@ -225,3 +225,13 @@ crate::native::inputs::fields! {
         drain_reason,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        principal,
+    }
+    Result {
+        suppress_notification,
+        was_draining,
+    }
+}

@@ -184,3 +184,10 @@ crate::native::records::snapshot! {
         text,
     }
 }
+
+crate::native::inputs::required! {
+    Metadata {
+        previous_content,
+        scope_version,
+    }
+}

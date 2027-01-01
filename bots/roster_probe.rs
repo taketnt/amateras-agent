@@ -259,3 +259,12 @@ crate::native::inputs::fields! {
         disabled || [],
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        connection_id,
+        connection_label,
+        description,
+        title,
+    }
+}

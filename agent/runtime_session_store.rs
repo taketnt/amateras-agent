@@ -405,3 +405,50 @@ crate::native::inputs::fields! {
         id,
     }
 }
+
+crate::native::inputs::required! {
+    Adopted {
+        owner_epoch,
+    }
+    Candidate {
+        pending,
+        scope,
+    }
+    Entry {
+        operation,
+        payload,
+        sequence,
+    }
+    Journal {
+        next_sequence,
+        pending,
+        scope,
+    }
+    New {
+        epoch,
+        session_id,
+    }
+    Old {
+        epoch,
+        session_id,
+    }
+    Refused {
+        operation,
+        sequence,
+    }
+    Response {
+        error,
+        result,
+    }
+    Result {
+        annotation_pages,
+        annotations,
+        count,
+    }
+    Row {
+        cooldown_until,
+    }
+    Scope {
+        session_id,
+    }
+}

@@ -294,3 +294,35 @@ crate::native::inputs::fields! {
         status => {},
     }
 }
+
+crate::native::inputs::required! {
+    Metadata {
+        notify,
+    }
+    Pending {
+        context_id,
+        created_iso,
+        future,
+        peer,
+        started,
+        task_id,
+    }
+    Rec {
+        context_id,
+        created_iso,
+        state,
+        task_id,
+    }
+    Req {
+        params,
+    }
+    Route {
+        agent,
+        subpath,
+    }
+    Terminal {
+        context_id ["contextId"],
+        id,
+        status,
+    }
+}

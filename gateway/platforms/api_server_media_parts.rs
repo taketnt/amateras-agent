@@ -130,3 +130,9 @@ crate::native::inputs::fields! {
         requested_model,
     }
 }
+
+crate::native::inputs::required! {
+    ImagePart {
+        image_url,
+    }
+}

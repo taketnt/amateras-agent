@@ -142,3 +142,13 @@ crate::native::inputs::fields! {
         epoch,
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        error,
+        value,
+    }
+    Scope {
+        session_id,
+    }
+}

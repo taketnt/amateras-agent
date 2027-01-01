@@ -121,3 +121,9 @@ crate::native::inputs::fields! {
         coalesce,
     }
 }
+
+crate::native::inputs::required! {
+    Coalesce {
+        key,
+    }
+}

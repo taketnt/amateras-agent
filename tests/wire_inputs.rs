@@ -103,3 +103,61 @@ fn stream_inputs_nullable_identifiers() {
     }
     assert_eq!(Params(&json!({"provider":"local"})).provider(), "local");
 }
+
+#[test]
+fn direct_agent_fields_borrow_original_keys() {
+    use amateras_agent::native::inputs::FieldError;
+    use bedrock_adapter::required_inputs::Block;
+    let body = json!({"reasoningContent":false,"toolUse":null,"reasoning_content":"other"});
+    let block = Block(&body);
+    assert_eq!(block.text(), Err(FieldError::Missing("text")));
+    assert_eq!(block.tool_use(), Ok(&Value::Null));
+    assert!(std::ptr::eq(
+        block.reasoning_content().unwrap(),
+        &body["reasoningContent"]
+    ));
+}
+#[test]
+fn direct_agent_fields_are_branch_local() {
+    use amateras_agent::agent::chat_completion_helpers::required_inputs::Tc;
+    for input in [json!([]), json!("private"), json!(0), json!(null)] {
+        assert_eq!(
+            Tc(&input).function().unwrap_err().to_string(),
+            "expected a JSON object"
+        );
+    }
+    let body = json!({"type":"function","function":{}});
+    assert_eq!(Tc(&body).type_field().unwrap(), "function");
+    assert_eq!(Tc(&body).id().unwrap_err().to_string(), "missing field: id");
+}
+#[test]
+fn direct_gateway_admission_rejects_incomplete_rows() {
+    use amateras_agent::gateway::platforms::api_server_response_admissions::admitted_context;
+    let mut row = json!({"principal_id":"api","payload":{"api_turn_v1":{},"text":"hello"}});
+    assert_eq!(
+        admitted_context(&row, false).unwrap()["user_message"],
+        "hello"
+    );
+    row.as_object_mut().unwrap().remove("principal_id");
+    assert_eq!(admitted_context(&row, false), Err("permission_denied"));
+    assert_eq!(
+        admitted_context(&json!({"principal_id":"api"}), true),
+        Err("permission_denied")
+    );
+}
+#[test]
+fn direct_gateway_fields_keep_empty_values() {
+    use amateras_agent::gateway::platforms::api_server_runs::required_inputs::Record;
+    for value in [
+        json!(""),
+        json!(0),
+        json!([]),
+        json!({}),
+        json!(false),
+        json!(null),
+    ] {
+        let data = json!({"status":value});
+        assert_eq!(Record(&data).status(), Ok(&value));
+        assert!(Record(&data).run_id().is_err());
+    }
+}

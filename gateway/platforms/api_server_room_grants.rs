@@ -332,3 +332,18 @@ crate::native::inputs::fields! {
         policy_digest || "",
     }
 }
+
+crate::native::inputs::required! {
+    Claims {
+        expires_at,
+        permissions,
+        target_install_id,
+        target_profile,
+    }
+    Endpoint {
+        available,
+    }
+    ExecutionPolicy {
+        policy_digest,
+    }
+}

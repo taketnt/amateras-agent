@@ -141,3 +141,12 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::required! {
+    Skill {
+        name,
+    }
+    Tool {
+        function,
+    }
+}

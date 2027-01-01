@@ -237,3 +237,16 @@ crate::native::inputs::fields! {
         telegram || {},
     }
 }
+
+crate::native::inputs::required! {
+    Block {
+        extra,
+    }
+    PlatformCfg {
+        channel_overrides,
+        enabled,
+    }
+    SignalCfg {
+        require_mention,
+    }
+}

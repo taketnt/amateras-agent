@@ -240,3 +240,16 @@ crate::native::inputs::fields! {
         sequence => 0,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        epoch,
+        execution_id,
+        generation,
+        kind,
+        operation,
+        payload,
+        sequence,
+        session_id,
+    }
+}

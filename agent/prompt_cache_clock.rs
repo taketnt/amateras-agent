@@ -574,3 +574,17 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        destination,
+        route,
+    }
+    Stored {
+        last_assistant_at,
+    }
+    Window {
+        guaranteed_until,
+        learned,
+    }
+}

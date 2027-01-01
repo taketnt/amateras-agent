@@ -150,3 +150,38 @@ crate::native::inputs::fields! {
         service_tier,
     }
 }
+
+crate::native::inputs::required! {
+    Api {
+        adapter,
+        content,
+        history,
+        relay_metadata,
+        settings,
+    }
+    Captured {
+        usage,
+    }
+    Entry {
+        choices,
+        multi_select,
+        qid,
+        question,
+    }
+    First {
+        text,
+    }
+    Flags {
+        smart_denied,
+    }
+    Result {
+        error,
+        final_response,
+        unsaved,
+        warning,
+    }
+    TurnRoute {
+        model,
+        runtime,
+    }
+}

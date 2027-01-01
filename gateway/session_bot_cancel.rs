@@ -111,3 +111,16 @@ crate::native::inputs::fields! {
         outcome,
     }
 }
+
+crate::native::inputs::required! {
+    Answer {
+        execution_generation,
+        status,
+    }
+    Record {
+        admission_id,
+        principal_id,
+        session_id,
+        status,
+    }
+}

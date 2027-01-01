@@ -122,3 +122,37 @@ crate::native::inputs::fields! {
         base_url || null,
     }
 }
+
+crate::native::inputs::required! {
+    Change {
+        description,
+    }
+    Data {
+        message,
+    }
+    Msg {
+        content,
+    }
+    Natives {
+        audio,
+        image,
+        video,
+    }
+    Result {
+        file_path,
+        name,
+    }
+    Rt {
+        command,
+        max_tokens,
+    }
+    Session {
+        running,
+    }
+    Task {
+        max_input_tokens,
+    }
+    Tool {
+        function,
+    }
+}

@@ -109,3 +109,9 @@ impl ToolCallAccumulator {
         (!name.is_empty() && self.notified.insert(slot)).then(|| name.to_owned())
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        function,
+    }
+}

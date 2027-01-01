@@ -193,3 +193,10 @@ impl NonStreamRequest {
         Ok(Self { request, deadlines })
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        error,
+        response,
+    }
+}

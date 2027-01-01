@@ -190,3 +190,20 @@ crate::native::inputs::fields! {
         task || {},
     }
 }
+
+crate::native::inputs::required! {
+    Record {
+        subagent_id,
+    }
+    Route {
+        session_id,
+        session_key,
+    }
+    Turn {
+        model,
+        runtime,
+    }
+    Unit {
+        origin_session_id,
+    }
+}

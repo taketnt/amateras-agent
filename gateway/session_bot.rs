@@ -652,3 +652,45 @@ crate::native::inputs::fields! {
         user_id,
     }
 }
+
+crate::native::inputs::required! {
+    Answer {
+        session_id,
+    }
+    Candidate {
+        id,
+    }
+    Fallback {
+        status,
+    }
+    Owner {
+        profile_home,
+        session_id,
+    }
+    Record {
+        admission_id,
+        delivery_id,
+        message,
+        owner,
+        principal_id,
+        profile_home,
+        reason,
+        session_id,
+        status,
+    }
+    Ref {
+        session_id,
+    }
+    Result {
+        status,
+    }
+    Row {
+        id,
+    }
+    Saved {
+        result,
+    }
+    Tip {
+        id,
+    }
+}

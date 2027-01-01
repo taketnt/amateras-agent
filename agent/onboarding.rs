@@ -127,3 +127,9 @@ crate::hermes_cli::config::readers! {
         onboarding,
     }
 }
+
+crate::native::inputs::required! {
+    Cfg {
+        onboarding,
+    }
+}

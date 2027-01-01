@@ -146,3 +146,38 @@ crate::native::inputs::fields! {
         summary,
     }
 }
+
+crate::native::inputs::required! {
+    Auto {
+        at,
+        gives_up_at,
+    }
+    Claimed {
+        auto_last_at,
+    }
+    Hit {
+        note,
+        subagent_id,
+    }
+    Me {
+        owner_pid,
+        owner_started_at,
+    }
+    Owner {
+        owner_pid,
+        owner_started_at,
+    }
+    Record {
+        auto_off,
+        expired,
+        next_attempt_at,
+        subagent_id,
+        unit_id,
+    }
+    Row {
+        updated_at,
+    }
+    Unit {
+        parent_session_id,
+    }
+}

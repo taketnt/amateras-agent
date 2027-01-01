@@ -95,3 +95,19 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::required! {
+    Last {
+        content,
+    }
+    Row {
+        attempts,
+        chat_id,
+        content,
+        id,
+        obligation_id,
+        platform,
+        profile,
+        thread_id,
+    }
+}

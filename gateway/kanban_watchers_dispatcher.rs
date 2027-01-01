@@ -241,3 +241,9 @@ crate::native::inputs::fields! {
         kanban || {},
     }
 }
+
+crate::native::inputs::required! {
+    Raw {
+        kanban,
+    }
+}

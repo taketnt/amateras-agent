@@ -387,3 +387,28 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::required! {
+    FallbackEntry {
+        model,
+    }
+    Override {
+        base_url,
+        provider,
+    }
+    Route {
+        model,
+    }
+    Runtime {
+        api_mode,
+        args,
+        base_url,
+        capabilities,
+        command,
+        provider,
+        requested_provider,
+    }
+    UnavailableOverride {
+        provider,
+    }
+}

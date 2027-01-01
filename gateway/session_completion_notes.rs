@@ -141,3 +141,21 @@ crate::native::inputs::fields! {
         wakes_parent,
     }
 }
+
+crate::native::inputs::required! {
+    Descriptor {
+        display_text,
+        identity,
+        plugin_card,
+    }
+    Local {
+        identity,
+    }
+    Native {
+        identity,
+    }
+    Row {
+        admission_id,
+        payload,
+    }
+}

@@ -174,3 +174,16 @@ crate::native::inputs::fields! {
         enum_field ["enum"],
     }
 }
+
+crate::native::inputs::required! {
+    Backup {
+        model,
+    }
+    Request {
+        target_model,
+    }
+    Route {
+        profile,
+        service_tier,
+    }
+}

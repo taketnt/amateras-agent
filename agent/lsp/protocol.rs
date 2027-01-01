@@ -149,3 +149,10 @@ crate::native::inputs::fields! {
         jsonrpc,
     }
 }
+
+crate::native::inputs::required! {
+    Msg {
+        id,
+        method,
+    }
+}

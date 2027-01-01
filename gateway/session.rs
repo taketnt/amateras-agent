@@ -309,3 +309,22 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_PROMPT_METADATA_CHARS: usize = 240;
+
+crate::native::inputs::required! {
+    CreateKwargs {
+        session_id,
+    }
+    Data {
+        chat_id,
+        created_at,
+        origin,
+        platform,
+        session_id,
+        session_key,
+        updated_at,
+        yolo_toggle,
+    }
+    Result {
+        yolo,
+    }
+}

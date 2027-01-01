@@ -160,3 +160,15 @@ pub const MAX_EXPANDED_REFERENCES: usize = 16;
 pub const LINE_COUNT_MAX_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_QUIET_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
 pub const OUTPUT_CAP_EXCEEDED_RETURNCODE: usize = 137;
+
+crate::native::inputs::required! {
+    Entry {
+        host_path,
+    }
+    Page {
+        error,
+    }
+    Payload {
+        error,
+    }
+}

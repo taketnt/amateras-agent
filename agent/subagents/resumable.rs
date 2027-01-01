@@ -322,3 +322,36 @@ crate::native::inputs::fields! {
         cwd,
     }
 }
+
+crate::native::inputs::required! {
+    Columns {
+        expires_at,
+        state,
+    }
+    Durable {
+        auto,
+        baselines,
+        gave_up,
+        lock,
+        start_main,
+    }
+    Entry {
+        worktree,
+    }
+    Info {
+        path,
+    }
+    Owner {
+        owner_pid,
+        owner_started_at,
+    }
+    Record {
+        expires_at,
+        pin_paths,
+        state,
+        stopped_at,
+    }
+    Worktree {
+        path,
+    }
+}

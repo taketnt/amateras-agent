@@ -101,3 +101,10 @@ pub fn route_cap_error(catalog: &Catalog, cap: &[String], resolved: &ChildTools)
         ))
     }
 }
+
+crate::native::inputs::required! {
+    Spec {
+        includes,
+        tools,
+    }
+}

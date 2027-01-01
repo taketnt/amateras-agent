@@ -91,3 +91,14 @@ fn operator_stamp_is_exact_and_does_not_claim_hosted_inputs() {
     row.payload.insert("local_automation_v1".into(), json!({}));
     assert!(!is_viewer_input(&row));
 }
+
+crate::native::inputs::required! {
+    Payload {
+        local_operator_v1,
+    }
+    Row {
+        payload,
+        principal_id,
+        request_id,
+    }
+}

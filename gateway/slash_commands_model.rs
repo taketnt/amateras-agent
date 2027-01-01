@@ -157,3 +157,13 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::required! {
+    ListingKwargs {
+        current_model,
+        current_provider,
+    }
+    ModelCfg {
+        context_length,
+    }
+}

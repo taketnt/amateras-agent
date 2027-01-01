@@ -113,3 +113,9 @@ crate::native::failure::named! {
     @ AuxiliaryClientUnavailable: ["RuntimeError", "Exception"],
     ProviderNotConfiguredError: ["RuntimeError", "Exception"],
 }
+
+crate::native::inputs::required! {
+    Marker {
+        message,
+    }
+}

@@ -3097,6 +3097,47 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Claim {
+        at,
+    }
+    DiskJob {
+        id,
+    }
+    Job {
+        id,
+        next_run_at,
+        schedule,
+    }
+    JobRef {
+        id,
+    }
+    Normalized {
+        skills,
+    }
+    ParsedSchedule {
+        kind,
+    }
+    Rep {
+        completed,
+    }
+    Repeat {
+        completed,
+    }
+    Rj {
+        id,
+    }
+    Updated {
+        schedule,
+    }
+    Updates {
+        next_run_at,
+        provider,
+        repeat,
+        schedule,
+    }
+}
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

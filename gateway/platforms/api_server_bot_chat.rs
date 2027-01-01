@@ -226,3 +226,18 @@ crate::native::inputs::fields! {
         retry_admission_id,
     }
 }
+
+crate::native::inputs::required! {
+    Current {
+        status,
+    }
+    Record {
+        admission_id,
+        delivery_id,
+        status,
+    }
+    Tip {
+        id,
+        user_id,
+    }
+}

@@ -88,6 +88,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Block {
+        home_channel,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

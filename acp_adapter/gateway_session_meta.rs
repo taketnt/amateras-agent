@@ -184,3 +184,9 @@ crate::native::inputs::fields! {
         context_length,
     }
 }
+
+crate::native::inputs::required! {
+    Speed {
+        value,
+    }
+}

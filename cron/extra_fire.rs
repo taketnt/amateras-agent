@@ -165,6 +165,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    ClaimedJob {
+        id,
+    }
+    FireClaim {
+        extra_slot,
+    }
+    Job {
+        fire_claim,
+        schedule,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

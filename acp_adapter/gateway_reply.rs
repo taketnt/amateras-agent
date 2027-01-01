@@ -160,3 +160,9 @@ crate::native::inputs::fields! {
         tool_name,
     }
 }
+
+crate::native::inputs::required! {
+    Payload {
+        tool_call_id,
+    }
+}

@@ -598,6 +598,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Current {
+        status,
+    }
+    Job {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod local_host_tests {
     use super::*;

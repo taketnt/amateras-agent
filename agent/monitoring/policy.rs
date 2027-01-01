@@ -50,3 +50,9 @@ crate::native::inputs::fields! {
         install_id || "",
     }
 }
+
+crate::native::inputs::required! {
+    Config {
+        monitoring,
+    }
+}

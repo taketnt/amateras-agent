@@ -311,3 +311,18 @@ crate::native::inputs::fields! {
         deliver_only,
     }
 }
+
+crate::native::inputs::required! {
+    Delivery {
+        deliver,
+    }
+    Present {
+        github,
+        gitlab,
+        linear,
+        v2,
+    }
+    RouteConfig {
+        cron_job,
+    }
+}

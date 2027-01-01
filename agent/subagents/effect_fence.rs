@@ -244,3 +244,21 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::required! {
+    First {
+        home,
+        subagent_id,
+    }
+    Item {
+        operation,
+    }
+    Op {
+        operation,
+        status,
+    }
+    Record {
+        ops,
+        session_id,
+    }
+}

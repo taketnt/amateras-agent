@@ -88,3 +88,10 @@ pub fn handle_update_job(
     }
     job_response(updated, notify)
 }
+
+crate::native::inputs::required! {
+    Sanitized {
+        name,
+        prompt,
+    }
+}

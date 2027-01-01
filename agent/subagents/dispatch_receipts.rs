@@ -241,3 +241,12 @@ crate::native::inputs::fields! {
 
 pub const CONCURRENT_WAIT_S: f64 = 10.0;
 pub const RETENTION_S: usize = 7 * 24 * 3600;
+
+crate::native::inputs::required! {
+    Data {
+        delegation_id,
+    }
+    Record {
+        delegation_id,
+    }
+}

@@ -66,3 +66,9 @@ pub fn claim_pool_instance(
         ),
     }
 }
+
+crate::native::inputs::required! {
+    Scope {
+        method,
+    }
+}

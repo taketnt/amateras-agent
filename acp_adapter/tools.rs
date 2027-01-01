@@ -366,3 +366,19 @@ crate::native::inputs::fields! {
         pending => 0,
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        todos,
+    }
+    Item {
+        duration_seconds,
+        model,
+    }
+    State {
+        new_field ["new"],
+        new_lines,
+        old,
+        old_lines,
+    }
+}

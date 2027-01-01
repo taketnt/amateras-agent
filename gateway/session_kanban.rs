@@ -295,3 +295,39 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::required! {
+    Context {
+        board,
+        branch,
+        claim_lock,
+        context,
+        db,
+        goal_max_turns,
+        goal_mode,
+        goal_text,
+        max_runtime_seconds,
+        profile,
+        run_id,
+        skills,
+        task_id,
+        tenant,
+        workspace,
+    }
+    Frame {
+        policy,
+        text,
+    }
+    Params {
+        board,
+        claim_lock,
+        db,
+        run_id,
+        task_id,
+    }
+    Run {
+        claim_lock,
+        status,
+        task_id,
+    }
+}

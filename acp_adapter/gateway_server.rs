@@ -306,3 +306,62 @@ crate::native::inputs::fields! {
         outcome,
     }
 }
+
+crate::native::inputs::required! {
+    Adopted {
+        subscription_id,
+    }
+    Ask {
+        confirm,
+    }
+    Event {
+        session_id,
+    }
+    Fresh {
+        pending,
+    }
+    Info {
+        cwd,
+    }
+    Job {
+        index_field ["index"],
+    }
+    Payload {
+        execution_generation,
+        pending,
+        prompt_id,
+    }
+    Prompt {
+        choices,
+        edit,
+        execution_generation,
+        prompt_id,
+    }
+    Receipt {
+        admission_id,
+    }
+    Refusal {
+        confirm_message,
+    }
+    Result {
+        branched_session_id,
+    }
+    ResumeParams {
+        editor,
+    }
+    Row {
+        admission_id,
+        cwd,
+        session_id,
+    }
+    Shown {
+        mode,
+    }
+    Snapshot {
+        execution_generation,
+        messages,
+        revision,
+        session_id,
+        subscription_id,
+    }
+}

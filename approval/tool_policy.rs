@@ -143,3 +143,11 @@ crate::native::inputs::fields! {
 }
 
 pub const DISPLAY_ARGS_CHARS: usize = 600;
+
+crate::native::inputs::required! {
+    Targeted {
+        arg,
+        tool,
+        value,
+    }
+}

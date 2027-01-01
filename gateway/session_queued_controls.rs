@@ -247,3 +247,18 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        admission_id,
+    }
+    Row {
+        admission_id,
+        generation,
+        outcome,
+        payload,
+        request_id,
+        status,
+        target_session_id,
+    }
+}

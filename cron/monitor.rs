@@ -213,6 +213,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Job {
+        monitor_state,
+    }
+    Staged {
+        baseline,
+        hash,
+        output,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

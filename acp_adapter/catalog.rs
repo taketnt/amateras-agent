@@ -135,3 +135,9 @@ crate::native::inputs::fields! {
         updated_at,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        id,
+    }
+}

@@ -479,6 +479,51 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Acc {
+        arguments,
+        id,
+        name,
+    }
+    Context {
+        model,
+        provider,
+        route_class,
+    }
+    Data {
+        choices,
+    }
+    ExtraBody {
+        provider,
+    }
+    JsonSchema {
+        schema,
+    }
+    Kwargs {
+        messages,
+        timeout,
+    }
+    MergedExtra {
+        reasoning,
+    }
+    Msg {
+        tool_calls,
+    }
+    RespKwargs {
+        instructions,
+    }
+    RetryKwargs {
+        main_runtime,
+        max_tokens,
+    }
+    Runtime {
+        base_url,
+    }
+    Tc {
+        function,
+    }
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

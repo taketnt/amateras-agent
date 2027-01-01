@@ -492,3 +492,22 @@ crate::native::inputs::fields! {
         route,
     }
 }
+
+crate::native::inputs::required! {
+    Adopted {
+        policy,
+    }
+    Parsed {
+        chat_id,
+    }
+    Receipt {
+        entry,
+        legacy_session_id,
+        policy,
+        principal_id,
+        profile_id,
+        request_id,
+        route,
+        session_id,
+    }
+}

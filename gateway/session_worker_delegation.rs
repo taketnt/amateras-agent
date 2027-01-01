@@ -95,3 +95,12 @@ pub fn lookup_delivery(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        birth,
+        execution_id,
+        operation,
+        pid,
+    }
+}

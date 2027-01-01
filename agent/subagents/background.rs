@@ -249,3 +249,46 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    Diagnostics {
+        task_transcripts,
+    }
+    Entry {
+        task_index,
+    }
+    Event {
+        error,
+    }
+    Handle {
+        status,
+    }
+    Item {
+        delegation_id,
+    }
+    Kwargs {
+        delegation_id,
+    }
+    Record {
+        delegation_id,
+        dispatched_at,
+        goals,
+        progress_fn,
+        session_key,
+        slot_key,
+    }
+    Result {
+        api_calls,
+        group,
+        results,
+    }
+    Saved {
+        result,
+    }
+    Task {
+        goals,
+    }
+    Unit {
+        task_indexes,
+    }
+}

@@ -536,3 +536,18 @@ crate::native::inputs::fields! {
         system_prompt,
     }
 }
+
+crate::native::inputs::required! {
+    AgentCfg {
+        max_turns,
+    }
+    Entry {
+        content,
+    }
+    FallbackEntry {
+        model,
+    }
+    Msg {
+        timestamp,
+    }
+}

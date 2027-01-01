@@ -155,6 +155,12 @@ pub fn deliver_standalone<P>(
     }
     out
 }
+crate::native::inputs::required! {
+    Job {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

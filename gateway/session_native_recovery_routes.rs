@@ -88,3 +88,9 @@ crate::native::inputs::fields! {
         route,
     }
 }
+
+crate::native::inputs::required! {
+    Payload {
+        native_text_v1,
+    }
+}

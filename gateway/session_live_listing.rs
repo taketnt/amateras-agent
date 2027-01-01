@@ -171,3 +171,15 @@ pub fn matches_skipped_reasons(value: &str) -> bool {
         "permission_denied" | "profile_mismatch" | "not_found"
     )
 }
+
+crate::native::inputs::required! {
+    Row {
+        admission_id,
+        runtime_generation,
+        runtime_revision,
+        seq,
+        started_at,
+        status,
+        target_ended_at,
+    }
+}

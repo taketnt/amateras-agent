@@ -497,6 +497,24 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Record {
+        pid,
+    }
+    Row {
+        claimed_at,
+        handoff_pending,
+        handoff_started_at,
+        id,
+        job_id,
+        pid,
+        process_id,
+        process_started_at,
+        progress_at,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

@@ -56,3 +56,9 @@ pub fn request_editor_edit(
 "pattern_key":key,"pattern_keys":[key],"allow_session":false,"allow_permanent":false,"edit":proposal});
     notify(route, "acp", data).is_some_and(|d| d["resolved"] == true && d["choice"] == "once")
 }
+
+crate::native::inputs::required! {
+    Data {
+        pattern_key,
+    }
+}

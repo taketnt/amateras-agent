@@ -215,3 +215,11 @@ crate::native::inputs::fields! {
         model || "",
     }
 }
+
+crate::native::inputs::required! {
+    Cost {
+        amount_usd,
+        label,
+        status,
+    }
+}

@@ -128,3 +128,15 @@ crate::native::inputs::fields! {
         target_ids,
     }
 }
+
+crate::native::inputs::required! {
+    Active {
+        launcher_key,
+    }
+    Msg {
+        error,
+    }
+    SessionInfo {
+        launcher_key,
+    }
+}

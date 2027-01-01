@@ -245,3 +245,13 @@ crate::native::inputs::fields! {
         enabled,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        cwd,
+        profile,
+    }
+    Result {
+        display,
+    }
+}

@@ -192,3 +192,10 @@ crate::native::inputs::fields! {
         service_tier,
     }
 }
+
+crate::native::inputs::required! {
+    TurnRoute {
+        model,
+        runtime,
+    }
+}

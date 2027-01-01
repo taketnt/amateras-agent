@@ -484,3 +484,15 @@ crate::native::inputs::fields! {
         started_at,
     }
 }
+
+crate::native::inputs::required! {
+    DbCreateKwargs {
+        session_id,
+    }
+    Peer {
+        source,
+    }
+    Row {
+        id,
+    }
+}

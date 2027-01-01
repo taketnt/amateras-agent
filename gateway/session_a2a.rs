@@ -114,3 +114,26 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        agent,
+        context_id,
+        input_id,
+        text,
+    }
+    Receipt {
+        admission_id,
+        status,
+    }
+    Ref {
+        session_id,
+    }
+    Request {
+        a2a_identity,
+        source,
+    }
+    Saved {
+        result,
+    }
+}

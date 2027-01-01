@@ -439,3 +439,31 @@ crate::native::inputs::fields! {
         agent || {},
     }
 }
+
+crate::native::inputs::required! {
+    Item {
+        function,
+    }
+    Params {
+        process_id,
+        request_id,
+        subagent_id,
+        text,
+    }
+    Prompt {
+        approval_kind,
+        command,
+        jobs,
+        kind,
+        prompt_id,
+    }
+    Result {
+        added,
+    }
+    Row {
+        parent_session_id,
+    }
+    Tool {
+        function,
+    }
+}

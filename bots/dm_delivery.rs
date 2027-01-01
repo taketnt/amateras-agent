@@ -186,3 +186,35 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::required! {
+    Envelope {
+        id,
+    }
+    Intent {
+        delivery_id,
+        message,
+        owner,
+    }
+    Match {
+        connection_id,
+        connection_label,
+        handle,
+    }
+    Notification {
+        detail,
+        error,
+        process_id,
+    }
+    Parsed {
+        error,
+    }
+    Record {
+        delivery_id,
+        profile_home,
+        status,
+    }
+    Result {
+        reply_delivery,
+    }
+}

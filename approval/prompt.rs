@@ -190,3 +190,9 @@ pub fn lookup_header_keys(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        choice,
+    }
+}

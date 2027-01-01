@@ -430,3 +430,12 @@ crate::native::inputs::fields! {
         parent_chat_id,
     }
 }
+
+crate::native::inputs::required! {
+    Sub {
+        chat_id,
+        platform,
+        task_id,
+        thread_id,
+    }
+}

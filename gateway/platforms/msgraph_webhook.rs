@@ -267,3 +267,11 @@ crate::native::inputs::fields! {
 }
 
 pub const DEFAULT_PORT: usize = 8646;
+
+crate::native::inputs::required! {
+    Counts {
+        accepted,
+        duplicate,
+        other,
+    }
+}

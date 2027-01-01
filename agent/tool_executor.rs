@@ -515,3 +515,12 @@ crate::native::inputs::fields! {
         tool_output_risk ["_tool_output_risk"],
     }
 }
+
+crate::native::inputs::required! {
+    BlockBody {
+        error,
+    }
+    DispatchRefusal {
+        error,
+    }
+}

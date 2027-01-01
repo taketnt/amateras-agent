@@ -262,6 +262,38 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    DeltasWereSent {
+        yes,
+    }
+    Held {
+        done,
+    }
+    LastChunkTime {
+        t,
+    }
+    ProviderToolInFlight {
+        yes,
+    }
+    Retired {
+        done,
+    }
+    SentAt {
+        t,
+    }
+    Stamped {
+        done,
+    }
+    State {
+        progress,
+        t,
+    }
+    StreamAttemptState {
+        cancelled,
+        current,
+    }
+}
+
 #[cfg(test)]
 mod stream_wait_tests {
     use super::*;

@@ -107,3 +107,16 @@ crate::native::inputs::fields! {
         system_prompt,
     }
 }
+
+crate::native::inputs::required! {
+    Child {
+        execution_id,
+    }
+    Result {
+        child,
+        refused,
+    }
+    Scope {
+        session_id,
+    }
+}

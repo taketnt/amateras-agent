@@ -220,3 +220,10 @@ crate::native::inputs::fields! {
         transport_lost ["transportLost"],
     }
 }
+
+crate::native::inputs::required! {
+    Msg {
+        error,
+        id,
+    }
+}

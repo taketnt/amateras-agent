@@ -174,3 +174,12 @@ impl TransportHomes {
         Ok((true, true))
     }
 }
+
+crate::native::inputs::required! {
+    Provenance {
+        transport_home,
+    }
+    Source {
+        is_bot,
+    }
+}

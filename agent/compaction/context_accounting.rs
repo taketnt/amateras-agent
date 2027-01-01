@@ -814,3 +814,13 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::required! {
+    Anchor {
+        base_count,
+        prompt_tokens,
+    }
+    Route {
+        model,
+    }
+}

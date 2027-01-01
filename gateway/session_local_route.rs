@@ -127,3 +127,15 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::required! {
+    Catalog {
+        providers,
+    }
+    Peer {
+        slug,
+    }
+    Row {
+        slug,
+    }
+}

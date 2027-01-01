@@ -342,6 +342,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        arguments,
+        name,
+    }
+    Spec {
+        prompt,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

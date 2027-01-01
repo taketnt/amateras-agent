@@ -352,3 +352,20 @@ crate::native::inputs::fields! {
 }
 
 pub const PAUSE_RENOTIFY_INTERVAL_SECONDS: f64 = 900.0;
+
+crate::native::inputs::required! {
+    Captured {
+        session_usage,
+    }
+    Part {
+        text,
+    }
+    Prepared {
+        content,
+    }
+    Row {
+        admission_id,
+        generation,
+        payload,
+    }
+}

@@ -910,6 +910,35 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    DeliveryStatus {
+        status,
+    }
+    Dispatch {
+        abandoned,
+        started,
+    }
+    Job {
+        id,
+        origin,
+        wrap_response,
+    }
+    Origin {
+        platform,
+    }
+    Receipt {
+        message,
+        status,
+    }
+    Result {
+        error,
+    }
+    Target {
+        chat_id,
+        platform,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{

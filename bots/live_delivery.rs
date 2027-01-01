@@ -125,3 +125,13 @@ crate::native::inputs::fields! {
 }
 
 pub const POLL_SECONDS: f64 = 0.5;
+
+crate::native::inputs::required! {
+    Pinned {
+        profile_home,
+        session_id,
+    }
+    Record {
+        status,
+    }
+}

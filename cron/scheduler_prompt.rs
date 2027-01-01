@@ -211,6 +211,12 @@ crate::native::inputs::fields! {
 
 pub const MIN_CONTEXT_CHARS: usize = 8000;
 
+crate::native::inputs::required! {
+    Loaded {
+        skill_dir,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

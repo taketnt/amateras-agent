@@ -115,3 +115,22 @@ crate::native::inputs::fields! {
         result => {},
     }
 }
+
+crate::native::inputs::required! {
+    Attach {
+        result,
+    }
+    Msg {
+        error,
+        id,
+    }
+    PageTarget {
+        target_id ["targetId"],
+    }
+    Response {
+        error,
+    }
+    ResultObj {
+        value,
+    }
+}

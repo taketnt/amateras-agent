@@ -224,3 +224,16 @@ crate::native::inputs::fields! {
         seq => 0,
     }
 }
+
+crate::native::inputs::required! {
+    First {
+        request_id,
+    }
+    Row {
+        admission_id,
+        generation,
+        input_id,
+        request_id,
+        status,
+    }
+}

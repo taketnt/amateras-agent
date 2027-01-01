@@ -181,3 +181,22 @@ crate::native::inputs::fields! {
         provider || "openrouter",
     }
 }
+
+crate::native::inputs::required! {
+    Defaults {
+        model,
+        provider,
+    }
+    Row {
+        is_current,
+        models,
+        name,
+        slug,
+        total_models,
+    }
+    Settings {
+        base_url,
+        model,
+        provider,
+    }
+}

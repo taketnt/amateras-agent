@@ -1091,6 +1091,49 @@ pub fn extract_reasoning(message: &Value) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join("\n\n"))
 }
 
+crate::native::inputs::required! {
+    ClientKwargs {
+        base_url,
+    }
+    Cursor {
+        prefix,
+    }
+    Function {
+        arguments,
+    }
+    HookIds {
+        conversation_id,
+    }
+    Msg {
+        content,
+        reasoning,
+        role,
+        tool_calls,
+    }
+    Rt {
+        anthropic_base_url,
+        api_mode,
+        base_url,
+        client_kwargs,
+        model,
+        provider,
+        runtime_capabilities,
+    }
+    State {
+        count,
+        escalated,
+        total_events,
+        total_healed,
+        window_start,
+    }
+    ToolCall {
+        function,
+    }
+    ToolMsg {
+        content,
+    }
+}
+
 #[cfg(test)]
 mod repair_tests {
     use super::*;

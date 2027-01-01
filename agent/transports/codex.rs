@@ -513,3 +513,27 @@ crate::native::inputs::fields! {
         type_field ["type"] || "",
     }
 }
+
+crate::native::inputs::required! {
+    Container {
+        prompt_cache_key,
+    }
+    Experimental {
+        persistent,
+    }
+    Kwargs {
+        extra_body,
+        input,
+        reasoning,
+    }
+    Params {
+        max_tokens,
+        profile_reasoning,
+    }
+    Reasoning {
+        experimental,
+    }
+    ReasoningConfig {
+        effort,
+    }
+}

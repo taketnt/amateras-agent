@@ -182,3 +182,25 @@ crate::native::inputs::fields! {
         prompt_cache_warm_until,
     }
 }
+
+crate::native::inputs::required! {
+    Counts {
+        cache_read_tokens,
+        cache_write_tokens,
+        input_tokens,
+    }
+    Fields {
+        gauges,
+    }
+    Record {
+        mark,
+        stats,
+    }
+    Stats {
+        active_subagents,
+        output_tokens,
+        plan_gauge,
+        prompt_cache_miss,
+        prompt_cache_warm_until,
+    }
+}

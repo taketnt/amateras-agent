@@ -265,3 +265,40 @@ crate::native::inputs::fields! {
         outcome || "unknown_execution",
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        cron_job,
+        extra_prompt,
+        request_id,
+    }
+    Frozen {
+        cron_job,
+        extra_prompt,
+    }
+    Job {
+        id,
+        workdir,
+    }
+    Params {
+        admission_id,
+        extra_prompt,
+        job_id,
+        request_id,
+        session_id,
+    }
+    Ref {
+        session_id,
+    }
+    Row {
+        admission_id,
+        payload,
+        principal_id,
+        request_id,
+        status,
+        target_session_id,
+    }
+    Saved {
+        result,
+    }
+}

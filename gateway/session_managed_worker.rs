@@ -244,3 +244,59 @@ crate::native::inputs::fields! {
         require_exit,
     }
 }
+
+crate::native::inputs::required! {
+    Counts {
+        cache_read_tokens,
+        cache_write_tokens,
+        input_tokens,
+        output_tokens,
+    }
+    Frame {
+        choices,
+        multi_select,
+        pid,
+        policy,
+        prompt_id,
+        question,
+        result,
+        route,
+        scope,
+        text,
+    }
+    Hold {
+        execution_id,
+    }
+    Live {
+        command_allowlist,
+    }
+    Result {
+        final_response,
+    }
+    Row {
+        admission_id,
+        generation,
+        payload,
+        principal_id,
+        target_session_id,
+    }
+    Scope {
+        birth,
+        epoch,
+        execution_id,
+        generation,
+        pid,
+        session_id,
+    }
+    Settled {
+        session_usage,
+    }
+    Turn {
+        automation_kind,
+        display_v1,
+        finite,
+        surface_v1,
+        unattended,
+        yolo,
+    }
+}

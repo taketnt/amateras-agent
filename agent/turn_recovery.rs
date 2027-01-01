@@ -856,6 +856,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Clamped {
+        effort,
+    }
+    Result {
+        final_response,
+        partial,
+    }
+    Sent {
+        effort,
+    }
+}
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

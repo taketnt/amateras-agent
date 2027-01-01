@@ -109,3 +109,9 @@ impl SessionHistory {
             .collect())
     }
 }
+
+crate::native::inputs::required! {
+    Bound {
+        agent_identity,
+    }
+}

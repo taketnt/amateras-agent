@@ -330,3 +330,23 @@ crate::native::inputs::fields! {
         undelivered_chunks,
     }
 }
+
+crate::native::inputs::required! {
+    Args {
+        command,
+    }
+    Frame {
+        args,
+        is_error,
+        name,
+        result,
+        tool_call_id,
+    }
+    Payload {
+        todos,
+    }
+    Task {
+        status,
+        title,
+    }
+}

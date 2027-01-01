@@ -237,3 +237,22 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::required! {
+    ModelCfg {
+        context_length,
+    }
+    Prepared {
+        messages,
+        post_compaction,
+        snapshot,
+    }
+    Result {
+        previous_target_session_id,
+        target_session_id,
+    }
+    Snapshot {
+        receipt,
+        target,
+    }
+}

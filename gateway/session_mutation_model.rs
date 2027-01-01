@@ -170,3 +170,23 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::required! {
+    Frozen {
+        model,
+    }
+    Kwargs {
+        explicit_provider,
+    }
+    Payload {
+        confirm,
+        model,
+        reasoning,
+    }
+    Prepared {
+        snapshot,
+    }
+    Snapshot {
+        receipt,
+    }
+}

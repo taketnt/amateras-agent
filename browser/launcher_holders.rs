@@ -98,3 +98,9 @@ crate::native::inputs::fields! {
 }
 
 pub const NT_LOCK_TIMEOUT_S: f64 = 30.0;
+
+crate::native::inputs::required! {
+    Holder {
+        holder_pid,
+    }
+}

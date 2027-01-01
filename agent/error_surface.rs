@@ -313,3 +313,15 @@ crate::native::inputs::fields! {
         usage_window_message || "",
     }
 }
+
+crate::native::inputs::required! {
+    FreeTier {
+        kind,
+    }
+    Primary {
+        provider,
+    }
+    Surface {
+        code,
+    }
+}

@@ -141,3 +141,9 @@ crate::native::inputs::fields! {
         payload || {},
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        payload,
+    }
+}

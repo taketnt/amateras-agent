@@ -54,3 +54,9 @@ crate::native::inputs::fields! {
         requested_provider,
     }
 }
+
+crate::native::inputs::required! {
+    Owner {
+        name,
+    }
+}

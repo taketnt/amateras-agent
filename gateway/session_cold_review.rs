@@ -96,3 +96,10 @@ crate::native::inputs::fields! {
         request_overrides,
     }
 }
+
+crate::native::inputs::required! {
+    Route {
+        model,
+        runtime,
+    }
+}

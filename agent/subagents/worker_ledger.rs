@@ -141,3 +141,25 @@ pub fn lookup_receipt_refusal_fields(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::required! {
+    Item {
+        delegation_id,
+    }
+    Payload {
+        siblings,
+        task,
+    }
+    Receipt {
+        refused,
+    }
+    Record {
+        dispatched_at,
+    }
+    Route {
+        parent_session_id,
+    }
+    Sibling {
+        task,
+    }
+}

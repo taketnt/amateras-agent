@@ -552,6 +552,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Job {
+        attach_to_session,
+        last_error,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

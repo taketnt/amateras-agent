@@ -96,3 +96,29 @@ crate::hermes_cli::config::readers! {
         coalesce,
     }
 }
+
+crate::native::inputs::required! {
+    Earlier {
+        native_text_v1,
+    }
+    Envelope {
+        event,
+        route,
+        source,
+    }
+    Keyed {
+        native_text_v1,
+    }
+    Payload {
+        native_text_v1,
+    }
+    Retained {
+        event,
+        ingress_sha256,
+        source,
+    }
+    Row {
+        payload,
+        target_session_id,
+    }
+}

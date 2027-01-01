@@ -316,6 +316,22 @@ crate::native::inputs::fields! {
 pub const LEDGER_MAX_ENTRIES: usize = 2000;
 pub const MAX_FILES: usize = 50_000;
 
+crate::native::inputs::required! {
+    Cp {
+        reason,
+        short_hash,
+        timestamp,
+    }
+    Meta {
+        last_touch,
+        workdir,
+    }
+    Plan {
+        restore,
+        skipped,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

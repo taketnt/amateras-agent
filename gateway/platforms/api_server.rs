@@ -788,3 +788,41 @@ crate::native::inputs::fields! {
         title || "fork",
     }
 }
+
+crate::native::inputs::required! {
+    Body {
+        archived,
+        end_reason,
+        title,
+        unread,
+    }
+    Ctx {
+        body,
+        gateway_session_key,
+        lock_active,
+        run_kwargs,
+        runtime_request,
+        session_id,
+        user_message,
+    }
+    Item {
+        fp,
+        resp,
+    }
+    Owner {
+        session_id,
+    }
+    Record {
+        status,
+    }
+    Reservation {
+        active,
+        detached,
+    }
+    RuntimeKwargs {
+        provider,
+    }
+    RuntimeRequest {
+        model_options,
+    }
+}

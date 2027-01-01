@@ -211,3 +211,14 @@ crate::native::inputs::fields! {
         fields,
     }
 }
+
+crate::native::inputs::required! {
+    RawResponse {
+        deferred,
+        failed,
+        linked,
+    }
+    Section {
+        fields,
+    }
+}

@@ -258,3 +258,32 @@ crate::native::inputs::fields! {
         untracked => [],
     }
 }
+
+crate::native::inputs::required! {
+    Cp {
+        checkpoints_enabled,
+    }
+    Effective {
+        enabled,
+    }
+    Info {
+        channel_name,
+        member_count,
+        members,
+        slug,
+    }
+    Pending {
+        confirm_id,
+    }
+    Result {
+        error,
+        reason,
+        restored_to,
+        success,
+    }
+    Sub {
+        chat_id,
+        platform,
+        thread_id,
+    }
+}

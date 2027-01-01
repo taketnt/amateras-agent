@@ -325,3 +325,16 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::required! {
+    First {
+        content,
+    }
+    Kwargs {
+        instructions,
+        system,
+    }
+    Metadata {
+        plugin_id,
+    }
+}

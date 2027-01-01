@@ -180,3 +180,21 @@ crate::native::inputs::fields! {
         silenced,
     }
 }
+
+crate::native::inputs::required! {
+    Captured {
+        result,
+    }
+    Result {
+        result,
+    }
+    Row {
+        admission_id,
+        generation,
+        payload,
+        target_session_id,
+    }
+    Stored {
+        result,
+    }
+}

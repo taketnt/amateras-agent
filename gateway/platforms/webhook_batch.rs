@@ -211,3 +211,10 @@ crate::native::inputs::fields! {
         cron_job,
     }
 }
+
+crate::native::inputs::required! {
+    RouteConfig {
+        batch,
+        cron_job,
+    }
+}

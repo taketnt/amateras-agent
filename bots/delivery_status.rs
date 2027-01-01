@@ -128,3 +128,9 @@ crate::native::inputs::fields! {
         retry_admission_id,
     }
 }
+
+crate::native::inputs::required! {
+    Record {
+        error,
+    }
+}

@@ -252,3 +252,23 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_TOOL_WORKERS: usize = 8;
+
+crate::native::inputs::required! {
+    Data {
+        todos,
+    }
+    Info {
+        available,
+        description,
+        includes,
+        requirements,
+        resolved_tools,
+        tool_count,
+    }
+    Result {
+        api_calls,
+        completed,
+        final_response,
+        messages,
+    }
+}

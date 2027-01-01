@@ -1,9 +1,11 @@
 //! Preserve replay only across reconnects from the same runtime, profile and subject.
+use super::method_ctx::Handler;
 use super::{
     connection_capabilities::Declaration, event_replay::Replay, server_requests::Requests,
     session_registry::Subscriptions, ws_legacy_fallback::interactive,
 };
 use crate::gateway::session_images::{SessionMedia, StreamProbe};
+use crate::gateway::session_tui_side::{SideJob, SideQueue};
 use crate::gateway::{
     runtime_bootstrap::Grant,
     session_controls::{denied, invalid, AuthorityConnection, ControlResult},
@@ -11,6 +13,7 @@ use crate::gateway::{
 use serde_json::{json, Value};
 use std::path::Path;
 pub struct Transport {
+    pub(super) side: std::collections::HashMap<String, SideQueue>,
     pub(super) media: std::collections::HashMap<String, SessionMedia>,
     pub(super) described: bool,
     pub(super) actor: AuthorityConnection,
@@ -34,6 +37,7 @@ impl Transport {
             .check_output(&description)
             .map_err(|_| invalid())?;
         Ok(Self {
+            side: Default::default(),
             media: Default::default(),
             described: false,
             actor,
@@ -106,10 +110,56 @@ impl Transport {
                 Some("desktop" | "webapp" | "tui")
             )
     }
+    pub fn enable_side(&mut self, sid: &str, queue: SideQueue) -> ControlResult<()> {
+        self.actor
+            .session(&json!({"session_id":sid}), "session:submit")?;
+        if self.side.contains_key(sid) {
+            return Err(invalid());
+        }
+        self.side.insert(sid.into(), queue);
+        Ok(())
+    }
+    pub fn side_queue(&mut self, sid: &str) -> Option<&mut SideQueue> {
+        self.side.get_mut(sid)
+    }
+    pub fn take_side(&mut self, host: &impl Handler, sid: &str) -> ControlResult<Option<SideJob>> {
+        host.owner(&self.actor, sid)?;
+        self.actor
+            .session(&json!({"session_id":sid}), "session:submit")?;
+        self.side.get_mut(sid).ok_or_else(denied)?.take(&self.actor)
+    }
+    /// Only the owning host supplies the event sequence and public answer.
+    /// Never send runtime error objects or an expanded file prompt as a label.
+    pub fn finish_side(
+        &mut self,
+        host: &impl Handler,
+        job: SideJob,
+        seq: u64,
+        public_text: &str,
+    ) -> ControlResult<Option<Value>> {
+        if job.cancelled() {
+            return Ok(None);
+        }
+        let sid = job.session().to_owned();
+        host.owner(&self.actor, &sid)?;
+        let queue = self.side.get_mut(&sid).ok_or_else(denied)?;
+        let Some(event) = queue.complete(job, &self.actor, public_text)? else {
+            return Ok(None);
+        };
+        self.publish(
+            host,
+            &sid,
+            seq,
+            event["event_type"].as_str().ok_or_else(invalid)?,
+            &event["payload"],
+        )
+        .map(Some)
+    }
     pub fn draining(&mut self, enabled: bool) {
         self.actor.draining = enabled
     }
     pub fn close(&mut self) {
+        self.side.clear();
         self.media.clear();
         self.described = false;
         self.actor.close();

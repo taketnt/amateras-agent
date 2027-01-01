@@ -202,6 +202,10 @@ impl RuntimeWorkers {
         after(&result);
         Ok(result)
     }
+    pub(crate) fn stopping(&self) -> bool {
+        self.state().stopping
+    }
+
     pub fn stop_authority_work(&self) -> BTreeMap<u64, Work> {
         let mut state = self.state();
         state.stopping = true;

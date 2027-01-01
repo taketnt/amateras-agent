@@ -159,6 +159,7 @@ impl Transport {
                 if detached {
                     self.actor.detach(sid);
                     self.media.remove(sid);
+                    self.side.remove(sid);
                     self.requests.cancel(sid);
                 }
                 json!({"session_id":sid,"subscription_id":sub,"detached":detached})
@@ -180,6 +181,16 @@ impl Transport {
                 media
                     .ok_or_else(denied)
                     .and_then(|m| m.attach(&mut self.actor, method, p, explicit))
+            }
+            "prompt.background" | "prompt.btw" => {
+                self.actor.session(p, "session:submit").and_then(|sid| {
+                    self.side.get_mut(sid).ok_or_else(denied)?.enqueue(
+                        &self.actor,
+                        media,
+                        method,
+                        p,
+                    )
+                })
             }
             "prompt.submit" if media.is_some() => {
                 let mut malformed = false;
@@ -239,6 +250,16 @@ impl Transport {
         let sub = &snapshot["subscription_id"];
         let cursor = snapshot["last_sequence"].as_u64().ok_or_else(invalid)?;
         host.owner(&self.actor, sid)?;
+        let generation = snapshot["execution_generation"]
+            .as_u64()
+            .unwrap_or_default();
+        if self
+            .side
+            .get(sid)
+            .is_some_and(|q| generation < q.generation())
+        {
+            return Err(invalid());
+        }
         if sub.as_str().is_none_or(str::is_empty)
             || snapshot["info"]["profile_id"]
                 .as_str()
@@ -248,6 +269,9 @@ impl Transport {
             || !self.subscriptions.register(sid, sub)
         {
             return Err(denied());
+        }
+        if let Some(queue) = self.side.get_mut(sid) {
+            queue.advance(generation)?;
         }
         self.actor.attach(sid, cursor, |_, _, _| true)
     }

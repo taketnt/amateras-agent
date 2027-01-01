@@ -2104,3 +2104,192 @@ fn channel_headers_discovery_and_unkeyed_request() {
     assert!(h.contains("x-hermes-session-key: hello world"));
     assert!(!h.contains("idempotency-replayed"));
 }
+
+mod response_lifecycle {
+    use super::*;
+    fn open(s: &Server, body: &str, headers: &str) -> BufReader<TcpStream> {
+        let mut client = TcpStream::connect(&s.1).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        write!(client,"POST {RESP} HTTP/1.1\r\nHost: {}\r\n{headers}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",s.1,body.len()).unwrap();
+        let mut r = BufReader::new(client);
+        loop {
+            let mut line = String::new();
+            assert!(r.read_line(&mut line).unwrap() > 0);
+            if line == "\r\n" {
+                break;
+            }
+        }
+        r
+    }
+    fn next(r: &mut BufReader<TcpStream>, seq: usize, kind: &str) -> Value {
+        let wire = event_chunk(r);
+        assert!(wire.starts_with(&format!("event: {kind}\n")), "{wire}");
+        assert!(!wire.contains("private-marker"));
+        let v = frames("text/event-stream", &wire).remove(0);
+        assert_eq!(v["sequence_number"], seq);
+        assert_eq!(v["type"], kind);
+        v
+    }
+    #[test]
+    fn ordered_before_answer() {
+        let mut s = Server::start();
+        let mut r = open(&s, r#"{"input":"act","stream":true}"#, AUTH);
+        next(&mut r, 0, "response.created");
+        send_calls(
+            &mut s,
+            vec![
+                tool_call(
+                    "call_a",
+                    json!({"todos":[{"id":"one","content":"private-marker"}]}),
+                ),
+                tool_call("call_b", json!({})),
+            ],
+        );
+        let mut items = vec![];
+        for (i, id) in ["call_a", "call_b"].iter().enumerate() {
+            for (j, ty) in ["function_call", "function_call_output"].iter().enumerate() {
+                let idx = i * 2 + j;
+                let start = next(&mut r, idx * 2 + 1, "response.output_item.added");
+                let done = next(&mut r, idx * 2 + 2, "response.output_item.done");
+                assert_eq!(start["output_index"], idx);
+                assert_eq!(done["output_index"], idx);
+                assert_eq!(start["item"]["id"], done["item"]["id"]);
+                assert_eq!(done["item"]["call_id"], *id);
+                assert_eq!(done["item"]["type"], *ty);
+                if j == 0 {
+                    assert_eq!(start["item"]["arguments"], "{}");
+                    assert_eq!(done["item"]["name"], "todo_list");
+                }
+                items.push(done["item"].clone());
+            }
+        }
+        respond(&mut s);
+        let end = event_chunk(&mut r);
+        assert!(!end.contains("private-marker"));
+        let f = frames("text/event-stream", &end);
+        for (i, v) in f.iter().enumerate() {
+            assert_eq!(v["sequence_number"], 9 + i);
+        }
+        assert_eq!(f[0]["output_index"], 4);
+        let output = f.last().unwrap()["response"]["output"].as_array().unwrap();
+        assert_eq!(&output[..4], items.as_slice());
+        assert_eq!(output[4]["content"][0]["text"], "ok");
+    }
+    #[test]
+    fn failed_tool_is_not_an_agent_failure() {
+        let mut s = Server::start();
+        send_calls(
+            &mut s,
+            vec![tool_call("x", json!({"todos":[{"id":"bad","content":""}]}))],
+        );
+        let v = save_answer(&mut s, json!({"input":"task"}), AUTH);
+        assert_eq!(v["status"], "completed");
+        assert_eq!(v["output"][1]["output"][0]["text"], "failed");
+    }
+    #[test]
+    fn live_and_restart_replay_match() {
+        let mut s = Server::start();
+        let h = format!("{AUTH}Idempotency-Key: lifecycle\r\n");
+        let body = r#"{"input":"task","stream":true,"store":true}"#;
+        send_calls(&mut s, vec![tool_call("one", json!({}))]);
+        respond(&mut s);
+        let (_, head, data) = s.request(RESP, &h, body);
+        let original = frames(&head, &data);
+        let last = &original.last().unwrap()["response"];
+        assert_eq!(last["output"].as_array().unwrap().len(), 3);
+        let s = s.restart("local-test");
+        let (_, head, data) = s.request(RESP, &h, body);
+        assert!(head.contains("idempotency-replayed: true"));
+        assert_eq!(frames(&head, &data), original);
+        let (code, _, raw) = s.request(&response_path(last), AUTH, "");
+        assert_eq!(code, 200);
+        assert_eq!(serde_json::from_str::<Value>(&raw).unwrap(), *last);
+    }
+}
+
+mod response_projection {
+    use super::*;
+    use amateras_agent::gateway::platforms::{
+        api_server_openai_routes::{response_frames, ResponsesStream},
+        api_server_response_identity::identify_output,
+    };
+    fn stream() -> ResponsesStream {
+        ResponsesStream::new("resp_x", "local", 1)
+    }
+    #[test]
+    fn burst_ends_before_commentary_and_action() {
+        let mut s = stream();
+        s.emit_summary_delta("要").unwrap();
+        s.emit_summary_delta("約").unwrap();
+        s.emit_commentary("progress").unwrap();
+        s.emit_summary_delta("next").unwrap();
+        s.emit_tool_started("id", "todo", "{}").unwrap();
+        s.emit_tool_completed("id", "done").unwrap();
+        let env = s.finish(&json!({"final_response":"answer"})).unwrap();
+        let items = env["output"].as_array().unwrap();
+        assert_eq!(items.len(), 6);
+        assert_eq!(items[0]["summary"][0]["text"], "要約");
+        assert_eq!(items[1]["phase"], "commentary");
+        assert_eq!(items[2]["summary"][0]["text"], "next");
+        assert_ne!(items[0]["id"], items[2]["id"]);
+        assert_eq!(items[5]["content"][0]["text"], "answer");
+        assert_eq!(identify_output(items, "resp_x").unwrap(), *items);
+        for (i, e) in s.events().iter().enumerate() {
+            assert_eq!(e["sequence_number"], i);
+        }
+    }
+    #[test]
+    fn replay_matches_summary_and_commentary() {
+        let mut s = stream();
+        s.emit_summary_delta("short").unwrap();
+        s.emit_commentary("progress").unwrap();
+        s.emit_tool_started("x", "check", "{}").unwrap();
+        s.emit_tool_completed("x", "ok").unwrap();
+        let env = s.finish(&json!({"final_response":"answer"})).unwrap();
+        assert_eq!(s.events(), response_frames(&env).unwrap());
+    }
+    #[test]
+    fn no_private_reasoning_projection() {
+        let mut s = stream();
+        s.emit_summary_delta("").unwrap();
+        let v=s.finish(&json!({"reasoning":"private","reasoning_details":[{"text":"private"}],"final_response":"ok"})).unwrap();
+        assert!(!v.to_string().contains("private"));
+        assert_eq!(v["output"].as_array().unwrap().len(), 1);
+    }
+    #[test]
+    fn seal_once_and_reject_late_events() {
+        let mut s = stream();
+        s.emit_summary_delta("last").unwrap();
+        let v = s.finish(&json!({"interrupted":true})).unwrap();
+        let n = s.events().len();
+        assert_eq!(v["status"], "cancelled");
+        assert_eq!(v["output"][0]["status"], "completed");
+        assert!(s.emit_summary_delta("late").is_err());
+        assert!(s.emit_commentary("late").is_err());
+        assert!(s.emit_tool_started("x", "t", "{}").is_err());
+        assert_eq!(s.finish(&json!({})).unwrap(), v);
+        assert_eq!(s.events().len(), n);
+    }
+    #[test]
+    fn repeated_id_is_distinct_after_pair_closes() {
+        let mut s = stream();
+        for _ in 0..2 {
+            s.emit_tool_started("id", "todo", "{}").unwrap();
+            assert!(s.emit_tool_started("id", "todo", "{}").is_err());
+            s.emit_tool_completed("id", "ok").unwrap();
+        }
+        let v = s.finish(&json!({})).unwrap();
+        assert_ne!(v["output"][0]["id"], v["output"][2]["id"]);
+        assert_ne!(v["output"][1]["id"], v["output"][3]["id"]);
+    }
+    #[test]
+    fn summary_may_close_without_final_message() {
+        let mut s = stream();
+        s.emit_summary_delta("visible").unwrap();
+        let v = s.finish(&json!({"failed":true})).unwrap();
+        assert_eq!(v["status"], "failed");
+        assert_eq!(s.events(), response_frames(&v).unwrap());
+    }
+}

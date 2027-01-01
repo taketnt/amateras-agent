@@ -185,6 +185,9 @@ impl Run {
         }
         frame["tool"] = name.into();
         frame["preview"] = "".into();
+        if let Some(stream) = live.responses.as_mut() {
+            stream.observe_local(&frame);
+        }
         live.publish(frame);
         self.changed.notify_all();
     }
@@ -211,6 +214,7 @@ struct Live {
     pending: Option<Pending>,
     steer_bytes: usize,
     events: EventLog,
+    responses: Option<super::api_server_openai_routes::ResponsesStream>,
 }
 
 pub(super) struct Run {
@@ -229,6 +233,7 @@ impl Run {
                 pending: None,
                 steer_bytes: 0,
                 events: EventLog::default(),
+                responses: None,
             }),
             changed: Condvar::new(),
             interrupts: Arc::default(),
@@ -236,6 +241,29 @@ impl Run {
     }
     pub fn snapshot(&self) -> Value {
         self.state.lock().unwrap().data.clone()
+    }
+
+    /// Response output numbering is independent of the bounded run log.
+    /// Index zero (response.created) was already sent with the HTTP headers.
+    pub(super) fn response_update(&self, cursor: &mut usize, timeout: Duration) -> ChatUpdate {
+        let next = *cursor + 1;
+        let (live, _) = self
+            .changed
+            .wait_timeout_while(self.state.lock().unwrap(), timeout, |live| {
+                live.responses
+                    .as_ref()
+                    .is_none_or(|s| s.events().len() <= next)
+                    && matches!(live.data["status"].as_str(), Some("running" | "stopping"))
+            })
+            .unwrap();
+        if let Some(event) = live.responses.as_ref().and_then(|s| s.events().get(next)) {
+            *cursor = next;
+            ChatUpdate::Tool(event.clone())
+        } else if matches!(live.data["status"].as_str(), Some("running" | "stopping")) {
+            ChatUpdate::KeepAlive
+        } else {
+            ChatUpdate::Settled(live.data.clone())
+        }
     }
 
     /// A chat stream only exposes tool boundaries. Text and status changes
@@ -533,6 +561,16 @@ impl Run {
         }
         fields["usage"] = json!({"input_tokens":usage["input_tokens"],"output_tokens":usage["output_tokens"],"total_tokens":usage["total_tokens"]});
         fields["updated_at"] = json!(now());
+        if let Some(stream) = live
+            .responses
+            .as_ref()
+            .filter(|_| fields["status"] == "completed")
+        {
+            let items = stream.committed_tools();
+            if !items.is_empty() {
+                fields["response_items"] = items.into();
+            }
+        }
         let state = &mut live.data;
         state
             .as_object_mut()
@@ -558,6 +596,7 @@ impl Run {
             state["error"] = "Result storage failed".into();
             state["completed"] = false.into();
             state.as_object_mut().unwrap().remove("output");
+            state.as_object_mut().unwrap().remove("response_items");
         }
         self.changed.notify_all();
     }
@@ -736,6 +775,7 @@ impl Runs {
         let id = self.store.new_id().map_err(|_| STORAGE)?;
         let state = json!({"run_id":id,"object":"hermes.run","status":"running","created_at":timestamp,"updated_at":timestamp});
         let run = Arc::new(Run::new(state.clone()));
+        run.state.lock().unwrap().responses = request.local_stream(&state);
         let waiter = run.clone();
         let authority = Authority::requester_only(actor);
         let ids = self.store.clone();

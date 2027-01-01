@@ -284,6 +284,7 @@ impl std::io::Read for RunEvents {
 }
 
 struct CompletionBody {
+    response_cursor: Option<usize>,
     cursor: i64,
     progress: Option<super::api_server_openai_routes::ChatToolProgress>,
     _slot: WaitSlot,
@@ -303,11 +304,26 @@ impl std::io::Read for CompletionBody {
                 return Ok(n);
             }
             let timeout = std::time::Duration::from_secs(10);
-            let state = if let Some(progress) = self.progress.as_mut() {
+            let update = if let Some(cursor) = self.response_cursor.as_mut() {
+                Some(self.run.response_update(cursor, timeout))
+            } else if self.progress.is_some() {
+                Some(self.run.chat_update(&mut self.cursor, timeout))
+            } else {
+                None
+            };
+            let state = if let Some(update) = update {
                 use super::api_server_runs::ChatUpdate;
-                match self.run.chat_update(&mut self.cursor, timeout) {
+                match update {
                     ChatUpdate::Tool(event) => {
-                        if let Some(wire) = progress.frame(&event) {
+                        let wire = if let Some(progress) = self.progress.as_mut() {
+                            progress.frame(&event)
+                        } else {
+                            Some(
+                                super::api_server_openai_routes::sse_frame(&event)
+                                    .map_err(std::io::Error::other)?,
+                            )
+                        };
+                        if let Some(wire) = wire {
                             self.pending = Cursor::new(wire.into_bytes());
                         }
                         continue;
@@ -330,7 +346,7 @@ impl std::io::Read for CompletionBody {
             } else {
                 self.finished = true;
                 self.options
-                    .terminal_frames(&state)
+                    .terminal_after(&state, self.response_cursor.unwrap_or_default())
                     .map_err(std::io::Error::other)?
             };
             self.pending = Cursor::new(data.into_bytes());
@@ -369,6 +385,7 @@ fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply
                 })
                 .unwrap_or(true);
         let reader = CompletionBody {
+            response_cursor: (!chat && !replayed).then_some(0),
             cursor: -1,
             progress: progress.then(Default::default),
             _slot: slot,

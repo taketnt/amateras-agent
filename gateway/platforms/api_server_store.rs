@@ -587,6 +587,10 @@ impl Store {
             check_id(&id)?;
             let doc = live_doc(&tx, scope, &id)?;
             let rest = parts.collect::<Vec<_>>();
+            if matches!(method,"DELETE"|"PATCH"|"POST") && tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM run_idempotency WHERE scope=? AND active=1 AND json_extract(status_json,'$.session_id')=?)",params![scope,id],|r|r.get::<_,bool>(0)).stored()?{
+                return Err((409,"session_busy"));
+            }
             match (method, rest.as_slice()) {
                 ("GET", []) => (200, doc),
                 ("PATCH", []) => (200, patch(&tx, scope, &id, doc, body)?),
@@ -598,6 +602,7 @@ impl Store {
                     return Ok((200, messages(&tx, scope, &id, &json!({}), Some(mid))?))
                 }
                 ("DELETE", []) => {
+                    tx.execute("DELETE FROM run_idempotency WHERE scope=? AND active=0 AND CASE WHEN json_valid(status_json) THEN json_extract(status_json,'$.session_id')=? END",params![scope,id]).stored()?;
                     tx.execute(
                         "DELETE FROM api_messages WHERE scope=? AND session_id=?",
                         params![scope, id],
@@ -620,5 +625,104 @@ impl Store {
         };
         tx.commit().stored()?;
         Ok((code, json!({"object":"hermes.session","session":doc})))
+    }
+}
+
+// Only fully settled pairs enter the transcript. A failed write rolls back
+// both messages and the run receipt, so retries cannot observe half a turn.
+pub(super) fn commit_chat(
+    db: &Connection,
+    scope: &str,
+    state: &Value,
+    input: &str,
+) -> rusqlite::Result<()> {
+    let Some(id) = state["session_id"].as_str() else {
+        return Ok(());
+    };
+    if state["status"] != "completed" {
+        return Ok(());
+    }
+    let invalid = rusqlite::Error::InvalidQuery;
+    let mut doc = live_doc(db, scope, id).map_err(|_| invalid)?;
+    let answer = state["output"]
+        .as_str()
+        .ok_or(rusqlite::Error::InvalidQuery)?;
+    for (role, text, key) in [
+        ("user", input, "created_at"),
+        ("assistant", answer, "updated_at"),
+    ] {
+        db.execute(
+            "INSERT INTO api_messages(scope,session_id,role,content,timestamp) VALUES(?,?,?,?,?)",
+            params![scope, id, role, text, state[key].as_f64()],
+        )?;
+    }
+    doc["last_active"] = state["updated_at"].clone();
+    doc["preview"] = answer.chars().take(200).collect::<String>().into();
+    doc["end_reason"] = Value::Null;
+    doc["ended_at"] = Value::Null;
+    doc["unread"] = false.into();
+    for (key, increment) in [
+        ("message_count", 2),
+        ("api_call_count", 1),
+        (
+            "input_tokens",
+            state["usage"]["input_tokens"].as_u64().unwrap_or(0),
+        ),
+        (
+            "output_tokens",
+            state["usage"]["output_tokens"].as_u64().unwrap_or(0),
+        ),
+    ] {
+        doc[key] = doc[key]
+            .as_u64()
+            .unwrap_or(0)
+            .saturating_add(increment)
+            .into();
+    }
+    save_doc(db, scope, id, &doc).map_err(|_| rusqlite::Error::InvalidQuery)
+}
+pub(super) fn chat_id(encoded: &str) -> Api<String> {
+    let id = decode_component(encoded, false)?;
+    check_id(&id)?;
+    Ok(id)
+}
+impl Store {
+    pub(super) fn chat_history(&self, id: &str, instructions: &[Value]) -> Api<Vec<Value>> {
+        let db = self.db.lock().unwrap();
+        let doc = live_doc(&db, &self.scope, id)?;
+        if doc["archived"] == true {
+            return Err((409, "session_archived"));
+        }
+        let mut rows = instructions.to_vec();
+        if rows.is_empty() {
+            let prompt: Option<String> = db
+                .query_row(
+                    "SELECT prompt FROM api_sessions WHERE scope=? AND id=?",
+                    params![self.scope, id],
+                    |r| r.get(0),
+                )
+                .stored()?;
+            if let Some(s) = prompt.filter(|s| !s.trim().is_empty()) {
+                rows.push(json!({"role":"system","content":s}));
+            }
+        }
+        let mut stmt=db.prepare("SELECT role,content FROM api_messages WHERE scope=? AND session_id=? ORDER BY id DESC LIMIT 4097").stored()?;
+        let start = rows.len();
+        let mut bytes = 0usize;
+        for row in stmt
+            .query_map(params![self.scope, id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })
+            .stored()?
+        {
+            let (role, text) = row.stored()?;
+            bytes = bytes.saturating_add(text.len());
+            if rows.len() >= 4096 || bytes > 4 * 1024 * 1024 {
+                return Err((413, "history_too_large"));
+            }
+            rows.push(json!({"role":role,"content":text}));
+        }
+        rows[start..].reverse();
+        Ok(rows)
     }
 }

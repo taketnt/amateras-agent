@@ -643,7 +643,7 @@ impl Run {
                 conversation: request.conversation,
             })
         });
-        let failed = store.finish_group(state, saved, &outcomes).is_err();
+        let failed = store.finish_group(state, saved, &outcomes, &input).is_err();
         if failed {
             state["status"] = "interrupted".into();
             state["error"] = "Result storage failed".into();
@@ -864,6 +864,16 @@ impl Runs {
         let mut q = self.queue.lock().unwrap();
         q.sweep_head();
         if let Some(run) = q.find(id) {
+            // A deleted session also removes access to cached run receipts.
+            if run.state.lock().unwrap().data["session_id"].is_string()
+                && self
+                    .store
+                    .status_for_run(id)
+                    .map_err(|_| STORAGE)?
+                    .is_none()
+            {
+                return Err((404, "run_not_found"));
+            }
             if super::api_server_run_idempotency::expired(&run.state.lock().unwrap().data, now()) {
                 return Err((404, "run_not_found"));
             }
@@ -971,6 +981,24 @@ impl Runs {
         self.admit_turn(json!({"input":request.input}), request, headers, actor)
     }
 
+    pub(super) fn admit_session(
+        &mut self,
+        id: &str,
+        turn: Value,
+        headers: &super::api_server::AdmissionHeaders,
+    ) -> Result<(Arc<Run>, bool), Failure> {
+        let request = super::api_server_openai_routes::CompletionRequest::parse_run(&turn)
+            .map_err(|s| (400, s))?;
+        let actor = Actor::local_operator();
+        let (receipt, replayed) = self.admit_turn(
+            json!({"api_session_id":id,"turn":turn}),
+            &request,
+            headers,
+            &actor,
+        )?;
+        let run = self.find(receipt["run_id"].as_str().ok_or(STORAGE)?)?;
+        Ok((run, replayed))
+    }
     fn admit_turn(
         &mut self,
         body: Value,
@@ -1018,7 +1046,12 @@ impl Runs {
             return Err((429, "run_queue_full"));
         }
 
-        let mut history = request.history.clone();
+        let sid = body["api_session_id"].as_str();
+        let mut history = if let Some(id) = sid {
+            self.store.chat_history(id, &request.history)?
+        } else {
+            request.history.clone()
+        };
         // Resolve the head only for a new admission. Replaying a completed
         // request must never move an active conversation backwards.
         let prior = if request.explicit_history {
@@ -1066,8 +1099,9 @@ impl Runs {
         // Only an explicit named run in the same session may interrupt
         // the current head. Hold its lock through durable admission so
         // failed requests and retries can never stop unrelated work.
-        let session = (!request.chat && !request.responses && !headers.session.is_empty())
-            .then(|| headers.session.clone());
+        let session =
+            (sid.is_none() && !request.chat && !request.responses && !headers.session.is_empty())
+                .then(|| headers.session.clone());
         let target = queue.current.clone().filter(|head| {
             busy && session.is_some()
                 && session == head.session
@@ -1131,6 +1165,9 @@ impl Runs {
             "started"
         };
         let mut state = json!({"run_id":id,"object":"hermes.run","status":if busy{"queued"}else{"running"},"created_at":timestamp,"updated_at":timestamp});
+        if let Some(id) = sid {
+            state["session_id"] = id.into();
+        }
         if queue_requested {
             state["delivery"] = delivery.into();
         }

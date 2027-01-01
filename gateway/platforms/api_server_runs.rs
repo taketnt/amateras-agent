@@ -981,6 +981,14 @@ impl Runs {
         self.admit_turn(json!({"input":request.input}), request, headers, actor)
     }
 
+    pub(super) fn local_toolsets(&self) -> Value {
+        let enabled = self.policy.evaluate("todo_list", &json!({}))
+            != crate::approval::tool_policy::Decision::Deny;
+        json!({"object":"list","platform":"api_server","data":[
+            {"name":"todo","label":"To-do list","description":"Manage tasks within the local turn",
+             "tools":["todo_list"],"configured":true,"enabled":enabled}]})
+    }
+
     pub(super) fn admit_session(
         &mut self,
         id: &str,
@@ -1171,9 +1179,17 @@ impl Runs {
         if queue_requested {
             state["delivery"] = delivery.into();
         }
+        let mut options = request.options.clone();
+        if let Some(id) = sid {
+            if let Some(settings) = self.store.session_options(id, &options)? {
+                options = settings;
+                let runtime = json!({"provider":"stdio","model":super::api_server_openai_routes::LOCAL_MODEL,"model_lock":"accepted","route_source":"session_model_lock"});
+                state["runtime"] = runtime;
+            }
+        }
         let mut local = Run::new(state.clone());
         local.session = session;
-        local.options = request.options.clone();
+        local.options = options.clone();
         let run = Arc::new(local);
         run.state.lock().unwrap().responses = request.local_stream(&state);
         if busy {
@@ -1225,7 +1241,7 @@ impl Runs {
         let work = Work {
             run: run.clone(),
             input: request.input.clone(),
-            options: request.options.clone(),
+            options,
             history,
             save,
             gate,

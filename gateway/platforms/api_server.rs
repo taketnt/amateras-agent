@@ -458,11 +458,105 @@ pub(super) fn normalize_chat_content(input: &Value, depth: u8) -> String {
 
 const MODEL_ID: &str = super::api_server_openai_routes::LOCAL_MODEL;
 
-fn capabilities() -> Value {
+struct BrowserOrigins(Vec<String>);
+impl BrowserOrigins {
+    fn configured() -> Result<Self, String> {
+        let raw = match std::env::var("AMATERAS_API_SERVER_CORS_ORIGINS") {
+            Ok(raw) => raw,
+            Err(std::env::VarError::NotPresent) => String::new(),
+            Err(_) => return Err("invalid AMATERAS_API_SERVER_CORS_ORIGINS".into()),
+        };
+        let mut list = Vec::new();
+        for value in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            if value != "*" && !Self::valid(value) {
+                return Err("invalid AMATERAS_API_SERVER_CORS_ORIGINS".into());
+            }
+            if !list.iter().any(|s| s == value) {
+                list.push(value.to_owned());
+            }
+        }
+        Ok(Self(list))
+    }
+    fn valid(s: &str) -> bool {
+        if s == "null" {
+            return true;
+        }
+        let Some((scheme, authority)) = s.split_once("://") else {
+            return false;
+        };
+        if !matches!(scheme, "http" | "https") || authority.is_empty() {
+            return false;
+        }
+        if authority.starts_with('[') {
+            return authority.parse::<std::net::SocketAddrV6>().is_ok()
+                || authority
+                    .strip_prefix('[')
+                    .and_then(|s| s.strip_suffix(']'))
+                    .is_some_and(|s| s.parse::<std::net::Ipv6Addr>().is_ok());
+        }
+        let host = match authority.split_once(':') {
+            Some((host, port))
+                if !port.is_empty()
+                    && port.bytes().all(|b| b.is_ascii_digit())
+                    && port.parse::<u16>().is_ok() =>
+            {
+                host
+            }
+            Some(_) => return false,
+            None => authority,
+        };
+        !host.is_empty()
+            && host
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+    }
+    fn allow(&self, req: &Request) -> Result<Option<String>, Failure> {
+        let denied = (403, "origin_not_allowed");
+        let Some(value) = header(req, "Origin")? else {
+            return if req.method() == &Method::Options {
+                Err(denied)
+            } else {
+                Ok(None)
+            };
+        };
+        if !Self::valid(value) {
+            return Err(denied);
+        }
+        if self.0.iter().any(|s| s == "*") {
+            return Ok(Some("*".into()));
+        }
+        if self.0.iter().any(|s| s == value) {
+            return Ok(Some(value.to_owned()));
+        }
+        Err(denied)
+    }
+    fn apply(reply: &mut Reply, value: &str) {
+        if value != "*" {
+            reply.add_header("Vary: Origin".parse::<tiny_http::Header>().unwrap());
+        }
+        reply.add_header(
+            tiny_http::Header::from_bytes("Access-Control-Allow-Origin", value.as_bytes()).unwrap(),
+        );
+        for line in [
+            "Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS",
+            "Access-Control-Allow-Headers: Authorization, Content-Type, Idempotency-Key, X-Hermes-Session-Id",
+            "Access-Control-Max-Age: 600"
+        ]{reply.add_header(line.parse::<tiny_http::Header>().unwrap());}
+    }
+}
+
+fn capabilities(cors: bool) -> Value {
     let mut endpoints = json!({});
     for (name, method, path) in [
         ("health", "GET", "/health"),
         ("health_detailed", "GET", "/health/detailed"),
+        ("skills", "GET", "/v1/skills"),
+        ("toolsets", "GET", "/v1/toolsets"),
+        (
+            "session_model_lock",
+            "POST",
+            "/api/sessions/{session_id}/model",
+        ),
         ("models", "GET", "/v1/models"),
         ("model_options", "GET", "/api/model/options"),
         ("chat_completions", "POST", "/v1/chat/completions"),
@@ -502,6 +596,8 @@ fn capabilities() -> Value {
         "chat_completions_streaming",
         "responses_api",
         "responses_streaming",
+        "skills_api",
+        "session_model_lock",
         "session_chat",
         "session_chat_streaming",
         "session_resources",
@@ -522,18 +618,16 @@ fn capabilities() -> Value {
     }
     for name in [
         "run_unknown_resolution",
-        "session_model_lock",
         "reasoning_streaming",
-        "cors",
         "jobs_admin",
         "admin_config_rw",
-        "skills_api",
         "memory_write_api",
         "audio_api",
         "realtime_voice",
     ] {
         features[name] = json!(false);
     }
+    features["cors"] = cors.into();
     features["session_key_header"] = SESSION_KEY_HEADER.into();
     features["runs_idempotency"] = json!({"supported":true,"durable":true,"retention_seconds":super::api_server_run_idempotency::RETENTION_SECONDS});
     json!({
@@ -573,7 +667,14 @@ fn health(runs: Option<&Mutex<Runs>>) -> Value {
     result
 }
 
+fn session_runtime(state: &Value) -> Value {
+    state
+        .get("runtime")
+        .cloned()
+        .unwrap_or_else(|| json!({"model":MODEL_ID}))
+}
 struct SessionStream {
+    runtime: Value,
     _subscription: Subscription,
     run: Arc<super::api_server_runs::Run>,
     session: String,
@@ -597,6 +698,7 @@ impl SessionStream {
             .unwrap_or_default()
             .to_owned();
         let mut body = Self {
+            runtime: session_runtime(&run.snapshot()),
             _subscription: slot,
             run,
             session,
@@ -610,7 +712,7 @@ impl SessionStream {
         };
         let mut first = body.frame(
             "run.started",
-            json!({"user_message":body.user,"runtime":{"model":MODEL_ID}}),
+            json!({"user_message":body.user,"runtime":body.runtime}),
         );
         first += &body.frame(
             "message.started",
@@ -643,7 +745,7 @@ impl SessionStream {
     fn terminal(&mut self, name: &str, event: &Value) -> String {
         self.finished = true;
         let content = event["output"].as_str().unwrap_or_default();
-        let mut common = json!({"message_id":self.message,"runtime":{"model":MODEL_ID}});
+        let mut common = json!({"message_id":self.message,"runtime":self.runtime});
         for key in [
             "completed",
             "partial",
@@ -802,7 +904,7 @@ fn session_chat(
             200,
             json!({"object":"hermes.session.chat.completion","status":"completed",
             "session_id":id,"run_id":run_id,"message":{"role":"assistant","content":state["output"]},
-            "usage":state["usage"],"runtime":{"model":MODEL_ID}}),
+            "usage":state["usage"],"runtime":session_runtime(&state)}),
         ),
         Some("waiting_for_approval" | "running" | "stopping") => json_reply(
             202,
@@ -820,7 +922,12 @@ fn session_chat(
     Ok(reply)
 }
 
-fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, Failure> {
+fn route(
+    req: &mut Request,
+    secret: &str,
+    runs: &Mutex<Runs>,
+    cors: bool,
+) -> Result<Reply, Failure> {
     if !authenticated(req, secret) {
         return Err((401, "invalid_api_key"));
     }
@@ -911,7 +1018,7 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
     match path {
         "/health" | "/v1/health" => return Ok(json_reply(200, health(None))),
         "/health/detailed" => return Ok(json_reply(200, health(Some(runs)))),
-        "/v1/capabilities" => return Ok(json_reply(200, capabilities())),
+        "/v1/capabilities" => return Ok(json_reply(200, capabilities(cors))),
         "/api/model/options" => {
             let include = query
                 .split('&')
@@ -926,6 +1033,12 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
                 .map_err(|msg| (503, msg))?;
             return Ok(json_reply(200, options));
         }
+        "/v1/skills" => {
+            let rows =
+                crate::hermes_cli::skills_hub::gateway_inventory().map_err(|msg| (500, msg))?;
+            return Ok(json_reply(200, json!({"object":"list","data":rows})));
+        }
+        "/v1/toolsets" => return Ok(json_reply(200, runs.lock().unwrap().local_toolsets())),
         "/v1/models" => {
             return Ok(json_reply(
                 200,
@@ -1027,6 +1140,7 @@ pub fn serve(port: u16) -> Result<(), String> {
         .set_nonblocking(false)
         .map_err(|e| e.to_string())?;
     let server = Arc::new(Server::from_listener(handle.socket, None).map_err(|e| e.to_string())?);
+    let origins = BrowserOrigins::configured()?;
     let runs = Mutex::new(Runs::open(&key)?);
     eprintln!("Listening on http://{}", server.server_addr());
 
@@ -1034,14 +1148,24 @@ pub fn serve(port: u16) -> Result<(), String> {
         for _ in 0..4 {
             scope.spawn(|| {
                 for mut request in server.incoming_requests() {
-                    let mut reply =
-                        route(&mut request, &key, &runs).unwrap_or_else(|(status, code)| {
-                            let error = json!({
-                                "message": code, "type": "invalid_request_error",
-                                "param": null, "code": code
-                            });
-                            json_reply(status, json!({"error":error}))
+                    let allowed = origins.allow(&request);
+                    let result = match &allowed {
+                        Err(e) => Err(*e),
+                        Ok(_) if request.method() == &Method::Options => {
+                            Ok(Response::empty(200).boxed())
+                        }
+                        Ok(_) => route(&mut request, &key, &runs, !origins.0.is_empty()),
+                    };
+                    let mut reply = result.unwrap_or_else(|(status, code)| {
+                        let error = json!({
+                            "message": code, "type": "invalid_request_error",
+                            "param": null, "code": code
                         });
+                        json_reply(status, json!({"error":error}))
+                    });
+                    if let Ok(Some(value)) = allowed {
+                        BrowserOrigins::apply(&mut reply, &value);
+                    }
                     reply.add_header(
                         "Cache-Control: no-store"
                             .parse::<tiny_http::Header>()

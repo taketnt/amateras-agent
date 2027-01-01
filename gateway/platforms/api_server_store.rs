@@ -223,6 +223,9 @@ pub(super) fn session_schema(db: &Connection) -> rusqlite::Result<()> {
         scope,json_extract(doc,'$.title')) WHERE doc IS NOT NULL;
     CREATE INDEX IF NOT EXISTS api_session_activity ON api_sessions(
         scope,json_extract(doc,'$.last_active') DESC,id) WHERE doc IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS api_session_models(
+        scope TEXT NOT NULL, session_id TEXT NOT NULL, options TEXT NOT NULL,
+        PRIMARY KEY(scope,session_id));
     CREATE TABLE IF NOT EXISTS api_messages(
         id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL,
         session_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL,
@@ -439,6 +442,20 @@ fn create(db: &Connection, scope: &str, body: &Value, parent: Option<Value>) -> 
         let prior = old["id"].as_str().ok_or(UNAVAILABLE)?.to_owned();
         doc["parent_session_id"] = prior.clone().into();
         doc["preview"] = old["preview"].clone();
+        if old["has_model_config"] == true {
+            let copied = db
+                .execute(
+                    "INSERT INTO api_session_models(scope,session_id,options)
+                SELECT scope,?,options FROM api_session_models WHERE scope=? AND session_id=?",
+                    params![id, scope, prior],
+                )
+                .stored()?;
+            if copied != 1 {
+                return Err(UNAVAILABLE);
+            }
+            doc["model"] = old["model"].clone();
+            doc["has_model_config"] = true.into();
+        }
         doc["message_count"]=db.execute("INSERT INTO api_messages(scope,session_id,role,content,timestamp)
             SELECT scope,?1,role,content,timestamp FROM api_messages WHERE scope=?2 AND session_id=?3 ORDER BY id",
             params![id,scope,prior]).stored()?.into();
@@ -594,6 +611,11 @@ impl Store {
             match (method, rest.as_slice()) {
                 ("GET", []) => (200, doc),
                 ("PATCH", []) => (200, patch(&tx, scope, &id, doc, body)?),
+                ("POST", ["model"]) => {
+                    let reply = lock_model(&tx, scope, &id, doc, body)?;
+                    tx.commit().stored()?;
+                    return Ok((200, reply));
+                }
                 ("POST", ["fork"]) => (201, create(&tx, scope, body, Some(doc))?),
                 ("GET", ["messages"]) => {
                     return Ok((200, messages(&tx, scope, &id, &query, None)?))
@@ -602,6 +624,11 @@ impl Store {
                     return Ok((200, messages(&tx, scope, &id, &json!({}), Some(mid))?))
                 }
                 ("DELETE", []) => {
+                    tx.execute(
+                        "DELETE FROM api_session_models WHERE scope=? AND session_id=?",
+                        params![scope, id],
+                    )
+                    .stored()?;
                     tx.execute("DELETE FROM run_idempotency WHERE scope=? AND active=0 AND CASE WHEN json_valid(status_json) THEN json_extract(status_json,'$.session_id')=? END",params![scope,id]).stored()?;
                     tx.execute(
                         "DELETE FROM api_messages WHERE scope=? AND session_id=?",
@@ -724,5 +751,75 @@ impl Store {
         }
         rows[start..].reverse();
         Ok(rows)
+    }
+}
+
+// Persist only normalized local generation settings. A caller cannot change
+// the process provider or install endpoints and credentials through a lock.
+fn lock_model(db: &Connection, scope: &str, id: &str, mut doc: Value, body: &Value) -> Api<Value> {
+    let model = super::api_server_openai_routes::LOCAL_MODEL;
+    let fields = body.as_object().ok_or((400, "invalid_model_lock"))?;
+    if fields.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            "model" | "provider" | "model_options" | "require_model_lock"
+        )
+    }) {
+        return Err((400, "unsupported_model_field"));
+    }
+    if body.get("require_model_lock").is_some_and(|v| v != true) {
+        return Err((400, "invalid_model_lock"));
+    }
+    let requested = body["model"].as_str().unwrap_or_default().trim();
+    let provider = match fields.get("provider") {
+        None => "",
+        Some(v) => v.as_str().ok_or((400, "invalid_provider"))?.trim(),
+    };
+    if requested.is_empty() && provider.is_empty() {
+        return Err((400, "missing_model"));
+    }
+    if (!requested.is_empty() && requested != model) || !matches!(provider, "" | "stdio") {
+        return Err((409, "model_lock_unavailable"));
+    }
+    if fields.contains_key("model") && !body["model"].is_string() {
+        return Err((400, "invalid_model"));
+    }
+    let options = super::api_server_request_options::local_turn_options(body)
+        .map_err(|_| (400, "invalid_model_options"))?;
+    db.execute(
+        "INSERT INTO api_session_models(scope,session_id,options) VALUES(?,?,?)
+         ON CONFLICT(scope,session_id) DO UPDATE SET options=excluded.options",
+        params![scope, id, options.to_string()],
+    )
+    .stored()?;
+    doc["model"] = model.into();
+    doc["has_model_config"] = true.into();
+    save_doc(db, scope, id, &doc)?;
+    Ok(json!({"object":"hermes.session.model_lock","session_id":id,
+        "runtime":{"model":model,"provider":"stdio","model_lock":"accepted","route_source":"raw_request"}}))
+}
+
+impl Store {
+    pub(super) fn session_options(&self, id: &str, overrides: &Value) -> Api<Option<Value>> {
+        let db = self.db.lock().unwrap();
+        let stored: Option<String> = db
+            .query_row(
+                "SELECT options FROM api_session_models WHERE scope=? AND session_id=?",
+                params![self.scope, id],
+                |r| r.get(0),
+            )
+            .optional()
+            .stored()?;
+        let Some(raw) = stored else { return Ok(None) };
+        let mut options: Value = serde_json::from_str(&raw).map_err(|_| UNAVAILABLE)?;
+        if !options.is_null() && !options.is_object() {
+            return Err(UNAVAILABLE);
+        }
+        if let Some(map) = overrides.as_object() {
+            for (key, v) in map {
+                options[key] = v.clone();
+            }
+        }
+        Ok(Some(options))
     }
 }

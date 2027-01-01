@@ -372,3 +372,206 @@ mod delivery {
         );
     }
 }
+
+mod stream_boundaries {
+    use amateras_agent::gateway::stream_consumer_redact::{
+        redact_settled, redact_to_fixpoint, settled_end,
+    };
+    use std::cell::Cell;
+    #[test]
+    fn partial_phone_groups() {
+        for tail in ["+81 ", "+81 (3) 1234 ", "+81-3-1234-5"] {
+            let text = format!("先頭\nnumber {tail}");
+            assert_eq!(&text[..settled_end(&text)], "先頭\n");
+        }
+    }
+    #[test]
+    fn open_quoted_flag_across_lines() {
+        for flag in ["--api-key=", "-p ", "--access-token ", "--password="] {
+            let text = format!("intro\nrun {flag}\"value\\\"\nmore words ");
+            assert_eq!(&text[..settled_end(&text)], "intro\nrun");
+            let closed = format!("{text}\"\nready ");
+            assert_eq!(settled_end(&closed), closed.len());
+        }
+    }
+    #[test]
+    fn unfinished_footer_cannot_release_key() {
+        let start = "before\n-----BEGIN PRIVATE KEY-----\nabc def\n";
+        for tail in ["", "-----END ", "-----END PRIVATE KEY-----"] {
+            let text = format!("{start}{tail}");
+            assert_eq!(&text[..settled_end(&text)], "before\n");
+        }
+        let text = format!("{start}-----END PRIVATE KEY-----\nnext ");
+        assert_eq!(settled_end(&text), text.len());
+    }
+    #[test]
+    fn private_lines_require_a_complete_marker() {
+        let text = "safe\nPrivate-Lines: 2\nabcd efgh\nPrivate-MA";
+        assert_eq!(&text[..settled_end(text)], "safe\n");
+        let closed = format!("{text}C: abc\n");
+        assert_eq!(settled_end(&closed), closed.len());
+    }
+    #[test]
+    fn control_split_header() {
+        let text = "ok\nAuthori\u{200b}zation: Basic abc ";
+        assert_eq!(&text[..settled_end(text)], "ok\n");
+    }
+    #[test]
+    fn prefix_rewrite_holds_new_text_without_dropping_it() {
+        let text = "alpha beta rest";
+        let mask = |s: &str| s.replace("alpha beta", "***");
+        let (held, n) = redact_settled(text, "alpha ", false, &mask);
+        assert_eq!(held, text);
+        assert_eq!(&held[..n], "alpha ");
+        assert_eq!(
+            redact_settled(&held, &held[..n], true, &mask),
+            ("*** rest".into(), 8)
+        );
+    }
+    #[test]
+    fn changed_buffer_restarts() {
+        let (out, n) = redact_settled("日本語 値 tail", "unrelated ", false, &|s| {
+            s.replace('値', "***")
+        });
+        assert_eq!(&out[..n], "日本語 *** ");
+        assert_eq!(&out[n..], "tail");
+    }
+    #[test]
+    fn no_new_text_does_not_invoke_filter() {
+        let (out, n) = redact_settled("一行目\nabc", "一行目\n", false, &|_| panic!());
+        assert_eq!(&out[n..], "abc");
+    }
+    #[test]
+    fn long_settled_prefix_is_not_rescanned() {
+        let prefix = "既読の行\n".repeat(500);
+        let text = format!("{prefix}続き ");
+        let scanned = Cell::new(0);
+        let (out, n) = redact_settled(&text, &prefix, false, &|s| {
+            scanned.set(scanned.get() + s.len());
+            s.to_owned()
+        });
+        assert_eq!(out, text);
+        assert_eq!(n, text.len());
+        assert_eq!(scanned.get(), "続き ".len());
+    }
+    #[test]
+    fn stable_mask() {
+        assert_eq!(
+            redact_to_fixpoint("first", &|s| match s {
+                "first" => "second",
+                "second" => "***",
+                s => s,
+            }
+            .into()),
+            "***"
+        );
+    }
+}
+
+mod preview_delivery {
+    use super::*;
+    use amateras_agent::gateway::{
+        stream_consumer::{GatewayStreamConsumer, StreamConsumerConfig},
+        stream_consumer_transport::{Delivery, Frame, Mode, StreamHost},
+    };
+    #[derive(Default)]
+    struct Host(Vec<String>);
+    impl StreamHost for Host {
+        fn dispatch(&mut self, f: Frame<'_>) -> Value {
+            self.0.push(f.content.into());
+            json!({"success":true,"message_id":"m"})
+        }
+        fn redact(&self, text: &str) -> String {
+            text.replace("alpha beta", "***")
+                .replace("marker", "済")
+                .replace("+81 3 1234 5678", "***")
+                .replace("opaque", "***")
+        }
+    }
+    fn consumer(mode: Mode) -> GatewayStreamConsumer {
+        GatewayStreamConsumer::new(StreamConsumerConfig {
+            mode,
+            cursor: String::new(),
+            ..Default::default()
+        })
+    }
+    #[test]
+    fn do_not_publish_after_context_rewrites() {
+        for mode in [Mode::Draft, Mode::Edit, Mode::Native] {
+            let mut c = consumer(mode);
+            let mut h = Host::default();
+            c.on_delta("alpha ");
+            assert_eq!(c.flush(&mut h, 1., true), Delivery::Sent);
+            c.on_delta("beta more ");
+            assert_eq!(c.flush(&mut h, 2., true), Delivery::Buffered);
+            assert_eq!(h.0, ["alpha"]);
+            assert_eq!(c.finish(&mut h, None, 3.), Delivery::Sent);
+            assert_eq!(h.0.last().unwrap(), "*** more");
+        }
+    }
+    #[test]
+    fn unicode_length_changes_and_unfinished_tail() {
+        let mut c = consumer(Mode::Edit);
+        let mut h = Host::default();
+        c.on_delta("説明です marker 残");
+        assert_eq!(c.flush(&mut h, 1., true), Delivery::Sent);
+        c.on_delta("り marker 終");
+        assert_eq!(c.flush(&mut h, 2., true), Delivery::Sent);
+        assert_eq!(c.finish(&mut h, None, 3.), Delivery::Sent);
+        assert_eq!(
+            h.0,
+            [
+                "説明です 済",
+                "説明です 済 残り 済",
+                "説明です 済 残り 済 終"
+            ]
+        );
+    }
+    #[test]
+    fn phone_is_held_until_complete() {
+        let mut c = consumer(Mode::Edit);
+        let mut h = Host::default();
+        for part in ["call +81 ", "3 ", "1234 ", "5678"] {
+            c.on_delta(part);
+            assert_eq!(c.flush(&mut h, 1., true), Delivery::Buffered);
+        }
+        assert!(h.0.is_empty());
+        assert_eq!(c.finish(&mut h, None, 2.), Delivery::Sent);
+        assert_eq!(h.0, ["call ***"]);
+    }
+    #[test]
+    fn reset_after_segment_break() {
+        let mut c = consumer(Mode::Edit);
+        let mut h = Host::default();
+        c.on_delta("long first segment marker ");
+        c.flush(&mut h, 1., true);
+        assert_eq!(c.on_segment_break(&mut h, 2.), Delivery::Sent);
+        c.on_delta("next ");
+        assert_eq!(c.flush(&mut h, 3., true), Delivery::Sent);
+        assert_eq!(h.0.last().unwrap(), "next");
+    }
+    #[test]
+    fn hidden_and_masked_content_stay_out_of_frames() {
+        let mut c = consumer(Mode::Native);
+        let mut h = Host::default();
+        for part in ["<thi", "nk>hidden</think>", "visible opa", "que ", "tail"] {
+            c.on_delta(part);
+            c.flush(&mut h, 1., true);
+        }
+        assert_eq!(c.finish(&mut h, None, 2.), Delivery::Sent);
+        assert!(h
+            .0
+            .iter()
+            .all(|s| !s.contains("hidden") && !s.contains("opa")));
+        assert_eq!(h.0.last().unwrap(), "visible *** tail");
+    }
+    #[test]
+    fn explicit_final_supersedes_held_tail() {
+        let mut c = consumer(Mode::Edit);
+        let mut h = Host::default();
+        c.on_delta("Authorization: opaque ");
+        assert_eq!(c.flush(&mut h, 0., true), Delivery::Buffered);
+        assert_eq!(c.finish(&mut h, Some("final opaque"), 2.), Delivery::Sent);
+        assert_eq!(h.0, ["final ***"]);
+    }
+}

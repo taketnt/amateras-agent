@@ -415,6 +415,80 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Complete {
+        warning,
+    }
+    Frame {
+        id,
+        method,
+    }
+    Info {
+        context_length,
+        model,
+        provider,
+    }
+    Job {
+        index_field ["index"],
+    }
+    Out {
+        final_response,
+        messages,
+        response_previewed,
+    }
+    Params {
+        execution_generation,
+        submission_id,
+    }
+    Payload {
+        count,
+        index_field ["index"],
+        jobs,
+        why,
+    }
+    Receipt {
+        execution_generation,
+    }
+    Reply {
+        outcome,
+    }
+    Result {
+        confirm,
+        summary,
+    }
+    Row {
+        status,
+    }
+    Snapshot {
+        execution_generation,
+        revision,
+        todos,
+    }
+    Staged {
+        display_kind,
+        mime,
+        path,
+    }
+    Stored {
+        api_calls,
+    }
+    Tool {
+        function,
+    }
+    Usage {
+        completion_tokens,
+        compression_count,
+        compressions,
+        context_length,
+        context_tokens,
+        context_used,
+        last_prompt_tokens,
+        model,
+        prompt_tokens,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

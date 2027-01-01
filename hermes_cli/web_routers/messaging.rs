@@ -174,3 +174,34 @@ crate::native::inputs::fields! {
         updated_at,
     }
 }
+
+crate::native::inputs::required! {
+    Answer {
+        error,
+    }
+    Entry {
+        env_vars,
+        id,
+        name,
+        required_env,
+    }
+    Field {
+        is_set,
+        key,
+        required,
+    }
+    Live {
+        applied,
+    }
+    Payload {
+        configured,
+        enabled,
+        env_vars,
+        error_message,
+        gateway_running,
+        state,
+    }
+    RestartResult {
+        restart_started,
+    }
+}

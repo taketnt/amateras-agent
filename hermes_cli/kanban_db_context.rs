@@ -284,3 +284,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 pub const CTX_MAX_PRIOR_ATTEMPTS: usize = 10;
+
+crate::native::inputs::required! {
+    Row {
+        ended_at,
+        id,
+        summary,
+        title,
+    }
+}

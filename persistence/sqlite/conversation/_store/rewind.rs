@@ -150,3 +150,12 @@ crate::native::inputs::fields! {
         row_id ["_row_id"],
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        active,
+        content,
+        display_metadata,
+        role,
+    }
+}

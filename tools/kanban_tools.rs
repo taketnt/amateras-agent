@@ -200,3 +200,22 @@ crate::native::inputs::fields! {
         toolsets || [],
     }
 }
+
+crate::native::inputs::required! {
+    Args {
+        project,
+    }
+    Schema {
+        parameters,
+    }
+    Sub {
+        chat_id,
+        platform,
+        thread_id,
+    }
+    Target {
+        chat_id,
+        platform,
+        thread_id,
+    }
+}

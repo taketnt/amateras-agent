@@ -205,6 +205,12 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 
 pub const EARLY_TIMEOUT: f64 = 1.0;
 
+crate::native::inputs::required! {
+    Payload {
+        client_code_sha,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

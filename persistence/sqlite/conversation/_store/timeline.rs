@@ -191,3 +191,28 @@ crate::native::inputs::fields! {
         text => "",
     }
 }
+
+crate::native::inputs::required! {
+    Counts {
+        offset,
+        total,
+    }
+    Entry {
+        row_id,
+    }
+    Msg {
+        display_metadata,
+    }
+    Row {
+        api_content,
+        content,
+        display_kind,
+        display_metadata,
+        id,
+        row_id,
+        timestamp,
+    }
+    Selected {
+        sort_id,
+    }
+}

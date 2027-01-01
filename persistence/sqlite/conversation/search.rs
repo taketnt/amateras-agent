@@ -32,3 +32,14 @@ impl SessionSearch for SQLiteSessionSearch<'_> {
         store::fts_rebuild_status(self.db)
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        content,
+        role,
+    }
+    Status {
+        indexed,
+        total,
+    }
+}

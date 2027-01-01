@@ -109,3 +109,12 @@ crate::native::inputs::fields! {
         wrote_instead,
     }
 }
+
+crate::native::inputs::required! {
+    After {
+        phase,
+    }
+    Skill {
+        name,
+    }
+}

@@ -422,6 +422,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Fields {
+        foreign_lock,
+        index_lock,
+        ref_field ["ref"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

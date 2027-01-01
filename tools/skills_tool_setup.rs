@@ -73,3 +73,10 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        name,
+        prompt,
+    }
+}

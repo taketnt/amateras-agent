@@ -117,3 +117,9 @@ crate::hermes_cli::config::readers! {
 }
 
 pub const ORDERED_CA_MODE_FLAGS: &[&str] = &["--use-openssl-ca", "--use-bundled-ca"];
+
+crate::native::inputs::required! {
+    Merged {
+        node_options ["NODE_OPTIONS"],
+    }
+}

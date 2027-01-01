@@ -76,3 +76,13 @@ crate::native::inputs::fields! {
         n,
     }
 }
+
+crate::native::inputs::required! {
+    Cfg {
+        presets,
+    }
+    Slot {
+        model,
+        provider,
+    }
+}

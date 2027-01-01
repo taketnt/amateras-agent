@@ -605,6 +605,59 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    FireErr {
+        detail,
+    }
+    Inc {
+        id,
+        job_id,
+        state,
+    }
+    Job {
+        delegation_id,
+        grace_minutes,
+        jitter_seconds,
+        last_delivery_error,
+        last_status,
+        skill,
+        timezone,
+    }
+    LastFailure {
+        detail,
+    }
+    Note {
+        key,
+        updated_at,
+        value,
+    }
+    Record {
+        error,
+        id,
+    }
+    Report {
+        error,
+        fix,
+        since,
+        store,
+    }
+    Result {
+        execution_id,
+        job,
+        job_id,
+        name,
+        next_run_at,
+        schedule,
+        skills,
+    }
+    Updated {
+        job_id,
+        name,
+        schedule,
+        skills,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

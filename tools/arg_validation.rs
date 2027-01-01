@@ -231,3 +231,12 @@ crate::native::inputs::fields! {
         enum_field ["enum"],
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        properties,
+    }
+    Served {
+        properties,
+    }
+}

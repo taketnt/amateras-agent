@@ -220,6 +220,30 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Block {
+        name,
+    }
+    Data {
+        catalog_name,
+    }
+    Local {
+        dir,
+    }
+    Same {
+        name,
+        pin,
+        tier,
+    }
+    Scope {
+        index_field ["index"],
+    }
+    Sidecar {
+        catalog_name,
+        sha,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

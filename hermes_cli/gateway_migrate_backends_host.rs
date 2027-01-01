@@ -184,6 +184,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Again {
+        pid,
+        start_time,
+    }
+    Rec {
+        backup,
+        path,
+        scope,
+        supervisor,
+        unit,
+        unit_path,
+    }
+    State {
+        active,
+        installed,
+        running_pid,
+        unit,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -201,3 +201,11 @@ crate::native::inputs::fields! {
         updates,
     }
 }
+
+crate::native::inputs::required! {
+    Current {
+        edited_round_key,
+        goal,
+        status,
+    }
+}

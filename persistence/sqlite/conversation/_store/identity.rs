@@ -136,3 +136,16 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        absorbed_message_uids,
+        role,
+        timestamp,
+        tool_call_id,
+        tool_call_uid,
+        tool_call_uids,
+        tool_calls,
+        tool_name,
+    }
+}

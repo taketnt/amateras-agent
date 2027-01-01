@@ -361,3 +361,15 @@ crate::native::inputs::fields! {
         error,
     }
 }
+
+crate::native::inputs::required! {
+    Cfg {
+        command,
+    }
+    Lazy {
+        lazy_servers,
+    }
+    Parsed {
+        error,
+    }
+}

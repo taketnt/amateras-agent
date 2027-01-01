@@ -407,3 +407,11 @@ crate::native::inputs::fields! {
         title,
     }
 }
+
+crate::native::inputs::required! {
+    Spec {
+        format,
+        maximum,
+        minimum,
+    }
+}

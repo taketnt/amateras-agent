@@ -289,6 +289,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Mirrored {
+        env,
+    }
+    ModelCfg {
+        default_field ["default"],
+        provider,
+    }
+    Seed {
+        model,
+    }
+    Stripped {
+        pool,
+        providers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

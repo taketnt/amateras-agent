@@ -328,6 +328,38 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Adopted {
+        attested_generation,
+        platform,
+        stop_prepared,
+    }
+    Draining {
+        posix_units,
+        profiles,
+        unmapped,
+    }
+    Existing {
+        owner,
+    }
+    Found {
+        pre_sha,
+    }
+    Held {
+        posix_units,
+        profiles,
+        unmapped,
+    }
+    Intended {
+        identities,
+        profiles,
+    }
+    Marker {
+        stopper_pid,
+        target_pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

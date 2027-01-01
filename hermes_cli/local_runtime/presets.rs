@@ -490,6 +490,12 @@ crate::native::records::snapshot! {
 
 pub const DRAFT_CONTEXT_BYTES: usize = 512 << 20;
 
+crate::native::inputs::required! {
+    Fact {
+        model_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

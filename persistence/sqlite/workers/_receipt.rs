@@ -569,6 +569,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Old {
+        payload_digest,
+        result_json,
+    }
+    Payload {
+        holder,
+        messages,
+        page,
+        prompt_cache_clock,
+        sequence,
+        tool_call_id,
+    }
+    Row {
+        last_sequence,
+        owner_epoch,
+        status,
+    }
+}
+
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;

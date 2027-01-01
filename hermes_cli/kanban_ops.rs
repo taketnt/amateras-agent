@@ -494,6 +494,22 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::required! {
+    Caps {
+        default_assignee,
+    }
+    HealthState {
+        bad_ticks,
+        last_warn_at,
+    }
+    Row {
+        branch_name,
+        id,
+        workspace_kind,
+        workspace_path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

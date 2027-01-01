@@ -366,6 +366,46 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Job {
+        index_field ["index"],
+    }
+    Lost {
+        admission_id,
+        execution_generation,
+    }
+    Payload {
+        model,
+        prompt_id,
+        text,
+    }
+    Prompt {
+        command,
+        execution_generation,
+        kind,
+        prompt_id,
+    }
+    Receipt {
+        admission_id,
+    }
+    Refusal {
+        confirm_message,
+    }
+    Result {
+        lines,
+        model,
+        storage_warning,
+    }
+    Row {
+        admission_id,
+        status,
+    }
+    Snapshot {
+        execution_generation,
+        stored_session_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -286,6 +286,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Data {
+        name,
+    }
+    Item {
+        endonym,
+        id,
+        rtl,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -192,6 +192,25 @@ crate::native::inputs::fields! {
 pub const SERVICE_RETRY_BASE_S: f64 = 60.0;
 pub const SERVICE_RETRY_MAX_S: f64 = 3600.0;
 
+crate::native::inputs::required! {
+    Backoff {
+        next_at,
+    }
+    Entry {
+        host,
+        pid,
+    }
+    Intended {
+        identities,
+        pause_id,
+        profiles,
+    }
+    Ready {
+        profiles,
+        unmapped,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

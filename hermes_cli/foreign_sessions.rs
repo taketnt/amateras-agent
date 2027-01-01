@@ -450,6 +450,25 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Obj {
+        cwd,
+        session_id ["sessionId"],
+    }
+    Parsed {
+        cwd,
+        session_id,
+        title_guess,
+        turns,
+    }
+    Payload {
+        cwd,
+    }
+    Receipt {
+        revision,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

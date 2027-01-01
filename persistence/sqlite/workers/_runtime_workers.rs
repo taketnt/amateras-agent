@@ -323,3 +323,32 @@ pub fn recheck_detached_hold(
     db.commit()?;
     Ok(out)
 }
+
+crate::native::inputs::required! {
+    Head {
+        target_session_id,
+    }
+    LiveRecord {
+        check_deadline_at,
+    }
+    Member {
+        admission_id,
+        status,
+    }
+    Record {
+        admission_id,
+        birth,
+        boot_id,
+        execution_id,
+        generation,
+        pid,
+        session_id,
+        target_session_id,
+    }
+    Row {
+        chat_id,
+    }
+    Scope {
+        execution_id,
+    }
+}

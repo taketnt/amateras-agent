@@ -218,3 +218,14 @@ crate::native::patterns::compiled!(TOKEN_PATTERN, r#"^[a-z][a-z0-9_.:-]*$"#);
 
 pub const SQLITE_HEADER_LENGTH: usize = 100;
 pub const SAMPLE_CAP: usize = 512;
+
+crate::native::inputs::required! {
+    Info {
+        message_count,
+        started_at,
+    }
+    Report {
+        mapped,
+        unrecognized_layout_widths,
+    }
+}

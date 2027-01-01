@@ -63,3 +63,9 @@ crate::native::inputs::fields! {
         host_workspace,
     }
 }
+
+crate::native::inputs::required! {
+    Overrides {
+        cwd_source,
+    }
+}

@@ -251,3 +251,20 @@ crate::native::records::snapshot! {
         count => 0,
     }
 }
+
+crate::native::inputs::required! {
+    Current {
+        active,
+    }
+    Row {
+        active,
+        compacted,
+        content,
+        display_metadata,
+        display_order,
+        id,
+        message_uid,
+        session_id,
+        timestamp,
+    }
+}

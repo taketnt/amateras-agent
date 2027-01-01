@@ -174,6 +174,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Data {
+        identifier,
+        plugin_id,
+        schema_version,
+    }
+    Record {
+        message,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

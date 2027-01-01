@@ -192,6 +192,12 @@ pub fn matches_json_executed_files(value: &str) -> bool {
     matches!(value, "package.json")
 }
 
+crate::native::inputs::required! {
+    Rank {
+        medium,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

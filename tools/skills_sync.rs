@@ -59,3 +59,20 @@ crate::native::inputs::fields! {
         optional_provenance_backfilled,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        paths,
+    }
+    Inventory {
+        paths,
+    }
+    Result {
+        cleaned,
+        copied,
+        skipped,
+        total_bundled,
+        updated,
+        user_modified,
+    }
+}

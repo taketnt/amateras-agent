@@ -44,3 +44,14 @@ crate::native::inputs::fields! {
 
 pub const MAX_LOG_BYTES: usize = 512_000;
 pub const AUTO_DELETE_SECONDS: usize = 21600;
+
+crate::native::inputs::required! {
+    Bundle {
+        report,
+    }
+    St {
+        escalated,
+        heal_events,
+        messages_healed,
+    }
+}

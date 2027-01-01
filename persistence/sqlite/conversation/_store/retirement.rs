@@ -89,3 +89,16 @@ crate::native::inputs::fields! {
         result,
     }
 }
+
+crate::native::inputs::required! {
+    Receipt {
+        payload_digest,
+    }
+    Row {
+        admission_id,
+        execution_id,
+        payload_json,
+        principal_id,
+        request_id,
+    }
+}

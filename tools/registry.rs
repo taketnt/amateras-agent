@@ -534,3 +534,9 @@ crate::native::inputs::fields! {
         parameters,
     }
 }
+
+crate::native::inputs::required! {
+    Schema {
+        parameters,
+    }
+}

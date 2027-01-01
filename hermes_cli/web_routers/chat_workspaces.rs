@@ -7,3 +7,9 @@ pub const ROUTER: &[Route] = &[
             Param::new("scan", Kind::Bool, false).fallback("false"),
         ]),
 ];
+
+crate::native::inputs::required! {
+    Policy {
+        enabled,
+    }
+}

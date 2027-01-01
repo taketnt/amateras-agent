@@ -310,6 +310,34 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Bundle {
+        tools,
+    }
+    Config {
+        tool_costs,
+    }
+    Options {
+        context_methods,
+        kind,
+    }
+    Payload {
+        error,
+    }
+    Recorded {
+        commands,
+        hooks,
+        memory_tools,
+        middleware,
+        providers,
+        tools,
+        trusted_inbound,
+    }
+    Schema {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

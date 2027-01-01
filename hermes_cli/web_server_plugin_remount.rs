@@ -33,3 +33,9 @@ crate::native::inputs::fields! {
         source,
     }
 }
+
+crate::native::inputs::required! {
+    Plugin {
+        name,
+    }
+}

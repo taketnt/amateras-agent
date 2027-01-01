@@ -43,3 +43,9 @@ crate::native::inputs::fields! {
         writer_start_time,
     }
 }
+
+crate::native::inputs::required! {
+    Runtime {
+        multiplex_standalone_reason,
+    }
+}

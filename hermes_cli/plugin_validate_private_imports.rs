@@ -93,6 +93,18 @@ impl Api {
     }
 }
 
+crate::native::inputs::required! {
+    Data {
+        groups,
+    }
+    Group {
+        entries,
+    }
+    Pyproject {
+        tool,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

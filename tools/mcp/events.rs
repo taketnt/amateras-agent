@@ -372,3 +372,31 @@ crate::native::inputs::fields! {
         mcp_event,
     }
 }
+
+crate::native::inputs::required! {
+    Args {
+        arguments,
+        deliver_chat_id,
+        name,
+    }
+    Error {
+        code,
+    }
+    Event {
+        arguments,
+        name,
+    }
+    Params {
+        delivery,
+    }
+    Result {
+        cursor,
+    }
+    Route {
+        deliver,
+        mcp_event,
+    }
+    State {
+        cursor,
+    }
+}

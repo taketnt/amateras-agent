@@ -101,6 +101,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Baseline {
+        pause_id,
+    }
+    Found {
+        dirty_at_pause,
+        pre_sha,
+    }
+    Now {
+        dirty_at_pause,
+        pre_sha,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

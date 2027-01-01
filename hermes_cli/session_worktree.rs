@@ -149,6 +149,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Info {
+        path,
+        repo_root,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

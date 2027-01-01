@@ -198,6 +198,15 @@ pub fn matches_set_mutators(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::required! {
+    Facts {
+        declared,
+        runtime_epoch,
+        schema_version,
+        writer_raw,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

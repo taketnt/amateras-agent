@@ -311,6 +311,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Frontmatter {
+        allowed_tools ["allowed-tools"],
+        compatibility,
+        description,
+        license,
+        metadata,
+    }
+    Manifest {
+        name,
+    }
+    Raw {
+        command,
+        timeout,
+        trust,
+        type_field ["type"],
+        url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

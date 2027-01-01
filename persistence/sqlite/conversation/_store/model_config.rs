@@ -69,3 +69,9 @@ pub fn recent_model_config_key_ids(db: &Connection, key: &str, limit: i64) -> Re
         ids(db, key, limit, true)
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        id,
+    }
+}

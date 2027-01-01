@@ -465,3 +465,39 @@ crate::native::inputs::fields! {
         fts_rebuild_progress || 0,
     }
 }
+
+crate::native::inputs::required! {
+    Filters {
+        role_filter,
+        source_filter,
+    }
+    Match {
+        id,
+    }
+    Primitive {
+        window,
+    }
+    Route {
+        after_ts,
+        before_ts,
+        compacted_in_session,
+        exclude_sources,
+        include_inactive,
+        limit,
+        offset,
+        role_filter,
+        sender_scope,
+        session_ids,
+        source_filter,
+    }
+    Row {
+        content,
+        id,
+        match_id,
+        role,
+    }
+    St {
+        indexed,
+        total,
+    }
+}

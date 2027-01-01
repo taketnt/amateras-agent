@@ -503,3 +503,26 @@ crate::native::inputs::fields! {
         cwd,
     }
 }
+
+crate::native::inputs::required! {
+    Args {
+        content,
+        path,
+    }
+    Config {
+        cwd,
+        timeout,
+    }
+    ResultDict {
+        content,
+        error,
+        next_offset,
+        truncated,
+    }
+    TaskData {
+        dedup,
+        dedup_generation_reads,
+        dedup_hits,
+        read_history,
+    }
+}

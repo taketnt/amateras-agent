@@ -254,6 +254,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Row {
+        name,
+        started_at,
+        subagent_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

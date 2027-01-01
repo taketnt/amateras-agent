@@ -136,3 +136,23 @@ crate::native::inputs::fields! {
         user_profile_enabled,
     }
 }
+
+crate::native::inputs::required! {
+    Parameters {
+        properties,
+    }
+    Payload {
+        action,
+        operations,
+    }
+    Record {
+        id,
+    }
+    Result {
+        matched_entries,
+        matched_entry,
+    }
+    TargetSchema {
+        description,
+    }
+}

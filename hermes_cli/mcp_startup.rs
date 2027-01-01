@@ -382,6 +382,16 @@ crate::native::inputs::fields! {
 
 pub const WAIT_NOTICE_AFTER_S: f64 = 2.0;
 
+crate::native::inputs::required! {
+    RawConfig {
+        mcp_servers,
+    }
+    Row {
+        name,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

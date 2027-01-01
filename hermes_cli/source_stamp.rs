@@ -84,6 +84,12 @@ pub fn write_source_stamp(
     Ok(Some(stamp))
 }
 
+crate::native::inputs::required! {
+    Stamp {
+        built_at ["builtAt"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

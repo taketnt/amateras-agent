@@ -148,3 +148,9 @@ crate::native::inputs::fields! {
         skills || [],
     }
 }
+
+crate::native::inputs::required! {
+    Cfg {
+        memory,
+    }
+}

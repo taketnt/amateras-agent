@@ -317,6 +317,34 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Crossed {
+        crossed_parents,
+        foreign,
+        mislabelled,
+    }
+    Current {
+        entry_json,
+        scope,
+        session_key,
+        updated_at,
+    }
+    Payload {
+        messages,
+        session,
+    }
+    Row {
+        id,
+        key_profile,
+        message_count,
+        parent_profile,
+        parent_session_id,
+        profile_name,
+        scope,
+        session_key,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

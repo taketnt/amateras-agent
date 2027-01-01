@@ -1897,6 +1897,15 @@ crate::native::inputs::fields! {
 
 pub const CURSOR_MAX_CHARS: usize = 512;
 
+crate::native::inputs::required! {
+    Message {
+        role,
+    }
+    Metadata {
+        delegation_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

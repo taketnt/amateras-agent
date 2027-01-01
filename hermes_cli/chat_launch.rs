@@ -135,6 +135,16 @@ pub fn print_exit_summary(
     ));
 }
 
+crate::native::inputs::required! {
+    Tokens {
+        cache_read,
+        cache_write,
+        input,
+        output,
+        reasoning,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -129,3 +129,29 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::required! {
+    Attempt {
+        claimed_at,
+        error,
+        finished_at,
+        id,
+        status,
+    }
+    Doc {
+        title,
+    }
+    Job {
+        id,
+    }
+    Normalized {
+        base_url,
+        context_from,
+        deliver,
+        enabled_toolsets,
+        failure_deliver,
+    }
+    Session {
+        cron_execution_id,
+    }
+}

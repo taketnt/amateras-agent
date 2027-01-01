@@ -150,3 +150,9 @@ pub(super) fn repair_runs(rows: Vec<(Value, bool)>, store_read: bool) -> Vec<Val
     }
     out
 }
+
+crate::native::inputs::required! {
+    Msg {
+        tool_calls,
+    }
+}

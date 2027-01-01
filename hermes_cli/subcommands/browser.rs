@@ -65,3 +65,26 @@ const SPEC: &str = r###"[
 ]"###;
 
 super::_shared::define_commands!(SPEC);
+
+crate::native::inputs::required! {
+    Info {
+        browsers,
+        error,
+        resolved_browser,
+        resolved_profile,
+    }
+    Prof {
+        directory,
+        last_used,
+        name,
+    }
+    Row {
+        access_denied,
+        has_profile,
+        installed,
+        is_system_default,
+        key,
+        label,
+        profiles,
+    }
+}

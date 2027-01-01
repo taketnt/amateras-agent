@@ -241,6 +241,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    AgentCfg {
+        disabled_toolsets,
+    }
+    Config {
+        platform_toolsets,
+    }
+    Entry {
+        key,
+    }
+    Pinfo {
+        label,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

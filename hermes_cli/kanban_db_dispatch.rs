@@ -225,6 +225,41 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Kanban {
+        dispatch_profiles,
+    }
+    Last {
+        kind,
+        payload,
+    }
+    Prow {
+        assignee,
+        n,
+    }
+    Row {
+        active_started_at,
+        assignee,
+        claim_expires,
+        claim_lock,
+        consecutive_failures,
+        current_run_id,
+        error,
+        id,
+        last_heartbeat_at,
+        max_runtime_seconds,
+        metadata,
+        outcome,
+        status,
+        task_id,
+        worker_pid,
+        worker_started_at,
+    }
+    Termination {
+        terminated,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

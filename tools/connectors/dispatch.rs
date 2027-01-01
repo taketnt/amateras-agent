@@ -239,6 +239,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Value {
+        account,
+        error,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

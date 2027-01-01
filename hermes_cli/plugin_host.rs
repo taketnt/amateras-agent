@@ -234,6 +234,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Fresh {
+        generation,
+    }
+    Params {
+        handle,
+        ref_field ["ref"],
+    }
+    Ref {
+        sdk_middleware,
+    }
+    Request {
+        context,
+    }
+    Tagged {
+        catalog_descriptor,
+        object_ref,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

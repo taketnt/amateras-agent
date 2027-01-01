@@ -65,6 +65,12 @@ pub fn retire_spillover(tx: &Transaction<'_>, sessions: &[String]) -> rusqlite::
     Ok(count)
 }
 
+crate::native::inputs::required! {
+    Reference {
+        path,
+    }
+}
+
 #[cfg(test)]
 mod sqlite_tests {
     use super::*;

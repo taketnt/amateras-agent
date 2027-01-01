@@ -62,6 +62,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Answer {
+        active_work,
+    }
+    Entry {
+        home,
+        pid,
+        scope,
+        unit,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::update_cmd_posix_pause::State;

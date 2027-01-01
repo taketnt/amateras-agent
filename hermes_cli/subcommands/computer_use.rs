@@ -132,3 +132,18 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_CUA_DRIVER_CMD", InputType::Text, None)]
 };
+
+crate::native::inputs::required! {
+    St {
+        accessibility,
+        can_grant,
+        checks,
+        error,
+        installed,
+        platform,
+        platform_supported,
+        ready,
+        screen_recording,
+        version,
+    }
+}

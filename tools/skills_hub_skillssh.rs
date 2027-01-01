@@ -39,3 +39,9 @@ crate::native::inputs::fields! {
         weekly_installs,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        name,
+    }
+}

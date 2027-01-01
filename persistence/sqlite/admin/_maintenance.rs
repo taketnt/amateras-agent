@@ -489,3 +489,10 @@ crate::native::inputs::fields! {
         ok,
     }
 }
+
+crate::native::inputs::required! {
+    Status {
+        indexed,
+        total,
+    }
+}

@@ -187,6 +187,12 @@ pub fn startup_failure_report(
 pub const TAIL_LINES: usize = 15;
 pub const TAIL_BYTES: usize = 64 * 1024;
 
+crate::native::inputs::required! {
+    StatusFile {
+        exit_reason,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

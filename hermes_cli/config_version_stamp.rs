@@ -51,6 +51,12 @@ pub fn requires_lsp_migration(key: &str, value: &str) -> bool {
     }
 }
 
+crate::native::inputs::required! {
+    OnDisk {
+        lsp,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

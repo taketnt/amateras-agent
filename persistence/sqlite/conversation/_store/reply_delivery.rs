@@ -171,3 +171,17 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_CHECKED: usize = 10_000;
+
+crate::native::inputs::required! {
+    Incoming {
+        pending_silence_turn,
+    }
+    Serialized {
+        display_kind,
+        display_metadata,
+    }
+    TargetRow {
+        display_metadata,
+        id,
+    }
+}

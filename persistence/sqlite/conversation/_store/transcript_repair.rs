@@ -140,3 +140,37 @@ crate::native::inputs::fields! {
         row_id ["_row_id"],
     }
 }
+
+crate::native::inputs::required! {
+    FinalRow {
+        timestamp,
+    }
+    Peer {
+        display_order,
+        id,
+    }
+    Row {
+        active,
+        codex_reasoning_items,
+        content,
+        display_identity,
+        id,
+        message_uid,
+        role,
+        timestamp,
+    }
+    Serialized {
+        codex_reasoning_items,
+        content,
+        display_identity,
+        display_metadata,
+    }
+    TargetRow {
+        active,
+        compacted,
+        content,
+        display_identity,
+        id,
+        timestamp,
+    }
+}

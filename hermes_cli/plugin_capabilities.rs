@@ -224,6 +224,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Disclosure {
+        hash,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

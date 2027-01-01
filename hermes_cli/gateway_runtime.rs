@@ -440,6 +440,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Payload {
+        runtime_protocol,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

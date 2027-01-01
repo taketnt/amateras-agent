@@ -12,3 +12,16 @@ crate::native::inputs::fields! {
 
 pub const ACTIVITY_STAMP_S: f64 = 60.0;
 pub const LEASE_REFRESH_S: f64 = 0.25;
+
+crate::native::inputs::required! {
+    Allowed {
+        at,
+        input,
+    }
+    Held {
+        ever,
+    }
+    Stamped {
+        at,
+    }
+}

@@ -231,3 +231,19 @@ crate::native::inputs::fields! {
 pub const MAX_TODO_CONTENT_CHARS: usize = 4000;
 pub const MAX_TODO_ITEMS: usize = 256;
 pub const MAX_TODO_RESULT_CHARS: usize = 512_000;
+
+crate::native::inputs::required! {
+    Item {
+        content,
+        id,
+        parent,
+        status,
+    }
+    Node {
+        id,
+        parent,
+    }
+    Validated {
+        id,
+    }
+}

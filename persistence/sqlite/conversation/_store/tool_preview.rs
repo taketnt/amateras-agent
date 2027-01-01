@@ -264,3 +264,9 @@ pub fn get_display_message(
     }
     Ok(None)
 }
+
+crate::native::inputs::required! {
+    Row {
+        id,
+    }
+}

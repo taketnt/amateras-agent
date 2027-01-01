@@ -134,6 +134,12 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::required! {
+    ModelCfg {
+        context_length,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

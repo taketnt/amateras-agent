@@ -1003,3 +1003,9 @@ crate::native::inputs::fields! {
         max_lines,
     }
 }
+
+crate::native::inputs::required! {
+    Payload {
+        total_count,
+    }
+}

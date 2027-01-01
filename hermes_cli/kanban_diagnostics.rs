@@ -755,6 +755,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Cfg {
+        block_cycle_window_seconds,
+    }
+    DiagCfg {
+        failure_limit,
+    }
+    Parent {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

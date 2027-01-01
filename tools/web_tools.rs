@@ -154,3 +154,9 @@ crate::native::inputs::fields! {
         data,
     }
 }
+
+crate::native::inputs::required! {
+    DebugCallData {
+        processing_applied,
+    }
+}

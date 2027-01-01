@@ -359,6 +359,37 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Check {
+        id,
+        state,
+    }
+    Current {
+        base,
+        head,
+        state,
+    }
+    Page {
+        check_runs,
+    }
+    Pr {
+        base_ref_name ["baseRefName"],
+        head_ref_oid ["headRefOid"],
+        state,
+    }
+    Receipt {
+        checks,
+        classification,
+    }
+    Repository {
+        pull_request ["pullRequest"],
+    }
+    Rule {
+        parameters,
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

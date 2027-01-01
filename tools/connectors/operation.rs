@@ -302,6 +302,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Change {
+        from_field ["from"],
+    }
+    Result {
+        targets,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

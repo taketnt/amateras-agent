@@ -222,3 +222,19 @@ crate::native::inputs::fields! {
 }
 
 pub const DELIVERY_SWEEP_WAIT_SECONDS: f64 = 5.0;
+
+crate::native::inputs::required! {
+    Blob {
+        toolset_default_platforms,
+    }
+    Entry {
+        handler,
+        path,
+    }
+    PluginsCfg {
+        hook_callback_timeout,
+    }
+    Result {
+        error_context,
+    }
+}

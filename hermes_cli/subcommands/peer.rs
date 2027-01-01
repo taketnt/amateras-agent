@@ -289,3 +289,17 @@ crate::native::inputs::fields! {
         error => {},
     }
 }
+
+crate::native::inputs::required! {
+    Body {
+        code,
+    }
+    Payload {
+        replayed,
+        status,
+    }
+    Result {
+        error,
+        output,
+    }
+}

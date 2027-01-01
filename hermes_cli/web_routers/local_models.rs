@@ -139,3 +139,35 @@ crate::native::inputs::fields! {
         enabled,
     }
 }
+
+crate::native::inputs::required! {
+    Endpoint {
+        base_url,
+    }
+    Job {
+        job_id,
+        phase,
+        started_at,
+        status,
+    }
+    Out {
+        done_bytes,
+        pause_requested,
+        phase,
+        status,
+        total_bytes,
+    }
+    Owed {
+        restart,
+    }
+    Query {
+        gpu_name,
+        gpu_util_percent,
+        used_bytes,
+    }
+    Row {
+        native_context_label,
+        quant_reason,
+        start_window_label,
+    }
+}

@@ -175,3 +175,19 @@ crate::native::inputs::fields! {
         source,
     }
 }
+
+crate::native::inputs::required! {
+    Hits {
+        results,
+        schemas,
+    }
+    Row {
+        connector,
+    }
+    Schema {
+        connector,
+    }
+    Src {
+        status,
+    }
+}

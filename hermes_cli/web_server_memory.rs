@@ -53,3 +53,19 @@ crate::native::inputs::fields! {
         when,
     }
 }
+
+crate::native::inputs::required! {
+    Field {
+        key,
+        kind,
+    }
+    Opt {
+        value,
+    }
+    Row {
+        available,
+        missing,
+        name,
+        status,
+    }
+}

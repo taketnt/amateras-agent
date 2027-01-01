@@ -200,6 +200,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        at,
+        models,
+    }
+    Item {
+        id,
+    }
+    Route {
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

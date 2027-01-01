@@ -19,3 +19,9 @@ pub fn refuse_superseded_undo(expected: &str, last: Option<&str>) -> Result<(), 
 }
 
 pub const REQUEST_KEY_MAX: usize = 128;
+
+crate::native::inputs::required! {
+    Response {
+        pid,
+    }
+}

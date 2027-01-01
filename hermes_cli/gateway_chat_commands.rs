@@ -276,6 +276,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Info {
+        cwd,
+    }
+    Reply {
+        message,
+        notice,
+    }
+    Result {
+        estimated_cost_usd,
+        rewound_count,
+    }
+    Snapshot {
+        execution_generation,
+    }
+    Target {
+        row_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

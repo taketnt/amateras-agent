@@ -100,3 +100,10 @@ crate::native::inputs::fields! {
         ok,
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        errors,
+        migrated,
+    }
+}

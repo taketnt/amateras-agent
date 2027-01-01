@@ -142,6 +142,12 @@ impl PluginSession<'_> {
     }
 }
 
+crate::native::inputs::required! {
+    Info {
+        client,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

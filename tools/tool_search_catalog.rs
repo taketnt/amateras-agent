@@ -729,3 +729,11 @@ crate::native::inputs::fields! {
         properties,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        name,
+        tool_count,
+        unavailable,
+    }
+}

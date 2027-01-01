@@ -134,6 +134,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Payload {
+        text,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

@@ -96,3 +96,12 @@ crate::native::inputs::fields! {
         returncode => 0,
     }
 }
+
+crate::native::inputs::required! {
+    Fallback {
+        used,
+    }
+    Result {
+        cut,
+    }
+}

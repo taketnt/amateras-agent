@@ -57,3 +57,16 @@ crate::native::inputs::fields! {
         use_count,
     }
 }
+
+crate::native::inputs::required! {
+    Facts {
+        changed,
+        previous_state,
+    }
+    Meta {
+        name,
+    }
+    Rec {
+        created_by,
+    }
+}

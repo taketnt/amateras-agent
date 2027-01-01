@@ -233,3 +233,9 @@ crate::native::inputs::fields! {
         targets,
     }
 }
+
+crate::native::inputs::required! {
+    Snapshot {
+        status,
+    }
+}

@@ -224,6 +224,20 @@ pub fn slash_mutation(command: &str, arg: &str) -> Result<(String, Value), Strin
     Ok((name.into(), body))
 }
 
+crate::native::inputs::required! {
+    Entry {
+        params,
+        result,
+    }
+    Refusal {
+        confirm_message,
+    }
+    Snapshot {
+        execution_generation,
+        revision,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

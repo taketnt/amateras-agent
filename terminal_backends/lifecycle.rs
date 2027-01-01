@@ -169,3 +169,11 @@ impl Lifecycle {
             .collect()
     }
 }
+
+crate::native::inputs::required! {
+    Config {
+        cwd,
+        env_type,
+        timeout,
+    }
+}

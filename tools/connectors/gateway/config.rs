@@ -130,6 +130,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Failure {
+        error_code,
+        retry_after,
+        retryable,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

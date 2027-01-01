@@ -314,6 +314,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Action {
+        path,
+    }
+    Parsed {
+        error,
+        result,
+        structured_content ["structuredContent"],
+    }
+    Root {
+        description,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

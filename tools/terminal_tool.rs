@@ -265,3 +265,17 @@ crate::native::inputs::fields! {
         env_type,
     }
 }
+
+crate::native::inputs::required! {
+    Approval {
+        approved,
+        pre_approved,
+        user_summary,
+    }
+    Config {
+        cwd,
+        env_type,
+        host_cwd,
+        timeout,
+    }
+}

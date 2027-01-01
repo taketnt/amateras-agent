@@ -368,6 +368,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        display_version ["DisplayVersion"],
+        install_location ["InstallLocation"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

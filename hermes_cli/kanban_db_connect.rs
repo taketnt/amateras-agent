@@ -210,6 +210,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    IdCol {
+        pk,
+        type_field ["type"],
+    }
+    Lei {
+        type_field ["type"],
+    }
+    Row {
+        assignee,
+        claim_expires,
+        claim_lock,
+        id,
+        last_heartbeat_at,
+        max_runtime_seconds,
+        name,
+        started_at,
+        worker_pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

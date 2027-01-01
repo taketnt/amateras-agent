@@ -76,3 +76,15 @@ crate::native::inputs::fields! {
         identifier || "",
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        id,
+        load_name,
+        path,
+        revoked,
+    }
+    Found {
+        path,
+    }
+}

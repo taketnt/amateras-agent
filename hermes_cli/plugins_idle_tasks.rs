@@ -296,6 +296,18 @@ crate::native::inputs::fields! {
 
 pub const SUMMARY_MAX_CHARS: usize = 2000;
 
+crate::native::inputs::required! {
+    Fresh {
+        run_count,
+    }
+    State {
+        last_run_at,
+        paused,
+        run_count,
+        task,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -338,3 +338,14 @@ crate::native::inputs::fields! {
         identity,
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        last_exit_code,
+        waiting_on_pid,
+        waiting_on_session,
+    }
+    Descriptor {
+        identities,
+    }
+}

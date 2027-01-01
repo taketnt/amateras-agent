@@ -180,3 +180,12 @@ crate::native::inputs::fields! {
         url => "",
     }
 }
+
+crate::native::inputs::required! {
+    DebugCallData {
+        truncation_metrics,
+    }
+    Result {
+        content,
+    }
+}

@@ -119,3 +119,9 @@ pub fn fetch_chunked(db: &Connection, sql: &str, params: &[Value]) -> Result<Row
 
 pub const WAIT_S: f64 = 0.003;
 pub const WAITED_PER_WORK: usize = 4;
+
+crate::native::inputs::required! {
+    Cell {
+        blob,
+    }
+}

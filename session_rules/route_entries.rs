@@ -162,3 +162,18 @@ crate::native::inputs::fields! {
         yolo,
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        chat_id,
+        created_at,
+        platform,
+        session_id,
+        session_key,
+        updated_at,
+        yolo_toggle,
+    }
+    Result {
+        yolo,
+    }
+}

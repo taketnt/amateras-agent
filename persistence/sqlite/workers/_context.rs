@@ -146,3 +146,16 @@ pub fn stamp_cache_generation(db: &Connection, sid: &str, clock: &str) -> Worker
     event["generation"] = json!(n);
     Ok(event.to_string())
 }
+
+crate::native::inputs::required! {
+    Payload {
+        patch,
+        row_id,
+        system_prompt,
+        tool_names,
+    }
+    Pin {
+        tools,
+        version,
+    }
+}

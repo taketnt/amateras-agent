@@ -298,3 +298,32 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::required! {
+    Args {
+        name,
+        uri,
+    }
+    Entry {
+        handler_key,
+        name,
+        uri,
+    }
+    Raw {
+        annotations,
+        input_schema ["inputSchema"],
+        name,
+    }
+    Request {
+        sent,
+    }
+    Row {
+        schema,
+    }
+    Schema {
+        name,
+    }
+    Structured {
+        result,
+    }
+}

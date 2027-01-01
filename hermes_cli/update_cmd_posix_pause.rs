@@ -276,6 +276,53 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Active {
+        unmapped,
+    }
+    BadEntry {
+        pid,
+    }
+    Draining {
+        posix_units,
+        unmapped,
+    }
+    Entry {
+        argv,
+        ct,
+        home,
+        label,
+        pid,
+        profile,
+        scope,
+        unit,
+    }
+    ExitedSubset {
+        posix_units,
+        unmapped,
+    }
+    Job {
+        domain,
+        home,
+        label,
+        pid,
+        plist,
+    }
+    Stored {
+        labels,
+        pids,
+        profiles,
+        unit_pids,
+        units,
+    }
+    Unit {
+        cgroup,
+        pid,
+        scope,
+        unit,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

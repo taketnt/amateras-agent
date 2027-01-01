@@ -120,3 +120,14 @@ crate::native::inputs::fields! {
         url,
     }
 }
+
+crate::native::inputs::required! {
+    Blocked {
+        host,
+        message,
+        rule,
+    }
+    Fetched {
+        url,
+    }
+}

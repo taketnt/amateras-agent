@@ -210,3 +210,15 @@ crate::native::inputs::fields! {
         url,
     }
 }
+
+crate::native::inputs::required! {
+    Cfg {
+        url,
+    }
+    PrevLaunch {
+        target,
+    }
+    Row {
+        error,
+    }
+}

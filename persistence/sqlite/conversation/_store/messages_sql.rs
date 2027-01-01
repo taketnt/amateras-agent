@@ -79,3 +79,10 @@ crate::native::inputs::fields! {
         timestamp,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        expires_at,
+        holder,
+    }
+}

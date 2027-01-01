@@ -244,6 +244,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Policy {
+        fetch_mode,
+    }
+    Row {
+        resets_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

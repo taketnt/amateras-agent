@@ -695,6 +695,13 @@ pub const STDERR_RETAIN_BYTES: usize = 64 * 1024;
 pub const PREVIEW_CHARS: usize = 500;
 pub const MATCH_WINDOW_ROWS: usize = 20;
 
+crate::native::inputs::required! {
+    Skip {
+        skipped_omitted,
+        skipped_paths,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

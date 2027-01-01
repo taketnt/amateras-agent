@@ -706,6 +706,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Row {
+        assignee,
+        branch_name,
+        workspace_kind,
+        workspace_path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

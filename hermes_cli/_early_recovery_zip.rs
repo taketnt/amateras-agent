@@ -314,6 +314,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Data {
+        phase,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

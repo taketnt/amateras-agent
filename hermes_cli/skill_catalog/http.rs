@@ -407,6 +407,39 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Body {
+        action,
+        name,
+    }
+    Data {
+        installed,
+        results,
+        source_counts,
+        sources,
+        timed_out,
+        updates,
+    }
+    Extra {
+        installed,
+        provider_errors,
+        results,
+        source_counts,
+        timed_out,
+    }
+    Page {
+        items,
+        next_cursor,
+    }
+    Query {
+        source,
+    }
+    Row {
+        identifier,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

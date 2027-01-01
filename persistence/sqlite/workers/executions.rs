@@ -341,3 +341,59 @@ crate::native::inputs::fields! {
         title_candidate,
     }
 }
+
+crate::native::inputs::required! {
+    Child {
+        execution_id,
+        generation,
+        session_id,
+    }
+    Moved {
+        parent,
+        session_id,
+    }
+    Public {
+        execution_id,
+        generation,
+        kind,
+        last_sequence,
+        owner_epoch,
+        session_id,
+        status,
+    }
+    Result {
+        annotations,
+        count,
+        refused,
+        tool_dispatch,
+        value,
+        worker_assignment,
+    }
+    Row {
+        dispatched_at,
+        execution_id,
+        generation,
+        sequence,
+        session_id,
+        tool_call_id,
+        tool_name,
+    }
+    Scope {
+        birth,
+        epoch,
+        execution_id,
+        generation,
+        pid,
+        profile_id,
+        session_id,
+    }
+    View {
+        identity,
+        lineage,
+        readable_ids,
+        resume,
+        root,
+        tip,
+        tool_root,
+    }
+}

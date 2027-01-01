@@ -65,3 +65,22 @@ crate::native::inputs::fields! {
         url => "",
     }
 }
+
+crate::native::inputs::required! {
+    Field {
+        key,
+        kind,
+    }
+    Opt {
+        value,
+    }
+    Result {
+        status,
+    }
+    Row {
+        name,
+    }
+    Setup {
+        external_dependencies,
+    }
+}

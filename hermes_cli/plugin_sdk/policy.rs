@@ -306,6 +306,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Denied {
+        host,
+        message,
+        rule,
+        source,
+    }
+    Row {
+        load_name,
+        name,
+        path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

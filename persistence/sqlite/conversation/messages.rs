@@ -106,3 +106,57 @@ crate::native::inputs::fields! {
         tool_name,
     }
 }
+
+crate::native::inputs::required! {
+    Around {
+        messages_after,
+        messages_before,
+        window,
+    }
+    Msg {
+        role,
+    }
+    Page {
+        after_row_id,
+        has_more,
+        has_newer,
+        has_older,
+        limit,
+        next_cursor,
+        offset,
+        returned,
+        row_id,
+        total,
+    }
+    Report {
+        backup_path,
+        dry_run,
+        row_ids,
+        rows_affected,
+    }
+    Result {
+        entries,
+        messages,
+        pagination,
+    }
+    Row {
+        active,
+        compacted,
+        cooldown_until,
+        error,
+        id,
+        role,
+        session_exists,
+        session_id,
+        superseded,
+        timestamp,
+        tool_call_uids,
+    }
+    View {
+        bookend_end,
+        bookend_start,
+        messages_after,
+        messages_before,
+        window,
+    }
+}

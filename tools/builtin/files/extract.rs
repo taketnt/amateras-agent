@@ -301,3 +301,9 @@ crate::native::inputs::fields! {
         hosted_ocr,
     }
 }
+
+crate::native::inputs::required! {
+    Output {
+        text,
+    }
+}

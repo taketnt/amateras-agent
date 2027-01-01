@@ -137,3 +137,12 @@ crate::hermes_cli::config::readers! {
         oauth_redirect_uri ["oauth", "redirect_uri"],
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        ok,
+        prompts,
+        resources,
+        tools,
+    }
+}

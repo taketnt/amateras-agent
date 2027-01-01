@@ -192,6 +192,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Variables {
+        home ["HOME"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

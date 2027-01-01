@@ -208,3 +208,16 @@ crate::native::inputs::fields! {
 pub const WRAPPER_READ_LIMIT: usize = 8192;
 pub const SKILL_COUNT_TTL_SECONDS: f64 = 600.0;
 pub const SKILL_COUNT_RECHECK_SECONDS: f64 = 60.0;
+
+crate::native::inputs::required! {
+    Cfg {
+        gateway,
+    }
+    Data {
+        pid,
+    }
+    Meta {
+        previous_names,
+        ui_meta,
+    }
+}

@@ -120,6 +120,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Args {
+        action,
+        items,
+    }
+    Cat {
+        name,
+    }
+    Item {
+        id,
+        kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -225,6 +225,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Record {
+        catalog_name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

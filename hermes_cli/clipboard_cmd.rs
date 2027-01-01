@@ -119,6 +119,14 @@ pub fn cmd_clipboard(dest: &Path, json_output: bool, host: &impl LocalClipboard)
     code
 }
 
+crate::native::inputs::required! {
+    Reply {
+        message,
+        ok,
+        path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

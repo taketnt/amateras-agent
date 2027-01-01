@@ -93,3 +93,13 @@ crate::native::inputs::fields! {
         path,
     }
 }
+
+crate::native::inputs::required! {
+    Record {
+        identifier,
+    }
+    Row {
+        name,
+        path,
+    }
+}

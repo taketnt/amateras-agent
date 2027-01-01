@@ -195,6 +195,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Spec {
+        default_field ["default"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

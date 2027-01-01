@@ -91,6 +91,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Item {
+        env_vars,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

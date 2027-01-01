@@ -153,6 +153,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Cost {
+        cache_read,
+    }
+    Entry {
+        completion,
+        prompt,
+    }
+    Item {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

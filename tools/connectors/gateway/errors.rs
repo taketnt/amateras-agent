@@ -269,6 +269,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Body {
+        code,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -147,3 +147,13 @@ pub const PROTECTED_PREVIEW_MAX_CHARS: usize = 1500;
 pub const FILE_DIFF_MAX_CHARS: usize = 40_000;
 pub const PROTECTED_DIFF_MAX_CHARS: usize = 400_000;
 pub const PROTECTED_DIFF_MAX_LINES: usize = 4_000;
+
+crate::native::inputs::required! {
+    Decision {
+        cancelled,
+    }
+    Match {
+        lead,
+        value,
+    }
+}

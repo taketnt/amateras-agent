@@ -232,3 +232,13 @@ pub fn get_messages_page(
         })
     })
 }
+
+crate::native::inputs::required! {
+    Oldest {
+        display_order,
+        id,
+    }
+    Row {
+        id,
+    }
+}

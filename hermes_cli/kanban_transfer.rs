@@ -640,6 +640,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Row {
+        id,
+        stored_path,
+        task_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

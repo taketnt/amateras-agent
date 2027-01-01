@@ -263,6 +263,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        error,
+    }
+    Payload {
+        schemas,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

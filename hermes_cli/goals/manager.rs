@@ -532,6 +532,17 @@ pub const DB_BOOTSTRAP_INIT_WAIT_S: f64 = 1.5;
 pub const GOAL_REPASTE_MIN_CHARS: usize = 400;
 pub const GOAL_REPASTE_MIN_SHARE: f64 = 0.8;
 
+crate::native::inputs::required! {
+    Common {
+        response,
+    }
+    Data {
+        last_exit_code,
+        waiting_on_pid,
+        waiting_on_session,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

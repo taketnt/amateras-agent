@@ -224,3 +224,10 @@ pub fn bind_surfaces<'a>(
     }
     services.ensure_active()
 }
+
+crate::native::inputs::required! {
+    Data {
+        allowed_choices,
+        pattern_keys,
+    }
+}

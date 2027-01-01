@@ -48,3 +48,12 @@ crate::native::inputs::fields! {
         target,
     }
 }
+
+crate::native::inputs::required! {
+    Rec {
+        id,
+    }
+    Result {
+        cron_warning,
+    }
+}

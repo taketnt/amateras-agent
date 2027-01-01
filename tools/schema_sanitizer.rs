@@ -459,3 +459,15 @@ crate::native::inputs::fields! {
         properties,
     }
 }
+
+crate::native::inputs::required! {
+    Branch {
+        const_field ["const"],
+    }
+    Out {
+        properties,
+    }
+    Sub {
+        items,
+    }
+}

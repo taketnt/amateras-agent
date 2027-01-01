@@ -105,6 +105,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Config {
+        skills,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -232,3 +232,9 @@ crate::native::inputs::fields! {
         open_files,
     }
 }
+
+crate::native::inputs::required! {
+    Info {
+        pid,
+    }
+}

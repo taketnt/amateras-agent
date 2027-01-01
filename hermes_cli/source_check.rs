@@ -195,6 +195,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Cached {
+        status,
+    }
+    Entry {
+        sha,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

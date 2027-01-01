@@ -134,3 +134,23 @@ crate::native::inputs::fields! {
 }
 
 pub const MCP_TIMEOUT_SECONDS: f64 = 60.0;
+
+crate::native::inputs::required! {
+    Block {
+        text,
+    }
+    Error {
+        code,
+        message,
+    }
+    Facts {
+        files,
+    }
+    Outcome {
+        error,
+        result,
+    }
+    Result {
+        files,
+    }
+}

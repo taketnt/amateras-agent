@@ -298,6 +298,16 @@ crate::native::patterns::compiled!(GUTTER_PATTERN, r#"(?m)^\d+\|"#);
 
 pub const LINE_MATCH_LIMIT: usize = 20_000;
 
+crate::native::inputs::required! {
+    Item {
+        mtime,
+        name,
+        size,
+        target,
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

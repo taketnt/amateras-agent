@@ -590,3 +590,26 @@ crate::native::inputs::fields! {
         route,
     }
 }
+
+crate::native::inputs::required! {
+    Found {
+        crossed_parents,
+        foreign,
+        mislabelled,
+    }
+    Payload {
+        session,
+    }
+    Row {
+        chat_id,
+        parent_session_key,
+        profile_name,
+        session_key,
+        thread_id,
+    }
+    Session {
+        id,
+        system_prompt_hash,
+        tool_names,
+    }
+}

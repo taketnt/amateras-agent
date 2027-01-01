@@ -379,6 +379,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Failure {
+        exc,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -245,6 +245,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Info {
+        cwd,
+    }
+    Policy {
+        skills,
+        toolsets,
+    }
+    Requested {
+        model,
+    }
+    Row {
+        content,
+        role,
+    }
+    Snapshot {
+        stored_session_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

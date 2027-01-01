@@ -257,6 +257,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Row {
+        admission_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

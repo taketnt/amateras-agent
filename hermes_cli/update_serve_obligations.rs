@@ -183,6 +183,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Detail {
+        systemd_unit,
+    }
+    Row {
+        create_time,
+        detail,
+        kind,
+        pid,
+        profile,
+    }
+    Runtime {
+        detail,
+        kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

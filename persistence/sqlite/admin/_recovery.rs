@@ -255,3 +255,53 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::required! {
+    Bounds {
+        high,
+        low,
+    }
+    Info {
+        size,
+    }
+    Inspection {
+        source_fingerprint,
+        tables,
+    }
+    Item {
+        high,
+        low,
+    }
+    Probe {
+        bound,
+        capped,
+    }
+    Refusal {
+        detail,
+    }
+    Report {
+        errors,
+        tables,
+        warnings,
+    }
+    Result {
+        copied_rows,
+        edge_probes,
+        errors,
+        excluded_rows,
+        fallback_edges,
+        range_queries,
+        skipped_rowid_ranges,
+    }
+    Rows {
+        high,
+        low,
+    }
+    Verification {
+        errors,
+        healthy,
+        loss_detected,
+        schema_version,
+        warnings,
+    }
+}

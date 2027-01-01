@@ -260,6 +260,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Seed {
+        custom_providers,
+        providers,
+    }
+    SourceCfg {
+        custom_providers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

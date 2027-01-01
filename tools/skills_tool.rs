@@ -245,3 +245,19 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::required! {
+    CaptureResult {
+        gateway_setup_hint,
+        missing_names,
+    }
+    Frontmatter {
+        compatibility,
+    }
+    PluginSkill {
+        name,
+    }
+    Row {
+        name,
+    }
+}

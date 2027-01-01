@@ -261,3 +261,9 @@ pub const ORDERED_MCP_TYPE_EXPORTS: &[&str] = &[
 ];
 
 pub const OSV_MALWARE_CHECK_TIMEOUT_S: f64 = 5.0;
+
+crate::native::inputs::required! {
+    Config {
+        url,
+    }
+}

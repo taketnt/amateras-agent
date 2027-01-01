@@ -419,6 +419,32 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Gs {
+        active,
+        enabled,
+        foreign,
+        installed,
+        kind,
+        running_pid,
+        system_unit,
+    }
+    Rec {
+        pid,
+        scope,
+        unit,
+    }
+    Stray {
+        chats,
+        idle_exit,
+    }
+    Unit {
+        path,
+        system,
+        unit,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -173,3 +173,18 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::required! {
+    Prior {
+        role,
+        tool_calls,
+    }
+    Row {
+        absorbed_message_uids,
+        content,
+        display_identity,
+        id,
+        message_uid,
+        tool_call_id,
+    }
+}

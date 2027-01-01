@@ -381,6 +381,38 @@ crate::native::inputs::fields! {
 
 pub const MAX_INT: u64 = 9007199254740991;
 
+crate::native::inputs::required! {
+    Data {
+        acknowledgements_required,
+        action,
+        actions,
+        confirmable,
+        expires_at_ms,
+        id,
+        identifier,
+        installation_revision,
+        managed_state,
+        outcome,
+        preview_complete,
+        provider,
+        review_id,
+        scan,
+        state,
+    }
+    Envelope {
+        ok,
+    }
+    Error {
+        code,
+        message,
+    }
+    Result {
+        action,
+        data,
+        version,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

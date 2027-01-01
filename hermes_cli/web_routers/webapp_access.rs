@@ -25,3 +25,15 @@ pub const ROUTER: &[Route] = &[
 
 pub const CHANGE_POLL_SECONDS: f64 = 0.05;
 pub const RESTART_FOLLOW_SECONDS: f64 = 90.0;
+
+crate::native::inputs::required! {
+    Record {
+        replaces,
+        restart_pid,
+        started_at,
+        step,
+    }
+    Result {
+        restart_pid,
+    }
+}

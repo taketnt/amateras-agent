@@ -221,3 +221,12 @@ crate::native::inputs::fields! {
         properties => {},
     }
 }
+
+crate::native::inputs::required! {
+    Error {
+        input,
+        loc,
+        msg,
+        type_field ["type"],
+    }
+}

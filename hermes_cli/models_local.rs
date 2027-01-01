@@ -330,6 +330,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Cached {
+        models,
+    }
+    Stale {
+        models,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

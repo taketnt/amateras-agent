@@ -164,6 +164,16 @@ pub fn inline_http_middleware(
     }
 }
 
+crate::native::inputs::required! {
+    Message {
+        status,
+        type_field ["type"],
+    }
+    Scope {
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

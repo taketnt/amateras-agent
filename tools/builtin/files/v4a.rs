@@ -250,6 +250,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Files {
+        created,
+        deleted,
+        modified,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

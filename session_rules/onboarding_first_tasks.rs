@@ -193,6 +193,12 @@ pub fn task_skills(option: &str, mut resolve: impl FnMut(&str) -> Option<String>
         .collect()
 }
 
+crate::native::inputs::required! {
+    Option {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

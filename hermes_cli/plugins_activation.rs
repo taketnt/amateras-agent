@@ -97,3 +97,27 @@ crate::native::inputs::fields! {
         reloaded,
     }
 }
+
+crate::native::inputs::required! {
+    Activation {
+        key,
+    }
+    Backend {
+        error,
+    }
+    Gaps {
+        backend,
+        gateway,
+    }
+    Kinds {
+        command,
+        locale,
+    }
+    Remount {
+        failed,
+        remounted,
+    }
+    Result {
+        backend_error,
+    }
+}

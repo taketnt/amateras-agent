@@ -480,6 +480,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Cfg {
+        args,
+    }
+    Row {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

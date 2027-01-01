@@ -200,6 +200,30 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        base_url,
+    }
+    Grp {
+        aliases,
+        api_mode,
+        api_url,
+        discover_models,
+        discovery_allowed,
+        has_explicit_models,
+        models,
+        name,
+        raw_names,
+        slug,
+    }
+    LocalRow {
+        models,
+    }
+    TierRow {
+        models,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

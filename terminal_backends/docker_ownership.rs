@@ -121,3 +121,9 @@ crate::native::inputs::fields! {
 }
 
 pub const CHOWN_TIMEOUT_S: usize = 10;
+
+crate::native::inputs::required! {
+    Info {
+        image ["Image"],
+    }
+}

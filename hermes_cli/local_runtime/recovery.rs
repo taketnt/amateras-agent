@@ -261,6 +261,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    State {
+        base_url,
+        create_time,
+        executable,
+        owner_create_time,
+        owner_pid,
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

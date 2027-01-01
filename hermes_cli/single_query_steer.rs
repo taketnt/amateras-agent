@@ -90,6 +90,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Result {
+        pending_steer,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -256,3 +256,21 @@ crate::native::inputs::fields! {
         row_id ["_row_id"],
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        content,
+        display_identity,
+        display_kind,
+    }
+    Row {
+        content,
+        id,
+        message_uid,
+        role,
+        timestamp,
+        tool_call_id,
+        tool_calls,
+        tool_name,
+    }
+}

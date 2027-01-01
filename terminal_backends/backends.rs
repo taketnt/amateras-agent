@@ -578,3 +578,30 @@ crate::native::inputs::fields! {
         ssh_host,
     }
 }
+
+crate::native::inputs::required! {
+    Config {
+        env_type,
+    }
+    Kw {
+        cpu,
+    }
+    ModalState {
+        managed_mode_blocked,
+        mode,
+        selected_backend,
+    }
+    Res {
+        disk,
+        persistent_filesystem,
+    }
+    Spec {
+        binary,
+        module,
+        post,
+        pre,
+    }
+    SshConfig {
+        host,
+    }
+}

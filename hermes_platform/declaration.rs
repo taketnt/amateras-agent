@@ -300,6 +300,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Raw {
+        kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

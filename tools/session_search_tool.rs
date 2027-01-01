@@ -149,3 +149,19 @@ crate::native::inputs::fields! {
 pub const READ_MAX_CONTENT: usize = 2000;
 pub const DISCOVER_SCAN_LIMIT: usize = 300;
 pub const EXCLUDE_SESSION_IDS_CAP: usize = 20;
+
+crate::native::inputs::required! {
+    Entry {
+        bookend_end,
+        messages,
+        messages_after,
+        session_id,
+        tool_calls,
+    }
+    Fn {
+        arguments,
+    }
+    Inner {
+        name,
+    }
+}

@@ -242,3 +242,22 @@ pub fn advance_legacy_refusal_repair(db: &mut Connection) -> Option<RepairCounts
 
 pub const DISCOVER_BATCH: usize = 250;
 pub const SCAN_BUDGET_S: f64 = 1.0;
+
+crate::native::inputs::required! {
+    Counts {
+        deferred,
+        repaired,
+    }
+    Head {
+        content,
+        display_kind,
+        id,
+        role,
+    }
+    Row {
+        display_kind,
+        display_metadata,
+        role,
+        tool_calls,
+    }
+}

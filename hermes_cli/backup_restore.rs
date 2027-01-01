@@ -206,6 +206,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    SnapshotStore {
+        systems,
+    }
+    SourceCheck {
+        message,
+        valid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -200,6 +200,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Row {
+        admission_id,
+        execution_generation,
+    }
+    Snapshot {
+        stored_session_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

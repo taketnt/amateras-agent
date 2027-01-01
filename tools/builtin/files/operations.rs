@@ -295,3 +295,10 @@ crate::native::inputs::fields! {
 }
 
 pub const RAW_READ_MAX_BYTES: usize = 50 * 1024 * 1024;
+
+crate::native::inputs::required! {
+    Data {
+        lines,
+        total_lines,
+    }
+}

@@ -156,6 +156,15 @@ pub fn apply_terminal_env(
     out
 }
 
+crate::native::inputs::required! {
+    EnvIn {
+        terminal_docker_image_pinned ["TERMINAL_DOCKER_IMAGE_PINNED"],
+    }
+    Mapping {
+        env_type,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

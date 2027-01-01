@@ -224,6 +224,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Current {
+        exists,
+        revision,
+        values,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

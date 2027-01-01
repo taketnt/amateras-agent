@@ -473,6 +473,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Session {
+        lineage_session_ids,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

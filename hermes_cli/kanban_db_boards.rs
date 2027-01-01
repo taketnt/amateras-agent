@@ -327,6 +327,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Meta {
+        slug,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

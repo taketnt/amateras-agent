@@ -108,6 +108,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Current {
+        pinned,
+    }
+    Outcome {
+        name,
+    }
+    Row {
+        latest,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

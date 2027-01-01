@@ -312,6 +312,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Info {
+        flags,
+        subcommands,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

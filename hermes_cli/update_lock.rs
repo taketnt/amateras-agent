@@ -307,6 +307,14 @@ pub const OWN_PID_TMP_STALE_SECONDS: f64 = 60.0;
 pub const MUTEX_WAIT_SECONDS: f64 = 10.0;
 pub const CHECKOUT_CONTENTION_WAIT_SECONDS: f64 = 3.0;
 
+crate::native::inputs::required! {
+    Held {
+        fd,
+        lease,
+        owned,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

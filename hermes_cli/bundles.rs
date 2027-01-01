@@ -166,6 +166,25 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Diff {
+        added,
+        removed,
+        total,
+    }
+    Entry {
+        name,
+    }
+    Info {
+        description,
+        instruction,
+        name,
+        path,
+        skills,
+        slug,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

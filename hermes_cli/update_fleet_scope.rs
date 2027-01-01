@@ -181,6 +181,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Data {
+        environment_variables ["EnvironmentVariables"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

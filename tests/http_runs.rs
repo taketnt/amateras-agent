@@ -9842,3 +9842,518 @@ mod search_api {
         }
     }
 }
+
+mod history_api {
+    use super::{session_api::*, session_chat::*, *};
+    const STATS: &str = "/api/sessions/stats";
+    const EMPTY: &str = "/api/sessions/empty/count";
+    const P: &str = "/api/sessions/alpha";
+    const TIMELINE: &str = "/api/sessions/alpha/timeline";
+    const AROUND: &str = "/api/sessions/alpha/messages/around";
+    const LATEST: &str = "/api/sessions/alpha/latest-descendant";
+    const EXPORT: &str = "/api/sessions/alpha/export";
+    fn init() -> Server {
+        let s = Server::start();
+        make(&s, "alpha");
+        s
+    }
+    fn two() -> Server {
+        let mut s = init();
+        pair(&mut s, P);
+        talk(&mut s, P, json!({"message":"two"}));
+        s
+    }
+    fn around(s: &Server, anchor: &Value, suffix: &str) -> Value {
+        probe(s, &format!("{AROUND}?row_id={anchor}{suffix}"))
+    }
+    fn other(s: Server) -> Server {
+        s.restart("other")
+    }
+    fn foreign(s: &Server, url: &str) -> (u16, Value) {
+        let (code, _, data) = s.request(url, "Authorization: Bearer other\r\n", "");
+        (code, serde_json::from_str(&data).unwrap())
+    }
+
+    #[test]
+    fn discovery() {
+        let v = probe(&Server::start(), "/v1/capabilities");
+        for (key, path) in [
+            ("session_timeline", "/api/sessions/{session_id}/timeline"),
+            (
+                "session_messages_around",
+                "/api/sessions/{session_id}/messages/around",
+            ),
+            ("session_stats", STATS),
+            ("session_empty_count", EMPTY),
+            ("session_export", "/api/sessions/{session_id}/export"),
+            (
+                "session_latest_descendant",
+                "/api/sessions/{session_id}/latest-descendant",
+            ),
+        ] {
+            assert_eq!(v["endpoints"][key]["method"], "GET");
+            assert_eq!(v["endpoints"][key]["path"], path)
+        }
+        for name in ["session_timeline", "session_export", "session_stats"] {
+            assert_eq!(v["features"][name], true)
+        }
+    }
+    #[test]
+    fn no_token() {
+        let s = init();
+        for url in [STATS, EMPTY, TIMELINE, AROUND, LATEST, EXPORT] {
+            assert_eq!(s.request(url, "", "").0, 401)
+        }
+    }
+    #[test]
+    fn invalid_token() {
+        let s = init();
+        for url in [STATS, EMPTY, TIMELINE, AROUND, LATEST, EXPORT] {
+            assert_eq!(s.request(url, "Authorization: Bearer wrong\r\n", "").0, 401)
+        }
+    }
+    #[test]
+    fn non_cacheable() {
+        let s = two();
+        for url in [STATS, EMPTY, TIMELINE, LATEST, EXPORT] {
+            let (code, headers, _) = s.request(url, AUTH, "");
+            assert_eq!(code, 200);
+            assert!(headers.contains("cache-control: no-store"));
+            assert!(headers.contains("application/json"))
+        }
+    }
+    #[test]
+    fn profile() {
+        let s = init();
+        for url in [STATS, EMPTY, TIMELINE, LATEST, EXPORT] {
+            for name in ["default", "current"] {
+                assert_eq!(s.request(&format!("{url}?profile={name}"), AUTH, "").0, 200)
+            }
+            assert_eq!(
+                s.request(&format!("{url}?profile=foreign"), AUTH, "").0,
+                403
+            )
+        }
+        assert_eq!(
+            s.request(&format!("{AROUND}?row_id=1&profile=other"), AUTH, "")
+                .0,
+            403
+        )
+    }
+    #[test]
+    fn missing() {
+        let s = Server::start();
+        for url in [TIMELINE, LATEST, AROUND, EXPORT] {
+            assert_eq!(s.request(url, AUTH, "").0, 404)
+        }
+    }
+    #[test]
+    fn deleted() {
+        let s = two();
+        call(&s, "DELETE", P, json!({}), 200);
+        for url in [TIMELINE, LATEST, AROUND, EXPORT] {
+            assert_eq!(s.request(url, AUTH, "").0, 404)
+        }
+        let v = probe(&s, STATS);
+        assert_eq!(v["messages"], 0);
+        assert_eq!(v["total"], 0)
+    }
+    #[test]
+    fn method() {
+        let s = init();
+        for url in [TIMELINE, AROUND, LATEST, EXPORT] {
+            assert!(matches!(s.request(url, AUTH, "{}").0, 404 | 405));
+            assert!(matches!(s.method("DELETE", url, AUTH, "").0, 404 | 405))
+        }
+        assert_eq!(probe(&s, P)["session"]["id"], "alpha")
+    }
+    #[test]
+    fn empty_stats() {
+        assert_eq!(
+            probe(&Server::start(), STATS),
+            json!({"total":0,"active_store":0,"archived":0,"messages":0,"by_source":{}})
+        )
+    }
+    #[test]
+    fn occupied_stats() {
+        let s = two();
+        let b = make(&s, "beta");
+        patch(&s, &b, json!({"archived":true}));
+        assert_eq!(
+            probe(&s, STATS),
+            json!({"total":2,"active_store":1,"archived":1,"messages":4,"by_source":{"api_server":2}})
+        )
+    }
+    #[test]
+    fn distinct_sources() {
+        let s = init();
+        for (id, source) in [("b", "desktop"), ("c", "desktop"), ("d", "browser")] {
+            call(&s, "POST", ROOT, json!({"id":id,"source":source}), 201);
+        }
+        assert_eq!(
+            probe(&s, STATS)["by_source"],
+            json!({"api_server":1,"desktop":2,"hermes_browser":1})
+        )
+    }
+    #[test]
+    fn stats_id() {
+        let s = init();
+        make(&s, "stats");
+        assert_eq!(probe(&s, STATS)["session"]["id"], "stats");
+        assert_eq!(probe(&s, &format!("{STATS}?view=stats"))["total"], 2)
+    }
+    #[test]
+    fn stats_id_removed() {
+        let s = init();
+        make(&s, "stats");
+        call(&s, "DELETE", STATS, json!({}), 200);
+        assert_eq!(probe(&s, STATS)["total"], 1)
+    }
+    #[test]
+    fn hidden_stats() {
+        let s = two();
+        patch(&s, P, json!({"hidden":true}));
+        let v = probe(&s, STATS);
+        assert_eq!(v["total"], 0);
+        assert_eq!(v["messages"], 0);
+        patch(&s, P, json!({"hidden":false}));
+        assert_eq!(probe(&s, STATS)["messages"], 4)
+    }
+    #[test]
+    fn archived_history() {
+        let s = two();
+        patch(&s, P, json!({"archived":true}));
+        assert_eq!(probe(&s, STATS)["archived"], 1);
+        assert_eq!(probe(&s, TIMELINE)["pagination"]["total"], 2);
+        assert_eq!(probe(&s, EXPORT)["archived"], true)
+    }
+    #[test]
+    fn current_scope() {
+        let s = other(two());
+        assert_eq!(foreign(&s, STATS).1["total"], 0);
+        assert_eq!(foreign(&s, STATS).1["messages"], 0);
+        for path in [TIMELINE, LATEST, EXPORT, AROUND] {
+            assert_eq!(foreign(&s, path).0, 404)
+        }
+    }
+    #[test]
+    fn same_id_other_scope() {
+        let s = other(two());
+        assert_eq!(
+            s.request(ROOT, "Authorization: Bearer other\r\n", r#"{"id":"alpha"}"#)
+                .0,
+            201
+        );
+        assert_eq!(foreign(&s, TIMELINE).1["entries"], json!([]));
+        assert_eq!(foreign(&s, EXPORT).1["messages"], json!([]));
+        assert_eq!(foreign(&s, STATS).1["total"], 1);
+        assert_eq!(foreign(&s, STATS).1["messages"], 0)
+    }
+    #[test]
+    fn empty_live() {
+        assert_eq!(probe(&init(), EMPTY)["count"], 0)
+    }
+    #[test]
+    fn empty_ended() {
+        let s = init();
+        patch(&s, P, json!({"end_reason":"closed"}));
+        assert_eq!(probe(&s, EMPTY), json!({"count":1}));
+        assert_eq!(probe(&s, EMPTY)["count"], 1);
+        assert_eq!(probe(&s, P)["session"]["end_reason"], "closed")
+    }
+    #[test]
+    fn pinned() {
+        let s = init();
+        patch(&s, P, json!({"end_reason":"closed","pinned":true}));
+        assert_eq!(probe(&s, EMPTY)["count"], 0);
+        patch(&s, P, json!({"pinned":false}));
+        assert_eq!(probe(&s, EMPTY)["count"], 1)
+    }
+    #[test]
+    fn archived_empty() {
+        let s = init();
+        patch(&s, P, json!({"end_reason":"closed","archived":true}));
+        assert_eq!(probe(&s, EMPTY)["count"], 0)
+    }
+    #[test]
+    fn hidden_empty() {
+        let s = init();
+        patch(&s, P, json!({"end_reason":"closed","hidden":true}));
+        assert_eq!(probe(&s, EMPTY)["count"], 0)
+    }
+    #[test]
+    fn populated_ended() {
+        let s = two();
+        patch(&s, P, json!({"end_reason":"closed"}));
+        assert_eq!(probe(&s, EMPTY)["count"], 0)
+    }
+    #[test]
+    fn empty_scope() {
+        let s = init();
+        patch(&s, P, json!({"end_reason":"closed"}));
+        assert_eq!(foreign(&other(s), EMPTY).1["count"], 0)
+    }
+    #[test]
+    fn no_descendants() {
+        assert_eq!(
+            probe(&init(), LATEST),
+            json!({"requested_session_id":"alpha","session_id":"alpha","path":["alpha"],"changed":false})
+        )
+    }
+    #[test]
+    fn independent_fork() {
+        let s = two();
+        call(&s, "POST", &format!("{P}/fork"), json!({"id":"fork"}), 201);
+        assert_eq!(probe(&s, LATEST)["changed"], false);
+        assert_eq!(
+            probe(&s, "/api/sessions/fork/latest-descendant")["session_id"],
+            "fork"
+        );
+        assert_eq!(probe(&s, STATS)["total"], 2);
+        assert_eq!(probe(&s, STATS)["messages"], 8);
+        let v = probe(&s, "/api/sessions/fork/timeline");
+        assert_eq!(v["pagination"]["total"], 2);
+        assert_ne!(
+            v["entries"][0]["row_id"],
+            probe(&s, TIMELINE)["entries"][0]["row_id"]
+        )
+    }
+    #[test]
+    fn no_prompts() {
+        let v = probe(&init(), TIMELINE);
+        assert_eq!(v["profile"], "default");
+        assert_eq!(v["session_id"], "alpha");
+        assert_eq!(v["entries"], json!([]));
+        assert_eq!(
+            v["pagination"],
+            json!({"limit":500,"after_row_id":0,"total":0,"returned":0,"has_more":false,"next_cursor":null})
+        )
+    }
+    #[test]
+    fn timeline() {
+        let s = two();
+        let v = probe(&s, TIMELINE);
+        assert_eq!(v["entries"].as_array().unwrap().len(), 2);
+        assert_eq!(v["entries"][0]["preview"], "one");
+        assert_eq!(v["entries"][1]["preview"], "two");
+        assert!(v["entries"][0]["timestamp"].is_number());
+        assert!(v["entries"][0].get("content").is_none());
+        assert_eq!(v["pagination"]["total"], 2)
+    }
+    #[test]
+    fn next_page() {
+        let s = two();
+        let a = probe(&s, &format!("{TIMELINE}?limit=1"));
+        assert_eq!(a["pagination"]["has_more"], true);
+        let k = &a["pagination"]["next_cursor"];
+        assert_eq!(k, &a["entries"][0]["row_id"]);
+        let b = probe(&s, &format!("{TIMELINE}?limit=1&after_row_id={k}"));
+        assert_eq!(b["pagination"]["after_row_id"], *k);
+        assert_eq!(b["pagination"]["returned"], 1);
+        assert_eq!(b["pagination"]["total"], 2);
+        assert_eq!(b["entries"][0]["preview"], "two");
+        assert!(b["pagination"]["next_cursor"].is_null())
+    }
+    #[test]
+    fn end() {
+        let s = two();
+        let k = &probe(&s, TIMELINE)["entries"][1]["row_id"];
+        let b = probe(&s, &format!("{TIMELINE}?after_row_id={k}"));
+        assert_eq!(b["entries"], json!([]));
+        assert_eq!(b["pagination"]["total"], 2);
+        assert_eq!(b["pagination"]["has_more"], false)
+    }
+    #[test]
+    fn unknown_cursor() {
+        let s = two();
+        let v = probe(&s, &format!("{TIMELINE}?after_row_id=1000000"));
+        assert_eq!(v["entries"][0]["preview"], "one")
+    }
+    #[test]
+    fn whitespace() {
+        let mut s = init();
+        talk(&mut s, P, json!({"message":"a  b\tc\nd"}));
+        assert_eq!(probe(&s, TIMELINE)["entries"][0]["preview"], "a b c d")
+    }
+    #[test]
+    fn japanese() {
+        let mut s = init();
+        talk(&mut s, P, json!({"message":"あ".repeat(130)}));
+        let v = probe(&s, TIMELINE);
+        let t = v["entries"][0]["preview"].as_str().unwrap();
+        assert_eq!(t.chars().count(), 120);
+        assert!(t.ends_with('…'))
+    }
+    #[test]
+    fn background() {
+        let mut s = init();
+        talk(&mut s, P, json!({"message":"[ASYNC COMPLETE] internal"}));
+        pair(&mut s, P);
+        let v = probe(&s, TIMELINE);
+        assert_eq!(v["pagination"]["total"], 1);
+        assert_eq!(v["entries"][0]["preview"], "one");
+        let k = &probe(&s, EXPORT)["messages"][0]["id"];
+        assert_eq!(s.request(&format!("{AROUND}?row_id={k}"), AUTH, "").0, 404)
+    }
+    #[test]
+    fn invalid_timeline() {
+        let s = two();
+        for q in [
+            "limit=0",
+            "limit=501",
+            "limit=x",
+            "after_row_id=-1",
+            "after_row_id=bad",
+        ] {
+            assert_eq!(s.request(&format!("{TIMELINE}?{q}"), AUTH, "").0, 422)
+        }
+    }
+    #[test]
+    fn invalid_around() {
+        let s = two();
+        for q in [
+            "",
+            "row_id=0",
+            "row_id=-1",
+            "row_id=no",
+            "row_id=1&limit=0",
+            "row_id=1&limit=121",
+            "row_id=1&tool_preview_chars=0",
+            "row_id=1&tool_preview_chars=65537",
+        ] {
+            assert_eq!(s.request(&format!("{AROUND}?{q}"), AUTH, "").0, 422)
+        }
+    }
+    #[test]
+    fn first_window() {
+        let s = two();
+        let id = &probe(&s, TIMELINE)["entries"][0]["row_id"];
+        let v = around(&s, id, "");
+        assert_eq!(v["session_id"], "alpha");
+        assert_eq!(v["profile"], "default");
+        assert_eq!(v["messages"], probe(&s, &format!("{P}/messages"))["data"]);
+        assert_eq!(
+            v["pagination"],
+            json!({"order":"oldest","row_id":id,"offset":0,"limit":120,"returned":4,"total":4,"has_older":false,"has_newer":false})
+        )
+    }
+    #[test]
+    fn second_window() {
+        let s = two();
+        let id = &probe(&s, TIMELINE)["entries"][1]["row_id"];
+        let v = around(&s, id, "&limit=1");
+        assert_eq!(v["messages"][0]["content"], "two");
+        assert_eq!(v["pagination"]["offset"], 2);
+        assert_eq!(v["pagination"]["returned"], 1);
+        assert_eq!(v["pagination"]["has_older"], true);
+        assert_eq!(v["pagination"]["has_newer"], true)
+    }
+    #[test]
+    fn assistant_anchor() {
+        let s = two();
+        let id = &probe(&s, EXPORT)["messages"][1]["id"];
+        assert_eq!(s.request(&format!("{AROUND}?row_id={id}"), AUTH, "").0, 404)
+    }
+    #[test]
+    fn unknown_anchor() {
+        assert_eq!(
+            two()
+                .request(&format!("{AROUND}?row_id=123456"), AUTH, "")
+                .0,
+            404
+        )
+    }
+    #[test]
+    fn wrong_session() {
+        let mut s = two();
+        let x = make(&s, "x");
+        pair(&mut s, &x);
+        let id = &probe(&s, TIMELINE)["entries"][0]["row_id"];
+        assert_eq!(
+            s.request(&format!("{x}/messages/around?row_id={id}"), AUTH, "")
+                .0,
+            404
+        )
+    }
+    #[test]
+    fn gaps() {
+        let mut s = init();
+        pair(&mut s, P);
+        let x = make(&s, "x");
+        pair(&mut s, &x);
+        pair(&mut s, P);
+        let k = &probe(&s, TIMELINE)["entries"][1]["row_id"];
+        let v = around(&s, k, "");
+        assert_eq!(v["pagination"]["offset"], 2);
+        assert_eq!(v["pagination"]["total"], 4)
+    }
+    #[test]
+    fn restart() {
+        let s = two();
+        let v = probe(&s, TIMELINE);
+        let export = probe(&s, EXPORT);
+        let s = s.restart("local-test");
+        assert_eq!(probe(&s, TIMELINE), v);
+        assert_eq!(probe(&s, EXPORT), export);
+        assert_eq!(
+            around(&s, &v["entries"][1]["row_id"], "")["messages"][0]["content"],
+            "two"
+        )
+    }
+    #[test]
+    fn export_empty() {
+        let v = probe(&init(), EXPORT);
+        assert_eq!(v["id"], "alpha");
+        assert_eq!(v["messages"], json!([]));
+        assert_eq!(v["profile"], "default")
+    }
+    #[test]
+    fn export_privacy() {
+        let s = Server::start();
+        call(
+            &s,
+            "POST",
+            ROOT,
+            json!({"id":"alpha","system_prompt":"internal secret"}),
+            201,
+        );
+        let v = probe(&s, EXPORT);
+        assert!(!v.to_string().contains("internal secret"));
+        assert!(v.get("system_prompt").is_none());
+        assert!(v.get("scope").is_none());
+        assert!(v.get("options").is_none())
+    }
+    #[test]
+    fn export_author() {
+        let mut s = init();
+        talk(
+            &mut s,
+            P,
+            json!({"message":"question","author":{"name":"話者","id":"person"}}),
+        );
+        let v = probe(&s, EXPORT);
+        assert_eq!(v["messages"][0]["author"]["name"], "話者");
+        assert!(v["messages"][1].get("author").is_none());
+        assert_eq!(v["message_count"], 2)
+    }
+    #[test]
+    fn export_after_append() {
+        let mut s = two();
+        let v = probe(&s, EXPORT);
+        pair(&mut s, P);
+        let updated = probe(&s, EXPORT);
+        assert_eq!(updated["messages"].as_array().unwrap().len(), 6);
+        assert_eq!(updated["messages"][0], v["messages"][0])
+    }
+    #[test]
+    fn encoded_id() {
+        let mut s = Server::start();
+        call(&s, "POST", ROOT, json!({"id":"会話"}), 201);
+        let p = "/api/sessions/%E4%BC%9A%E8%A9%B1";
+        pair(&mut s, p);
+        for suffix in ["timeline", "latest-descendant"] {
+            assert_eq!(probe(&s, &format!("{p}/{suffix}"))["session_id"], "会話")
+        }
+        assert_eq!(probe(&s, &format!("{p}/export"))["id"], "会話")
+    }
+}

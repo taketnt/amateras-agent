@@ -638,6 +638,24 @@ impl BrowserOrigins {
 fn capabilities(settings: &ListenerSettings) -> Value {
     let mut endpoints = json!({});
     for (name, method, path) in [
+        ("session_stats", "GET", "/api/sessions/stats"),
+        ("session_empty_count", "GET", "/api/sessions/empty/count"),
+        (
+            "session_timeline",
+            "GET",
+            "/api/sessions/{session_id}/timeline",
+        ),
+        (
+            "session_messages_around",
+            "GET",
+            "/api/sessions/{session_id}/messages/around",
+        ),
+        (
+            "session_latest_descendant",
+            "GET",
+            "/api/sessions/{session_id}/latest-descendant",
+        ),
+        ("session_export", "GET", "/api/sessions/{session_id}/export"),
         ("session_search", "GET", "/api/sessions/search"),
         ("usage_analytics", "GET", "/api/analytics/usage"),
         ("models_analytics", "GET", "/api/analytics/models"),
@@ -727,6 +745,9 @@ fn capabilities(settings: &ListenerSettings) -> Value {
     ] {
         features[name] = json!(false);
     }
+    features["session_timeline"] = true.into();
+    features["session_export"] = true.into();
+    features["session_stats"] = true.into();
     features["session_search"] = true.into();
     features["analytics"] = true.into();
     features["ui_preferences"] = true.into();
@@ -1239,6 +1260,11 @@ fn route(
         } else {
             Value::Null
         };
+        if method == "GET" {
+            let store = runs.lock().unwrap().store.clone();
+            let (code, value) = store.session_request(&method, &url, &body)?;
+            return Ok(json_reply(code, value));
+        }
         let runs = runs.lock().unwrap();
         let (code, value) = runs.store.session_request(&method, &url, &body)?;
         return Ok(json_reply(code, value));

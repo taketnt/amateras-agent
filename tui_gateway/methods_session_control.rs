@@ -263,10 +263,7 @@ pub fn snapshot(
     Ok(view)
 }
 
-use super::{
-    method_ctx::{Clarifications, Handler, Outgoing},
-    server_requests::Answer,
-};
+use super::method_ctx::Handler;
 use crate::gateway::{
     session_control_actions::{self as actions, ControlPublisher, Effect},
     session_controls::{denied, fields, text, AuthorityConnection},
@@ -357,33 +354,13 @@ fn handles(method: &str) -> bool {
     matches!(method, "session.control" | "session.control.read")
 }
 impl<H: AutomationHost> Handler for WithAutomation<'_, H> {
-    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
-        self.host.owns(a, s)
-    }
-    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
-        self.host.owner(a, s)
-    }
+    super::method_ctx::mounted!(host);
     fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
         if handles(m) {
             self.controls.profile == a.profile()
         } else {
             self.host.accepts(a, m)
         }
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
     }
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if !handles(m) {

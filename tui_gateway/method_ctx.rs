@@ -22,83 +22,101 @@ pub enum Outgoing {
     },
 }
 pub trait Handler {
-    fn reload_skills(&mut self, _a: &AuthorityConnection, _p: &Value) -> ControlResult {
-        Err(AuthorityRefusal::new("unknown_method"))
+    /// Wrappers delegate only to the next authenticated handler. A leaf has
+    /// no fallback. In particular no dedicated operation becomes a generic call.
+    fn downstream(&self) -> Option<&dyn Handler> {
+        None
     }
-    fn approval_replay(
-        &mut self,
-        _a: &AuthorityConnection,
-        _p: &Value,
-        _ack: bool,
-    ) -> ControlResult {
-        Err(AuthorityRefusal::new("unknown_method"))
+    fn downstream_mut(&mut self) -> Option<&mut dyn Handler> {
+        None
     }
-    /// Only a session owner can bind a process registry and a live child roster.
-    fn session_job(
-        &mut self,
-        _actor: &AuthorityConnection,
-        _method: &str,
-        _params: &Value,
-    ) -> ControlResult {
-        Err(AuthorityRefusal::new("unknown_method"))
+    fn reload_skills(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        self.downstream_mut()
+            .ok_or_else(unknown_method)?
+            .reload_skills(a, p)
     }
-    /// A dedicated owner path. Never forward a reload to a legacy handler.
-    fn reload_mcp(&mut self, _actor: &AuthorityConnection, _params: &Value) -> ControlResult {
-        Err(AuthorityRefusal::new("unknown_method"))
+    fn approval_replay(&mut self, a: &AuthorityConnection, p: &Value, ack: bool) -> ControlResult {
+        self.downstream_mut()
+            .ok_or_else(unknown_method)?
+            .approval_replay(a, p, ack)
+    }
+    fn session_job(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.downstream_mut()
+            .ok_or_else(unknown_method)?
+            .session_job(a, m, p)
+    }
+    fn reload_mcp(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        self.downstream_mut()
+            .ok_or_else(unknown_method)?
+            .reload_mcp(a, p)
     }
     /// Import has no subscription yet. Only an explicit creation handler may accept it.
-    fn import_sessions(
-        &mut self,
-        _actor: &AuthorityConnection,
-        _params: &Value,
-    ) -> Option<ControlResult> {
-        None
+    fn import_sessions(&mut self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
+        self.downstream_mut()?.import_sessions(a, p)
     }
     /// A removed session can only be reached for a verified delete retry.
-    fn can_replay_delete(&self, _actor: &AuthorityConnection, _params: &Value) -> bool {
-        false
+    fn can_replay_delete(&self, a: &AuthorityConnection, p: &Value) -> bool {
+        self.downstream().is_some_and(|h| h.can_replay_delete(a, p))
     }
-    fn clarifications(&self, _actor: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        None
+    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        self.downstream()?.clarifications(a)
     }
-    /// Sessionless profile access is opt-in. Do not call a session handler
-    /// with a fabricated or empty session identifier.
-    fn profile_preference(
-        &mut self,
-        _actor: &AuthorityConnection,
-        _method: &str,
-        _params: &Value,
-    ) -> ControlResult {
-        Err(denied())
+    /// Sessionless preferences never use a fabricated session identifier.
+    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.downstream_mut()
+            .ok_or_else(denied)?
+            .profile_preference(a, m, p)
     }
-    fn next_outgoing(&mut self, _actor: &AuthorityConnection) -> Option<Outgoing> {
-        None
+    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
+        self.downstream_mut()?.next_outgoing(a)
     }
     fn owns(&self, actor: &AuthorityConnection, session: &str) -> bool;
-    /// Explicitly enable individual compatibility methods for this actor.
-    fn accepts(&self, _actor: &AuthorityConnection, _method: &str) -> bool {
-        false
+    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
+        self.downstream().is_some_and(|h| h.accepts(a, m))
     }
-    fn call(
-        &mut self,
-        _actor: &AuthorityConnection,
-        _method: &str,
-        _params: &Value,
-    ) -> ControlResult {
-        Err(AuthorityRefusal::new("unknown_method"))
+    fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.downstream_mut()
+            .ok_or_else(unknown_method)?
+            .call(a, m, p)
     }
-    fn activity(&mut self, _actor: &AuthorityConnection, _params: &Value) -> ControlResult<()> {
-        Ok(())
+    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
+        self.downstream_mut().map_or(Ok(()), |h| h.activity(a, p))
     }
-    fn answer(&mut self, _actor: &AuthorityConnection, _answer: Answer) {}
-    fn owner(&self, actor: &AuthorityConnection, sid: &str) -> ControlResult<()> {
-        if sid.is_empty() || !self.owns(actor, sid) {
-            Err(denied())
-        } else {
-            Ok(())
+    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
+        if let Some(h) = self.downstream_mut() {
+            h.answer(a, answer)
         }
     }
+    fn owner(&self, a: &AuthorityConnection, sid: &str) -> ControlResult<()> {
+        if sid.is_empty() {
+            return Err(denied());
+        }
+        if let Some(h) = self.downstream() {
+            return h.owner(a, sid);
+        }
+        self.owns(a, sid).then_some(()).ok_or_else(denied)
+    }
 }
+fn unknown_method() -> AuthorityRefusal {
+    AuthorityRefusal::new("unknown_method")
+}
+
+// Keep the immutable and mutable routes paired. A layer overrides only the
+// methods it actually handles, including any stricter owner checks.
+macro_rules! mounted {
+    ($field:ident) => {
+        fn downstream(&self) -> Option<&dyn Handler> {
+            Some(&*self.$field)
+        }
+        fn downstream_mut(&mut self) -> Option<&mut dyn Handler> {
+            Some(&mut *self.$field)
+        }
+        fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
+            self.$field.owns(a, sid)
+        }
+    };
+}
+pub(super) use mounted;
 
 /// Mount read-only discovery alongside an existing session handler.
 /// The session owner remains authoritative, including after a revocation.
@@ -112,18 +130,10 @@ impl<'a, H: Handler> WithDiscovery<'a, H> {
     }
 }
 impl<H: Handler> Handler for WithDiscovery<'_, H> {
+    mounted!(host);
     fn reload_skills(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
         let sid = a.session(p, "session:control")?;
         self.discovery.rescan(a, p, || self.host.owner(a, sid))
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn owns(&self, actor: &AuthorityConnection, sid: &str) -> bool {
-        self.host.owns(actor, sid)
-    }
-    fn owner(&self, actor: &AuthorityConnection, sid: &str) -> ControlResult<()> {
-        self.host.owner(actor, sid)
     }
     fn accepts(&self, actor: &AuthorityConnection, method: &str) -> bool {
         if super::methods_tools::discovery_method(method) {
@@ -141,23 +151,6 @@ impl<H: Handler> Handler for WithDiscovery<'_, H> {
             self.host.owner(actor, sid)?;
         }
         self.discovery.call(actor, method, p)
-    }
-    fn profile_preference(
-        &mut self,
-        actor: &AuthorityConnection,
-        method: &str,
-        p: &Value,
-    ) -> ControlResult {
-        self.host.profile_preference(actor, method, p)
-    }
-    fn next_outgoing(&mut self, actor: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(actor)
-    }
-    fn activity(&mut self, actor: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(actor, p)
-    }
-    fn answer(&mut self, actor: &AuthorityConnection, answer: Answer) {
-        self.host.answer(actor, answer)
     }
 }
 
@@ -283,18 +276,7 @@ impl<H: QueueHost, R: AdmissionRepository> WithQueue<'_, H, R> {
     }
 }
 impl<H: QueueHost, R: AdmissionRepository> Handler for WithQueue<'_, H, R> {
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
-        self.host.owns(a, sid)
-    }
-    fn owner(&self, a: &AuthorityConnection, sid: &str) -> ControlResult<()> {
-        self.host.owner(a, sid)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
+    mounted!(host);
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if p["session_id"] == self.session
             && (matches!(
@@ -308,18 +290,6 @@ impl<H: QueueHost, R: AdmissionRepository> Handler for WithQueue<'_, H, R> {
             return self.control(a, m, p);
         }
         self.host.call(a, m, p)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
     }
 }
 
@@ -504,17 +474,14 @@ impl<H: RecoveryHost, R: AdmissionRepository> WithRecovery<'_, H, R> {
     }
 }
 impl<H: RecoveryHost, R: AdmissionRepository> Handler for WithRecovery<'_, H, R> {
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.inner.clarifications(a)
+    fn downstream(&self) -> Option<&dyn Handler> {
+        Some(&self.inner)
+    }
+    fn downstream_mut(&mut self) -> Option<&mut dyn Handler> {
+        Some(&mut self.inner)
     }
     fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
         self.inner.owns(a, sid)
-    }
-    fn owner(&self, a: &AuthorityConnection, sid: &str) -> ControlResult<()> {
-        self.inner.owner(a, sid)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.inner.accepts(a, m)
     }
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if p["session_id"] == self.inner.session
@@ -530,18 +497,6 @@ impl<H: RecoveryHost, R: AdmissionRepository> Handler for WithRecovery<'_, H, R>
             return self.route(a, m, p);
         }
         self.inner.call(a, m, p)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.inner.profile_preference(a, m, p)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.inner.next_outgoing(a)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.inner.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.inner.answer(a, answer)
     }
 }
 
@@ -709,6 +664,7 @@ impl<H: Handler, P: PromptResolver> WithPrompts<'_, H, P> {
     }
 }
 impl<H: Handler, P: PromptResolver> Handler for WithPrompts<'_, H, P> {
+    mounted!(host);
     fn approval_replay(&mut self, a: &AuthorityConnection, p: &Value, ack: bool) -> ControlResult {
         self.check(a)?;
         self.prompts
@@ -716,15 +672,6 @@ impl<H: Handler, P: PromptResolver> Handler for WithPrompts<'_, H, P> {
     }
     fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
         self.check(a).ok().map(|_| self.batches)
-    }
-    fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
-        self.host.owns(a, sid)
-    }
-    fn owner(&self, a: &AuthorityConnection, sid: &str) -> ControlResult<()> {
-        self.host.owner(a, sid)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
     }
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if m == "clarify.lock" {
@@ -740,18 +687,6 @@ impl<H: Handler, P: PromptResolver> Handler for WithPrompts<'_, H, P> {
             }
         }
         self.host.call(a, m, p)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
     }
 }
 
@@ -1003,18 +938,7 @@ impl<H: Handler, O: TurnOwner, R: AdmissionRepository> WithTurn<'_, H, O, R> {
     }
 }
 impl<H: Handler, O: TurnOwner, R: AdmissionRepository> Handler for WithTurn<'_, H, O, R> {
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
-        self.host.owns(a, sid)
-    }
-    fn owner(&self, a: &AuthorityConnection, sid: &str) -> ControlResult<()> {
-        self.host.owner(a, sid)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
+    mounted!(host);
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         // A nested queue handler owns the durable write and notification.
         // Only release this lane's in-memory fence after the same session
@@ -1075,18 +999,6 @@ impl<H: Handler, O: TurnOwner, R: AdmissionRepository> Handler for WithTurn<'_, 
             _ => Err(invalid()),
         }
     }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
-    }
 }
 
 /// Route only the branch operation through the profile's runtime repository.
@@ -1098,30 +1010,7 @@ pub struct WithBranches<'a, H> {
     pub epoch: i64,
 }
 impl<H: Handler + crate::gateway::session_mutations::BranchOwner> Handler for WithBranches<'_, H> {
-    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
-        self.host.owns(a, s)
-    }
-    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
-        self.host.owner(a, s)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
-    }
+    mounted!(host);
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if m != "session.mutate" || p["operation"] != "branch" {
             return self.host.call(a, m, p);
@@ -1147,30 +1036,7 @@ pub struct WithHistory<'a, H> {
     pub epoch: i64,
 }
 impl<H: Handler + crate::gateway::session_mutations::HistoryOwner> Handler for WithHistory<'_, H> {
-    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
-        self.host.owns(a, s)
-    }
-    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
-        self.host.owner(a, s)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
-    }
+    mounted!(host);
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if m != "session.mutate"
             || !matches!(
@@ -1205,30 +1071,7 @@ impl<
         H: Handler + crate::gateway::session_mutations::ResetOwner,
     > Handler for WithReset<'_, H, R>
 {
-    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
-        self.host.owns(a, s)
-    }
-    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
-        self.host.owner(a, s)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
-    }
+    mounted!(host);
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if m != "session.mutate" || p["operation"] != "reset" {
             return self.host.call(a, m, p);
@@ -1254,6 +1097,7 @@ pub struct WithDeletion<'a, H> {
     pub epoch: i64,
 }
 impl<H: Handler + crate::gateway::session_mutations::DeleteOwner> Handler for WithDeletion<'_, H> {
+    mounted!(host);
     fn can_replay_delete(&self, actor: &AuthorityConnection, p: &Value) -> bool {
         if actor.profile() != self.profile || p["operation"] != "delete" {
             return false;
@@ -1268,30 +1112,6 @@ impl<H: Handler + crate::gateway::session_mutations::DeleteOwner> Handler for Wi
             .has_mutation_receipt(actor.subject(), sid, request)
             .unwrap_or(false)
             && self.host.authorize_delete(actor, sid, true).is_ok()
-    }
-    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
-        self.host.owns(a, s)
-    }
-    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
-        self.host.owner(a, s)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
     }
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if m != "session.mutate" || p["operation"] != "delete" {
@@ -1316,34 +1136,8 @@ pub struct WithImports<'a, H> {
     pub epoch: i64,
 }
 impl<H: Handler + crate::gateway::session_mutations::ImportOwner> Handler for WithImports<'_, H> {
-    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
-        self.host.owns(a, s)
-    }
-    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
-        self.host.owner(a, s)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
-    }
+    mounted!(host);
 
-    fn can_replay_delete(&self, a: &AuthorityConnection, p: &Value) -> bool {
-        self.host.can_replay_delete(a, p)
-    }
     fn import_sessions(&mut self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
         Some(crate::gateway::session_mutations::import_sessions(
             self.runtime,
@@ -1353,9 +1147,6 @@ impl<H: Handler + crate::gateway::session_mutations::ImportOwner> Handler for Wi
             p,
             self.host,
         ))
-    }
-    fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.call(a, m, p)
     }
 }
 
@@ -1370,36 +1161,7 @@ impl<
         R: crate::persistence::authority::runtime::CompressionRuntime,
     > Handler for WithCompression<'_, H, R>
 {
-    fn import_sessions(&mut self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
-        self.host.import_sessions(a, p)
-    }
-    fn can_replay_delete(&self, a: &AuthorityConnection, p: &Value) -> bool {
-        self.host.can_replay_delete(a, p)
-    }
-    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
-        self.host.owns(a, s)
-    }
-    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
-        self.host.owner(a, s)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
-    }
+    mounted!(host);
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if m != "session.mutate" || p["operation"] != "compress" {
             return self.host.call(a, m, p);
@@ -1428,36 +1190,7 @@ impl<
         R: crate::persistence::authority::runtime::PolicyRuntime,
     > Handler for WithPolicy<'_, H, R>
 {
-    fn import_sessions(&mut self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
-        self.host.import_sessions(a, p)
-    }
-    fn can_replay_delete(&self, a: &AuthorityConnection, p: &Value) -> bool {
-        self.host.can_replay_delete(a, p)
-    }
-    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
-        self.host.owns(a, s)
-    }
-    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
-        self.host.owner(a, s)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
-    }
+    mounted!(host);
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if m != "session.mutate"
             || !crate::gateway::session_mutations::policy_operation(&p["operation"])
@@ -1489,36 +1222,7 @@ impl<
         R: crate::persistence::authority::runtime::DeferredRuntime,
     > Handler for WithDeferredPolicy<'_, H, R>
 {
-    fn import_sessions(&mut self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
-        self.host.import_sessions(a, p)
-    }
-    fn can_replay_delete(&self, a: &AuthorityConnection, p: &Value) -> bool {
-        self.host.can_replay_delete(a, p)
-    }
-    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
-        self.host.owns(a, s)
-    }
-    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
-        self.host.owner(a, s)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
-    }
+    mounted!(host);
     fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if m != "session.mutate"
             || !crate::gateway::session_mutations::policy_operation(&p["operation"])
@@ -1550,36 +1254,7 @@ impl<
         R: crate::persistence::authority::runtime::RefreshRuntime,
     > Handler for WithRefresh<'_, H, R>
 {
-    fn import_sessions(&mut self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
-        self.host.import_sessions(a, p)
-    }
-    fn can_replay_delete(&self, a: &AuthorityConnection, p: &Value) -> bool {
-        self.host.can_replay_delete(a, p)
-    }
-    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
-        self.host.owns(a, s)
-    }
-    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
-        self.host.owner(a, s)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
-    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
-        self.host.clarifications(a)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        self.host.profile_preference(a, m, p)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
-    }
+    mounted!(host);
     fn reload_mcp(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
         crate::gateway::session_policy_refresh::RefreshSession {
             store: self.runtime,
@@ -1625,5 +1300,34 @@ impl<
     }
     fn session_job(&mut self, a: &AuthorityConnection, method: &str, p: &Value) -> ControlResult {
         self.dispatch(a, method, p)
+    }
+}
+
+/// Attach one conversation's process and subagent registry. A different
+/// conversation can have its own registry further down the same connection.
+pub struct WithJobs<
+    'a,
+    H,
+    P: crate::terminal_backends::process_registry::ProcessHost,
+    D: crate::gateway::session_ancillary::JobOwner,
+> {
+    pub host: &'a mut H,
+    pub jobs: crate::gateway::session_ancillary::SessionJobs<'a, P, D>,
+}
+impl<
+        H: Handler,
+        P: crate::terminal_backends::process_registry::ProcessHost,
+        D: crate::gateway::session_ancillary::JobOwner,
+    > Handler for WithJobs<'_, H, P, D>
+{
+    mounted!(host);
+    fn session_job(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        let cap = crate::gateway::session_ancillary::job_capability(m).ok_or_else(invalid)?;
+        let sid = a.session(p, cap)?;
+        self.host.owner(a, sid)?;
+        if sid != self.jobs.session {
+            return self.host.session_job(a, m, p);
+        }
+        self.jobs.dispatch(a, m, p)
     }
 }

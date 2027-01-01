@@ -188,10 +188,7 @@ impl SessionFiles {
     }
 }
 
-use super::{
-    method_ctx::{Handler, Outgoing},
-    server_requests::Answer,
-};
+use super::method_ctx::Handler;
 use crate::gateway::{
     session_ancillary,
     session_contract::AuthorityRefusal,
@@ -291,9 +288,7 @@ pub struct WithAttachments<'a, H> {
     pub scope: AttachmentScope<'a>,
 }
 impl<H: Handler> Handler for WithAttachments<'_, H> {
-    fn owns(&self, actor: &AuthorityConnection, sid: &str) -> bool {
-        self.host.owns(actor, sid)
-    }
+    super::method_ctx::mounted!(host);
     fn accepts(&self, actor: &AuthorityConnection, method: &str) -> bool {
         if method == "file.attach" {
             actor.profile() == self.scope.profile && actor.allows("session:submit")
@@ -307,22 +302,5 @@ impl<H: Handler> Handler for WithAttachments<'_, H> {
         }
         self.host.owner(actor, self.scope.session)?;
         self.scope.attach(actor, p)
-    }
-    fn activity(&mut self, actor: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(actor, p)
-    }
-    fn answer(&mut self, actor: &AuthorityConnection, a: Answer) {
-        self.host.answer(actor, a)
-    }
-    fn profile_preference(
-        &mut self,
-        actor: &AuthorityConnection,
-        method: &str,
-        p: &Value,
-    ) -> ControlResult {
-        self.host.profile_preference(actor, method, p)
-    }
-    fn next_outgoing(&mut self, actor: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(actor)
     }
 }

@@ -15,6 +15,16 @@ use std::{
     io::{Read, Seek, SeekFrom},
 };
 
+pub(crate) fn job_capability(method: &str) -> Option<&'static str> {
+    match method {
+        "process.list" | "subagent.list" | "subagent.tail" => Some("session:read"),
+        "process.stop" | "process.kill" | "subagent.steer" | "subagent.interrupt" => {
+            Some("session:control")
+        }
+        _ => None,
+    }
+}
+
 pub const METHODS: [&str; 14] = [
     "session.control.read",
     "process.list",
@@ -818,15 +828,9 @@ impl<H: ProcessHost, D: JobOwner> SessionJobs<'_, H, D> {
         Ok(binding.current_target().0)
     }
     pub fn dispatch(&mut self, a: &AuthorityConnection, method: &str, p: &Value) -> ControlResult {
-        let read_only = matches!(method, "process.list" | "subagent.list" | "subagent.tail");
-        let sid = a.session(
-            p,
-            if read_only {
-                "session:read"
-            } else {
-                "session:control"
-            },
-        )?;
+        let cap = job_capability(method).ok_or_else(invalid)?;
+        let read_only = cap == "session:read";
+        let sid = a.session(p, cap)?;
         if a.profile() != self.profile || a.subject() != self.subject || sid != self.session {
             return Err(denied());
         }

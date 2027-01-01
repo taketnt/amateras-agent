@@ -550,12 +550,7 @@ impl<'a> Projects<'a> {
     }
 }
 impl<H: Handler> Handler for WithProjects<'_, H> {
-    fn owns(&self, actor: &AuthorityConnection, sid: &str) -> bool {
-        self.host.owns(actor, sid)
-    }
-    fn owner(&self, actor: &AuthorityConnection, sid: &str) -> ControlResult<()> {
-        self.host.owner(actor, sid)
-    }
+    super::method_ctx::mounted!(host);
     fn accepts(&self, actor: &AuthorityConnection, method: &str) -> bool {
         if method.starts_with("projects.") {
             self.projects.accepts(actor, method)
@@ -569,26 +564,6 @@ impl<H: Handler> Handler for WithProjects<'_, H> {
         } else {
             self.host.call(actor, method, p)
         }
-    }
-    fn profile_preference(
-        &mut self,
-        actor: &AuthorityConnection,
-        method: &str,
-        p: &Value,
-    ) -> ControlResult {
-        self.host.profile_preference(actor, method, p)
-    }
-    fn next_outgoing(
-        &mut self,
-        actor: &AuthorityConnection,
-    ) -> Option<super::method_ctx::Outgoing> {
-        self.host.next_outgoing(actor)
-    }
-    fn activity(&mut self, actor: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(actor, p)
-    }
-    fn answer(&mut self, actor: &AuthorityConnection, answer: super::server_requests::Answer) {
-        self.host.answer(actor, answer)
     }
 }
 

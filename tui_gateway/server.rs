@@ -184,6 +184,7 @@ impl Transport {
         }
         let explicit = self.explicit_media();
         let media = p["session_id"].as_str().and_then(|sid| self.media.get(sid));
+        let job_cap = crate::gateway::session_ancillary::job_capability(method);
         let result = match method {
             "ping" => Ok(json!({"pong":true})),
             "runtime.describe" => {
@@ -212,16 +213,10 @@ impl Transport {
                     .session(p, cap)
                     .and_then(|_| host.call(&self.actor, method, p))
             }
-            "process.list" | "process.kill" | "process.stop" | "subagent.list"
-            | "subagent.tail" | "subagent.steer" | "subagent.interrupt" => {
-                let cap = match method {
-                    "process.list" | "subagent.list" | "subagent.tail" => "session:read",
-                    _ => "session:control",
-                };
-                self.actor
-                    .session(p, cap)
-                    .and_then(|_| host.session_job(&self.actor, method, p))
-            }
+            _ if job_cap.is_some() => job_cap
+                .ok_or_else(crate::gateway::session_controls::invalid)
+                .and_then(|cap| self.actor.session(p, cap))
+                .and_then(|_| host.session_job(&self.actor, method, p)),
             "approval.pending" | "approval.received" => self
                 .actor
                 .session(p, "session:read")

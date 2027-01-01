@@ -61,8 +61,29 @@ impl NonStreamRequest {
         client: Arc<dyn RequestClient>,
         streak: &mut usize,
         interrupted: impl Fn() -> bool,
+        notice: impl FnMut(&str),
+    ) -> Result<Value, String> {
+        self.run_with_limit(
+            client,
+            streak,
+            super::chat_completion_local::stale_giveup(),
+            interrupted,
+            notice,
+        )
+    }
+
+    pub fn run_with_limit(
+        self,
+        client: Arc<dyn RequestClient>,
+        streak: &mut usize,
+        limit: i64,
+        interrupted: impl Fn() -> bool,
         mut notice: impl FnMut(&str),
     ) -> Result<Value, String> {
+        if let Err(err) = super::chat_completion_helpers::check_stale_giveup(*streak, limit) {
+            client.close("stale_giveup");
+            return Err(err);
+        }
         let scope = Arc::new(RequestScope {
             start: Instant::now(),
             clock: Mutex::new(Clock::default()),
@@ -103,17 +124,7 @@ impl NonStreamRequest {
             let response = rx.recv_timeout(Duration::from_millis(300));
             let elapsed = scope.elapsed();
             let clock = scope.snapshot();
-            if interrupted() {
-                if elapsed >= 30. && clock.last_event.is_none() {
-                    *streak = streak.saturating_add(1);
-                }
-                break (
-                    "interrupt_abort",
-                    Err("Agent interrupted during API call".into()),
-                );
-            }
-            if let Some((label, deadline)) = deadlines.earliest(clock).filter(|&(_, t)| elapsed > t)
-            {
+            if let Some((label, deadline)) = deadlines.expired(clock, elapsed) {
                 if label == "wall-clock stale" {
                     *streak = streak.saturating_add(1);
                 }
@@ -124,9 +135,20 @@ impl NonStreamRequest {
                     )),
                 );
             }
+            if interrupted() {
+                super::chat_completion_helpers::record_interrupted_provider_wait(
+                    streak,
+                    elapsed,
+                    clock.last_event.is_some(),
+                );
+                break (
+                    "interrupt_abort",
+                    Err("Agent interrupted during API call".into()),
+                );
+            }
             match response {
                 Ok(r) => {
-                    if r.is_ok() {
+                    if r.as_ref().is_ok_and(|v| !v.is_null()) {
                         *streak = 0;
                     }
                     break (

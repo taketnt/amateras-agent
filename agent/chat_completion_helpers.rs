@@ -1041,6 +1041,96 @@ crate::native::records::snapshot! {
     }
 }
 
+pub fn resolve_nonstream_watchdogs(
+    policy: &crate::run_agent::WaitPolicy<'_>,
+    request: &serde_json::Value,
+) -> Result<NonStreamWatchdogs, String> {
+    let tokens = estimate_request_context_tokens(request);
+    let mut stale_timeout = policy.non_stream_stale(request)?;
+    let local = super::process_transport::is_local_server(policy.transport);
+    let effort = policy.effort_floor();
+    let idle_default = effort.max(match tokens {
+        100001.. => 180.,
+        50001.. => 120.,
+        10001.. => 60.,
+        _ => 12.,
+    });
+    let first = policy.seconds("AMATERAS_CODEX_TTFB_TIMEOUT_SECONDS");
+    let mut ttfb = first.unwrap_or(120.);
+    if policy.codex_responses && !local {
+        stale_timeout = bounded_codex_timeout(
+            stale_timeout,
+            tokens,
+            policy
+                .seconds("AMATERAS_CODEX_HARD_TIMEOUT_SECONDS")
+                .unwrap_or(1500.),
+        );
+        let strict = policy
+            .env
+            .get("AMATERAS_CODEX_TTFB_STRICT")
+            .is_some_and(|s| {
+                matches!(
+                    s.trim().to_ascii_lowercase().as_str(),
+                    "true" | "yes" | "on" | "1"
+                )
+            });
+        let scale_at = policy
+            .seconds("AMATERAS_CODEX_TTFB_DISABLE_ABOVE_TOKENS")
+            .unwrap_or(10000.);
+        if ttfb > 0. && !strict && scale_at > 0. && tokens as f64 >= scale_at {
+            ttfb = ttfb.max(idle_default)
+        }
+        if let Some(cap) = policy
+            .seconds("AMATERAS_CODEX_TTFB_MAX_SECONDS")
+            .filter(|v| *v > 0.)
+        {
+            ttfb = ttfb.min(cap)
+        }
+    } else if local && first.is_none() {
+        ttfb = ttfb.max(policy.timeouts.local_stale(policy.env))
+    }
+    if policy.codex_responses && ttfb > 0. && first.is_none() {
+        ttfb = ttfb.max(effort)
+    }
+    let idle = policy.seconds("AMATERAS_CODEX_EVENT_STALE_TIMEOUT_SECONDS");
+    let idle_timeout = idle.unwrap_or(idle_default);
+    let gated = policy.codex_responses
+        && !local
+        && policy.openai_codex_backend
+        && openai_codex_stale_timeout_floor(tokens) > 0.
+        && idle.is_none();
+    Ok(NonStreamWatchdogs {
+        stale_timeout,
+        codex: policy.codex_responses,
+        est_tokens: tokens as i64,
+        ttfb_enabled: policy.codex_responses && ttfb > 0.,
+        ttfb_timeout: ttfb,
+        idle_enabled: policy.codex_responses && idle_timeout > 0.,
+        idle_timeout,
+        idle_requires_progress: gated,
+        progress_timeout: if gated {
+            CODEX_FIRST_PROGRESS_TIMEOUT_SECONDS
+        } else {
+            0.
+        },
+    })
+}
+
+pub fn check_stale_giveup(streak: usize, limit: i64) -> Result<(), String> {
+    if limit > 0 && streak >= limit as usize {
+        return Err(format!("Provider unresponsive for {streak} consecutive stale attempts. Switch models or start a new session, then retry."));
+    }
+    Ok(())
+}
+
+pub fn record_interrupted_provider_wait(streak: &mut usize, elapsed: f64, started: bool) -> bool {
+    if !started && elapsed >= 30. {
+        *streak = streak.saturating_add(1);
+        return true;
+    }
+    false
+}
+
 pub const ORDERED_SSE_CONN_PHRASES: &[&str] = &[
     "connection lost",
     "connection reset",

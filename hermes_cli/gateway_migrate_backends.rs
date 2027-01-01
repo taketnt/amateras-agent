@@ -127,6 +127,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Props {
+        has_fragment_path ["FragmentPath"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Data {
+        label_strip ["Label"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

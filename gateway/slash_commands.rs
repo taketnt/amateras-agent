@@ -327,3 +327,16 @@ crate::native::inputs::assign! {
         set_update_id ["update_id"],
     }
 }
+
+crate::native::inputs::checks! {
+    Info {
+        has_paused ["paused"] truthy,
+    }
+    Pending {
+        command_is_reload_mcp ["command"] eq => "reload mcp",
+    }
+    Result {
+        has_empty ["empty"] truthy,
+        has_success ["success"] truthy,
+    }
+}

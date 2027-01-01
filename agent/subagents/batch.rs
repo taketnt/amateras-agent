@@ -187,3 +187,17 @@ crate::native::inputs::assign! {
         set_note ["note"],
     }
 }
+
+crate::native::inputs::checks! {
+    Dispatch {
+        status_is_dispatched ["status"] eq => "dispatched",
+    }
+    Entry {
+        has_not_started ["not_started"] truthy,
+        schema_valid_is_false ["schema_valid"] eq => false,
+    }
+    Record {
+        has_start_claimed ["start_claimed"] truthy,
+        status_is_queued ["status"] eq => "queued",
+    }
+}

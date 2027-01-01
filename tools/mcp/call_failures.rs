@@ -108,3 +108,9 @@ crate::native::inputs::fields! {
         body,
     }
 }
+
+crate::native::inputs::checks! {
+    Rejection {
+        has_body ["body"] truthy,
+    }
+}

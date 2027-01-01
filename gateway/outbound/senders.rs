@@ -170,3 +170,12 @@ crate::native::inputs::fields! {
         ok,
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        has_ok ["ok"] truthy,
+    }
+    Opened {
+        has_ok ["ok"] truthy,
+    }
+}

@@ -528,3 +528,12 @@ crate::native::inputs::assign! {
         set_extra_body ["extra_body"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Cfg {
+        tail_mode_strip_lower ["tail_mode"] trim_lower true false => "lean",
+    }
+    ClientKwargs {
+        base_url_lower ["base_url"] lower true false => "",
+    }
+}

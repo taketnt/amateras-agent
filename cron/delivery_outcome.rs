@@ -377,6 +377,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        has_bot_chat_delivery_receipts ["_bot_chat_delivery_receipts"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Job {
+        failure_deliver_strip ["failure_deliver"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

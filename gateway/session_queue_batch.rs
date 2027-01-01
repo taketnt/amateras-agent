@@ -552,3 +552,15 @@ crate::native::inputs::assign! {
         set_payload ["payload"],
     }
 }
+
+crate::native::inputs::checks! {
+    Display {
+        has_reply_to ["reply_to"] truthy,
+    }
+    Payload {
+        has_attachments_v1 ["attachments_v1"] truthy,
+    }
+    Row {
+        has_batch_ids ["batch_ids"] truthy,
+    }
+}

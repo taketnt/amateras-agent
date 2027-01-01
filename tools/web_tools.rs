@@ -170,3 +170,9 @@ crate::native::inputs::assign! {
         set_results_count ["results_count"],
     }
 }
+
+crate::native::inputs::checks! {
+    Resp {
+        has_success ["success"] truthy,
+    }
+}

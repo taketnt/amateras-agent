@@ -284,6 +284,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Schema {
+        source_is_native ["source"] eq => "native",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Row {
+        connector_lower ["connector"] lower true false => "",
+    }
+    Schema {
+        connector_lower ["connector"] lower true false => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

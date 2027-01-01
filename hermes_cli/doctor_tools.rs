@@ -196,6 +196,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Item {
+        name_is_kanban ["name"] eq => "kanban",
+        name_is_not_web ["name"] ne => "web",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

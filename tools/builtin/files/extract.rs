@@ -331,3 +331,9 @@ crate::native::inputs::fields! {
         cells => [],
     }
 }
+
+crate::native::inputs::checks! {
+    Section {
+        hosted_ocr_is_false ["hosted_ocr"] eq => false,
+    }
+}

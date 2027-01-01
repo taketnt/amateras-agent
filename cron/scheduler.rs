@@ -1611,6 +1611,42 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    CronCfg {
+        has_allow_agent_scheduling ["allow_agent_scheduling"] truthy,
+    }
+    Job {
+        has_base_url ["base_url"] truthy,
+        has_execution_id ["execution_id"] truthy,
+        has_model ["model"] truthy,
+        has_no_agent ["no_agent"] truthy,
+        has_notification_all_targets_suppressed ["_notification_all_targets_suppressed"] truthy,
+    }
+    QueuedJob {
+        has_notification_all_targets_suppressed ["_notification_all_targets_suppressed"] truthy,
+    }
+    Repeat {
+        times_is_not_null ["times"] ne => null,
+    }
+    Result {
+        completed_is_false ["completed"] eq => false,
+        failed_is_true ["failed"] eq => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Entry {
+        model_strip ["model"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+    Result {
+        final_response_strip ["final_response"] trim false true => "",
+    }
+    Runtime {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

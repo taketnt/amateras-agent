@@ -91,3 +91,13 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::normalized! {
+    ModelCfg {
+        base_url_strip ["base_url"] trim true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Prior {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+}

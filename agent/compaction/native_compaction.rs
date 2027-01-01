@@ -505,3 +505,22 @@ crate::native::inputs::assign! {
         set_input ["input"],
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        role_is_user ["role"] eq => "user",
+        type_is_not_message ["type"] ne => "message",
+    }
+    Part {
+        type_is_input_text ["type"] eq => "input_text",
+    }
+    Row {
+        role_is_not_user ["role"] ne => "user",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Part {
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+}

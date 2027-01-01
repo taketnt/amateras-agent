@@ -435,3 +435,47 @@ crate::native::inputs::assign! {
         set_old ["old"],
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        entry_count_is_not_null ["entry_count"] ne => null,
+        has_content ["content"] truthy,
+        has_error ["error"] truthy,
+        has_message ["message"] truthy,
+        has_stdout_truncated ["stdout_truncated"] truthy,
+        has_url ["url"] truthy,
+        has_usage ["usage"] truthy,
+        success_is_false ["success"] eq => false,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Args {
+        session_id_strip ["session_id"] trim false true => "",
+    }
+    Data {
+        description_strip ["description"] trim true true => "",
+        error_strip ["error"] trim false true => "",
+        file_path_strip ["file_path"] trim false true => "SKILL.md",
+        message_strip ["message"] trim true true => "",
+        name_strip ["name"] trim false true => "skill",
+        warning_strip ["warning"] trim true true => "",
+    }
+    Img {
+        alt_strip ["alt"] trim true true => "",
+        src_strip ["src"] trim false true => "",
+    }
+    Item {
+        description_strip ["description"] trim true true => "",
+        error_strip ["error"] trim true true => "",
+        id_strip ["id"] trim false true => "",
+        preview_strip ["preview"] trim false true => "",
+        source_strip ["source"] trim true true => "",
+    }
+    Match {
+        text_strip ["text"] trim false true => "",
+    }
+    Proc {
+        command_strip ["command"] trim true true => "",
+    }
+}

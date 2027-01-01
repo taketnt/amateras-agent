@@ -219,3 +219,10 @@ crate::native::inputs::assign! {
         set_surface ["surface"],
     }
 }
+
+crate::native::inputs::checks! {
+    Committed {
+        has_interrupted ["interrupted"] truthy,
+        surface_is_hud ["surface"] eq => "hud",
+    }
+}

@@ -299,3 +299,30 @@ crate::native::inputs::assign! {
         set_category ["category"] => "custom",
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        has_key_env ["key_env"] truthy,
+        has_provider_key ["provider_key"] truthy,
+    }
+    Result {
+        has_found ["found"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Deleg {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Entry {
+        api_strip ["api"] trim false true => "",
+        key_env_strip ["key_env"] trim true true => "",
+        name_lower ["name"] lower false false,
+    }
+    ModelCfg {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    RawEntry {
+        api_strip ["api"] trim false true => "",
+    }
+}

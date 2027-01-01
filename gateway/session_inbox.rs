@@ -146,3 +146,12 @@ crate::native::inputs::fields! {
         source,
     }
 }
+
+crate::native::inputs::checks! {
+    Identity {
+        native_bootstrap_is_true ["native_bootstrap"] eq => true,
+    }
+    Stored {
+        source_is_not_cron ["source"] ne => "cron",
+    }
+}

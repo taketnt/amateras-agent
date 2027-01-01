@@ -407,3 +407,19 @@ crate::native::inputs::assign! {
         set_name ["name"],
     }
 }
+
+crate::native::inputs::checks! {
+    Block {
+        type_is_text ["type"] eq => "text",
+        type_is_tool_use ["type"] eq => "tool_use",
+    }
+    ReasoningConfig {
+        enabled_is_false ["enabled"] eq => false,
+    }
+}
+
+crate::native::inputs::normalized! {
+    ReasoningConfig {
+        effort_lower ["effort"] lower true false => "medium",
+    }
+}

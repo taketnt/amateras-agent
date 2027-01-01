@@ -217,6 +217,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Probe {
+        has_suggested_base_url ["suggested_base_url"] truthy,
+        has_used_fallback ["used_fallback"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -278,3 +278,13 @@ crate::native::inputs::assign! {
         set_ui_meta ["ui_meta"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Bots {
+        title_strip ["title"] trim true true => "",
+    }
+    Data {
+        description_strip ["description"] trim true true => "",
+        display_name_strip ["display_name"] trim true true => "",
+    }
+}

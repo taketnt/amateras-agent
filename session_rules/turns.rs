@@ -575,3 +575,48 @@ crate::native::inputs::assign! {
         set_display_metadata ["display_metadata"],
     }
 }
+
+crate::native::inputs::checks! {
+    Block {
+        type_is_not_text ["type"] ne => "text",
+    }
+    Message {
+        has_display_kind ["display_kind"] truthy,
+        has_tool_call_id ["tool_call_id"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_not_user ["role"] ne => "user",
+        role_is_user ["role"] eq => "user",
+        timestamp_is_not_null ["timestamp"] ne => null,
+    }
+    Metadata {
+        interrupted_is_true ["interrupted"] eq => true,
+    }
+    Msg {
+        has_observed ["observed"] truthy,
+        has_reasoning_content ["reasoning_content"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_user ["role"] eq => "user",
+    }
+    Prev {
+        has_observed ["observed"] truthy,
+        has_reasoning_content ["reasoning_content"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_user ["role"] eq => "user",
+    }
+    Row {
+        finish_reason_is_interrupted ["finish_reason"] eq => "interrupted",
+    }
+    Unwrapped {
+        display_kind_is_hidden ["display_kind"] eq => "hidden",
+    }
+    Value {
+        has_text_summary ["text_summary"] truthy,
+        multimodal_is_true ["_multimodal"] eq => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Message {
+        content_strip ["content"] trim false false,
+    }
+}

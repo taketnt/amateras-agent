@@ -613,6 +613,65 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Adopted {
+        has_recovered ["recovered"] truthy,
+    }
+    Config {
+        enabled_is_false ["enabled"] eq => false,
+    }
+    Info {
+        has_context_length ["context_length"] truthy,
+        has_model ["model"] truthy,
+        has_provider ["provider"] truthy,
+    }
+    Out {
+        has_failed ["failed"] truthy,
+    }
+    Params {
+        execution_generation_is_not_null ["execution_generation"] ne => null,
+    }
+    Part {
+        type_is_image_url ["type"] eq => "image_url",
+        type_is_text ["type"] eq => "text",
+    }
+    Payload {
+        count_is_not_null ["count"] ne => null,
+        has_already_streamed ["already_streamed"] truthy,
+        has_is_error ["is_error"] truthy,
+        has_jobs ["jobs"] truthy,
+        has_optional ["optional"] truthy,
+        has_why ["why"] truthy,
+        index_is_not_null ["index"] ne => null,
+    }
+    Receipt {
+        execution_generation_is_not_null ["execution_generation"] ne => null,
+    }
+    Result {
+        delivered_is_false ["delivered"] eq => false,
+        status_is_confirmation_required ["status"] eq => "confirmation_required",
+        status_is_noop ["status"] eq => "noop",
+    }
+    Row {
+        status_is_not_queued ["status"] ne => "queued",
+        status_is_started ["status"] eq => "started",
+        status_is_unknown ["status"] eq => "unknown",
+    }
+    Usage {
+        has_context_length ["context_length"] truthy,
+        has_model ["model"] truthy,
+        has_provider ["provider"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Payload {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+        status_strip_lower ["status"] trim_lower true true => "",
+        text_strip ["text"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -103,3 +103,9 @@ crate::native::inputs::fields! {
 }
 
 pub const TRANSIENT_CANDIDATE_QUARANTINE_SECONDS: f64 = 60.0;
+
+crate::native::inputs::normalized! {
+    Entry {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+}

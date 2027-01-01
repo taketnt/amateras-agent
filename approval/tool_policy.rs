@@ -158,3 +158,9 @@ crate::native::inputs::fields! {
         tools,
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_approved ["approved"] truthy,
+    }
+}

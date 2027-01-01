@@ -482,3 +482,26 @@ crate::native::inputs::assign! {
         set_messages ["messages"],
     }
 }
+
+crate::native::inputs::checks! {
+    Identity {
+        native_bootstrap_is_true ["native_bootstrap"] eq => true,
+    }
+    Params {
+        accept_hooks_is_true ["accept_hooks"] eq => true,
+        editor_is_not_null ["editor"] ne => null,
+        has_display_projection ["display_projection"] truthy,
+        has_include_hidden ["include_hidden"] truthy,
+        hold_queue_is_true ["hold_queue"] eq => true,
+        include_result_is_true ["include_result"] eq => true,
+        omit_messages_is_true ["omit_messages"] eq => true,
+        scope_is_stored ["scope"] eq => "stored",
+        source_is_desktop ["source"] eq => "desktop",
+    }
+    Policy {
+        source_is_not_oneshot ["source"] ne => "oneshot",
+    }
+    Row {
+        has_archived ["archived"] truthy,
+    }
+}

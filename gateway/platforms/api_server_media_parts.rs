@@ -146,3 +146,15 @@ crate::native::inputs::fields! {
         api_mode || "",
     }
 }
+
+crate::native::inputs::checks! {
+    Part {
+        has_file_id ["file_id"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Payload {
+        format_strip_lower ["format"] trim_lower true true => "",
+    }
+}

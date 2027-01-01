@@ -267,3 +267,9 @@ crate::native::inputs::required! {
         text,
     }
 }
+
+crate::native::inputs::checks! {
+    Part {
+        type_is_text ["type"] eq => "text",
+    }
+}

@@ -79,3 +79,9 @@ crate::native::inputs::assign! {
         set_pattern_keys ["pattern_keys"],
     }
 }
+
+crate::native::inputs::checks! {
+    Decision {
+        choice_is_once ["choice"] eq => "once",
+    }
+}

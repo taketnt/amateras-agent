@@ -163,6 +163,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        completed_is_false ["completed"] eq => false,
+        has_failed ["failed"] truthy,
+        has_interrupted ["interrupted"] truthy,
+        has_partial ["partial"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

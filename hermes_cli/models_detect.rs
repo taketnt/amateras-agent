@@ -178,6 +178,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Status {
+        has_configured ["configured"] truthy,
+        has_logged_in ["logged_in"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

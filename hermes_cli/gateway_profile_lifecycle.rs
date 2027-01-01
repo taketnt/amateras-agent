@@ -161,6 +161,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Answer {
+        has_error ["error"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

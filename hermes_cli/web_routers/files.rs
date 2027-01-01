@@ -252,3 +252,9 @@ crate::native::inputs::assign! {
         set_cwd ["cwd"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Terminal {
+        backend_strip_lower ["backend"] trim_lower true true => "local",
+    }
+}

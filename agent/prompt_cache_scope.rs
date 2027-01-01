@@ -165,3 +165,9 @@ crate::native::inputs::fields! {
         source || "",
     }
 }
+
+crate::native::inputs::normalized! {
+    Row {
+        source_strip ["source"] trim true true => "",
+    }
+}

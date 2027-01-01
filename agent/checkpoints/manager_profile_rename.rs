@@ -140,6 +140,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Meta {
+        has_workdir ["workdir"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

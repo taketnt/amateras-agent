@@ -206,6 +206,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Platform {
+        has_catalog_platform ["_catalog_platform"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

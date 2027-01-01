@@ -348,3 +348,9 @@ crate::native::inputs::assign! {
         set_thread_id ["thread_id"],
     }
 }
+
+crate::native::inputs::checks! {
+    SendMetadata {
+        telegram_reply_to_message_id_is_null ["telegram_reply_to_message_id"] eq => null,
+    }
+}

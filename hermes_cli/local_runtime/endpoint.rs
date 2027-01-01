@@ -138,6 +138,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Section {
+        has_enabled ["enabled"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -302,3 +302,9 @@ crate::native::inputs::assign! {
         set_next_retry ["next_retry"],
     }
 }
+
+crate::native::inputs::checks! {
+    Slot {
+        has_paused ["paused"] truthy,
+    }
+}

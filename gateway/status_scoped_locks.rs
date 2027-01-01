@@ -153,3 +153,9 @@ crate::native::inputs::fields! {
         start_time,
     }
 }
+
+crate::native::inputs::checks! {
+    Metadata {
+        owner_kind_is_process ["owner_kind"] eq => "process",
+    }
+}

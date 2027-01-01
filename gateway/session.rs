@@ -357,3 +357,9 @@ crate::native::inputs::assign! {
         set_transport_profile ["transport_profile"],
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        has_platform ["platform"] truthy,
+    }
+}

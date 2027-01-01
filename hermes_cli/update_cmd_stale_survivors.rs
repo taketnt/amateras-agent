@@ -139,6 +139,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        state_is_stale ["state"] eq => "stale",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

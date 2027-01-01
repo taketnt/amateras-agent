@@ -268,6 +268,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        has_untrusted ["untrusted"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

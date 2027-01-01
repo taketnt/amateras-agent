@@ -291,3 +291,9 @@ crate::native::inputs::assign! {
         set_is_bot ["is_bot"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Notification {
+        id_strip ["id"] trim true true => "",
+    }
+}

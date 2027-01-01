@@ -116,3 +116,9 @@ crate::native::inputs::fields! {
         timed_out,
     }
 }
+
+crate::native::inputs::checks! {
+    Waited {
+        has_timed_out ["timed_out"] truthy,
+    }
+}

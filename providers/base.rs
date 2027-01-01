@@ -289,3 +289,10 @@ crate::native::inputs::assign! {
         set_timeout_cap ["timeout_cap"],
     }
 }
+
+crate::native::inputs::checks! {
+    ClientKwargs {
+        args_is_null ["args"] eq => null,
+        has_command ["command"] truthy,
+    }
+}

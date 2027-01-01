@@ -237,3 +237,19 @@ crate::native::inputs::fields! {
         question => "",
     }
 }
+
+crate::native::inputs::checks! {
+    Receipt {
+        status_is_resolved ["status"] eq => "resolved",
+    }
+    Shown {
+        has_multi_select ["multi_select"] truthy,
+        has_optional ["optional"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Record {
+        question_strip ["question"] trim true true => "",
+    }
+}

@@ -542,6 +542,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Body {
+        cloudflare_error_is_true ["cloudflare_error"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod provider_timing_tests {
     use super::*;

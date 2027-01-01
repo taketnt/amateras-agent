@@ -129,6 +129,24 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Reasoning {
+        mandatory_is_true ["mandatory"] eq => true,
+    }
+    Src {
+        cache_is_null ["cache"] eq => null,
+        has_disk_checked ["disk_checked"] truthy,
+        has_vision_refreshed ["vision_refreshed"] truthy,
+        has_warm_started ["warm_started"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Item {
+        id_strip ["id"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

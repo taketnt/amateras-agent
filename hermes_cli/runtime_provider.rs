@@ -277,6 +277,35 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Cfg {
+        has_default ["default"] truthy,
+        has_model ["model"] truthy,
+    }
+    Runtime {
+        provider_is_custom ["provider"] eq => "custom",
+        provider_is_not_custom ["provider"] ne => "custom",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Cfg {
+        base_url_strip ["base_url"] trim false true => "",
+    }
+    Entry {
+        model_strip ["model"] trim false true => "",
+        provider_strip_lower ["provider"] trim_lower false true => "",
+    }
+    ModelCfg {
+        base_url_strip ["base_url"] trim true true => "",
+        openai_runtime_strip_lower ["openai_runtime"] trim_lower true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    State {
+        agent_key_strip ["agent_key"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -246,3 +246,13 @@ crate::native::inputs::assign! {
         set_route ["route"],
     }
 }
+
+crate::native::inputs::checks! {
+    Delivery {
+        has_profile ["profile"] truthy,
+        has_route ["route"] truthy,
+        mirror_is_true ["mirror"] eq => true,
+        profile_is_not_null ["profile"] ne => null,
+        route_is_not_null ["route"] ne => null,
+    }
+}

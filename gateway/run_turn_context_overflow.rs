@@ -99,3 +99,17 @@ crate::native::inputs::fields! {
         failure_reason || "",
     }
 }
+
+crate::native::inputs::checks! {
+    AgentResult {
+        has_compression_exhausted ["compression_exhausted"] truthy,
+        has_failed ["failed"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    AgentResult {
+        error_lower ["error"] lower true true => "",
+        failure_reason_strip ["failure_reason"] trim true true => "",
+    }
+}

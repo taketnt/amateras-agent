@@ -144,3 +144,10 @@ crate::native::inputs::fields! {
         profile_id,
     }
 }
+
+crate::native::inputs::checks! {
+    Identity {
+        has_instance_id ["instance_id"] truthy,
+        provider_is_local ["provider"] eq => "local",
+    }
+}

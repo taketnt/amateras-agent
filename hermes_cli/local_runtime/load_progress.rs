@@ -208,6 +208,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Slot {
+        has_is_processing ["is_processing"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

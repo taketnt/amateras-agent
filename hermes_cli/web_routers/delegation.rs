@@ -89,3 +89,11 @@ crate::native::inputs::assign! {
         set_service_tier ["service_tier"],
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        has_description ["description"] truthy,
+        has_model ["model"] truthy,
+        has_name ["name"] truthy,
+    }
+}

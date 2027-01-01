@@ -324,3 +324,9 @@ crate::native::inputs::assign! {
         set_write_on_hit ["write_on_hit"],
     }
 }
+
+crate::native::inputs::checks! {
+    Explicit {
+        has_reads ["reads"] truthy,
+    }
+}

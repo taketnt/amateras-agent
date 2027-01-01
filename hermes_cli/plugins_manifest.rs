@@ -331,6 +331,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Spec {
+        has_required ["required"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

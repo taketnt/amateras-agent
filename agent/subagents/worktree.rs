@@ -135,3 +135,9 @@ crate::native::inputs::assign! {
         set_pruned ["pruned"],
     }
 }
+
+crate::native::inputs::checks! {
+    Recorded {
+        has_pruned ["pruned"] truthy,
+    }
+}

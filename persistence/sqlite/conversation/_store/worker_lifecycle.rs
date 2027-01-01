@@ -148,6 +148,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    ModelConfig {
+        delegate_from_is_not_null ["_delegate_from"] ne => null,
+        reset_from_is_not_null ["_reset_from"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod sqlite_tests {
     use super::*;

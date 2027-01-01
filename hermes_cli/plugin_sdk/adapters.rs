@@ -154,6 +154,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Answer {
+        ok_is_true ["ok"] eq => true,
+        truncated_is_true ["truncated"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

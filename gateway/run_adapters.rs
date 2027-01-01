@@ -273,3 +273,9 @@ crate::native::inputs::assign! {
         set_next_retry ["next_retry"],
     }
 }
+
+crate::native::inputs::checks! {
+    Info {
+        hot_start_is_not_null ["hot_start"] ne => null,
+    }
+}

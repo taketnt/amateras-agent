@@ -296,6 +296,32 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        has_post_setup ["post_setup"] truthy,
+    }
+    GenCfg {
+        use_gateway_is_not_null ["use_gateway"] ne => null,
+    }
+    Provider {
+        has_browser_engine ["browser_engine"] truthy,
+        has_computer_use_backend ["computer_use_backend"] truthy,
+        has_env_vars ["env_vars"] truthy,
+        has_post_setup ["post_setup"] truthy,
+        has_stt_provider ["stt_provider"] truthy,
+        has_web_backend ["web_backend"] truthy,
+        has_x_search_provider ["x_search_provider"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    VisionCfg {
+        base_url_strip ["base_url"] trim true true => "",
+        model_strip ["model"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

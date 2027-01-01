@@ -514,3 +514,12 @@ crate::native::inputs::assign! {
         set_journal_mode_before ["journal_mode_before"],
     }
 }
+
+crate::native::inputs::checks! {
+    Report {
+        has_repaired ["repaired"] truthy,
+    }
+    Result {
+        has_repaired ["repaired"] truthy,
+    }
+}

@@ -238,3 +238,28 @@ crate::native::inputs::assign! {
         set_reasoning_effort ["reasoning_effort"],
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        has_key ["key"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    DiskModel {
+        default_field_strip ["default"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+    ProviderEntry {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+    RawEntry {
+        key_env_strip ["key_env"] trim true true => "",
+    }
+    SlotCfg {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Value {
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+}

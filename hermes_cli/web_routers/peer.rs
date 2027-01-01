@@ -113,3 +113,9 @@ crate::native::inputs::fields! {
         raw_path,
     }
 }
+
+crate::native::inputs::normalized! {
+    Body {
+        title_strip ["title"] trim true true => "",
+    }
+}

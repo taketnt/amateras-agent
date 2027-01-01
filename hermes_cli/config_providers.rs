@@ -552,6 +552,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        models_discovered_is_true ["models_discovered"] eq => true,
+    }
+    Tls {
+        has_ssl_ca_cert ["ssl_ca_cert"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

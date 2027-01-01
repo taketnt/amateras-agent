@@ -320,3 +320,9 @@ crate::native::inputs::selectors! {
         title ["title"],
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        scope_is_not_stored ["scope"] ne => "stored",
+    }
+}

@@ -195,6 +195,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Sources {
+        terminal_docker_image_is_config ["TERMINAL_DOCKER_IMAGE"] eq => "config",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

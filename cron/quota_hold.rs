@@ -85,6 +85,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        state_is_paused ["state"] eq => "paused",
+    }
+    Schedule {
+        kind_is_cron ["kind"] eq => "cron",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

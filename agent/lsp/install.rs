@@ -224,3 +224,9 @@ crate::native::inputs::fields! {
         package_manager || "npm",
     }
 }
+
+crate::native::inputs::normalized! {
+    LspCfg {
+        package_manager_strip_lower ["package_manager"] trim_lower true true => "npm",
+    }
+}

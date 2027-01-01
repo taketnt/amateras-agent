@@ -578,3 +578,16 @@ crate::native::inputs::assign! {
         set_warning ["_warning"],
     }
 }
+
+crate::native::inputs::checks! {
+    Args {
+        has_path ["path"] truthy,
+    }
+    ResultDict {
+        has_error ["error"] truthy,
+        has_omitted ["_omitted"] truthy,
+        has_truncated ["truncated"] truthy,
+        has_warning ["warning"] truthy,
+        truncated_by_is_bytes ["truncated_by"] eq => "bytes",
+    }
+}

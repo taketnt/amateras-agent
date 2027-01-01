@@ -111,3 +111,15 @@ crate::native::inputs::assign! {
         set_required_for ["required_for"],
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        has_optional ["optional"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Entry {
+        env_var_strip ["env_var"] trim false true => "",
+    }
+}

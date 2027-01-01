@@ -267,3 +267,12 @@ crate::native::inputs::fields! {
         context_length,
     }
 }
+
+crate::native::inputs::checks! {
+    Options {
+        has_checkpoint_required ["checkpoint_required"] truthy,
+    }
+    Runtime {
+        api_mode_is_codex_app_server ["api_mode"] eq => "codex_app_server",
+    }
+}

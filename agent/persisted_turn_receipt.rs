@@ -129,3 +129,13 @@ crate::native::inputs::assign! {
         set_user_row_ids ["user_row_ids"],
     }
 }
+
+crate::native::inputs::checks! {
+    Last {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+    Message {
+        display_kind_is_not_hidden ["display_kind"] ne => "hidden",
+        role_is_user ["role"] eq => "user",
+    }
+}

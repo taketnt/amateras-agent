@@ -25,3 +25,9 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        has_tool_calls ["tool_calls"] truthy,
+    }
+}

@@ -192,6 +192,19 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        has_id ["id"] truthy,
+    }
+    Receipt {
+        has_admission_id ["admission_id"] truthy,
+        status_is_queued ["status"] eq => "queued",
+    }
+    Record {
+        has_for_failure ["for_failure"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

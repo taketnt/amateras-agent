@@ -128,3 +128,18 @@ crate::native::inputs::assign! {
         set_reasoning_effort ["reasoning_effort"],
     }
 }
+
+crate::native::inputs::checks! {
+    ReasoningConfig {
+        enabled_is_false ["enabled"] eq => false,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Reasoning {
+        effort_strip_lower ["effort"] trim_lower true false => "",
+    }
+    Retry {
+        reasoning_effort_strip_lower ["reasoning_effort"] trim_lower true false => "",
+    }
+}

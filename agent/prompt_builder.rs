@@ -691,3 +691,18 @@ crate::native::inputs::fields! {
         platforms || [],
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        has_skill_name ["skill_name"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Meta {
+        description_strip ["description"] trim true true => "",
+    }
+    Result {
+        output_strip ["output"] trim false true => "",
+    }
+}

@@ -183,6 +183,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Request {
+        has_gateway_mode ["gateway_mode"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

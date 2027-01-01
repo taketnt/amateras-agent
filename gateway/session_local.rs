@@ -260,3 +260,22 @@ crate::native::inputs::assign! {
         set_provider ["provider"] => "nous",
     }
 }
+
+crate::native::inputs::checks! {
+    Info {
+        has_provider ["provider"] truthy,
+    }
+    Params {
+        has_model ["model"] truthy,
+        has_project_id ["project_id"] truthy,
+    }
+    Request {
+        follow_profile_config_is_true ["follow_profile_config"] eq => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Route {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+}

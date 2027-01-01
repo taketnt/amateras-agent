@@ -196,3 +196,9 @@ crate::native::inputs::assign! {
         set_error ["error"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_error ["error"] truthy,
+    }
+}

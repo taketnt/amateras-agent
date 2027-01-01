@@ -107,3 +107,10 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        has_profile ["profile"] truthy,
+        has_session_id ["session_id"] truthy,
+    }
+}

@@ -151,3 +151,11 @@ crate::native::inputs::fields! {
         result,
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_error ["error"] truthy,
+        has_failed ["failed"] truthy,
+        has_interrupted ["interrupted"] truthy,
+    }
+}

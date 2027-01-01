@@ -1049,3 +1049,21 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        success_is_true ["success"] eq => true,
+    }
+    Msg {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+    Original {
+        role_is_not_tool ["role"] ne => "tool",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Data {
+        status_lower ["status"] lower true false => "",
+    }
+}

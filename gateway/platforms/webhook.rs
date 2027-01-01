@@ -363,3 +363,19 @@ crate::native::inputs::fields! {
         toolsets,
     }
 }
+
+crate::native::inputs::checks! {
+    Delivery {
+        mirror_is_not_true ["mirror"] ne => true,
+    }
+    Result {
+        has_success ["success"] truthy,
+    }
+    Route {
+        has_cron_job ["cron_job"] truthy,
+        has_deliver_only ["deliver_only"] truthy,
+    }
+    RouteConfig {
+        mirror_to_session_is_true ["mirror_to_session"] eq => true,
+    }
+}

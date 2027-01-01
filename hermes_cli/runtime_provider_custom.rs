@@ -278,6 +278,22 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        has_base_url ["base_url"] truthy,
+        has_url ["url"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Entry {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+    ModelCfg {
+        provider_lower ["provider"] lower false false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

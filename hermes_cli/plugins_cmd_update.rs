@@ -65,6 +65,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    InstallRecord {
+        allow_removed_is_true ["allow_removed"] eq => true,
+        pinned_is_true ["pinned"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

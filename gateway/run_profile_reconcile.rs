@@ -240,3 +240,17 @@ crate::native::inputs::assign! {
         set_served_profiles ["served_profiles"],
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        has_follow ["follow"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Params {
+        name_strip ["name"] trim true true => "",
+        new_field_strip ["new"] trim true true => "",
+        old_strip ["old"] trim true true => "",
+    }
+}

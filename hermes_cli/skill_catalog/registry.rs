@@ -156,3 +156,9 @@ crate::native::inputs::fields! {
         entries || {},
     }
 }
+
+crate::native::inputs::checks! {
+    Plugin {
+        enabled_is_not_false ["enabled"] ne => false,
+    }
+}

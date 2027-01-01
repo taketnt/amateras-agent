@@ -96,3 +96,18 @@ crate::native::inputs::fields! {
         reasoning,
     }
 }
+
+crate::native::inputs::checks! {
+    Part {
+        type_is_text ["type"] eq => "text",
+    }
+}
+
+crate::native::inputs::normalized! {
+    InterimMsg {
+        content_strip ["content"] trim false true => "",
+    }
+    Part {
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+}

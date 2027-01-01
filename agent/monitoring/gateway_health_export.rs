@@ -150,6 +150,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Ev {
+        event_is_not_gateway_diagnostic ["event"] ne => "gateway_diagnostic",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Ev {
+        severity_upper ["severity"] upper true true => "warning",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -627,6 +627,32 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Msg {
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_tool ["role"] eq => "tool",
+    }
+    Params {
+        endpoint_reasoning_is_not_null ["endpoint_reasoning"] ne => null,
+        has_extra_body_additions ["extra_body_additions"] truthy,
+        has_request_overrides ["request_overrides"] truthy,
+        temperature_is_not_null ["temperature"] ne => null,
+        timeout_is_not_null ["timeout"] ne => null,
+    }
+    ReasoningConfig {
+        enabled_is_false ["enabled"] eq => false,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Kwargs {
+        model_lower ["model"] lower true true => "",
+    }
+    Params {
+        provider_name_strip_lower ["provider_name"] trim_lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod cache_scope_tests {
     use super::*;

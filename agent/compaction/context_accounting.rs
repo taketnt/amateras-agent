@@ -844,3 +844,9 @@ crate::native::inputs::assign! {
         set_context_length ["context_length"],
     }
 }
+
+crate::native::inputs::checks! {
+    Anchor {
+        has_prompt_only ["prompt_only"] truthy,
+    }
+}

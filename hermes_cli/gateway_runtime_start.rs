@@ -201,6 +201,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    StatusFile {
+        has_exit_reason ["exit_reason"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

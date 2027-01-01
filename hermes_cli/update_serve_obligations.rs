@@ -207,6 +207,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        supervisor_is_manual_serve ["supervisor"] eq => "manual-serve",
+        supervisor_is_systemd ["supervisor"] eq => "systemd",
+    }
+    Runtime {
+        restart_via_is_not_respawn_argv ["restart_via"] ne => "respawn-argv",
+        supervisor_is_not_manual_serve ["supervisor"] ne => "manual-serve",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

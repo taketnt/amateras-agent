@@ -411,6 +411,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Launch {
+        has_verbose ["verbose"] truthy,
+        run_budget_is_not_null ["run_budget"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

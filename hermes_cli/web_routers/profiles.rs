@@ -294,3 +294,23 @@ crate::native::inputs::assign! {
         set_profile ["profile"],
     }
 }
+
+crate::native::inputs::checks! {
+    Existing {
+        has_is_auto ["isAuto"] truthy,
+    }
+    Project {
+        has_is_auto ["isAuto"] truthy,
+    }
+    Row {
+        has_pinned ["pinned"] truthy,
+        name_is_default ["name"] eq => "default",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Row {
+        bot_title_strip ["bot_title"] trim false true => "",
+        display_name_strip ["display_name"] trim false true => "",
+    }
+}

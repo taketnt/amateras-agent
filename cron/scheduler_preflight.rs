@@ -233,6 +233,22 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        has_base_url ["base_url"] truthy,
+    }
+    Payload {
+        has_setup_needed ["setup_needed"] truthy,
+        readiness_status_is_setup_needed ["readiness_status"] eq => "setup_needed",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Cron {
+        model_provider_strip ["model_provider"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

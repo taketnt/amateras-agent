@@ -339,6 +339,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        state_is_connected ["state"] eq => "connected",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

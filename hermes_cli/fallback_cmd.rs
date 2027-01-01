@@ -200,6 +200,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    ModelCfg {
+        model_strip ["model"] trim false true => "",
+        provider_strip ["provider"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

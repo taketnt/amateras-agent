@@ -291,3 +291,11 @@ crate::native::inputs::fields! {
         session_key,
     }
 }
+
+crate::native::inputs::normalized! {
+    Data {
+        profile_strip ["profile"] trim true true => "",
+        timestamp_strip ["timestamp"] trim true true => "",
+        transport_profile_strip ["transport_profile"] trim true true => "",
+    }
+}

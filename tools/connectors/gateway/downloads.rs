@@ -319,6 +319,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        error_is_not_null ["error"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

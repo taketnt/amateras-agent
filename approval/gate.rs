@@ -262,3 +262,10 @@ crate::native::inputs::assign! {
         set_include ["include"],
     }
 }
+
+crate::native::inputs::checks! {
+    Decision {
+        has_cancelled ["cancelled"] truthy,
+        has_notify_failed ["notify_failed"] truthy,
+    }
+}

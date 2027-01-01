@@ -90,3 +90,9 @@ crate::native::inputs::assign! {
         set_note ["note"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Args {
+        action_strip ["action"] trim false true => "",
+    }
+}

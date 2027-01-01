@@ -298,3 +298,14 @@ crate::native::inputs::assign! {
         set_state ["state"],
     }
 }
+
+crate::native::inputs::checks! {
+    Prev {
+        has_owner_agent_session_id ["owner_agent_session_id"] truthy,
+    }
+    Record {
+        owner_transport_is_null ["owner_transport"] eq => null,
+        status_is_queued ["status"] eq => "queued",
+        status_is_running ["status"] eq => "running",
+    }
+}

@@ -185,6 +185,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Record {
+        has_message ["message"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

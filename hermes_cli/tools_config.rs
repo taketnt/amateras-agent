@@ -284,6 +284,16 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Provider {
+        has_env_vars ["env_vars"] truthy,
+    }
+    Shared {
+        enabled_is_true ["enabled"] eq => true,
+        send_is_true ["send"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

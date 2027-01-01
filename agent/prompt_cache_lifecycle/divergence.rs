@@ -259,3 +259,9 @@ crate::native::inputs::assign! {
         set_content ["content"],
     }
 }
+
+crate::native::inputs::checks! {
+    Value {
+        type_is_ephemeral ["type"] eq => "ephemeral",
+    }
+}

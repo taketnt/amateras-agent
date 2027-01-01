@@ -145,6 +145,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Parsed {
+        action_is_block ["action"] eq => "block",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

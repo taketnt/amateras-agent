@@ -242,6 +242,34 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Absorbed {
+        has_display_kind ["display_kind"] truthy,
+        row_id_is_not_null ["_row_id"] ne => null,
+    }
+    Message {
+        role_is_not_user ["role"] ne => "user",
+    }
+    Right {
+        todo_snapshot_synthetic_is_true ["_todo_snapshot_synthetic"] eq => true,
+    }
+    Row {
+        display_kind_is_model_switch ["display_kind"] eq => "model_switch",
+    }
+    Target {
+        has_display_kind ["display_kind"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Message {
+        content_strip ["content"] trim false false,
+    }
+    Row {
+        content_lstrip ["content"] trim_start false false => "",
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

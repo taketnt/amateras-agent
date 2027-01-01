@@ -214,6 +214,19 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Descriptor {
+        has_drain_reason ["drain_reason"] truthy,
+    }
+    Params {
+        force_is_true ["force"] eq => true,
+        only_if_draining_is_true ["only_if_draining"] eq => true,
+    }
+    Payload {
+        state_is_draining ["state"] eq => "draining",
+    }
+}
+
 #[cfg(test)]
 mod identify_tests {
     use super::*;

@@ -214,3 +214,18 @@ crate::native::inputs::assign! {
         set_web_backend ["web_backend"],
     }
 }
+
+crate::native::inputs::checks! {
+    Prov {
+        has_alt_env_vars ["alt_env_vars"] truthy,
+    }
+    Selected {
+        has_browser_engine ["browser_engine"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    TerminalCfg {
+        backend_strip_lower ["backend"] trim_lower true true => "local",
+    }
+}

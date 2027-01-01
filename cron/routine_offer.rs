@@ -365,6 +365,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Function {
+        name_is_tool_call ["name"] eq => "tool_call",
+    }
+    Reply {
+        has_proposed ["proposed"] truthy,
+    }
+    Result {
+        completed_is_true ["completed"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

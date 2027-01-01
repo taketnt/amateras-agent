@@ -63,3 +63,12 @@ crate::native::inputs::required! {
         before,
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        action_is_purge ["action"] eq => "purge",
+    }
+    Row {
+        action_is_not_pre_rollback ["action"] ne => "pre-rollback",
+    }
+}

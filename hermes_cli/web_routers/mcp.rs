@@ -171,3 +171,13 @@ crate::native::inputs::assign! {
         set_tools ["tools"],
     }
 }
+
+crate::native::inputs::checks! {
+    Cfg {
+        has_url ["url"] truthy,
+    }
+    Result {
+        prompts_is_not_null ["prompts"] ne => null,
+        resources_is_not_null ["resources"] ne => null,
+    }
+}

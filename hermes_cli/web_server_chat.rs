@@ -52,3 +52,14 @@ crate::native::inputs::assign! {
         set_workspace_cwd ["workspace_cwd"],
     }
 }
+
+crate::native::inputs::checks! {
+    Info {
+        has_issuer ["issuer"] truthy,
+        has_profile_home ["profile_home"] truthy,
+        provider_is_bot_desktop ["provider"] eq => "bot-desktop",
+    }
+    Msg {
+        type_is_websocket_disconnect ["type"] eq => "websocket.disconnect",
+    }
+}

@@ -301,3 +301,9 @@ crate::native::inputs::assign! {
         set_metadata ["metadata"],
     }
 }
+
+crate::native::inputs::checks! {
+    Frontmatter {
+        has_compatibility ["compatibility"] truthy,
+    }
+}

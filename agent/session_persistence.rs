@@ -360,6 +360,20 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Msg {
+        display_kind_is_null ["display_kind"] eq => null,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_tool ["role"] eq => "tool",
+        role_is_user ["role"] eq => "user",
+    }
+    Row {
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_tool ["role"] eq => "tool",
+        row_id_is_null ["_row_id"] eq => null,
+    }
+}
+
 #[cfg(test)]
 mod session_diagnostic_tests {
     use super::*;

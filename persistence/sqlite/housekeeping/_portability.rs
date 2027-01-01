@@ -871,3 +871,10 @@ crate::native::inputs::assign! {
         set_turn_started_at ["turn_started_at"] => null,
     }
 }
+
+crate::native::inputs::normalized! {
+    Raw {
+        id_strip ["id"] trim true true => "",
+        parent_session_id_strip ["parent_session_id"] trim true true => "",
+    }
+}

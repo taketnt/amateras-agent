@@ -170,3 +170,13 @@ crate::native::inputs::edits! {
         pop_outcome remove ["outcome"] => null,
     }
 }
+
+crate::native::inputs::checks! {
+    Record {
+        has_admission_id ["admission_id"] truthy,
+    }
+    Started {
+        has_error ["error"] truthy,
+        reply_delivery_is_poll ["reply_delivery"] eq => "poll",
+    }
+}

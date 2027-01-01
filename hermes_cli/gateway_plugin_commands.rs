@@ -313,6 +313,24 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Catalog {
+        has_plugin_discovery_error ["plugin_discovery_error"] truthy,
+    }
+    Frame {
+        method_is_clarify ["method"] eq => "clarify",
+    }
+    Params {
+        owner_is_null ["owner"] eq => null,
+    }
+    Reply {
+        has_message ["message"] truthy,
+        has_notice ["notice"] truthy,
+        has_output ["output"] truthy,
+        type_is_skill ["type"] eq => "skill",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

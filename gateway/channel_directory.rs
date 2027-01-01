@@ -418,3 +418,27 @@ crate::native::inputs::assign! {
         set_slack ["slack"],
     }
 }
+
+crate::native::inputs::checks! {
+    ChInfo {
+        has_is_im ["is_im"] truthy,
+    }
+    Resp {
+        has_ok ["ok"] truthy,
+    }
+    Response {
+        has_ok ["ok"] truthy,
+    }
+    UserResp {
+        has_ok ["ok"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Ch {
+        guild_strip_lower ["guild"] trim_lower false false => "",
+    }
+    Raw {
+        id_strip ["id"] trim true true => "",
+    }
+}

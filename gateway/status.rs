@@ -196,3 +196,14 @@ crate::native::inputs::assign! {
         set_profile ["profile"],
     }
 }
+
+crate::native::inputs::checks! {
+    Record {
+        accepted_is_not_true ["accepted"] ne => true,
+    }
+    Rt {
+        desired_state_is_not_stopped ["desired_state"] ne => "stopped",
+        gateway_state_is_degraded ["gateway_state"] eq => "degraded",
+        gateway_state_is_startup_failed ["gateway_state"] eq => "startup_failed",
+    }
+}

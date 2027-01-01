@@ -411,6 +411,24 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Payload {
+        family_is_null ["family"] eq => null,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Item {
+        connector_lower ["connector"] lower true false => "",
+    }
+    Row {
+        connector_lower ["connector"] lower true false => "",
+    }
+    Schema {
+        connector_lower ["connector"] lower true false => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

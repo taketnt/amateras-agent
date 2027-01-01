@@ -582,3 +582,16 @@ crate::native::inputs::assign! {
         set_force_jpeg ["force_jpeg"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        role_is_tool ["role"] eq => "tool",
+    }
+    Msg {
+        role_is_not_tool ["role"] ne => "tool",
+        role_is_tool ["role"] eq => "tool",
+    }
+    Source {
+        type_is_not_base64 ["type"] ne => "base64",
+    }
+}

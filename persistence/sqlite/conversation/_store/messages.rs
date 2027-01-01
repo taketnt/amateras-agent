@@ -538,3 +538,16 @@ crate::native::inputs::assign! {
         set_content ["content"],
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        display_metadata_is_not_null ["display_metadata"] ne => null,
+        has_tool_calls ["tool_calls"] truthy,
+    }
+    Session {
+        source_is_tool ["source"] eq => "tool",
+    }
+    TargetRow {
+        has_active ["active"] truthy,
+    }
+}

@@ -374,3 +374,13 @@ crate::native::inputs::fields! {
         should_continue,
     }
 }
+
+crate::native::inputs::checks! {
+    Decision {
+        has_should_continue ["should_continue"] truthy,
+    }
+    Route {
+        has_chat_id ["chat_id"] truthy,
+        has_platform ["platform"] truthy,
+    }
+}

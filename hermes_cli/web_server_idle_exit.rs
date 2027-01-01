@@ -192,6 +192,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Message {
+        type_is_websocket_accept ["type"] eq => "websocket.accept",
+    }
+    Scope {
+        type_is_not_websocket ["type"] ne => "websocket",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

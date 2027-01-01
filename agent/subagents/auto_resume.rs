@@ -208,3 +208,25 @@ crate::native::inputs::fields! {
         parent_session_id,
     }
 }
+
+crate::native::inputs::checks! {
+    Record {
+        has_auto_gave_up ["auto_gave_up"] truthy,
+        has_auto_off ["auto_off"] truthy,
+        has_auto_promised ["auto_promised"] truthy,
+        has_expired ["expired"] truthy,
+        has_pin_paths ["pin_paths"] truthy,
+        has_pinned ["pinned"] truthy,
+        has_unit_id ["unit_id"] truthy,
+        stop_cause_is_gateway_shutdown ["stop_cause"] eq => "gateway_shutdown",
+    }
+    Row {
+        state_is_not_claimed ["state"] ne => "claimed",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Task {
+        goal_strip ["goal"] trim true true => "",
+    }
+}

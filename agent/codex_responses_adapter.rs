@@ -454,3 +454,37 @@ crate::native::inputs::assign! {
         set_effort ["effort"],
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_developer ["role"] eq => "developer",
+        role_is_not_developer ["role"] ne => "developer",
+        type_is_compaction ["type"] eq => "compaction",
+    }
+    Msg {
+        has_codex_message_items ["codex_message_items"] truthy,
+        has_codex_reasoning_trimmed ["codex_reasoning_trimmed"] truthy,
+    }
+    RawItem {
+        role_is_assistant ["role"] eq => "assistant",
+        type_is_message ["type"] eq => "message",
+    }
+    Ri {
+        type_is_compaction ["type"] eq => "compaction",
+    }
+}
+
+crate::native::inputs::normalized! {
+    ApiKwargs {
+        instructions_strip ["instructions"] trim false false,
+        model_lower ["model"] lower true true => "",
+    }
+    Part {
+        type_field_strip ["type"] trim true true => "",
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+    Val {
+        format_strip_lower ["format"] trim_lower true true => "",
+    }
+}

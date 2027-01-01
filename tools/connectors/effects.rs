@@ -497,6 +497,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Arguments {
+        connector_alias_is_not_null ["connector_alias"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

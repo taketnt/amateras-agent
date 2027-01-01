@@ -326,3 +326,15 @@ crate::native::inputs::assign! {
         set_route ["route"],
     }
 }
+
+crate::native::inputs::checks! {
+    Evt {
+        type_is_async_delegation ["type"] eq => "async_delegation",
+    }
+    Record {
+        has_dispatched_at ["dispatched_at"] truthy,
+        has_parent_session_id ["parent_session_id"] truthy,
+        has_profile_home ["profile_home"] truthy,
+        has_session_key ["session_key"] truthy,
+    }
+}

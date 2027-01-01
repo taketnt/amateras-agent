@@ -342,3 +342,15 @@ crate::native::inputs::assign! {
         set_user_id_alt ["user_id_alt"],
     }
 }
+
+crate::native::inputs::checks! {
+    Kwargs {
+        focus_is_not_null ["focus"] ne => null,
+        has_explicit ["explicit"] truthy,
+    }
+    Msg {
+        has_thinking_prefill ["_thinking_prefill"] truthy,
+        role_is_not_assistant ["role"] ne => "assistant",
+        role_is_not_tool ["role"] ne => "tool",
+    }
+}

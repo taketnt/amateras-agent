@@ -657,3 +657,9 @@ crate::native::inputs::assign! {
         set_tool_names ["tool_names"],
     }
 }
+
+crate::native::inputs::checks! {
+    Payload {
+        tool_pin_is_not_null ["tool_pin"] ne => null,
+    }
+}

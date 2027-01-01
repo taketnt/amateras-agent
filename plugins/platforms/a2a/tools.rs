@@ -394,3 +394,22 @@ crate::native::inputs::assign! {
         set_required ["required"],
     }
 }
+
+crate::native::inputs::checks! {
+    Cfg {
+        has_a2a_agents ["a2a_agents"] truthy,
+    }
+    Iface {
+        protocol_binding_is_jsonrpc ["protocolBinding"] eq => "JSONRPC",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Args {
+        capability_strip ["capability"] trim true true => "",
+        mode_strip_lower ["mode"] trim_lower true true => "all",
+        name_strip ["name"] trim false true => "",
+        task_strip ["task"] trim false true => "",
+        url_strip ["url"] trim true true => "",
+    }
+}

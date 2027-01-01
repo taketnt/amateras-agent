@@ -105,3 +105,20 @@ crate::native::inputs::fields! {
         path => "",
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        mode_is_120000 ["mode"] eq => "120000",
+        mode_is_not_120000 ["mode"] ne => "120000",
+        type_is_blob ["type"] eq => "blob",
+        type_is_not_blob ["type"] ne => "blob",
+        type_is_not_dir ["type"] ne => "dir",
+    }
+    Item {
+        mode_is_not_120000 ["mode"] ne => "120000",
+        type_is_blob ["type"] eq => "blob",
+    }
+    TreeData {
+        has_truncated ["truncated"] truthy,
+    }
+}

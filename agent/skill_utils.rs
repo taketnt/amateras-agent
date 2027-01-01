@@ -694,3 +694,16 @@ crate::native::inputs::assign! {
         set_skill ["skill"],
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        default_is_not_null ["default"] ne => null,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Item {
+        description_strip ["description"] trim true false => "",
+        key_strip ["key"] trim true false => "",
+    }
+}

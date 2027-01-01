@@ -65,6 +65,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Cfg {
+        placement_strip_lower ["placement"] trim_lower true true => "auto",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

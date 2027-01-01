@@ -184,3 +184,15 @@ crate::native::inputs::assign! {
         set_missing_dependencies ["missing_dependencies"],
     }
 }
+
+crate::native::inputs::checks! {
+    Kinds {
+        has_command ["command"] truthy,
+        has_locale ["locale"] truthy,
+        has_system_prompt_section ["system_prompt_section"] truthy,
+    }
+    Result {
+        has_backend_error ["backend_error"] truthy,
+        has_gateway_reloaded ["gateway_reloaded"] truthy,
+    }
+}

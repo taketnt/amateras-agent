@@ -338,6 +338,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Manifest {
+        has_verified_version ["verified_version"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -154,3 +154,9 @@ crate::native::inputs::fields! {
         warmup_timeout,
     }
 }
+
+crate::native::inputs::checks! {
+    LspCfg {
+        enabled_is_true ["enabled"] eq => true,
+    }
+}

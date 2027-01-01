@@ -177,3 +177,16 @@ crate::native::inputs::assign! {
         set_resolved_path ["resolved_path"],
     }
 }
+
+crate::native::inputs::checks! {
+    Config {
+        env_type_is_docker ["env_type"] eq => "docker",
+    }
+    Decision {
+        has_cancelled ["cancelled"] truthy,
+        has_notify_failed ["notify_failed"] truthy,
+    }
+    Result {
+        has_approved ["approved"] truthy,
+    }
+}

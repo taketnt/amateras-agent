@@ -342,6 +342,24 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Op {
+        action_is_create ["action"] eq => "create",
+    }
+    Payload {
+        action_is_delete ["action"] eq => "delete",
+    }
+    Result {
+        has_cron_warning ["cron_warning"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Payload {
+        absorbed_into_strip ["absorbed_into"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

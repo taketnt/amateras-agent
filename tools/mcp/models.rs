@@ -504,3 +504,16 @@ crate::native::inputs::assign! {
         set_path ["PATH"],
     }
 }
+
+crate::native::inputs::checks! {
+    Cfg {
+        has_command ["command"] truthy,
+        has_url ["url"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Cfg {
+        protocol_lower_strip ["protocol"] lower_trim true true => "auto",
+    }
+}

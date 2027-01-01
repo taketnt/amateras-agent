@@ -217,3 +217,21 @@ crate::native::inputs::assign! {
         set_webapp_url ["webapp_url"],
     }
 }
+
+crate::native::inputs::checks! {
+    Res {
+        has_ok ["ok"] truthy,
+    }
+    StorageCheck {
+        detail_is_corrupt ["detail"] eq => "corrupt",
+    }
+}
+
+crate::native::inputs::normalized! {
+    TerminalCfg {
+        backend_strip_lower ["backend"] trim_lower true true => "local",
+    }
+    Value {
+        status_lower ["status"] lower false true => "",
+    }
+}

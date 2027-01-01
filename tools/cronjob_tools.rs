@@ -328,3 +328,29 @@ crate::native::inputs::assign! {
         set_wrap_response ["wrap_response"],
     }
 }
+
+crate::native::inputs::checks! {
+    Dispatch {
+        status_is_dispatched ["status"] eq => "dispatched",
+    }
+    ExecResult {
+        has_error ["error"] truthy,
+    }
+    Execution {
+        status_is_not_completed ["status"] ne => "completed",
+    }
+    Job {
+        state_is_not_paused ["state"] ne => "paused",
+    }
+    Refreshed {
+        has_last_delivery_queued ["last_delivery_queued"] truthy,
+        has_next_run_at ["next_run_at"] truthy,
+        last_status_is_delivery_queued ["last_status"] eq => "delivery_queued",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Refreshed {
+        last_delivery_error_strip ["last_delivery_error"] trim true true => "",
+    }
+}

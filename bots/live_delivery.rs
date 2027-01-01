@@ -135,3 +135,9 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::checks! {
+    Record {
+        status_is_canonical ["status"] eq => "canonical",
+    }
+}

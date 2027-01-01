@@ -93,6 +93,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Record {
+        status_is_cancelled ["status"] eq => "cancelled",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

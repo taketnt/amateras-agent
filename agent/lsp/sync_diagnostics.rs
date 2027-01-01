@@ -109,3 +109,9 @@ crate::native::inputs::assign! {
         set_code ["code"],
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        code_is_not_null ["code"] ne => null,
+    }
+}

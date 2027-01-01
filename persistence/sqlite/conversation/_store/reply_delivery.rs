@@ -208,3 +208,9 @@ crate::native::inputs::assign! {
         set_settled_silence_turn ["settled_silence_turn"],
     }
 }
+
+crate::native::inputs::checks! {
+    Incoming {
+        has_pending_silence_turn ["pending_silence_turn"] truthy,
+    }
+}

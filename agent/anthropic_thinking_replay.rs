@@ -165,3 +165,9 @@ crate::native::inputs::required! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::checks! {
+    Block {
+        type_is_thinking ["type"] eq => "thinking",
+    }
+}

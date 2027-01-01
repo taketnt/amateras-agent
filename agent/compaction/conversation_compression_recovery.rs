@@ -281,6 +281,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Child {
+        ended_at_is_not_null ["ended_at"] ne => null,
+    }
+    Session {
+        end_reason_is_compression ["end_reason"] eq => "compression",
+        ended_at_is_not_null ["ended_at"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::conversation_compression_lease::Lifecycle;

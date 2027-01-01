@@ -90,6 +90,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Ack {
+        force_is_true ["force"] eq => true,
+    }
+    Entry {
+        has_home ["home"] truthy,
+        has_kind ["kind"] truthy,
+        kind_is_systemd ["kind"] eq => "systemd",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::update_cmd_posix_pause::State;

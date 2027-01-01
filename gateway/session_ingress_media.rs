@@ -487,3 +487,12 @@ crate::native::inputs::assign! {
         set_user_name ["user_name"],
     }
 }
+
+crate::native::inputs::checks! {
+    Prior {
+        platform_is_slack ["platform"] eq => "slack",
+    }
+    Source {
+        has_user_id ["user_id"] truthy,
+    }
+}

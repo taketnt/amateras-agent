@@ -195,3 +195,12 @@ crate::native::inputs::assign! {
         set_state ["state"],
     }
 }
+
+crate::native::inputs::checks! {
+    Kwargs {
+        user_initiated_is_true ["user_initiated"] eq => true,
+    }
+    Result {
+        value_is_not_null ["value"] ne => null,
+    }
+}

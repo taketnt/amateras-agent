@@ -500,3 +500,14 @@ crate::native::inputs::assign! {
         set_current ["current"] => false,
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_tool ["role"] eq => "tool",
+    }
+    Result {
+        has_error ["error"] truthy,
+        has_no_change ["no_change"] truthy,
+    }
+}

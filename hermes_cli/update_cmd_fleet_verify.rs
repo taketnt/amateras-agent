@@ -316,6 +316,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Props {
+        load_state_is_not_loaded ["LoadState"] ne => "loaded",
+    }
+    Row {
+        has_code_sha ["code_sha"] truthy,
+        state_is_current ["state"] eq => "current",
+        state_is_not_down ["state"] ne => "down",
+        state_is_not_unknown ["state"] ne => "unknown",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

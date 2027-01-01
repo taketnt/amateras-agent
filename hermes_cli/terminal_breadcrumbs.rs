@@ -181,6 +181,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Crumb {
+        session_id_strip ["session_id"] trim true true => "",
+    }
+    Data {
+        session_id_strip ["session_id"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

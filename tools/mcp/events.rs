@@ -420,3 +420,15 @@ crate::native::inputs::assign! {
         set_cursor ["cursor"],
     }
 }
+
+crate::native::inputs::checks! {
+    Args {
+        arguments_is_not_null ["arguments"] ne => null,
+    }
+    Result {
+        has_cursor ["cursor"] truthy,
+    }
+    State {
+        has_cursor ["cursor"] truthy,
+    }
+}

@@ -636,6 +636,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        has_last_delivery_queued ["last_delivery_queued"] truthy,
+        has_no_agent ["no_agent"] truthy,
+        has_notification_all_targets_suppressed ["_notification_all_targets_suppressed"] truthy,
+        has_scheduled_instant ["_scheduled_instant"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod local_host_tests {
     use super::*;

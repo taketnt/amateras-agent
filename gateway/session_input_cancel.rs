@@ -199,3 +199,9 @@ crate::native::inputs::assign! {
         set_terminal_input_ids ["terminal_input_ids"],
     }
 }
+
+crate::native::inputs::checks! {
+    Claimed {
+        generation_is_not_null ["generation"] ne => null,
+    }
+}

@@ -442,3 +442,9 @@ crate::native::inputs::selectors! {
         turn_exit_reason ["turn_exit_reason"],
     }
 }
+
+crate::native::inputs::checks! {
+    Payload {
+        interrupted_is_true ["interrupted"] eq => true,
+    }
+}

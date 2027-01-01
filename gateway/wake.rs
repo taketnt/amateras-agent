@@ -172,3 +172,9 @@ crate::native::inputs::assign! {
         set_presentation_suppressed ["presentation_suppressed"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Evt {
+        has_task_failure_notice ["task_failure_notice"] truthy,
+    }
+}

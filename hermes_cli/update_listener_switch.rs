@@ -253,6 +253,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Owner {
+        restart_requested_is_true ["restart_requested"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

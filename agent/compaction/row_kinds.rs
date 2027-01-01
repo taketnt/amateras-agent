@@ -346,6 +346,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Message {
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_not_user ["role"] ne => "user",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -168,3 +168,9 @@ crate::native::inputs::fields! {
         thread_id || "",
     }
 }
+
+crate::native::inputs::normalized! {
+    Entry {
+        platform_lower ["platform"] lower false false => "",
+    }
+}

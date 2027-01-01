@@ -65,3 +65,9 @@ crate::native::inputs::fields! {
         sent_at,
     }
 }
+
+crate::native::inputs::checks! {
+    Facts {
+        marker_ttl_is_null ["marker_ttl"] eq => null,
+    }
+}

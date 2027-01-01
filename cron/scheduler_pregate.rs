@@ -222,6 +222,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    State {
+        baseline_is_null ["baseline"] eq => null,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Job {
+        script_strip ["script"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

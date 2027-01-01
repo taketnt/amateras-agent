@@ -700,3 +700,15 @@ crate::native::inputs::assign! {
         set_cache_control ["cache_control"],
     }
 }
+
+crate::native::inputs::checks! {
+    Clean {
+        type_is_tool_use ["type"] eq => "tool_use",
+    }
+    Normalized {
+        type_is_object ["type"] eq => "object",
+    }
+    Nxt {
+        role_is_user ["role"] eq => "user",
+    }
+}

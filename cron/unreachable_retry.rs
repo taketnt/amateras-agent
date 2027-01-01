@@ -227,6 +227,22 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    CronCfg {
+        retry_unreachable_is_not_false ["retry_unreachable"] ne => false,
+    }
+    Job {
+        has_manual_run_prompt ["manual_run_prompt"] truthy,
+        has_model_unreachable ["_model_unreachable"] truthy,
+        has_session_storage_busy ["_session_storage_busy"] truthy,
+        state_is_not_paused ["state"] ne => "paused",
+    }
+    Result {
+        failed_is_true ["failed"] eq => true,
+        has_tool_calls_attempted ["tool_calls_attempted"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -285,3 +285,9 @@ crate::native::inputs::assign! {
         set_system_prompt_preview ["system_prompt_preview"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_success ["success"] truthy,
+    }
+}

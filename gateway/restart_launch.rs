@@ -100,3 +100,9 @@ crate::native::inputs::assign! {
         set_virtual_env ["VIRTUAL_ENV"],
     }
 }
+
+crate::native::inputs::checks! {
+    WatcherEnv {
+        has_virtual_env ["VIRTUAL_ENV"] truthy,
+    }
+}

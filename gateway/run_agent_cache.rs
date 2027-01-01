@@ -361,3 +361,13 @@ crate::native::inputs::assign! {
         set_request_overrides ["request_overrides"],
     }
 }
+
+crate::native::inputs::checks! {
+    Override {
+        has_base_url ["base_url"] truthy,
+        has_model ["model"] truthy,
+    }
+    Snapshot {
+        has_had_override ["had_override"] truthy,
+    }
+}

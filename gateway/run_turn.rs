@@ -170,3 +170,14 @@ crate::native::inputs::assign! {
         set_media_already_delivered ["media_already_delivered"],
     }
 }
+
+crate::native::inputs::checks! {
+    Response {
+        has_response_previewed ["response_previewed"] truthy,
+        has_response_transformed ["response_transformed"] truthy,
+    }
+    Result {
+        has_interrupt_message ["interrupt_message"] truthy,
+        has_interrupted ["interrupted"] truthy,
+    }
+}

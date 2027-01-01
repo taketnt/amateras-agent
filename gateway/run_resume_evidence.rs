@@ -246,3 +246,17 @@ crate::native::inputs::fields! {
         function,
     }
 }
+
+crate::native::inputs::checks! {
+    Follower {
+        has_projected_orphan ["_projected_orphan"] truthy,
+        role_is_not_tool ["role"] ne => "tool",
+    }
+    Msg {
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+    Row {
+        role_is_user ["role"] eq => "user",
+    }
+}

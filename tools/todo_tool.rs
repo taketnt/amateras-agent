@@ -285,3 +285,21 @@ crate::native::inputs::assign! {
         set_parent ["parent"],
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        has_parent ["parent"] truthy,
+    }
+    Node {
+        has_parent ["parent"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Item {
+        content_strip ["content"] trim true false => "",
+        id_strip ["id"] trim true false => "",
+        parent_strip ["parent"] trim true true => "",
+        status_strip_lower ["status"] trim_lower true false => "pending",
+    }
+}

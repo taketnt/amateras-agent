@@ -3312,6 +3312,51 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        has_last_error ["last_error"] truthy,
+        last_run_at_is_not_null ["last_run_at"] ne => null,
+        last_status_is_not_error ["last_status"] ne => "error",
+        run_claim_is_not_null ["run_claim"] ne => null,
+        state_is_error ["state"] eq => "error",
+        state_is_not_paused ["state"] ne => "paused",
+    }
+    ParsedSchedule {
+        kind_is_not_once ["kind"] ne => "once",
+        kind_is_once ["kind"] eq => "once",
+    }
+    Rj {
+        has_id ["id"] truthy,
+        has_paused_at ["paused_at"] truthy,
+        has_paused_reason ["paused_reason"] truthy,
+        state_is_not_completed ["state"] ne => "completed",
+    }
+    Schedule {
+        kind_is_not_cron ["kind"] ne => "cron",
+        kind_is_not_once ["kind"] ne => "once",
+        kind_is_once ["kind"] eq => "once",
+    }
+    Updated {
+        enabled_is_true ["enabled"] eq => true,
+        next_run_at_is_not_null ["next_run_at"] ne => null,
+        state_is_not_paused ["state"] ne => "paused",
+        state_is_paused ["state"] eq => "paused",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Job {
+        prompt_strip ["prompt"] trim false false,
+        schedule_display_strip ["schedule_display"] trim false false,
+        script_strip ["script"] trim false false,
+        state_strip ["state"] trim false false,
+    }
+    Normalized {
+        name_strip ["name"] trim false false,
+        script_strip ["script"] trim false false,
+    }
+}
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

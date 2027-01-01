@@ -191,6 +191,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Release {
+        draft_is_false ["draft"] eq => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

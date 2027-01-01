@@ -258,6 +258,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Manifest {
+        state_is_running ["state"] eq => "running",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

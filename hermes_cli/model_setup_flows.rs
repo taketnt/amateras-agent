@@ -238,6 +238,25 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Status {
+        has_logged_in ["logged_in"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Creds {
+        base_url_strip ["base_url"] trim false true => "",
+    }
+    ModelCfg {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+    VertexCfg {
+        project_id_strip ["project_id"] trim true true => "",
+        region_strip ["region"] trim true true => "global",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

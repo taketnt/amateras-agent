@@ -179,3 +179,9 @@ crate::native::inputs::assign! {
         set_delegated_brief ["_delegated_brief"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        role_is_user ["role"] eq => "user",
+    }
+}

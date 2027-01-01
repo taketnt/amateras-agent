@@ -119,3 +119,11 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_tool ["role"] eq => "tool",
+    }
+}

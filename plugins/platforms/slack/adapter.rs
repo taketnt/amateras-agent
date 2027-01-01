@@ -863,3 +863,92 @@ crate::native::inputs::assign! {
         set_blocks ["blocks"],
     }
 }
+
+crate::native::inputs::checks! {
+    Att {
+        has_is_msg_unfurl ["is_msg_unfurl"] truthy,
+    }
+    Block {
+        type_is_section ["type"] eq => "section",
+    }
+    Ch {
+        has_is_im ["is_im"] truthy,
+    }
+    Command {
+        has_response_url ["response_url"] truthy,
+    }
+    Context {
+        has_channel_id ["channel_id"] truthy,
+    }
+    Data {
+        has_ok ["ok"] truthy,
+    }
+    Event {
+        channel_type_is_im ["channel_type"] eq => "im",
+        channel_type_is_mpim ["channel_type"] eq => "mpim",
+        has_app_id ["app_id"] truthy,
+        has_bot_id ["bot_id"] truthy,
+        has_bot_profile ["bot_profile"] truthy,
+        has_client_msg_id ["client_msg_id"] truthy,
+        subtype_is_bot_message ["subtype"] eq => "bot_message",
+        subtype_is_message_changed ["subtype"] eq => "message_changed",
+        tab_is_not_messages ["tab"] ne => "messages",
+    }
+    InfoResp {
+        has_ok ["ok"] truthy,
+    }
+    Item {
+        type_is_not_message ["type"] ne => "message",
+    }
+    Kwargs {
+        has_blocks ["blocks"] truthy,
+    }
+    Md {
+        has_expect_edits ["expect_edits"] truthy,
+        has_interim_send ["_interim_send"] truthy,
+    }
+    Metadata {
+        has_thread_id ["thread_id"] truthy,
+        has_thread_ts ["thread_ts"] truthy,
+    }
+    Payload {
+        has_ok ["ok"] truthy,
+        ok_is_false ["ok"] eq => false,
+    }
+    Provider {
+        has_models ["models"] truthy,
+    }
+    Response {
+        ok_is_false ["ok"] eq => false,
+    }
+    State {
+        stage_is_model ["stage"] eq => "model",
+    }
+    UploadResult {
+        has_error ["error"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    FileObj {
+        name_strip ["name"] trim false true => "",
+        name_strip_lower ["name"] trim_lower false true => "",
+        subtype_strip_lower ["subtype"] trim_lower false true => "",
+    }
+    Item {
+        message_strip ["message"] trim true true => "",
+        title_strip ["title"] trim true true => "",
+    }
+    Msg {
+        text_strip ["text"] trim false true => "",
+    }
+    Raw {
+        title_strip ["title"] trim true true => "",
+    }
+    Root {
+        text_strip ["text"] trim false true => "",
+    }
+    TextObj {
+        text_strip ["text"] trim false true => "",
+    }
+}

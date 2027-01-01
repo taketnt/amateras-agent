@@ -138,3 +138,16 @@ crate::native::inputs::assign! {
         set_content ["content"] => "",
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        fork_after_row_id_is_not_null ["fork_after_row_id"] ne => null,
+        fork_after_row_id_is_null ["fork_after_row_id"] eq => null,
+        has_branched_from ["_branched_from"] truthy,
+        has_reset_from ["_reset_from"] truthy,
+    }
+    Msg {
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+}

@@ -581,3 +581,32 @@ crate::native::inputs::assign! {
         set_content ["content"],
     }
 }
+
+crate::native::inputs::checks! {
+    ApiKwargs {
+        tools_is_not_null ["tools"] ne => null,
+    }
+    ApiMsg {
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+    Block {
+        type_is_redacted_thinking ["type"] eq => "redacted_thinking",
+        type_is_thinking ["type"] eq => "thinking",
+    }
+    Last {
+        role_is_not_tool ["role"] ne => "tool",
+    }
+    Message {
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+    Msg {
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_tool ["role"] eq => "tool",
+    }
+    Row {
+        role_is_tool ["role"] eq => "tool",
+    }
+    SourceMsg {
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+}

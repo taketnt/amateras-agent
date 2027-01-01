@@ -153,6 +153,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    CfgModel {
+        provider_strip ["provider"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

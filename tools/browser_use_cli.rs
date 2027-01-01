@@ -170,3 +170,22 @@ crate::native::inputs::assign! {
         set_workspace ["workspace"],
     }
 }
+
+crate::native::inputs::checks! {
+    Features {
+        has_real_profile ["real_profile"] truthy,
+    }
+    Guard {
+        has_user_approved ["user_approved"] truthy,
+    }
+    Session {
+        has_fallback_from_cloud ["fallback_from_cloud"] truthy,
+        has_shared_profile ["shared_profile"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    BrowserCfg {
+        cloud_provider_strip_lower ["cloud_provider"] trim_lower true true => "",
+    }
+}

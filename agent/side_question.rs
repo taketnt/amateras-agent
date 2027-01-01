@@ -109,3 +109,9 @@ crate::native::inputs::fields! {
         function || {},
     }
 }
+
+crate::native::inputs::checks! {
+    Last {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+}

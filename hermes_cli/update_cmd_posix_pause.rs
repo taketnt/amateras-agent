@@ -414,6 +414,46 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Ack {
+        cancelled_is_true ["cancelled"] eq => true,
+        has_adopted_existing ["adopted_existing"] truthy,
+        has_already_stopping ["already_stopping"] truthy,
+        has_pausing ["pausing"] truthy,
+        plan_restored_is_true ["plan_restored"] eq => true,
+    }
+    Active {
+        has_posix_stopped ["posix_stopped"] truthy,
+        has_posix_units ["posix_units"] truthy,
+        has_resume_deferred ["resume_deferred"] truthy,
+        has_unmapped ["unmapped"] truthy,
+    }
+    Entry {
+        ct_is_not_null ["ct"] ne => null,
+        has_argv ["argv"] truthy,
+        has_home ["home"] truthy,
+        has_isolated_owner ["_isolated_owner"] truthy,
+        has_kind ["kind"] truthy,
+        has_label ["label"] truthy,
+        has_pause_adopted ["_pause_adopted"] truthy,
+        has_pid ["pid"] truthy,
+        has_scope ["scope"] truthy,
+        has_unit ["unit"] truthy,
+        kind_is_launchd ["kind"] eq => "launchd",
+        kind_is_systemd ["kind"] eq => "systemd",
+    }
+    ExitedSubset {
+        has_resume_deferred ["resume_deferred"] truthy,
+    }
+    Identity {
+        state_is_not_draining ["state"] ne => "draining",
+        state_is_not_starting ["state"] ne => "starting",
+    }
+    Unit {
+        kind_is_systemd ["kind"] eq => "systemd",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

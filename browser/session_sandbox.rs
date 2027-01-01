@@ -111,3 +111,9 @@ crate::native::inputs::fields! {
         launcher_key || "",
     }
 }
+
+crate::native::inputs::checks! {
+    Published {
+        has_display ["DISPLAY"] truthy,
+    }
+}

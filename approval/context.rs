@@ -293,3 +293,16 @@ crate::native::inputs::fields! {
         live,
     }
 }
+
+crate::native::inputs::checks! {
+    ExecCtx {
+        has_durable_approvals ["durable_approvals"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Cfg {
+        transport_fallback_strip_lower ["transport_fallback"] trim_lower true true => "",
+        transport_strip_lower ["transport"] trim_lower true true => "builtin",
+    }
+}

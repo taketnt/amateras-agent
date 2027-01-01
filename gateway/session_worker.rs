@@ -253,3 +253,9 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        operation_is_child_reserve ["operation"] eq => "child.reserve",
+    }
+}

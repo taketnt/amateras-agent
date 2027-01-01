@@ -72,3 +72,9 @@ crate::native::inputs::fields! {
         task_id,
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_ok ["ok"] truthy,
+    }
+}

@@ -82,3 +82,15 @@ crate::native::inputs::assign! {
         set_max_retries ["max_retries"] => 0,
     }
 }
+
+crate::native::inputs::checks! {
+    Process {
+        has_persist_on_release ["persist_on_release"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    CustomProvider {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+}

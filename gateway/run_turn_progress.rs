@@ -371,3 +371,9 @@ crate::native::inputs::assign! {
         set_status ["status"],
     }
 }
+
+crate::native::inputs::checks! {
+    Raw {
+        has_undelivered_chunks ["undelivered_chunks"] truthy,
+    }
+}

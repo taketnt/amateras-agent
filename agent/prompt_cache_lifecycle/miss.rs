@@ -669,3 +669,9 @@ crate::native::inputs::assign! {
         set_rewrites_pending ["rewrites_pending"],
     }
 }
+
+crate::native::inputs::checks! {
+    Payload {
+        observed_is_unreported ["observed"] eq => "unreported",
+    }
+}

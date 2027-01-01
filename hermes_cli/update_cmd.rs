@@ -280,6 +280,14 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        receipt_is_not_null ["receipt"] ne => null,
+        receipt_is_null ["receipt"] eq => null,
+        windows_resume_is_not_null ["windows_resume"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

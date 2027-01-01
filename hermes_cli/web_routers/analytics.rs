@@ -72,3 +72,9 @@ crate::native::inputs::assign! {
         set_distinct_models ["distinct_models"],
     }
 }
+
+crate::native::inputs::checks! {
+    Aux {
+        last_used_at_is_not_null ["last_used_at"] ne => null,
+    }
+}

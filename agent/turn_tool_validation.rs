@@ -350,6 +350,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Msg {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+}
+
 #[cfg(test)]
 mod validation_batch_tests {
     use super::*;

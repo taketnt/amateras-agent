@@ -251,6 +251,19 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Cached {
+        has_channel ["channel"] truthy,
+    }
+    Result {
+        has_channel ["channel"] truthy,
+        has_update_available ["updateAvailable"] truthy,
+    }
+    Stamp {
+        source_is_commit_build ["source"] eq => "commit-build",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

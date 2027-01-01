@@ -221,3 +221,9 @@ crate::native::inputs::assign! {
         set_usage_hint ["usage_hint"],
     }
 }
+
+crate::native::inputs::normalized! {
+    MenuCfg {
+        priority_mode_strip_lower ["priority_mode"] trim_lower true true => "prepend",
+    }
+}

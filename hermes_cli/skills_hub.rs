@@ -392,6 +392,30 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Attempt {
+        registry_is_unresolved ["registry"] eq => "unresolved",
+    }
+    Entry {
+        status_is_orphaned ["status"] eq => "orphaned",
+        status_is_source_unsearched ["status"] eq => "source_unsearched",
+        status_is_update_available ["status"] eq => "update_available",
+    }
+    Result {
+        has_backed_up ["backed_up"] truthy,
+        has_ok ["ok"] truthy,
+    }
+    Row {
+        status_is_revoked ["status"] eq => "revoked",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Entry {
+        source_strip ["source"] trim true false => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

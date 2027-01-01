@@ -166,6 +166,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        pinned_is_true ["pinned"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -370,6 +370,29 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Config {
+        has_tool_costs ["tool_costs"] truthy,
+        trust_is_untrusted ["trust"] eq => "untrusted",
+    }
+    Kwargs {
+        has_trusted_inbound ["trusted_inbound"] truthy,
+    }
+    Manifest {
+        kind_is_not_platform ["kind"] ne => "platform",
+    }
+    Recorded {
+        has_providers ["providers"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Manifest {
+        name_strip ["name"] trim true true => "",
+        name_strip_lower ["name"] trim_lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

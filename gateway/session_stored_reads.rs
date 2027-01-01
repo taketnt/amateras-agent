@@ -371,3 +371,11 @@ crate::native::inputs::assign! {
         set_truncated ["truncated"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        has_tool_call_id ["tool_call_id"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_tool ["role"] eq => "tool",
+    }
+}

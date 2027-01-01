@@ -384,6 +384,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Plan {
+        has_ledger_empty ["ledger_empty"] truthy,
+        has_success ["success"] truthy,
+    }
+    Result {
+        has_diff ["diff"] truthy,
+        has_stat ["stat"] truthy,
+        has_success ["success"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -86,6 +86,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Choice {
+        description_strip ["description"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

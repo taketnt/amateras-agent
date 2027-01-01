@@ -348,3 +348,12 @@ crate::native::inputs::assign! {
         set_warnings ["warnings"],
     }
 }
+
+crate::native::inputs::checks! {
+    Block {
+        enabled_is_false ["enabled"] eq => false,
+    }
+    LastResult {
+        has_media_delivered ["media_delivered"] truthy,
+    }
+}

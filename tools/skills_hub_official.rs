@@ -63,3 +63,16 @@ crate::native::inputs::fields! {
         repo => "",
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        type_is_blob ["type"] eq => "blob",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Upstream {
+        path_strip ["path"] trim true false => "",
+        repo_strip ["repo"] trim true false => "",
+    }
+}

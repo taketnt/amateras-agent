@@ -318,6 +318,26 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Data {
+        onboarding_is_true ["onboarding"] eq => true,
+        readme_is_not_false ["readme"] ne => false,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Data {
+        description_strip ["description"] trim true true => "",
+        docs_url_strip ["docs_url"] trim true true => "",
+        image_strip ["image"] trim true true => "",
+        maintainer_strip ["maintainer"] trim true true => "",
+        sha_strip_lower ["sha"] trim_lower true true => "",
+        subdir_strip ["subdir"] trim true true => "",
+        title_strip ["title"] trim true true => "",
+        version_strip ["version"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

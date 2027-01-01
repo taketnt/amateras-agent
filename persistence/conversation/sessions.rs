@@ -1466,6 +1466,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Row {
+        cwd_strip ["cwd"] trim false true => "",
+        git_repo_root_strip ["git_repo_root"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

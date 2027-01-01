@@ -129,3 +129,12 @@ crate::native::inputs::fields! {
         output => "",
     }
 }
+
+crate::native::inputs::normalized! {
+    Check {
+        output_strip ["output"] trim false false => "",
+    }
+    Result {
+        output_strip ["output"] trim true true => "",
+    }
+}

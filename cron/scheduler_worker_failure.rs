@@ -83,6 +83,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Execution {
+        status_is_not_unknown ["status"] ne => "unknown",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

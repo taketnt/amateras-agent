@@ -282,3 +282,9 @@ crate::native::inputs::assign! {
         set_display ["display"],
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        has_profile ["profile"] truthy,
+    }
+}

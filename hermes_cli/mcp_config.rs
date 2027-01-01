@@ -864,6 +864,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        has_url ["url"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

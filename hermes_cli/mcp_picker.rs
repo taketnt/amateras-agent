@@ -526,6 +526,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Ann {
+        has_destructive_hint ["destructiveHint"] truthy,
+    }
+    Cfg {
+        has_url ["url"] truthy,
+    }
+    Res {
+        has_ok ["ok"] truthy,
+    }
+    RuntimeRow {
+        has_connected ["connected"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    RuntimeRow {
+        status_lower ["status"] lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

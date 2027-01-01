@@ -672,3 +672,18 @@ crate::native::inputs::assign! {
         set_style ["style"],
     }
 }
+
+crate::native::inputs::checks! {
+    Block {
+        has_accessory ["accessory"] truthy,
+        has_elements ["elements"] truthy,
+        has_fields ["fields"] truthy,
+        has_rows ["rows"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    TextObj {
+        text_strip ["text"] trim false true => "",
+    }
+}

@@ -207,3 +207,9 @@ crate::native::inputs::fields! {
         security_origin ["securityOrigin"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Params {
+        reason_lower ["reason"] lower true true => "remove",
+    }
+}

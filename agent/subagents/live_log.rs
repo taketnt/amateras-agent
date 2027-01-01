@@ -246,3 +246,12 @@ crate::native::inputs::assign! {
         set_status ["status"],
     }
 }
+
+crate::native::inputs::checks! {
+    Kw {
+        has_is_error ["is_error"] truthy,
+    }
+    Manifest {
+        has_model ["model"] truthy,
+    }
+}

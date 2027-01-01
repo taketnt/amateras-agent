@@ -88,3 +88,13 @@ crate::native::inputs::edits! {
         pop_resume remove ["resume"] => null,
     }
 }
+
+crate::native::inputs::checks! {
+    Owed {
+        outcome_is_completed ["outcome"] eq => "completed",
+        resume_mode_is_null ["resume_mode"] eq => null,
+    }
+    Record {
+        state_is_not_resumable ["state"] ne => "resumable",
+    }
+}

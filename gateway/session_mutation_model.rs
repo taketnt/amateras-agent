@@ -223,3 +223,9 @@ crate::native::inputs::assign! {
         set_providers ["providers"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Entry {
+        key_env_strip ["key_env"] trim true true => "",
+    }
+}

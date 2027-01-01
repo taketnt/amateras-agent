@@ -1208,3 +1208,27 @@ crate::native::inputs::assign! {
         set_error_context ["error_context"],
     }
 }
+
+crate::native::inputs::checks! {
+    Detail {
+        type_is_not_string_type ["type"] ne => "string_type",
+    }
+    Hints {
+        has_should_fallback ["should_fallback"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Body {
+        detail_strip_lower ["detail"] trim_lower true true => "",
+        message_lower ["message"] lower true true => "",
+    }
+    Err {
+        message_lower ["message"] lower true true => "",
+        message_strip_lower ["message"] trim_lower true true => "",
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+    ErrObj {
+        message_lower ["message"] lower true true => "",
+    }
+}

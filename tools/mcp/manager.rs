@@ -413,3 +413,9 @@ crate::native::inputs::assign! {
         set_tools ["tools"],
     }
 }
+
+crate::native::inputs::checks! {
+    Lazy {
+        has_lazy_servers ["lazy_servers"] truthy,
+    }
+}

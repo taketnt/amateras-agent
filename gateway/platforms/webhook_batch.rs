@@ -233,3 +233,12 @@ crate::native::inputs::fields! {
         window_seconds,
     }
 }
+
+crate::native::inputs::checks! {
+    Route {
+        has_cron_job ["cron_job"] truthy,
+    }
+    State {
+        has_full ["full"] truthy,
+    }
+}

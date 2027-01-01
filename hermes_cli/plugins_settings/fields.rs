@@ -223,6 +223,19 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Spec {
+        required_is_true ["required"] eq => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Spec {
+        env_strip ["env"] trim true true => "",
+        type_field_lower ["type"] lower true true => "str",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

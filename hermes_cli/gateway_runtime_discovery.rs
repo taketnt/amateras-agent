@@ -131,6 +131,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Response {
+        ok_is_not_true ["ok"] ne => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

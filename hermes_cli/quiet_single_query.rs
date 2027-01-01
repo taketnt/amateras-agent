@@ -189,6 +189,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Wait {
+        has_timed_out ["timed_out"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

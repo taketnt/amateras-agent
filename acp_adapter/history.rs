@@ -186,3 +186,16 @@ crate::native::inputs::selectors! {
         id_or_call_id_or_tool_call_id ["id", "call_id", "tool_call_id"],
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        type_is_text ["type"] eq => "text",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Message {
+        tool_call_id_strip ["tool_call_id"] trim true true => "",
+        tool_name_strip ["tool_name"] trim true true => "",
+    }
+}

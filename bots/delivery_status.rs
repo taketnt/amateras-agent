@@ -149,3 +149,11 @@ crate::native::inputs::assign! {
         set_waiting_on ["waiting_on"],
     }
 }
+
+crate::native::inputs::checks! {
+    Record {
+        has_error ["error"] truthy,
+        status_is_ambiguous ["status"] eq => "ambiguous",
+        status_is_cancelled ["status"] eq => "cancelled",
+    }
+}

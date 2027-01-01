@@ -409,6 +409,17 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Record {
+        channel_is_null ["channel"] eq => null,
+    }
+    Stamp {
+        source_is_channel_build ["source"] eq => "channel-build",
+        update_mechanism_is_external ["updateMechanism"] eq => "external",
+        update_mechanism_is_microsoft_store ["updateMechanism"] eq => "microsoft-store",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

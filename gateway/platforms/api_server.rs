@@ -948,3 +948,51 @@ crate::native::inputs::assign! {
         set_runtime ["runtime"],
     }
 }
+
+crate::native::inputs::checks! {
+    Body {
+        has_end_reason ["end_reason"] truthy,
+    }
+    Event {
+        allow_permanent_is_not_false ["allow_permanent"] ne => false,
+        allow_session_is_not_false ["allow_session"] ne => false,
+        has_smart_denied ["smart_denied"] truthy,
+    }
+    Message {
+        display_kind_is_hidden ["display_kind"] eq => "hidden",
+    }
+    ModelConfig {
+        delegate_from_is_not_null ["_delegate_from"] ne => null,
+    }
+    Requested {
+        has_model ["model"] truthy,
+        has_provider ["provider"] truthy,
+    }
+    Route {
+        has_model ["model"] truthy,
+    }
+    RuntimeRequest {
+        has_model_options ["model_options"] truthy,
+        has_persisted_lock ["persisted_lock"] truthy,
+        has_require_model_lock ["require_model_lock"] truthy,
+        route_source_is_global ["route_source"] eq => "global",
+    }
+    Session {
+        has_model_config ["model_config"] truthy,
+        has_system_prompt ["system_prompt"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Body {
+        name_strip ["name"] trim false true => "",
+        schedule_strip ["schedule"] trim false true => "",
+    }
+    Item {
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+    Part {
+        text_strip ["text"] trim true true => "",
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+}

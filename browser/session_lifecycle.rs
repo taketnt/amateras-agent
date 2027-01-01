@@ -159,3 +159,16 @@ crate::native::inputs::fields! {
         home_key,
     }
 }
+
+crate::native::inputs::checks! {
+    Active {
+        has_launcher_key ["launcher_key"] truthy,
+    }
+    Features {
+        has_lightpanda ["lightpanda"] truthy,
+        has_sandbox ["sandbox"] truthy,
+    }
+    SessionInfo {
+        has_launcher_key ["launcher_key"] truthy,
+    }
+}

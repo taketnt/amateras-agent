@@ -53,3 +53,9 @@ crate::native::inputs::assign! {
         set_taps ["taps"],
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        source_is_clawhub ["source"] eq => "clawhub",
+    }
+}

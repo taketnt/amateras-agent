@@ -269,3 +269,9 @@ crate::native::inputs::assign! {
         set_optional ["optional"] => true,
     }
 }
+
+crate::native::inputs::normalized! {
+    Data {
+        message_strip ["message"] trim true true => "",
+    }
+}

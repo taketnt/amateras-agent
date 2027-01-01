@@ -579,6 +579,24 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Ordinary {
+        enabled_is_false ["enabled"] eq => false,
+    }
+    ReasoningConfig {
+        enabled_is_false ["enabled"] eq => false,
+    }
+    ThinkingConfig {
+        thinking_level_is_high ["thinkingLevel"] eq => "high",
+    }
+}
+
+crate::native::inputs::normalized! {
+    ReasoningConfig {
+        effort_strip_lower ["effort"] trim_lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

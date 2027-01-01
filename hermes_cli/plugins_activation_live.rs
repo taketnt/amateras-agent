@@ -240,6 +240,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Server {
+        has_connected ["connected"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

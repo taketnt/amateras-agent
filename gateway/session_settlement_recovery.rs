@@ -402,3 +402,22 @@ crate::native::inputs::assign! {
         set_shown ["shown"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    CapturedResult {
+        has_local_viewer ["local_viewer"] truthy,
+        has_response_previewed ["response_previewed"] truthy,
+        has_response_reused ["response_reused"] truthy,
+        has_response_transformed ["response_transformed"] truthy,
+        silenced_is_true ["silenced"] eq => true,
+    }
+    Complete {
+        has_text ["text"] truthy,
+    }
+    Persisted {
+        final_assistant_row_id_is_not_null ["final_assistant_row_id"] ne => null,
+    }
+    Settlement {
+        has_shown ["shown"] truthy,
+    }
+}

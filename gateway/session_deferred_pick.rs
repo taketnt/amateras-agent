@@ -190,3 +190,11 @@ crate::native::inputs::assign! {
         set_field ["field"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        status_is_confirmation_required ["status"] eq => "confirmation_required",
+        status_is_not_refused ["status"] ne => "refused",
+        status_is_refused ["status"] eq => "refused",
+    }
+}

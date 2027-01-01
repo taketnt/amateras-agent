@@ -76,3 +76,9 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::normalized! {
+    Msg {
+        content_strip ["content"] trim false false,
+    }
+}

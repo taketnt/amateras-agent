@@ -720,3 +720,9 @@ crate::native::inputs::assign! {
         set_notify ["notify"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+}

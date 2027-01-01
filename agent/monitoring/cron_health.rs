@@ -222,6 +222,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Record {
+        source_lower ["source"] lower true true => "unknown",
+        status_lower ["status"] lower true true => "unknown",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -739,6 +739,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Params {
+        operation_is_not_compression_publish ["operation"] ne => "compression.publish",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::_receipt::{

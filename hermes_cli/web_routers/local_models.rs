@@ -241,3 +241,10 @@ crate::native::inputs::assign! {
         set_fit_summary ["fit_summary"],
     }
 }
+
+crate::native::inputs::normalized! {
+    ModelSection {
+        name_strip ["name"] trim false true => "",
+        provider_strip_lower ["provider"] trim_lower true false => "",
+    }
+}

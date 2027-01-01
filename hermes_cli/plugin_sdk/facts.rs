@@ -279,6 +279,23 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        is_user_defined_is_true ["is_user_defined"] eq => true,
+        slug_is_custom ["slug"] eq => "custom",
+        slug_is_not_custom ["slug"] ne => "custom",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Main {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Row {
+        slug_lower ["slug"] lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

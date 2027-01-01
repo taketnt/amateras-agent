@@ -262,3 +262,10 @@ crate::native::inputs::assign! {
         set_text ["text"],
     }
 }
+
+crate::native::inputs::checks! {
+    Part {
+        type_is_image_url ["type"] eq => "image_url",
+        type_is_text ["type"] eq => "text",
+    }
+}

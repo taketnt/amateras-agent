@@ -262,3 +262,13 @@ crate::native::inputs::fields! {
         tool_call_id || "",
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        role_is_not_assistant ["role"] ne => "assistant",
+        role_is_not_tool ["role"] ne => "tool",
+    }
+    Original {
+        role_is_tool ["role"] eq => "tool",
+    }
+}

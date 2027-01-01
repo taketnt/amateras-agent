@@ -237,6 +237,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Loaded {
+        has_skill_dir ["skill_dir"] truthy,
+        has_success ["success"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Loaded {
+        content_strip ["content"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

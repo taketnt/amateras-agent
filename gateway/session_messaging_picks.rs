@@ -230,3 +230,12 @@ crate::native::inputs::assign! {
         set_effort ["effort"],
     }
 }
+
+crate::native::inputs::checks! {
+    Fields {
+        status_is_confirmation_required ["status"] eq => "confirmation_required",
+    }
+    Payload {
+        reasoning_is_persistent ["reasoning"] eq => "persistent",
+    }
+}

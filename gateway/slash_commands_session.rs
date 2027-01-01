@@ -330,3 +330,20 @@ crate::native::inputs::assign! {
         set_reasoning_config ["reasoning_config"],
     }
 }
+
+crate::native::inputs::checks! {
+    Capabilities {
+        allows_users_to_create_topics_is_false ["allows_users_to_create_topics"] eq => false,
+        has_checked ["checked"] truthy,
+        has_topics_enabled_is_false ["has_topics_enabled"] eq => false,
+    }
+    Row {
+        has_user_id ["user_id"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    RuntimeKwargs {
+        api_mode_lower ["api_mode"] lower true true => "",
+    }
+}

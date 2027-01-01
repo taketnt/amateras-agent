@@ -386,3 +386,15 @@ crate::native::inputs::assign! {
         set_display_metadata ["display_metadata"],
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        has_compressed_summary ["_compressed_summary"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        row_id_is_not_null ["_row_id"] ne => null,
+    }
+    Row {
+        has_active ["active"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+    }
+}

@@ -253,3 +253,9 @@ crate::native::inputs::selectors! {
         pid ["pid"],
     }
 }
+
+crate::native::inputs::checks! {
+    Record {
+        acquired_at_is_not_null ["acquired_at"] ne => null,
+    }
+}

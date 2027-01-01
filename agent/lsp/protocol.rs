@@ -166,3 +166,9 @@ crate::native::inputs::selectors! {
         result ["result"],
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        jsonrpc_is_not_2_0 ["jsonrpc"] ne => "2.0",
+    }
+}

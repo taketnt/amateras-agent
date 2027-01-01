@@ -113,3 +113,9 @@ crate::native::inputs::fields! {
         start_time,
     }
 }
+
+crate::native::inputs::checks! {
+    Lease {
+        start_time_is_not_null ["start_time"] ne => null,
+    }
+}

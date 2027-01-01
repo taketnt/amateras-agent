@@ -389,6 +389,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        has_install_location ["InstallLocation"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

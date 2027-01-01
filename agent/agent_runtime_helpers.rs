@@ -240,9 +240,10 @@ pub fn drop_thinking_only_and_merge_users(
 ) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for row in messages {
-        let user = row["role"] == "user";
+        let fields = checks::Msg(row);
+        let user = fields.role_is_user();
         if (user && nudge.is_some_and(|s| row["content"] == s))
-            || (row["role"] == "assistant" && thinking_only(row))
+            || (fields.role_is_assistant() && thinking_only(row))
         {
             continue;
         }
@@ -1277,6 +1278,46 @@ crate::native::inputs::assign! {
     }
     ToolMsg {
         set_content ["content"],
+    }
+}
+
+crate::native::inputs::checks! {
+    Candidate {
+        role_is_not_tool ["role"] ne => "tool",
+    }
+    ClientKwargs {
+        has_base_url ["base_url"] truthy,
+    }
+    Msg {
+        has_content ["content"] truthy,
+        has_reasoning ["reasoning"] truthy,
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_not_assistant ["role"] ne => "assistant",
+        role_is_tool ["role"] eq => "tool",
+        role_is_user ["role"] eq => "user",
+    }
+    Prev {
+        role_is_user ["role"] eq => "user",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Agg {
+        model_strip ["model"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+    Entry {
+        provider_strip_lower ["provider"] trim_lower false true => "",
+    }
+    Msg {
+        tool_call_id_strip ["tool_call_id"] trim false true => "",
+    }
+    Part {
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+    Rt {
+        model_strip ["model"] trim true true => "",
     }
 }
 

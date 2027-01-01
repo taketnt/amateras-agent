@@ -561,6 +561,15 @@ pub const LEAN_USER_MESSAGES_BUDGET_CHARS: usize = 24_000;
 pub const LEAN_USER_MESSAGE_MAX_CHARS: usize = 4_000;
 pub const SKILL_PRUNE_RECENT_WINDOW: usize = 10;
 
+crate::native::inputs::checks! {
+    Msg {
+        role_is_not_assistant ["role"] ne => "assistant",
+        role_is_not_user ["role"] ne => "user",
+        role_is_tool ["role"] eq => "tool",
+        role_is_user ["role"] eq => "user",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

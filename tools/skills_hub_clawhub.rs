@@ -136,3 +136,9 @@ crate::native::inputs::assign! {
         set_owner ["owner"],
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        latest_version_is_not_null ["latestVersion"] ne => null,
+    }
+}

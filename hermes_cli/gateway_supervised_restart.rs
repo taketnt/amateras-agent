@@ -240,6 +240,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Record {
+        has_restart_requested ["restart_requested"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

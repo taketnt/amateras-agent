@@ -190,6 +190,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Runtime {
+        provider_is_not_custom ["provider"] ne => "custom",
+    }
+}
+
+crate::native::inputs::normalized! {
+    ModelCfg {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

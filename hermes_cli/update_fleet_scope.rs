@@ -187,6 +187,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        purpose_is_gateway ["purpose"] eq => "gateway",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

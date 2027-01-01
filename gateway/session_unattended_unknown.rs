@@ -181,3 +181,9 @@ crate::native::inputs::fields! {
         room_dispatch,
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        principal_id_is_api ["principal_id"] eq => "api",
+    }
+}

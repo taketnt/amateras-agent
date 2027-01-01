@@ -726,6 +726,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Agg {
+        model_strip ["model"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

@@ -100,3 +100,9 @@ crate::native::inputs::fields! {
         tier1_advisory => true,
     }
 }
+
+crate::native::inputs::normalized! {
+    Res {
+        status_lower ["status"] lower true false => "",
+    }
+}

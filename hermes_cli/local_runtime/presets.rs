@@ -522,6 +522,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Fact {
+        has_refusal ["refusal"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

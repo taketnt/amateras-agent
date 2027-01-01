@@ -117,6 +117,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        pinned_is_true ["pinned"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

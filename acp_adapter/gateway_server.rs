@@ -443,3 +443,32 @@ crate::native::inputs::assign! {
         set_attachments ["attachments"],
     }
 }
+
+crate::native::inputs::checks! {
+    Flags {
+        has_ignore_user_config ["ignore_user_config"] truthy,
+        has_safe_mode ["safe_mode"] truthy,
+    }
+    Message {
+        method_is_initialize ["method"] eq => "initialize",
+    }
+    Payload {
+        has_already_streamed ["already_streamed"] truthy,
+        operation_is_model ["operation"] eq => "model",
+        status_is_confirmation_required ["status"] eq => "confirmation_required",
+        status_is_refused ["status"] eq => "refused",
+    }
+    Receipt {
+        status_is_terminal ["status"] eq => "terminal",
+        status_is_unknown ["status"] eq => "unknown",
+    }
+    Result {
+        status_is_cancelled ["status"] eq => "cancelled",
+        status_is_confirmation_required ["status"] eq => "confirmation_required",
+        status_is_deferred ["status"] eq => "deferred",
+    }
+    Row {
+        status_is_started ["status"] eq => "started",
+        status_is_unknown ["status"] eq => "unknown",
+    }
+}

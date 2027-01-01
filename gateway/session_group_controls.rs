@@ -425,3 +425,25 @@ crate::native::inputs::assign! {
         set_ui_meta_revisions ["ui_meta_revisions"],
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        connection_id_is_not_null ["connection_id"] ne => null,
+        has_member_id ["member_id"] truthy,
+        has_room_id ["room_id"] truthy,
+        has_task_id ["task_id"] truthy,
+    }
+    State {
+        disbanded_at_is_null ["disbanded_at"] eq => null,
+    }
+    Status {
+        has_running ["running"] truthy,
+        has_stopping ["stopping"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Meta {
+        description_strip ["description"] trim true true => "",
+    }
+}

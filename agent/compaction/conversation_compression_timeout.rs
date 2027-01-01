@@ -277,3 +277,18 @@ crate::native::inputs::assign! {
         set_context_compression_timeout_state ["_context_compression_timeout_state"],
     }
 }
+
+crate::native::inputs::checks! {
+    Route {
+        deterministic_is_true ["deterministic"] eq => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Entry {
+        base_url_strip ["base_url"] trim true true => "",
+        model_strip ["model"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+        transport_strip ["transport"] trim false true => "",
+    }
+}

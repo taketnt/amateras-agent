@@ -285,3 +285,15 @@ crate::native::inputs::fields! {
         key,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        key_is_model ["key"] eq => "model",
+        key_is_not_busy ["key"] ne => "busy",
+        key_is_service_tier ["key"] eq => "service_tier",
+        key_is_show_reasoning ["key"] eq => "show_reasoning",
+        key_is_verbose ["key"] eq => "verbose",
+        key_is_yolo ["key"] eq => "yolo",
+        profile_is_not_null ["profile"] ne => null,
+    }
+}

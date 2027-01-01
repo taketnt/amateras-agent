@@ -58,3 +58,19 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        role_is_user ["role"] eq => "user",
+    }
+    Prev {
+        role_is_user ["role"] eq => "user",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Runtime {
+        model_strip ["model"] trim true true => "",
+        provider_strip ["provider"] trim false true => "",
+    }
+}

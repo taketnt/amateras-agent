@@ -471,6 +471,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Definition {
+        has_disabled ["Disabled"] truthy,
+        has_group_name ["GroupName"] truthy,
+        has_root_directory ["RootDirectory"] truthy,
+        has_user_name ["UserName"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

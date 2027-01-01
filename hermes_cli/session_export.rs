@@ -499,6 +499,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Message {
+        role_is_not_system ["role"] ne => "system",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Session {
+        title_strip ["title"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

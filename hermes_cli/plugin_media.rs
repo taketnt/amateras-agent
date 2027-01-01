@@ -222,6 +222,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Reply {
+        has_success ["success"] truthy,
+        multimodal_is_not_true ["_multimodal"] ne => true,
+        success_is_not_true ["success"] ne => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

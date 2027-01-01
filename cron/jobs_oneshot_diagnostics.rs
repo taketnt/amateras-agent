@@ -71,6 +71,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        last_run_at_is_not_null ["last_run_at"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

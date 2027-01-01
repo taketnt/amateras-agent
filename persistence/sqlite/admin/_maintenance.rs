@@ -496,3 +496,9 @@ crate::native::inputs::required! {
         total,
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_ok ["ok"] truthy,
+    }
+}

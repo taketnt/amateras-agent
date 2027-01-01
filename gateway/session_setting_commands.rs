@@ -264,3 +264,9 @@ crate::native::inputs::assign! {
         set_reasoning ["reasoning"],
     }
 }
+
+crate::native::inputs::checks! {
+    SessionReasoning {
+        enabled_is_not_false ["enabled"] ne => false,
+    }
+}

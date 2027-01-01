@@ -373,6 +373,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Fields {
+        paused_is_not_true ["paused"] ne => true,
+    }
+    Job {
+        state_is_not_paused ["state"] ne => "paused",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

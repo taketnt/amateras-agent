@@ -346,6 +346,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        settled_at_is_null ["settled_at"] eq => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

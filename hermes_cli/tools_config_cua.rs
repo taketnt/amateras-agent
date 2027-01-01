@@ -114,6 +114,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Contract {
+        has_ready ["ready"] truthy,
+    }
+    State {
+        has_ready ["ready"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

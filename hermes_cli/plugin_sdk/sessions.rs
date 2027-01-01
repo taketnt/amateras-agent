@@ -500,6 +500,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Part {
+        type_is_text ["type"] eq => "text",
+    }
+    Shown {
+        display_kind_is_hidden ["display_kind"] eq => "hidden",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

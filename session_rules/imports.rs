@@ -341,6 +341,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Raw {
+        id_strip ["id"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

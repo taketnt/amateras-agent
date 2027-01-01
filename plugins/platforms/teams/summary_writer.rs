@@ -260,3 +260,15 @@ crate::native::inputs::fields! {
         team_id,
     }
 }
+
+crate::native::inputs::normalized! {
+    Config {
+        channel_id_strip ["channel_id"] trim true true => "",
+        chat_id_strip ["chat_id"] trim true true => "",
+        incoming_webhook_url_strip ["incoming_webhook_url"] trim true true => "",
+        team_id_strip ["team_id"] trim true true => "",
+    }
+    Merged {
+        mode_strip_lower ["mode"] trim_lower false true => "",
+    }
+}

@@ -509,3 +509,9 @@ crate::native::inputs::assign! {
         set_desktop_subcommands ["desktop_subcommands"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Meta {
+        args_hint_strip ["args_hint"] trim true true => "",
+    }
+}

@@ -143,3 +143,9 @@ crate::native::inputs::assign! {
         set_extra_body ["extra_body"],
     }
 }
+
+crate::native::inputs::checks! {
+    Thinking {
+        type_is_enabled ["type"] eq => "enabled",
+    }
+}

@@ -63,3 +63,9 @@ crate::native::inputs::assign! {
         set_output ["output"],
     }
 }
+
+crate::native::inputs::checks! {
+    MoaCfg {
+        has_save_traces ["save_traces"] truthy,
+    }
+}

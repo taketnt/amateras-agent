@@ -1111,6 +1111,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    PreviousMsg {
+        finish_reason_is_incomplete ["finish_reason"] eq => "incomplete",
+        role_is_assistant ["role"] eq => "assistant",
+    }
+}
+
 #[cfg(test)]
 mod empty_tool_reply_tests {
     use super::*;

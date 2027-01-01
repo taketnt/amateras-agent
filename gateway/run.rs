@@ -60,7 +60,10 @@ pub fn wrap_current_message_with_observed_context(message: &Value, context: Opti
         Value::String(text) => format!("{prefix}{text}").into(),
         Value::Array(parts) => {
             let mut parts = parts.clone();
-            if let Some(part) = parts.iter_mut().find(|part| part["type"] == "text") {
+            if let Some(part) = parts
+                .iter_mut()
+                .find(|part| checks::Part(part).type_is_text())
+            {
                 let text = format!("{prefix}{}", part["text"].as_str().unwrap_or_default());
                 assignments::Part(part.as_object_mut().unwrap()).set_text(text.into());
             } else {
@@ -341,15 +344,14 @@ pub fn prepare_gateway_replay(
 
 /// A retry-exhaustion error can also appear in the answer slot.
 pub fn is_gateway_hidden_reasoning_incomplete_turn(result: &Value) -> bool {
-    use crate::native::json_truthy;
-    let r = result_inputs::AgentResult(result);
-    if json_truthy(r.failed()) || json_truthy(r.interrupted()) || !json_truthy(r.partial()) {
+    let r = checks::AgentResult(result);
+    if r.has_failed() || r.has_interrupted() || !r.has_partial() {
         return false;
     }
     let Some(error) = result["error"].as_str().map(str::trim) else {
         return false;
     };
-    let text = r.final_response().as_str().map(str::trim);
+    let text = normalized::AgentResult(result).final_response_strip();
     error
         .to_ascii_lowercase()
         .contains("remained incomplete after")
@@ -358,12 +360,13 @@ pub fn is_gateway_hidden_reasoning_incomplete_turn(result: &Value) -> bool {
 
 /// Failed, interrupted and partial turns must retain the recovery marker.
 pub fn should_clear_resume_pending_after_turn(result: &Value) -> bool {
-    use crate::native::json_truthy;
-    let r = result_inputs::AgentResult(result);
+    let r = checks::AgentResult(result);
     result.is_object()
-        && r.completed() != false
-        && !json_truthy(r.interrupted())
-        && !json_truthy(alternatives::AgentResult(result).failed_or_partial_or_error())
+        && r.completed_is_not_false()
+        && !r.has_interrupted()
+        && !crate::native::json_truthy(
+            alternatives::AgentResult(result).failed_or_partial_or_error(),
+        )
 }
 
 /// Keep the first unpersisted row across a chain of follow-ups.
@@ -971,5 +974,29 @@ crate::native::inputs::assign! {
     }
     Part {
         set_text ["text"],
+    }
+}
+
+crate::native::inputs::checks! {
+    AgentResult {
+        completed_is_not_false ["completed"] ne => false,
+        has_error ["error"] truthy,
+        has_failed ["failed"] truthy,
+        has_interrupted ["interrupted"] truthy,
+        has_partial ["partial"] truthy,
+    }
+    Msg {
+        has_db_persisted ["_db_persisted"] truthy,
+        has_mirror ["mirror"] truthy,
+        has_observed ["observed"] truthy,
+    }
+    Part {
+        type_is_text ["type"] eq => "text",
+    }
+}
+
+crate::native::inputs::normalized! {
+    AgentResult {
+        final_response_strip ["final_response"] trim true true => "",
     }
 }

@@ -170,3 +170,9 @@ crate::native::inputs::fields! {
         developer_dir ["DEVELOPER_DIR"] || "",
     }
 }
+
+crate::native::inputs::normalized! {
+    Source {
+        developer_dir_strip ["DEVELOPER_DIR"] trim false true => "",
+    }
+}

@@ -107,3 +107,11 @@ crate::native::inputs::assign! {
         set_sampled_at ["sampled_at"],
     }
 }
+
+crate::native::inputs::checks! {
+    Sentinel {
+        has_prior_suspected_oom ["prior_suspected_oom"] truthy,
+        has_prior_unclean_exit ["prior_unclean_exit"] truthy,
+        prior_oom_kill_seen_is_true ["prior_oom_kill_seen"] eq => true,
+    }
+}

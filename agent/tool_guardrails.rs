@@ -957,3 +957,15 @@ crate::native::inputs::assign! {
         set_hard_stop_enabled ["hard_stop_enabled"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        success_is_false ["success"] eq => false,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Args {
+        action_strip_lower ["action"] trim_lower true true => "",
+    }
+}

@@ -455,3 +455,17 @@ crate::native::inputs::assign! {
         set_content ["content"],
     }
 }
+
+crate::native::inputs::checks! {
+    Spec {
+        has_format ["format"] truthy,
+        type_is_array ["type"] eq => "array",
+        type_is_boolean ["type"] eq => "boolean",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Config {
+        log_level_lower ["log_level"] lower true false => "info",
+    }
+}

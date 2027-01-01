@@ -108,6 +108,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        has_committed ["committed"] truthy,
+        kind_is_plugin ["kind"] eq => "plugin",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

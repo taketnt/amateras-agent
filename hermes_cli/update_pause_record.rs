@@ -432,6 +432,17 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Adopted {
+        has_cold_start_if_installed ["cold_start_if_installed"] truthy,
+        has_platform ["platform"] truthy,
+        has_stop_prepared ["stop_prepared"] truthy,
+    }
+    Draining {
+        has_posix_units ["posix_units"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

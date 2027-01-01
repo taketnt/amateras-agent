@@ -229,3 +229,36 @@ crate::native::inputs::assign! {
         set_agent_persisted ["agent_persisted"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    AgentResult {
+        failure_reason_is_content_policy_blocked ["failure_reason"] eq => "content_policy_blocked",
+        has_already_sent ["already_sent"] truthy,
+        has_compression_deferred ["compression_deferred"] truthy,
+        has_compression_exhausted ["compression_exhausted"] truthy,
+        has_failed ["failed"] truthy,
+        has_interrupted ["interrupted"] truthy,
+        has_session_id ["session_id"] truthy,
+        turn_exit_reason_is_context_compression_timeout ["turn_exit_reason"] eq => "context_compression_timeout",
+    }
+    Last {
+        role_is_not_assistant ["role"] ne => "assistant",
+        timestamp_is_null ["timestamp"] eq => null,
+    }
+    Msg {
+        role_is_system ["role"] eq => "system",
+        role_is_user ["role"] eq => "user",
+    }
+    Result {
+        agent_persisted_is_not_false ["agent_persisted"] ne => false,
+    }
+    Row {
+        has_content ["content"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    AgentResult {
+        model_strip ["model"] trim true true => "",
+    }
+}

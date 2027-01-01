@@ -237,3 +237,12 @@ crate::native::inputs::fields! {
         served_profiles,
     }
 }
+
+crate::native::inputs::checks! {
+    Answer {
+        multiplex_is_false ["multiplex"] eq => false,
+    }
+    Identity {
+        multiplex_is_false ["multiplex"] eq => false,
+    }
+}

@@ -245,3 +245,10 @@ crate::native::inputs::assign! {
         set_terminal_cwd ["TERMINAL_CWD"],
     }
 }
+
+crate::native::inputs::checks! {
+    Request {
+        checkpoints_is_true ["checkpoints"] eq => true,
+        cwd_explicit_is_true ["cwd_explicit"] eq => true,
+    }
+}

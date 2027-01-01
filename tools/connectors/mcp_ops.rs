@@ -257,3 +257,14 @@ crate::native::inputs::assign! {
         set_next_action ["next_action"],
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        has_connected ["connected"] truthy,
+        has_disabled ["disabled"] truthy,
+        has_error ["error"] truthy,
+        status_is_connecting ["status"] eq => "connecting",
+        status_is_failed ["status"] eq => "failed",
+        status_is_lazy ["status"] eq => "lazy",
+    }
+}

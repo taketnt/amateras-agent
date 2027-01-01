@@ -240,3 +240,9 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        status_is_not_found ["status"] eq => "not_found",
+    }
+}

@@ -262,6 +262,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        has_found ["found"] truthy,
+        status_is_queued ["status"] eq => "queued",
+    }
+    Row {
+        status_is_exited ["status"] eq => "exited",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

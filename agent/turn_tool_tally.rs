@@ -95,3 +95,10 @@ crate::native::inputs::assign! {
         set_unsaved_after_run ["unsaved_after_run"],
     }
 }
+
+crate::native::inputs::checks! {
+    Body {
+        approval_pending_is_true ["approval_pending"] eq => true,
+        output_is_empty_string ["output"] eq => "",
+    }
+}

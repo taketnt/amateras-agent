@@ -513,6 +513,38 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Gs {
+        has_enabled ["enabled"] truthy,
+        has_installed ["installed"] truthy,
+        has_system_unit ["system_unit"] truthy,
+        kind_is_launchd ["kind"] eq => "launchd",
+        kind_is_windows ["kind"] eq => "windows",
+    }
+    Props {
+        active_state_is_active ["ActiveState"] eq => "active",
+    }
+    Rec {
+        has_scope ["scope"] truthy,
+        has_unit ["unit"] truthy,
+        mode_is_serve ["mode"] eq => "serve",
+        supervisor_is_launchd ["supervisor"] eq => "launchd",
+        supervisor_is_manual ["supervisor"] eq => "manual",
+        supervisor_is_systemd ["supervisor"] eq => "systemd",
+    }
+    Status {
+        health_is_missing ["health"] eq => "missing",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Rec {
+        scope_strip ["scope"] trim false true => "",
+        unit_path_strip ["unit_path"] trim false true => "",
+        unit_strip ["unit"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -191,3 +191,15 @@ crate::native::inputs::assign! {
         set_refusal_permanent ["_refusal_permanent"],
     }
 }
+
+crate::native::inputs::checks! {
+    Descriptor {
+        has_heartbeat ["heartbeat"] truthy,
+        notification_category_is_diagnostic ["notification_category"] eq => "diagnostic",
+    }
+    Evt {
+        has_replaces ["_replaces"] truthy,
+        type_is_heartbeat ["type"] eq => "heartbeat",
+        type_is_not_completion ["type"] ne => "completion",
+    }
+}

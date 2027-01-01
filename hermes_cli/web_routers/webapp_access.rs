@@ -64,3 +64,10 @@ crate::native::inputs::assign! {
         set_step ["step"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_restart_started ["restart_started"] truthy,
+        restart_pid_is_not_null ["restart_pid"] ne => null,
+    }
+}

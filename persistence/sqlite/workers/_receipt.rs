@@ -599,6 +599,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Payload {
+        has_task ["task"] truthy,
+        prompt_cache_clock_is_not_null ["prompt_cache_clock"] ne => null,
+    }
+}
+
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;

@@ -331,3 +331,31 @@ crate::native::inputs::assign! {
         set_reasoning_config ["reasoning_config"],
     }
 }
+
+crate::native::inputs::checks! {
+    Config {
+        enabled_is_not_false ["enabled"] ne => false,
+    }
+    Data {
+        has_budget_known ["budget_known"] truthy,
+        has_mode_known ["mode_known"] truthy,
+    }
+    Reasoning {
+        effort_is_disabled ["effort"] eq => "disabled",
+    }
+    Resolved {
+        enabled_is_not_false ["enabled"] ne => false,
+    }
+    Snapshot {
+        reasoning_config_is_not_null ["reasoning_config"] ne => null,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Config {
+        effort_strip_lower ["effort"] trim_lower true true => "",
+    }
+    Resolved {
+        effort_strip_lower ["effort"] trim_lower true true => "",
+    }
+}

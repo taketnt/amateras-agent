@@ -149,3 +149,9 @@ crate::native::inputs::assign! {
         set_head ["head"],
     }
 }
+
+crate::native::inputs::checks! {
+    Turn {
+        history_is_null ["history"] eq => null,
+    }
+}

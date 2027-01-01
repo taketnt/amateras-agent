@@ -1171,3 +1171,42 @@ crate::native::inputs::assign! {
         set_notification_category ["notification_category"] => "diagnostic",
     }
 }
+
+crate::native::inputs::checks! {
+    Cm {
+        role_is_user ["role"] eq => "user",
+    }
+    First {
+        type_is_input_text ["type"] eq => "input_text",
+    }
+    Item {
+        type_is_function_call ["type"] eq => "function_call",
+        type_is_function_call_output ["type"] eq => "function_call_output",
+        type_is_reasoning ["type"] eq => "reasoning",
+    }
+    Msg {
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_tool ["role"] eq => "tool",
+    }
+    Overrides {
+        has_requested_model ["requested_model"] truthy,
+    }
+    Projected {
+        display_kind_is_not_hidden ["display_kind"] ne => "hidden",
+    }
+    Record {
+        response_is_not_null ["response"] ne => null,
+    }
+    ResponseEnv {
+        status_is_incomplete ["status"] eq => "incomplete",
+        status_is_not_in_progress ["status"] ne => "in_progress",
+    }
+    Result {
+        completed_is_false ["completed"] eq => false,
+        failure_reason_is_not_model_not_found ["failure_reason"] ne => "model_not_found",
+        has_error ["error"] truthy,
+        has_failed ["failed"] truthy,
+        has_interrupted ["interrupted"] truthy,
+        notification_presentation_suppressed_is_true ["_notification_presentation_suppressed"] eq => true,
+    }
+}

@@ -257,3 +257,28 @@ crate::native::inputs::assign! {
         set_final_response ["final_response"],
     }
 }
+
+crate::native::inputs::checks! {
+    Api {
+        has_resume_unanswered ["resume_unanswered"] truthy,
+    }
+    First {
+        type_is_text ["type"] eq => "text",
+    }
+    Result {
+        completed_is_not_false ["completed"] ne => false,
+    }
+    Settings {
+        has_confirmed_runtime_lock ["confirmed_runtime_lock"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    ModelCfg {
+        default_field_strip ["default"] trim false true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Result {
+        provider_strip_lower ["provider"] trim_lower false true => "",
+    }
+}

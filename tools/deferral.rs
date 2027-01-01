@@ -1122,6 +1122,22 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Group {
+        has_degraded ["degraded"] truthy,
+    }
+    Node {
+        nullable_is_not_true ["nullable"] ne => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    ModelCfg {
+        base_url_strip ["base_url"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

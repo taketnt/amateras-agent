@@ -185,3 +185,9 @@ crate::native::inputs::assign! {
         set_next_cursor ["next_cursor"],
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+}

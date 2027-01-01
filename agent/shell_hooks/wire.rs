@@ -145,6 +145,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Data {
+        action_is_approve ["action"] eq => "approve",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Data {
+        decision_strip_lower ["decision"] trim_lower false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -395,6 +395,24 @@ impl ProviderFailure {
         let body = retry_utils::reset_envelope(source, provider_body(source));
         let status = status_code(response, source, &body);
         let mut classified = classify_body(source, response, &body, status, options, now);
+        // Preserve an explicit provider verdict, and never allow a partial
+        // delivery to become replayable just because it mentions a disconnect.
+        if request["stream"] == true
+            && status.is_none()
+            && !has_partial(response)
+            && classified.reason == FailoverReason::Unknown
+            && super::chat_completion_helpers::is_sse_connection_error(
+                source["type"]
+                    .as_str()
+                    .or_else(|| response["error_type"].as_str())
+                    .or_else(|| error_object(response)["type"].as_str())
+                    .unwrap_or_default(),
+                status,
+                &classified.message,
+            )
+        {
+            classified.reason = FailoverReason::Timeout;
+        }
         let soft = options["api_mode"] == "codex_responses" && response["status"] == "failed";
         if soft && status.is_none() && classified.reason == FailoverReason::Unknown {
             if let Some(c) = super::turn_recovery_codex::classify_codex_soft_failure(

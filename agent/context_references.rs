@@ -188,3 +188,18 @@ crate::native::inputs::fields! {
         raw_content || "",
     }
 }
+
+crate::native::inputs::checks! {
+    Page {
+        has_blocked_by_policy ["blocked_by_policy"] truthy,
+    }
+    Payload {
+        has_error ["error"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Page {
+        raw_content_strip ["raw_content"] trim false true => "",
+    }
+}

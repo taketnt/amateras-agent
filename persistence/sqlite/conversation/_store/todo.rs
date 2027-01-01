@@ -195,3 +195,9 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::checks! {
+    Function {
+        name_is_not_tool_call ["name"] ne => "tool_call",
+    }
+}

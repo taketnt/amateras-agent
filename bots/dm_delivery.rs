@@ -251,3 +251,18 @@ crate::native::inputs::assign! {
         set_target_state ["target_state"],
     }
 }
+
+crate::native::inputs::checks! {
+    Notification {
+        has_error ["error"] truthy,
+        has_process_id ["process_id"] truthy,
+    }
+    Parsed {
+        has_error ["error"] truthy,
+        notify_on_complete_is_false ["notify_on_complete"] eq => false,
+        status_is_pending_approval ["status"] eq => "pending_approval",
+    }
+    Record {
+        refused_is_true ["refused"] eq => true,
+    }
+}

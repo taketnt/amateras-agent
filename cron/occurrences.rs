@@ -232,6 +232,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Schedule {
+        kind_is_not_cron ["kind"] ne => "cron",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

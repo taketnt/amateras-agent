@@ -386,6 +386,34 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Data {
+        has_registration_retry ["registration_retry"] truthy,
+        kind_is_apply ["kind"] eq => "apply",
+    }
+    Rec {
+        has_pid ["pid"] truthy,
+        has_was_active ["was_active"] truthy,
+        has_was_loaded ["was_loaded"] truthy,
+        scope_is_not_user ["scope"] ne => "user",
+        start_time_is_null ["start_time"] eq => null,
+        supervisor_is_manual ["supervisor"] eq => "manual",
+        supervisor_is_not_manual ["supervisor"] ne => "manual",
+        supervisor_is_not_systemd ["supervisor"] ne => "systemd",
+        supervisor_is_scheduled_task ["supervisor"] eq => "scheduled-task",
+        unit_file_state_is_not_disabled ["unit_file_state"] ne => "disabled",
+    }
+    Status {
+        health_is_missing ["health"] eq => "missing",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Rec {
+        unit_path_strip ["unit_path"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

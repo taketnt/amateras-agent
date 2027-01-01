@@ -261,3 +261,19 @@ crate::native::inputs::assign! {
         set_status ["status"] => "claimed",
     }
 }
+
+crate::native::inputs::checks! {
+    Body {
+        has_id ["id"] truthy,
+        has_session_id ["session_id"] truthy,
+    }
+    Current {
+        has_retry_admission_id ["retry_admission_id"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Body {
+        title_strip ["title"] trim true true => "",
+    }
+}

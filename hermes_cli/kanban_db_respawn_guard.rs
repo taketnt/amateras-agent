@@ -824,6 +824,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Data {
+        source_is_kanban_default_assignee ["source"] eq => "kanban.default_assignee",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

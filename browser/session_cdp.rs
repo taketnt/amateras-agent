@@ -87,6 +87,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Payload {
+        web_socket_debugger_url_strip ["webSocketDebuggerUrl"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

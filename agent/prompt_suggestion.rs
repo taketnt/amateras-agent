@@ -77,3 +77,9 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::checks! {
+    Last {
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+}

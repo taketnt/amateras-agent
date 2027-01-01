@@ -96,3 +96,12 @@ crate::native::inputs::edits! {
         pop_enabled_toolsets remove ["enabled_toolsets"],
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        desired_state_is_stopped ["desired_state"] eq => "stopped",
+    }
+    Job {
+        has_no_agent ["no_agent"] truthy,
+    }
+}

@@ -150,3 +150,14 @@ crate::native::inputs::assign! {
         set_unsupported ["unsupported"],
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        error_is_manifest_unreadable ["error"] eq => "manifest_unreadable",
+    }
+    Report {
+        confirmed_is_true ["confirmed"] eq => true,
+        error_is_manifest_unreadable ["error"] eq => "manifest_unreadable",
+        outcome_is_refused ["outcome"] eq => "refused",
+    }
+}

@@ -365,3 +365,16 @@ crate::native::inputs::assign! {
         set_base_url ["base_url"],
     }
 }
+
+crate::native::inputs::checks! {
+    Api {
+        has_requested_provider ["requested_provider"] truthy,
+        has_route ["route"] truthy,
+    }
+    Fn {
+        name_is_computer_use ["name"] eq => "computer_use",
+    }
+    Runtime {
+        has_base_url ["base_url"] truthy,
+    }
+}

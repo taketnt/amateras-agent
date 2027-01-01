@@ -439,6 +439,34 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Payload {
+        failure_reason_is_disk_full ["failure_reason"] eq => "disk_full",
+        has_model ["model"] truthy,
+        status_is_interrupted ["status"] eq => "interrupted",
+    }
+    Prompt {
+        has_command ["command"] truthy,
+    }
+    Result {
+        has_failed ["failed"] truthy,
+        has_interrupted ["interrupted"] truthy,
+        has_storage_warning ["storage_warning"] truthy,
+        status_is_cancelled ["status"] eq => "cancelled",
+        status_is_noop ["status"] eq => "noop",
+        status_is_preview ["status"] eq => "preview",
+    }
+    Snapshot {
+        has_messages ["messages"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Payload {
+        text_strip ["text"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -360,3 +360,18 @@ crate::native::inputs::assign! {
         set_failure_resets_at ["failure_resets_at"],
     }
 }
+
+crate::native::inputs::checks! {
+    Primary {
+        has_provider ["provider"] truthy,
+    }
+    Result {
+        tools_may_have_run_is_true ["tools_may_have_run"] eq => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Result {
+        failure_reason_strip ["failure_reason"] trim true true => "",
+    }
+}

@@ -278,3 +278,28 @@ crate::native::inputs::assign! {
         set_t ["t"],
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        has_failure_reason ["failure_reason"] truthy,
+        has_summary ["summary"] truthy,
+    }
+    Msg {
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_tool ["role"] eq => "tool",
+    }
+    Result {
+        has_error ["error"] truthy,
+        has_failed ["failed"] truthy,
+    }
+    Scope {
+        has_service_tier ["service_tier"] truthy,
+        speed_is_fast ["speed"] eq => "fast",
+    }
+    Tc {
+        has_id ["id"] truthy,
+    }
+    Turn {
+        completed_is_false ["completed"] eq => false,
+    }
+}

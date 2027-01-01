@@ -286,3 +286,12 @@ crate::native::inputs::fields! {
         interrupted,
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        completed_is_true ["completed"] eq => true,
+        failure_retryable_is_not_true ["failure_retryable"] ne => true,
+        has_failed ["failed"] truthy,
+        has_interrupted ["interrupted"] truthy,
+    }
+}

@@ -191,3 +191,82 @@ macro_rules! assign {
     };
 }
 pub(crate) use assign;
+
+/// Predicates for optional JSON members. Missing keys compare as null,
+/// while boolean identities never treat numeric zero or one as booleans.
+macro_rules! checks {
+    (@test $v:expr, truthy) => { $crate::native::json_truthy($v) };
+    (@test $v:expr, eq null) => { $v.is_null() };
+    (@test $v:expr, ne null) => { !$v.is_null() };
+    (@test $v:expr, eq $expected:literal) => { $v == $expected };
+    (@test $v:expr, ne $expected:literal) => { $v != $expected };
+    ($($scope:ident { $($name:ident [$key:literal] $op:ident $(=> $value:tt)?,)+ })+) => {
+        pub mod checks {
+            $(
+                #[derive(Clone,Copy)]
+                pub struct $scope<'a>(pub &'a ::serde_json::Value);
+                impl $scope<'_> {
+                    $(
+                        pub fn $name(self)->bool{
+                            $crate::native::inputs::checks!(@test (&self.0[$key]), $op $($value)?)
+                        }
+                    )+
+                }
+            )+
+        }
+    };
+}
+pub(crate) use checks;
+
+/// String operations used by scalar settings. Containers are not rendered
+/// into strings, so nested configuration never leaks into a label.
+pub fn normalized_scalar(
+    raw: Option<&serde_json::Value>,
+    default: Option<&str>,
+    fallback: bool,
+    cast: bool,
+    transform: fn(&str) -> String,
+) -> Option<String> {
+    use serde_json::Value;
+    let value = raw.filter(|v| !fallback || crate::native::json_truthy(v));
+    if let Some(s) = default.filter(|_| value.is_none()) {
+        return Some(transform(s));
+    }
+    match value {
+        Some(Value::String(s)) => Some(transform(s)),
+        Some(Value::Bool(b)) if cast => Some(transform(if *b { "True" } else { "False" })),
+        Some(Value::Number(n)) if cast => Some(transform(&n.to_string())),
+        Some(Value::Null) | None if cast => Some(transform("None")),
+        _ => None,
+    }
+}
+
+macro_rules! normalized {
+    (@apply $s:ident trim)=>{$s.trim().to_owned()};
+    (@apply $s:ident trim_start)=>{$s.trim_start().to_owned()};
+    (@apply $s:ident upper)=>{$s.to_uppercase()};
+    (@apply $s:ident lower)=>{$s.to_lowercase()};
+    (@apply $s:ident trim_lower)=>{$s.trim().to_lowercase()};
+    (@apply $s:ident lower_trim)=>{$s.to_lowercase().trim().to_owned()};
+    (@apply $s:ident trim_upper)=>{$s.trim().to_uppercase()};
+    (@default)=>{::std::option::Option::None};
+    (@default $d:literal)=>{::std::option::Option::Some($d)};
+    ($($scope:ident { $($method:ident [$key:literal] $transform:ident $cast:literal $fallback:literal $(=> $default:literal)?,)+ })+) => {
+        pub mod normalized {
+            $(
+                #[derive(Clone,Copy)]
+                pub struct $scope<'a>(pub &'a ::serde_json::Value);
+                impl $scope<'_> {
+                    $(
+                        pub fn $method(self)->::std::option::Option<::std::string::String>{
+                            $crate::native::inputs::normalized_scalar(self.0.get($key),
+                                $crate::native::inputs::normalized!(@default $($default)?),
+                                $fallback,$cast,|s|$crate::native::inputs::normalized!(@apply s $transform))
+                        }
+                    )+
+                }
+            )+
+        }
+    };
+}
+pub(crate) use normalized;

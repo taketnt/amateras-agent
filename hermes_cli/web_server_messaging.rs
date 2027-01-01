@@ -100,3 +100,9 @@ crate::native::inputs::assign! {
         set_json ["json"],
     }
 }
+
+crate::native::inputs::checks! {
+    Info {
+        category_is_messaging ["category"] eq => "messaging",
+    }
+}

@@ -207,6 +207,16 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    CfgEntra {
+        scope_strip ["scope"] trim true true => "",
+    }
+    ModelCfg {
+        default_field_strip ["default"] trim false true => "",
+        openai_runtime_strip_lower ["openai_runtime"] trim_lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

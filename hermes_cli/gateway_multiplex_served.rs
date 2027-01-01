@@ -169,6 +169,15 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Answer {
+        multiplex_is_false ["multiplex"] eq => false,
+    }
+    Entry {
+        has_ingress_url ["ingress_url"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -607,10 +607,7 @@ pub fn provider_stream_error_from_text(
         let payload = wire_inputs::Payload(&p);
         let code = status(event.status_code()).or_else(|| payload_status(&p));
         if code.is_some_and(|n| n >= 400)
-            || event
-                .event()
-                .as_str()
-                .is_some_and(|v| v.eq_ignore_ascii_case("error"))
+            || normalized::Event(event.0).event_strip_lower().as_deref() == Some("error")
             || payload.error().is_string()
             || payload.error().is_object()
             || (!payload.message().is_null()
@@ -1124,6 +1121,28 @@ pub fn record_interrupted_provider_wait(streak: &mut usize, elapsed: f64, starte
     false
 }
 
+/// Transport failures reported by compatible SDKs as a status-less API
+/// exception. An HTTP verdict always takes precedence over these phrases.
+pub fn is_sse_connection_error(kind: &str, status: Option<u16>, message: &str) -> bool {
+    if status.is_some_and(|s| s != 0) || !matches!(kind, "APIError" | "openai.APIError") {
+        return false;
+    }
+    let message = message.to_ascii_lowercase();
+    ORDERED_SSE_CONN_PHRASES.iter().any(|p| message.contains(p))
+}
+
+/// Read only visible text from a completed response, never reasoning or calls.
+pub fn stream_final_text(response: &Value) -> String {
+    if let Some(s) = response["choices"][0]["message"]["content"].as_str() {
+        return s.to_owned();
+    }
+    match &response["content"] {
+        Value::String(s) => s.clone(),
+        Value::Array(parts) => parts.iter().filter_map(|p| p["text"].as_str()).collect(),
+        _ => String::new(),
+    }
+}
+
 pub const ORDERED_SSE_CONN_PHRASES: &[&str] = &[
     "connection lost",
     "connection reset",
@@ -1390,6 +1409,38 @@ crate::native::inputs::assign! {
     TcDict {
         set_codex_output_index ["_codex_output_index"],
         set_extra_content ["extra_content"],
+    }
+}
+
+crate::native::inputs::checks! {
+    ApiMsg {
+        role_is_tool ["role"] eq => "tool",
+    }
+    Cfg {
+        effort_is_none ["effort"] eq => "none",
+        enabled_is_false ["enabled"] eq => false,
+    }
+    Diag {
+        first_chunk_at_is_null ["first_chunk_at"] eq => null,
+    }
+    ErrorObj {
+        has_code ["code"] truthy,
+        has_message ["message"] truthy,
+    }
+    RequestOverrides {
+        speed_is_fast ["speed"] eq => "fast",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Cfg {
+        effort_strip_lower ["effort"] trim_lower true true => "",
+    }
+    Event {
+        event_strip_lower ["event"] trim_lower true true => "",
+    }
+    Fb {
+        base_url_strip ["base_url"] trim true true => "",
     }
 }
 

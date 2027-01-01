@@ -445,3 +445,27 @@ crate::native::inputs::assign! {
         set_platform_message_id ["platform_message_id"],
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        role_is_not_user ["role"] ne => "user",
+    }
+    Msg {
+        role_is_user ["role"] eq => "user",
+    }
+    Result {
+        turn_exit_reason_is_context_compression_timeout ["turn_exit_reason"] eq => "context_compression_timeout",
+    }
+    Row {
+        role_is_user ["role"] eq => "user",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Message {
+        content_lstrip ["content"] trim_start false false,
+    }
+    Msg {
+        content_strip ["content"] trim false false,
+    }
+}

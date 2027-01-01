@@ -987,6 +987,14 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Msg {
+        role_is_not_assistant ["role"] ne => "assistant",
+        role_is_tool ["role"] eq => "tool",
+        role_is_user ["role"] eq => "user",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

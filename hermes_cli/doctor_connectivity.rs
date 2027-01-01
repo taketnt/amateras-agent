@@ -187,6 +187,24 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Body {
+        type_is_error ["type"] eq => "error",
+    }
+    Info {
+        has_ok ["ok"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    EntraCfg {
+        scope_strip ["scope"] trim true true => "",
+    }
+    ModelCfg {
+        provider_strip ["provider"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

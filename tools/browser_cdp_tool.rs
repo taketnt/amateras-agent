@@ -163,3 +163,19 @@ crate::native::inputs::assign! {
         set_session_id ["sessionId"],
     }
 }
+
+crate::native::inputs::checks! {
+    Acted {
+        type_is_page ["type"] eq => "page",
+    }
+    Value {
+        base64_encoded_is_true ["base64Encoded"] eq => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Params {
+        url_strip ["url"] trim true true => "",
+        url_strip_lower ["url"] trim_lower true true => "",
+    }
+}

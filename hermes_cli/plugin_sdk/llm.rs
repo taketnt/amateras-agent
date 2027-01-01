@@ -178,6 +178,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Message {
+        role_is_user ["role"] eq => "user",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

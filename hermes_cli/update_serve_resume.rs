@@ -115,6 +115,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        has_host ["host"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

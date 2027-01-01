@@ -170,3 +170,9 @@ crate::native::inputs::assign! {
         set_stream_options ["stream_options"],
     }
 }
+
+crate::native::inputs::checks! {
+    Fields {
+        stream_usage_is_false ["stream_usage"] eq => false,
+    }
+}

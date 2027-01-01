@@ -121,6 +121,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Record {
+        pinned_is_true ["pinned"] eq => true,
+    }
+    Row {
+        class_is_not_git ["class"] ne => "git",
+        update_available_is_not_true ["update_available"] ne => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

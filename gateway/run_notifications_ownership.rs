@@ -261,3 +261,9 @@ crate::native::inputs::fields! {
         session_key || "",
     }
 }
+
+crate::native::inputs::normalized! {
+    Evt {
+        parent_session_id_strip ["parent_session_id"] trim true true => "",
+    }
+}

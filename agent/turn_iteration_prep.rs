@@ -292,3 +292,9 @@ crate::native::inputs::assign! {
         set_content ["content"],
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        role_is_user ["role"] eq => "user",
+    }
+}

@@ -180,3 +180,9 @@ crate::native::inputs::fields! {
         generic,
     }
 }
+
+crate::native::inputs::normalized! {
+    Section {
+        mode_strip_lower ["mode"] trim_lower true true => "append",
+    }
+}

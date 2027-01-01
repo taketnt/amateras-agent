@@ -311,3 +311,9 @@ crate::native::inputs::assign! {
         set_job ["job"],
     }
 }
+
+crate::native::inputs::checks! {
+    Job {
+        has_workdir ["workdir"] truthy,
+    }
+}

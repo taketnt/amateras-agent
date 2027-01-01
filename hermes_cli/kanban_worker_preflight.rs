@@ -325,6 +325,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Entry {
+        model_strip ["model"] trim true true => "",
+    }
+    Held {
+        base_url_strip ["base_url"] trim false true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

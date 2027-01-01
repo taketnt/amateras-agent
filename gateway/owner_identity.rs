@@ -42,3 +42,15 @@ crate::native::inputs::fields! {
         user_id,
     }
 }
+
+crate::native::inputs::checks! {
+    Identity {
+        has_user_id ["user_id"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Identity {
+        provider_strip ["provider"] trim true true => "",
+    }
+}

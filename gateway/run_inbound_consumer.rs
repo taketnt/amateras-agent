@@ -77,3 +77,9 @@ crate::native::inputs::fields! {
         reply,
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        action_is_handled ["action"] eq => "handled",
+    }
+}

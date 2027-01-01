@@ -284,6 +284,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Params {
+        has_probe ["probe"] truthy,
+        load_is_null ["load"] eq => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

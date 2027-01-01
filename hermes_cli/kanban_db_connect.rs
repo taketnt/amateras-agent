@@ -231,6 +231,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Meta {
+        has_archived ["archived"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

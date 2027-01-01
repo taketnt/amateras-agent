@@ -352,6 +352,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    EntryKwargs {
+        has_trusted_inbound ["trusted_inbound"] truthy,
+    }
+    Spec {
+        has_required ["required"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

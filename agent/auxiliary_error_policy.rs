@@ -159,3 +159,10 @@ crate::native::inputs::fields! {
         transport,
     }
 }
+
+crate::native::inputs::checks! {
+    Context {
+        has_hook_declines_fallback ["hook_declines_fallback"] truthy,
+        has_route_rejects_model ["route_rejects_model"] truthy,
+    }
+}

@@ -560,3 +560,12 @@ crate::native::inputs::assign! {
         set_display_metadata ["display_metadata"],
     }
 }
+
+crate::native::inputs::checks! {
+    FunctionArgs {
+        device_is_user ["device"] eq => "user",
+    }
+    RiskMetadata {
+        risk_is_not_low ["risk"] ne => "low",
+    }
+}

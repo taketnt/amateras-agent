@@ -300,6 +300,25 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::checks! {
+    CmdInfo {
+        handler_fn_is_not_null ["handler_fn"] ne => null,
+    }
+    SecurityCfg {
+        allow_data_training_tiers_noninteractive_is_true ["allow_data_training_tiers_noninteractive"] eq => true,
+    }
+    Status {
+        key_source_is_not_keyless ["key_source"] ne => "keyless",
+    }
+}
+
+crate::native::inputs::normalized! {
+    ModelCfg {
+        default_field_strip ["default"] trim false true => "",
+        provider_strip ["provider"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -648,3 +648,20 @@ crate::native::inputs::assign! {
         set_ephemeral_disk ["ephemeral_disk"],
     }
 }
+
+crate::native::inputs::checks! {
+    Config {
+        has_ssh_host ["ssh_host"] truthy,
+        has_ssh_user ["ssh_user"] truthy,
+    }
+    SshConfig {
+        has_allow_empty_user ["allow_empty_user"] truthy,
+        has_user ["user"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Config {
+        vercel_runtime_strip ["vercel_runtime"] trim false true => "",
+    }
+}

@@ -387,3 +387,9 @@ crate::native::inputs::fields! {
         result,
     }
 }
+
+crate::native::inputs::checks! {
+    Part {
+        type_is_text ["type"] eq => "text",
+    }
+}

@@ -224,3 +224,156 @@ fn membership_container_types() {
         assert_eq!(Msg(&obj).tool_calls(), found);
     }
 }
+
+mod transport_status {
+    use super::*;
+    use amateras_agent::agent::{
+        chat_completion_helpers::{
+            is_sse_connection_error, stream_final_text, ORDERED_SSE_CONN_PHRASES,
+        },
+        error_classifier::FailoverReason,
+        turn_api_error::ProviderFailure,
+    };
+    #[test]
+    fn statusless_transport_errors() {
+        for phrase in ORDERED_SSE_CONN_PHRASES {
+            assert!(is_sse_connection_error(
+                "APIError",
+                None,
+                &phrase.to_uppercase()
+            ));
+            assert!(!is_sse_connection_error("APIError", Some(401), phrase));
+            assert!(!is_sse_connection_error("Other", None, phrase));
+        }
+        assert!(!is_sse_connection_error("APIError", None, "invalid field"));
+    }
+    fn reason(response: &Value, stream: bool) -> FailoverReason {
+        ProviderFailure::from_response(response, &json!({"stream":stream}), &json!({}))
+            .unwrap()
+            .reason
+    }
+    #[test]
+    fn pre_delivery_only() {
+        let mut error =
+            json!({"type":"APIError","error_message":"terminated","message":"terminated"});
+        assert_eq!(reason(&error, true), FailoverReason::Timeout);
+        assert_eq!(reason(&error, false), FailoverReason::Unknown);
+        error["_partial_stream"] = true.into();
+        assert_eq!(reason(&error, true), FailoverReason::Unknown);
+    }
+    #[test]
+    fn http_verdict_wins() {
+        let e = json!({"type":"APIError","error_message":"terminated","message":"terminated","status_code":429});
+        assert_eq!(reason(&e, true), FailoverReason::RateLimit);
+    }
+    #[test]
+    fn stream_text_excludes_reasoning() {
+        let response = json!({"choices":[{"message":{"content":"answer","reasoning_content":"hidden"}}],"content":"other"});
+        assert_eq!(stream_final_text(&response), "answer");
+        assert_eq!(
+            stream_final_text(
+                &json!({"content":[{"text":"日"},{"thinking":"hidden"},{"text":"本"}]})
+            ),
+            "日本"
+        );
+        assert_eq!(
+            stream_final_text(&json!({"choices":[{"message":{"tool_calls":[]}}]})),
+            ""
+        );
+    }
+    #[test]
+    fn stream_text_preserves_empty_choice() {
+        assert_eq!(
+            stream_final_text(&json!({"choices":[{"message":{"content":""}}],"content":"stale"})),
+            ""
+        );
+        assert_eq!(stream_final_text(&json!({"content":"visible"})), "visible");
+    }
+    #[test]
+    fn event_marker() {
+        let err = provider_stream_error_from_text(
+            "event:  ERROR  \ndata: {\"message\":\"bad\"}\n\n",
+            Some("error"),
+        )
+        .unwrap();
+        assert_eq!(err.body["error"]["message"], "bad");
+    }
+}
+mod scalar_checks {
+    use super::*;
+    use amateras_agent::{
+        agent::chat_completion_helpers::{checks, normalized},
+        gateway::run::{
+            is_gateway_hidden_reasoning_incomplete_turn as hidden,
+            should_clear_resume_pending_after_turn as clear,
+        },
+    };
+    #[test]
+    fn missing_answer_is_incomplete() {
+        let mut row = json!({"partial":true,"error":"request remained incomplete after retries"});
+        assert!(hidden(&row));
+        row["final_response"] = json!("  ");
+        assert!(hidden(&row));
+        row["final_response"] = row["error"].clone();
+        assert!(hidden(&row));
+        row["final_response"] = json!("answer");
+        assert!(!hidden(&row));
+    }
+    #[test]
+    fn failures_keep_recovery() {
+        for item in [
+            json!({"failed":true}),
+            json!({"interrupted":1}),
+            json!({"partial":"yes"}),
+            json!({"error":{"code":1}}),
+            json!({"completed":false}),
+        ] {
+            assert!(!clear(&item));
+        }
+        assert!(clear(&json!({"completed":0,"error":""})));
+    }
+    #[test]
+    fn bool_identity_and_null() {
+        assert!(checks::Cfg(&json!({"enabled":false})).enabled_is_false());
+        for x in [json!(0), json!("false"), Value::Null] {
+            assert!(!checks::Cfg(&json!({"enabled":x})).enabled_is_false());
+        }
+        assert!(checks::Diag(&json!({})).first_chunk_at_is_null());
+        assert!(!checks::Diag(&json!({"first_chunk_at":0})).first_chunk_at_is_null());
+    }
+    #[test]
+    fn normalized_scalar_fallback() {
+        assert_eq!(
+            normalized::Cfg(&json!({"effort":"  HIGH "}))
+                .effort_strip_lower()
+                .as_deref(),
+            Some("high")
+        );
+        assert_eq!(
+            normalized::Cfg(&json!({"effort":false}))
+                .effort_strip_lower()
+                .as_deref(),
+            Some("")
+        );
+        assert_eq!(
+            normalized::Cfg(&json!({"effort":[1]})).effort_strip_lower(),
+            None
+        );
+    }
+    #[test]
+    fn only_assistant_thinking_rows_drop() {
+        let rows = [
+            json!({"role":"user","content":"first"}),
+            json!({"role":"assistant","content":"skip"}),
+            json!({"role":"user","content":"second"}),
+        ];
+        let out = amateras_agent::agent::agent_runtime_helpers::drop_thinking_only_and_merge_users(
+            &rows,
+            None,
+            |_| true,
+            |_, _| {},
+        );
+        assert_eq!(out.len(), 1);
+        assert!(out[0]["content"].as_str().unwrap().contains("second"));
+    }
+}

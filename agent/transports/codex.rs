@@ -638,3 +638,38 @@ crate::native::inputs::assign! {
         set_experimental ["experimental"],
     }
 }
+
+crate::native::inputs::checks! {
+    Kwargs {
+        client_video_read_is_true ["client_video_read"] eq => true,
+        is_xai_responses_is_true ["is_xai_responses"] eq => true,
+        service_tier_is_priority ["service_tier"] eq => "priority",
+    }
+    Params {
+        is_codex_backend_is_not_true ["is_codex_backend"] ne => true,
+        is_codex_backend_is_true ["is_codex_backend"] eq => true,
+        is_xai_responses_is_true ["is_xai_responses"] eq => true,
+        max_tokens_is_not_null ["max_tokens"] ne => null,
+        profile_reasoning_is_not_null ["profile_reasoning"] ne => null,
+    }
+    ReasoningConfig {
+        enabled_is_false ["enabled"] eq => false,
+        has_effort ["effort"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Params {
+        base_url_strip ["base_url"] trim true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Persistent {
+        deadline_strip ["deadline"] trim true true => "",
+    }
+    Reasoning {
+        effort_strip_lower ["effort"] trim_lower true true => "",
+    }
+    ReasoningConfig {
+        effort_strip_lower ["effort"] trim_lower true true => "",
+    }
+}

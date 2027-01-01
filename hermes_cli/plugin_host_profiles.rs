@@ -278,6 +278,19 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Fields {
+        acp_options_is_not_null ["acp_options"] ne => null,
+    }
+    Meta {
+        has_async ["async"] truthy,
+        has_field ["field"] truthy,
+    }
+    Payload {
+        has_error ["error"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -431,6 +431,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Check {
+        status_is_not_completed ["status"] ne => "completed",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

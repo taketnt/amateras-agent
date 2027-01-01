@@ -98,3 +98,10 @@ crate::native::inputs::fields! {
         sessionless,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        has_assume_fresh ["assume_fresh"] truthy,
+        has_sessionless ["sessionless"] truthy,
+    }
+}

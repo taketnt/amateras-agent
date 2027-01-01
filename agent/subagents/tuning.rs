@@ -74,3 +74,10 @@ crate::native::inputs::assign! {
         set_extra_body ["extra_body"],
     }
 }
+
+crate::native::inputs::checks! {
+    Creds {
+        has_base_url ["base_url"] truthy,
+        has_provider ["provider"] truthy,
+    }
+}

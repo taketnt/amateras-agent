@@ -121,3 +121,17 @@ crate::native::inputs::assign! {
         set_presets ["presets"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Raw {
+        active_preset_strip ["active_preset"] trim true true => "",
+        degraded_reference_policy_strip_lower ["degraded_reference_policy"] trim_lower true true => "loud",
+    }
+    Slot {
+        model_strip ["model"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+    Value {
+        mode_strip_lower ["mode"] trim_lower true true => "",
+    }
+}

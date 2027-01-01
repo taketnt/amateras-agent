@@ -435,6 +435,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Fn {
+        name_is_not_terminal ["name"] ne => "terminal",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

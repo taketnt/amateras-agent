@@ -509,3 +509,25 @@ crate::native::inputs::assign! {
         set_service_tier ["serviceTier"],
     }
 }
+
+crate::native::inputs::checks! {
+    Error {
+        codex_error_info_is_contextwindowexceeded ["codexErrorInfo"] eq => "contextWindowExceeded",
+    }
+    Item {
+        type_is_contextcompaction ["type"] eq => "contextCompaction",
+        type_is_not_filechange ["type"] ne => "fileChange",
+    }
+    Note {
+        method_is_error ["method"] eq => "error",
+    }
+    Params {
+        has_reason ["reason"] truthy,
+    }
+    Result {
+        has_session_id ["sessionId"] truthy,
+    }
+    ThreadObj {
+        has_session_id ["sessionId"] truthy,
+    }
+}

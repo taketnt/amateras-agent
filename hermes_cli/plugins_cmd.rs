@@ -279,6 +279,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    MemoryCfg {
+        provider_strip ["provider"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

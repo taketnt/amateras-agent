@@ -200,6 +200,43 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Carrier {
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_user ["role"] eq => "user",
+    }
+    Last {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+    Message {
+        finish_reason_is_stop ["finish_reason"] eq => "stop",
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+    }
+    Msg {
+        has_display_kind ["display_kind"] truthy,
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_not_assistant ["role"] ne => "assistant",
+        role_is_not_system ["role"] ne => "system",
+        role_is_not_user ["role"] ne => "user",
+        role_is_tool ["role"] eq => "tool",
+        role_is_user ["role"] eq => "user",
+    }
+    Prior {
+        role_is_not_user ["role"] ne => "user",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Message {
+        content_strip ["content"] trim false false,
+    }
+    Msg {
+        content_strip ["content"] trim false false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -284,3 +284,21 @@ crate::native::inputs::assign! {
         set_message ["message"],
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        busy_policy_is_dispatch ["busy_policy"] eq => "dispatch",
+    }
+    PluginsCfg {
+        hook_callback_timeout_is_null ["hook_callback_timeout"] eq => null,
+    }
+    Result {
+        has_approved ["approved"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Result {
+        decision_strip_lower ["decision"] trim_lower false true => "",
+    }
+}

@@ -274,6 +274,34 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Now {
+        size_is_null ["size"] eq => null,
+        valid_is_null ["valid"] eq => null,
+        valid_is_true ["valid"] eq => true,
+    }
+    Ok {
+        has_valid ["valid"] truthy,
+        size_is_null ["size"] eq => null,
+        valid_is_null ["valid"] eq => null,
+    }
+    Restored {
+        valid_is_false ["valid"] eq => false,
+    }
+    Result {
+        has_cleaned ["cleaned"] truthy,
+        has_relocated ["relocated"] truthy,
+        has_updated ["updated"] truthy,
+        has_user_modified ["user_modified"] truthy,
+    }
+    SnapCheck {
+        has_valid ["valid"] truthy,
+    }
+    State {
+        has_last_run_at ["last_run_at"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -185,3 +185,15 @@ crate::native::inputs::selectors! {
         text_field ["text_field"],
     }
 }
+
+crate::native::inputs::checks! {
+    Envelope {
+        outcome_uncertain_is_true ["outcome_uncertain"] eq => true,
+    }
+    Message {
+        effect_disposition_is_unknown ["effect_disposition"] eq => "unknown",
+    }
+    Part {
+        type_is_text ["type"] eq => "text",
+    }
+}

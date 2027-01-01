@@ -165,3 +165,9 @@ crate::native::inputs::assign! {
         set_model ["model"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Target {
+        platform_lower ["platform"] lower true false => "",
+    }
+}

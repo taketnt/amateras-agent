@@ -690,6 +690,45 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        execution_mode_is_background ["execution_mode"] eq => "background",
+        execution_mode_is_not_background ["execution_mode"] ne => "background",
+        execution_success_is_false ["execution_success"] eq => false,
+        grace_minutes_is_not_null ["grace_minutes"] ne => null,
+        has_delegation_id ["delegation_id"] truthy,
+        has_executed ["executed"] truthy,
+        has_execution_success ["execution_success"] truthy,
+        has_last_delivery_error ["last_delivery_error"] truthy,
+        has_no_agent ["no_agent"] truthy,
+        has_timezone ["timezone"] truthy,
+        last_status_is_cancelled ["last_status"] eq => "cancelled",
+        last_status_is_not_cancelled ["last_status"] ne => "cancelled",
+    }
+    Record {
+        has_error ["error"] truthy,
+    }
+    Result {
+        has_cancelled ["cancelled"] truthy,
+        has_skills ["skills"] truthy,
+        has_success ["success"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Inc {
+        error_strip ["error"] trim false true => "",
+    }
+    Job {
+        last_delivery_error_strip ["last_delivery_error"] trim true true => "",
+        last_error_strip ["last_error"] trim true true => "unknown error",
+        last_status_strip_lower ["last_status"] trim_lower true true => "",
+        next_run_at_strip ["next_run_at"] trim true true => "",
+        script_strip ["script"] trim true true => "",
+        workdir_strip ["workdir"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

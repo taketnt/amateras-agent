@@ -256,3 +256,9 @@ crate::native::inputs::assign! {
         set_parent_scope ["_parent_scope"],
     }
 }
+
+crate::native::inputs::normalized! {
+    FunctionArgs {
+        action_strip_lower ["action"] trim_lower true true => "",
+    }
+}

@@ -222,3 +222,12 @@ crate::native::inputs::assign! {
         set_completed ["completed"] => false,
     }
 }
+
+crate::native::inputs::checks! {
+    Value {
+        has_error ["error"] truthy,
+        has_failed ["failed"] truthy,
+        has_interrupted ["interrupted"] truthy,
+        silenced_is_true ["silenced"] eq => true,
+    }
+}

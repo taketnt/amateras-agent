@@ -201,6 +201,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Launch {
+        has_safe_mode ["safe_mode"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

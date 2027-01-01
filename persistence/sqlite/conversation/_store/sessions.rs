@@ -396,3 +396,16 @@ crate::native::inputs::assign! {
         set_unread ["unread"],
     }
 }
+
+crate::native::inputs::checks! {
+    Config {
+        has_branched_from ["_branched_from"] truthy,
+        has_delegate_from ["_delegate_from"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Session {
+        source_strip ["source"] trim true true => "",
+    }
+}

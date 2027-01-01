@@ -255,6 +255,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Answer {
+        action_is_modify ["action"] eq => "modify",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

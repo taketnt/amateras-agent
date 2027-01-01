@@ -292,6 +292,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Body {
+        has_code ["code"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

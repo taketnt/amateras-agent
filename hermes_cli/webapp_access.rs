@@ -123,3 +123,15 @@ crate::native::inputs::assign! {
         set_webapp ["webapp"],
     }
 }
+
+crate::native::inputs::checks! {
+    Gateway {
+        state_is_not_serving ["state"] ne => "serving",
+    }
+    Record {
+        own_client_is_not_true ["own_client"] ne => true,
+    }
+    Response {
+        has_ok ["ok"] truthy,
+    }
+}

@@ -69,6 +69,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Manifest {
+        registration_action_is_not_register ["registration_action"] ne => "register",
+    }
+    Record {
+        own_client_is_not_true ["own_client"] ne => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

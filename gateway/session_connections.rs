@@ -244,3 +244,12 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::checks! {
+    Owner {
+        type_is_session ["type"] eq => "session",
+    }
+    Snapshot {
+        settled_at_is_not_null ["settled_at"] ne => null,
+    }
+}

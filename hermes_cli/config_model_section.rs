@@ -197,6 +197,22 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Model {
+        has_default ["default"] truthy,
+        provider_is_not_null ["provider"] ne => null,
+    }
+    ModelIn {
+        has_model ["model"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Model {
+        provider_strip ["provider"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

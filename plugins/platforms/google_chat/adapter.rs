@@ -1075,3 +1075,35 @@ crate::native::inputs::assign! {
         set_thread ["thread"],
     }
 }
+
+crate::native::inputs::checks! {
+    Envelope {
+        has_thread_name ["thread_name"] truthy,
+    }
+    Extra {
+        has_debug_raw ["debug_raw"] truthy,
+    }
+    Member {
+        has_name ["name"] truthy,
+        type_is_bot ["type"] eq => "BOT",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Claims {
+        email_strip_lower ["email"] trim_lower true true => "",
+    }
+    Envelope {
+        sender_email_strip ["sender_email"] trim false true => "",
+        sender_type_strip_upper ["sender_type"] trim_upper true true => "HUMAN",
+    }
+    Info {
+        type_field_upper ["type"] upper false true => "",
+    }
+    Msg {
+        text_strip ["text"] trim false true => "",
+    }
+    Space {
+        space_type_upper ["spaceType"] upper false true => "",
+    }
+}

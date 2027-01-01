@@ -906,6 +906,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Refusal {
+        reason_is_model_not_free ["reason"] eq => "model_not_free",
+    }
+    Sent {
+        enabled_is_not_false ["enabled"] ne => false,
+    }
+}
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

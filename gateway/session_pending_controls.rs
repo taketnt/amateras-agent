@@ -403,3 +403,20 @@ crate::native::inputs::assign! {
         set_why ["why"],
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        has_file_diff ["file_diff"] truthy,
+        has_jobs ["jobs"] truthy,
+        has_kind ["kind"] truthy,
+        has_why ["why"] truthy,
+        kind_is_schedule ["kind"] eq => "schedule",
+    }
+    Prompt {
+        deadline_at_is_not_null ["deadline_at"] ne => null,
+        has_jobs ["jobs"] truthy,
+    }
+    Response {
+        choice_is_not_deny ["choice"] ne => "deny",
+    }
+}

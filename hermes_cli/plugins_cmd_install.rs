@@ -227,6 +227,25 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Manifest {
+        has_update_url ["update_url"] truthy,
+    }
+    Outcome {
+        ok_is_false ["ok"] eq => false,
+    }
+    Prior {
+        pinned_is_true ["pinned"] eq => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Record {
+        pin_lower ["pin"] lower true true => "",
+        sha_lower ["sha"] lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

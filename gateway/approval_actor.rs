@@ -159,3 +159,9 @@ crate::native::inputs::fields! {
         confirm_id,
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        approvers_only_is_true ["approvers_only"] eq => true,
+    }
+}

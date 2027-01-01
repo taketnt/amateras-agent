@@ -129,3 +129,9 @@ crate::native::inputs::fields! {
         load_timeout_seconds,
     }
 }
+
+crate::native::inputs::checks! {
+    PluginsCfg {
+        load_timeout_seconds_is_null ["load_timeout_seconds"] eq => null,
+    }
+}

@@ -144,3 +144,9 @@ crate::native::inputs::fields! {
         params || {},
     }
 }
+
+crate::native::inputs::checks! {
+    Frame {
+        type_is_message_complete ["type"] eq => "message.complete",
+    }
+}

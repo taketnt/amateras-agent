@@ -220,6 +220,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Results {
+        failed_step_is_not_null ["failed_step"] ne => null,
+        failed_step_is_null ["failed_step"] eq => null,
+    }
+}
+
+crate::native::inputs::normalized! {
+    It {
+        description_strip ["description"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

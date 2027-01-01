@@ -248,3 +248,12 @@ crate::native::inputs::assign! {
         set_fields ["fields"],
     }
 }
+
+crate::native::inputs::checks! {
+    Cfg {
+        has_enabled ["enabled"] truthy,
+    }
+    Section {
+        has_enabled ["enabled"] truthy,
+    }
+}

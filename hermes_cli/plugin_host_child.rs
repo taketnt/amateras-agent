@@ -258,6 +258,18 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::checks! {
+    Params {
+        has_entrypoint ["entrypoint"] truthy,
+        has_forward ["forward"] truthy,
+        has_promote ["promote"] truthy,
+        has_report_delivery ["report_delivery"] truthy,
+    }
+    Value {
+        has_async ["async"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

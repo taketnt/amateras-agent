@@ -187,3 +187,24 @@ crate::native::inputs::fields! {
         replace_all => false,
     }
 }
+
+crate::native::inputs::checks! {
+    Args {
+        has_content ["content"] truthy,
+        has_old_string ["old_string"] truthy,
+        new_string_is_not_null ["new_string"] ne => null,
+        new_string_is_null ["new_string"] eq => null,
+    }
+    Op {
+        action_is_create ["action"] eq => "create",
+    }
+    Parsed {
+        has_success ["success"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Op {
+        file_path_strip ["file_path"] trim false true => "",
+    }
+}

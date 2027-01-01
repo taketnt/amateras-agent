@@ -330,6 +330,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Termination {
+        has_termination_attempted ["termination_attempted"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

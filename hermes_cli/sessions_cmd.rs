@@ -614,6 +614,20 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Report {
+        has_backup_path ["backup_path"] truthy,
+        has_best_effort ["best_effort"] truthy,
+        has_complete ["complete"] truthy,
+        has_repaired ["repaired"] truthy,
+    }
+    Result {
+        has_ok ["ok"] truthy,
+        vacuum_skipped_is_in_use ["vacuum_skipped"] eq => "in_use",
+        vacuumed_is_false ["vacuumed"] eq => false,
+    }
+}
+
 #[cfg(test)]
 mod cli_tests {
     use super::*;

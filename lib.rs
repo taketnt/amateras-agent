@@ -819,6 +819,9 @@ pub mod tools {
     pub mod clarify_tool;
     pub mod close_terminal_tool;
     pub mod code_execution_tool;
+    pub mod computer_use {
+        pub mod permissions;
+    }
     pub mod cronjob_tools;
     pub mod delegate_task_tool;
     pub mod drive_preview_tool;
@@ -2013,6 +2016,7 @@ pub mod hermes_cli {
     pub mod backup_sqlite;
     pub mod backup_staging;
     pub mod bang_shell;
+    pub mod browser_connect;
     pub mod browser_credential;
     pub mod browser_runtime;
     pub mod build_info;

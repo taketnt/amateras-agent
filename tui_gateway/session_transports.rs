@@ -1,5 +1,6 @@
 //! Preserve replay only across reconnects from the same runtime, profile and subject.
 use super::method_ctx::Handler;
+use super::methods_prompt::{PdfAttachments, PdfError};
 use super::{
     connection_capabilities::Declaration, event_replay::Replay, server_requests::Requests,
     session_registry::Subscriptions, ws_legacy_fallback::interactive,
@@ -13,6 +14,7 @@ use crate::gateway::{
 use serde_json::{json, Value};
 use std::path::Path;
 pub struct Transport {
+    pub(super) pdf: std::collections::HashMap<String, PdfAttachments>,
     pub(super) side: std::collections::HashMap<String, SideQueue>,
     pub(super) media: std::collections::HashMap<String, SessionMedia>,
     pub(super) described: bool,
@@ -37,6 +39,7 @@ impl Transport {
             .check_output(&description)
             .map_err(|_| invalid())?;
         Ok(Self {
+            pdf: Default::default(),
             side: Default::default(),
             media: Default::default(),
             described: false,
@@ -110,6 +113,28 @@ impl Transport {
                 Some("desktop" | "webapp" | "tui")
             )
     }
+    /// Install a host-authorized PDF renderer after enabling media capture.
+    pub fn enable_pdf(&mut self, sid: &str, provider: PdfAttachments) -> ControlResult<()> {
+        self.actor
+            .session(&json!({"session_id":sid}), "session:submit")?;
+        if !self.media.contains_key(sid) || self.pdf.contains_key(sid) {
+            return Err(invalid());
+        }
+        self.pdf.insert(sid.into(), provider);
+        Ok(())
+    }
+    pub fn select_pdf(&mut self, sid: &str, path: &Path) -> Result<(), PdfError> {
+        self.actor
+            .session(&json!({"session_id":sid}), "session:submit")
+            .map_err(|_| PdfError::Permission)?;
+        self.pdf
+            .get_mut(sid)
+            .ok_or(PdfError::Permission)?
+            .select(path)
+    }
+    pub fn forget_pdf(&mut self, sid: &str, path: &Path) -> bool {
+        self.pdf.get_mut(sid).is_some_and(|v| v.forget(path))
+    }
     pub fn enable_side(&mut self, sid: &str, queue: SideQueue) -> ControlResult<()> {
         self.actor
             .session(&json!({"session_id":sid}), "session:submit")?;
@@ -159,6 +184,7 @@ impl Transport {
         self.actor.draining = enabled
     }
     pub fn close(&mut self) {
+        self.pdf.clear();
         self.side.clear();
         self.media.clear();
         self.described = false;

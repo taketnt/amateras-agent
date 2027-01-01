@@ -1963,3 +1963,144 @@ fn chat_compat_responses_keep_native_frames() {
     assert!(!b.contains("hermes.tool.progress"));
     assert!(b.contains("response.completed"));
 }
+
+fn channel(id: &str) -> String {
+    format!("{AUTH}X-Hermes-Session-Key: {id}\r\nIdempotency-Key: channel-retry\r\n")
+}
+#[test]
+fn channel_run_echo_replay_after_restart() {
+    let mut s = Server::start();
+    let body = r#"{"input":"hello"}"#;
+    let headers = channel("Private-channel-Marker");
+    let (code, h, b) = s.request(RUNS, &headers, body);
+    assert_eq!(code, 202);
+    assert!(h.contains("x-hermes-session-key: private-channel-marker"));
+    assert!(!b.contains("Private-channel-Marker"));
+    let id = serde_json::from_str::<Value>(&b).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let turn = read_turn(&mut s);
+    assert!(!turn.to_string().contains("Private-channel-Marker"));
+    respond(&mut s);
+    assert_eq!(
+        s.event(&format!("{RUNS}/{id}"), AUTH, -1)["event"],
+        "run.completed"
+    );
+    let s = s.restart("local-test");
+    let (code, h, b) = s.request(RUNS, &headers, body);
+    assert_eq!(code, 202);
+    assert!(
+        h.contains("idempotency-replayed: true")
+            && h.contains("x-hermes-session-key: private-channel-marker")
+    );
+    assert!(b.contains(&id));
+    let db = std::fs::read(s.2.join("runs_idempotency.db")).unwrap();
+    assert!(!String::from_utf8_lossy(&db).contains("Private-channel-Marker"));
+    for k in ["private-channel-marker", "different", ""] {
+        let (code, h, _) = s.request(RUNS, &channel(k), body);
+        assert_eq!(code, 409);
+        assert!(!h.contains("x-hermes-session-key"));
+    }
+}
+#[test]
+fn channel_run_limit_and_trim() {
+    let s = Server::start();
+    let body = r#"{"input":"hi"}"#;
+    assert_eq!(s.request(RUNS, &channel(&"x".repeat(257)), body).0, 400);
+    let key = "a".repeat(256);
+    let (code, h, _) = s.request(RUNS, &channel(&format!("  {key}  ")), body);
+    assert_eq!(code, 202);
+    assert!(h.contains(&format!("x-hermes-session-key: {key}\r\n")));
+    assert_eq!(s.request(RUNS, &channel(&key), body).0, 202);
+}
+#[test]
+fn channel_run_blank_matches_omitted() {
+    let s = Server::start();
+    let body = r#"{"input":"x"}"#;
+    let (code, h, _) = s.request(RUNS, &channel("  "), body);
+    assert_eq!(code, 202);
+    assert!(!h.contains("x-hermes-session-key"));
+    let (code, h, _) = s.request(
+        RUNS,
+        &format!("{AUTH}Idempotency-Key: channel-retry\r\n"),
+        body,
+    );
+    assert_eq!(code, 202);
+    assert!(h.contains("idempotency-replayed: true"));
+}
+
+#[test]
+fn channel_headers_reject_duplicate_after_auth() {
+    let s = Server::start();
+    let duplicate = "X-Hermes-Session-Key: first\r\nx-hermes-session-key: second\r\n";
+    for (path, body) in [
+        (RUNS, r#"{"input":"hello"}"#),
+        (RESP, r#"{"input":"hello"}"#),
+        (
+            CHAT_PATH,
+            r#"{"messages":[{"role":"user","content":"hello"}]}"#,
+        ),
+    ] {
+        for (auth, expected) in [("", 401), (AUTH, 400)] {
+            let (code, h, b) = s.request(path, &format!("{auth}{duplicate}"), body);
+            assert_eq!(code, expected, "{path}");
+            assert!(!h.contains("x-hermes-session-key") && !b.contains("second"));
+        }
+    }
+}
+#[test]
+fn channel_headers_chat_stream() {
+    let mut s = Server::start();
+    respond(&mut s);
+    let (code, h, b) = s.request(CHAT_PATH, &channel("chat-room"), &chat_wire());
+    assert_eq!(code, 200);
+    assert!(h.contains("x-hermes-session-key: chat-room"));
+    assert!(!b.contains("chat-room"));
+    let (code, headers, replayed) = s.request(CHAT_PATH, &channel("chat-room"), &chat_wire());
+    assert_eq!(code, 200);
+    assert!(
+        headers.contains("idempotency-replayed: true")
+            && headers.contains("x-hermes-session-key: chat-room")
+    );
+    assert_eq!(frames(&h, &b), frames(&headers, &replayed));
+    assert_eq!(s.request(CHAT_PATH, &channel("other"), &chat_wire()).0, 409);
+}
+#[test]
+fn channel_headers_responses_store() {
+    let mut s = Server::start();
+    let body = r#"{"input":"question","store":true}"#;
+    respond(&mut s);
+    let (code, h, b) = s.request(RESP, &channel("room-one"), body);
+    assert_eq!(code, 200);
+    assert!(h.contains("x-hermes-session-key: room-one"));
+    let env: Value = serde_json::from_str(&b).unwrap();
+    assert!(!b.contains("room-one"));
+    let s = s.restart("local-test");
+    assert_eq!(s.request(RESP, &channel("room-two"), body).0, 409);
+    let (code, h, b) = s.request(RESP, &channel("room-one"), body);
+    assert_eq!(code, 200);
+    assert!(
+        h.contains("x-hermes-session-key: room-one") && h.contains("idempotency-replayed: true")
+    );
+    assert_eq!(serde_json::from_str::<Value>(&b).unwrap(), env);
+    let (_, h, _) = s.request(&response_path(&env), AUTH, "");
+    assert!(!h.contains("x-hermes-session-key"));
+}
+#[test]
+fn channel_headers_discovery_and_unkeyed_request() {
+    let mut s = Server::start();
+    assert_eq!(
+        probe(&s, "/v1/capabilities")["features"]["session_key_header"],
+        "X-Hermes-Session-Key"
+    );
+    respond(&mut s);
+    let (code, h, _) = s.request(
+        RESP,
+        &format!("{AUTH}X-Hermes-Session-Key: hello world\r\n"),
+        r#"{"input":"test","stream":true}"#,
+    );
+    assert_eq!(code, 200);
+    assert!(h.contains("x-hermes-session-key: hello world"));
+    assert!(!h.contains("idempotency-replayed"));
+}

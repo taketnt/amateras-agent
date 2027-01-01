@@ -90,6 +90,43 @@ fn header<'a>(req: &'a Request, name: &'static str) -> Result<Option<&'a str>, F
     }
     Ok(value)
 }
+pub(super) const SESSION_KEY_HEADER: &str = "X-Hermes-Session-Key";
+
+/// Read once after bearer authentication. Bind both the response header
+/// and the replay identity to the same normalized key.
+pub(super) struct AdmissionHeaders {
+    pub(super) idempotency: Option<String>,
+    pub(super) session: String,
+}
+impl AdmissionHeaders {
+    fn parse(req: &Request) -> Result<Self, Failure> {
+        let idempotency = header(req, "Idempotency-Key")?.map(str::to_owned);
+        let session = header(req, SESSION_KEY_HEADER)?.unwrap_or_default().trim();
+        if session.len() > 256 || session.bytes().any(|b| b.is_ascii_control()) {
+            return Err((400, "invalid_session_key"));
+        }
+        Ok(Self {
+            idempotency,
+            session: session.to_owned(),
+        })
+    }
+    fn apply(&self, reply: &mut Reply, replayed: bool) {
+        if !self.session.is_empty() {
+            // tiny_http supplies ASCII headers and parse rejects controls.
+            reply.add_header(
+                tiny_http::Header::from_bytes(SESSION_KEY_HEADER, self.session.as_str())
+                    .expect("validated session key"),
+            );
+        }
+        if replayed {
+            reply.add_header(
+                "Idempotency-Replayed: true"
+                    .parse::<tiny_http::Header>()
+                    .unwrap(),
+            );
+        }
+    }
+}
 fn authenticated(req: &Request, secret: &str) -> bool {
     let Ok(Some(value)) = header(req, "Authorization") else {
         return false;
@@ -303,14 +340,14 @@ impl std::io::Read for CompletionBody {
 
 fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply, Failure> {
     use super::api_server_openai_routes::CompletionRequest;
-    let key = header(req, "Idempotency-Key")?.map(str::to_owned);
+    let headers = AdmissionHeaders::parse(req)?;
     let options =
         CompletionRequest::parse(&read_json(req)?, chat).map_err(|reason| (400, reason))?;
     let slot = WaitSlot::acquire()?;
     let actor = crate::gateway::approval_actor::Actor::local_operator();
     let (run, replayed) = {
         let mut runs = runs.lock().unwrap();
-        let (receipt, replayed) = runs.admit_completion(&options, key, &actor)?;
+        let (receipt, replayed) = runs.admit_completion(&options, &headers, &actor)?;
         (
             runs.find(receipt["run_id"].as_str().ok_or((500, "invalid_receipt"))?)?,
             replayed,
@@ -372,13 +409,7 @@ fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply
             ),
         }
     };
-    if replayed {
-        reply.add_header(
-            "Idempotency-Replayed: true"
-                .parse::<tiny_http::Header>()
-                .unwrap(),
-        );
-    }
+    headers.apply(&mut reply, replayed);
     Ok(reply)
 }
 /// Only text and nested text parts can enter the model as guidance.
@@ -467,6 +498,7 @@ fn capabilities() -> Value {
     ] {
         features[name] = json!(false);
     }
+    features["session_key_header"] = SESSION_KEY_HEADER.into();
     features["runs_idempotency"] =
         json!({"supported":true,"durable":true,"retention_seconds":null});
     json!({
@@ -528,17 +560,11 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
     }
     let actor = crate::gateway::approval_actor::Actor::local_operator();
     if req.method() == &Method::Post && req.url() == "/v1/runs" {
-        let key = header(req, "Idempotency-Key")?.map(str::to_owned);
+        let headers = AdmissionHeaders::parse(req)?;
         let body = read_json(req)?;
-        let (value, replayed) = runs.lock().unwrap().admit(body, key, &actor)?;
+        let (value, replayed) = runs.lock().unwrap().admit(body, &headers, &actor)?;
         let mut reply = json_reply(202, value);
-        if replayed {
-            reply.add_header(
-                "Idempotency-Replayed: true"
-                    .parse::<tiny_http::Header>()
-                    .unwrap(),
-            );
-        }
+        headers.apply(&mut reply, replayed);
         return Ok(reply);
     }
     if req.method() == &Method::Post {

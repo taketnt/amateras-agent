@@ -110,18 +110,23 @@ fn archived(join: &Value, rows: &[Value]) -> Vec<i64> {
 }
 
 pub fn joined_replies(db: &Connection, sid: &str) -> Result<HashMap<i64, Vec<i64>>> {
-    let rows = stored_rows(db, sid)?;
+    Ok(joined_rows(&stored_rows(db, sid)?))
+}
+
+/// Reuse the transaction's physical row set when a branch also needs the
+/// archived originals. Never infer a join from a UID alone.
+pub(crate) fn joined_rows(rows: &[Value]) -> HashMap<i64, Vec<i64>> {
     let mut joins = HashMap::new();
     for join in rows
         .iter()
         .filter(|r| active(r) && plain(r) && model_join(r))
     {
-        let ids = archived(join, &rows);
+        let ids = archived(join, rows);
         if let Some(k) = id(join).filter(|_| !ids.is_empty()) {
             joins.insert(k, ids);
         }
     }
-    Ok(joins)
+    joins
 }
 
 pub fn mark_live_replies(db: &Connection, rows: &mut [Value]) -> Result<()> {

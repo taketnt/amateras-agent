@@ -151,6 +151,19 @@ pub fn public_settings(value: &Value) -> Value {
 }
 /// Load the editable snapshot. Replace it atomically only if it has not changed.
 pub trait ProfileSettings {
+    /// Compare the snapshot and commit configuration and secret changes atomically.
+    /// Stores without secret support must fail before replacing the configuration.
+    fn replace_with_keys(
+        &self,
+        previous: &Value,
+        next: &Value,
+        keys: &std::collections::BTreeMap<String, String>,
+    ) -> Result<(), u16> {
+        if !keys.is_empty() {
+            return Err(403);
+        }
+        self.replace(previous, next)
+    }
     fn load(&self) -> Result<Value, u16>;
     fn replace(&self, previous: &Value, next: &Value) -> Result<(), u16>;
     fn managed(&self) -> bool {

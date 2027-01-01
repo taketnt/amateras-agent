@@ -263,3 +263,459 @@ crate::native::inputs::normalized! {
         type_field_strip_lower ["type"] trim_lower true true => "",
     }
 }
+use super::{
+    config_credential_values::normalize_env_value_for_write,
+    config_providers::find_provider_entry,
+    config_secret_refs::{
+        aux_api_key_env, endpoint_api_key_env, is_env_reference, other_endpoint_reads,
+    },
+    model_assignment::{entry_points_elsewhere, validated_main_model_selection},
+    model_selection_guards::{combined_selection_warning, selection_warnings},
+    models::provider_model_ids,
+    runtime_provider_backends::validate_endpoint,
+    web_routers::{
+        _common::{is_preview, section},
+        config_env::endpoint_models,
+        models::{ModelProfile, AUXILIARY_TASKS},
+    },
+};
+use crate::{amateras_constants::parse_reasoning_effort, providers::ADOPTED_PROVIDERS};
+use std::collections::BTreeMap;
+
+fn field<'a>(v: &'a Value, k: &str) -> &'a str {
+    v[k].as_str().unwrap_or_default().trim()
+}
+
+pub fn assignment_tasks(plugins: &[Value]) -> Vec<&str> {
+    let mut tasks = AUXILIARY_TASKS.to_vec();
+    for plugin in plugins {
+        let key = field(plugin, "key");
+        if !key.is_empty() && key != "__reset__" && !tasks.contains(&key) {
+            tasks.push(key)
+        }
+    }
+    tasks
+}
+
+pub fn stale_aux_pins(cfg: &Value, provider: &str, tasks: &[&str]) -> Vec<Value> {
+    tasks
+        .iter()
+        .filter_map(|task| {
+            let slot = &cfg["auxiliary"][*task];
+            let pinned = field(slot, "provider");
+            if ["", "main", "auto", provider]
+                .iter()
+                .any(|p| pinned.eq_ignore_ascii_case(p))
+            {
+                return None;
+            }
+            Some(json!({"task":task,"provider":pinned,"model":field(slot,"model")}))
+        })
+        .collect()
+}
+
+pub fn normalize_aux_effort(raw: &Value) -> Result<Value, u16> {
+    if raw.is_null() {
+        return Ok(Value::Null);
+    }
+    if !raw.is_string() {
+        return Err(400);
+    }
+    let parsed = parse_reasoning_effort(raw).ok_or(400u16)?;
+    Ok(if parsed["enabled"] == false {
+        json!("none")
+    } else {
+        parsed["effort"].clone()
+    })
+}
+
+const AUTH_FIELDS: &[&str] = &[
+    "key_cmd",
+    "keyCmd",
+    "key_env",
+    "keyEnv",
+    "api_key",
+    "apiKey",
+    "api_key_env",
+    "apiKeyEnv",
+    "auth_token",
+    "token",
+    "headers",
+    "extra_headers",
+    "extraHeaders",
+    "authorization",
+    "credential",
+    "credentials",
+    "api_key_helper",
+    "auth_header",
+    "auth_type",
+    "auth",
+    "access_token",
+    "refresh_token",
+];
+fn clear_route(slot: &mut Value) {
+    if let Some(map) = slot.as_object_mut() {
+        map.retain(|k, _| {
+            !AUTH_FIELDS.contains(&k.as_str())
+                && !matches!(
+                    k.as_str(),
+                    "base_url"
+                        | "baseUrl"
+                        | "api_mode"
+                        | "apiMode"
+                        | "transport"
+                        | "endpoint"
+                        | "api_base"
+                        | "url"
+                        | "api"
+                )
+        });
+    }
+}
+fn replace_key(slot: &mut Value, reference: String) {
+    let map = slot.as_object_mut().expect("assignment slot");
+    map.retain(|k, _| !AUTH_FIELDS.contains(&k.as_str()));
+    slot["api_key"] = json!(reference)
+}
+
+// Older profiles can carry camelCase fields or nested fallback routes.
+// Refuse ambiguous references even when a row has no explicit URL.
+fn conflicting_key_owner(value: &Value, name: &str, reference: &str, url: &str) -> bool {
+    match value {
+        Value::Array(rows) => rows
+            .iter()
+            .any(|v| conflicting_key_owner(v, name, reference, url)),
+        Value::Object(map) => {
+            let reads = ["key_env", "keyEnv", "api_key_env", "apiKeyEnv"]
+                .iter()
+                .any(|k| field(value, k) == name)
+                || ["api_key", "apiKey"]
+                    .iter()
+                    .any(|k| field(value, k) == reference);
+            if reads {
+                let mut found = false;
+                for k in ["base_url", "baseUrl", "url", "api"] {
+                    let other = field(value, k);
+                    if other.is_empty() {
+                        continue;
+                    }
+                    found = true;
+                    if other.trim_end_matches('/') != url.trim_end_matches('/') {
+                        return true;
+                    }
+                }
+                if !found {
+                    return true;
+                }
+            }
+            map.values()
+                .any(|v| conflicting_key_owner(v, name, reference, url))
+        }
+        _ => false,
+    }
+}
+#[derive(Default)]
+struct Keys(BTreeMap<String, String>);
+impl Keys {
+    fn prepare(&mut self, cfg: &Value, name: String, key: &str, url: &str) -> Result<String, u16> {
+        if is_preview(key)
+            || key.contains('$')
+            || is_env_reference(key)
+            || normalize_env_value_for_write(&name, key).as_deref() != Ok(key)
+        {
+            return Err(400);
+        }
+        let reference = format!("${{{name}}}");
+        if other_endpoint_reads(cfg, &name, url)
+            || conflicting_key_owner(cfg, &name, &reference, url)
+            || self.0.contains_key(&name)
+        {
+            return Err(409);
+        }
+        self.0.insert(name, key.into());
+        Ok(reference)
+    }
+}
+
+struct Assignment<'a> {
+    provider: String,
+    model: &'a str,
+    url: &'a str,
+    key: &'a str,
+}
+impl Assignment<'_> {
+    fn auxiliary(
+        &self,
+        cfg: &mut Value,
+        body: &Value,
+        tasks: &[&str],
+        keys: &mut Keys,
+    ) -> Result<Value, u16> {
+        let task = field(body, "task").to_ascii_lowercase();
+        let reset = task == "__reset__";
+        let effort = body
+            .get("reasoning_effort")
+            .map(normalize_aux_effort)
+            .transpose()?;
+        let targets = if reset || task.is_empty() {
+            tasks.to_vec()
+        } else if tasks.contains(&task.as_str()) {
+            vec![task.as_str()]
+        } else {
+            return Err(400);
+        };
+        if !reset {
+            if self.provider.is_empty() || (!self.key.is_empty() && self.url.is_empty()) {
+                return Err(400);
+            }
+            if !self.url.is_empty() {
+                if !ADOPTED_PROVIDERS.contains(&self.provider.as_str()) {
+                    let entry = find_provider_entry(&cfg["providers"], &self.provider)
+                        .ok_or(400u16)?
+                        .1;
+                    if entry_points_elsewhere(entry, self.url) {
+                        return Err(400);
+                    }
+                }
+                validate_endpoint(
+                    if ADOPTED_PROVIDERS.contains(&self.provider.as_str()) {
+                        &self.provider
+                    } else {
+                        "custom"
+                    },
+                    self.url,
+                )
+                .map_err(|_| 400u16)?;
+            }
+        }
+        for &target in &targets {
+            let reference = if reset || self.key.is_empty() {
+                None
+            } else {
+                // This slot will stop reading its old credential. Other consumers
+                // still block rebinding the same variable to a different endpoint.
+                let old = section(section(cfg, "auxiliary"), target);
+                old.as_object_mut()
+                    .unwrap()
+                    .retain(|k, _| !AUTH_FIELDS.contains(&k.as_str()));
+                Some(keys.prepare(cfg, aux_api_key_env(target), self.key, self.url)?)
+            };
+            let slot = section(section(cfg, "auxiliary"), target);
+            if reset {
+                clear_route(slot);
+                slot["provider"] = json!("auto");
+                slot["model"] = json!("");
+                slot.as_object_mut().unwrap().remove("reasoning_effort");
+                continue;
+            }
+            let same = self.provider.eq_ignore_ascii_case(field(slot, "provider"));
+            let old = field(slot, "base_url");
+            let url = if self.url.is_empty() && (same || self.provider == "custom") {
+                old
+            } else {
+                self.url
+            }
+            .to_string();
+            if !same || entry_points_elsewhere(slot, &url) {
+                clear_route(slot)
+            }
+            slot["provider"] = json!(self.provider);
+            slot["model"] = json!(self.model);
+            if !url.is_empty() {
+                slot["base_url"] = json!(url)
+            }
+            if let Some(key) = reference {
+                replace_key(slot, key)
+            }
+            match &effort {
+                Some(Value::Null) if target == "voice_chat" => slot["reasoning_effort"] = json!(""),
+                Some(Value::Null) => {
+                    slot.as_object_mut().unwrap().remove("reasoning_effort");
+                }
+                Some(level) => slot["reasoning_effort"] = level.clone(),
+                None => {}
+            }
+        }
+        if reset {
+            return Ok(json!({"ok":true,"scope":"auxiliary","reset":true}));
+        }
+        let mut reply = json!({"ok":true,"scope":"auxiliary","tasks":targets,"provider":self.provider,"model":self.model});
+        if let Some(level) = effort {
+            reply["reasoning_effort"] = level
+        }
+        Ok(reply)
+    }
+
+    fn main(
+        &self,
+        cfg: &mut Value,
+        profile: &ModelProfile<'_>,
+        tasks: &[&str],
+        keys: &mut Keys,
+    ) -> Result<Value, u16> {
+        let provider = self.provider.as_str();
+        if provider.is_empty() || self.model.is_empty() {
+            return Err(400);
+        }
+        let entry = find_provider_entry(&cfg["providers"], provider)
+            .map(|(_, v)| v)
+            .or_else(|| {
+                cfg["custom_providers"].as_array()?.iter().find(|row| {
+                    super::web_routers::config_env::endpoint_id(field(row, "name")) == provider
+                })
+            })
+            .unwrap_or(&Value::Null);
+        let configured = ["base_url", "baseUrl", "url", "api"]
+            .into_iter()
+            .map(|k| field(entry, k))
+            .find(|s| !s.is_empty())
+            .unwrap_or("");
+        let url = if self.url.is_empty() {
+            configured
+        } else {
+            self.url
+        }
+        .to_string();
+        let custom = provider == "custom";
+        let named = !ADOPTED_PROVIDERS.contains(&provider);
+        let backend = if named { "custom" } else { provider };
+        let matches_entry =
+            entry.is_object() && configured.trim_end_matches('/') == url.trim_end_matches('/');
+        if (named && !matches_entry)
+            || ((named || custom || !self.key.is_empty()) && url.is_empty())
+        {
+            return Err(400);
+        }
+        if !url.is_empty() {
+            validate_endpoint(backend, &url).map_err(|_| 400u16)?
+        }
+        let mut catalog = if custom || named {
+            vec![]
+        } else {
+            provider_model_ids(provider, &profile.catalog.manifest(false)?)
+        };
+        if matches_entry {
+            catalog.extend(endpoint_models(entry))
+        }
+        // An explicit local endpoint has no remote catalogue in the offline host.
+        if custom && !self.url.is_empty() {
+            catalog.push(self.model.into())
+        }
+        if catalog.is_empty() {
+            return Err(400);
+        }
+        let (_, model) =
+            validated_main_model_selection(backend, self.model, Some(&url), &catalog, true)
+                .map_err(|_| 400u16)?;
+        let reference = if self.key.is_empty() {
+            None
+        } else {
+            Some(keys.prepare(cfg, endpoint_api_key_env(&url), self.key, &url)?)
+        };
+        let mut slot = cfg["model"].clone();
+        if !slot.is_object() {
+            slot = json!({})
+        }
+        let changed = !field(&slot, "provider").eq_ignore_ascii_case(provider)
+            || entry_points_elsewhere(&slot, &url);
+        if changed {
+            clear_route(&mut slot)
+        }
+        if changed || field(&slot, "default") != model {
+            let map = slot.as_object_mut().unwrap();
+            for k in [
+                "context_length",
+                "context_window",
+                "contextLength",
+                "max_context_tokens",
+            ] {
+                map.remove(k);
+            }
+        }
+        slot["provider"] = json!(provider);
+        slot["default"] = json!(model);
+        if !url.is_empty() {
+            slot["base_url"] = json!(url)
+        }
+        if let Some(key) = reference {
+            replace_key(&mut slot, key)
+        } else if changed && matches_entry {
+            for (source, dest) in [
+                ("key_env", "key_env"),
+                ("keyEnv", "key_env"),
+                ("api_key_env", "key_env"),
+                ("apiKeyEnv", "key_env"),
+                ("api_key", "api_key"),
+                ("apiKey", "api_key"),
+            ] {
+                let value = field(entry, source);
+                if !value.is_empty() && (dest == "key_env" || is_env_reference(value)) {
+                    slot[dest] = json!(value);
+                    break;
+                }
+            }
+        }
+        cfg["model"] = slot;
+        Ok(
+            json!({"ok":true,"scope":"main","provider":provider,"model":model,"base_url":url,"gateway_tools":[],"stale_aux":stale_aux_pins(cfg,provider,tasks)}),
+        )
+    }
+}
+
+/// Apply a validated dashboard body to a single profile. No I/O while holding
+/// a settings lock. A concurrent save invalidates the snapshot on commit.
+pub fn assign_model(profile: &ModelProfile<'_>, body: &Value) -> Result<Value, u16> {
+    let scope = field(body, "scope").to_ascii_lowercase();
+    if !matches!(scope.as_str(), "main" | "auxiliary") {
+        return Err(400);
+    }
+    if !profile.catalog.compatible() {
+        return Err(503);
+    }
+    let store = profile.settings;
+    if store.managed() {
+        return Err(409);
+    }
+    let before = store.load()?;
+    if !before.is_object() {
+        return Err(503);
+    }
+    let mut a = Assignment {
+        provider: field(body, "provider").to_ascii_lowercase(),
+        model: field(body, "model"),
+        url: field(body, "base_url"),
+        key: field(body, "api_key"),
+    };
+    if a.provider
+        .chars()
+        .any(|c| c.is_control() || c.is_whitespace())
+        || a.model.chars().any(char::is_control)
+    {
+        return Err(400);
+    }
+    if a.provider == "local" && !a.url.is_empty() {
+        a.provider = "custom".into()
+    }
+    if !a.model.is_empty() && body["confirm_expensive_model"] != true {
+        let warnings =
+            selection_warnings(a.model, Some(&a.provider), Some(a.url), &before, None, None);
+        if let Some(w) = combined_selection_warning(&warnings) {
+            return Ok(
+                json!({"ok":false,"scope":scope,"provider":a.provider,"model":a.model,"confirm_required":true,"confirm_message":w.message}),
+            );
+        }
+    }
+    let plugins = profile.catalog.plugins();
+    let tasks = assignment_tasks(&plugins);
+    let mut next = before.clone();
+    let mut keys = Keys::default();
+    let reply = if scope == "main" {
+        a.main(&mut next, profile, &tasks, &mut keys)?
+    } else {
+        a.auxiliary(&mut next, body, &tasks, &mut keys)?
+    };
+    if next != before || !keys.0.is_empty() {
+        store.replace_with_keys(&before, &next, &keys.0)?
+    }
+    Ok(reply)
+}

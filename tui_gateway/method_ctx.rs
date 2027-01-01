@@ -35,6 +35,14 @@ pub trait Handler {
             .ok_or_else(unknown_method)?
             .configure_tools(a, p)
     }
+    fn toolset_list(
+        &self,
+        a: &AuthorityConnection,
+        method: &str,
+        p: &Value,
+    ) -> Option<ControlResult> {
+        self.downstream()?.toolset_list(a, method, p)
+    }
     fn session_tools(&self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
         self.downstream()?.session_tools(a, p)
     }
@@ -139,7 +147,26 @@ impl<'a, H: Handler> WithDiscovery<'a, H> {
 }
 impl<H: Handler> Handler for WithDiscovery<'_, H> {
     mounted!(host);
+    fn toolset_list(
+        &self,
+        a: &AuthorityConnection,
+        method: &str,
+        p: &Value,
+    ) -> Option<ControlResult> {
+        self.discovery
+            .live_listing(a, method, p, || {
+                self.host
+                    .owner(a, self.discovery.session_id().ok_or_else(denied)?)
+            })
+            .or_else(|| self.host.toolset_list(a, method, p))
+    }
     fn session_tools(&self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
+        if let Some(result) = self.discovery.live_listing(a, "tools.show", p, || {
+            self.host
+                .owner(a, self.discovery.session_id().ok_or_else(denied)?)
+        }) {
+            return Some(result);
+        }
         if let Some(result) = self.host.session_tools(a, p) {
             return Some(result);
         }
@@ -163,6 +190,12 @@ impl<H: Handler> Handler for WithDiscovery<'_, H> {
     fn call(&mut self, actor: &AuthorityConnection, method: &str, p: &Value) -> ControlResult {
         if !super::methods_tools::discovery_method(method) {
             return self.host.call(actor, method, p);
+        }
+        if let Some(r) = self.discovery.live_completion(actor, method, p, || {
+            self.host
+                .owner(actor, self.discovery.session_id().ok_or_else(denied)?)
+        }) {
+            return r;
         }
         // A catalog may contain project-specific skills even when the caller
         // omits session_id. Never let a profile-wide request bypass ownership.

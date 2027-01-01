@@ -130,6 +130,8 @@ pub struct ToolRegistry {
 }
 #[derive(Clone)]
 pub struct Selection {
+    /// The groups that produced this selection, before search assembly.
+    pub(crate) toolsets: super::toolsets::ToolSelectionKey,
     pub(crate) session: String,
     pub(crate) platform: String,
     pub(crate) board_task: super::kanban_tools::TaskScope,
@@ -298,7 +300,16 @@ impl ToolRegistry {
         Some(entry)
     }
     pub fn clear_session(&mut self, session: &str) {
-        if self.scoped.remove(session).is_some() {
+        if let Some(removed) = self.scoped.remove(session) {
+            let mut dropped: Names = removed.into_values().map(|e| e.toolset).collect();
+            for entry in self
+                .global
+                .values()
+                .chain(self.scoped.values().flat_map(|scope| scope.values()))
+            {
+                dropped.remove(&entry.toolset);
+            }
+            self.aliases.retain(|_, target| !dropped.contains(target));
             self.invalidate_check_fn_cache();
         }
     }
@@ -406,6 +417,10 @@ impl ToolRegistry {
             }
         }
         Selection {
+            toolsets: super::toolsets::ToolSelectionKey {
+                enabled: Some(Names::new()),
+                disabled: Names::new(),
+            },
             session: ctx.session_key.clone(),
             platform: ctx.platform.clone(),
             board_task: Default::default(),

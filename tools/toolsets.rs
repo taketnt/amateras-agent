@@ -58,7 +58,110 @@ pub fn enabled_mcp_server_names(cfg: &Value) -> Names {
         .map(|(k, _)| k.clone())
         .collect()
 }
+/// A display row is restricted to the names visible in this session. The
+/// canonical name is kept separate for commands and is not sent to clients.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InventoryRow {
+    pub canonical: String,
+    pub description: String,
+    pub tools: Names,
+    pub enabled: bool,
+}
+
 impl Toolsets {
+    /// Resolve static includes, registry overlays and aliases against the
+    /// same route. Never probe tools or reveal names from a different scope.
+    pub fn inventory(
+        registry: &ToolRegistry,
+        session: &str,
+        platform: &str,
+        visible: &Names,
+        key: &ToolSelectionKey,
+    ) -> BTreeMap<String, InventoryRow> {
+        let groups = Self::for_session(registry, session);
+        let builtin = Self::builtin();
+        let mut allowed = registry.get_all_tool_names(session);
+        let gated = groups.session_platform_tool_drops(platform);
+        allowed.retain(|name| visible.contains(name) && !gated.contains(name));
+        let registered: Names = allowed
+            .iter()
+            .filter_map(|name| {
+                registry
+                    .get_toolset_for_tool(name, session)
+                    .map(str::to_owned)
+            })
+            .collect();
+        let mut display = BTreeMap::new();
+        for (alias, target) in registry.aliases() {
+            if registered.contains(target)
+                && !builtin.groups.contains_key(alias)
+                && !registered.contains(alias)
+            {
+                display.entry(target.as_str()).or_insert(alias.as_str());
+            }
+        }
+        let mut rows = BTreeMap::new();
+        for canonical in builtin.groups.keys().chain(
+            registered
+                .iter()
+                .filter(|n| !builtin.groups.contains_key(*n)),
+        ) {
+            let group = &groups.groups[canonical];
+            if !group.platforms.is_empty() && !group.platforms.contains(platform) {
+                continue;
+            }
+            let tools: Names = groups
+                .resolve_toolset(canonical)
+                .intersection(&allowed)
+                .cloned()
+                .collect();
+            if tools.is_empty() {
+                continue;
+            }
+            let builtin_group = builtin.groups.contains_key(canonical);
+            let name = if builtin_group {
+                canonical.as_str()
+            } else {
+                display
+                    .get(canonical.as_str())
+                    .copied()
+                    .unwrap_or(canonical)
+            };
+            let matches = |names: &Names| {
+                names.contains(canonical)
+                    || names.contains(name)
+                    || registry
+                        .aliases()
+                        .iter()
+                        .any(|(alias, target)| target == canonical && names.contains(alias))
+            };
+            let enabled =
+                key.enabled.as_ref().is_none_or(|names| {
+                    names.contains("*") || names.contains("all") || matches(names)
+                }) && !matches(&key.disabled);
+            let description = if builtin_group {
+                group.description.clone()
+            } else if name != canonical || canonical.starts_with("mcp-") {
+                format!(
+                    "MCP server '{}' tools",
+                    name.strip_prefix("mcp-").unwrap_or(name)
+                )
+            } else {
+                format!("Plugin toolset: {name}")
+            };
+            rows.insert(
+                name.to_owned(),
+                InventoryRow {
+                    canonical: canonical.clone(),
+                    description,
+                    tools,
+                    enabled,
+                },
+            );
+        }
+        rows
+    }
+
     pub fn builtin() -> Self {
         let mut catalog = Self::default();
         for (key,tools) in [

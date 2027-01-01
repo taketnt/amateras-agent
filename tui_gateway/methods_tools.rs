@@ -1,6 +1,8 @@
 //! Session-specific discovery. Listing tools must not probe providers, evaluate
 //! schema callbacks, or register commands on behalf of a client.
 use super::{command_discovery::Catalog, method_ctx::Handler, methods_complete};
+use crate::gateway::session_ancillary::SessionTools;
+use crate::tools::toolsets::{InventoryRow, Toolsets};
 use crate::{
     gateway::{
         session_contract::AuthorityRefusal,
@@ -10,7 +12,9 @@ use crate::{
 };
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+
 pub struct Discovery<'a> {
+    live_tools: Option<SessionTools<'a>>,
     skills: Option<(&'a mut LiveSkills, &'a mut dyn SkillOwner)>,
     workspace: Option<&'a std::path::Path>,
     index: super::methods_complete_helpers::FileIndex,
@@ -33,6 +37,7 @@ impl<'a> Discovery<'a> {
         enabled: &'a Names,
     ) -> Self {
         Self {
+            live_tools: None,
             skills: None,
             workspace: None,
             index: Default::default(),
@@ -45,6 +50,115 @@ impl<'a> Discovery<'a> {
             enabled,
         }
     }
+    /// Use the same published selection for inventory, slash completion and
+    /// tools.show. The visibility ceiling also covers disabled toolsets.
+    pub fn with_session_tools(mut self, tools: SessionTools<'a>) -> ControlResult<Self> {
+        if self.profile != tools.scope.profile
+            || self.subject != tools.scope.subject
+            || self.session != Some(tools.scope.session.as_str())
+            || !std::ptr::eq(self.registry, tools.registry)
+        {
+            return Err(denied());
+        }
+        self.live_tools = Some(tools);
+        Ok(self)
+    }
+    fn inventory(&self, live: &SessionTools<'_>) -> BTreeMap<String, InventoryRow> {
+        Toolsets::inventory(
+            self.registry,
+            &live.scope.registry_key,
+            &live.scope.platform,
+            self.visible,
+            &live.selection.toolsets,
+        )
+    }
+    pub(super) fn live_listing(
+        &self,
+        a: &AuthorityConnection,
+        method: &str,
+        p: &Value,
+        owner: impl Fn() -> ControlResult<()>,
+    ) -> Option<ControlResult> {
+        let live = self.live_tools.as_ref()?;
+        if !matches!(method, "tools.show" | "tools.list" | "toolsets.list") {
+            return None;
+        }
+        Some((|| {
+            crate::gateway::session_controls::fields(p, &["session_id", "profile"])?;
+            a.authorize("session:read", p)?;
+            let bound = json!({"session_id":live.scope.session});
+            let params = if p.get("session_id").is_some() {
+                p
+            } else {
+                &bound
+            };
+            live.read(a, params, owner, || {
+                if method == "tools.show" {
+                    return live.sections(Some(self.visible));
+                }
+                let rows: Vec<_> = self
+                    .inventory(live)
+                    .into_iter()
+                    .map(|(name, group)| {
+                        let mut row = json!({"name":name,"description":group.description,
+                        "tool_count":group.tools.len(),"enabled":group.enabled});
+                        if method == "tools.list" {
+                            row["tools"] = json!(group.tools)
+                        }
+                        row
+                    })
+                    .collect();
+                json!({"toolsets":rows})
+            })
+        })())
+    }
+
+    pub(super) fn live_completion(
+        &self,
+        a: &AuthorityConnection,
+        method: &str,
+        p: &Value,
+        owner: impl Fn() -> ControlResult<()>,
+    ) -> Option<ControlResult> {
+        let live = self.live_tools.as_ref()?;
+        if method != "complete.slash" {
+            return None;
+        }
+        let text = p["text"].as_str()?;
+        if text.len() > 8192 {
+            return None;
+        }
+        let entry = self.catalog.find(text.split_whitespace().next()?)?;
+        if entry.name != "/tools" || entry.skill.is_some() {
+            return None;
+        }
+        Some((|| {
+            a.authorize("session:read", p)?;
+            let bound = json!({"session_id":live.scope.session});
+            let params = if p.get("session_id").is_some() {
+                p
+            } else {
+                &bound
+            };
+            live.read(a, params, owner, || {
+                methods_complete::slash_with_tools(self.catalog, text, || {
+                    let mut c =
+                        crate::hermes_cli::commands_completion::SlashCommandCompleter::default();
+                    for row in self.inventory(live).into_values() {
+                        if let Some(server) = row.canonical.strip_prefix("mcp-") {
+                            if !server.is_empty() {
+                                c.mcp_servers.insert(server.into());
+                            }
+                        } else {
+                            c.tools.insert(row.canonical, row.enabled);
+                        }
+                    }
+                    c
+                })
+            })
+        })())
+    }
+
     pub fn with_skills(
         mut self,
         live: &'a mut LiveSkills,
@@ -158,7 +272,18 @@ pub(super) fn discovery_method(method: &str) -> bool {
     )
 }
 impl Handler for Discovery<'_> {
+    fn toolset_list(
+        &self,
+        a: &AuthorityConnection,
+        method: &str,
+        p: &Value,
+    ) -> Option<ControlResult> {
+        self.live_listing(a, method, p, || Ok(()))
+    }
     fn session_tools(&self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
+        if let Some(r) = self.live_listing(a, "tools.show", p, || Ok(())) {
+            return Some(r);
+        }
         Some((|| {
             crate::gateway::session_controls::fields(p, &["session_id", "profile"])?;
             let sid = a.session(p, "session:read")?;
@@ -183,6 +308,12 @@ impl Handler for Discovery<'_> {
                 .is_some_and(|sid| !self.owns(actor, sid))
         {
             return Err(denied());
+        }
+        if let Some(r) = self.live_listing(actor, method, p, || Ok(())) {
+            return r;
+        }
+        if let Some(r) = self.live_completion(actor, method, p, || Ok(())) {
+            return r;
         }
         let catalog = match (&self.skills, method) {
             (Some((live, owner)), "commands.catalog" | "complete.slash" | "command.resolve") => {

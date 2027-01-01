@@ -381,7 +381,8 @@ impl RegisteredTools {
             }
             defs.insert(name, def["function"].take());
         }
-        let next = self.registry.select(&self.ctx, defs);
+        let mut next = self.registry.select(&self.ctx, defs);
+        next.toolsets = self.selection.toolsets.clone();
         if Instant::now() >= next.deadline {
             return Err("tool directory expired");
         }
@@ -1272,8 +1273,10 @@ mod directory_refresh_tests {
     fn unchanged_renews_without_widening() {
         let mut t = bind(vec![plugin("item"), plugin("private")]);
         let original = t.definitions().to_vec();
+        let groups = t.selection.toolsets.clone();
         t.selection.deadline = Instant::now();
         t.refresh_directory().unwrap();
+        assert!(t.selection.toolsets == groups);
         assert_eq!(t.definitions(), original);
         assert!(t.resolve(&envelope()).is_ok());
         assert!(t

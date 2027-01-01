@@ -948,6 +948,19 @@ Web ホストで `CronHistory` に閲覧を許可したプロファイルの `Cr
 - 同じジョブの末尾に `/pause`、`/resume`、`/trigger`、`/cancel` を付けて POST します。手動実行はホストが実行権を確保して引き受けます。未接続なら 503 を返します。
 - `DELETE /api/cron/jobs/{job_id}` はジョブを削除します。`undo_session` を指定すると取り消しを会話に記録します。
 
+### 停止状態で保存し、テンプレートを利用する
+
+`CronRoutines` にホストのインストール ID とプロファイル別の `CronCatalog` を渡します。
+配信先には表示名、識別子、ホーム設定の有無、環境変数名を渡します。秘密情報や実際の配信アドレスは含めません。
+
+1. 下書きごとに UUID を用意して `GET /api/cron/jobs/paused/{draft_id}?profile=work` で保存先を確認します。
+2. 同じ URL に `expected_profile` と `expected_install` を追加し、確認したプロファイル名とインストール ID を指定します。
+3. `paused` を true にしてジョブを POST します。同一内容の再送は保存済みのジョブを返します。保存先や内容の不一致、再開済み、削除済みの場合は 409 を返します。
+
+`GET /api/cron/delivery-targets` で配信先、`GET /api/cron/blueprints` でフォームと初期値を取得できます。
+`POST /api/cron/blueprints/instantiate` に `{"blueprint":"custom-reminder","values":{"what":"休憩","time":"15:00","deliver":"local"}}` を渡すと、毎日 15 時のジョブを作成します。
+`competitor-watch` は既定の monday が繰り返しの選択肢に含まれないため、`values.recurrence` に everyday、weekdays、weekends のいずれかを指定してください。
+
 ### 会話を検索して利用状況を確認する
 
 Gateway では認証済みのリクエストで、同じ認証キーに属する保存済み会話を参照できます。
@@ -1927,7 +1940,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [hermes_cli/web_routers/chat_ws](hermes_cli/web_routers/chat_ws.rs) | [hermes_cli/web_routers/chat_ws.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/chat_ws.py) | 1.0.6 | 一部対応 | `/api/console` など5操作の経路と入力条件。処理はホスト側。API仕様の操作分類と入力定義。`VALID_CHANNEL_PATTERN` のパターン照合。`wire_inputs` で `Msg`、`Payload` の5項目を参照。上限値・既定値3件。添字で読む項目の欠落を検出（Entry）。代替項目の優先順（Payload）。任意項目の読み取りと既定値（Data、Entry）。項目の設定（Frame、ResolveKwargs）。値の比較と真偽の判定（Msg）、文字列の正規化（Data、Payload） |
 | [hermes_cli/web_routers/chat_ws_errors](hermes_cli/web_routers/chat_ws_errors.rs) | [hermes_cli/web_routers/chat_ws_errors.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/chat_ws_errors.py) | 1.0.6 | 一部対応 | 端末起動エラーの表示用分類。キー、要素、部分文字列の有無（Text） |
 | [hermes_cli/web_routers/config_env](hermes_cli/web_routers/config_env.rs) | [hermes_cli/web_routers/config_env.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/config_env.py) | 1.0.6 | 一部対応 | `/api/config` など16操作の経路と入力条件。処理はホスト側。API仕様の操作分類と2項目の既定値。設定の読み取り（name、base_url、providers ほか）。`TRANSPORT_LABELS` など4件の照合・参照。`wire_inputs` で `Payload` の1項目を参照。上限値・既定値2件。設定・実行データの読み取り（CatMeta、Existing、Profile、Raw、RawEntry）。添字で読む項目の欠落を検出（Cfg、Entry、Raw）。代替項目の優先順（Entry、RawEntry）。任意項目の読み取りと既定値（AgentCfg、Cfg、Deleg、Entry、Merged、ModelCfg、Result）、項目の取り出し・既定値の挿入（Entry、Level、ModelCfg）。項目の設定（AgentCfg、Cfg、Entry、Level、ModelCfg、Response、Row）。値の比較と真偽の判定（Entry、Result）、文字列の正規化（Deleg、Entry、ModelCfg、RawEntry） |
-| [hermes_cli/web_routers/cron](hermes_cli/web_routers/cron.rs) | [hermes_cli/web_routers/cron.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/cron.py) | 1.0.6 | 一部対応 | `/api/cron/jobs` など16操作の経路と入力条件。処理はホスト側。API仕様の操作分類と1項目の既定値。`LABELS_WITH_REASON` など2件の照合・参照。`wire_inputs` で `Body` の1項目を参照。上限値・既定値3件。設定・実行データの読み取り（Existing）。添字で読む項目の欠落を検出（Attempt、Doc、Job、Normalized、Session）。キー、要素、部分文字列の有無（Normalized、Updates）、代替項目の優先順（Job、Session）。任意項目の読み取りと既定値（Attempt、Doc、Entry、Inflight、Item、Job、Refreshed、Row、Session、Updates）、項目の取り出し・既定値の挿入（Spec）。項目の設定（Effective、Entry、Normalized、Outcome、Row）。値の比較と真偽の判定（Job、Session）、文字列の正規化（Job、Row）。定期ジョブ一覧、詳細、会話と実行記録と出力を照合した履歴。定期ジョブの作成、編集、一時停止、再開、手動実行の委譲、実行中止と削除 |
+| [hermes_cli/web_routers/cron](hermes_cli/web_routers/cron.rs) | [hermes_cli/web_routers/cron.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/cron.py) | 1.0.6 | 一部対応 | `/api/cron/jobs` など16操作の経路と入力条件。処理はホスト側。API仕様の操作分類と1項目の既定値。`LABELS_WITH_REASON` など2件の照合・参照。`wire_inputs` で `Body` の1項目を参照。上限値・既定値3件。設定・実行データの読み取り（Existing）。添字で読む項目の欠落を検出（Attempt、Doc、Job、Normalized、Session）。キー、要素、部分文字列の有無（Normalized、Updates）、代替項目の優先順（Job、Session）。任意項目の読み取りと既定値（Attempt、Doc、Entry、Inflight、Item、Job、Refreshed、Row、Session、Updates）、項目の取り出し・既定値の挿入（Spec）。項目の設定（Effective、Entry、Normalized、Outcome、Row）。値の比較と真偽の判定（Job、Session）、文字列の正規化（Job、Row）。定期ジョブ一覧、詳細、会話と実行記録と出力を照合した履歴。定期ジョブの作成、編集、一時停止、再開、手動実行の委譲、実行中止と削除。停止状態の下書きの保存先確認と再送処理、配信先一覧、テンプレートの一覧とジョブ作成 |
 | [hermes_cli/web_routers/dashboard_ui](hermes_cli/web_routers/dashboard_ui.rs) | [hermes_cli/web_routers/dashboard_ui.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/dashboard_ui.py) | 1.0.6 | 一部対応 | `/api/dashboard/themes` など19操作の経路と入力条件。処理はホスト側。API仕様の操作分類と2項目の既定値 |
 | [hermes_cli/web_routers/delegation](hermes_cli/web_routers/delegation.rs) | [hermes_cli/web_routers/delegation.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/delegation.py) | 1.0.6 | 一部対応 | `/api/delegation/routing` など4操作の経路と入力条件。処理はホスト側。API仕様の操作分類と入力定義。設定・実行データの読み取り（Current）。添字で読む項目の欠落を検出（Block、Entry、Row）。代替項目の優先順（Row）。任意項目の読み取りと既定値（Block、Entry、ModelMap、Routes、Row）。項目の設定（Block、Row）。値の比較と真偽の判定（Row） |
 | [hermes_cli/web_routers/desktop_plugins](hermes_cli/web_routers/desktop_plugins.rs) | [hermes_cli/web_routers/desktop_plugins.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/desktop_plugins.py) | 1.0.6 | 一部対応 | `/api/desktop-plugins/root` など5操作の経路と入力条件。処理はホスト側。API仕様の操作分類と入力定義。上限値・既定値1件 |

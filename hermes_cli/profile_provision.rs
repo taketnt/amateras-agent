@@ -8,6 +8,58 @@ use std::{
     sync::{Arc, LazyLock, Mutex, Weak},
 };
 
+/// An endpoint and catalog supplied for one authorized profile. Never use
+/// the launch profile's credentials to validate an editor selection.
+#[derive(Default, Clone)]
+pub struct ModelCatalog {
+    pub ids: Vec<String>,
+    pub base_url: Option<String>,
+}
+/// Validate and stage the model section without copying credentials or
+/// endpoint-specific options across providers.
+pub fn profile_model_pin(
+    current: &Value,
+    provider: &str,
+    model: &str,
+    catalog: &ModelCatalog,
+) -> Result<Value, String> {
+    use super::model_assignment::{entry_points_elsewhere, validated_main_model_selection};
+    if catalog.ids.is_empty()
+        || (!current.is_null() && !current.is_string() && !current.is_object())
+    {
+        return Err("Missing model catalog or invalid pin".into());
+    }
+    let url = catalog
+        .base_url
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or_default();
+    let (provider, model) =
+        validated_main_model_selection(provider, model, Some(url), &catalog.ids, true)?;
+    if provider == "custom" && url.is_empty() {
+        return Err("Missing custom endpoint".into());
+    }
+    let same = current["provider"] == provider && !entry_points_elsewhere(current, url);
+    let mut next = if current.is_object() {
+        current.clone()
+    } else {
+        json!({})
+    };
+    if !same {
+        // Unknown fields may also be route-specific. Retain only the
+        // cross-provider selection policy, never an old route's options.
+        if let Some(fields) = next.as_object_mut() {
+            fields.retain(|k, _| k == "switch_context_confirm_tokens");
+        }
+    }
+    next["provider"] = json!(provider);
+    next["default"] = json!(model);
+    if !url.is_empty() {
+        next["base_url"] = json!(url);
+    }
+    Ok(next)
+}
+
 type Locks = HashMap<String, Weak<Mutex<()>>>;
 static LOCKS: LazyLock<Mutex<Locks>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 

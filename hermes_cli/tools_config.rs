@@ -98,6 +98,72 @@ impl Catalog<'_> {
                 .is_some_and(|g| g.platforms.is_empty() || g.platforms.contains(platform))
     }
 
+    /// Replace the CLI checklist while retaining unrelated user-defined
+    /// entries. An empty checklist restores platform defaults.
+    pub fn replace_cli(&self, config: &Value, wanted: &Names) -> Result<Value, String> {
+        if !config.is_object()
+            || (!config["platform_toolsets"].is_null() && !config["platform_toolsets"].is_object())
+        {
+            return Err("Invalid platform settings".into());
+        }
+        if wanted.is_empty() {
+            let mut next = config.clone();
+            if let Some(obj) = next
+                .get_mut("platform_toolsets")
+                .and_then(Value::as_object_mut)
+            {
+                obj.remove("cli");
+            }
+            return Ok(next);
+        }
+        if wanted
+            .iter()
+            .any(|name| name.contains(':') || !self.configurable(name, "cli"))
+        {
+            return Err("Unknown or restricted toolset".into());
+        }
+        let old = &config["platform_toolsets"]["cli"];
+        let mut keep = Names::new();
+        if !old.is_null() {
+            if old
+                .as_array()
+                .is_some_and(|a| a.iter().any(|v| !v.is_string()))
+            {
+                return Err("Invalid saved toolsets".into());
+            }
+            for key in parse_platform_toolsets_value(old).ok_or("Invalid saved toolsets")? {
+                if !self.builtin.contains(&key)
+                    && !self.plugins.contains(&key)
+                    && key != "no_mcp"
+                    && key != "amateras-cli"
+                    && !self
+                        .groups
+                        .get_toolset(&key)
+                        .is_some_and(|g| g.bundle && key.starts_with("amateras-"))
+                {
+                    keep.insert(key);
+                }
+            }
+        }
+        let mut base = config.clone();
+        for section in [
+            "known_plugin_toolsets",
+            "known_builtin_toolsets",
+            "platform_toolsets",
+        ] {
+            if base.get(section).is_some_and(Value::is_null) {
+                base[section] = json!({});
+            }
+        }
+        base["platform_toolsets"]["cli"] = json!(keep);
+        self.propose(
+            &base,
+            "cli",
+            &wanted.iter().cloned().collect::<Vec<_>>(),
+            true,
+        )
+    }
+
     pub fn propose(
         &self,
         config: &Value,

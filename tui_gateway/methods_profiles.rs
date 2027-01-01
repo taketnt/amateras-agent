@@ -6,15 +6,26 @@ use crate::{
         hosted_room_attachments::encode_content_base64, session_controls::AuthorityConnection,
     },
     hermes_cli::{
+        config_backend::{self, read_versioned, update_config},
+        config_store::ConfigPatch,
+        model_selection_guards::{
+            combined_selection_warning, selection_warnings, SelectionContext,
+        },
+        profile_provision::{profile_model_pin, ModelCatalog},
         profiles::valid_id,
+        skills_config::{normalize_skill_names, save_disabled_skills, Names},
+        tools_config::Catalog,
         web_routers::chat_image_decode::{decode_base64, extension},
     },
-    tools::mcp::models::mcp_server_enabled,
+    tools::{
+        mcp::models::{mcp_server_enabled, write_mcp_server_enabled},
+        toolsets::Toolsets,
+    },
     utils::{env::is_truthy_value, files::mkstemp_beside},
 };
 use serde_json::{json, Map, Value};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
@@ -98,9 +109,235 @@ pub struct Inventory {
 pub trait ProfileHost {
     fn binding(&self, a: &AuthorityConnection, method: &str) -> Result<Binding, Failure>;
     fn inventory(&self, b: &Binding) -> Result<Inventory, Failure>;
+    /// Opt in to local settings writes for this specific lease.
+    fn settings(&self, _: &Binding) -> Result<Option<Settings>, Failure> {
+        Ok(None)
+    }
+    /// Check the exact proposed changes, including imported MCP transports.
+    fn approve_settings(&self, _: &Binding, _: &Value, _: &Value) -> bool {
+        false
+    }
     fn decode_yaml(&self, text: &str) -> Reply;
     fn encode_yaml(&self, document: &Value) -> Result<String, Failure>;
 }
+/// A host-approved view for one profile lease. The MCP launch catalog
+/// contains only approved raw templates, never expanded environment values.
+#[derive(Clone, Default)]
+pub struct Settings {
+    pub models: BTreeMap<String, ModelCatalog>,
+    pub contexts: Vec<SelectionContext>,
+    pub essential: Names,
+    pub groups: Toolsets,
+    pub builtin: Names,
+    pub plugins: Names,
+    pub launch_mcp: BTreeMap<String, Value>,
+    pub locks: Names,
+}
+
+#[derive(Default)]
+struct Changes {
+    sections: BTreeSet<&'static str>,
+    warning: Option<String>,
+}
+
+fn selected_names(value: &Value) -> Option<Names> {
+    let names = normalize_skill_names(value);
+    if names.iter().any(|s| s.chars().any(char::is_control)) {
+        return None;
+    }
+    Some(names)
+}
+fn reference(s: &str) -> bool {
+    let Some(key) = s.strip_prefix("${").and_then(|k| k.strip_suffix('}')) else {
+        return false;
+    };
+    !key.is_empty() && key.bytes().all(|b| b == b'_' || b.is_ascii_alphanumeric())
+}
+// Never materialize launch-profile header or environment credentials.
+fn importable(template: &Value) -> bool {
+    let Some(map) = template.as_object() else {
+        return false;
+    };
+    if !map.keys().all(|key| {
+        matches!(
+            key.as_str(),
+            "command"
+                | "args"
+                | "url"
+                | "transport"
+                | "env"
+                | "headers"
+                | "enabled"
+                | "disabled"
+                | "timeout"
+                | "connect_timeout"
+                | "tools"
+        )
+    }) {
+        return false;
+    }
+    for key in ["env", "headers"] {
+        if let Some(values) = map.get(key) {
+            if !values.as_object().is_some_and(|m| {
+                m.values().all(|v| {
+                    v.as_str().is_some_and(|s| {
+                        reference(s) || s.strip_prefix("Bearer ").is_some_and(reference)
+                    })
+                })
+            }) {
+                return false;
+            }
+        }
+    }
+    if let Some(url) = map.get("url") {
+        return url.as_str().is_some_and(|v| {
+            (v.starts_with("https://") || v.starts_with("http://"))
+                && !v.contains(['@', '?', '#'])
+                && !v.chars().any(char::is_control)
+        });
+    }
+    template["command"]
+        .as_str()
+        .is_some_and(|s| !s.trim().is_empty())
+}
+fn servers(doc: &Value, wanted: &Names, launch: &BTreeMap<String, Value>) -> Option<Value> {
+    let mut entries = match &doc["mcp_servers"] {
+        Value::Null => Map::new(),
+        Value::Object(m) => m.clone(),
+        _ => return None,
+    };
+    for name in wanted {
+        if entries.contains_key(name) {
+            continue;
+        }
+        if let Some(template) = launch.get(name) {
+            if !importable(template) {
+                return None;
+            }
+            entries.insert(name.clone(), template.clone());
+        }
+    }
+    for (name, entry) in &mut entries {
+        if entry.is_object() {
+            write_mcp_server_enabled(entry, wanted.contains(name));
+        }
+    }
+    let mut next = doc.clone();
+    if !entries.is_empty() {
+        next["mcp_servers"] = Value::Object(entries);
+    }
+    Some(next)
+}
+
+impl Settings {
+    fn plan(&self, p: &Value, doc: &mut Value) -> Changes {
+        let mut changes = Changes::default();
+        let locks = self.locks.iter().map(String::as_str).collect::<Vec<_>>();
+        let mut stage =
+            |section: &'static str, doc: &mut Value, proposed: Value, paths: &[&str]| {
+                let mut patch = ConfigPatch::default();
+                for path in paths {
+                    let pointer = format!("/{}", path.replace('.', "/"));
+                    if proposed.pointer(&pointer) == doc.pointer(&pointer) {
+                        continue;
+                    }
+                    match proposed.pointer(&pointer) {
+                        Some(v) => {
+                            patch.set.insert((*path).into(), v.clone());
+                        }
+                        None => patch.unset.push((*path).into()),
+                    }
+                }
+                if let Ok(next) = patch.apply(doc, &locks) {
+                    // Dotted legacy keys must not redirect a nested editor write.
+                    if paths.iter().any(|path| {
+                        let pointer = format!("/{}", path.replace('.', "/"));
+                        next.pointer(&pointer) != proposed.pointer(&pointer)
+                    }) {
+                        return;
+                    }
+                    *doc = next;
+                    changes.sections.insert(section);
+                }
+            };
+        let model = p["model"].as_str().unwrap_or_default().trim();
+        let provider = p["provider"]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        if let Some(catalog) = self.models.get(&provider) {
+            if let Ok(pin) = profile_model_pin(&doc["model"], &provider, model, catalog) {
+                let selected = pin["default"].as_str().unwrap_or_default();
+                let largest = self
+                    .contexts
+                    .iter()
+                    .filter(|ctx| ctx.current_model.as_deref().map(str::trim) != Some(selected))
+                    .max_by_key(|ctx| ctx.context_tokens);
+                if !is_truthy_value(&p["confirm_expensive_model"], false) {
+                    changes.warning = combined_selection_warning(&selection_warnings(
+                        selected,
+                        Some(&provider),
+                        catalog.base_url.as_deref(),
+                        doc,
+                        None,
+                        largest,
+                    ))
+                    .map(|w| w.message);
+                }
+                if changes.warning.is_none() {
+                    let mut next = doc.clone();
+                    next["model"] = pin;
+                    stage("model", doc, next, &["model"]);
+                }
+            }
+        }
+        if let Some(names) = p
+            .get("disabled_skills")
+            .filter(|v| v.is_array())
+            .and_then(selected_names)
+        {
+            let mut next = doc.clone();
+            if save_disabled_skills(&mut next, &names, None, &self.essential).is_ok() {
+                stage("skills", doc, next, &["skills.disabled"]);
+            }
+        }
+        if let Some(names) = p
+            .get("enabled_toolsets")
+            .filter(|v| v.is_array())
+            .and_then(selected_names)
+        {
+            let catalog = Catalog {
+                groups: &self.groups,
+                builtin: self.builtin.clone(),
+                plugins: self.plugins.clone(),
+            };
+            if let Ok(next) = catalog.replace_cli(doc, &names) {
+                stage(
+                    "toolsets",
+                    doc,
+                    next,
+                    &[
+                        "platform_toolsets.cli",
+                        "known_builtin_toolsets.cli",
+                        "known_plugin_toolsets.cli",
+                        "agent.disabled_toolsets",
+                    ],
+                );
+            }
+        }
+        if let Some(next) = p
+            .get("enabled_mcp_servers")
+            .filter(|v| v.is_array())
+            .and_then(selected_names)
+            .and_then(|wanted| servers(doc, &wanted, &self.launch_mcp))
+        {
+            stage("mcp_servers", doc, next, &["mcp_servers"]);
+        }
+        changes
+    }
+}
+
 pub struct WithProfiles<'a, H, P> {
     pub host: &'a mut H,
     pub profiles: &'a mut P,
@@ -378,7 +615,53 @@ impl<P: ProfileHost> Editor<'_, P> {
             .filter(Value::is_object)
             .ok_or(Failure::Configure)
     }
+    fn save_settings(&self, p: &Value, applied: &mut Value) -> Result<Option<String>, Failure> {
+        let Some(settings) = self.host.settings(&self.b)? else {
+            return Ok(None);
+        };
+        self.current()?;
+        let home = &self.b.home;
+        regular(&home.join("config.yaml")).map_err(|_| Failure::Configure)?;
+        let (source, version) = read_versioned(home).map_err(|_| Failure::Configure)?;
+        let old = config_backend::parse(&source).map_err(|_| Failure::Configure)?;
+        let mut proposed = old.clone();
+        let changes = settings.plan(p, &mut proposed);
+        if changes.warning.is_some() {
+            applied.as_object_mut().unwrap().remove("model");
+        }
+        if changes.sections.is_empty() {
+            return Ok(changes.warning);
+        }
+        if proposed != old {
+            if !self.host.approve_settings(&self.b, &old, &proposed) {
+                return Err(Failure::Denied);
+            }
+            self.current()?;
+            let receipt = update_config(home, version, |doc| {
+                if *doc != old || self.current().is_err() {
+                    return Err("stale profile".into());
+                }
+                *doc = proposed.clone();
+                Ok(())
+            })
+            .map_err(|_| Failure::Configure)?;
+            self.current()?;
+            let (saved, actual) = read_versioned(home).map_err(|_| Failure::Configure)?;
+            if actual != receipt.version
+                || config_backend::parse(&saved).map_err(|_| Failure::Configure)? != proposed
+            {
+                return Err(Failure::Configure);
+            }
+        }
+        for section in changes.sections {
+            applied[section] = json!(true);
+        }
+        Ok(changes.warning)
+    }
     fn configure(&self, p: &Value) -> Reply {
+        if config_backend::user_config_ignored() {
+            return Err(Failure::Configure);
+        }
         let mut applied = json!({});
         for (field, section) in [
             ("model", "model"),
@@ -391,6 +674,11 @@ impl<P: ProfileHost> Editor<'_, P> {
                 applied[section] = json!(false);
             }
         }
+        let warning = if applied != json!({}) {
+            self.save_settings(p, &mut applied)?
+        } else {
+            None
+        };
         let path = self.b.home.join("profile.yaml");
         let ui = p["ui_meta"].as_object();
         let description = p["description"].as_str();
@@ -449,7 +737,12 @@ impl<P: ProfileHost> Editor<'_, P> {
             .into_iter()
             .flatten()
             .any(|(_, v)| v == false);
-        Ok(json!({"ok":ok,"applied":applied}))
+        let mut result = json!({"ok":ok,"applied":applied});
+        if let Some(message) = warning {
+            result["confirm_required"] = json!(true);
+            result["confirm_message"] = json!(message);
+        }
+        Ok(result)
     }
     fn describe(&self) -> Reply {
         let inventory = self.host.inventory(&self.b)?;

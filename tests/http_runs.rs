@@ -39,8 +39,21 @@ impl Server {
         remember: bool,
         progress: Option<&str>,
     ) -> Self {
+        Self::with_origins(path, key, policy, remember, progress, None)
+    }
+    fn with_origins(
+        path: std::path::PathBuf,
+        key: &str,
+        policy: &str,
+        remember: bool,
+        progress: Option<&str>,
+        origins: Option<&str>,
+    ) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_amateras"));
         command.env_clear();
+        if let Some(value) = origins {
+            command.env("AMATERAS_API_SERVER_CORS_ORIGINS", value);
+        }
         if let Some(value) = progress {
             command.env("AMATERAS_API_SERVER_TOOL_PROGRESS_EVENTS", value);
         }
@@ -1446,7 +1459,7 @@ fn discovery_routes_match_listener() {
     assert_eq!(caps["object"], "hermes.api_server.capabilities");
     assert_eq!(caps["auth"], json!({"type":"bearer","required":true}));
     assert_eq!(caps["features"]["runs_idempotency"]["durable"], true);
-    for name in ["run_unknown_resolution", "skills_api"] {
+    for name in ["run_unknown_resolution", "audio_api"] {
         assert_eq!(caps["features"][name], false);
         assert!(caps["endpoints"].get(name).is_none());
     }
@@ -5007,5 +5020,591 @@ mod session_stream {
         let s = start();
         patch(&s, "/api/sessions/x", json!({"archived":true}));
         assert_eq!(s.request(URL, AUTH, BODY).0, 409);
+    }
+}
+
+mod session_model {
+    use super::{session_api::*, session_chat::*, *};
+    const URL: &str = "/api/sessions/x/model";
+    fn init() -> Server {
+        let s = Server::start();
+        make(&s, "x");
+        s
+    }
+    fn accept(s: &Server, effort: &str) -> Value {
+        call(
+            s,
+            "POST",
+            URL,
+            json!({"model":"amateras","model_options":{"reasoning_effort":effort}}),
+            200,
+        )
+    }
+    #[test]
+    fn ack() {
+        let s = init();
+        let lock = accept(&s, "high");
+        assert_eq!(lock["object"], "hermes.session.model_lock");
+        assert_eq!(lock["session_id"], "x");
+        assert_eq!(lock["runtime"]["model_lock"], "accepted");
+        assert_eq!(lock["runtime"]["provider"], "stdio");
+        assert_eq!(
+            lock["runtime"]["model"],
+            probe(&s, "/v1/models")["data"][0]["id"]
+        );
+    }
+    #[test]
+    fn list() {
+        let s = init();
+        accept(&s, "high");
+        let v = probe(&s, ROOT);
+        assert_eq!(v["data"][0]["has_model_config"], true);
+        assert_eq!(v["data"][0]["model"], "amateras");
+        assert!(!v.to_string().contains("high"));
+    }
+    #[test]
+    fn restart() {
+        let s = init();
+        accept(&s, "high");
+        let mut s = s.restart("local-test");
+        let v = pair(&mut s, "/api/sessions/x");
+        assert_eq!(read_runtime(&v), "session_model_lock");
+        let r = probe(&s, &format!("/v1/runs/{}", v["run_id"].as_str().unwrap()));
+        assert_eq!(r["runtime"], v["runtime"]);
+    }
+    fn read_runtime(v: &Value) -> &str {
+        v["runtime"]["route_source"].as_str().unwrap()
+    }
+    #[test]
+    fn forwarded() {
+        let mut s = init();
+        accept(&s, "high");
+        let (_, turn) = talk(&mut s, "/api/sessions/x", json!({"message":"hi"}));
+        assert_eq!(turn["reasoning_effort"], "high");
+        assert!(turn.get("model_options").is_none());
+    }
+    #[test]
+    fn one_turn() {
+        let mut s = init();
+        accept(&s, "low");
+        let (_, first) = talk(
+            &mut s,
+            "/api/sessions/x",
+            json!({"message":"hi","model_options":{"reasoning":{"enabled":false}}}),
+        );
+        assert_eq!(first["reasoning_effort"], "none");
+        let (_, next) = talk(&mut s, "/api/sessions/x", json!({"message":"bye"}));
+        assert_eq!(next["reasoning_effort"], "low");
+    }
+    #[test]
+    fn replaces() {
+        let mut s = init();
+        accept(&s, "low");
+        accept(&s, "medium");
+        let (_, turn) = talk(&mut s, "/api/sessions/x", json!({"message":"hi"}));
+        assert_eq!(turn["reasoning_effort"], "medium");
+    }
+    #[test]
+    fn clears_options() {
+        let mut s = init();
+        accept(&s, "low");
+        call(&s, "POST", URL, json!({"provider":"stdio"}), 200);
+        let (_, turn) = talk(&mut s, "/api/sessions/x", json!({"message":"hi"}));
+        assert!(turn.get("reasoning_effort").is_none());
+    }
+    #[test]
+    fn no_leak() {
+        let mut s = init();
+        accept(&s, "medium");
+        let p = make(&s, "y");
+        let (v, r) = talk(&mut s, &p, json!({"message":"other"}));
+        assert!(v["runtime"].get("model_lock").is_none());
+        assert!(r.get("reasoning_effort").is_none());
+    }
+    #[test]
+    fn fork() {
+        let mut s = init();
+        accept(&s, "high");
+        call(&s, "POST", "/api/sessions/x/fork", json!({"id":"y"}), 201);
+        accept(&s, "low");
+        let (_, r) = talk(&mut s, "/api/sessions/y", json!({"message":"child"}));
+        assert_eq!(r["reasoning_effort"], "high");
+    }
+    #[test]
+    fn reject_keeps_prior() {
+        let mut s = init();
+        accept(&s, "high");
+        call(&s, "POST", URL, json!({"model":"other"}), 409);
+        let (_, r) = talk(&mut s, "/api/sessions/x", json!({"message":"hi"}));
+        assert_eq!(r["reasoning_effort"], "high");
+    }
+    #[test]
+    fn streamed() {
+        let mut s = init();
+        accept(&s, "low");
+        respond(&mut s);
+        let (code, h, b) = s.request("/api/sessions/x/chat/stream", AUTH, r#"{"message":"hi"}"#);
+        assert_eq!(code, 200);
+        let f = frames(&h, &b);
+        for i in [0, 2, 3] {
+            assert_eq!(read_runtime(&f[i]), "session_model_lock");
+        }
+        assert_eq!(read_turn(&mut s)["reasoning_effort"], "low");
+    }
+    #[test]
+    fn busy() {
+        let mut s = init().policy("local-test", ASK, false);
+        send_calls(
+            &mut s,
+            vec![tool_call(
+                "a",
+                json!({"todos":[{"id":"1","content":"pending"}]}),
+            )],
+        );
+        call(
+            &s,
+            "POST",
+            "/api/sessions/x/chat",
+            json!({"message":"start"}),
+            202,
+        );
+        call(&s, "POST", URL, json!({"model":"amateras"}), 409);
+    }
+    #[test]
+    fn replay_preserves_original() {
+        let mut s = init();
+        let h = format!("{AUTH}Idempotency-Key: previous\r\n");
+        let path = "/api/sessions/x/chat";
+        let body = r#"{"message":"hello"}"#;
+        respond(&mut s);
+        let (code, _, first) = s.request(path, &h, body);
+        assert_eq!(code, 200);
+        accept(&s, "high");
+        let (code, h, last) = s.request(path, &h, body);
+        assert_eq!(code, 200);
+        assert_eq!(first, last);
+        assert!(h.contains("idempotency-replayed: true"));
+    }
+    fn reject(v: Value, status: u16) {
+        let s = init();
+        call(&s, "POST", URL, v, status);
+        assert_eq!(
+            probe(&s, "/api/sessions/x")["session"]["has_model_config"],
+            false
+        );
+    }
+    #[test]
+    fn empty() {
+        reject(json!({}), 400);
+    }
+    #[test]
+    fn wrong_model() {
+        reject(json!({"model":"remote"}), 409);
+    }
+    #[test]
+    fn wrong_provider() {
+        reject(json!({"model":"amateras","provider":"other"}), 409);
+    }
+    #[test]
+    fn bad_provider() {
+        reject(json!({"provider":42}), 400);
+    }
+    #[test]
+    fn no_secrets() {
+        reject(json!({"model":"amateras","api_key":"secret-system"}), 400);
+    }
+    #[test]
+    fn no_routes() {
+        reject(json!({"model":"amateras","base_url":"other"}), 400);
+    }
+    #[test]
+    fn invalid_option() {
+        reject(
+            json!({"model":"amateras","model_options":{"reasoning_effort":"invalid"}}),
+            400,
+        );
+    }
+    #[test]
+    fn no_disable() {
+        reject(json!({"model":"amateras","require_model_lock":false}), 400);
+    }
+    #[test]
+    fn auth() {
+        let s = init();
+        assert_eq!(s.request(URL, "", "{}").0, 401);
+    }
+    #[test]
+    fn not_found() {
+        let s = Server::start();
+        call(&s, "POST", URL, json!({"model":"amateras"}), 404);
+    }
+    #[test]
+    fn deleted() {
+        let s = init();
+        accept(&s, "low");
+        call(&s, "DELETE", "/api/sessions/x", json!({}), 200);
+        call(&s, "POST", URL, json!({"model":"amateras"}), 404);
+    }
+}
+
+mod inventory_api {
+    use super::*;
+    const SKILLS: &str = "/v1/skills";
+    const TOOLS: &str = "/v1/toolsets";
+    fn skill(s: &Server, path: &str, name: &str, description: &str) {
+        let dir = s.2.join("skills").join(path);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("SKILL.md"),
+            format!("---\nname: {name}\ndescription: {description}\n---\nprivate-marker"),
+        )
+        .unwrap();
+    }
+    #[test]
+    fn discovery() {
+        let s = Server::start();
+        let caps = probe(&s, "/v1/capabilities");
+        assert_eq!(caps["features"]["skills_api"], true);
+        assert_eq!(caps["features"]["session_model_lock"], true);
+        for (k, p) in [("skills", SKILLS), ("toolsets", TOOLS)] {
+            assert_eq!(caps["endpoints"][k], json!({"method":"GET","path":p}));
+        }
+        assert_eq!(
+            caps["endpoints"]["session_model_lock"],
+            json!({"method":"POST","path":"/api/sessions/{session_id}/model"})
+        );
+    }
+    #[test]
+    fn bearer() {
+        let s = Server::start();
+        for url in [SKILLS, TOOLS] {
+            assert_eq!(s.request(url, "", "").0, 401);
+        }
+    }
+    #[test]
+    fn get_only() {
+        let s = Server::start();
+        for url in [SKILLS, TOOLS] {
+            assert_eq!(s.request(url, AUTH, "{}").0, 404);
+            assert_eq!(s.method("DELETE", url, AUTH, "").0, 404);
+        }
+    }
+    #[test]
+    fn empty() {
+        let s = Server::start();
+        assert_eq!(probe(&s, SKILLS), json!({"object":"list","data":[]}));
+    }
+    #[test]
+    fn local() {
+        let s = Server::start();
+        skill(&s, "docs/demo", "demo", "日本語");
+        let v = probe(&s, SKILLS);
+        let row = &v["data"][0];
+        assert_eq!(row["name"], "demo");
+        assert_eq!(row["category"], "docs");
+        assert_eq!(row["description"], "日本語");
+        assert_eq!(row["enabled"], true);
+        assert!(!v.to_string().contains("private-marker"));
+        assert!(!v.to_string().contains(s.2.to_str().unwrap()));
+    }
+    #[test]
+    fn ordered() {
+        let s = Server::start();
+        skill(&s, "z/alpha", "alpha", "A");
+        skill(&s, "a/zulu", "zulu", "Z");
+        skill(&s, "a/beta", "beta", "B");
+        let v = probe(&s, SKILLS);
+        assert_eq!(probe(&s, "/v1/skills?client=local"), v);
+        let names: Vec<_> = v["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["beta", "zulu", "alpha"]);
+    }
+    #[test]
+    fn reload() {
+        let s = Server::start();
+        skill(&s, "docs/demo", "demo", "before");
+        assert_eq!(probe(&s, SKILLS)["data"][0]["description"], "before");
+        skill(&s, "docs/demo", "demo", "after");
+        assert_eq!(probe(&s, SKILLS)["data"][0]["description"], "after");
+    }
+    #[test]
+    fn disabled() {
+        let s = Server::start();
+        skill(&s, "docs/demo", "demo", "demo");
+        std::fs::write(s.2.join("config.yaml"), "skills:\n  disabled: [demo]\n").unwrap();
+        let v = probe(&s, SKILLS);
+        assert_eq!(v["data"][0]["name"], "demo");
+        assert_eq!(v["data"][0]["enabled"], false);
+    }
+    #[test]
+    fn hidden() {
+        let s = Server::start();
+        skill(&s, ".private/demo", "demo", "secret");
+        assert_eq!(probe(&s, SKILLS)["data"], json!([]));
+    }
+    #[cfg(unix)]
+    #[test]
+    fn no_link() {
+        let s = Server::start();
+        skill(&s, ".private/demo", "demo", "secret");
+        std::os::unix::fs::symlink(s.2.join("skills/.private/demo"), s.2.join("skills/linked"))
+            .unwrap();
+        assert_eq!(probe(&s, SKILLS)["data"], json!([]));
+    }
+    #[test]
+    fn malformed_profile() {
+        let s = Server::start();
+        std::fs::write(s.2.join("config.yaml"), "credentials: [private-marker\n").unwrap();
+        let (code, _, body) = s.request(SKILLS, AUTH, "");
+        assert_eq!(code, 500, "{body}");
+        assert!(!body.contains("private-marker"));
+        assert!(!body.contains(s.2.to_str().unwrap()));
+    }
+    #[test]
+    fn concrete() {
+        let s = Server::start();
+        let v = probe(&s, TOOLS);
+        assert_eq!(v["platform"], "api_server");
+        assert_eq!(v["data"].as_array().unwrap().len(), 1);
+        let row = &v["data"][0];
+        assert_eq!(row["name"], "todo");
+        assert_eq!(row["tools"], json!(["todo_list"]));
+        assert_eq!(row["enabled"], true);
+        assert_eq!(row["configured"], true);
+    }
+    #[test]
+    fn denied() {
+        let s = Server::start().policy("local-test", r#"{"todo_list":"deny"}"#, false);
+        let v = probe(&s, TOOLS);
+        assert_eq!(v["data"][0]["enabled"], false);
+        assert_eq!(v["data"][0]["configured"], true);
+    }
+    #[test]
+    fn ask() {
+        let s = Server::start().policy("local-test", ASK, false);
+        assert_eq!(probe(&s, TOOLS)["data"][0]["enabled"], true);
+    }
+    #[test]
+    fn wildcard() {
+        let s = Server::start().policy("local-test", r#"{"*":"deny"}"#, false);
+        assert_eq!(probe(&s, TOOLS)["data"][0]["enabled"], false);
+    }
+}
+
+mod browser_origins {
+    use super::*;
+    const ORIGIN: &str = "Origin: https://app.example\r\n";
+    const CONFIG: &str = " , https://app.example , http://localhost:5000,https://app.example, ";
+    fn configured(origins: &str) -> Server {
+        Server::with_origins(
+            Server::fresh_path(),
+            "local-test",
+            "{}",
+            false,
+            None,
+            Some(origins),
+        )
+    }
+    fn options(s: &Server, origin: &str) -> (u16, String, String) {
+        s.method("OPTIONS","/api/sessions",&format!("{origin}Access-Control-Request-Method: POST\r\nAccess-Control-Request-Headers: authorization,content-type\r\n"),"")
+    }
+    fn get(s: &Server, value: &str) -> (u16, String, String) {
+        s.request(
+            "/v1/capabilities",
+            &format!("{AUTH}Origin: {value}\r\n"),
+            "",
+        )
+    }
+    #[test]
+    fn defaults() {
+        let s = Server::start();
+        assert_eq!(probe(&s, "/v1/capabilities")["features"]["cors"], false);
+        assert_eq!(options(&s, ORIGIN).0, 403);
+        assert_eq!(get(&s, "https://app.example").0, 403);
+    }
+    #[test]
+    fn native() {
+        let s = configured(CONFIG);
+        let (code, h, b) = s.request("/v1/capabilities", AUTH, "");
+        assert_eq!(code, 200);
+        assert!(!h.contains("access-control-"));
+        assert_eq!(
+            serde_json::from_str::<Value>(&b).unwrap()["features"]["cors"],
+            true
+        );
+    }
+    #[test]
+    fn preflight() {
+        let s = configured(CONFIG);
+        let (code, h, body) = options(&s, ORIGIN);
+        assert_eq!(code, 200);
+        assert!(body.is_empty());
+        assert_eq!(
+            h.matches("access-control-allow-origin: https://app.example")
+                .count(),
+            1
+        );
+        assert!(h.contains("vary: origin") && h.contains("access-control-max-age: 600"));
+        assert!(h.contains("access-control-allow-methods: get, post, delete, options"));
+        assert!(h.contains("access-control-allow-headers: authorization, content-type, idempotency-key, x-hermes-session-id"));
+        assert!(!h.contains("allow-credentials"));
+    }
+    #[test]
+    fn missing_origin() {
+        let s = configured("*");
+        assert_eq!(options(&s, "").0, 403);
+    }
+    #[test]
+    fn forbidden() {
+        let s = configured(CONFIG);
+        let (code, h, _) = options(&s, "Origin: https://other.example\r\n");
+        assert_eq!(code, 403);
+        assert!(!h.contains("access-control-allow-origin"));
+    }
+    #[test]
+    fn failure_headers() {
+        let s = configured(CONFIG);
+        let (code, h, _) = s.request("/v1/models", ORIGIN, "");
+        assert_eq!(code, 401);
+        assert!(h.contains("access-control-allow-origin: https://app.example"));
+        assert!(h.contains("x-content-type-options: nosniff"));
+        assert!(h.contains("cache-control: no-store"));
+    }
+    #[test]
+    fn disallowed_no_effect() {
+        let s = configured(CONFIG);
+        let (code, h, _) = s.request(
+            "/api/sessions",
+            &format!("{AUTH}Origin: https://other.example\r\n"),
+            r#"{"id":"x"}"#,
+        );
+        assert_eq!(code, 403);
+        assert!(!h.contains("access-control-allow-origin"));
+        assert_eq!(probe(&s, "/api/sessions")["data"], json!([]));
+    }
+    #[test]
+    fn wildcard() {
+        let s = configured("https://app.example,*");
+        let (code, h, _) = get(&s, "https://other.example");
+        assert_eq!(code, 200);
+        assert!(h.contains("access-control-allow-origin: *"));
+        assert!(!h.contains("vary: origin"));
+        assert!(!h.contains("allow-credentials"));
+    }
+    #[test]
+    fn wildcard_auth() {
+        let s = configured("*");
+        assert_eq!(s.request("/v1/models", ORIGIN, "").0, 401);
+    }
+    #[test]
+    fn ports() {
+        let s = configured(CONFIG);
+        assert_eq!(get(&s, "http://localhost:5000").0, 200);
+        for value in [
+            "http://localhost",
+            "http://localhost:5001",
+            "https://localhost:5000",
+        ] {
+            assert_eq!(get(&s, value).0, 403);
+        }
+    }
+    #[test]
+    fn exact_match() {
+        let s = configured(CONFIG);
+        for value in [
+            "https://app.example.invalid",
+            "http://app.example",
+            "https://sub.app.example",
+            "null",
+        ] {
+            assert_eq!(get(&s, value).0, 403);
+        }
+    }
+    #[test]
+    fn duplicates() {
+        let s = configured("*");
+        let (code, h, _) = s.request("/v1/models", &format!("{AUTH}{ORIGIN}{ORIGIN}"), "");
+        assert_eq!(code, 400);
+        assert!(!h.contains("access-control-allow-origin"));
+    }
+    #[test]
+    fn malformed() {
+        let s = configured("*");
+        for value in [
+            "https://app.example/path",
+            "https://a,b",
+            "https://a b",
+            "https://u@host",
+            "https://app.example:bad",
+            "file:///tmp",
+            "*",
+        ] {
+            assert_eq!(get(&s, value).0, 403, "{value}");
+        }
+    }
+    #[test]
+    fn ipv6() {
+        let s = configured("http://[::1]:8765,https://[::1]");
+        assert_eq!(get(&s, "http://[::1]:8765").0, 200);
+        assert_eq!(get(&s, "https://[::1]").0, 200);
+    }
+    #[test]
+    fn opaque() {
+        let s = configured("null");
+        assert_eq!(get(&s, "null").0, 200);
+    }
+    #[test]
+    fn empty() {
+        let s = configured(" , , ");
+        assert_eq!(get(&s, "https://app.example").0, 403);
+    }
+    #[test]
+    fn stream() {
+        let mut s = configured(CONFIG);
+        session_api::make(&s, "x");
+        respond(&mut s);
+        let (code, h, b) = s.request(
+            "/api/sessions/x/chat/stream",
+            &format!("{AUTH}{ORIGIN}"),
+            r#"{"message":"one"}"#,
+        );
+        assert_eq!(code, 200);
+        assert!(h.contains("access-control-allow-origin: https://app.example"));
+        assert!(h.contains("vary: origin"));
+        assert_eq!(frames(&h, &b)[2]["content"], "ok");
+    }
+    #[test]
+    fn invalid_startup() {
+        let dir = Server::fresh_path();
+        let result = Command::new(env!("CARGO_BIN_EXE_amateras"))
+            .env_clear()
+            .env("AMATERAS_HOME", &dir)
+            .env("AMATERAS_API_SERVER_KEY", "local-test")
+            .env(
+                "AMATERAS_API_SERVER_CORS_ORIGINS",
+                "https://user:private-marker@example.org",
+            )
+            .args(["gateway", "0"])
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut child = result;
+        let mut first = String::new();
+        BufReader::new(child.stderr.take().unwrap())
+            .read_line(&mut first)
+            .unwrap();
+        if first.contains("Listening") {
+            let _ = child.kill();
+        }
+        assert!(!child.wait().unwrap().success());
+        std::fs::remove_dir_all(dir).unwrap();
+        assert!(
+            first.contains("AMATERAS_API_SERVER_CORS_ORIGINS") && !first.contains("private-marker"),
+            "{first}"
+        );
     }
 }

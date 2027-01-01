@@ -140,6 +140,28 @@ fn configure(home: &Path, version: ExpectedVersion, config: &Value, rows: &[Valu
     Ok("Saved local skill selection.".into())
 }
 
+type LocalInventory = (Value, ExpectedVersion, Vec<Value>);
+fn local_inventory(home: &Path) -> Result<LocalInventory, (i32, String)> {
+    if !home.is_absolute() || home.is_symlink() {
+        return Err((1, "Invalid profile directory.".into()));
+    }
+    let (raw, version) = if config_backend::user_config_ignored() {
+        (String::new(), ExpectedVersion::Missing)
+    } else {
+        config_backend::read_versioned(home).map_err(|e| (1, e))?
+    };
+    let cfg = skills_config::read_selection(&raw).map_err(|s| (1, s.into()))?;
+    let disabled = skills_config::get_disabled_skills(&cfg, None, &Names::new());
+    let rows = inventory(&home.join("skills"), &disabled).map_err(error)?;
+    Ok((cfg, version, rows))
+}
+pub(crate) fn gateway_inventory() -> Result<Vec<Value>, &'static str> {
+    let unavailable = "skills_unavailable";
+    let home = get_amateras_home().map_err(|_| unavailable)?;
+    local_inventory(&home)
+        .map(|(_, _, rows)| rows)
+        .map_err(|_| unavailable)
+}
 fn run_at(home: &Path, args: &Value) -> Output {
     let action = args["skills_action"].as_str().unwrap_or_default();
     if action.is_empty() {
@@ -153,17 +175,7 @@ fn run_at(home: &Path, args: &Value) -> Output {
             "Only local skill discovery and configuration are available.".into(),
         ));
     }
-    if !home.is_absolute() || home.is_symlink() {
-        return Err((1, "Invalid profile directory.".into()));
-    }
-    let (raw, version) = if config_backend::user_config_ignored() {
-        (String::new(), ExpectedVersion::Missing)
-    } else {
-        config_backend::read_versioned(home).map_err(|e| (1, e))?
-    };
-    let cfg = skills_config::read_selection(&raw).map_err(|s| (1, s.into()))?;
-    let disabled = skills_config::get_disabled_skills(&cfg, None, &Names::new());
-    let mut rows = inventory(&home.join("skills"), &disabled).map_err(error)?;
+    let (cfg, version, mut rows) = local_inventory(home)?;
     match action {
         "config" => return configure(home, version, &cfg, &rows),
         "inspect" => {

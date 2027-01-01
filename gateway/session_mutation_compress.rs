@@ -1,5 +1,6 @@
 //! Explicit manual compression preparation. Preview never calls the summary provider.
 use super::session_policy::{decode, PolicyResult};
+use crate::hermes_cli::partial_compress as shared;
 use serde_json::{json, Value};
 #[derive(Clone, Debug)]
 pub struct CompressRequest {
@@ -27,37 +28,12 @@ pub fn compress_request(payload: &Value) -> PolicyResult<CompressRequest> {
         focus_topic: None,
     };
     if obj.keys().all(|k| k == "focus") {
-        let mut words = vec![];
-        for word in focus.split_whitespace() {
-            match word.to_ascii_lowercase().as_str() {
-                "--preview" | "--dry-run" | "--dryrun" => r.preview = true,
-                "--aggressive" => return Err("unsupported_compress_options"),
-                _ => words.push(word),
-            }
+        let (cleaned, preview, aggressive) = shared::extract_compress_flags(focus);
+        if aggressive {
+            return Err("unsupported_compress_options");
         }
-        let cleaned = words.join(" ");
-        let lower = cleaned.to_ascii_lowercase();
-        let mut tokens = lower
-            .strip_prefix("up to ")
-            .filter(|s| s.starts_with("here"))
-            .unwrap_or(&lower)
-            .split_whitespace();
-        let first = tokens.next().unwrap_or("");
-        let second = tokens.next();
-        if first == "here"
-            || (matches!(first, "-k" | "--keep") && second.is_some())
-            || first.starts_with("--keep=")
-        {
-            r.partial = true;
-            r.keep_last = first
-                .strip_prefix("--keep=")
-                .or(second)
-                .and_then(|s| s.parse::<i64>().ok())
-                .unwrap_or(2)
-                .clamp(1, 100) as usize;
-        } else if !cleaned.is_empty() {
-            r.focus_topic = Some(cleaned);
-        }
+        r.preview = preview;
+        (r.partial, r.keep_last, r.focus_topic) = shared::parse_partial_compress_args(&cleaned);
     } else {
         if let Some(v) = obj.get("preview") {
             r.preview = v.as_bool().ok_or("invalid_params")?;
@@ -78,49 +54,21 @@ pub fn compress_request(payload: &Value) -> PolicyResult<CompressRequest> {
     Ok(r)
 }
 pub fn split_history<'a>(messages: &'a [Value], r: &CompressRequest) -> (&'a [Value], &'a [Value]) {
-    let mut boundary = 0;
     if r.partial {
-        let mut seen = 0;
-        for (i, m) in messages.iter().enumerate().rev() {
-            if m["role"] == "user" {
-                boundary = i;
-                seen += 1;
-                if seen >= r.keep_last {
-                    break;
-                }
-            }
-        }
-    }
-    messages.split_at(if boundary > 0 {
-        boundary
+        shared::split_history_for_partial_compress(messages, r.keep_last)
     } else {
-        messages.len()
-    })
+        messages.split_at(messages.len())
+    }
 }
 pub fn compress_preview_fields(messages: &[Value], r: &CompressRequest, tokens: usize) -> Value {
-    let (head, tail) = split_history(messages, r);
-    let mut lines = vec![
-        "Preview — no changes made.".to_string(),
-        format!(
-            "Would compress {} of {} message(s) (~{tokens} tokens currently in context).",
-            head.len(),
-            messages.len()
-        ),
-    ];
-    if !tail.is_empty() {
-        lines.push(format!(
-            "Keeping the last {} exchange(s) ({} messages) verbatim.",
-            r.keep_last,
-            tail.len()
-        ));
-    } else if r.partial {
-        lines.push("The split keeps everything. Full compression would be used.".into());
-    }
-    if let Some(topic) = &r.focus_topic {
-        lines.push(format!("Focus topic: \"{topic}\""));
-    }
-    lines.push("Run the command again without --preview to apply.".into());
-    json!({"status":"preview","lines":lines,"head_count":head.len(),"tail_count":tail.len(),"message_count":messages.len()})
+    let report = shared::summarize_compress_preview(
+        messages,
+        r.partial,
+        r.keep_last,
+        r.focus_topic.as_deref(),
+        tokens,
+    );
+    json!({"status":"preview","lines":report["lines"],"head_count":report["head_count"],"tail_count":report["tail_count"],"message_count":report["total"]})
 }
 pub fn prepare_compress(
     payload: &Value,
@@ -155,30 +103,14 @@ pub fn prepare_compress(
             json!({"status":"noop","summary":{"before_tokens":before,"after_tokens":before,"messages_removed":0}}),
         );
     }
-    let mut skip = 0;
-    if let (Some(last), Some(first)) = (compressed.last_mut(), tail.first()) {
-        if last["role"] == first["role"]
-            && matches!(first["role"].as_str(), Some("user" | "assistant"))
-        {
-            if let (Some(a), Some(b)) = (last["content"].as_str(), first["content"].as_str()) {
-                let merged = format!("{a}\n\n{b}");
-                if last["_data_use"] == first["_data_use"] && last["data_use"] == first["data_use"]
-                {
-                    last["content"] = json!(merged);
-                    skip = 1;
-                }
-            }
-            if skip == 0 {
-                let role = if first["role"] == "user" {
-                    "assistant"
-                } else {
-                    "user"
-                };
-                compressed.push(json!({"role":role,"content":""}));
-            }
+    // Keep opaque provider-specific labels on separate turns. The shared
+    // join combines the public data-use requirements on text boundaries.
+    if let (Some(last), Some(first)) = (compressed.last(), tail.first()) {
+        if last["role"] == first["role"] && last["_data_use"] != first["_data_use"] {
+            compressed.push(json!({"role":"assistant","content":""}));
         }
     }
-    compressed.extend_from_slice(&tail[skip..]);
+    let compressed = shared::rejoin_compressed_head_and_tail(compressed, tail);
     let after = estimate(&compressed);
     let mut out = prepared.clone();
     out["summary"] = json!({"before_tokens":before,"after_tokens":after,

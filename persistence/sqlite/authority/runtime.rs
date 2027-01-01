@@ -154,10 +154,12 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
             }
             let branch = matches!(command, MutationCommand::Branch(_));
             let v = picks::local_snapshot(db, session_id, !branch)?;
+            if (branch || matches!(command, MutationCommand::Compress(_)))
+                && v["receipt"]["principal_id"] != principal_id
+            {
+                return Err(refuse("permission_denied"));
+            }
             if branch {
-                if v["receipt"]["principal_id"] != principal_id {
-                    return Err(refuse("permission_denied"));
-                }
                 let target = v["target"]
                     .as_str()
                     .ok_or_else(|| refuse("storage_unavailable"))?;
@@ -245,7 +247,7 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
             same_owner: &same_owner,
             media_root: media_root.map(std::path::Path::new),
         });
-        if deleting {
+        if deleting || matches!(command, MutationCommand::Compress(_)) {
             self.ownership.assert_profile_owner()?
         }
         let owner = u64::try_from(epoch).map_err(|_| refuse("stale_epoch"))?;
@@ -480,6 +482,53 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
             guards::delete_footprint(db, &session_id.0, &|a, b| {
                 self.ownership.same_history_owner(a, b, owner)
             })
+        })
+    }
+}
+
+impl CompressionRuntime for SQLiteSessionRuntimeRepository {
+    fn compression_input(
+        &self,
+        epoch: i64,
+        profile: &str,
+        principal: &str,
+        sid: &str,
+        snapshot: &Value,
+    ) -> RuntimeResult<(Vec<Value>, String)> {
+        self.ownership.assert_profile_owner()?;
+        self.read(|db| {
+            fence(db, epoch)?;
+            let current = picks::validate_prepared(db, sid, snapshot)?;
+            if current["receipt"]["profile_id"] != profile
+                || current["receipt"]["principal_id"] != principal
+            {
+                return Err(refuse("permission_denied"));
+            }
+            let target = current["target"]
+                .as_str()
+                .ok_or_else(|| refuse("storage_unavailable"))?;
+            super::_mutation_publish::compression_input(db, target)
+        })
+    }
+    fn compression_current(
+        &self,
+        epoch: i64,
+        profile: &str,
+        principal: &str,
+        sid: &str,
+        target: &str,
+        generation: i64,
+    ) -> RuntimeResult<bool> {
+        self.ownership.assert_profile_owner()?;
+        self.read(|db| {
+            fence(db, epoch)?;
+            if session(db, sid)?.1 != generation {
+                return Ok(false);
+            }
+            let current = picks::local_snapshot(db, sid, false)?;
+            Ok(current["target"] == target
+                && current["receipt"]["profile_id"] == profile
+                && current["receipt"]["principal_id"] == principal)
         })
     }
 }

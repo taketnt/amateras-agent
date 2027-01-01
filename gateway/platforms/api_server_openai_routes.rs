@@ -855,6 +855,7 @@ pub struct CompletionRequest {
     pub(super) truncate: bool,
     pub history: Vec<Value>,
     pub(super) context_id: Option<String>,
+    pub(super) options: Value,
     pub input: String,
     pub stream: bool,
     pub chat: bool,
@@ -897,7 +898,11 @@ impl CompletionRequest {
         if body.as_object().ok_or(invalid)?.keys().any(|k| {
             !matches!(
                 k.as_str(),
-                "input" | "instructions" | "conversation_history" | "previous_response_id"
+                "input"
+                    | "instructions"
+                    | "conversation_history"
+                    | "previous_response_id"
+                    | "model_options"
             )
         }) {
             return Err(invalid);
@@ -913,6 +918,7 @@ impl CompletionRequest {
         for (key, v) in body.as_object().ok_or(invalid)? {
             match key.as_str() {
                 "model" if v == LOCAL_MODEL => {}
+                "model_options" => {}
                 "store" if v == false || (!chat && v == true) => {}
                 "previous_response_id" | "conversation"
                     if !chat
@@ -942,7 +948,11 @@ impl CompletionRequest {
             return Err(invalid);
         }
         let raw = &body[field];
+        let options = super::api_server_request_options::local_turn_options(body)?;
         let mut context = json!({});
+        if !options.is_null() {
+            context["model_options"] = options.clone();
+        }
         let rows = if chat {
             let messages = raw.as_array().ok_or(invalid)?;
             validate_local_messages(messages, false, true)?;
@@ -995,6 +1005,7 @@ impl CompletionRequest {
             // Runs bind the complete wire body, including overridden history.
             None
         } else if store
+            || !options.is_null()
             || conversation.is_some()
             || previous.is_some()
             || rows.len() > 1
@@ -1057,6 +1068,7 @@ impl CompletionRequest {
             truncate: body["truncation"] == "auto",
             history,
             context_id,
+            options,
             input,
             stream,
             chat,

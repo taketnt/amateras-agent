@@ -454,6 +454,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod wire_ownership_tests {
     use super::*;

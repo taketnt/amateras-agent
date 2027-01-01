@@ -307,3 +307,10 @@ crate::native::inputs::fields! {
 }
 
 pub const REUSE_CANDIDATE_LIMIT: usize = 5;
+
+crate::native::inputs::required! {
+    Entry {
+        container_path,
+        host_path,
+    }
+}

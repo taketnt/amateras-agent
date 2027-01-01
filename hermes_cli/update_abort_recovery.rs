@@ -142,6 +142,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Detail {
+        systemd_unit,
+    }
+    Entry {
+        pid,
+    }
+    RawServe {
+        failed,
+        verified,
+    }
+    Row {
+        pid,
+    }
+    ServeUnits {
+        failed,
+        verified,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

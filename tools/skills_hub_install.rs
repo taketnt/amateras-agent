@@ -62,3 +62,14 @@ crate::native::inputs::fields! {
 }
 
 pub const INSTALL_LOCK_TIMEOUT_S: f64 = 600.0;
+
+crate::native::inputs::required! {
+    Entry {
+        install_path,
+        source,
+        trust_level,
+    }
+    Row {
+        name,
+    }
+}

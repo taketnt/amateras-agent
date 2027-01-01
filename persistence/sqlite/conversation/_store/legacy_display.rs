@@ -88,3 +88,11 @@ pub fn legacy_display_page_with_cursor(
         })
     })
 }
+
+crate::native::inputs::required! {
+    Row {
+        active,
+        id,
+        message_uid,
+    }
+}

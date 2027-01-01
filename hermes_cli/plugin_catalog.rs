@@ -309,6 +309,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Raw {
+        file,
+        lines,
+        pattern_id,
+        reason,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -266,6 +266,22 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Catalog {
+        plugin_discovery_error,
+    }
+    Frame {
+        id,
+        params,
+    }
+    Reply {
+        message,
+    }
+    Row {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

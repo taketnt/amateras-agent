@@ -108,3 +108,9 @@ pub fn matches_writes_every_operand(value: &str) -> bool {
 pub fn matches_inplace_editors(value: &str) -> bool {
     matches!(value, "sed" | "perl" | "ruby")
 }
+
+crate::native::inputs::required! {
+    Found {
+        path,
+    }
+}

@@ -118,3 +118,12 @@ crate::native::inputs::fields! {
 
 pub const DEFAULT_TTL_MINUTES: usize = 20;
 pub const INDEX_MAX_ENTRIES: usize = 500;
+
+crate::native::inputs::required! {
+    Entry {
+        file,
+    }
+    Out {
+        data,
+    }
+}

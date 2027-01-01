@@ -294,3 +294,25 @@ crate::native::inputs::fields! {
         turn_started_at,
     }
 }
+
+crate::native::inputs::required! {
+    Payload {
+        api_content,
+        base_title,
+        content,
+        description,
+        display_metadata,
+        end_reason,
+        provenance,
+        source,
+        title,
+        ts,
+    }
+    Row {
+        finish_reason,
+        has_tool_calls,
+        role,
+        source,
+        title,
+    }
+}

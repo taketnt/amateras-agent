@@ -120,6 +120,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Disclosure {
+        declared,
+    }
+    Found {
+        agent,
+        desktop,
+    }
+    Result {
+        ok,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

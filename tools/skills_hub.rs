@@ -30,3 +30,13 @@ crate::native::inputs::fields! {
 pub const INDEX_CACHE_TTL: usize = 3600;
 pub const MAX_SKILL_FETCH_REDIRECTS: usize = 5;
 pub const DEFAULT_HTTP_TIMEOUT: usize = 20;
+
+crate::native::inputs::required! {
+    Blocked {
+        host,
+        rule,
+    }
+    Entry {
+        identifier,
+    }
+}

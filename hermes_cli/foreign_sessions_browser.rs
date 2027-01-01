@@ -190,6 +190,18 @@ pub fn import_browser_session(
     )
 }
 
+crate::native::inputs::required! {
+    Parsed {
+        cwd,
+        title_guess,
+        turns,
+    }
+    Turn {
+        content,
+        role,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

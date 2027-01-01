@@ -159,6 +159,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        base_url,
+    }
+    ModelCfg {
+        entra,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

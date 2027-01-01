@@ -258,3 +258,32 @@ crate::native::inputs::fields! {
         name => "",
     }
 }
+
+crate::native::inputs::required! {
+    Counts {
+        attachment_files,
+        task_comments,
+        tasks,
+    }
+    Meta {
+        db_path,
+        description,
+        name,
+        slug,
+    }
+    Res {
+        action,
+        activated,
+        archive,
+        board,
+        counts,
+        name,
+        new_path,
+        path,
+        renamed,
+        requested_board,
+        size,
+        slug,
+        warnings,
+    }
+}

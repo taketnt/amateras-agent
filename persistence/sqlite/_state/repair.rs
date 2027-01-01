@@ -482,3 +482,10 @@ crate::native::inputs::fields! {
         strategy,
     }
 }
+
+crate::native::inputs::required! {
+    Report {
+        backup_path,
+        repaired,
+    }
+}

@@ -146,3 +146,21 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::required! {
+    Existing {
+        path,
+    }
+    Op {
+        action,
+        file_path,
+        new_string,
+        old_string,
+    }
+    Pre {
+        path,
+    }
+    Result {
+        name,
+    }
+}

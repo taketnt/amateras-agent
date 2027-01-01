@@ -116,3 +116,10 @@ crate::native::inputs::fields! {
         real_profile,
     }
 }
+
+crate::native::inputs::required! {
+    Dispatched {
+        error_result,
+        proc,
+    }
+}

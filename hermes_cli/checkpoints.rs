@@ -391,6 +391,29 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Arch {
+        name,
+        size_bytes,
+    }
+    Info {
+        base,
+        legacy_size_bytes,
+        project_count,
+        projects,
+        store_size_bytes,
+        total_size_bytes,
+    }
+    Result {
+        bytes_freed,
+        deleted,
+        deleted_orphan,
+        deleted_stale,
+        errors,
+        scanned,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -405,3 +405,38 @@ crate::native::inputs::fields! {
 }
 
 pub const SAVE_BATCH: usize = 5_000;
+
+crate::native::inputs::required! {
+    Donor {
+        chat_id,
+        chat_type,
+        display_name,
+        origin_json,
+        profile_name,
+        session_key,
+        source,
+        thread_id,
+        user_id,
+    }
+    Entry {
+        session_id,
+    }
+    Orphan {
+        id,
+        last_active,
+        parent_session_id,
+        profile_name,
+        session_key,
+        source,
+        started_at,
+        user_id,
+    }
+    Record {
+        donor_id,
+    }
+    Row {
+        entry_json,
+        scope,
+        session_key,
+    }
+}

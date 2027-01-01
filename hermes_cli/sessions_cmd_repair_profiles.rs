@@ -223,6 +223,19 @@ pub fn lookup_kind_labels(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::required! {
+    Failure {
+        error,
+        kind,
+        subject,
+    }
+    Result {
+        failures,
+        snapshots,
+        totals,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -207,6 +207,14 @@ pub fn compact_at(
     Ok(budget.compacted)
 }
 
+crate::native::inputs::required! {
+    State {
+        marks,
+        seq,
+        waiting,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

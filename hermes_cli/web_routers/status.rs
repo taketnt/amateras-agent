@@ -118,3 +118,31 @@ crate::native::inputs::fields! {
         status || "",
     }
 }
+
+crate::native::inputs::required! {
+    Access {
+        enabled,
+        gateway,
+        public_url,
+    }
+    Body {
+        action,
+    }
+    Components {
+        storage,
+    }
+    Gateway {
+        gateway_platforms,
+        gateway_running,
+        gateway_state,
+        runtime,
+    }
+    Move {
+        state,
+        url,
+    }
+    Topology {
+        gateway_mode,
+        profiles,
+    }
+}

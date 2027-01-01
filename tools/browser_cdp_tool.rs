@@ -124,3 +124,9 @@ crate::native::inputs::fields! {
         base64_encoded ["base64Encoded"],
     }
 }
+
+crate::native::inputs::required! {
+    Msg {
+        error,
+    }
+}

@@ -263,3 +263,16 @@ crate::native::inputs::fields! {
         entry => {},
     }
 }
+
+crate::native::inputs::required! {
+    Page {
+        items,
+        next_cursor,
+    }
+    Result {
+        action,
+    }
+    State {
+        state,
+    }
+}

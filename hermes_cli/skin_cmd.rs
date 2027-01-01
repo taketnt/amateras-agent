@@ -178,6 +178,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Data {
+        colors,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

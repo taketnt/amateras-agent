@@ -201,6 +201,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Field {
+        key,
+    }
+    Results {
+        config_added,
+        env_added,
+        failed_step,
+        warnings,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

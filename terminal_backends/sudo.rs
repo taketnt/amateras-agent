@@ -25,3 +25,9 @@ pub const ORDERED_SUDO_HEADLESS_FAILURES: &[&str] = &[
     "sudo: no tty present",
     "sudo: a terminal is required",
 ];
+
+crate::native::inputs::required! {
+    Result {
+        done,
+    }
+}

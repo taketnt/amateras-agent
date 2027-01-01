@@ -151,3 +151,18 @@ crate::native::inputs::fields! {
         backend || "local",
     }
 }
+
+crate::native::inputs::required! {
+    Backend {
+        catalog_fn,
+    }
+    Prov {
+        alt_env_vars,
+        name,
+        web_backend,
+    }
+    Row {
+        name,
+        status,
+    }
+}

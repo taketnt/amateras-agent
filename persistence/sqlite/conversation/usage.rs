@@ -58,3 +58,24 @@ impl UsageRepository for SQLiteUsageRepository<'_> {
         Ok(true)
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        api_call_count,
+        api_calls,
+        cache_read_tokens,
+        cache_write_tokens,
+        clock,
+        estimated_cost_usd,
+        generation,
+        input_tokens,
+        last_assistant_at,
+        model,
+        output_tokens,
+        reasoning_tokens,
+    }
+    Totals {
+        cost_usd,
+        tokens,
+    }
+}

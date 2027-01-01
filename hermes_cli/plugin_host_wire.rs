@@ -217,6 +217,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Payload {
+        type_field ["type"],
+    }
+    Reply {
+        error,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -142,3 +142,19 @@ pub const EMBED_MAX_DIMENSION: usize = 1568;
 pub const RESIZE_TARGET_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_VIDEO_BASE64_BYTES: usize = 50 * 1024 * 1024;
 pub const VIDEO_SIZE_WARN_BYTES: usize = 20 * 1024 * 1024;
+
+crate::native::inputs::required! {
+    Blocked {
+        message,
+    }
+    CropOffset {
+        x,
+        y,
+    }
+    ScaleInfo {
+        new_height,
+        new_width,
+        orig_height,
+        orig_width,
+    }
+}

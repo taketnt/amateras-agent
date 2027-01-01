@@ -209,6 +209,29 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Info {
+        plugin_key,
+    }
+    Params {
+        api_file,
+        attr,
+        base,
+        capture,
+        dashboard_dir,
+        load,
+        method,
+        model_host,
+        module_name,
+        name,
+        path,
+        plugin,
+        plugin_key,
+        profile,
+        ref_field ["ref"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

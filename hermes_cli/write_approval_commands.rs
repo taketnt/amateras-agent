@@ -299,6 +299,29 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Found {
+        path,
+    }
+    Op {
+        action,
+        matched_entry,
+    }
+    Rec {
+        id,
+    }
+    Record {
+        id,
+        payload,
+    }
+    Result {
+        cron_warning,
+    }
+    Target {
+        path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -184,3 +184,34 @@ crate::native::inputs::fields! {
         model || "",
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        model,
+        platform,
+        sections,
+        system_prompt,
+        tools,
+    }
+    Fn {
+        name,
+    }
+    Sk {
+        index_line_bytes,
+        name,
+        skill_md_bytes,
+    }
+    Sp {
+        bytes,
+        chars,
+    }
+    Tools {
+        count,
+        json_bytes,
+    }
+    Ts {
+        json_bytes,
+        tool_count,
+        toolset,
+    }
+}

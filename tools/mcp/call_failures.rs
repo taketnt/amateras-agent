@@ -92,3 +92,12 @@ impl std::fmt::Debug for CallFailure {
     }
 }
 impl std::error::Error for CallFailure {}
+
+crate::native::inputs::required! {
+    Rejection {
+        body,
+        method,
+        status,
+        url,
+    }
+}

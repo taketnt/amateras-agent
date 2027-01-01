@@ -273,3 +273,11 @@ pub const SYNC_INTERVAL_SECONDS: f64 = 5.0;
 pub const SYNC_BACK_MAX_RETRIES: usize = 3;
 pub const SYNC_BACK_MAX_BYTES: usize = 2 * 1024 * 1024 * 1024;
 pub const SYNC_BACK_STALE_SECONDS: usize = 30 * 60;
+
+crate::native::inputs::required! {
+    Entry {
+        container_path,
+        host_path,
+        skill_path,
+    }
+}

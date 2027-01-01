@@ -613,6 +613,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Config {
+        stt,
+    }
+    RawStt {
+        model,
+    }
+    Results {
+        config_added,
+        failed_step,
+        warnings,
+    }
+    Sub {
+        write_approval,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

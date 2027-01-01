@@ -236,6 +236,22 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    CompletionRequest {
+        branch,
+    }
+    Request {
+        channel_retirement,
+        receipt,
+        windows_resume,
+    }
+    Result {
+        exit_code,
+        receipt,
+        windows_resume,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

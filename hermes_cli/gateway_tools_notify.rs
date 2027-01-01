@@ -335,6 +335,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Adopted {
+        admission_id,
+    }
+    Card {
+        display_kind,
+        display_text,
+        text,
+    }
+    Params {
+        admission_id,
+    }
+    Tool {
+        duration_s,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

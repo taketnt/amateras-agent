@@ -26,3 +26,10 @@ pub fn display_vendor_ids<'a>(
         })
         .collect()
 }
+
+crate::native::inputs::required! {
+    Read {
+        class_code ["class-code"],
+        vendor_id ["vendor-id"],
+    }
+}

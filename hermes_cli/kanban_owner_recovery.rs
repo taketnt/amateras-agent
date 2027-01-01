@@ -326,6 +326,30 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Marker {
+        payload,
+    }
+    Receipt {
+        birth,
+        db,
+        pid,
+        request_id,
+        session_id,
+    }
+    Row {
+        claim_expires,
+        claim_lock,
+        last_heartbeat_at,
+        payload,
+        worker_pid,
+    }
+    TaskRow {
+        worker_pid,
+        worker_started_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

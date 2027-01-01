@@ -218,3 +218,18 @@ crate::native::inputs::fields! {
         cwd,
     }
 }
+
+crate::native::inputs::required! {
+    Item {
+        name,
+    }
+    Listing {
+        entries,
+    }
+    Stored {
+        path,
+    }
+    Validators {
+        etag ["ETag"],
+    }
+}

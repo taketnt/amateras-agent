@@ -408,3 +408,10 @@ crate::native::inputs::fields! {
         url || "",
     }
 }
+
+crate::native::inputs::required! {
+    Config {
+        command,
+        url,
+    }
+}

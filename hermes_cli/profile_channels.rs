@@ -211,6 +211,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Block {
+        enabled,
+    }
+    Raw {
+        gateway,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

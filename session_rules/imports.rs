@@ -313,6 +313,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Item {
+        messages,
+    }
+    Totals {
+        bytes,
+        messages,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

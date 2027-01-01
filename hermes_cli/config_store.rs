@@ -316,8 +316,31 @@ impl ConfigStore {
     ) -> Result<WriteReceipt, String> {
         let home = self.path.parent().ok_or("missing profile home")?;
         let receipt = update_config(home, ExpectedVersion::Any, |doc| {
-            let new =
-                super::config_worker_save::rebase_for_save(desired, doc, true, base, Some(worker))?;
+            // Compare list members in their original form. Expanded names or
+            // values would look like new items and could be written literally.
+            let vars = super::config_env_refs::Environment::new();
+            let env = super::config_env_refs::EnvRefs::refs_read_from(&vars);
+            let mut requested = desired.clone();
+            let mut loaded = worker.loaded.clone();
+            for item in [&mut requested, &mut loaded] {
+                super::config::preserve_env_ref_templates(
+                    item,
+                    worker.snapshot,
+                    worker.loaded,
+                    &env,
+                );
+            }
+            let normalized = super::config_worker_save::FrozenWorker {
+                loaded: &loaded,
+                ..worker
+            };
+            let new = super::config_worker_save::rebase_for_save(
+                &requested,
+                doc,
+                true,
+                base,
+                Some(normalized),
+            )?;
             for key in locked {
                 let parts = split_key_path(key)?;
                 if super::config::lookup(doc, &parts) != super::config::lookup(&new, &parts) {
@@ -498,6 +521,12 @@ crate::native::records::labels! {
         Recover => "recover",
         Raise => "raise",
         Empty => "empty",
+    }
+}
+
+crate::native::inputs::required! {
+    UserConfig {
+        max_turns,
     }
 }
 

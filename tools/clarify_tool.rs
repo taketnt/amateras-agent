@@ -82,3 +82,19 @@ crate::native::inputs::fields! {
 pub const MAX_CHOICES: usize = 4;
 pub const MAX_QUESTIONS: usize = 5;
 pub const MAX_CHOICE_CHARS: usize = 8000;
+
+crate::native::inputs::required! {
+    Entry {
+        choices_offered,
+        multi_select,
+        qid,
+        question,
+    }
+    Reply {
+        notice,
+        outcome,
+    }
+    Seen {
+        choices_offered,
+    }
+}

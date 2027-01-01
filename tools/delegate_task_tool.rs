@@ -133,3 +133,24 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::required! {
+    Function {
+        parameters,
+    }
+    Items {
+        properties,
+    }
+    OverridesParams {
+        properties,
+    }
+    Params {
+        properties,
+    }
+    Properties {
+        tasks,
+    }
+    Tasks {
+        items,
+    }
+}

@@ -190,6 +190,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Catalog {
+        name,
+    }
+    Manifest {
+        update_url,
+    }
+    Outcome {
+        enabled,
+    }
+    Record {
+        pinned,
+        revision,
+        source,
+    }
+    Spec {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -112,6 +112,12 @@ crate::native::inputs::fields! {
 
 pub const DRAIN_SECONDS: usize = 5;
 
+crate::native::inputs::required! {
+    Kwargs {
+        env,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

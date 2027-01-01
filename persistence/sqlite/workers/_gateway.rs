@@ -316,3 +316,76 @@ crate::native::inputs::fields! {
         task_index,
     }
 }
+
+crate::native::inputs::required! {
+    Admission {
+        generation,
+        owner_epoch,
+        principal_id,
+        status,
+        target_session_id,
+    }
+    Current {
+        generation,
+        owner_epoch,
+        status,
+        target_session_id,
+    }
+    Entry {
+        task_index,
+    }
+    Event {
+        delegation_id,
+    }
+    Member {
+        admission_id,
+    }
+    Params {
+        execution_id,
+        generation,
+        session_id,
+    }
+    Parent {
+        profile_name,
+    }
+    Payload {
+        claim_id,
+        delegation_id,
+        dispatched_at,
+        entry,
+        event,
+        origin_session_id,
+        origin_ui_session_id,
+        parent_session_id,
+        result,
+        session_key,
+    }
+    Row {
+        admission_id,
+        adoption_digest,
+        delivery_attempts,
+        delivery_state,
+        event_json,
+        generation,
+        owner_execution_id,
+        parent_session_id,
+        result_json,
+        session_id,
+        state,
+    }
+    Scope {
+        epoch,
+        execution_id,
+        generation,
+        require_exit,
+        stop_generation,
+    }
+    Session {
+        session_key,
+        source,
+    }
+    Worker {
+        generation,
+        owner_epoch,
+    }
+}

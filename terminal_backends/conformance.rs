@@ -223,3 +223,13 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::required! {
+    Kwargs {
+        sandbox,
+        scope,
+    }
+    Started {
+        session_id,
+    }
+}

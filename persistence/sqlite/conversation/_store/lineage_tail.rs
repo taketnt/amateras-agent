@@ -162,3 +162,13 @@ pub fn read_lineage_tail_page(
         Ok((all, more))
     })
 }
+
+crate::native::inputs::required! {
+    Row {
+        absorbed_message_uids,
+        display_order,
+        id,
+        message_uid,
+        timestamp,
+    }
+}

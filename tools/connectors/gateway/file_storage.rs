@@ -191,6 +191,14 @@ crate::native::patterns::compiled!(
     r#"\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\z"#
 );
 
+crate::native::inputs::required! {
+    Old {
+        descriptor,
+        expires_at,
+        upload_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

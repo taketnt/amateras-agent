@@ -146,3 +146,16 @@ pub fn reconcile_display_orders(
 
 pub const MAX_REKEYED: usize = 2000;
 pub const CHECK_PAGE_BYTES: usize = 1 << 20;
+
+crate::native::inputs::required! {
+    Row {
+        absorbed_message_uids,
+        active,
+        compacted,
+        display_identity,
+        display_order,
+        id,
+        message_uid,
+        timestamp,
+    }
+}

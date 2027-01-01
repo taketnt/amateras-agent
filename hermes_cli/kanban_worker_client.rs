@@ -367,6 +367,25 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Accepted {
+        receipt,
+        session_id,
+    }
+    Params {
+        claim_lock,
+        run_id,
+        task_id,
+    }
+    Receipt {
+        admission_id,
+        status,
+    }
+    Result {
+        last_output,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

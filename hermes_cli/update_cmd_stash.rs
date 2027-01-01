@@ -252,6 +252,12 @@ pub fn matches_non_runtime_suffixes(value: &str) -> bool {
 
 pub const AUTOSTASH_WARN_AGE_DAYS: usize = 7;
 
+crate::native::inputs::required! {
+    Step {
+        whole,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

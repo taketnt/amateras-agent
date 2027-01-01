@@ -81,6 +81,20 @@ crate::native::inputs::fields! {
 
 pub const INSTALL_LOCK_TIMEOUT_SECONDS: f64 = 10.0;
 
+crate::native::inputs::required! {
+    Entry {
+        config,
+        previous,
+    }
+    Row {
+        configs,
+        facts_before,
+        metadata_after,
+        metadata_before,
+        target_existed,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

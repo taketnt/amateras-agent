@@ -234,6 +234,16 @@ crate::native::inputs::fields! {
 pub const UNIT_SETTLE_ATTEMPTS: usize = 10;
 pub const UNIT_SETTLE_DELAY: f64 = 1.0;
 
+crate::native::inputs::required! {
+    Entry {
+        unit,
+    }
+    Result {
+        failed,
+        serve_units,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

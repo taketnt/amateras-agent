@@ -429,3 +429,9 @@ crate::native::inputs::fields! {
         turn_id,
     }
 }
+
+crate::native::inputs::required! {
+    Args {
+        patch,
+    }
+}

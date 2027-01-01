@@ -83,3 +83,12 @@ pub fn run_auto_archive(path: &Path, idle_days: u32) -> Value {
 }
 
 pub const AUTO_VACUUM_MIN_FREELIST_RATIO: f64 = 0.25;
+
+crate::native::inputs::required! {
+    Reference {
+        path,
+    }
+    Result {
+        vacuumed,
+    }
+}

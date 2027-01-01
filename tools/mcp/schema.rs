@@ -474,3 +474,9 @@ crate::native::inputs::fields! {
         tools || {},
     }
 }
+
+crate::native::inputs::required! {
+    Part {
+        image_url,
+    }
+}

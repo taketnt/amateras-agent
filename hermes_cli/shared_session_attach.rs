@@ -178,6 +178,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Owner {
+        lease_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

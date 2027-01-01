@@ -169,6 +169,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Report {
+        exit_code,
+    }
+    Streams {
+        out,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

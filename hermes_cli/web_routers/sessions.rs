@@ -237,3 +237,30 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+crate::native::inputs::required! {
+    Deleted {
+        deleted,
+    }
+    Info {
+        repo_root,
+    }
+    Message {
+        content,
+    }
+    ProjectedCompaction {
+        content,
+    }
+    Result {
+        deleted,
+        messages,
+    }
+    Row {
+        last_active,
+    }
+    Session {
+        ended_at,
+        profile,
+        turn_started_at,
+    }
+}

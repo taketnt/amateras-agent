@@ -206,6 +206,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        home,
+        pid,
+    }
+    Owner {
+        listener_pid,
+    }
+    PostRuntime {
+        python_real,
+        python_version,
+        venv,
+    }
+    PreRuntime {
+        python_real,
+        python_version,
+        venv,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

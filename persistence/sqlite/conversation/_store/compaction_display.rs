@@ -334,3 +334,42 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::required! {
+    Join {
+        content,
+    }
+    Msg {
+        content,
+        message_uid,
+    }
+    Original {
+        active,
+        content,
+        display_kind,
+        display_order,
+        role,
+        session_id,
+        timestamp,
+    }
+    Row {
+        absorbed_message_uids,
+        active,
+        compacted,
+        content,
+        display_kind,
+        display_metadata,
+        display_order,
+        id,
+        message_uid,
+        role,
+        session_id,
+        timestamp,
+        tool_calls,
+    }
+    Source {
+        content,
+        display_kind,
+        id,
+    }
+}

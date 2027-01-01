@@ -160,3 +160,15 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    Part {
+        image_url,
+    }
+    Payload {
+        api_turn_v1,
+    }
+    Reference {
+        sha256,
+    }
+}

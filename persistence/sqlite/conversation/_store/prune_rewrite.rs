@@ -100,3 +100,20 @@ crate::native::inputs::fields! {
         id,
     }
 }
+
+crate::native::inputs::required! {
+    Original {
+        tool_call_id,
+    }
+    Row {
+        active,
+        content,
+        display_identity,
+        display_order,
+        id,
+        role,
+        timestamp,
+        tool_call_id,
+        tool_calls,
+    }
+}

@@ -271,6 +271,63 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Before {
+        providers,
+    }
+    Data {
+        entered,
+        steps,
+    }
+    Dial {
+        host,
+    }
+    Gs {
+        active,
+        running_pid,
+    }
+    GwBefore {
+        active,
+        enabled,
+        installed,
+    }
+    Legacy {
+        unit,
+    }
+    Manifest {
+        dial,
+    }
+    Payload {
+        manual_steps,
+        state,
+        step,
+        steps,
+    }
+    Rec {
+        pid,
+        scope,
+        supervisor,
+        unit,
+        unit_path,
+    }
+    Seen {
+        pid,
+    }
+    Stray {
+        chats,
+        idle_exit,
+        pid,
+    }
+    Unit {
+        backup,
+        path,
+        unit,
+    }
+    View {
+        steps,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

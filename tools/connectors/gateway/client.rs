@@ -343,6 +343,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Found {
+        schemas,
+    }
+    Payload {
+        code,
+    }
+    Result {
+        error,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

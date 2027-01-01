@@ -163,6 +163,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        ingress_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

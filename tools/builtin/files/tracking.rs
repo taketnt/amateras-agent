@@ -124,3 +124,18 @@ crate::native::inputs::fields! {
         dedup,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        ranges,
+        redacted,
+        version,
+    }
+    TaskData {
+        consecutive,
+        dedup,
+        dedup_generation_reads,
+        dedup_hits,
+        last_key,
+    }
+}

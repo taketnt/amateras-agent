@@ -216,6 +216,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Report {
+        backup_path,
+        error,
+        fix,
+        store,
+    }
+    Stats {
+        journal_mode,
+        messages,
+        page_count,
+        sessions,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

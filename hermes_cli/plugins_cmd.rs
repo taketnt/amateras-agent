@@ -241,6 +241,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Current {
+        auto_apply,
+        check_hours,
+    }
+    Manifest {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

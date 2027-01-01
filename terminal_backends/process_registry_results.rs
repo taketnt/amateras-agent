@@ -241,3 +241,11 @@ crate::native::inputs::fields! {
         parent_session_id,
     }
 }
+
+crate::native::inputs::required! {
+    Record {
+        command,
+        id,
+        output,
+    }
+}

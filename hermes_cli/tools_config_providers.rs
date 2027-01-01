@@ -164,6 +164,46 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Backend {
+        catalog_fn,
+        config_key,
+        display,
+    }
+    Cat {
+        name,
+        setup_note,
+    }
+    Cfg {
+        provider,
+    }
+    Entry {
+        post_setup,
+        web_tier,
+    }
+    Provider {
+        browser_engine,
+        browser_provider,
+        computer_use_backend,
+        imagegen_backend,
+        name,
+        post_setup,
+        stt_provider,
+        tts_provider,
+        web_backend,
+        web_tier,
+        x_search_provider,
+    }
+    Var {
+        key,
+    }
+    Widths {
+        model,
+        speed,
+        strengths,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

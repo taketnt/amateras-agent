@@ -259,6 +259,47 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Head {
+        manifest_key ["manifestKey"],
+        sequence,
+        sha256,
+    }
+    Manifest {
+        receiver_protocol ["receiverProtocol"],
+        request,
+    }
+    Record {
+        destination,
+        head,
+        identity,
+        name,
+        next_sequence ["nextSequence"],
+        policy,
+        receiver_protocol ["receiverProtocol"],
+        repository,
+        state,
+    }
+    Request {
+        build_id ["buildId"],
+        channel,
+        controller_commit ["controllerCommit"],
+        identity,
+        release_tag ["releaseTag"],
+        version,
+    }
+    Requested {
+        destination_head ["destinationHead"],
+        minimum_version ["minimumVersion"],
+        receiver_protocol ["receiverProtocol"],
+        repository,
+        state,
+    }
+    Value {
+        schema,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

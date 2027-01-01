@@ -295,6 +295,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Fields {
+        inventory,
+    }
+    Inventory {
+        runtimes,
+    }
+    Outcome {
+        outcome,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

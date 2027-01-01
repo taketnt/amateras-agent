@@ -201,3 +201,29 @@ crate::native::inputs::fields! {
         auto_archived,
     }
 }
+
+crate::native::inputs::required! {
+    Conflict {
+        archived,
+        auto_archived,
+        ghost,
+        hidden,
+        id,
+    }
+    Current {
+        hidden,
+        title,
+        title_source,
+    }
+    Exact {
+        id,
+    }
+    Row {
+        title,
+        title_source,
+    }
+    Session {
+        archived,
+        id,
+    }
+}

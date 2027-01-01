@@ -104,6 +104,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Payload {
+        base_prefix,
+        executable,
+        python_version,
+        sqlite_version,
+        sqlite_version_string,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

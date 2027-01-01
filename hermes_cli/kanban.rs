@@ -417,6 +417,22 @@ pub fn matches_delegated_child_denied_actions(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::required! {
+    Entry {
+        counts,
+        name,
+        on_disk,
+    }
+    Row {
+        task_id,
+    }
+    Stats {
+        by_assignee,
+        by_status,
+        oldest_ready_age_seconds,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

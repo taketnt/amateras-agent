@@ -456,6 +456,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Export {
+        messages,
+    }
+    Prompt {
+        index_field ["index"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

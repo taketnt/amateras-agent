@@ -61,3 +61,10 @@ crate::native::inputs::fields! {
         status || "",
     }
 }
+
+crate::native::inputs::required! {
+    Override {
+        env_vars,
+        required_env,
+    }
+}

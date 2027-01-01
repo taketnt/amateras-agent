@@ -138,3 +138,26 @@ crate::native::inputs::fields! {
         upscale => false,
     }
 }
+
+crate::native::inputs::required! {
+    Caps {
+        creative_controls,
+        max_reference_images,
+        max_source_images,
+        modalities,
+    }
+    Img {
+        url,
+    }
+    Info {
+        max_reference_images,
+    }
+    Meta {
+        size_style,
+        sizes,
+        supports,
+    }
+    Result {
+        image,
+    }
+}

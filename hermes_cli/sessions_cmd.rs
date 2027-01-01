@@ -573,6 +573,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Filters {
+        include_pinned,
+    }
+    Finding {
+        id,
+        prompt_chars,
+        reason,
+    }
+    Report {
+        backup_path,
+    }
+    Segment {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod cli_tests {
     use super::*;

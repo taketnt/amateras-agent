@@ -132,6 +132,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Receipt {
+        classification,
+        ok,
+        recovery,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::kanban_pr_acceptance::Failure;

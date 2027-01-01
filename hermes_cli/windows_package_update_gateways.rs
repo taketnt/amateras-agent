@@ -299,6 +299,24 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        home,
+        paused,
+        pid,
+        started,
+        store_pause,
+    }
+    Outcome {
+        cancelled,
+        restarted,
+    }
+    Result {
+        gateways,
+        remaining,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

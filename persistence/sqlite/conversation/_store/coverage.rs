@@ -333,3 +333,24 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    Found {
+        id,
+    }
+    Row {
+        content,
+        display_kind,
+        display_metadata,
+        id,
+        role,
+        session_id,
+        timestamp,
+        tool_call_id,
+        tool_calls,
+        tool_name,
+    }
+    Serialized {
+        display_metadata,
+    }
+}

@@ -123,6 +123,13 @@ crate::native::inputs::fields! {
 
 pub const UNIT_JOB_HARD_CAP_S: f64 = 900.0;
 
+crate::native::inputs::required! {
+    Budgets {
+        timeout_start_usec ["TimeoutStartUSec"],
+        timeout_stop_usec ["TimeoutStopUSec"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

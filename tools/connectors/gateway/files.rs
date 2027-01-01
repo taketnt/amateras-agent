@@ -303,6 +303,33 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Args {
+        pull_to,
+    }
+    Failed {
+        error,
+    }
+    Found {
+        not_found,
+        schemas,
+    }
+    Limits {
+        types,
+    }
+    Result {
+        error,
+        files,
+        skipped,
+    }
+    Row {
+        input_schema,
+    }
+    Saved {
+        data,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

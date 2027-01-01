@@ -88,3 +88,10 @@ const SPEC: &str = r###"[
 ]"###;
 
 super::_shared::define_commands!(SPEC);
+
+crate::native::inputs::required! {
+    Holder {
+        holder,
+        viewer_hash,
+    }
+}

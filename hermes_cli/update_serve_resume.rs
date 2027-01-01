@@ -104,6 +104,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        host,
+        purpose,
+    }
+    Request {
+        root,
+        stopped_serves,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -163,6 +163,13 @@ pub fn scrub_export_secrets(
     Ok(())
 }
 
+crate::native::inputs::required! {
+    Node {
+        encoding,
+        value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

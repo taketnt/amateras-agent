@@ -209,6 +209,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Image {
+        image_url,
+    }
+    Reply {
+        content,
+        text_summary,
+    }
+    Text {
+        text,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -77,3 +77,10 @@ crate::native::inputs::fields! {
         version => {},
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        latest_version ["latestVersion"],
+        owner,
+    }
+}

@@ -190,6 +190,28 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Platform {
+        emoji,
+        install_hint,
+        key,
+        label,
+        vars,
+    }
+    Result {
+        error,
+        install_command,
+        ok,
+        platforms,
+        plugin_name,
+    }
+    Var {
+        help,
+        name,
+        prompt,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::gateway_setup_service::Backend;

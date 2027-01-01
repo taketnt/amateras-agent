@@ -227,3 +227,9 @@ crate::native::inputs::fields! {
         category,
     }
 }
+
+crate::native::inputs::required! {
+    Model {
+        api,
+    }
+}

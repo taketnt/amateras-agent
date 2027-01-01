@@ -156,3 +156,11 @@ crate::native::records::labels! {
         Unverified => "unverified",
     }
 }
+
+crate::native::inputs::required! {
+    Record {
+        features,
+        schema_version,
+        version,
+    }
+}

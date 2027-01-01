@@ -245,3 +245,9 @@ crate::native::inputs::fields! {
         model || "unknown",
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        task,
+    }
+}

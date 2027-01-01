@@ -193,6 +193,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Plat {
+        emoji,
+        label,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

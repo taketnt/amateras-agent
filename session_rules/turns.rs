@@ -440,3 +440,26 @@ crate::native::inputs::fields! {
         text_summary,
     }
 }
+
+crate::native::inputs::required! {
+    Block {
+        text,
+    }
+    Message {
+        timestamp,
+        tool_call_id,
+    }
+    Msg {
+        codex_message_items,
+        reasoning_content,
+    }
+    Part {
+        text,
+    }
+    Prev {
+        tool_calls,
+    }
+    Value {
+        text_summary,
+    }
+}

@@ -229,6 +229,12 @@ crate::native::inputs::fields! {
 
 pub const MANIFEST_NAMES_MAX: usize = 4096;
 
+crate::native::inputs::required! {
+    Shared {
+        dirs,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

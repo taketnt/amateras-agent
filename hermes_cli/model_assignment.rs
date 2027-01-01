@@ -117,6 +117,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Inherited {
+        default_field ["default"],
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

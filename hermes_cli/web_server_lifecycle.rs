@@ -47,3 +47,10 @@ crate::hermes_cli::config::readers! {
 }
 
 pub const ORPHAN_EXIT_CEILING_S: f64 = 10.0;
+
+crate::native::inputs::required! {
+    Formats {
+        access,
+        default_field ["default"],
+    }
+}

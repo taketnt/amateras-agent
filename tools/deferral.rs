@@ -1037,6 +1037,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    First {
+        name,
+    }
+    Group {
+        matches,
+    }
+    Row {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

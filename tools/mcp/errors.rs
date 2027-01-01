@@ -533,3 +533,15 @@ crate::native::inputs::fields! {
         value_from || "static",
     }
 }
+
+crate::native::inputs::required! {
+    Fields {
+        pid,
+        url,
+    }
+    Rejection {
+        body,
+        method,
+        url,
+    }
+}

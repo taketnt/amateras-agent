@@ -377,3 +377,12 @@ crate::native::inputs::fields! {
         plugins || {},
     }
 }
+
+crate::native::inputs::required! {
+    Message {
+        type_field ["type"],
+    }
+    Scope {
+        type_field ["type"],
+    }
+}

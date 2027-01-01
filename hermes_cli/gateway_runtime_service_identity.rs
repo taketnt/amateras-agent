@@ -434,6 +434,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Found {
+        comment,
+    }
+    Ns {
+        t,
+    }
+    Props {
+        dynamic_user ["DynamicUser"],
+        environment ["Environment"],
+        exec_start ["ExecStart"],
+        pass_environment ["PassEnvironment"],
+        unset_environment ["UnsetEnvironment"],
+        user ["User"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -201,3 +201,10 @@ crate::native::inputs::fields! {
         description,
     }
 }
+
+crate::native::inputs::required! {
+    MenuCfg {
+        priority,
+        priority_mode,
+    }
+}

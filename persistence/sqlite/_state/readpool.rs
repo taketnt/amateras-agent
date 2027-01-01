@@ -381,3 +381,16 @@ pub const READ_POOL_PROCESS_CAP: usize = 256;
 pub const HANDLES_PER_PATH_WARN: usize = 4;
 pub const FD_USAGE_CACHE_SECONDS: f64 = 0.25;
 pub const POOL_EXHAUSTION_WARN_INTERVAL_S: f64 = 60.0;
+
+crate::native::inputs::required! {
+    St {
+        cap,
+        peak_in_use,
+        reads,
+        wait_s_max,
+        wait_s_total,
+        waits,
+        waits_unserved,
+        writer_reads,
+    }
+}

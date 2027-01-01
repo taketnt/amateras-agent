@@ -63,3 +63,16 @@ crate::native::inputs::fields! {
         tags => [],
     }
 }
+
+crate::native::inputs::required! {
+    Item {
+        slug,
+    }
+    Parsed {
+        base_url,
+        index_url,
+        skill_name,
+        skill_url,
+        skills,
+    }
+}

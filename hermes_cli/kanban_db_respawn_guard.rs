@@ -740,6 +740,47 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Closed {
+        id,
+    }
+    Data {
+        from_field ["from"],
+    }
+    Ended {
+        ended_at,
+        started_at,
+    }
+    LatestRun {
+        ended_at,
+        error,
+        id,
+        metadata,
+        outcome,
+        profile,
+        started_at,
+    }
+    Payload {
+        last_output,
+    }
+    Row {
+        created_at,
+        last_failure_error,
+        metadata,
+        outcome,
+        payload,
+        profile,
+    }
+    Rrow {
+        profile,
+    }
+    Trow {
+        assignee,
+        model_override,
+        provider_override,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

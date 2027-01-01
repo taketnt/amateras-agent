@@ -215,6 +215,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Data {
+        error,
+    }
+    Kwargs {
+        tool_call_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

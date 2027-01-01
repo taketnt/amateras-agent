@@ -237,6 +237,19 @@ pub fn suffix_bytecode_suffixes(value: &str) -> bool {
     [".pyc", ".pyo"].iter().any(|part| value.ends_with(part))
 }
 
+crate::native::inputs::required! {
+    Hit {
+        file,
+        line,
+        pattern_id,
+        reason,
+        severity,
+    }
+    ScanProvenance {
+        reviewed_findings,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

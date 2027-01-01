@@ -93,3 +93,18 @@ crate::native::inputs::fields! {
         reasoning_effort || "",
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        key,
+    }
+    ExistingMoa {
+        privacy_filter,
+    }
+    Normalized {
+        presets,
+    }
+    Updated {
+        moa,
+    }
+}

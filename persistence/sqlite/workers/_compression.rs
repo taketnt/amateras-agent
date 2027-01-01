@@ -658,6 +658,80 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Assignment {
+        parent,
+    }
+    Current {
+        session_id,
+    }
+    LockRow {
+        expires_at,
+    }
+    Params {
+        execution_id,
+        generation,
+        operation,
+        payload,
+        sequence,
+        session_id,
+    }
+    Parent {
+        model_config,
+    }
+    Payload {
+        child_session_id,
+        compression_lock_holder,
+        cooldown_until,
+        cwd,
+        error,
+        holder,
+        include_ancestors,
+        include_compacted,
+        include_inactive,
+        include_row_ids,
+        lease_ttl_seconds,
+        lock_holder,
+        messages,
+        model,
+        model_config,
+        model_config_patch,
+        profile_name,
+        repair_alternation,
+        require_compression_lease,
+        require_lease_refresh,
+        session_key,
+        snapshot,
+        source,
+        system_prompt,
+        tail_count,
+        target,
+        turn_lease_ttl_seconds,
+        value,
+        watermark,
+        watermark_ceiling,
+    }
+    Receipt {
+        payload_digest,
+        result_json,
+    }
+    Row {
+        session_id,
+        session_key,
+        source,
+    }
+    Snapshot {
+        cooldown_until,
+        error,
+        session_exists,
+    }
+    Worker {
+        execution_id,
+        generation,
+        owner_epoch,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::_receipt::{

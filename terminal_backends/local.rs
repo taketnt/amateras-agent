@@ -180,3 +180,12 @@ crate::native::inputs::fields! {
         shell_init_files || [],
     }
 }
+
+crate::native::inputs::required! {
+    BusEnv {
+        dbus_session_bus_address ["DBUS_SESSION_BUS_ADDRESS"],
+    }
+    Result {
+        cwd,
+    }
+}

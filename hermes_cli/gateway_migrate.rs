@@ -207,6 +207,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Rec {
+        profile,
+    }
+    Service {
+        kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

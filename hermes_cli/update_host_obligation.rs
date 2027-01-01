@@ -271,6 +271,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Record {
+        found,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

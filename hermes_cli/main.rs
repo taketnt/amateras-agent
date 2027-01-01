@@ -244,6 +244,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    CmdInfo {
+        handler_fn,
+        help,
+        name,
+        setup_fn,
+    }
+    Result {
+        failed,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

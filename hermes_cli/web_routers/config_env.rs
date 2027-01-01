@@ -186,3 +186,18 @@ crate::native::inputs::fields! {
         url,
     }
 }
+
+crate::native::inputs::required! {
+    Cfg {
+        model,
+    }
+    Entry {
+        base_url,
+        key_env,
+        models,
+        name,
+    }
+    Raw {
+        providers,
+    }
+}

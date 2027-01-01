@@ -295,6 +295,63 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Counts {
+        builtin,
+        hub,
+        local,
+    }
+    Entry {
+        diff,
+        identifier,
+        install_path,
+        name,
+        status,
+    }
+    Existing {
+        install_path,
+    }
+    Preview {
+        removed,
+        skipped,
+    }
+    Prov {
+        bundle_hash,
+        fresh,
+        rules,
+        scanned_at,
+        scanner_version,
+        source_url,
+    }
+    Ref {
+        object,
+    }
+    Res {
+        marker,
+    }
+    Result {
+        action,
+        backed_up,
+        diffs,
+        message,
+        modified,
+        ok,
+        path,
+        removed,
+    }
+    Row {
+        reason,
+    }
+    Skill {
+        name,
+        revoked,
+        tier,
+    }
+    Tap {
+        repo,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

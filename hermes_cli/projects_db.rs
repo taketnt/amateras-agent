@@ -846,6 +846,30 @@ crate::native::patterns::compiled!(SLUG_PATTERN, r#"^[a-z0-9][a-z0-9\-_]{0,63}$"
 
 crate::native::patterns::compiled!(BRANCH_SAFE_PATTERN, r#"[^a-z0-9._-]+"#);
 
+crate::native::inputs::required! {
+    Folder {
+        path,
+        project_id,
+    }
+    Nxt {
+        path,
+    }
+    Row {
+        archived,
+        created_at,
+        id,
+        name,
+        primary_path,
+        profile,
+        project_id,
+        slug,
+        value,
+    }
+    WasPrimary {
+        is_primary,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

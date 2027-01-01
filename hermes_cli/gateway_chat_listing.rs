@@ -133,6 +133,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Info {
+        description,
+        tool_count,
+    }
+    Item {
+        function,
+    }
+    Tool {
+        function,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

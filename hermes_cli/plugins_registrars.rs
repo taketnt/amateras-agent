@@ -94,3 +94,11 @@ crate::native::inputs::fields! {
         reject_message,
     }
 }
+
+crate::native::inputs::required! {
+    Options {
+        context_register,
+        descriptor_key,
+        reject_message,
+    }
+}

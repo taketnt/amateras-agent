@@ -177,6 +177,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Creds {
+        base_url,
+    }
+    Probe {
+        available,
+        detail,
+    }
+    Status {
+        detail,
+        logged_in,
+        plan,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

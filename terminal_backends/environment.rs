@@ -203,3 +203,15 @@ crate::native::inputs::fields! {
         stdout,
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        cwd,
+        cwd_observed,
+        output,
+    }
+    State {
+        last_touch,
+        start,
+    }
+}

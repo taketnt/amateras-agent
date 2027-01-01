@@ -390,6 +390,33 @@ pub fn manifest_secret_envs(
         .collect()
 }
 
+crate::native::inputs::required! {
+    Config {
+        max_turns,
+    }
+    Field {
+        key,
+    }
+    Info {
+        url,
+    }
+    Item {
+        name,
+    }
+    Results {
+        config_added,
+        env_added,
+        warnings,
+    }
+    Var {
+        description,
+        key,
+        name,
+        prompt,
+        url,
+    }
+}
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();
@@ -458,6 +485,152 @@ pub fn is_secret_config_key(key: &str) -> bool {
     }
 }
 pub const TURN_LIMIT_UNLIMITED: usize = isize::MAX as usize;
+/// On save, an explicit nested null takes precedence over a legacy root key.
+pub fn normalize_max_turns_config(mut config: Value) -> Value {
+    let root = required_inputs::Config(&config).max_turns().ok();
+    if root.is_some() || config.get("agent").is_some() {
+        let mut agent = super::config_read_errors::section_mapping(&config, "agent");
+        if let Some(turns) = root.filter(|_| agent.get("max_turns").is_none()) {
+            agent["max_turns"] = turns.clone();
+        }
+        if let Some(map) = config.as_object_mut() {
+            map.remove("max_turns");
+            map.insert("agent".into(), agent);
+        }
+    }
+    config
+}
+
+pub fn canonicalize_config(config: Value) -> Value {
+    super::config_model_section::normalize_root_model_keys(&normalize_max_turns_config(config))
+}
+
+fn named_items(items: &Value) -> Option<std::collections::BTreeMap<&str, &Value>> {
+    let mut names = std::collections::BTreeMap::new();
+    for item in items.as_array()? {
+        let name = required_inputs::Item(item).name().ok()?.as_str()?;
+        if names.insert(name, item).is_some() {
+            return None;
+        }
+    }
+    Some(names)
+}
+
+/// Restore unchanged references before persisting an expanded profile. Match
+/// named entries across reorders only when both lists have unique names.
+pub fn preserve_env_ref_templates(
+    current: &mut Value,
+    raw: &Value,
+    loaded: &Value,
+    env: &super::config_env_refs::EnvRefs<'_>,
+) {
+    if current.is_string()
+        && raw
+            .as_str()
+            .is_some_and(|s| s.contains("${") && s.contains('}'))
+    {
+        if current == loaded
+            || current == raw
+            || &super::config_env_refs::expand_env_vars(raw, env) == current
+        {
+            *current = raw.clone();
+        }
+        return;
+    }
+    if current.is_array() && raw.is_array() {
+        let indexed = named_items(current).and_then(|_| named_items(raw));
+        let prior = named_items(loaded);
+        if let Value::Array(items) = current {
+            for (idx, item) in items.iter_mut().enumerate() {
+                let (original, expanded) = if let Some(names) = &indexed {
+                    let name = item["name"].as_str().unwrap_or_default();
+                    (
+                        names.get(name).copied().unwrap_or(&Value::Null),
+                        prior
+                            .as_ref()
+                            .and_then(|m| m.get(name))
+                            .copied()
+                            .unwrap_or(&Value::Null),
+                    )
+                } else {
+                    (&raw[idx], &loaded[idx])
+                };
+                preserve_env_ref_templates(item, original, expanded, env);
+            }
+        }
+        return;
+    }
+    if let Value::Object(map) = current {
+        for (key, value) in map {
+            preserve_env_ref_templates(value, &raw[key], &loaded[key], env);
+        }
+    }
+}
+
+pub type ConfigPaths = std::collections::BTreeSet<Vec<String>>;
+
+/// Paths are segments, so a literal dot in a key cannot preserve a sibling.
+pub fn explicit_config_paths(raw: &Value, defaults: &Value) -> ConfigPaths {
+    fn collect(v: &Value, default: &Value, path: &mut Vec<String>, paths: &mut ConfigPaths) {
+        if let Some(map) = v.as_object() {
+            for (key, child) in map {
+                path.push(key.clone());
+                collect(child, &default[key], path, paths);
+                path.pop();
+            }
+        } else if !path.is_empty() && !default.is_object() {
+            paths.insert(path.clone());
+        }
+    }
+    let mut paths = ConfigPaths::new();
+    collect(raw, defaults, &mut Vec::new(), &mut paths);
+    paths
+}
+
+pub fn strip_default_values(config: &Value, defaults: &Value, preserve: &ConfigPaths) -> Value {
+    fn strip(
+        v: &Value,
+        default: &Value,
+        path: &mut Vec<String>,
+        keep: &ConfigPaths,
+    ) -> Option<Value> {
+        if keep.contains(path) || (path.len() == 1 && path[0] == "_config_version") {
+            return Some(v.clone());
+        }
+        if let Some(map) = v.as_object().filter(|m| !m.is_empty()) {
+            let mut out = serde_json::Map::new();
+            for (key, child) in map {
+                path.push(key.clone());
+                if let Some(value) = strip(child, &default[key], path, keep) {
+                    out.insert(key.clone(), value);
+                }
+                path.pop();
+            }
+            return (!out.is_empty()).then_some(Value::Object(out));
+        }
+        (v != default).then(|| v.clone())
+    }
+    strip(config, defaults, &mut Vec::new(), preserve).unwrap_or_else(|| json!({}))
+}
+
+/// Prepare a sparse profile without writing it. Only paths present before
+/// normalization count as authored values. Callers may pin additional paths.
+pub fn prepare_sparse_config(
+    current: Value,
+    raw: &Value,
+    loaded: &Value,
+    defaults: &Value,
+    additional: &ConfigPaths,
+    env: &super::config_env_refs::EnvRefs<'_>,
+) -> Value {
+    let mut normalized = canonicalize_config(current);
+    let original = canonicalize_config(raw.clone());
+    preserve_env_ref_templates(&mut normalized, &original, loaded, env);
+    let mut keep = explicit_config_paths(raw, defaults);
+    keep.extend(additional.iter().cloned());
+    strip_default_values(&normalized, defaults, &keep)
+}
+
 pub fn resolve_turn_limit(raw: &Value, default: usize) -> usize {
     let n = match raw {
         Value::Number(n) => n.as_f64(),

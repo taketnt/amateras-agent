@@ -189,6 +189,24 @@ pub fn cmd_worktree(
     }
 }
 
+crate::native::inputs::required! {
+    Item {
+        bytes,
+        path,
+    }
+    Result {
+        branch,
+        detached,
+        head,
+        path,
+        ref_field ["ref"],
+        skipped_untracked,
+    }
+    Settings {
+        archive_retention_days,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

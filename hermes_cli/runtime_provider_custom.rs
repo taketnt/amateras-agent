@@ -217,6 +217,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Endpoint {
+        base_url,
+    }
+    Entry {
+        name,
+    }
+    Result {
+        api_mode,
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

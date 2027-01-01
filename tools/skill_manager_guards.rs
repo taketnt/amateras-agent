@@ -20,3 +20,9 @@ pub fn preflight(
     }
     Ok(())
 }
+
+crate::native::inputs::required! {
+    Existing {
+        path,
+    }
+}

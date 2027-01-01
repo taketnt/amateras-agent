@@ -183,3 +183,25 @@ pub fn adopt_worker_execution(
     db.commit()?;
     Ok(out)
 }
+
+crate::native::inputs::required! {
+    Linked {
+        admission_id,
+        target_session_id,
+    }
+    Old {
+        adoption_digest,
+        generation,
+        kind,
+        owner_epoch,
+        session_id,
+    }
+    Row {
+        adoption_digest,
+        owner_epoch,
+        status,
+    }
+    Session {
+        runtime_generation,
+    }
+}

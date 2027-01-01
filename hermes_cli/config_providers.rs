@@ -479,6 +479,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        extra_body,
+    }
+    Normalized {
+        api_mode,
+        base_url,
+        model,
+    }
+    Tls {
+        ssl_ca_cert,
+        ssl_verify,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

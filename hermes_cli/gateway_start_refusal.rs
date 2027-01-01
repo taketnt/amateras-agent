@@ -57,6 +57,14 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::required! {
+    Record {
+        at,
+        detail,
+        reason_code,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

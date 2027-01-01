@@ -102,3 +102,19 @@ crate::native::inputs::fields! {
         output => "",
     }
 }
+
+crate::native::inputs::required! {
+    Config {
+        cwd,
+        timeout,
+    }
+    KernelResult {
+        error,
+        tool_errors,
+    }
+    Result {
+        duration_seconds,
+        output,
+        status,
+    }
+}

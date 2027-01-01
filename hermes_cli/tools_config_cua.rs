@@ -92,6 +92,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Cache {
+        state,
+    }
+    State {
+        binary,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

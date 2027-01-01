@@ -328,6 +328,35 @@ crate::native::inputs::fields! {
 pub const POLL_S: f64 = 0.2;
 pub const PAUSE_WAIT_S: f64 = 15.0;
 
+crate::native::inputs::required! {
+    Hw {
+        gpu_name,
+    }
+    Row {
+        display_name,
+        downloaded_model_id,
+        id,
+        size_label,
+    }
+    Running {
+        pause,
+    }
+    Status {
+        configured_tag,
+        enabled,
+        models,
+        runtime_backend,
+        runtime_installed,
+        tag,
+    }
+    View {
+        bytes_per_sec,
+        eta_seconds,
+        phase,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

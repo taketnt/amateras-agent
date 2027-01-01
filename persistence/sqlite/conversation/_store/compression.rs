@@ -690,3 +690,56 @@ crate::native::inputs::fields! {
         id,
     }
 }
+
+crate::native::inputs::required! {
+    Current {
+        id,
+    }
+    LockRow {
+        expires_at,
+        holder,
+    }
+    NextChild {
+        id,
+    }
+    Parent {
+        archived,
+        auto_archived,
+        chat_id,
+        chat_type,
+        created_source,
+        cwd,
+        display_name,
+        end_reason,
+        ended_at,
+        git_branch,
+        git_repo_root,
+        id,
+        model_config,
+        origin_json,
+        parent_session_id,
+        pinned,
+        profile_name,
+        project_id,
+        session_key,
+        thread_id,
+        tool_names,
+        turn_started_at,
+        user_id,
+    }
+    Root {
+        id,
+        parent_session_id,
+    }
+    Row {
+        created_source,
+        end_reason,
+        ended_at,
+        id,
+        parent,
+        parent_session_id,
+    }
+    Step {
+        id,
+    }
+}

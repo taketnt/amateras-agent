@@ -24,3 +24,27 @@ crate::native::inputs::fields! {
 }
 
 pub const AUTO_ARCHIVE_CHECK_INTERVAL_S: f64 = 300.0;
+
+crate::native::inputs::required! {
+    Item {
+        session,
+    }
+    Native {
+        profile_id,
+        subject,
+    }
+    Params {
+        expected_generation,
+        expected_revision,
+        operation,
+        payload,
+        request_id,
+        session_id,
+    }
+    Payload {
+        sessions,
+    }
+    Row {
+        is_active,
+    }
+}

@@ -265,6 +265,12 @@ pub fn pack_profiles(
 
 pub const NAME_MAX: usize = 64;
 
+crate::native::inputs::required! {
+    Manifest {
+        profiles,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

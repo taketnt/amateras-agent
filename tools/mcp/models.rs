@@ -452,3 +452,14 @@ crate::native::inputs::fields! {
         include,
     }
 }
+
+crate::native::inputs::required! {
+    Cfg {
+        command,
+        cwd,
+        url,
+    }
+    Config {
+        lifecycle,
+    }
+}

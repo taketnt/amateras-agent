@@ -222,6 +222,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Notice {
+        drift,
+        interrupted,
+        legacy_inline,
+    }
+    Result {
+        cleaned,
+        copied,
+        relocated,
+        updated,
+        user_modified,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

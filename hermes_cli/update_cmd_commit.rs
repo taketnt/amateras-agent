@@ -244,6 +244,12 @@ impl UpdateAttempt {
     }
 }
 
+crate::native::inputs::required! {
+    Declared {
+        update_startup_files ["update-startup-files"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

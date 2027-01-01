@@ -329,6 +329,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Detail {
+        launchd_domain,
+        systemd_unit,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

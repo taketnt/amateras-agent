@@ -320,3 +320,22 @@ crate::native::inputs::fields! {
         model_config,
     }
 }
+
+crate::native::inputs::required! {
+    Copy {
+        id,
+    }
+    Row {
+        active,
+        compacted,
+        display_order,
+        end_reason,
+        entry,
+        id,
+        message_uid,
+        timestamp,
+    }
+    Shown {
+        content,
+    }
+}

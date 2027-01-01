@@ -178,6 +178,13 @@ pub fn platform_entry(
     })
 }
 
+crate::native::inputs::required! {
+    Fields {
+        allow_all_env,
+        own_policy_env,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

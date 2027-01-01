@@ -160,3 +160,15 @@ pub fn matches_path_reference_pattern_ids(value: &str) -> bool {
             | "system_passwd_access"
     )
 }
+
+crate::native::inputs::required! {
+    Cached {
+        scanned_at,
+        trust_level,
+        verdict,
+    }
+    Match {
+        info,
+        marker,
+    }
+}

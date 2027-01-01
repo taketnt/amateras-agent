@@ -32,3 +32,12 @@ crate::native::inputs::fields! {
         sessions || 0,
     }
 }
+
+crate::native::inputs::required! {
+    Aux {
+        last_used_at,
+    }
+    Row {
+        model,
+    }
+}

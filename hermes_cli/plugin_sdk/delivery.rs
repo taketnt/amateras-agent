@@ -224,6 +224,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Answer {
+        args,
+        uninspectable,
+    }
+    Payload {
+        args,
+        tool_name,
+    }
+    Shared {
+        args,
+    }
+    Typed {
+        args,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

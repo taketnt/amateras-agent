@@ -728,6 +728,31 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Cfg {
+        command,
+        url,
+    }
+    Entry {
+        url,
+    }
+    ExistingEntry {
+        enabled,
+    }
+    Payload {
+        command,
+        enabled,
+        transport,
+        url,
+    }
+    Raw {
+        enabled,
+    }
+    ServerEntry {
+        tools,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

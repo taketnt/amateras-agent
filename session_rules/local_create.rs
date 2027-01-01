@@ -205,3 +205,17 @@ crate::native::inputs::fields! {
 
 pub const MAX_NAMES: usize = 256;
 pub const MAX_BYTES: usize = 256 * 1024;
+
+crate::native::inputs::required! {
+    Request {
+        client_env,
+    }
+    Rules {
+        behaviour,
+        names,
+        prefixes,
+    }
+    SavedPolicy {
+        request_json,
+    }
+}

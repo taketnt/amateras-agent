@@ -590,3 +590,89 @@ crate::native::inputs::fields! {
         was_active => false,
     }
 }
+
+crate::native::inputs::required! {
+    Canonical {
+        archived,
+        id,
+        user_id,
+    }
+    Chat {
+        title,
+    }
+    Current {
+        facts,
+    }
+    Fields {
+        canonical_session,
+        id,
+        last_active,
+        last_session,
+        message_count,
+        preview,
+        resolved_id,
+        root_title,
+        started_at,
+        title,
+        worker_session,
+    }
+    Found {
+        cron_execution_id,
+        cron_job_id,
+    }
+    Held {
+        holder,
+        title,
+    }
+    Latest {
+        id,
+    }
+    Outcome {
+        step,
+    }
+    Root {
+        end_reason,
+        id,
+        title,
+    }
+    Row {
+        admission_id,
+        archived,
+        content,
+        cron_job_id,
+        cwd,
+        end_reason,
+        ended_at,
+        git_branch,
+        git_repo_root,
+        hidden,
+        id,
+        last_active,
+        message_count,
+        model,
+        parent_session_id,
+        pinned,
+        profile_name,
+        runtime_generation,
+        runtime_revision,
+        seq,
+        sessions,
+        source,
+        started_at,
+        status,
+        target_ended_at,
+        target_session_id,
+        title,
+        tool_call_count,
+        unread,
+    }
+    Target {
+        title,
+    }
+    Worker {
+        id,
+        last_active,
+        source,
+        title,
+    }
+}

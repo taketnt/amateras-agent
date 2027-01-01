@@ -322,6 +322,33 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Fields {
+        toolsets,
+    }
+    Launch {
+        run_budget,
+    }
+    Params {
+        source,
+    }
+    Snapshot {
+        execution_generation,
+        revision,
+        stored_session_id,
+        subscription_id,
+    }
+    Target {
+        row_id,
+    }
+    Tree {
+        path,
+    }
+    WtInfo {
+        path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -82,6 +82,13 @@ impl DigestCopies {
     }
 }
 
+crate::native::inputs::required! {
+    Row {
+        message_uid,
+        timestamp,
+    }
+}
+
 #[cfg(test)]
 mod sqlite_tests {
     use super::*;

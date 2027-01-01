@@ -35,3 +35,16 @@ crate::native::inputs::fields! {
         options,
     }
 }
+
+crate::native::inputs::required! {
+    Block {
+        options,
+        profiles,
+    }
+    Entry {
+        fallback_providers,
+    }
+    Row {
+        name,
+    }
+}

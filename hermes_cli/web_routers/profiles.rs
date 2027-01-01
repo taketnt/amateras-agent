@@ -188,3 +188,34 @@ crate::native::inputs::fields! {
         session_count ["sessionCount"] || 0,
     }
 }
+
+crate::native::inputs::required! {
+    Cap {
+        cron,
+        messaging,
+        recents,
+    }
+    Entry {
+        id,
+    }
+    Err {
+        profile,
+    }
+    Existing {
+        sessions,
+    }
+    Project {
+        id,
+    }
+    Row {
+        id,
+    }
+    Slices {
+        recents,
+        usage,
+    }
+    Tree {
+        projects,
+        scoped_session_ids,
+    }
+}

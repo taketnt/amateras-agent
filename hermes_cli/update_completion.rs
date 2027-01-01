@@ -132,6 +132,33 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Data {
+        update_id,
+    }
+    Request {
+        assume_yes,
+        branch,
+        bytecode_cache,
+        desktop,
+        gateway_mode,
+        home,
+        plan,
+        pre_update_version,
+        receipt,
+        schema,
+        sibling_snapshots,
+        snapshot_id,
+        source,
+        windows_resume,
+    }
+    Result {
+        exit_code,
+        schema,
+        update_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -277,6 +277,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Probe {
+        resolved_base_url,
+    }
+    ProviderInfo {
+        base_url,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

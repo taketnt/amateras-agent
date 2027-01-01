@@ -395,6 +395,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Resp {
+        choices,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -137,6 +137,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Fields {
+        model,
+        provider,
+    }
+    Policy {
+        show_in_status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

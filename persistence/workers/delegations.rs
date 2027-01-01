@@ -438,6 +438,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Payload {
+        delegation_id,
+        task,
+    }
+    Unit {
+        delegation_id,
+        task,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

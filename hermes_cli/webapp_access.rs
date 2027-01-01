@@ -69,3 +69,30 @@ crate::native::inputs::fields! {
         webapp,
     }
 }
+
+crate::native::inputs::required! {
+    Gateway {
+        url,
+    }
+    Record {
+        callback,
+    }
+    Registration {
+        callback,
+        client_id,
+        name,
+        path,
+        portal,
+    }
+    Response {
+        result,
+    }
+    Result {
+        client_id,
+    }
+    Status {
+        enabled,
+        gateway,
+        port,
+    }
+}

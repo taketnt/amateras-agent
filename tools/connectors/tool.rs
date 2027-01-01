@@ -146,3 +146,11 @@ crate::native::inputs::fields! {
         unknown,
     }
 }
+
+crate::native::inputs::required! {
+    Parsed {
+        error,
+        hint,
+        unknown,
+    }
+}

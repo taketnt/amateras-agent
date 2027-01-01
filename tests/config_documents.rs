@@ -980,3 +980,142 @@ fn list_locks_no_partial_write() {
     assert_eq!(fs::read(p.file()).unwrap(), before);
     assert!(list_config_backups(&p.file(), Some("good")).is_empty());
 }
+
+mod profile_save {
+    use super::*;
+    use amateras_agent::hermes_cli::{
+        config::{
+            canonicalize_config, explicit_config_paths, preserve_env_ref_templates,
+            strip_default_values,
+        },
+        config_env_refs::{EnvRefs, Environment},
+        config_store::merge_user_config,
+        config_worker_save::FrozenWorker,
+    };
+
+    #[test]
+    fn nested_turns_take_precedence_on_save() {
+        let raw = json!({"max_turns":20,"agent":{"max_turns":null,"profile":"a"}});
+        let saved = canonicalize_config(raw.clone());
+        assert_eq!(saved, json!({"agent":{"max_turns":null,"profile":"a"}}));
+        assert_eq!(canonicalize_config(saved.clone()), saved);
+        assert_eq!(merge_user_config(&json!({}), raw)["agent"]["max_turns"], 20);
+    }
+    #[test]
+    fn sparse_and_legacy_profiles() {
+        assert_eq!(canonicalize_config(json!({})), json!({}));
+        assert_eq!(
+            canonicalize_config(json!({"agent":false})),
+            json!({"agent":{}})
+        );
+        let saved = canonicalize_config(json!({"max_turns":0,"model":{"name":"demo"}}));
+        assert_eq!(
+            saved,
+            json!({"agent":{"max_turns":0},"model":{"default":"demo"}})
+        );
+    }
+    #[test]
+    fn strip_only_implicit_defaults() {
+        let defaults = json!({"agent":{"a":1,"b":false},"model":{"default":"demo"},"a.b":null,"_config_version":5,"list":[]});
+        let raw = json!({"agent":"legacy","model":{"default":"demo"},"a.b":null});
+        let keep = explicit_config_paths(&raw, &defaults);
+        assert!(!keep.contains(&vec!["agent".into()]));
+        assert_eq!(
+            strip_default_values(&defaults, &defaults, &keep),
+            json!({"model":{"default":"demo"},"a.b":null,"_config_version":5})
+        );
+        assert_eq!(
+            strip_default_values(
+                &json!({"list":[2],"x":null,"agent":{"a":1,"b":true}}),
+                &defaults,
+                &keep
+            ),
+            json!({"list":[2],"agent":{"b":true}})
+        );
+    }
+    #[test]
+    fn sparse_save_restores_before_stripping() {
+        use amateras_agent::hermes_cli::config::{prepare_sparse_config, ConfigPaths};
+        let raw = json!({"model":{"name":"${MODEL}"},"max_turns":10,"path.key":null});
+        let loaded = json!({"model":{"default":"demo"},"agent":{"max_turns":10},"path.key":null,"keep":true,"extra":false});
+        let vars = Environment::new();
+        let keep = ConfigPaths::from([vec!["keep".into()]]);
+        let out = prepare_sparse_config(
+            loaded.clone(),
+            &raw,
+            &loaded,
+            &loaded,
+            &keep,
+            &EnvRefs::refs_read_from(&vars),
+        );
+        assert_eq!(
+            out,
+            json!({"model":{"default":"${MODEL}"},"path.key":null,"keep":true})
+        );
+    }
+    #[test]
+    fn refs_survive_reorder_and_env_change() {
+        let vars = Environment::from([("A".into(), "new".into())]);
+        let env = EnvRefs::refs_read_from(&vars);
+        let raw = json!([{"name":"a","v":"${A}"},{"name":"b","v":"prefix-${B}"}]);
+        let loaded = json!([{"name":"a","v":"old"},{"name":"b","v":"prefix-value"}]);
+        let mut edited =
+            json!([{"name":"b","v":"prefix-value"},{"name":"a","v":"new"},{"name":"c","v":"old"}]);
+        preserve_env_ref_templates(&mut edited, &raw, &loaded, &env);
+        assert_eq!(edited, json!([raw[1],raw[0],{"name":"c","v":"old"}]));
+    }
+    #[test]
+    fn refs_use_positions_for_duplicate_names() {
+        let vars = Environment::new();
+        let env = EnvRefs::refs_read_from(&vars);
+        let raw = json!([{"name":"a","v":"${X}"},{"name":"a","v":"${Y}"}]);
+        let loaded = json!([{"name":"a","v":"one"},{"name":"a","v":"two"}]);
+        let mut edited = loaded.clone();
+        edited[1]["v"] = json!("changed");
+        preserve_env_ref_templates(&mut edited, &raw, &loaded, &env);
+        assert_eq!(edited[0], raw[0]);
+        assert_eq!(edited[1]["v"], "changed");
+    }
+    #[test]
+    fn refs_worker_edit_does_not_persist_expansion() {
+        let p = Profile::new("models:\n  - name: demo\n    url: '${SERVICE}'\n    limit: 1\n");
+        let snapshot = p.doc();
+        let mut loaded = snapshot.clone();
+        loaded["models"][0]["url"] = json!("expanded-private-value");
+        let mut edited = loaded.clone();
+        edited["models"][0]["limit"] = json!(2);
+        let worker = FrozenWorker {
+            loaded: &loaded,
+            snapshot: &snapshot,
+            bypass_defaults: None,
+        };
+        ConfigStore::for_home(&p.0)
+            .save_worker(&edited, worker, None, &[])
+            .unwrap();
+        let doc = p.doc();
+        assert_eq!(
+            doc,
+            json!({"models":[{"name":"demo","url":"${SERVICE}","limit":2}]})
+        );
+    }
+}
+
+#[test]
+fn profile_field_lookup_keeps_table_columns_separate() {
+    use amateras_agent::persistence::sqlite::conversation::_store::compression::required_inputs::{
+        Parent, Row,
+    };
+    let row = json!({"id":"child","parent_session_id":null,"created_source":"here"});
+    assert_eq!(Row(&row).id().unwrap(), "child");
+    assert_eq!(Parent(&row).parent_session_id(), Ok(&Value::Null));
+    assert_eq!(Row(&row).created_source().unwrap(), "here");
+    assert!(Row(&row).ended_at().is_err());
+}
+#[test]
+fn profile_field_lookup_empty_schedule() {
+    use amateras_agent::tools::cronjob_tools::required_inputs::{Job, Refreshed};
+    let job = json!({"id":"j","next_run_at":null});
+    assert_eq!(Job(&job).id().unwrap(), "j");
+    assert_eq!(Refreshed(&job).next_run_at(), Ok(&Value::Null));
+    assert!(Job(&job).name().is_err());
+}

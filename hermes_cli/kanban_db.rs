@@ -514,6 +514,89 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Arow {
+        profile,
+    }
+    ChangesRun {
+        id,
+    }
+    Child {
+        current_run_id,
+        status,
+    }
+    CurRow {
+        status,
+    }
+    Event {
+        kind,
+    }
+    Existing {
+        assignee,
+        body,
+        title,
+    }
+    Metadata {
+        artifacts,
+    }
+    OldestRow {
+        ts,
+    }
+    RequestedEvent {
+        payload,
+    }
+    Row {
+        assignee,
+        claim_lock,
+        consecutive_failures,
+        created_at,
+        current_run_id,
+        cursor,
+        id,
+        kind,
+        last_heartbeat_at,
+        max_retries,
+        metadata,
+        n,
+        outcome,
+        owner_id,
+        payload,
+        result,
+        started_at,
+        status,
+        summary,
+        task_id,
+        title,
+        worker_pid,
+        worker_started_at,
+    }
+    Run {
+        id,
+    }
+    Stale {
+        current_run_id,
+    }
+    TaskRow {
+        assignee,
+        current_run_id,
+        status,
+    }
+    Trip {
+        payload,
+    }
+    Trow {
+        assignee,
+        claim_lock,
+        current_run_id,
+        current_step_key,
+        max_runtime_seconds,
+        model_override,
+        status,
+        worker_pid,
+        worker_started_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

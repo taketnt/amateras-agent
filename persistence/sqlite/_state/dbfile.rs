@@ -438,3 +438,10 @@ crate::native::failure::named! {
 
 pub const HEADER_PROBE_LOCK_TIMEOUT: f64 = 0.1;
 pub const CAPTURE_CHUNK_BYTES: usize = 8 * 1024 * 1024;
+
+crate::native::inputs::required! {
+    Stats {
+        page_count,
+        page_size,
+    }
+}

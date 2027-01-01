@@ -121,3 +121,10 @@ crate::native::inputs::fields! {
         timeout,
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        completed,
+        timed_out,
+    }
+}

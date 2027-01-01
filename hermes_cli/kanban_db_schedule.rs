@@ -243,6 +243,12 @@ crate::native::patterns::compiled!(MARKER_SEP_PATTERN, r#"\A(?:\s*[=:]\s*)"#);
 
 crate::native::patterns::compiled!(MARKER_UNREAD_PATTERN, r#"\A(?:[.,:]?\d|:|[Tt]\d)"#);
 
+crate::native::inputs::required! {
+    Row {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

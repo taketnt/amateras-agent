@@ -273,6 +273,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Data {
+        carrier,
+        effort,
+        enabled,
+    }
+    Request {
+        messages,
+    }
+    View {
+        messages,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

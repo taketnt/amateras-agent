@@ -130,6 +130,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Result {
+        auxiliary_usage,
+    }
+    Totals {
+        input_tokens,
+        output_tokens,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -344,3 +344,21 @@ crate::native::inputs::fields! {
         started_at,
     }
 }
+
+crate::native::inputs::required! {
+    Exact {
+        id,
+    }
+    Row {
+        count,
+        finish_reason,
+        has_tool_calls,
+        id,
+        role,
+        session_id,
+        source,
+    }
+    Tip {
+        id,
+    }
+}

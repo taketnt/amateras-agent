@@ -246,6 +246,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Result {
+        user_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

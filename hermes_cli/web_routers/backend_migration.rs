@@ -105,3 +105,16 @@ crate::native::inputs::fields! {
         outcome,
     }
 }
+
+crate::native::inputs::required! {
+    Fresh {
+        unsupported,
+    }
+    Payload {
+        message,
+        state,
+    }
+    View {
+        unsupported,
+    }
+}

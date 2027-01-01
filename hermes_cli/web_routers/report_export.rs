@@ -18,3 +18,9 @@ pub const ROUTER: &[Route] = &[
 ];
 
 pub const TIMEOUT_SECONDS: usize = 300;
+
+crate::native::inputs::required! {
+    Plan {
+        writes,
+    }
+}

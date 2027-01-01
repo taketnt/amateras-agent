@@ -175,3 +175,9 @@ crate::native::inputs::fields! {
         entry,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        id,
+    }
+}

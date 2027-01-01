@@ -226,6 +226,12 @@ impl Browser {
     }
 }
 
+crate::native::inputs::required! {
+    Target {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

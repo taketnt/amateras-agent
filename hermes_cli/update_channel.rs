@@ -376,6 +376,22 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Match {
+        core,
+        kind,
+        stamp,
+    }
+    Request {
+        home,
+        source,
+    }
+    Retirement {
+        destination,
+        original,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -117,3 +117,11 @@ pub fn fence_shared_routes(
     })?;
     Ok(())
 }
+
+crate::native::inputs::required! {
+    Row {
+        entry_json,
+        scope,
+        session_key,
+    }
+}

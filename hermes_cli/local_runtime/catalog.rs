@@ -516,6 +516,12 @@ pub const CPU_BANDWIDTH_GB_S: f64 = 105.0;
 pub const HOST_BANDWIDTH_GB_S: f64 = 80.0;
 pub const REFRESH_TTL_S: usize = 6 * 3600;
 
+crate::native::inputs::required! {
+    Doc {
+        models,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

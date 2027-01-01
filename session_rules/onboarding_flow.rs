@@ -615,6 +615,25 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Answer {
+        installed,
+        name,
+    }
+    Option {
+        id,
+    }
+    Record {
+        beats,
+        look_around,
+        picks,
+        waiting,
+    }
+    Values {
+        layout,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Event::*, *};

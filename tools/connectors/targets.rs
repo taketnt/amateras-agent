@@ -440,6 +440,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Item {
+        alias,
+        to,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

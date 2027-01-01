@@ -413,3 +413,15 @@ crate::native::inputs::fields! {
         note => "",
     }
 }
+
+crate::native::inputs::required! {
+    Managed {
+        trust,
+    }
+    Native {
+        trust,
+    }
+    Value {
+        credits,
+    }
+}

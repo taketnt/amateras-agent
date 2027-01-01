@@ -232,3 +232,22 @@ crate::native::inputs::fields! {
         success => false,
     }
 }
+
+crate::native::inputs::required! {
+    Dispatch {
+        error,
+    }
+    Err {
+        claimed,
+    }
+    ExecResult {
+        error,
+    }
+    Job {
+        id,
+        name,
+    }
+    Refreshed {
+        next_run_at,
+    }
+}

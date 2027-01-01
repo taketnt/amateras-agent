@@ -279,6 +279,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Row {
+        label,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

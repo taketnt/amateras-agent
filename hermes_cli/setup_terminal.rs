@@ -342,6 +342,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Config {
+        terminal,
+    }
+    Terminal {
+        vercel_runtime,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

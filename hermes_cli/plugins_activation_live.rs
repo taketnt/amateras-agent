@@ -188,6 +188,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Deferred {
+        prompt,
+        tools,
+    }
+    Server {
+        name,
+        tools,
+    }
+    Skill {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -55,6 +55,15 @@ pub fn prune_retired_tombstones(tx: &Transaction<'_>, older_than: f64) -> Result
     Ok(())
 }
 
+crate::native::inputs::required! {
+    Row {
+        admission_id,
+        principal_id,
+        request_id,
+        target_session_id,
+    }
+}
+
 #[cfg(test)]
 mod sqlite_tests {
     use super::*;

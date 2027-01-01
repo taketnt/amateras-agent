@@ -403,3 +403,18 @@ pub const ROLLBACK_BUSY_SLEEP_SECONDS: f64 = 0.01;
 pub const ROLLBACK_MAX_RESTARTS: usize = 20;
 pub const ROLLBACK_LOCK_HOLD_SECONDS: f64 = 0.25;
 pub const ABANDONED_STAGING_SECONDS: usize = 2 * 3600;
+
+crate::native::inputs::required! {
+    SourceCheck {
+        message,
+        valid,
+    }
+    Staged {
+        message,
+        valid,
+    }
+    Verdict {
+        message,
+        valid,
+    }
+}

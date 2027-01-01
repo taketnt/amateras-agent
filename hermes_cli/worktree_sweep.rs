@@ -224,6 +224,18 @@ pub fn matches_protected_branches(value: &str) -> bool {
     matches!(value, "main" | "master" | "develop" | "dev" | "trunk")
 }
 
+crate::native::inputs::required! {
+    Memo {
+        heads,
+    }
+    Settings {
+        archive_dirty,
+        archive_max_file_mb,
+        archive_retention_days,
+        max_total_gb,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

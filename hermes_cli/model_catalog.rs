@@ -171,6 +171,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Cfg {
+        enabled,
+        providers,
+        ttl_hours,
+        url,
+    }
+    Raw {
+        at,
+        etag,
+        ttl_hours,
+        url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

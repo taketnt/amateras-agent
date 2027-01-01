@@ -225,6 +225,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Remote {
+        data_use,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -227,6 +227,41 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Cached {
+        payload,
+    }
+    Entry {
+        name,
+    }
+    Fields {
+        acp_options,
+    }
+    Payload {
+        error,
+    }
+    Value {
+        amount_usd,
+        breakdown,
+        details,
+        fetched_at,
+        identity,
+        label,
+        model_shares,
+        notes,
+        plan,
+        pricing_version,
+        provider,
+        raw,
+        source,
+        status,
+        title,
+        unavailable_reason,
+        usage_window,
+        windows,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

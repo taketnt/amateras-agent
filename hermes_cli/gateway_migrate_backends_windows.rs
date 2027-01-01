@@ -148,6 +148,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Rec {
+        pid,
+        supervisor,
+        unit,
+        unit_path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

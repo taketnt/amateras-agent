@@ -143,6 +143,39 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Current {
+        commit,
+    }
+    CurrentManifest {
+        request,
+    }
+    Data {
+        commit,
+        tag,
+    }
+    Delivery {
+        branch,
+        kind,
+    }
+    Release {
+        tag_name,
+    }
+    Request {
+        build_id ["buildId"],
+        commit,
+        repository,
+        sequence,
+        source_version ["sourceVersion"],
+    }
+    Terminal {
+        head,
+        name,
+        policy,
+        repository,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -298,6 +298,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Request {
+        profile,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

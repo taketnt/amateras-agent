@@ -74,3 +74,18 @@ crate::native::inputs::fields! {
         truncated,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        name,
+    }
+    Fm {
+        tags,
+    }
+    Tap {
+        repo,
+    }
+    TreeData {
+        sha,
+    }
+}

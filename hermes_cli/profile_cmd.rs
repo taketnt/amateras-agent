@@ -212,6 +212,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Er {
+        default_field ["default"],
+        description,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

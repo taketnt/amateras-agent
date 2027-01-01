@@ -52,3 +52,9 @@ crate::native::inputs::fields! {
         name || "",
     }
 }
+
+crate::native::inputs::required! {
+    Updates {
+        enabled_toolsets,
+    }
+}

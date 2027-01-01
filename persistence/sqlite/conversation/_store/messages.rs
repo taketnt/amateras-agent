@@ -415,3 +415,64 @@ crate::native::inputs::fields! {
         display_metadata,
     }
 }
+
+crate::native::inputs::required! {
+    ActiveLock {
+        holder,
+    }
+    ChildRow {
+        id,
+    }
+    Cur {
+        active,
+        id,
+    }
+    Current {
+        parent_session_id,
+    }
+    Lease {
+        expires_at,
+        holder,
+    }
+    LockRow {
+        expires_at,
+        holder,
+    }
+    Msg {
+        content,
+        display_metadata,
+        role,
+        tool_calls,
+    }
+    Parent {
+        end_reason,
+    }
+    Row {
+        absorbed_message_uids,
+        active,
+        api_content,
+        compacted,
+        content,
+        display_identity,
+        display_kind,
+        display_metadata,
+        display_order,
+        generation,
+        id,
+        message_uid,
+        observed,
+        platform_message_id,
+        reasoning_content,
+        role,
+        session_id,
+        timestamp,
+        tool_call_id,
+        tool_call_uid,
+        tool_calls,
+        tool_name,
+    }
+    Tr {
+        tool_call_uids,
+        tool_calls,
+    }
+}

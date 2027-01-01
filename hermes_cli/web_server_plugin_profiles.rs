@@ -36,3 +36,13 @@ crate::native::inputs::fields! {
         state || {},
     }
 }
+
+crate::native::inputs::required! {
+    Plugin {
+        name,
+    }
+    Result {
+        body,
+        status,
+    }
+}

@@ -275,6 +275,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Detail {
+        port,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

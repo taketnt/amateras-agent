@@ -313,6 +313,25 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::native::inputs::required! {
+    Row {
+        rule,
+        verb,
+    }
+    Verdict {
+        command,
+        deciding_rules,
+        detail,
+        env_type,
+        exit_code,
+        invocation,
+        matched,
+        normalized_variants,
+        rule,
+        verdict,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

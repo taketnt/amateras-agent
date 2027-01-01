@@ -299,6 +299,12 @@ crate::native::inputs::fields! {
 pub const MAX_TOTAL: usize = 200 * 1024 * 1024;
 pub const MAX_FILES: usize = 20;
 
+crate::native::inputs::required! {
+    Receipt {
+        paths,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

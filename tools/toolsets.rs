@@ -356,3 +356,26 @@ crate::native::inputs::fields! {
         toolsets || [],
     }
 }
+
+crate::native::inputs::required! {
+    Fn {
+        name,
+        parameters,
+    }
+    IncDef {
+        tools,
+    }
+    Retired {
+        tools,
+    }
+    Spec {
+        platforms,
+        tools,
+    }
+    Td {
+        function,
+    }
+    TsDef {
+        tools,
+    }
+}

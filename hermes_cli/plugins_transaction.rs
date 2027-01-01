@@ -162,6 +162,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Record {
+        update_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

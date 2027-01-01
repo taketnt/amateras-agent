@@ -54,6 +54,20 @@ pub fn run_post_setup_command(key: &str, rows: &[Value], host: &mut impl SetupHo
     }
 }
 
+crate::native::inputs::required! {
+    Creds {
+        tokens,
+    }
+    Spec {
+        always,
+        extra,
+        installing,
+        label,
+        module,
+        on_install,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

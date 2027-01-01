@@ -442,6 +442,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Entry {
+        description,
+        has_description,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

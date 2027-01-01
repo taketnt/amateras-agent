@@ -243,6 +243,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    State {
+        last,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

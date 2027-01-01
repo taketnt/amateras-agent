@@ -476,3 +476,15 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 pub const TOOL_DEFS_CACHE_MAX: usize = 8;
+
+crate::native::inputs::required! {
+    Fn {
+        name,
+    }
+    Td {
+        function,
+    }
+    Tool {
+        function,
+    }
+}

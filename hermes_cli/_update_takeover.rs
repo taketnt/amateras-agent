@@ -161,6 +161,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Request {
+        root,
+        update_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

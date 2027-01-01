@@ -453,6 +453,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Query {
+        gpu_name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

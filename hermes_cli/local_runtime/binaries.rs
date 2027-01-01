@@ -325,6 +325,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Manifest {
+        assets,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

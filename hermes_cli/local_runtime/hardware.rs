@@ -424,6 +424,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Device {
+        description,
+        free,
+        total,
+        type_field ["type"],
+    }
+    Fields {
+        mem_available ["MemAvailable"],
+    }
+    Query {
+        free_bytes,
+        gpu_name,
+        total_bytes,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

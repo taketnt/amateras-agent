@@ -797,3 +797,35 @@ crate::native::inputs::fields! {
         system_prompt,
     }
 }
+
+crate::native::inputs::required! {
+    Item {
+        messages,
+        session,
+    }
+    Origin {
+        path,
+        tool,
+    }
+    OriginDict {
+        tool,
+    }
+    Params {
+        archived,
+        auto_archived,
+    }
+    Row {
+        id,
+        parent_session_id,
+        session_id,
+    }
+    Session {
+        ended_at,
+        id,
+        turn_started_at,
+    }
+    Totals {
+        bytes,
+        messages,
+    }
+}

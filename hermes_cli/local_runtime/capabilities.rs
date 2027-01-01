@@ -72,6 +72,12 @@ pub fn managed_model_supports_vision(
         None => catalog.sideload_has_mmproj(id).then_some(true),
     }
 }
+crate::native::inputs::required! {
+    Modalities {
+        vision,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

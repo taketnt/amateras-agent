@@ -69,3 +69,28 @@ crate::native::inputs::fields! {
         update_mechanism ["updateMechanism"],
     }
 }
+
+crate::native::inputs::required! {
+    Receipt {
+        outcome,
+    }
+    Response {
+        waiting_for_idle,
+    }
+    Result {
+        was_draining,
+    }
+    Row {
+        at,
+        sha,
+    }
+    Status {
+        held,
+    }
+    WaitState {
+        can_cancel,
+        cancelling,
+        wait_remaining_s,
+        waiting_for_idle,
+    }
+}

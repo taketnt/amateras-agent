@@ -116,6 +116,13 @@ pub fn execute(host: &mut impl StoreHost, mode: Mode, window: Option<usize>) -> 
     (code, result)
 }
 
+crate::native::inputs::required! {
+    Result {
+        available,
+        ok,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -319,3 +319,20 @@ crate::native::inputs::fields! {
         upstream_repo,
     }
 }
+
+crate::native::inputs::required! {
+    After {
+        name,
+    }
+    Before {
+        name,
+    }
+    Options {
+        enable,
+        force,
+        ref_field ["ref"],
+    }
+    Outcome {
+        name,
+    }
+}

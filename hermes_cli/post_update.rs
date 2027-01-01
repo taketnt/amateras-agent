@@ -190,6 +190,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Results {
+        failed_warning,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::update_cmd_config::{Check, Migration};

@@ -59,3 +59,30 @@ pub fn validate_local_lineage(db: &Connection, receipt: &Value) -> Result<String
     }
     Ok(last.to_owned())
 }
+
+crate::native::inputs::required! {
+    Child {
+        model_config,
+        parent_session_id,
+    }
+    Parent {
+        chat_id,
+        end_reason,
+        session_key,
+        user_id,
+    }
+    Receipt {
+        entry,
+        principal_id,
+        profile_id,
+        request_id,
+        route,
+        session_id,
+    }
+    Routed {
+        session_id,
+    }
+    Tip {
+        id,
+    }
+}

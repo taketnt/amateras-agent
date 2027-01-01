@@ -369,3 +369,11 @@ pub const GATEWAY_HEALTH_TIMEOUT_MAX: f64 = 1.0;
 pub const MANAGED_FILE_MAX_BYTES: usize = 100 * 1024 * 1024;
 pub const UPLOAD_CHUNK_BYTES: usize = 1024 * 1024;
 pub const GATEWAY_RESTART_COOLDOWN_SECONDS: f64 = 10.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        dashboard || {},
+        plugins || {},
+    }
+}

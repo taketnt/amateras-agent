@@ -297,6 +297,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    TipRow {
+        ended_at,
+    }
+}
+
 #[cfg(test)]
 mod session_diagnostic_tests {
     use super::*;

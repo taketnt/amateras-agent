@@ -116,6 +116,13 @@ pub fn matches_image_exts(value: &str) -> bool {
     matches!(value, ".jpg" | ".jpeg" | ".png" | ".webp" | ".gif")
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        ambiguous,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

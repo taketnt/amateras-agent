@@ -437,6 +437,13 @@ pub fn normalize(model: &str, v: &Value, aliases: bool) -> Result<Value, &'stati
     }
     Ok(Value::Object(out))
 }
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

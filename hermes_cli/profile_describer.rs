@@ -121,6 +121,17 @@ crate::native::records::snapshot! {
 
 crate::native::patterns::compiled!(FENCE_PATTERN, r#"(?mi)^```(?:json)?\s*|\s*```$"#);
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        description,
+        description_auto,
+    }
+    Parsed {
+        description,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

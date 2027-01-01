@@ -122,6 +122,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        display_metadata => {},
+    }
+    ToolRow {
+        name,
+        tool_name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

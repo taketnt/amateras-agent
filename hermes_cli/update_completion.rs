@@ -117,6 +117,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    PlanData {
+        runtimes => [],
+    }
+    Receipt {
+        finished_at,
+        outcome,
+        update_id,
+    }
+    TerminalReceipt {
+        outcome,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

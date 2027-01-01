@@ -129,6 +129,14 @@ pub fn status_sections(egress: Option<&str>) -> Vec<String> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        started_at,
+        title,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

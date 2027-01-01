@@ -423,6 +423,27 @@ pub fn lookup_script_runners(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        app_kind ["appKind"],
+        app_label ["appLabel"],
+        bootstrap,
+        build,
+        build_commands ["buildCommands"],
+        evidence,
+        install_commands ["installCommands"],
+        kind,
+        name,
+        port,
+        start,
+        start_command ["startCommand"],
+        start_port ["startPort"],
+        test,
+        test_commands ["testCommands"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

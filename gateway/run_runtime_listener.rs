@@ -86,3 +86,10 @@ crate::native::failure::named! {
 }
 
 pub const WEBAPP_ADDRESS_POLL_SECONDS: f64 = 0.5;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        api_port,
+    }
+}

@@ -362,6 +362,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        update,
+    }
+    Stamp {
+        channel_build ["channelBuild"],
+        payload,
+        source,
+        tag,
+        update_mechanism ["updateMechanism"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

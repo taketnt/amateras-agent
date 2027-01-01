@@ -64,3 +64,12 @@ fn route_skips_zero_ids_and_retains_unresolved_provider() {
     assert_eq!(route.unresolved_provider.as_deref(), Some("missing"));
     assert!(route.route.is_none());
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Runtime {
+        model || null,
+        provider,
+        requested_provider,
+    }
+}

@@ -544,6 +544,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        kind,
+        run_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

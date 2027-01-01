@@ -112,3 +112,10 @@ crate::native::patterns::compiled!(
 );
 
 pub const CONCURRENT_LOAD_WAIT_SECS: f64 = 10.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        description => "",
+    }
+}

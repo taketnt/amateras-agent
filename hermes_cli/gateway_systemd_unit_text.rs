@@ -297,6 +297,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Values {
+        dynamic_user ["DynamicUser"] => "no",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -105,3 +105,20 @@ pub const REVIEW_MAX_INPUT_TOKENS_CAP: usize = 600_000;
 pub const REVIEW_INPUT_CONTEXT_FRACTION: f64 = 0.75;
 pub const REVIEW_MAX_INPUT_TOKENS_FALLBACK: usize = 120_000;
 pub const FROZEN_TOOL_SNAPSHOT_GENERATION: usize = 2_147_483_647;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Detail {
+        action => "",
+        name => "",
+        new_string => "",
+        old_string => "",
+        operations,
+        target => "",
+        tool,
+    }
+    ParentRuntime {
+        api_mode || null,
+        base_url || null,
+    }
+}

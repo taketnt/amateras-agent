@@ -309,6 +309,22 @@ crate::native::failure::named! {
 
 crate::native::patterns::compiled!(SHA256_PATTERN, r#"\A(?:[0-9a-f]{64})\z"#);
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        local_runtime || {},
+    }
+    Manifest {
+        assets,
+        backend,
+        tag,
+        verified_version,
+    }
+    Section {
+        backend || "auto",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -277,3 +277,24 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_INPUT_REQUIRED_ROUNDS: usize = 10;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CacheMeta {
+        cache_scope,
+        ttl_ms,
+    }
+    Config {
+        tools || {},
+    }
+    Raw {
+        annotations,
+        description || "",
+        input_schema ["inputSchema"],
+        name,
+        schema,
+    }
+    Schema {
+        name,
+    }
+}

@@ -131,3 +131,10 @@ crate::hermes_cli::config::readers! {
 
 pub const DEFAULT_IDLE_TIMEOUT: usize = 600;
 pub const MIN_IDLE_TIMEOUT: usize = 30;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    LspCfg {
+        servers || {},
+    }
+}

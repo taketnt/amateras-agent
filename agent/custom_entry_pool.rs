@@ -45,3 +45,12 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Runtime {
+        base_url,
+        provider,
+        requested_provider,
+    }
+}

@@ -190,3 +190,14 @@ pub const DEFAULT_TELEGRAM_MENU_MAX_COMMANDS: usize = 60;
 pub const TELEGRAM_BOT_API_MAX_COMMANDS: usize = 100;
 pub const SLACK_MAX_SLASH_COMMANDS: usize = 50;
 pub const SLACK_NAME_LIMIT: usize = 32;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    MenuCfg {
+        priority_mode || "prepend",
+    }
+    Meta {
+        args_hint || "",
+        description,
+    }
+}

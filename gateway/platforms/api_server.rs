@@ -738,3 +738,41 @@ pub const CHAT_COMPLETIONS_SSE_KEEPALIVE_SECONDS: f64 = 10.0;
 pub const API_SERVER_HEARTBEAT_SECONDS: f64 = 30.0;
 pub const API_SERVER_LATENCY_SAMPLE_LIMIT: usize = 512;
 pub const MEDIA_DATA_URL_MAX_BYTES: usize = 5 * 1024 * 1024;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    AgentOverrides {
+        requested_model,
+        requested_provider,
+    }
+    RequestedRuntime {
+        model,
+        provider,
+    }
+    Route {
+        base_url,
+        model,
+        provider,
+    }
+    Runtime {
+        active_agents => 0,
+        args || [],
+        capabilities || {},
+        exit_reason,
+        gateway_state,
+        platforms => {},
+        provider,
+        request_overrides || {},
+        route_source || "global",
+        updated_at,
+    }
+    RuntimeRequest {
+        persisted_lock,
+        require_model_lock,
+    }
+    Source {
+        model,
+        system_prompt,
+        title || "fork",
+    }
+}

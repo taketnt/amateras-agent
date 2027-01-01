@@ -174,3 +174,10 @@ crate::native::inputs::fields! {
         enabled_explicit ["_enabled_explicit"] => false,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    GatewaySection {
+        platforms,
+    }
+}

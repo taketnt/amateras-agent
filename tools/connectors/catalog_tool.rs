@@ -113,6 +113,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Rec {
+        catalog,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

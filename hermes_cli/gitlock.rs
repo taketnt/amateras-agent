@@ -249,6 +249,13 @@ crate::native::inputs::fields! {
 pub const TAG_REFRESH_TIMEOUT_SECONDS: usize = 30;
 pub const HISTORY_FETCH_TIMEOUT_SECONDS: usize = 900;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        outcome,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

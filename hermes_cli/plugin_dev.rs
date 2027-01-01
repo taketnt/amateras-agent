@@ -126,3 +126,10 @@ fn dependency_and_version_warnings_are_independent() {
         "python_dependencies":["a>=1","b<5","c~=2"]});
     assert_eq!(check_manifest_v2(&m).len(), 4);
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Spec {
+        type_field ["type"],
+    }
+}

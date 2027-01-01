@@ -138,3 +138,10 @@ pub const RUNTIME_STATUS_STALE_TTL_S: usize = 120;
 pub const TAKEOVER_MARKER_TTL_S: usize = 60;
 pub const PLANNED_STOP_MARKER_TTL_S: usize = 60;
 pub const PLANNED_STOP_MUTEX_WAIT_S: f64 = 2.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    PidRecord {
+        start_time,
+    }
+}

@@ -86,3 +86,10 @@ crate::native::inputs::fields! {
 }
 
 pub const MODEL_INFO_PROBE_BUDGET_S: f64 = 5.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    SlotCfg {
+        reasoning_effort || "",
+    }
+}

@@ -335,6 +335,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Target {
+        thread_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

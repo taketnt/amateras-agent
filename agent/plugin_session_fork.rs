@@ -255,3 +255,11 @@ crate::native::inputs::fields! {
         failed,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Schema {
+        function,
+        type_field ["type"],
+    }
+}

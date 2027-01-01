@@ -1016,6 +1016,27 @@ pub const MAX_QUERIES_PER_CALL: usize = 7;
 pub const MAX_DESCRIBE_NAMES_PER_CALL: usize = 10;
 pub const MAX_TRACKED_TURNS: usize = 256;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ModelCfg {
+        base_url || "",
+        default_field ["default"] || "",
+        provider || "",
+    }
+    Raw {
+        defer,
+        enabled => "auto",
+        listing => "auto",
+        max_search_limit,
+        search_default_limit,
+        threshold_pct,
+    }
+    Schema {
+        function,
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

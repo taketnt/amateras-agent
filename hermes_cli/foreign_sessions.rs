@@ -443,6 +443,13 @@ crate::native::inputs::fields! {
 
 pub const TITLE_MAX: usize = 60;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        cwd,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -91,3 +91,17 @@ crate::native::inputs::fields! {
 
 pub const LOG_TAIL_LINES: usize = 40;
 pub const SCAN_TTL_SECONDS: f64 = 300.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        old_backend || null,
+        unsupported || [],
+    }
+    Report {
+        confirmed,
+        error,
+        message || "",
+        outcome,
+    }
+}

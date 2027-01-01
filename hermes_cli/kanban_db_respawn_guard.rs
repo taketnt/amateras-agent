@@ -722,6 +722,24 @@ crate::native::inputs::fields! {
 pub const RESPAWN_GUARD_SUCCESS_WINDOW: usize = 3600;
 pub const RESPAWN_GUARD_PR_WINDOW: usize = 86400;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        failure_reason,
+        quota_resets_at,
+        rate_limit_agent,
+        rate_limit_agent_route,
+        rate_limit_model,
+        rate_limit_model_override,
+        rate_limit_provider,
+        rate_limit_provider_override,
+    }
+    WrPayload {
+        agent,
+        failure_reason,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

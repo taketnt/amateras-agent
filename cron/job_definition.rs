@@ -304,6 +304,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        paused,
+    }
+    Receipt {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

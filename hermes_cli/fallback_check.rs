@@ -272,6 +272,15 @@ crate::native::inputs::fields! {
 pub const LIVE_MAX_TOKENS: usize = 512;
 pub const LIVE_TIMEOUT_S: f64 = 30.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Runtime {
+        api_mode,
+        base_url,
+        source || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

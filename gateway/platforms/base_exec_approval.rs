@@ -526,3 +526,15 @@ pub fn matches_schedule_edit_own(value: &str) -> bool {
 }
 
 pub const EA_MIN_PREVIEW: usize = 120;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ApprovalData {
+        jobs,
+        kind,
+    }
+    Raw {
+        partial_overflow,
+        warnings,
+    }
+}

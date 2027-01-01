@@ -225,6 +225,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        finished_at,
+        started_at || 0.0,
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -874,3 +874,10 @@ crate::native::inputs::fields! {
         worker_assignment,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Scope {
+        epoch,
+    }
+}

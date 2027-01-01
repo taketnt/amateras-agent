@@ -256,3 +256,19 @@ crate::native::inputs::fields! {
 }
 
 pub const RESET_CLEANUP_TIMEOUT_S: f64 = 30.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Capabilities {
+        allows_users_to_create_topics,
+        checked,
+        has_topics_enabled,
+    }
+    LiveView {
+        content,
+    }
+    Target {
+        id,
+        title,
+    }
+}

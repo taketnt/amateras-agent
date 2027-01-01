@@ -433,3 +433,15 @@ crate::native::inputs::fields! {
         intent,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Descriptor {
+        resumes_parent,
+        wakes_parent,
+    }
+    Display {
+        kind,
+        reply_to,
+    }
+}

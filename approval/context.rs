@@ -274,3 +274,11 @@ pub fn lookup_unattended_turn_starters(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        transport || "builtin",
+        transport_fallback || "",
+    }
+}

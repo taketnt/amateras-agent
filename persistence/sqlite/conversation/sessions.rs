@@ -582,3 +582,11 @@ crate::native::inputs::fields! {
         user_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Outcome {
+        step,
+        was_active => false,
+    }
+}

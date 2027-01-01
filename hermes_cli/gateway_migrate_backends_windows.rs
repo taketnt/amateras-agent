@@ -136,6 +136,18 @@ crate::native::patterns::compiled!(
     r#"(?i)<Command>\s*\"?([^\"<]+?\.(?:vbs|cmd))\"?\s*</Command>"#
 );
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Rec {
+        pid,
+        start_time,
+        supervisor,
+        unit,
+        unit_file_state,
+        unit_path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

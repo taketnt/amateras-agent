@@ -60,3 +60,11 @@ crate::native::inputs::fields! {
         text => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        content => "",
+        text => "",
+    }
+}

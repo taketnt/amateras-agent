@@ -278,6 +278,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    DstModel {
+        default_field ["default"],
+        provider,
+    }
+    Raw {
+        model || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

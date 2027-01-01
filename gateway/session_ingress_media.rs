@@ -375,3 +375,15 @@ crate::native::inputs::fields! {
 }
 
 pub const SWEEP_INTERVAL_S: usize = 3600;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Envelope {
+        event => {},
+        provenance => {},
+        source => {},
+    }
+    Source {
+        platform,
+    }
+}

@@ -294,3 +294,12 @@ impl CompressionProgress {
 }
 
 pub const SPLIT_FAILURE_COOLDOWN_SECONDS: usize = 60;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    TodoMessage {
+        content,
+        role,
+        todo_snapshot_synthetic ["_todo_snapshot_synthetic"],
+    }
+}

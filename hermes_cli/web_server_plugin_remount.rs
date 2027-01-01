@@ -24,3 +24,12 @@ impl Revisions {
 }
 
 pub const HOSTED_LOAD_TIMEOUT_SECS: f64 = 30.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Plugin {
+        api_file ["_api_file"],
+        name => "",
+        source,
+    }
+}

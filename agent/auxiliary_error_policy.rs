@@ -149,3 +149,13 @@ fn quota_and_welcome_refusal_are_not_stream_errors() {
     );
     assert!(stream_negotiation_reraises(&verdict));
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Context {
+        hook_declines_fallback,
+        route_rejects_model,
+        statusless_structured,
+        transport,
+    }
+}

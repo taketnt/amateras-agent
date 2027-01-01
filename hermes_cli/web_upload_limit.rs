@@ -151,6 +151,15 @@ pub fn streamed_upload<F, T>(
 
 pub const FRAMING_MAX_BYTES: usize = 64 * 1024;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Scope {
+        app,
+        path => "",
+        root_path => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

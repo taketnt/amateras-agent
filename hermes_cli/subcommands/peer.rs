@@ -276,3 +276,16 @@ crate::native::inputs::fields! {
 
 pub const DM_TIMEOUT_S: usize = 600;
 pub const LIST_TIMEOUT_S: usize = 30;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Capabilities {
+        features,
+    }
+    Features {
+        runs_idempotency,
+    }
+    Parsed {
+        error => {},
+    }
+}

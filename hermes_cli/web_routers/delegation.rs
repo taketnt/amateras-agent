@@ -28,3 +28,10 @@ pub const ROUTER: &[Route] = &[
     .body("DelegationProfileRoutesUpdate", true)
     .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        options,
+    }
+}

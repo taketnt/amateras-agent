@@ -202,3 +202,24 @@ crate::native::inputs::fields! {
 }
 
 pub const MIN_SPAWN_DEPTH: usize = 1;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        api_mode || "",
+    }
+    Runtime {
+        api_mode,
+        args || [],
+        base_url,
+        command,
+        model || null,
+        provider,
+    }
+    Section {
+        gateway_mode || "auto",
+    }
+    Values {
+        api_mode,
+    }
+}

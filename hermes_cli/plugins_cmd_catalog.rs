@@ -209,6 +209,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        name,
+        requires_env,
+    }
+    Scope {
+        entries,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

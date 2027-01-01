@@ -165,3 +165,16 @@ crate::native::inputs::fields! {
 }
 
 pub const TIMEOUT_EXIT_CODE: usize = 124;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Envelope {
+        code,
+        error,
+        exit_code,
+        outcome,
+        outcome_uncertain,
+        output,
+        status,
+    }
+}

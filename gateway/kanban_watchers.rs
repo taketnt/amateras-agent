@@ -227,3 +227,11 @@ pub fn matches_video_exts(value: &str) -> bool {
 pub const ORDERED_IMAGE_EXTS: &[&str] = &[".png", ".jpg", ".jpeg", ".gif", ".webp"];
 
 pub const GC_INTERVAL_SECONDS: f64 = 3600.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    EventPayload {
+        artifacts,
+        summary,
+    }
+}

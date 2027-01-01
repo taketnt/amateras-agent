@@ -176,3 +176,10 @@ impl PreviewEdit {
 }
 
 pub const FLOOD_WAIT_SLACK_SECS: f64 = 1.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        partial_overflow,
+    }
+}

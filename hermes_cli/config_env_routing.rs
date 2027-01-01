@@ -103,18 +103,10 @@ impl Routing {
     }
 
     pub fn note_loaded_plugin_env(&mut self, owner: &str, manifest: &Value) {
-        let mut names = BTreeSet::new();
-        for section in ["requires_env", "optional_env"] {
-            for entry in manifest[section].as_array().into_iter().flatten() {
-                if let Some(name) = entry
-                    .as_str()
-                    .or_else(|| entry["name"].as_str())
-                    .filter(|s| valid_name(s))
-                {
-                    names.insert(name.to_ascii_uppercase());
-                }
-            }
-        }
+        let names = super::config::platform_manifest_env_entries(manifest, true)
+            .into_iter()
+            .map(|e| e.name.to_ascii_uppercase())
+            .collect();
         self.plugins.insert(owner.to_owned(), names);
     }
 
@@ -197,6 +189,13 @@ crate::native::inputs::fields! {
     @module result_inputs;
     Entry {
         name,
+    }
+}
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        kind,
     }
 }
 

@@ -128,3 +128,26 @@ pub fn lookup_model_catalog_toolsets(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        stt || {},
+    }
+    Meta {
+        price => "",
+        speed => "",
+        strengths => "",
+    }
+    ProviderRow {
+        image_gen_plugin_name,
+        imagegen_backend,
+        video_gen_plugin_name,
+    }
+    Section {
+        enabled => true,
+    }
+    TerminalCfg {
+        backend || "local",
+    }
+}

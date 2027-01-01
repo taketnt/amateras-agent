@@ -390,3 +390,20 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_REASKS: usize = 2;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Schema {
+        properties,
+        required,
+    }
+    Spec {
+        any_of ["anyOf"] || [],
+        default_field ["default"],
+        enum_field ["enum"],
+        enum_names ["enumNames"],
+        format,
+        items,
+        title,
+    }
+}

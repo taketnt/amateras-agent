@@ -125,6 +125,20 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CfgModel {
+        default_field ["default"],
+        model || "",
+        provider || "",
+    }
+    Runtime {
+        base_url,
+        command,
+        model,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

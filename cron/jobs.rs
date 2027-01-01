@@ -3090,6 +3090,13 @@ pub const SAVE_JOBS_MERGE_ATTEMPTS: usize = 5;
 pub const COMPLETED_ONESHOT_RETENTION_DAYS: usize = 7;
 pub const CRON_OUTPUT_DEFAULT_KEEP: usize = 50;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    DiskJob {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

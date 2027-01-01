@@ -147,3 +147,21 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        model || "unknown",
+        provider,
+    }
+    Receipt {
+        status,
+    }
+    Stats {
+        context_length,
+    }
+    Summary {
+        headline,
+        note,
+    }
+}

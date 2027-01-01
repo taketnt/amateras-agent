@@ -250,3 +250,11 @@ pub fn dispatch_boards(
     }
     Ok(out)
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        description,
+        name => "",
+    }
+}

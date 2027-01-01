@@ -104,3 +104,12 @@ crate::native::inputs::fields! {
         row_id ["_row_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        content,
+        role,
+        tool_calls,
+    }
+}

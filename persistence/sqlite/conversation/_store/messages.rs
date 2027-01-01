@@ -403,3 +403,15 @@ crate::native::inputs::fields! {
         source,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    LiveView {
+        content,
+    }
+    TargetRow {
+        active,
+        content,
+        display_metadata,
+    }
+}

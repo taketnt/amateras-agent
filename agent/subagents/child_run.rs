@@ -129,3 +129,37 @@ pub const HEARTBEAT_STALE_CYCLES_IDLE: usize = 15;
 pub const HEARTBEAT_STALE_CYCLES_IN_TOOL: usize = 40;
 pub const BUDGET_WARNING_FRACTION: f64 = 0.8;
 pub const ROSTER_GOAL_MAX: usize = 220;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ChildSummary {
+        api_call_count => 0,
+        current_tool,
+        last_activity_desc => "",
+        last_activity_ts,
+        max_iterations => 0,
+    }
+    Overrides {
+        extra_body,
+    }
+    OwnerSessionRecord {
+        profile_home,
+    }
+    RetryResult {
+        api_calls => 0,
+        final_response || "",
+        messages,
+    }
+    Scope {
+        service_tier,
+        speed,
+    }
+    SettledResult {
+        interrupted,
+    }
+    Summary {
+        api_call_count,
+        current_tool,
+        last_activity_ts,
+    }
+}

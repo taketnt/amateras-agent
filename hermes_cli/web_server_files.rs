@@ -38,3 +38,10 @@ crate::native::records::snapshot! {
 }
 
 crate::native::patterns::compiled!(WORKSPACE_KEY_PATTERN, r#"\A(?:^[0-9a-f]{16}$)\z"#);
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Overrides {
+        cwd,
+    }
+}

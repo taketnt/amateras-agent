@@ -209,6 +209,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Target {
+        display_kind,
+        row_id ["_row_id"],
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

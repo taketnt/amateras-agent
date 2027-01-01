@@ -230,3 +230,10 @@ crate::native::inputs::fields! {
 }
 
 pub const SESSION_IMPORT_MAX_BYTES: usize = 25 * 1024 * 1024;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    DisplayView {
+        content,
+    }
+}

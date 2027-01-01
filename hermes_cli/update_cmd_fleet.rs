@@ -228,6 +228,33 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        expected_sha => "",
+        inventory => "null",
+    }
+    Receipt {
+        carried_manual_serves || [],
+        exit_code,
+        gateway_restart,
+        outcome,
+        pending_manual_serves || [],
+        post_update || {},
+        stop_reason,
+    }
+    RecoveryResult {
+        serve_units || {},
+        verified || [],
+    }
+    Runtime {
+        code_sha,
+        kind,
+        profile,
+        stopped_unmapped,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

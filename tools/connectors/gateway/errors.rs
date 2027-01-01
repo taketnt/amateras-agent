@@ -261,6 +261,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Envelope {
+        code,
+        message || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

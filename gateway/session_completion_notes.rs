@@ -131,3 +131,13 @@ crate::native::inputs::fields! {
         native_text_v1 || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Descriptor {
+        display_kind => "internal_notification",
+        identities,
+        resumes_parent,
+        wakes_parent,
+    }
+}

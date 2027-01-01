@@ -948,3 +948,22 @@ crate::native::inputs::fields! {
 
 pub const GOOGLE_ID_TOKEN_CERTS_TTL_SECONDS: usize = 300;
 pub const RATE_LIMIT_WARN_THRESHOLD: usize = 5;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Envelope {
+        chat || {},
+        event_type => "MESSAGE",
+        message,
+        message_name => "",
+        sender_display_name,
+        sender_email || "",
+        sender_type || "HUMAN",
+        space,
+        space_name => "",
+        space_type => "SPACE",
+        text => "",
+        thread_name,
+        type_field ["type"] => "",
+    }
+}

@@ -283,3 +283,15 @@ crate::native::inputs::fields! {
         thread_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    LastResult {
+        media_delivered,
+        success,
+        warnings => [],
+    }
+    Raw {
+        ambiguous,
+    }
+}

@@ -164,6 +164,14 @@ crate::native::inputs::fields! {
 
 pub const SELF_ORPHAN_GRACE_SECONDS: f64 = 30.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        pid,
+        surface,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

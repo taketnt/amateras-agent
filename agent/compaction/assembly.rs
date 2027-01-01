@@ -114,6 +114,13 @@ pub const ACTIVE_TASK_MAX_CHARS: usize = 1400;
 pub const MAX_TAIL_MESSAGE_FLOOR: usize = 8;
 pub const DANGEROUS_CONFIRMATION_EXPIRY_SECONDS: f64 = 60.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        role,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

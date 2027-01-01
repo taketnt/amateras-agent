@@ -348,6 +348,24 @@ crate::native::inputs::fields! {
 
 pub const PREVIEW_CHARS: usize = 80;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        outcome,
+    }
+    Summary {
+        headline,
+        note,
+    }
+    Terminal {
+        content || "",
+        outcome,
+        receipt ["_receipt"],
+        replay_gap,
+        text,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

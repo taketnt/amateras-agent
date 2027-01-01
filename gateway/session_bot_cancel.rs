@@ -104,3 +104,10 @@ crate::native::inputs::fields! {
         retry || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        outcome,
+    }
+}

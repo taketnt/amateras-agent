@@ -117,3 +117,16 @@ crate::native::inputs::fields! {
         estimated_total || 0,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    PersistedRoute {
+        model,
+    }
+    Runtime {
+        provider,
+    }
+    SessionRow {
+        model,
+    }
+}

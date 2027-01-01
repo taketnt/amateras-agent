@@ -432,3 +432,10 @@ crate::native::inputs::fields! {
 
 pub const TAIL_BYTES: usize = 16384;
 pub const PROCESS_TAIL_CHARS: usize = 32768;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        agent || {},
+    }
+}

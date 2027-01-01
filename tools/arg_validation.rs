@@ -224,3 +224,10 @@ crate::native::inputs::fields! {
         warning ["_warning"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Spec {
+        enum_field ["enum"],
+    }
+}

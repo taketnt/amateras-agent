@@ -128,3 +128,11 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        memory_enabled,
+        user_profile_enabled,
+    }
+}

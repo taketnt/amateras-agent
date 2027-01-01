@@ -226,3 +226,12 @@ crate::native::inputs::fields! {
 
 pub const REQUEST_TIMEOUT_S: usize = 120;
 pub const POLL_S: f64 = 0.25;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Frame {
+        error,
+        id,
+        result,
+    }
+}

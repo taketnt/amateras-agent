@@ -196,3 +196,10 @@ crate::native::inputs::fields! {
 
 pub const MCP_CONNECT_WAIT_S: f64 = 10.0;
 pub const PLATFORM_SETTLE_WAIT_S: f64 = 10.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        pending,
+    }
+}

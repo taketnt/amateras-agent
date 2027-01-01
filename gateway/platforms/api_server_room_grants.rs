@@ -325,3 +325,10 @@ impl RoomGrants<'_> {
 crate::native::failure::named! {
     RoomGrantReauthorizationRequired: ["ValueError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ExecutionPolicy {
+        policy_digest || "",
+    }
+}

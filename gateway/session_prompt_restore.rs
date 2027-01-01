@@ -211,3 +211,10 @@ crate::native::inputs::fields! {
         skipped,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        status,
+    }
+}

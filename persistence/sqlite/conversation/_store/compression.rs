@@ -682,3 +682,11 @@ crate::native::inputs::fields! {
 }
 
 pub const CHAIN_CAP: usize = 1000;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        end_reason,
+        id,
+    }
+}

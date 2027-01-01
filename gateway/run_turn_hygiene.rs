@@ -461,3 +461,16 @@ crate::native::inputs::fields! {
         model => {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    HygRuntime {
+        api_mode || "",
+        base_url,
+        provider,
+    }
+    ModelCfg {
+        base_url || null,
+        provider || null,
+    }
+}

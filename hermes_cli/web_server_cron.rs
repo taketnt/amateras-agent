@@ -42,3 +42,13 @@ crate::native::inputs::fields! {
 }
 
 pub const FIRE_HANDOFF_TIMEOUT_SECONDS: f64 = 10.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        enabled_toolsets,
+    }
+    Profile {
+        name || "",
+    }
+}

@@ -217,3 +217,10 @@ crate::hermes_cli::config::readers! {
         package_manager,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    LspCfg {
+        package_manager || "npm",
+    }
+}

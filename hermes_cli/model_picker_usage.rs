@@ -225,6 +225,25 @@ crate::native::inputs::fields! {
 
 pub const MAX_USAGE_MULTIPLIER: usize = 100_000;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Policy {
+        display_mode,
+        show_unavailable,
+    }
+    PricingRow {
+        completion,
+        prompt,
+        usage_multiplier,
+    }
+    ProviderRow {
+        model_labels || {},
+        plan_usage,
+        usage_free_models,
+        usage_multipliers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

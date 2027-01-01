@@ -166,6 +166,13 @@ crate::native::inputs::fields! {
 
 pub const EMFILE_BACKOFF_MAX_SECONDS: usize = 15 * 60;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ClaimedJob {
+        scheduled_instant ["_scheduled_instant"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

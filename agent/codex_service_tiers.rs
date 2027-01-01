@@ -265,6 +265,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Overrides {
+        extra_body || {},
+        service_tier,
+    }
+    Value {
+        budget_seconds,
+        deadline_template,
+        instructions,
+        refresh_interval_seconds,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

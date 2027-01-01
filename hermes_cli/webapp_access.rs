@@ -62,3 +62,10 @@ crate::native::inputs::fields! {
 }
 
 pub const PORT_CLAIM_TIMEOUT_SECONDS: f64 = 10.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        webapp,
+    }
+}

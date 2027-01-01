@@ -149,3 +149,15 @@ impl TimeoutNotice {
         .is_ok()
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ApprovalData {
+        description,
+        request_id,
+        timeout_s,
+    }
+    Raw {
+        skipped,
+    }
+}

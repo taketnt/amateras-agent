@@ -89,3 +89,10 @@ pub fn prepare_cold_refine(
         review_skills: tools.iter().any(|s| s == "skill_manage"),
     })
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Route {
+        request_overrides,
+    }
+}

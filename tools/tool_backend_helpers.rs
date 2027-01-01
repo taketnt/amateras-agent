@@ -11,6 +11,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        use_gateway,
+    }
+}
+
 #[cfg(test)]
 use serde_json::json;
 use serde_json::Value;

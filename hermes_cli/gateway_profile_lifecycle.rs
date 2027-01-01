@@ -153,6 +153,14 @@ crate::native::inputs::fields! {
 
 pub const SETTLE_SECONDS: f64 = 30.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        follow,
+        pending,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

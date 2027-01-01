@@ -44,3 +44,16 @@ crate::native::inputs::fields! {
         created_by,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Rec {
+        created_by,
+        last_reused_patch_generation,
+        locked,
+        patch_generation,
+        pinned,
+        state,
+        use_count,
+    }
+}

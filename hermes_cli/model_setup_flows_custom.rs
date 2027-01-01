@@ -264,6 +264,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CurrentModelCfg {
+        api_mode || "",
+    }
+    ProviderInfo {
+        api_mode => "",
+        discover_models => true,
+        model => "",
+        models => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

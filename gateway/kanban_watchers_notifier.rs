@@ -418,3 +418,15 @@ crate::native::inputs::fields! {
         reviewer,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    BoardMeta {
+        db_path,
+        slug,
+    }
+    DeliveryMeta {
+        chat_type || "",
+        parent_chat_id,
+    }
+}

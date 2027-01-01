@@ -173,3 +173,10 @@ crate::native::inputs::fields! {
         cwd_observed,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    TerminalCfg {
+        shell_init_files || [],
+    }
+}

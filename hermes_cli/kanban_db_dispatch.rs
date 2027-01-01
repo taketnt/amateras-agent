@@ -218,6 +218,13 @@ pub const MEMORY_GUARD_MB_PER_WORKER: usize = 512;
 pub const DERIVED_MAX_IN_PROGRESS_FLOOR: usize = 2;
 pub const DERIVED_MAX_IN_PROGRESS_CEILING: usize = 8;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        slug,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

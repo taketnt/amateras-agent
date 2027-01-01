@@ -235,3 +235,13 @@ crate::native::inputs::fields! {
         leased_rooms,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        slug,
+    }
+    Section {
+        unmanaged_idle_exit_seconds,
+    }
+}

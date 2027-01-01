@@ -865,3 +865,10 @@ pub const DEFAULT_PORT: usize = 3978;
 pub const WEBHOOK_MAX_PENDING: usize = 4;
 pub const WEBHOOK_BODY_TIMEOUT: f64 = 10.0;
 pub const JWKS_MISS_WINDOW: f64 = 10.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    SendPayload {
+        id,
+    }
+}

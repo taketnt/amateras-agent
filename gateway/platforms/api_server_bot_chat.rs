@@ -219,3 +219,10 @@ crate::native::inputs::fields! {
         admission_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        retry_admission_id,
+    }
+}

@@ -97,3 +97,12 @@ pub fn collect_runtime_readiness(
         .is_some_and(|m| m.values().all(|v| v["status"] == "ok"));
     json!({"status":if healthy{"ok"}else{"degraded"},"checks":checks})
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    RuntimeStatus {
+        gateway_state || "unknown",
+        platforms,
+        session_store,
+    }
+}

@@ -208,3 +208,11 @@ pub const ARGS_MAX: usize = 220;
 pub const RESULT_MAX: usize = 400;
 pub const KICKOFF_MAX: usize = 500;
 pub const STREAM_BUFFER_FLUSH_CHARS: usize = 4000;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        model,
+        tasks => [],
+    }
+}

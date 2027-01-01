@@ -236,3 +236,21 @@ impl Transport {
 }
 
 pub const MAX_EDIT_BACKOFF_SECS: f64 = 30.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        delivered_message_ids,
+        delivered_prefix,
+        message_ids,
+        partial_overflow,
+    }
+    RawResponse {
+        ambiguous,
+        delivered_prefix,
+        delivery_uncertain,
+        last_message_id,
+        partial_overflow,
+        skipped,
+    }
+}

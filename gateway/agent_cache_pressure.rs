@@ -132,3 +132,17 @@ pub const AUTO_BUDGET_FLOOR_MB: usize = 512;
 pub const DEFAULT_MAX_EVICTIONS_PER_PASS: usize = 16;
 pub const DEFAULT_PROTECT_RECENT: usize = 8;
 pub const BYTES_PER_MB: usize = 1024 * 1024;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        agent || {},
+    }
+    Section {
+        idle_ttl_secs,
+        max_evictions_per_pass,
+        max_size,
+        memory_high_mb => "auto",
+        protect_recent,
+    }
+}

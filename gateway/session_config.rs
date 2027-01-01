@@ -233,3 +233,15 @@ crate::native::inputs::fields! {
         profile,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        details_mode => "collapsed",
+        skin => "default",
+        tui_theme => "auto",
+    }
+    Value {
+        enabled,
+    }
+}

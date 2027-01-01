@@ -1085,3 +1085,16 @@ crate::native::inputs::fields! {
         reason,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Detail {
+        input,
+        loc,
+        message,
+        type_field ["type"],
+    }
+    Parsed {
+        reason,
+    }
+}

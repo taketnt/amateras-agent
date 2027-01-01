@@ -135,3 +135,10 @@ crate::native::inputs::fields! {
         title_source,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Scope {
+        epoch,
+    }
+}

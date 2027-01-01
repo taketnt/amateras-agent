@@ -603,6 +603,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        installed,
+        label => "",
+        name,
+    }
+    Values {
+        layout,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Event::*, *};

@@ -75,6 +75,13 @@ crate::native::failure::named! {
     RetiredUpdaterHook: ["RuntimeError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        plan,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -156,6 +156,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ClaimedJob {
+        execution_id,
+        fire_claim,
+        unstarted_undo ["_unstarted_undo"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

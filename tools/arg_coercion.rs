@@ -232,3 +232,16 @@ pub fn coerce_tool_args(parameters: &Value, args: &mut Value, strict: bool) {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    PropSchema {
+        type_field ["type"],
+    }
+    Schema {
+        items,
+        nullable,
+        properties,
+        type_field ["type"],
+    }
+}

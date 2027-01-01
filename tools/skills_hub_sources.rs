@@ -51,3 +51,15 @@ crate::native::inputs::fields! {
         title => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    AgentData {
+        config => {},
+        identifier => "lobehub-agent",
+    }
+    Meta {
+        description => "",
+        tags => [],
+    }
+}

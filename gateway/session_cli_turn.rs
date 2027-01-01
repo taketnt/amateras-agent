@@ -277,3 +277,23 @@ crate::native::inputs::fields! {
         function,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Override {
+        model,
+    }
+    Params {
+        api_text,
+    }
+    Props {
+        action => {},
+    }
+    Runtime {
+        api_mode || null,
+        base_url,
+    }
+    Schema {
+        parameters => {},
+    }
+}

@@ -240,3 +240,10 @@ crate::native::inputs::fields! {
         value,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        busy_input_mode,
+    }
+}

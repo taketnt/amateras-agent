@@ -715,6 +715,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        tools || {},
+    }
+    ExistingEntry {
+        enabled,
+    }
+    Raw {
+        enabled,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

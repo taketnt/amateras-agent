@@ -176,6 +176,16 @@ crate::native::patterns::compiled!(KANBAN_PATTERN, r#"^t_[0-9a-f]+$"#);
 
 pub const MAX_CHERRY_AHEAD: usize = 50;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        branch => "",
+        head,
+        locked,
+        path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

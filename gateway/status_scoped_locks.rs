@@ -133,3 +133,14 @@ crate::native::inputs::fields! {
         start_time,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        metadata,
+        pid,
+        pidns,
+        scope,
+        start_time,
+    }
+}

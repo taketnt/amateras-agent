@@ -63,3 +63,11 @@ impl DisplayOperation {
         result
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        said || "",
+        settled_by,
+    }
+}

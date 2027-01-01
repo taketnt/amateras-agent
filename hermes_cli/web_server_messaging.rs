@@ -48,3 +48,16 @@ pub fn matches_messaging_keys_page_keys(value: &str) -> bool {
         "GATEWAY_ALLOW_ALL_USERS" | "GATEWAY_PROXY_KEY" | "GATEWAY_PROXY_URL"
     )
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Override {
+        description,
+        docs_url => "",
+        name,
+    }
+    Parsed {
+        error,
+        status || "",
+    }
+}

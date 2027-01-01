@@ -129,3 +129,24 @@ crate::native::inputs::fields! {
         warning,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ApprovalData {
+        command => "",
+        description,
+        request_id,
+        why || "",
+    }
+    ModelCfg {
+        default_field ["default"] || "",
+        provider || "",
+    }
+    Settings {
+        route_source || "",
+    }
+    TurnRoute {
+        request_overrides || {},
+        service_tier,
+    }
+}

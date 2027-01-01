@@ -181,6 +181,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Spec {
+        default_field ["default"],
+        description || "",
+        enum_field ["enum"],
+        env || "",
+        label,
+        required,
+        title,
+        type_field ["type"] || "str",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

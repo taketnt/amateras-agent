@@ -25,6 +25,13 @@ pub fn backend_retired_by_migration(home: Option<&Path>) -> bool {
     !matches!(doc["state"].as_str(), Some("restored" | "rolled_back"))
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

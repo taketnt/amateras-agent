@@ -137,3 +137,12 @@ crate::native::inputs::fields! {
         name || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        connectors || [],
+        hint,
+        unknown,
+    }
+}

@@ -270,3 +270,16 @@ crate::native::inputs::fields! {
         allow_silence,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    GatewaySection {
+        platforms,
+    }
+    Raw {
+        gateway,
+    }
+    Section {
+        channel_overrides,
+    }
+}

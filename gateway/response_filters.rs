@@ -308,3 +308,11 @@ crate::native::inputs::fields! {
 }
 
 pub const MARKER_LENGTH_CAP: usize = 64;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        reply_to,
+        title_preview,
+    }
+}

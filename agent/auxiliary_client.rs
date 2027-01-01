@@ -419,6 +419,66 @@ pub const AUX_STREAM_CEILING_MULTIPLIER: f64 = 4.0;
 pub const AFFORDABLE_RETRY_FLOOR_TOKENS: usize = 512;
 pub const AFFORDABLE_RETRY_MARGIN_TOKENS: usize = 64;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        model || "",
+        provider || "",
+    }
+    Context {
+        api_mode || "chat_completions",
+        attempt,
+        local_model,
+        model || "unknown",
+        provider || "auxiliary",
+        request_id || "",
+        response_model,
+        route_class,
+    }
+    CustomEntry {
+        api_mode || "",
+        base_url || "",
+        model,
+        name,
+    }
+    Detail {
+        content,
+        summary,
+        text,
+    }
+    FallbackEntry {
+        model,
+        provider,
+    }
+    MainRuntime {
+        base_url || "",
+        model,
+        provider,
+        requested_provider,
+    }
+    ModelCfg {
+        base_url || "",
+        provider || "",
+    }
+    Outcome {
+        exception,
+        result,
+    }
+    Provider {
+        scope,
+    }
+    ReasoningCfg {
+        effort || "medium",
+    }
+    RelayContext {
+        provider,
+        task,
+    }
+    TaskConfig {
+        api_mode || "",
+    }
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

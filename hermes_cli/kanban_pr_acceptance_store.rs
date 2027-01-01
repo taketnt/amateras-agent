@@ -125,6 +125,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        detail => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::kanban_pr_acceptance::Failure;

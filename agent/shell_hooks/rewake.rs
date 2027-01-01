@@ -273,3 +273,10 @@ impl Drop for Runs {
 }
 
 pub const STOP_GRACE_SECONDS: f64 = 2.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    WakeEvent {
+        edit_path,
+    }
+}

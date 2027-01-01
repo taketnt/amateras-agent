@@ -363,3 +363,16 @@ crate::native::inputs::fields! {
         stopping,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        description || "",
+        display_name || "",
+        ui_meta,
+        ui_meta_revisions ["_ui_meta_revisions"],
+    }
+    Params {
+        room_id,
+    }
+}

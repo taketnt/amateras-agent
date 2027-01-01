@@ -289,3 +289,12 @@ crate::native::inputs::fields! {
         pending_steer || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Summary {
+        api_call_count => 0,
+        current_tool,
+        max_iterations => 0,
+    }
+}

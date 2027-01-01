@@ -239,3 +239,13 @@ crate::native::inputs::fields! {
         notification_category => "result",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        admission_id,
+        notification_category => "result",
+        principal_id,
+        status,
+    }
+}

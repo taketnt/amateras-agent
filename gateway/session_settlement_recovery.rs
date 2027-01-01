@@ -289,3 +289,30 @@ crate::native::inputs::fields! {
 
 pub const FULL_DISK_RETRY_S: f64 = 2.0;
 pub const FULL_DISK_RETRY_MAX_S: f64 = 30.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CapturedResult {
+        error_surface,
+        failure_reason,
+        final_response,
+        last_reasoning,
+        local_viewer,
+        model || "",
+        notification_reply_muted ["_notification_reply_muted"],
+        persisted_turn,
+        provider || "",
+        response_previewed,
+        response_reused,
+        response_transformed,
+        runtime_footer,
+        silenced,
+        stored_notice,
+        unsaved,
+        warning,
+    }
+    Value {
+        error,
+        error_surface,
+    }
+}

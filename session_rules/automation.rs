@@ -331,3 +331,10 @@ crate::native::inputs::fields! {
         waiting_reason,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Descriptor {
+        identity,
+    }
+}

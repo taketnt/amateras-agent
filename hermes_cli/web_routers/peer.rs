@@ -105,3 +105,11 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_BODY_BYTES: usize = 10_000_000;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Scope {
+        path => "",
+        raw_path,
+    }
+}

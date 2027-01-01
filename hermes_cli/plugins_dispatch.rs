@@ -372,6 +372,13 @@ pub const HOOK_CALLBACK_TIMEOUT_SECS: f64 = 30.0;
 pub const MAX_HOOK_CALLBACK_TIMEOUT_SECS: f64 = 600.0;
 pub const PLUGIN_COMMAND_AWAIT_TIMEOUT_SECS: f64 = 30.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Outcome {
+        value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

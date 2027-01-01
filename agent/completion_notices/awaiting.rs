@@ -200,6 +200,13 @@ pub fn awaits_notification<'a>(
         || state.pending.iter().any(|e| owners.contains(owner(e)))
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Evt {
+        owner_task_id || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

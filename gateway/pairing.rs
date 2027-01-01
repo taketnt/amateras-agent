@@ -320,3 +320,10 @@ crate::native::inputs::fields! {
         user_name => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    MatchedEntry {
+        user_name => "",
+    }
+}

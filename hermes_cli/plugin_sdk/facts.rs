@@ -235,6 +235,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        base_url,
+        default_field ["default"],
+        model,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

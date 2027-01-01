@@ -247,3 +247,14 @@ crate::native::inputs::fields! {
 pub const COMMIT_OVERRUN_WAIT_SLICE_SECONDS: f64 = 30.0;
 pub const CANCELLED_WORKER_TEARDOWN_GRACE_SECONDS: f64 = 5.0;
 pub const COMPRESS_EXECUTOR_MAX_WORKERS: usize = 4;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Attributes {
+        context_compression_timeout_state ["_context_compression_timeout_state"],
+    }
+    Route {
+        deterministic,
+        timeout,
+    }
+}

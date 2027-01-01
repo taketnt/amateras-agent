@@ -292,6 +292,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

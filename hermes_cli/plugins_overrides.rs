@@ -162,6 +162,14 @@ pub fn dashboard_overrides(
     result
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Plugin {
+        name,
+        source,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

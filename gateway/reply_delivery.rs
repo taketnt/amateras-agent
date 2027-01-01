@@ -307,3 +307,10 @@ crate::native::inputs::fields! {
         display_metadata || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        silenced,
+    }
+}

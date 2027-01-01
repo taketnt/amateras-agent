@@ -209,6 +209,14 @@ crate::native::inputs::fields! {
 
 pub const MAX_DEPTH: usize = 80;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        fields,
+        repr || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

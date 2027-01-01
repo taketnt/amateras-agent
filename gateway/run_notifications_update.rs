@@ -271,3 +271,11 @@ crate::native::inputs::fields! {
 
 pub const UPDATE_NOTIFY_MAX_ADAPTER_WAIT_SECONDS: f64 = 3600.0;
 pub const UPDATE_WATCH_TIMEOUT_SECONDS: f64 = 1800.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    PromptData {
+        default_field ["default"] => "",
+        prompt => "",
+    }
+}

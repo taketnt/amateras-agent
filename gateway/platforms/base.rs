@@ -687,3 +687,10 @@ pub const DEFAULT_BUSY_TEXT_HARD_CAP_SECONDS: f64 = 1.0;
 pub const MACOS_PROXY_TTL_SECONDS: f64 = 60.0;
 pub const MEDIA_DELIVERY_TRUST_RECENT_DEFAULT_SECONDS: usize = 600;
 pub const SEND_RETRY_INLINE_WAIT_CAP_SECS: f64 = 60.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        partial_overflow,
+    }
+}

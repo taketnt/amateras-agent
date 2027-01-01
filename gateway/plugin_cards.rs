@@ -247,3 +247,14 @@ crate::native::patterns::compiled!(
 crate::native::patterns::compiled!(NAME_PATTERN, r#"\A(?:[a-z][a-z0-9-]{0,63})\z"#);
 
 crate::native::patterns::compiled!(ATTR_PATTERN, r#"\A(?:[a-z][A-Za-z0-9_-]{0,63})\z"#);
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        attrs => {},
+        card_id,
+        directive,
+        name,
+        plugin_id,
+    }
+}

@@ -452,3 +452,10 @@ crate::native::inputs::fields! {
         parameters,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ParamsSchema {
+        properties,
+    }
+}

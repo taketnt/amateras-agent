@@ -218,3 +218,10 @@ pub fn matches_reset_reasons(value: &str) -> bool {
 }
 
 pub const DRAIN_POLL_S: f64 = 0.5;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        reset_to,
+    }
+}

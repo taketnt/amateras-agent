@@ -214,3 +214,10 @@ impl Tool {
         registry.register(session, entry, false)
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Schema {
+        properties => {},
+    }
+}

@@ -142,6 +142,13 @@ pub fn finish(
     ));
     Ok(Outcome::Retained)
 }
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    WtInfo {
+        path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

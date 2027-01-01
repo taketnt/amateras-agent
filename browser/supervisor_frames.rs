@@ -182,3 +182,14 @@ crate::native::inputs::fields! {
         url || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Frame {
+        id,
+        name,
+        origin || "",
+        parent_id ["parentId"],
+        url || "",
+    }
+}

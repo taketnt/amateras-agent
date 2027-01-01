@@ -326,3 +326,22 @@ crate::native::inputs::fields! {
 }
 
 pub const SLACK_DIRECTORY_WARNING_INTERVAL_SECONDS: usize = 3600;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Channel {
+        guild,
+        type_field ["type"],
+    }
+    ChInfo {
+        is_im,
+        name,
+        name_normalized,
+        user => "",
+    }
+    Raw {
+        id || "",
+        name,
+        type_field ["type"] || "dm",
+    }
+}

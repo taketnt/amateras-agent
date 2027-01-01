@@ -141,6 +141,18 @@ crate::native::inputs::fields! {
 pub const FAILED_CATALOG_TTL_SECONDS: f64 = 120.0;
 pub const USAGE_BASIS_TEXT_MAX: usize = 64;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    OrigEntry {
+        completion,
+        prompt,
+    }
+    Value {
+        model_id,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

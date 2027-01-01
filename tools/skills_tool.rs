@@ -237,3 +237,11 @@ pub const PARSE_MEMO_MAX: usize = 4096;
 pub const NAME_STAT_CACHE_MAX: usize = 4096;
 pub const NAME_BLOCK_MAX_CHARS: usize = 64 * 1024;
 pub const NAME_STAT_TTL_S: f64 = 300.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        name,
+        success,
+    }
+}

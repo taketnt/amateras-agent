@@ -88,3 +88,15 @@ pub fn send_failure_may_have_delivered(result: &Value) -> bool {
         .to_ascii_lowercase();
     err.contains("timeout") || err.contains("timed out")
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        delivered_prefix,
+        last_message_id,
+        partial_overflow,
+        permanent,
+        skipped,
+        unattempted_chunks,
+    }
+}

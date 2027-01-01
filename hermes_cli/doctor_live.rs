@@ -153,6 +153,14 @@ pub fn matches_local_audio_providers(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        doctor || {},
+        mcp_servers || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

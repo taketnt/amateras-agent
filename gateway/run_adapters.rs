@@ -243,3 +243,10 @@ crate::native::inputs::fields! {
 }
 
 pub const SYSTEMD_BOOT_STEP_MARGIN_SECS: f64 = 30.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Ctx {
+        event_name,
+    }
+}

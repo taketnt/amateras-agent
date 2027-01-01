@@ -70,3 +70,13 @@ crate::hermes_cli::config::readers! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        providers || {},
+    }
+    ModelCfg {
+        provider || "",
+    }
+}

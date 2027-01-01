@@ -186,6 +186,13 @@ pub fn setup_gateway(
     })
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Platform {
+        catalog_platform ["_catalog_platform"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

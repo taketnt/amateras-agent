@@ -356,3 +356,13 @@ crate::native::inputs::fields! {
         tool_trace,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Summary {
+        cancelled => 0,
+        completed => 0,
+        in_progress => 0,
+        pending => 0,
+    }
+}

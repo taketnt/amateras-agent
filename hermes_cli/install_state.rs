@@ -163,6 +163,13 @@ crate::native::inputs::fields! {
 pub const CLAIM_LOCK_TIMEOUT_SECONDS: f64 = 30.0;
 pub const DB_BUSY_SECONDS: f64 = 1.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        run,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

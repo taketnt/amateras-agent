@@ -201,6 +201,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        base_url || "",
+    }
+    ModelCfg {
+        base_url || "",
+        openai_runtime || "",
+    }
+    Runtime {
+        source,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

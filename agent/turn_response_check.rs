@@ -353,6 +353,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    IncompleteDetails {
+        reason,
+    }
+}
+
 #[cfg(test)]
 mod length_choice_tests {
     use super::*;

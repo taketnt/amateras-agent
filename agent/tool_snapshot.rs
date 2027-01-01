@@ -499,3 +499,10 @@ pub mod refresh {
 }
 
 pub const PINNED_SNAPSHOTS_MAX: usize = 4096;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Schema {
+        name => "",
+    }
+}

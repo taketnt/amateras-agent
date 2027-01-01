@@ -158,6 +158,19 @@ crate::native::inputs::fields! {
 pub const DEFAULT_FETCH_TIMEOUT: f64 = 8.0;
 pub const FETCH_RETRY_DELAY_SECONDS: f64 = 300.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        enabled => true,
+        etag,
+        providers,
+        sha256,
+        ttl_hours,
+        ttl_minutes,
+        url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

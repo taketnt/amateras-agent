@@ -267,6 +267,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Unit {
+        cgroup,
+        ct,
+        kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

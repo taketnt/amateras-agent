@@ -224,3 +224,10 @@ pub const MAX_CONTENT_MODIFIED_RETRIES: usize = 3;
 pub const RETRY_BASE_DELAY: f64 = 0.5;
 pub const STDERR_TAIL_LINES: usize = 30;
 pub const MAX_TRACKED_FILES: usize = 64;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Report {
+        items,
+    }
+}

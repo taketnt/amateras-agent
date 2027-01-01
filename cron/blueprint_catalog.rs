@@ -1397,6 +1397,17 @@ pub fn lookup_day_to_dow(key: &str) -> Option<&'static str> {
 
 crate::native::patterns::compiled!(TIME_PATTERN, r#"\A(?:^([01]?\d|2[0-3]):([0-5]\d)$)"#);
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Values {
+        day => "",
+        interval_min => "",
+        recurrence => "everyday",
+        schedule,
+        time,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

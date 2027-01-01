@@ -112,6 +112,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    SrvCfg {
+        tools || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

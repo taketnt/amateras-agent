@@ -526,3 +526,11 @@ pub const CHECK_FN_FAILURE_GRACE_SECONDS: f64 = 60.0;
 pub const CHECK_FN_GRACE_REUSE_SECONDS: f64 = 5.0;
 pub const CHECK_FN_CACHE_MAX: usize = 512;
 pub const CHECK_FN_PROBE_TIMEOUT_SECONDS: f64 = 10.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Schema {
+        description => "",
+        parameters,
+    }
+}

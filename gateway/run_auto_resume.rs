@@ -176,3 +176,17 @@ crate::native::inputs::fields! {
         user_name || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        chat_id => "",
+        chat_type => "",
+        platform => "",
+        scope_id || "",
+        thread_id => "",
+    }
+    Unit {
+        task || {},
+    }
+}

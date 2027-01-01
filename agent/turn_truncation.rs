@@ -474,6 +474,14 @@ crate::native::inputs::fields! {
 
 pub const MIN_CONTINUATION_HEADROOM: usize = 512;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    StopDetails {
+        category,
+        explanation || "",
+    }
+}
+
 #[cfg(test)]
 mod length_recovery_tests {
     use super::*;

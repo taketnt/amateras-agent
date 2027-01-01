@@ -187,6 +187,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    SkillsCfg {
+        trusted_project_dirs || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

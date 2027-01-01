@@ -192,3 +192,13 @@ crate::native::inputs::fields! {
         routing_metadata || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        continuation_message_ids,
+        delivered_message_ids,
+        last_message_id,
+        message_ids,
+    }
+}

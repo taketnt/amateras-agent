@@ -124,3 +124,18 @@ pub fn matches_llamacpp_providers(value: &str) -> bool {
 
 pub const RATE_WINDOW: f64 = 8.0;
 pub const RATE_MIN_ELAPSED: f64 = 0.5;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        local_runtime || {},
+    }
+    ModelSection {
+        default_field ["default"],
+        name || "",
+        provider => "",
+    }
+    Section {
+        enabled,
+    }
+}

@@ -220,3 +220,13 @@ crate::hermes_cli::config::readers! {
         quick_commands,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    HookResult {
+        command_name => "",
+        decision => "",
+        message,
+        raw_args => "",
+    }
+}

@@ -57,3 +57,23 @@ crate::native::inputs::fields! {
         tags => [],
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    FileMeta {
+        content,
+        download_url ["downloadUrl"],
+        name,
+        path,
+        raw_url ["rawUrl"],
+        url,
+    }
+    SkillData {
+        latest_version ["latestVersion"],
+        tags,
+    }
+    VersionData {
+        files,
+        version => {},
+    }
+}

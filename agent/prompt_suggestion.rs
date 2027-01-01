@@ -69,3 +69,11 @@ pub const MAX_WORDS: usize = 14;
 pub const MAX_UNCACHED_TAIL_TOKENS: usize = 8000;
 pub const BACKOFF_AFTER: usize = 20;
 pub const BACKOFF_EVERY: usize = 10;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        role,
+        tool_calls,
+    }
+}

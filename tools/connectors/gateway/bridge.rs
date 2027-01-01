@@ -252,6 +252,17 @@ crate::native::inputs::fields! {
 pub const NATIVE_SCHEMA_TTL_SECONDS: f64 = 300.0;
 pub const NATIVE_SCHEMA_MAX_ENTRIES: usize = 512;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Schema {
+        connector => "",
+        description || "",
+        file_downloadable,
+        input_schema || {},
+        source,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

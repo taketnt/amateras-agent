@@ -395,3 +395,13 @@ pub const RECOVERY_REDIAL_PAUSE_S: f64 = 1.0;
 pub const RPC_REPLY_MARGIN_S: f64 = 15.0;
 pub const IN_FLIGHT_COMMIT_BYTES_PER_S: usize = 32 * 1024;
 pub const IN_FLIGHT_POLL_S: f64 = 5.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Descriptor {
+        pid,
+    }
+    Frame {
+        id,
+    }
+}

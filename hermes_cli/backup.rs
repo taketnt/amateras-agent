@@ -287,6 +287,13 @@ pub const ORDERED_QUICK_STATE_FILES: &[&str] = &[
     "feishu_comment_pairing.json",
 ];
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        files => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

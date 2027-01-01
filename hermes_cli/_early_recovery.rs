@@ -408,6 +408,20 @@ pub const INTERRUPTED_PULL_MAX_AGE_SECONDS: usize = 10 * 60;
 pub const RESTORE_CLAIM_WAIT_SECONDS: f64 = 10.0;
 pub const EARLY_CORE_INSTALL_MAX_ATTEMPTS: usize = 3;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        foreign_lock => "",
+        git => "",
+        pid => "",
+        pre => "",
+        ref_field ["ref"] => "",
+        rollback => "",
+        stash => "",
+        target => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

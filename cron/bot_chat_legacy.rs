@@ -146,6 +146,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        admission_id,
+        error || "no admission",
+        reason,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

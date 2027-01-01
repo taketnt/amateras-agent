@@ -518,6 +518,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Source {
+        home,
+        profile,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

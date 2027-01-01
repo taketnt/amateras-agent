@@ -200,6 +200,16 @@ pub const BUSY_MAX_RETRIES: usize = 5;
 pub const BUSY_RETRY_MIN_S: f64 = 0.020;
 pub const BUSY_RETRY_MAX_S: f64 = 0.150;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        archived,
+    }
+    Raw {
+        archived,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

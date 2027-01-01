@@ -159,3 +159,10 @@ impl Operations {
 
 pub const CANCEL_LAND_TIMEOUT_S: f64 = 5.0;
 pub const WATCHER_WAIT_S: f64 = 1.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Evt {
+        watch_next_retry_at ["_watch_next_retry_at"] => 0,
+    }
+}

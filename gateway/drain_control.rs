@@ -218,3 +218,10 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_PRINCIPAL_CHARS: usize = 128;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Descriptor {
+        drain_reason,
+    }
+}

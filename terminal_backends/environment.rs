@@ -195,3 +195,11 @@ crate::native::inputs::fields! {
 
 pub const EXECUTE_WAIT_BOUND_GRACE_S: f64 = 2.0;
 pub const FETCH_TIMEOUT_SECONDS: usize = 300;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ProbeResult {
+        returncode || 0,
+        stdout,
+    }
+}

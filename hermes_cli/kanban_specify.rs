@@ -268,6 +268,14 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        body,
+        title,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

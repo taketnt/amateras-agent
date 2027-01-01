@@ -136,3 +136,11 @@ crate::native::inputs::fields! {
         messages => [],
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    TurnRoute {
+        request_overrides,
+        service_tier,
+    }
+}

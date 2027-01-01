@@ -113,6 +113,13 @@ crate::native::inputs::fields! {
 pub const MANIFEST_MAX_BYTES: usize = 256 * 1024;
 pub const RESULT_TTL_SECONDS: usize = 600;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        provides_locales,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

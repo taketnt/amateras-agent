@@ -164,3 +164,21 @@ crate::native::inputs::fields! {
         model || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Route {
+        base_url || "",
+        provider || "",
+    }
+    Stats {
+        active_subagents,
+        api_calls || 0,
+        compression_count || 0,
+        context_length || 0,
+        model || "",
+        plan_gauge,
+        prompt_cache_miss,
+        prompt_cache_warm_until,
+    }
+}

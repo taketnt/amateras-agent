@@ -109,3 +109,21 @@ pub fn matches_aux_task_slots(value: &str) -> bool {
             | "curator"
     )
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    DiskModel {
+        default_field ["default"] || "",
+        provider || "",
+    }
+    Parsed {
+        enabled,
+    }
+    Section {
+        providers,
+    }
+    Value {
+        command,
+        type_field ["type"] || "",
+    }
+}

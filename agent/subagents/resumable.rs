@@ -315,3 +315,10 @@ crate::native::inputs::fields! {
         worktrees_at_start,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        cwd,
+    }
+}

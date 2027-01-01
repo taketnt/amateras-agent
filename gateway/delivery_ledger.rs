@@ -302,3 +302,10 @@ crate::native::patterns::compiled!(
     RAW_FLOOD_PATTERN,
     r#"(?i)flood control exceeded.*?retry in\s+(\d+(?:\.\d+)?)"#
 );
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        gateway || {},
+    }
+}

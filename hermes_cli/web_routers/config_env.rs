@@ -147,3 +147,42 @@ crate::native::inputs::fields! {
 
 pub const REVEAL_MAX_PER_WINDOW: usize = 5;
 pub const REVEAL_WINDOW_SECONDS: usize = 30;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CatMeta {
+        advanced => false,
+        category => "",
+        description => "",
+        provider => "",
+        provider_label => "",
+        provider_primary => false,
+        provider_profiles => [],
+        url,
+    }
+    Existing {
+        advanced => true,
+        auxiliary,
+        delegation,
+        description,
+        model,
+        name,
+        provider,
+        url,
+    }
+    Profile {
+        provider,
+    }
+    Raw {
+        providers,
+    }
+    RawEntry {
+        api || "",
+        base_url,
+        default_model,
+        discover_models => true,
+        model,
+        name,
+        url,
+    }
+}

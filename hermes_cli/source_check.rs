@@ -183,6 +183,18 @@ pub const RUNTIME_LOOKUP_SECONDS: f64 = 8.0;
 pub const GUARD_BUDGET_SECONDS: f64 = 5.0;
 pub const MIN_PROBE_SECONDS: f64 = 0.25;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ProfileConfig {
+        updates || {},
+    }
+    Stamp {
+        payload,
+        source,
+        update_mechanism ["updateMechanism"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

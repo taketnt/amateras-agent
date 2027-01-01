@@ -188,6 +188,18 @@ crate::native::failure::named! {
     ArchiveError: ["RuntimeError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        branch,
+        created,
+        head,
+        index_commit,
+        path,
+        skipped_untracked || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

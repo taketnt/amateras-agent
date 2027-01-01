@@ -845,6 +845,17 @@ crate::native::inputs::fields! {
 
 pub const LONG_CONTEXT_TIER_CAP: usize = 200000;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Ctx {
+        welcome_refusal,
+        welcome_route,
+    }
+    ErrorContext {
+        reset_at,
+    }
+}
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

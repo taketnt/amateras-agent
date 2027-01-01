@@ -295,3 +295,14 @@ crate::native::inputs::fields! {
 
 pub const SUMMARY_HEADROOM_FRACTION: f64 = 0.5;
 pub const MIN_SUMMARY_CHARS: usize = 2000;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        error,
+        status || "",
+    }
+    Summary {
+        targets,
+    }
+}

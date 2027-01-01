@@ -300,6 +300,19 @@ pub fn validate_import_payload(sessions: &[Value]) -> (Vec<Value>, Vec<Value>) {
     (accepted, errors)
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CleanMessage {
+        content,
+        role,
+        timestamp,
+    }
+    Raw {
+        id || "",
+        messages || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

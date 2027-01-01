@@ -123,3 +123,10 @@ crate::native::inputs::fields! {
         input_audio,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Overrides {
+        requested_model,
+    }
+}

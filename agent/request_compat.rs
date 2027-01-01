@@ -135,3 +135,10 @@ pub fn apply_stream_policy(kwargs: &mut Value, options: &Value) {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        stream_usage,
+    }
+}

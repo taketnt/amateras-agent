@@ -228,3 +228,12 @@ impl RuntimeWorkers {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Unit {
+        kind,
+        route,
+        session,
+    }
+}

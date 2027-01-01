@@ -448,3 +448,31 @@ crate::native::inputs::fields! {
         name => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    AgentCfg {
+        agent || {},
+    }
+    AgentSection {
+        api_max_retries => 3,
+        auto_recovery_cycles => 5,
+        budget_warning_ratio,
+        empty_response_guard,
+        execution_guidance => "auto",
+        intent_ack_continuation => "auto",
+        run_budget_seconds,
+        text_verbosity || "",
+        tool_use_enforcement => "auto",
+    }
+    CpEntry {
+        base_url,
+        models => {},
+    }
+    ModelSection {
+        context_length,
+    }
+    Overrides {
+        extra_body,
+    }
+}

@@ -211,3 +211,17 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("INVOCATION_ID", InputType::Text, None),
     ]
 };
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Ctx {
+        loadavg_1m,
+        parent || {},
+        planned_stop_marker,
+        supervisor,
+        takeover_marker,
+        takeover_marker_for_self,
+        tracer_pid,
+        under_systemd,
+    }
+}

@@ -167,3 +167,12 @@ crate::native::inputs::fields! {
         handler,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Params {
+        always,
+        answer,
+        confirm,
+    }
+}

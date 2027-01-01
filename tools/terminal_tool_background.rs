@@ -86,3 +86,10 @@ pub fn register_process_tool(
     });
     registry.register(Some(tool.session_key()), entry, false)
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ResultData {
+        hint => "",
+    }
+}

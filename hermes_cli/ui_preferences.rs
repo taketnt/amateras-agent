@@ -217,6 +217,13 @@ pub const LOCK_WAIT_S: f64 = 3.0;
 pub const LOCK_STALE_S: f64 = 10.0;
 pub const LOCK_POLL_S: f64 = 0.02;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        generation,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

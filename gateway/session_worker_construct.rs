@@ -236,3 +236,17 @@ crate::hermes_cli::config::readers! {
         agent_service_tier ["agent", "service_tier"] => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        agent || {},
+        openrouter || {},
+        provider_routing || {},
+    }
+    Runtime {
+        api_mode,
+        base_url,
+        provider,
+    }
+}

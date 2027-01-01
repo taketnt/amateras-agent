@@ -1458,6 +1458,43 @@ pub const FIRE_CLAIM_MISS_CONFIRM_SECONDS: f64 = 1.0;
 pub const DEAD_OWNER_REAP_INTERVAL_SECONDS: f64 = 300.0;
 pub const WORKTREE_MAINTENANCE_INTERVAL_SECONDS: f64 = 6.0 * 3600.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        model || {},
+        openrouter || {},
+        provider_routing || {},
+    }
+    CronCfgForModel {
+        model || "",
+        model_provider || "",
+    }
+    Current {
+        status,
+    }
+    HolderStatus {
+        code_sha,
+    }
+    QueuedJob {
+        failure_incident_id ["_failure_incident_id"],
+        notification_all_targets_suppressed ["_notification_all_targets_suppressed"],
+    }
+    Runtime {
+        api_mode,
+        args,
+        base_url,
+        command,
+        request_overrides,
+        requested_provider,
+    }
+    Ucfg {
+        cron => {},
+    }
+    WorkerState {
+        future,
+    }
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

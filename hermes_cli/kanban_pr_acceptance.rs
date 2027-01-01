@@ -349,6 +349,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        merged,
+    }
+    Value {
+        errors,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -525,3 +525,10 @@ crate::native::inputs::fields! {
         tool_call_id || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        role,
+    }
+}

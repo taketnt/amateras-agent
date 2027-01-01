@@ -106,3 +106,11 @@ pub fn forward(
     let request = Forward::admit(actor, profile, params)?;
     owner.submit_once(actor.principal, &request.key(), &request)
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Frame {
+        payload || {},
+        type_field ["type"],
+    }
+}

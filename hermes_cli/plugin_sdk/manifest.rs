@@ -152,6 +152,13 @@ pub fn manifest_command(
     }
     Ok(changed)
 }
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        hooks,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

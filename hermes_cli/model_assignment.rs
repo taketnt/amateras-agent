@@ -105,6 +105,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        base_url || "",
+    }
+    ModelCfg {
+        base_url || "",
+        default_field ["default"] || "",
+        provider || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

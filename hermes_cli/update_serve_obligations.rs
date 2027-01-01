@@ -162,6 +162,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Detail {
+        create_time,
+        systemd_scope,
+    }
+    Receipt {
+        carried_manual_serves || [],
+        pending_manual_serves || [],
+        plan || {},
+    }
+    Runtime {
+        detail,
+        kind,
+        pid,
+        profile => "unknown",
+        restart_via,
+        supervisor,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

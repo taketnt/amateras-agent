@@ -296,6 +296,19 @@ pub const MAX_LIVE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_LIVE_REDIRECTS: usize = 5;
 pub const YAML_CACHE_MAX: usize = 8192;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Caps {
+        provides_hooks,
+        provides_middleware,
+        provides_tools,
+        requires_env,
+    }
+    Raw {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

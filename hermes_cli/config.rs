@@ -276,6 +276,120 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        kind,
+        label,
+        name,
+        optional_env || [],
+        requires_env || [],
+    }
+    Meta {
+        category || "messaging",
+        description,
+        name,
+        prompt,
+        url || null,
+    }
+}
+
+/// A declaration only. Actual environment values are never consulted.
+#[derive(Debug, PartialEq, Eq)]
+pub struct PlatformEnvEntry<'a> {
+    pub name: &'a str,
+    pub required: bool,
+    pub secret: bool,
+    pub category: &'a str,
+    pub description: Option<&'a str>,
+    pub prompt: Option<&'a str>,
+    pub url: Option<&'a str>,
+}
+
+pub fn platform_manifest_env_entries(
+    manifest: &Value,
+    optional: bool,
+) -> Vec<PlatformEnvEntry<'_>> {
+    let m = runtime_inputs::Manifest(manifest);
+    let mut entries = Vec::new();
+    for (required, section) in [(true, m.requires_env()), (false, m.optional_env())] {
+        if !required && !optional {
+            continue;
+        }
+        for entry in section.as_array().into_iter().flatten() {
+            let meta = runtime_inputs::Meta(entry);
+            let Some(name) = entry
+                .as_str()
+                .or_else(|| meta.name().as_str())
+                .filter(|s| super::config_env_routing::valid_name(s))
+            else {
+                continue;
+            };
+            let secret = crate::native::json_truthy(&entry["password"])
+                || crate::native::json_truthy(&entry["secret"])
+                || (entry["password"] != false
+                    && suffix_platform_secret_env_suffixes(&name.to_ascii_uppercase()));
+            entries.push(PlatformEnvEntry {
+                name,
+                required,
+                secret,
+                category: meta.category().as_str().unwrap_or("messaging"),
+                description: meta.description().as_str().filter(|s| !s.is_empty()),
+                prompt: meta.prompt().as_str().filter(|s| !s.is_empty()),
+                url: meta.url().as_str().filter(|s| !s.is_empty()),
+            })
+        }
+    }
+    entries
+}
+
+/// Build the local configuration form from already selected platform manifests.
+/// First declaration wins. A later secret declaration still requires masking.
+pub fn manifest_env_info(manifests: &[(&str, &Value)]) -> serde_json::Map<String, Value> {
+    let mut info = serde_json::Map::new();
+    for &(directory, raw) in manifests {
+        let m = runtime_inputs::Manifest(raw);
+        if raw.get("kind").is_some() && m.kind() != "platform" {
+            continue;
+        }
+        let label = [m.label(), m.name()]
+            .into_iter()
+            .filter_map(Value::as_str)
+            .find(|s| !s.is_empty())
+            .unwrap_or(directory);
+        for entry in platform_manifest_env_entries(raw, true) {
+            let field=info.entry(entry.name.to_ascii_uppercase()).or_insert_with(||json!({
+                "description":entry.description.map(str::to_owned).unwrap_or_else(||format!("{label} configuration")),
+                "prompt":entry.prompt.unwrap_or(entry.name),"url":entry.url,"password":entry.secret,"category":entry.category
+            }));
+            if entry.secret {
+                field["password"] = true.into();
+            }
+        }
+    }
+    info
+}
+
+/// Collect only plugin-owned messaging secrets. Core and provider names
+/// must retain their existing classification even under case changes.
+pub fn manifest_secret_envs(
+    manifests: &[(&str, &Value)],
+    core: impl IntoIterator<Item = impl AsRef<str>>,
+) -> std::collections::BTreeSet<String> {
+    let reserved: std::collections::BTreeSet<_> = core
+        .into_iter()
+        .map(|k| k.as_ref().to_ascii_uppercase())
+        .collect();
+    manifests
+        .iter()
+        .filter(|(_, m)| m.get("kind").is_none_or(|k| k == "platform"))
+        .flat_map(|(_, m)| platform_manifest_env_entries(m, true))
+        .filter(|e| e.secret && e.category == "messaging")
+        .map(|e| e.name.to_ascii_uppercase())
+        .filter(|name| !reserved.contains(name))
+        .collect()
+}
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();

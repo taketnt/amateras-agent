@@ -406,3 +406,10 @@ crate::native::records::labels! {
 }
 
 pub const TRUST_GATE_ARGUMENTS_MAX_CHARS: usize = 1_200;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        note => "",
+    }
+}

@@ -919,3 +919,31 @@ pub const BOTO_CONNECT_TIMEOUT_SECONDS: usize = 60;
 pub const DISCOVERY_CACHE_TTL_SECONDS: usize = 3600;
 pub const BEDROCK_DEFAULT_CONTEXT_LENGTH: usize = 128_000;
 pub const WORDS_PER_TOKEN: f64 = 0.9;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    DeltaEvent {
+        delta => {},
+    }
+    Fields {
+        thinking || {},
+    }
+    Profile {
+        inference_profile_id ["inferenceProfileId"] || "",
+        inference_profile_name ["inferenceProfileName"],
+        models => [],
+        status,
+    }
+    StartEvent {
+        start => {},
+    }
+    Summary {
+        input_modalities ["inputModalities"] => [],
+        model_id ["modelId"] || "",
+        model_lifecycle ["modelLifecycle"] => {},
+        model_name ["modelName"],
+        output_modalities ["outputModalities"] => [],
+        provider_name ["providerName"] || "",
+        response_streaming_supported ["responseStreamingSupported"] => false,
+    }
+}

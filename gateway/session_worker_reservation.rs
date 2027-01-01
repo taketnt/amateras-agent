@@ -138,3 +138,11 @@ pub fn lose_admission_worker(
         stop,
     )
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Scope {
+        require_exit => false,
+        stop_generation,
+    }
+}

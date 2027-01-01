@@ -234,3 +234,14 @@ pub const ORDERED_MODEL_USAGE_FIELDS: &[&str] = &[
     "cost_source",
     "api_call_count",
 ];
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        api_call_count || 0,
+        model,
+    }
+    Sess {
+        model || "unknown",
+    }
+}

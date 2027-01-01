@@ -229,6 +229,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        mcp_servers || {},
+        platform_toolsets || {},
+    }
+    Provider {
+        post_setup,
+        web_backend,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

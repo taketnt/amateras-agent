@@ -86,3 +86,10 @@ crate::native::inputs::fields! {
 }
 
 pub const SCAN_TIMEOUT_SECONDS: usize = 120;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Report {
+        results => [],
+    }
+}

@@ -741,6 +741,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    KanbanCfg {
+        diagnostics || {},
+    }
+    ModelCfg {
+        name || "",
+        provider || "",
+    }
+    Slot {
+        provider || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

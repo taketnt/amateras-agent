@@ -425,3 +425,13 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    MsgCfg {
+        custom_providers || [],
+    }
+    MsgRuntime {
+        base_url || "",
+    }
+}

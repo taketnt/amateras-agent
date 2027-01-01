@@ -76,3 +76,12 @@ crate::native::inputs::fields! {
         function => {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Schema {
+        function,
+        name => "",
+        type_field ["type"],
+    }
+}

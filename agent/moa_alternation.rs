@@ -35,3 +35,11 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Runtime {
+        model || "",
+        provider || "",
+    }
+}

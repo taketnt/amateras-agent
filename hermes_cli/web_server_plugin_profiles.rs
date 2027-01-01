@@ -24,3 +24,15 @@ pub fn matches_gateway_query_keys(value: &str) -> bool {
 
 pub const HOSTED_REQUEST_TIMEOUT_SECS: f64 = 60.0;
 pub const UNKNOWN_PLUGIN_RESCAN_SECS: f64 = 10.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Plugin {
+        api_file ["_api_file"],
+        source,
+    }
+    Scope {
+        extensions || {},
+        state || {},
+    }
+}

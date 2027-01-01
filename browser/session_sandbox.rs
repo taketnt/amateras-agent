@@ -87,3 +87,10 @@ impl SandboxSession {
 
 pub const LAUNCH_TIMEOUT_S: f64 = 60.0;
 pub const CONFIRMED_TTL_S: f64 = 30.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    SessionInfo {
+        cdp_url || "",
+    }
+}

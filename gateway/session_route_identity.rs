@@ -121,3 +121,11 @@ crate::native::inputs::fields! {
         name || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ModelCfg {
+        base_url || "",
+        provider || "",
+    }
+}

@@ -495,3 +495,11 @@ pub fn lookup_folded_permission_forms(key: &str) -> Option<&'static str> {
 }
 
 crate::native::patterns::compiled!(PIPE_SUBS_PATTERN, r#"[a-z]+(?:\|[a-z]+)+"#);
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        args_hint || "",
+        description,
+    }
+}

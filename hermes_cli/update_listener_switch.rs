@@ -192,6 +192,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        instance_id,
+        listener_pid,
+        pid,
+    }
+    Value {
+        python_real,
+        python_version,
+        venv,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

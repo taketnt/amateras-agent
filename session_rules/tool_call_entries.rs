@@ -108,6 +108,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        arguments,
+        name || "",
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

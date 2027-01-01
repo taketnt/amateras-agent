@@ -969,3 +969,16 @@ crate::native::inputs::fields! {
         turn_user_row ["_turn_user_row"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Context {
+        selection,
+    }
+    Overrides {
+        requested_model,
+    }
+    Route {
+        model,
+    }
+}

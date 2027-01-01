@@ -210,6 +210,14 @@ pub fn check_language_packs(
     report
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        name,
+        provides_locales,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

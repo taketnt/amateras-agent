@@ -349,3 +349,19 @@ crate::native::patterns::compiled!(
     SOURCE_LOGGER_PATTERN,
     r#"\A(?:^gateway(?:\.[A-Za-z_][A-Za-z0-9_]*)*$)\z"#
 );
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        active_agents => 0,
+        gateway_state,
+        pid,
+        restart_requested,
+    }
+    Runtime {
+        active_agents => 0,
+        gateway_state,
+        pid,
+        restart_requested,
+    }
+}

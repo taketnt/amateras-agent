@@ -165,3 +165,13 @@ crate::native::inputs::fields! {
         lineage_root_id ["_lineage_root_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        lineage,
+    }
+    Value {
+        entry,
+    }
+}

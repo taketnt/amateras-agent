@@ -229,6 +229,25 @@ pub fn set_config_value_live(
     Ok(config_set_live_note(host, key, profile, home))
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        changed,
+        error,
+        installing,
+        pending,
+        platforms || {},
+        reason,
+        reasons || {},
+        restarted,
+        restarting,
+        started,
+        starting,
+        stopped,
+        stopping,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

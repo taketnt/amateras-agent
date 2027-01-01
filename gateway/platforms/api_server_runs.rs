@@ -80,7 +80,7 @@ const BACKLOG_LIMIT: usize = 1000;
 // Bound retained text even when an upstream chunk contains a whole answer.
 const DELTA_BYTES: usize = 16 * 1024;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct EventLog(std::collections::VecDeque<Value>);
 
 impl EventLog {
@@ -105,7 +105,7 @@ impl Live {
         event["seq"] = seq.into();
         event["timestamp"] = timestamp.into();
         event["run_id"] = self.data["run_id"].clone();
-        self.events.push(event);
+        Arc::make_mut(&mut self.events).push(event);
         self.data["seq"] = (seq + 1).into();
         self.data["updated_at"] = timestamp.into();
     }
@@ -128,6 +128,7 @@ impl Live {
             "error",
             "turn_exit_reason",
             "reason",
+            "steer_evidence",
             "pending_steer",
             "usage",
         ] {
@@ -210,11 +211,33 @@ impl Run {
     }
 }
 
+/// Settling a shared turn never replays the submitted text as a new request.
+/// Only a model response following dispatch proves it was consumed.
+fn steering_outcome(mut state: Value, evidence: &str, parent: &Value) -> Value {
+    let consumed = evidence == "consumed";
+    let completed = consumed && parent["status"] == "completed";
+    let status = if completed {
+        "completed"
+    } else if parent["status"] == "failed" {
+        "failed"
+    } else {
+        "cancelled"
+    };
+    state["status"] = status.into();
+    state["completed"] = completed.into();
+    state["interrupted"] = (status == "cancelled").into();
+    state["last_event"] = format!("run.{status}").into();
+    state["steer_evidence"] = evidence.into();
+    state["updated_at"] = now().into();
+    state
+}
+
 struct Live {
+    attached: Vec<(String, Arc<Run>)>,
     data: Value,
     pending: Option<Pending>,
     steer_bytes: usize,
-    events: EventLog,
+    events: Arc<EventLog>,
     responses: Option<super::api_server_openai_routes::ResponsesStream>,
 }
 
@@ -223,6 +246,7 @@ pub(super) struct Run {
     changed: Condvar,
     interrupts: Arc<crate::agent::interrupt_control::InterruptControl>,
     session: Option<String>,
+    options: Value,
 }
 
 const WAIT: Duration = Duration::from_secs(120);
@@ -234,12 +258,14 @@ impl Run {
                 data,
                 pending: None,
                 steer_bytes: 0,
-                events: EventLog::default(),
+                attached: vec![],
+                events: Arc::default(),
                 responses: None,
             }),
             changed: Condvar::new(),
             interrupts: Arc::default(),
             session: None,
+            options: Value::Null,
         }
     }
     pub fn snapshot(&self) -> Value {
@@ -373,7 +399,7 @@ impl Run {
     pub fn steer(&self, body: &Value) -> Result<Value, Failure> {
         use crate::agent::interrupt_control::SteerPart;
         let mut live = self.state.lock().unwrap();
-        if live.data["status"] != "running" {
+        if live.data["status"] != "running" || live.data["delivery"] == "steered" {
             return Err((409, "run_not_accepting_steer"));
         }
         let raw = ["input", "message", "text"]
@@ -416,7 +442,7 @@ impl Run {
         live.data["status"] = "stopping".into();
         live.data["last_event"] = "run.stopping".into();
         let event = live.terminal_event();
-        live.events.push(event);
+        Arc::make_mut(&mut live.events).push(event);
         live.data["updated_at"] = now().into();
         self.changed.notify_all();
         json!({"run_id":live.data["run_id"],"status":"stopping"})
@@ -459,7 +485,7 @@ impl Run {
             state["status"] = "waiting_for_approval".into();
             state["updated_at"] = timestamp.into();
             let event = state["approval"].clone();
-            live.events.push(event);
+            Arc::make_mut(&mut live.events).push(event);
             live.pending = Some(pending);
             self.changed.notify_all();
         }
@@ -567,6 +593,21 @@ impl Run {
             fields["seq"] = (live.data["seq"].as_u64().unwrap_or(0) + 1).into();
             fields["last_event"] = "run.cancelled".into();
         }
+        let tickets = self.interrupts.reconcile_steer_tickets();
+        let outcomes: Vec<_> = live
+            .attached
+            .iter()
+            .map(|(id, run)| {
+                let evidence = tickets.get(id).copied().unwrap_or("unknown");
+                let evidence = if evidence == "pending" {
+                    self.interrupts.withdraw_steer(id);
+                    "unknown"
+                } else {
+                    evidence
+                };
+                steering_outcome(run.snapshot(), evidence, &fields)
+            })
+            .collect();
         if let Some(text) = self.interrupts.drain_pending(false) {
             fields["pending_steer"] = text.into();
         }
@@ -602,12 +643,24 @@ impl Run {
                 conversation: request.conversation,
             })
         });
-        if store.update_status(state, saved).is_err() {
+        let failed = store.finish_group(state, saved, &outcomes).is_err();
+        if failed {
             state["status"] = "interrupted".into();
             state["error"] = "Result storage failed".into();
             state["completed"] = false.into();
             state.as_object_mut().unwrap().remove("output");
             state.as_object_mut().unwrap().remove("response_items");
+        }
+        for ((_, follower), mut outcome) in live.attached.iter().zip(outcomes) {
+            if failed {
+                outcome["status"] = "interrupted".into();
+                outcome["last_event"] = "run.interrupted".into();
+                outcome["completed"] = false.into();
+                outcome["interrupted"] = true.into();
+                outcome["error"] = "Result storage failed".into();
+            }
+            follower.state.lock().unwrap().data = outcome;
+            follower.changed.notify_all();
         }
         self.changed.notify_all();
     }
@@ -629,12 +682,88 @@ struct Work {
 
 const MAX_WAITING: usize = 8;
 
+// Transport history is short-lived and independent of durable terminal status.
+// Keep only event frames, never the worker, approval channel or request history.
+// A live subscriber owns its Arc even after a record ages out of this cache.
+const STREAM_TTL: f64 = 300.;
+const MAX_RECENT: usize = 32;
+struct Recent {
+    id: String,
+    created: f64,
+    frames: Arc<EventLog>,
+}
+#[derive(Default)]
+struct Archive(std::collections::VecDeque<Recent>);
+impl Archive {
+    fn sweep(&mut self, at: f64) {
+        self.0.retain(|item| at - item.created <= STREAM_TTL);
+    }
+    fn remember(&mut self, live: &Live, at: f64) {
+        if !live.terminal() || live.events.0.is_empty() {
+            return;
+        }
+        let Some(created) = live.data["created_at"].as_f64() else {
+            return;
+        };
+        let Some(id) = live.data["run_id"].as_str() else {
+            return;
+        };
+        if at - created > STREAM_TTL {
+            return;
+        }
+        self.sweep(at);
+        self.0.push_back(Recent {
+            id: id.to_owned(),
+            created,
+            frames: live.events.clone(),
+        });
+        while self.0.len() > MAX_RECENT
+            || self.0.iter().map(|item| item.frames.0.len()).sum::<usize>() > BACKLOG_LIMIT
+        {
+            self.0.pop_front();
+        }
+    }
+    fn frames(&mut self, id: &str, at: f64) -> Option<Arc<EventLog>> {
+        self.sweep(at);
+        self.0
+            .iter()
+            .find(|item| item.id == id)
+            .map(|item| item.frames.clone())
+    }
+}
+
 #[derive(Default)]
 struct Dispatcher {
+    recent: Archive,
     current: Option<Arc<Run>>,
     waiting: std::collections::VecDeque<Work>,
 }
 impl Dispatcher {
+    fn replace_head(&mut self, run: Arc<Run>) {
+        let at = now();
+        self.recent.sweep(at);
+        if let Some(old) = self.current.replace(run) {
+            let live = old.state.lock().unwrap();
+            self.recent.remember(&live, at);
+            for (_, child) in &live.attached {
+                self.recent.remember(&child.state.lock().unwrap(), at);
+            }
+        }
+    }
+    fn sweep_head(&mut self) {
+        if self.waiting.is_empty()
+            && !Stdio::input_pending()
+            && self.current.as_ref().is_some_and(|r| {
+                let live = r.state.lock().unwrap();
+                live.terminal()
+                    && live.data["created_at"]
+                        .as_f64()
+                        .is_some_and(|t| now() - t > STREAM_TTL)
+            })
+        {
+            self.current = None;
+        }
+    }
     fn busy(&self) -> bool {
         Stdio::input_pending()
             || !self.waiting.is_empty()
@@ -644,6 +773,18 @@ impl Dispatcher {
                 .is_some_and(|r| !r.state.lock().unwrap().terminal())
     }
     fn find(&self, id: &str) -> Option<Arc<Run>> {
+        if let Some(head) = &self.current {
+            if let Some((_, run)) = head
+                .state
+                .lock()
+                .unwrap()
+                .attached
+                .iter()
+                .find(|(key, _)| key == id)
+            {
+                return Some(run.clone());
+            }
+        }
         self.current
             .iter()
             .chain(self.waiting.iter().map(|w| &w.run))
@@ -677,7 +818,7 @@ impl Dispatcher {
             let Some(next) = q.waiting.pop_front() else {
                 return;
             };
-            q.current = Some(next.run.clone());
+            q.replace_head(next.run.clone());
             {
                 let mut live = next.run.state.lock().unwrap();
                 if live.data["status"] == "queued" {
@@ -720,7 +861,12 @@ impl Runs {
         })
     }
     pub fn find(&self, id: &str) -> Result<Arc<Run>, Failure> {
-        if let Some(run) = self.queue.lock().unwrap().find(id) {
+        let mut q = self.queue.lock().unwrap();
+        q.sweep_head();
+        if let Some(run) = q.find(id) {
+            if super::api_server_run_idempotency::expired(&run.state.lock().unwrap().data, now()) {
+                return Err((404, "run_not_found"));
+            }
             return Ok(run);
         }
         let state = self
@@ -728,7 +874,11 @@ impl Runs {
             .status_for_run(id)
             .map_err(|_| STORAGE)?
             .ok_or((404, "run_not_found"))?;
-        Ok(Arc::new(Run::new(state)))
+        let run = Run::new(state);
+        if let Some(frames) = q.recent.frames(id, now()) {
+            run.state.lock().unwrap().events = frames;
+        }
+        Ok(Arc::new(run))
     }
 
     pub fn withdraw(&self, id: &str, stop: bool) -> Result<Value, Failure> {
@@ -753,13 +903,14 @@ impl Runs {
                 .update_status(&state, None)
                 .map_err(|_| STORAGE)?;
             live.data = state.clone();
+            q.recent.remember(&live, now());
             q.waiting.remove(i);
             run.changed.notify_all();
             return Ok(state);
         }
         drop(q);
         let run = self.find(id)?;
-        if stop {
+        if stop && run.snapshot()["delivery"] != "steered" {
             Ok(run.stop())
         } else {
             Err((409, "run_not_cancellable"))
@@ -829,9 +980,6 @@ impl Runs {
     ) -> Result<(Value, bool), Failure> {
         let policy = super::api_server_run_busy::parse_if_busy(&body)
             .map_err(|_| (400, "invalid_if_busy"))?;
-        if policy == Some("steer") {
-            return Err((400, "invalid_if_busy"));
-        }
         let queue_requested = policy.is_some();
         let key = &headers.idempotency;
         let mut identity = json!({"body":body,"gateway_session_key":headers.session});
@@ -921,7 +1069,15 @@ impl Runs {
         let session = (!request.chat && !request.responses && !headers.session.is_empty())
             .then(|| headers.session.clone());
         let target = queue.current.clone().filter(|head| {
-            busy && policy == Some("interrupt") && session.is_some() && session == head.session
+            busy && session.is_some()
+                && session == head.session
+                && (policy == Some("interrupt")
+                    || (policy == Some("steer")
+                        && head.options == request.options
+                        && request.previous.is_none()
+                        && history.is_empty()
+                        && body["input"].is_string()
+                        && body.get("instructions").is_none()))
         });
         let mut locked = target
             .as_ref()
@@ -932,6 +1088,41 @@ impl Runs {
                     Some("running" | "waiting_for_approval")
                 )
             });
+        let steer_text = request.input.trim();
+        let steer = policy == Some("steer")
+            && !steer_text.is_empty()
+            && locked.as_ref().is_some_and(|live| {
+                live.data["status"] == "running"
+                    && live.attached.len() < 64
+                    && live.steer_bytes.saturating_add(steer_text.len() + 1) <= 65536
+            });
+        if steer {
+            let mut state = json!({"run_id":id,"object":"hermes.run","status":"running","delivery":"steered","created_at":timestamp,"updated_at":timestamp});
+            let follower = Arc::new(Run::new(state.clone()));
+            {
+                let mut live = follower.state.lock().unwrap();
+                live.publish(json!({"event":"run.steered","accepted":true}));
+                state = live.data.clone();
+            }
+            self.store
+                .reserve(key.as_deref(), &fp, &state, None)
+                .map_err(|_| STORAGE)?;
+            let head = target.as_ref().expect("locked head");
+            let live = locked.as_mut().expect("validated steering target");
+            let mut part = crate::agent::interrupt_control::SteerPart::new(steer_text);
+            part.ticket = Some(id.clone());
+            head.interrupts.steer(part);
+            live.steer_bytes += steer_text.len() + 1;
+            live.attached.push((id.clone(), follower));
+            live.publish(json!({"event":"run.steered","accepted":true}));
+            head.changed.notify_all();
+            let mut accepted = accepted_response(&id, "started", false).0;
+            accepted["delivery"] = "steered".into();
+            return Ok((accepted, false));
+        }
+        if policy != Some("interrupt") {
+            locked = None;
+        }
         let delivery = if locked.is_some() {
             "interrupted"
         } else if busy {
@@ -945,6 +1136,7 @@ impl Runs {
         }
         let mut local = Run::new(state.clone());
         local.session = session;
+        local.options = request.options.clone();
         let run = Arc::new(local);
         run.state.lock().unwrap().responses = request.local_stream(&state);
         if busy {
@@ -1004,7 +1196,7 @@ impl Runs {
         if busy {
             queue.waiting.push_back(work);
         } else {
-            queue.current = Some(run.clone());
+            queue.replace_head(run.clone());
             let shared = self.queue.clone();
             let store = self.store.clone();
             if std::thread::Builder::new()
@@ -1019,7 +1211,7 @@ impl Runs {
                 return Err((503, "worker_unavailable"));
             }
         }
-        let mut accepted = accepted_response(&id, if busy { "queued" } else { "started" }, false).0;
+        let mut accepted = accepted_response(&id, "started", false).0;
         if queue_requested {
             accepted["delivery"] = delivery.into();
         }

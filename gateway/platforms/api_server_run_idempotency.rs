@@ -4,6 +4,31 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{fs::OpenOptions, sync::Mutex, time::Duration};
 
+pub(super) const RETENTION_SECONDS: u64 = 24 * 60 * 60;
+
+// A legacy row may be unreadable or lack a clock. Keep its reservation
+// rather than risk executing an uncertain request twice. The index and
+// deletion use exactly the same expression for old and new databases.
+const SETTLED_AT: &str = "CASE WHEN json_valid(status_json) THEN
+    CASE WHEN json_type(status_json,'$.updated_at') IN ('integer','real')
+         AND json_extract(status_json,'$.status') IN ('completed','failed','cancelled','interrupted')
+         AND json_extract(status_json,'$.run_id') = run_id
+    THEN json_extract(status_json,'$.updated_at') END END";
+
+fn prune_terminal(db: &Connection, scope: &str, now: f64) -> rusqlite::Result<()> {
+    let cutoff = now - RETENTION_SECONDS as f64;
+    db.execute(&format!("DELETE FROM run_idempotency WHERE active=0 AND scope=?1 AND ({SETTLED_AT})>0 AND ({SETTLED_AT})<?2"),params![scope,cutoff])?;
+    Ok(())
+}
+pub(super) fn expired(state: &Value, now: f64) -> bool {
+    matches!(
+        state["status"].as_str(),
+        Some("completed" | "failed" | "cancelled" | "interrupted")
+    ) && state["updated_at"]
+        .as_f64()
+        .is_some_and(|t| t > 0.0 && t < now - RETENTION_SECONDS as f64)
+}
+
 pub(super) struct StoredTurn {
     pub envelope: Value,
     pub history: Vec<Value>,
@@ -114,6 +139,7 @@ impl Store {
                 DELETE FROM conversation_heads WHERE scope=OLD.scope AND response_id=OLD.id;
             END;",
         )?;
+        tx.execute_batch(&format!("CREATE INDEX IF NOT EXISTS terminal_by_time ON run_idempotency(scope,({SETTLED_AT})) WHERE active=0;"))?;
         {
             let mut q =
                 tx.prepare("SELECT run_id,status_json FROM run_idempotency WHERE active=1")?;
@@ -126,6 +152,9 @@ impl Store {
                     return Err(rusqlite::Error::InvalidQuery);
                 }
                 status["status"] = "interrupted".into();
+                if status["delivery"] == "steered" {
+                    status["steer_evidence"] = "unknown".into();
+                }
                 Self::close_unfinished(&tx, &status)?;
                 status["last_event"] = "run.interrupted".into();
                 status["error"] = "The gateway restarted before this run settled.".into();
@@ -140,6 +169,7 @@ impl Store {
     }
     pub fn lookup(&self, key: &str) -> rusqlite::Result<Option<(String, Value)>> {
         let db = self.db.lock().unwrap();
+        prune_terminal(&db, &self.scope, super::api_server_runs::now())?;
         let row=db.query_row("SELECT fingerprint,status_json FROM run_idempotency WHERE scope=?1 AND idempotency_key=?2",
             params![self.scope,key],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?;
         row.map(|(fp, s)| Ok((fp, decode(&s)?))).transpose()
@@ -153,7 +183,8 @@ impl Store {
                 |r| r.get::<_, String>(0),
             )
             .optional()?;
-        raw.as_deref().map(decode).transpose()
+        let state = raw.as_deref().map(decode).transpose()?;
+        Ok(state.filter(|state| !expired(state, super::api_server_runs::now())))
     }
     pub fn new_id(&self) -> rusqlite::Result<String> {
         self.db
@@ -175,6 +206,9 @@ impl Store {
     ) -> rusqlite::Result<()> {
         let mut conn = self.db.lock().unwrap();
         let db = conn.transaction()?;
+        if key.is_none() {
+            prune_terminal(&db, &self.scope, super::api_server_runs::now())?;
+        }
         db.execute(
             "INSERT INTO run_idempotency VALUES(?1,?2,?3,?4,?5,1)",
             params![
@@ -245,12 +279,23 @@ impl Store {
         )? == 1)
     }
     pub fn update_status(&self, state: &Value, saved: Option<StoredTurn>) -> rusqlite::Result<()> {
+        self.finish_group(state, saved, &[])
+    }
+    /// A single commit settles the head and every attached request.
+    pub(super) fn finish_group(
+        &self,
+        state: &Value,
+        saved: Option<StoredTurn>,
+        attached: &[Value],
+    ) -> rusqlite::Result<()> {
         let mut conn = self.db.lock().unwrap();
         let db = conn.transaction()?;
-        let changed=db.execute("UPDATE run_idempotency SET status_json=?1,active=0 WHERE scope=?2 AND run_id=?3 AND active=1",
+        for state in std::iter::once(state).chain(attached) {
+            let changed=db.execute("UPDATE run_idempotency SET status_json=?1,active=0 WHERE scope=?2 AND run_id=?3 AND active=1",
             params![state.to_string(),self.scope,state["run_id"].as_str()])?;
-        if changed != 1 {
-            return Err(rusqlite::Error::QueryReturnedNoRows);
+            if changed != 1 {
+                return Err(rusqlite::Error::QueryReturnedNoRows);
+            }
         }
         if let Some(StoredTurn {
             envelope: env,

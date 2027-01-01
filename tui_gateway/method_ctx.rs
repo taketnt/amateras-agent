@@ -22,6 +22,10 @@ pub enum Outgoing {
     },
 }
 pub trait Handler {
+    /// A removed session can only be reached for a verified delete retry.
+    fn can_replay_delete(&self, _actor: &AuthorityConnection, _params: &Value) -> bool {
+        false
+    }
     fn clarifications(&self, _actor: &AuthorityConnection) -> Option<Clarifications<'_>> {
         None
     }
@@ -1191,6 +1195,69 @@ impl<
         let sid = a.session(p, "session:control")?;
         self.host.owner(a, sid)?;
         crate::gateway::session_mutations::reset_session(
+            self.runtime,
+            self.epoch,
+            self.profile,
+            a,
+            p,
+            self.host,
+        )
+    }
+}
+
+/// Route delete retries through the durable receipt even after eviction.
+pub struct WithDeletion<'a, H> {
+    pub host: &'a mut H,
+    pub runtime: &'a dyn crate::persistence::authority::runtime::SessionRuntimeRepository,
+    pub profile: &'a str,
+    pub epoch: i64,
+}
+impl<H: Handler + crate::gateway::session_mutations::DeleteOwner> Handler for WithDeletion<'_, H> {
+    fn can_replay_delete(&self, actor: &AuthorityConnection, p: &Value) -> bool {
+        if actor.profile() != self.profile || p["operation"] != "delete" {
+            return false;
+        }
+        let Ok(sid) = actor.session(p, "session:control") else {
+            return false;
+        };
+        let Some(request) = p["request_id"].as_str().filter(|r| !r.trim().is_empty()) else {
+            return false;
+        };
+        self.runtime
+            .has_mutation_receipt(actor.subject(), sid, request)
+            .unwrap_or(false)
+            && self.host.authorize_delete(actor, sid, true).is_ok()
+    }
+    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
+        self.host.owns(a, s)
+    }
+    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
+        self.host.owner(a, s)
+    }
+    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
+        self.host.accepts(a, m)
+    }
+    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        self.host.clarifications(a)
+    }
+    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
+        self.host.next_outgoing(a)
+    }
+    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.host.profile_preference(a, m, p)
+    }
+    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
+        self.host.activity(a, p)
+    }
+    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
+        self.host.answer(a, answer)
+    }
+    fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        if m != "session.mutate" || p["operation"] != "delete" {
+            return self.host.call(a, m, p);
+        }
+
+        crate::gateway::session_mutations::delete_session(
             self.runtime,
             self.epoch,
             self.profile,

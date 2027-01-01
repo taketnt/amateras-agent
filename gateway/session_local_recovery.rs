@@ -279,6 +279,40 @@ pub struct LocalRoutes {
     pub pending_policy: HashSet<String>,
 }
 impl LocalRoutes {
+    /// Evict by physical target as well as by logical id. Preserve a route
+    /// already reassigned to a different conversation.
+    pub fn retire_deleted(&mut self, ids: &[String]) -> Vec<String> {
+        let ids: HashSet<_> = ids.iter().map(String::as_str).collect();
+        let mut removed = Vec::new();
+        self.entries.retain(|route, entry| {
+            if entry["session_id"]
+                .as_str()
+                .is_some_and(|id| ids.contains(id))
+            {
+                removed.push(route.clone());
+                false
+            } else {
+                true
+            }
+        });
+        for id in ids {
+            if let Some(live) = self.live.remove(id) {
+                if let Some(route) = live["route"]
+                    .as_str()
+                    .filter(|r| !self.entries.contains_key(*r))
+                {
+                    removed.push(route.to_owned())
+                }
+            }
+            self.policies.remove(id);
+            self.pending_policy.remove(id);
+            self.revision.remove(id);
+        }
+        removed.sort();
+        removed.dedup();
+        removed
+    }
+
     /// A reset installs the complete new entry. Reusing a live entry here
     /// would leak counters and other transient state into the next chat.
     pub fn publish_reset(

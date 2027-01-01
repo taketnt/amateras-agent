@@ -1,6 +1,6 @@
 //! SQLite session authority. Transactions serialize mutation receipts with their effects.
 use super::{
-    _mutation::mutate_runtime_session,
+    _mutation::{mutate_with_retirement, DeleteScope},
     _runtime::{
         epoch as fence, refuse, replay_mutation_receipt, session, sql_error, text, write,
         RuntimeResult,
@@ -177,11 +177,23 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         media_root: Option<&str>,
         owner: Option<&OwnerRule>,
     ) -> Result<MutationOutcome, PersistenceError> {
-        if history.is_some() || owner.is_some() || media_root.is_some() {
+        let deleting = command.operation() == "delete";
+        if history.is_some()
+            || (!deleting && (owner.is_some() || media_root.is_some()))
+            || (deleting && prepared.is_some())
+        {
             return Err(refuse("runtime_coordination_required"));
         }
         if let Some(gate) = live_guard {
             return Err(gate.refusal().into());
+        }
+        let same_owner = |a: &str, b: &str| self.ownership.same_history_owner(a, b, owner);
+        let scope = deleting.then_some(DeleteScope {
+            same_owner: &same_owner,
+            media_root: media_root.map(std::path::Path::new),
+        });
+        if deleting {
+            self.ownership.assert_profile_owner()?
         }
         let owner = u64::try_from(epoch).map_err(|_| refuse("stale_epoch"))?;
         let mut args = json!({"operation":command.operation(),"payload":command.payload()});
@@ -191,7 +203,7 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
             args["prepared"] = Value::Object(values);
         }
         self.access(|db| {
-            let v = mutate_runtime_session(
+            let v = mutate_with_retirement(
                 db,
                 owner,
                 principal_id,
@@ -200,6 +212,7 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
                 expected_revision,
                 &args,
                 expected_generation,
+                scope,
             )?;
             let gone = if let Some(info) = v["gone"].as_object() {
                 let session_ids = info

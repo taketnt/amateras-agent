@@ -11,7 +11,7 @@ use crate::persistence::{
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::{
-    collections::{BTreeSet, VecDeque},
+    collections::{BTreeSet, HashMap, VecDeque},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -130,17 +130,33 @@ pub fn delete_targets(
         .cloned()
         .map(|s| (s, sid.to_owned()))
         .collect();
-    let mut q=db.prepare(&format!("SELECT CASE WHEN p.id=?1 THEN c.id ELSE p.id END,0 FROM sessions p JOIN sessions c ON c.parent_session_id=p.id
-        WHERE (p.id=?1 OR c.id=?1) AND {CONTINUATION_EDGE}
-        UNION SELECT id,1 FROM sessions WHERE parent_session_id=?1 AND
-            (source='subagent' OR CASE WHEN json_valid(model_config) THEN json_extract(model_config,'$._delegate_from')=?1 ELSE 0 END)")).map_err(sql_error)?;
+    // Source labels alone do not prove delegation. Index explicit markers
+    // once, including delegates whose physical parent has since moved.
+    let mut delegates: HashMap<String, Vec<String>> = HashMap::new();
+    let mut marked=db.prepare("SELECT id,parent_session_id,json_extract(model_config,'$._delegate_from') FROM sessions
+        WHERE CASE WHEN json_valid(model_config) THEN json_type(model_config,'$._delegate_from')='text' END").map_err(sql_error)?;
+    let mut rows = marked.query([]).map_err(sql_error)?;
+    while let Some(row) = rows.next().map_err(sql_error)? {
+        let child: String = row.get(0).map_err(sql_error)?;
+        let parent: Option<String> = row.get(1).map_err(sql_error)?;
+        let marker: String = row.get(2).map_err(sql_error)?;
+        if let Some(parent) = parent.filter(|id| id != &marker) {
+            delegates.entry(parent).or_default().push(child.clone())
+        }
+        delegates.entry(marker).or_default().push(child);
+    }
+    let mut q=db.prepare(&format!("SELECT c.id FROM sessions p JOIN sessions c ON c.parent_session_id=p.id WHERE p.id=?1 AND {CONTINUATION_EDGE}
+        UNION SELECT p.id FROM sessions c JOIN sessions p ON c.parent_session_id=p.id WHERE c.id=?1 AND {CONTINUATION_EDGE}")).map_err(sql_error)?;
     while let Some((node, anchor)) = queue.pop_front() {
         let rows = q
-            .query_map([&node], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?))
-            })
+            .query_map([&node], |r| Ok((r.get::<_, String>(0)?, false)))
             .map_err(sql_error)?;
-        for row in rows {
+        let children = delegates
+            .remove(&node)
+            .into_iter()
+            .flatten()
+            .map(|id| Ok((id, true)));
+        for row in rows.chain(children) {
             let (next, delegate) = row.map_err(sql_error)?;
             if targets.contains(&next) || (!delegate && !same_owner(&anchor, &next)) {
                 continue;

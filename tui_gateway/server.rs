@@ -163,7 +163,11 @@ impl Transport {
             return error(id, 4001, &e.reason);
         }
         if let Some(sid) = p["session_id"].as_str() {
-            if !host.owns(&self.actor, sid) {
+            let permitted = host.owns(&self.actor, sid)
+                || (method == "session.mutate"
+                    && p["operation"] == "delete"
+                    && host.can_replay_delete(&self.actor, p));
+            if !permitted {
                 return error(id, 4001, "permission_denied");
             }
         }

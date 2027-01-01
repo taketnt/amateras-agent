@@ -296,6 +296,31 @@ crate::native::inputs::normalized! {
     }
 }
 
+pub fn pick_silent_default_model<'a>(models: &'a [String], preferred: Option<&str>) -> &'a str {
+    let ids = || {
+        models
+            .iter()
+            .map(String::as_str)
+            .filter(|m| !m.trim().is_empty())
+    };
+    ids()
+        .find(|id| Some(*id) == preferred)
+        .or_else(|| {
+            ids().find(|id| {
+                let leaf = id
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                !["claude-opus", "claude-fable"]
+                    .iter()
+                    .any(|prefix| leaf == *prefix || leaf.starts_with(&format!("{prefix}-")))
+            })
+        })
+        .or_else(|| ids().next())
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -188,14 +188,23 @@ pub fn approvals(
         return Ok(json!({"acknowledged":received}));
     }
     fields(p, &["session_id", "profile"])?;
-    let views:Vec<_>=prompts.map(|(_,v)|{
-        let mut item=json!({"request_id":v["prompt_id"],"command":v["command"],"description":v["description"],
-            "choices":v["choices"],"allow_permanent":v["choices"].as_array().is_some_and(|a|a.iter().any(|x|x=="always"))});
-        if let Some(kind)=v.get("approval_kind"){item["kind"]=kind.clone();}
-        if let Some(jobs)=v.get("jobs"){item["jobs"]=jobs.clone();}
-        item
-    }).collect();
+    let views: Vec<_> = prompts.map(|(_, v)| approval_view(v)).collect();
     Ok(json!({"approvals":views}))
+}
+
+/// Do not copy the live prompt wholesale. Routing, file edits and effects are
+/// outside the approval replay contract.
+pub(crate) fn approval_view(v: &Value) -> Value {
+    let mut item = json!({"request_id":v["prompt_id"],"command":v["command"].as_str().unwrap_or_default(),
+        "description":v["description"].as_str().unwrap_or_default(),
+        "choices":v["choices"],"allow_permanent":v["choices"].as_array().is_some_and(|a|a.iter().any(|x|x=="always"))});
+    if let Some(kind) = v.get("approval_kind") {
+        item["kind"] = kind.clone();
+    }
+    if let Some(jobs) = v.get("jobs") {
+        item["jobs"] = jobs.clone();
+    }
+    item
 }
 
 pub fn process_snapshot(

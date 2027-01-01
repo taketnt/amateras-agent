@@ -8,7 +8,24 @@ pub enum Response<'a> {
     Approval(Choice, Option<Vec<i64>>),
     Clarify(Option<&'a str>),
 }
+use crate::{
+    approval::{
+        gate::{GatewayQueue, Settlement},
+        notify_lease::NotifyLease,
+    },
+    gateway::approval_actor::Authority,
+};
+use std::sync::mpsc::Receiver;
+pub struct GatewayRequest<'a> {
+    pub route: &'a str,
+    pub data: &'a Value,
+    pub authority: Authority,
+    pub lease: Option<&'a NotifyLease>,
+    pub timeout: Option<f64>,
+}
 pub struct PendingControls {
+    queue: GatewayQueue,
+    order: Vec<String>,
     session: String,
     generation: i64,
     pending: BTreeMap<String, Value>,
@@ -22,6 +39,8 @@ impl PendingControls {
             return Err(invalid());
         }
         Ok(Self {
+            queue: GatewayQueue::default(),
+            order: vec![],
             session: session.into(),
             generation,
             pending: BTreeMap::new(),
@@ -60,9 +79,92 @@ impl PendingControls {
         let event = format!("{}.request", text(&prompt["kind"])?);
         self.publish(&event, &prompt);
         self.used.insert(id.clone());
+        self.order.push(id.clone());
         self.pending.insert(id, prompt.clone());
         Ok(prompt)
     }
+    /// Only a trusted owner may supply the route, authority and dispatch lease.
+    /// Nothing from the raw command is copied into the decision queue.
+    pub fn register_gateway(
+        &mut self,
+        request: GatewayRequest<'_>,
+        now: f64,
+        redact: impl Fn(&Value) -> Value,
+    ) -> ControlResult<Receiver<Settlement>> {
+        let GatewayRequest {
+            route,
+            data,
+            authority,
+            lease,
+            timeout,
+        } = request;
+        if route.trim().is_empty()
+            || lease.is_some_and(|l| l.session_key() != route || !l.deliverable())
+        {
+            return Err(super::session_controls::denied());
+        }
+        self.queue.tick(now).map_err(AuthorityRefusal::new)?;
+        let shown = self.register(data, timeout, now, redact)?;
+        Ok(self.queue.enqueue(route, &shown, authority, lease))
+    }
+    /// Run native operations on the same serialized owner lane as RPC answers.
+    pub fn gateway_queue(&mut self, now: f64) -> ControlResult<&mut GatewayQueue> {
+        self.queue.tick(now).map_err(AuthorityRefusal::new)?;
+        Ok(&mut self.queue)
+    }
+    fn active(&self, id: &str, external: &impl Fn(&str) -> bool) -> bool {
+        if self.queue.owns(id) {
+            self.queue.route(id).is_some()
+        } else {
+            external(id)
+        }
+    }
+    /// Replay only public fields of currently live approvals. A receipt
+    /// acknowledges delivery and never consumes or grants a request.
+    pub fn replay_approvals(
+        &mut self,
+        c: &AuthorityConnection,
+        p: &Value,
+        ack: bool,
+        now: f64,
+        external: impl Fn(&str) -> bool,
+    ) -> ControlResult {
+        if c.session(p, "session:read")? != self.session {
+            return Err(super::session_controls::denied());
+        }
+        if ack {
+            fields(p, &["session_id", "profile", "request_id"])?;
+            text(&p["request_id"])?;
+        } else {
+            fields(p, &["session_id", "profile"])?;
+        }
+        self.queue.tick(now).map_err(AuthorityRefusal::new)?;
+        let mut views = vec![];
+        let mut received = false;
+        for id in self.order.clone() {
+            let Some(v) = self.pending.get(&id).filter(|v| v["kind"] == "approval") else {
+                continue;
+            };
+            if ack && p["request_id"] != id {
+                continue;
+            }
+            if !self.active(&id, &external) || v["deadline_at"].as_f64().is_some_and(|d| now >= d) {
+                self.settle(&id);
+                continue;
+            }
+            if ack {
+                received = true;
+                break;
+            }
+            views.push(super::session_ancillary::approval_view(v))
+        }
+        Ok(if ack {
+            json!({"acknowledged":received})
+        } else {
+            json!({"approvals":views})
+        })
+    }
+
     /// Redaction is supplied by the local approval boundary for every field
     /// displayed, including effects, diffs, job summaries and machine facts.
     pub fn register(
@@ -110,7 +212,9 @@ impl PendingControls {
         if let Some(kind) = data["kind"].as_str().filter(|&s| s != "command") {
             p["approval_kind"] = json!(kind)
         }
-        if data["optional"] == true || (data["kind"] == "schedule" && choices.contains(&"session"))
+        if crate::approval::schedule_card::is_optional_card(data)
+            || data["optional"] == true
+            || (data["kind"] == "schedule" && choices.contains(&"session"))
         {
             p["optional"] = json!(true)
         }
@@ -122,7 +226,17 @@ impl PendingControls {
                 if index < 1 || !seen.insert(index) {
                     return Err(invalid());
                 }
-                shown.push(json!({"index":index,"name":redact(&job["name"]),"summary":redact(&job["summary"])}))
+                let mut item = json!({"index":index});
+                for key in ["name", "summary"] {
+                    if let Some(v) = job.get(key) {
+                        let value = redact(v);
+                        if !value.is_string() {
+                            return Err(invalid());
+                        }
+                        item[key] = value;
+                    }
+                }
+                shown.push(item)
             }
             if !shown.is_empty() {
                 p["jobs"] = Value::Array(shown)
@@ -218,6 +332,7 @@ impl PendingControls {
     }
     fn settle(&mut self, id: &str) {
         if let Some(p) = self.pending.remove(id) {
+            self.order.retain(|s| s != id);
             let event = if p["kind"] == "approval" {
                 "approval.settled"
             } else {
@@ -240,6 +355,7 @@ impl PendingControls {
         for g in generations {
             self.settle_restored(g, None);
         }
+        self.queue = GatewayQueue::default();
         self.used.clear();
         self.generation = generation;
         Ok(())
@@ -253,8 +369,14 @@ impl PendingControls {
             return Err(invalid());
         }
         let mut out = Vec::new();
-        for (id, mut p) in self.pending.clone() {
-            if !active(&id) || p["deadline_at"].as_f64().is_some_and(|t| now >= t) {
+        if !self.queue.is_empty() {
+            self.queue.tick(now).map_err(AuthorityRefusal::new)?;
+        }
+        for id in self.order.clone() {
+            let Some(mut p) = self.pending.get(&id).cloned() else {
+                continue;
+            };
+            if !self.active(&id, &active) || p["deadline_at"].as_f64().is_some_and(|t| now >= t) {
                 self.settle(&id);
                 continue;
             }
@@ -277,7 +399,9 @@ impl PendingControls {
         Ok(self
             .pending
             .iter()
-            .filter(|(id, p)| active(id) && p["deadline_at"].as_f64().is_none_or(|t| now < t))
+            .filter(|(id, p)| {
+                self.active(id, &active) && p["deadline_at"].as_f64().is_none_or(|t| now < t)
+            })
             .filter_map(|(_, p)| p["kind"].as_str().map(str::to_owned))
             .collect())
     }
@@ -377,7 +501,16 @@ impl PendingControls {
             };
             Response::Approval(choice, include)
         };
-        let resolved = resolve(c.subject(), &self.session, self.generation, id, answer)?;
+        let resolved = if self.queue.owns(id) {
+            let Response::Approval(choice, include) = answer else {
+                return Err(invalid());
+            };
+            self.queue
+                .answer_viewer(id, choice, include.as_deref())
+                .map_err(AuthorityRefusal::new)?
+        } else {
+            resolve(c.subject(), &self.session, self.generation, id, answer)?
+        };
         self.settle(id);
         Ok(json!({"status":if resolved{"resolved"}else{"already_resolved"},"prompt_id":id}))
     }

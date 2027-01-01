@@ -22,6 +22,14 @@ pub enum Outgoing {
     },
 }
 pub trait Handler {
+    fn approval_replay(
+        &mut self,
+        _a: &AuthorityConnection,
+        _p: &Value,
+        _ack: bool,
+    ) -> ControlResult {
+        Err(AuthorityRefusal::new("unknown_method"))
+    }
     /// Only a session owner can bind a process registry and a live child roster.
     fn session_job(
         &mut self,
@@ -694,6 +702,11 @@ impl<H: Handler, P: PromptResolver> WithPrompts<'_, H, P> {
     }
 }
 impl<H: Handler, P: PromptResolver> Handler for WithPrompts<'_, H, P> {
+    fn approval_replay(&mut self, a: &AuthorityConnection, p: &Value, ack: bool) -> ControlResult {
+        self.check(a)?;
+        self.prompts
+            .replay_approvals(a, p, ack, self.now, |id| self.resolver.pending(id))
+    }
     fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
         self.check(a).ok().map(|_| self.batches)
     }

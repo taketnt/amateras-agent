@@ -3,6 +3,9 @@
 use crate::contracts::{
     base::{Request, PROTOCOL},
     canonical::RuntimeDescribe,
+    profiles_vault_complete_foreign_subagents::{
+        CompletePath, CompleteSlash, CompleteSlashResult, CompletionItem, CompletionItemsResult,
+    },
     registry::{self, Kind},
 };
 use std::{
@@ -119,6 +122,25 @@ pub trait BoundTransport: Transport {
     fn owner_epoch(&self) -> u64;
 }
 
+fn completion_input(sid: &str, token: &str, max: usize) -> bool {
+    !sid.trim().is_empty()
+        && !sid.chars().any(char::is_control)
+        && !token.is_empty()
+        && token.len() <= max
+        && !token.chars().any(char::is_control)
+}
+fn valid_items(items: &[CompletionItem]) -> bool {
+    items.iter().all(|row| {
+        !row.text.is_empty()
+            && [&row.text, &row.display, &row.meta]
+                .iter()
+                .all(|s| !s.chars().any(char::is_control))
+    })
+}
+fn invalid_completion() -> Failure {
+    rpc_error(&json!({"message":"invalid_gateway_result"}))
+}
+
 pub struct GatewayClient<T> {
     pub transport: T,
     sequence: u64,
@@ -167,6 +189,54 @@ impl<T: Transport> GatewayClient<T> {
         }
     }
 
+    /// Complete only the slash token, never an unrelated draft or instruction.
+    pub fn complete_slash(
+        &mut self,
+        session_id: &str,
+        text: &str,
+    ) -> Result<CompleteSlashResult, Failure> {
+        if !text.starts_with('/') || !completion_input(session_id, text, 8192) {
+            return Err(Failure::NotSent);
+        }
+        let value = self.call_checked(
+            CompleteSlash::METHOD,
+            serde_json::to_value(CompleteSlash { session_id, text })
+                .map_err(|_| Failure::NotSent)?,
+            Some(3),
+        )?;
+        let result: CompleteSlashResult =
+            serde_json::from_value(value).map_err(|_| invalid_completion())?;
+        if result
+            .replace_from
+            .is_some_and(|pos| pos > text.chars().count())
+            || !valid_items(&result.items)
+        {
+            return Err(invalid_completion());
+        }
+        Ok(result)
+    }
+
+    pub fn complete_path(
+        &mut self,
+        session_id: &str,
+        word: &str,
+    ) -> Result<CompletionItemsResult, Failure> {
+        if !completion_input(session_id, word, 4096) {
+            return Err(Failure::NotSent);
+        }
+        let value = self.call_checked(
+            CompletePath::METHOD,
+            serde_json::to_value(CompletePath { session_id, word })
+                .map_err(|_| Failure::NotSent)?,
+            Some(3),
+        )?;
+        let result: CompletionItemsResult =
+            serde_json::from_value(value).map_err(|_| invalid_completion())?;
+        if !valid_items(&result.items) {
+            return Err(invalid_completion());
+        }
+        Ok(result)
+    }
     pub fn pop_event(&mut self) -> Option<Value> {
         let (v, size) = self.events.pop_front()?;
         self.bytes -= size;
@@ -489,6 +559,8 @@ const COMMAND_METHODS: &[&str] = &[
     "subagent.steer",
     "subagent.tail",
     "commands.catalog",
+    CompleteSlash::METHOD,
+    CompletePath::METHOD,
     "slash.exec",
     "skills.manage",
     "plugins.manage",

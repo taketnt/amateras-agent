@@ -839,3 +839,160 @@ mod slash_search {
         }
     }
 }
+
+mod composer_socket {
+    use super::*;
+    use amateras_agent::{
+        tools::registry::{Names, ToolRegistry},
+        tui_gateway::{command_discovery::Catalog, methods_tools::Discovery},
+    };
+    use amateras_terminal::gateway_client::{Failure, GatewayClient, Socket};
+    use tungstenite::Message;
+    #[test]
+    fn negotiated_completions() {
+        let root = CompletionRoot::new();
+        root.file("src/日本語.txt");
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/api/ws", listener.local_addr().unwrap());
+        let peer = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+                .unwrap();
+            let mut ws = tungstenite::accept(stream).unwrap();
+            let mut link = Transport::new(
+                grant(),
+                "epoch",
+                1,
+                json!({"sources":["tui"],"parameters":[]}),
+            )
+            .unwrap();
+            link.advertise(&["durable-admission-v1", "local-cli-create-v1"])
+                .unwrap();
+            let mut catalog = Catalog::builtin(|name| name == "new")
+                .with_terminal_commands(|name| name == "cron");
+            catalog.skill("review", "Review", 2, "local");
+            let registry = ToolRegistry::default();
+            let visible = Names::default();
+            let mut host = Discovery::new(
+                "user",
+                "default",
+                Some("s"),
+                &catalog,
+                &registry,
+                &visible,
+                &visible,
+            )
+            .with_workspace(&root.0, &json!({}));
+            ws.send(Message::text(link.ready().to_string())).unwrap();
+            for method in [
+                "runtime.describe",
+                "complete.slash",
+                "complete.path",
+                "complete.slash",
+                "complete.path",
+            ] {
+                let raw = ws.read().unwrap();
+                let request: Value = serde_json::from_str(raw.to_text().unwrap()).unwrap();
+                assert_eq!(request["method"], method);
+                assert!(request["params"].get("cwd").is_none());
+                let reply = link.dispatch(&mut host, &request);
+                ws.send(Message::text(reply.to_string())).unwrap();
+            }
+        });
+        let mut client = GatewayClient::new(Socket::explicit(&url).unwrap());
+        assert_eq!(client.complete_path("s", "./"), Err(Failure::NotSent));
+        assert_eq!(client.complete_slash("s", "/"), Err(Failure::NotSent));
+        client.negotiate().unwrap();
+        let slash = client.complete_slash("s", "/cron cr").unwrap();
+        assert_eq!(slash.items[0].text, "create");
+        assert_eq!(slash.replace_from, Some(6));
+        let paths = client.complete_path("s", "@file:src/日").unwrap();
+        assert_eq!(paths.items[0].text, "@file:src/日本語.txt");
+        assert_eq!(paths.items[0].kind, None);
+        let skills = client.complete_slash("s", "/rev").unwrap();
+        assert_eq!(skills.items[0].kind.as_deref(), Some("skill"));
+        assert_eq!(skills.replace_from, Some(1));
+        assert!(client.complete_path("other", "./").is_err());
+        peer.join().unwrap();
+    }
+}
+mod composer_wire {
+    use super::*;
+    use amateras_terminal::gateway_client::{Failure, GatewayClient, Transport as ClientTransport};
+    #[derive(Default)]
+    struct Wire {
+        calls: Vec<Value>,
+        response: Value,
+    }
+    impl ClientTransport for Wire {
+        fn authorize(&self, _: &str, _: &Value) -> bool {
+            true
+        }
+        fn request_id(&mut self) -> String {
+            unreachable!()
+        }
+        fn exchange(
+            &mut self,
+            req: &Value,
+            timeout: u64,
+            receive: &mut dyn FnMut(&[u8]) -> Result<bool, Failure>,
+        ) -> Result<(), Failure> {
+            assert_eq!(timeout, 3);
+            self.calls.push(req.clone());
+            let answer = json!({"id":req["id"],"result":self.response});
+            assert!(receive(answer.to_string().as_bytes())?);
+            Ok(())
+        }
+    }
+    #[test]
+    fn empty_or_invalid_draft_not_sent() {
+        let mut client = GatewayClient::new(Wire::default());
+        for text in ["", "message /edit", "/x\nnext", "/edit\t"] {
+            assert_eq!(client.complete_slash("s", text), Err(Failure::NotSent));
+        }
+        for word in ["", "a\r", "a\0b", &"x".repeat(4097)] {
+            assert_eq!(client.complete_path("s", word), Err(Failure::NotSent));
+        }
+        assert_eq!(client.complete_path(" ", "."), Err(Failure::NotSent));
+        assert!(client.transport.calls.is_empty());
+    }
+    #[test]
+    fn reject_unusable_rows_without_retry() {
+        let mut client = GatewayClient::new(Wire::default());
+        for (idx, v) in [
+            json!({"items":[{}]}),
+            json!({"items":[{"text":"ok","meta":"\u{1b}[2J"}]}),
+            json!({"items":[{"text":"x\n"}]}),
+            json!({"items":[{"text":""}]}),
+            json!({"replace_from":-1}),
+            json!({"replace_from":3}),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            client.transport.response = v;
+            assert!(client.complete_slash("s", "/日").is_err());
+            assert_eq!(client.transport.calls.len(), idx + 1);
+        }
+    }
+    #[test]
+    fn defaults_and_legacy_rows() {
+        let mut client = GatewayClient::new(Wire::default());
+        client.transport.response = json!({"items":[{"text":"example"}],"replace_from":null});
+        let v = client.complete_slash("s", "/ex").unwrap();
+        assert_eq!(v.replace_from, None);
+        assert_eq!(v.items[0].display, "");
+        assert!(v.items[0].kind.is_none());
+        assert_eq!(
+            client.transport.calls[0]["params"],
+            json!({"session_id":"s","text":"/ex"})
+        );
+        client.transport.response = json!({});
+        assert!(client.complete_path("s", "@").unwrap().items.is_empty());
+        assert_eq!(
+            client.transport.calls[1]["params"],
+            json!({"session_id":"s","word":"@"})
+        );
+    }
+}

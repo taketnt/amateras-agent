@@ -60,7 +60,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
-    fs::{self, File, OpenOptions},
+    fs::{self, OpenOptions},
     io::{self, Read, Write},
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
@@ -94,7 +94,7 @@ pub(super) fn directory(path: &Path) -> io::Result<PathBuf> {
     path.canonicalize()
 }
 
-fn regular(path: &Path, max: u64) -> io::Result<(Vec<u8>, u64)> {
+pub(super) fn regular(path: &Path, max: u64) -> io::Result<(Vec<u8>, u64)> {
     let meta = path.symlink_metadata()?;
     if !plain(&meta) || !meta.is_file() || meta.len() > max {
         return Err(invalid_tree());
@@ -106,12 +106,26 @@ fn regular(path: &Path, max: u64) -> io::Result<(Vec<u8>, u64)> {
             return Err(invalid_tree());
         }
     }
-    let mut file = File::open(path)?;
+    let mut options = OpenOptions::new();
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    use std::os::unix::fs::OpenOptionsExt;
+    #[cfg(target_os = "linux")]
+    options.custom_flags(0o400000 | 0o4000);
+    #[cfg(target_os = "macos")]
+    options.custom_flags(0x100 | 0x4);
+    let mut file = options.read(true).open(path)?;
+    if path.canonicalize()? != path || !plain(&path.symlink_metadata()?) {
+        return Err(invalid_tree());
+    }
     let opened = file.metadata()?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        if (opened.dev(), opened.ino()) != (meta.dev(), meta.ino()) {
+        let current = path.symlink_metadata()?;
+        if (opened.dev(), opened.ino()) != (meta.dev(), meta.ino())
+            || (current.dev(), current.ino()) != (opened.dev(), opened.ino())
+            || opened.nlink() != 1
+        {
             return Err(invalid_tree());
         }
     }
@@ -331,5 +345,397 @@ impl DesktopTree {
             return Err(invalid_tree());
         }
         Ok(())
+    }
+}
+
+use super::desktop_plugin_install::{checked_name, RootWriter};
+
+fn component(name: &str) -> bool {
+    checked_name(name) == Ok(name)
+}
+
+fn exists(path: &Path) -> io::Result<bool> {
+    match path.symlink_metadata() {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+fn exact_dir(path: &Path) -> io::Result<()> {
+    if directory(path)? != path {
+        return Err(invalid_tree());
+    }
+    Ok(())
+}
+
+fn children(folder: &Path) -> io::Result<Vec<String>> {
+    if !exists(folder)? {
+        return Ok(vec![]);
+    }
+    exact_dir(folder)?;
+    let mut out = Vec::new();
+    for item in fs::read_dir(folder)? {
+        let item = item?;
+        let Ok(name) = item.file_name().into_string() else {
+            continue;
+        };
+        if component(&name) && !item.file_type()?.is_file() {
+            if out.len() >= MAX_ENTRIES {
+                return Err(invalid_tree());
+            }
+            out.push(name);
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+fn text_file(path: &Path) -> Option<String> {
+    let (data, _) = regular(path, 256 * 1024).ok()?;
+    String::from_utf8(
+        data.strip_prefix(&[239, 187, 191])
+            .unwrap_or(&data)
+            .to_vec(),
+    )
+    .ok()
+}
+
+// Read the top-level scalar as spelled, including trailing zeroes in 1.10.
+fn declared_version(text: &str) -> Option<String> {
+    use saphyr_parser::{Event, ParseOptions, Parser};
+    let mut depth = 0;
+    let mut key = None;
+    let mut version = None;
+    let mut documents = 0;
+    let options = ParseOptions::default().max_block_depth(MAX_DEPTH);
+    for event in Parser::new_from_str_with_options(text, options) {
+        match event.ok()?.0 {
+            Event::DocumentStart(_) => {
+                documents += 1;
+                if documents > 1 {
+                    return None;
+                }
+            }
+            Event::SequenceStart(..) if depth == 0 => return None,
+            Event::MappingStart(..) | Event::SequenceStart(..) => {
+                if depth == 1 {
+                    key.take()?;
+                }
+                depth += 1;
+            }
+            Event::MappingEnd | Event::SequenceEnd => depth -= 1,
+            Event::Scalar(s, ..) if depth == 1 => {
+                if let Some(field) = key.take() {
+                    if field == "version" && !s.trim().is_empty() {
+                        version = Some(s.trim().to_owned());
+                    }
+                } else {
+                    key = Some(s.to_string());
+                }
+            }
+            Event::Alias(_) if depth == 1 => {
+                key.take()?;
+            }
+            _ => {}
+        }
+    }
+    version
+}
+
+fn package_info(package: &Path, source: &Path, name: &str, mtime: u64) -> Value {
+    let mut marker = json!({"package":name,"source":source,"sourceMtimeMs":mtime});
+    if let Some(version) = super::plugins_manifest::MANIFEST_FILES
+        .iter()
+        .find_map(|file| text_file(&package.join(file)))
+        .and_then(|s| declared_version(&s))
+    {
+        marker["version"] = json!(version);
+    }
+    if let Some(data) = text_file(&package.join(".hermes-catalog.json"))
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .filter(|v| v["repo"].as_str().is_some_and(|s| !s.is_empty()))
+    {
+        for (src, dst) in [
+            ("repo", "repo"),
+            ("sha", "sha"),
+            ("catalog_name", "catalogName"),
+        ] {
+            if data[src].is_string() {
+                marker[dst] = data[src].clone();
+            }
+        }
+    }
+    marker
+}
+
+fn marker_at(target: &Path, name: &str) -> io::Result<Option<Value>> {
+    if !exists(target)? {
+        return Ok(None);
+    }
+    exact_dir(target)?;
+    let marker = target.join(PACKAGE_MARKER);
+    if !exists(&marker)? {
+        return Ok(None);
+    }
+    let (data, _) = regular(&marker, METADATA_LIMIT)?;
+    let record: Value =
+        serde_json::from_slice(data.strip_prefix(&[239, 187, 191]).unwrap_or(&data))?;
+    if record["package"] != name
+        || record["source"].as_str().is_none_or(str::is_empty)
+        || exists(&target.join(INSTALL_ORIGIN))?
+    {
+        return Err(invalid_tree());
+    }
+    Ok(Some(record))
+}
+
+fn source_dir(package: &Path) -> io::Result<Option<PathBuf>> {
+    if !exists(package)? {
+        return Ok(None);
+    }
+    exact_dir(package)?;
+    for folder in [package.to_owned(), package.join("desktop")] {
+        if !exists(&folder)? {
+            continue;
+        }
+        exact_dir(&folder)?;
+        let entry = folder.join("plugin.js");
+        if exists(&entry)? {
+            let meta = entry.symlink_metadata()?;
+            if !meta.is_file() || !plain(&meta) {
+                return Err(invalid_tree());
+            }
+            return Ok(Some(folder));
+        }
+    }
+    Ok(None)
+}
+
+fn publish_package(
+    writer: &mut RootWriter,
+    package: &Path,
+    source: &Path,
+    target: &Path,
+    name: &str,
+) -> io::Result<bool> {
+    let mut tree = DesktopTree::read(source, source == package)?;
+    if tree.nodes.contains_key(PACKAGE_MARKER) || tree.nodes.contains_key(INSTALL_ORIGIN) {
+        return Err(invalid_tree());
+    }
+    tree.entry_digest("plugin.js")?;
+    let marker = package_info(package, source, name, tree.entry_mtime);
+    let expected = if exists(target)? {
+        let existing = marker_at(target, name)?;
+        let mut previous = DesktopTree::read(target, false)?;
+        let fingerprint = previous.fingerprint();
+        if let Some(old) = existing {
+            previous.nodes.remove(PACKAGE_MARKER);
+            if previous.nodes == tree.nodes && old == marker {
+                return Ok(false);
+            }
+        } else if previous.nodes != tree.nodes {
+            // Only adopt a pre-marker copy when the entire folder matches.
+            return Ok(false);
+        }
+        Some(fingerprint)
+    } else {
+        None
+    };
+    tree.metadata(PACKAGE_MARKER, &marker)?;
+    writer.publish_tree(target, expected.as_deref(), Some(&tree))?;
+    Ok(true)
+}
+
+/// A trusted local installation and its shared Desktop destination.
+/// Sources are reconstructed from known homes, never opened from marker text.
+pub struct DesktopProfiles {
+    home: PathBuf,
+    app: PathBuf,
+}
+
+impl DesktopProfiles {
+    pub fn new(home: &Path, app: &Path) -> io::Result<Self> {
+        let home = directory(home)?;
+        let app = directory(app)?;
+        if home.starts_with(&app)
+            || app.starts_with(home.join("plugins"))
+            || app.starts_with(home.join("profiles"))
+            || home.to_str().is_none()
+            || app.to_str().is_none()
+        {
+            return Err(invalid_tree());
+        }
+        Ok(Self { home, app })
+    }
+    pub fn root(&self) -> &Path {
+        &self.app
+    }
+    fn homes(&self) -> io::Result<Vec<(String, PathBuf)>> {
+        exact_dir(&self.home)?;
+        let mut homes = vec![("default".to_string(), self.home.clone())];
+        let profiles = self.home.join("profiles");
+        for profile in children(&profiles)? {
+            if profile.eq_ignore_ascii_case("default") {
+                continue;
+            }
+            let path = profiles.join(&profile);
+            homes.push((profile, path));
+        }
+        Ok(homes)
+    }
+    // Recognize only the two layouts under a configured home. A removed
+    // profile can still own a stale copy, but an arbitrary path cannot.
+    fn marker_profile(&self, marker: &Value, name: &str) -> io::Result<String> {
+        let source = Path::new(marker["source"].as_str().ok_or_else(invalid_tree)?);
+        let default = self.home.join("plugins").join(name);
+        if source == default || source == default.join("desktop") {
+            return Ok("default".into());
+        }
+        let base = self.home.join("profiles");
+        let profile = source
+            .strip_prefix(&base)
+            .ok()
+            .and_then(|p| p.iter().next())
+            .and_then(|v| v.to_str())
+            .filter(|p| component(p) && !p.eq_ignore_ascii_case("default"))
+            .ok_or_else(invalid_tree)?;
+        let expected = base.join(profile).join("plugins").join(name);
+        if source != expected && source != expected.join("desktop") {
+            return Err(invalid_tree());
+        }
+        Ok(profile.to_owned())
+    }
+
+    pub fn adopt(&self, profile: &str, name: &str) -> io::Result<Value> {
+        if !component(profile) || !component(name) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        let mut writer = RootWriter::acquire(&self.app)?;
+        let (_, home) = self
+            .homes()?
+            .into_iter()
+            .find(|(p, _)| p == profile)
+            .ok_or(io::ErrorKind::NotFound)?;
+        exact_dir(&home)?;
+        let plugins = home.join("plugins");
+        exact_dir(&plugins)?;
+        let package = plugins.join(name);
+        let source = source_dir(&package)?.ok_or(io::ErrorKind::NotFound)?;
+        let target = self.app.join(name);
+        if let Some(marker) = marker_at(&target, name)? {
+            self.marker_profile(&marker, name)?;
+        }
+        let changed = publish_package(&mut writer, &package, &source, &target, name)?;
+        let published = changed.then_some(target).into_iter().collect::<Vec<_>>();
+        Ok(json!({"published":published,"refused":[]}))
+    }
+
+    pub fn reconcile(&self) -> io::Result<Value> {
+        let mut writer = RootWriter::acquire(&self.app)?;
+        let homes = self.homes()?;
+        let mut candidates: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        let mut unavailable = BTreeSet::new();
+        for (index, (_, home)) in homes.iter().enumerate() {
+            match exact_dir(home).and_then(|_| children(&home.join("plugins"))) {
+                Ok(names) => {
+                    for name in names {
+                        candidates.entry(name).or_default().push(index);
+                    }
+                }
+                Err(_) => {
+                    unavailable.insert(index);
+                }
+            }
+        }
+        for name in children(&self.app)? {
+            candidates.entry(name).or_default();
+        }
+        let mut touched = Vec::new();
+        let mut refused = Vec::new();
+        for (name, mut order) in candidates {
+            let target = self.app.join(&name);
+            let existing = match marker_at(&target, &name) {
+                Ok(marker) => marker,
+                Err(_) => {
+                    refused.push(json!({"name":name,"reason":"Invalid desktop destination","profile":"default"}));
+                    continue;
+                }
+            };
+            let owner = match existing
+                .as_ref()
+                .map(|m| self.marker_profile(m, &name))
+                .transpose()
+            {
+                Ok(owner) => owner,
+                Err(_) => {
+                    refused.push(
+                        json!({"name":name,"reason":"Unknown desktop source","profile":"default"}),
+                    );
+                    continue;
+                }
+            };
+            let followed = owner
+                .as_ref()
+                .and_then(|profile| homes.iter().position(|(p, _)| p == profile));
+            if let Some(index) = followed {
+                order.retain(|&i| i != index);
+                order.insert(0, index);
+            }
+            let mut accepted = false;
+            let mut gone = owner.as_deref().filter(|_| followed.is_none());
+            let mut failures = Vec::new();
+            for index in order {
+                let (profile, home) = &homes[index];
+                let package = home.join("plugins").join(&name);
+                let mut attempt = || -> io::Result<Option<bool>> {
+                    if unavailable.contains(&index) {
+                        return Err(invalid_tree());
+                    }
+                    let Some(source) = source_dir(&package)? else {
+                        return Ok(None);
+                    };
+                    publish_package(&mut writer, &package, &source, &target, &name).map(Some)
+                };
+                match attempt() {
+                    Ok(Some(changed)) => {
+                        if changed {
+                            touched.push(target.clone());
+                        }
+                        accepted = true;
+                        break;
+                    }
+                    Ok(None) => {
+                        if followed == Some(index) {
+                            gone = Some(profile);
+                        }
+                    }
+                    Err(_) => {
+                        failures.push(json!({"name":name,"profile":profile,"reason":"Cannot publish desktop package"}));
+                        if followed == Some(index) {
+                            break;
+                        }
+                    }
+                }
+            }
+            if !accepted {
+                refused.extend(failures);
+                if let Some(profile) = gone {
+                    let result = (|| {
+                        let tree = DesktopTree::read(&target, false)?;
+                        if marker_at(&target, &name)? != existing {
+                            return Err(invalid_tree());
+                        }
+                        writer.publish_tree(&target, Some(&tree.fingerprint()), None)
+                    })();
+                    if result.is_ok() {
+                        touched.push(target);
+                    } else {
+                        refused.push(json!({"name":name,"profile":profile,"reason":"Cannot remove desktop copy"}));
+                    }
+                }
+            }
+        }
+        Ok(json!({"touched":touched,"refused":refused}))
     }
 }

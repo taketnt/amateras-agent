@@ -1473,3 +1473,274 @@ impl PluginMaintenance for crate::hermes_cli::desktop_plugin_install::DesktopPub
         false
     }
 }
+
+use super::mcp_rpc_helpers::{
+    self as mcp_rpc, Failure as McpError, Reply as McpReply, RuntimeState,
+};
+use crate::{
+    hermes_cli::{
+        mcp_config::env_key_for_server, web_routers::mcp::ServerHost,
+        web_server_mcp::checked_server,
+    },
+    tools::mcp::{models::canonical_digest, transport::valid_name},
+};
+
+/// The host must approve the variable for this exact server and destination,
+/// and atomically commit the secret and configuration or neither. Never log it.
+pub struct McpSecret<'a> {
+    pub variable: &'a str,
+    pub value: &'a str,
+}
+
+pub trait McpOwner: ServerHost {
+    /// Validates the profile, instance and requesting user. The generation
+    /// must change when ownership, plugin sources or permissions change.
+    fn generation(&self, actor: &AuthorityConnection) -> Option<u64>;
+    fn runtime_state(&self, _name: &str, _digest: &str) -> RuntimeState {
+        RuntimeState::Configured
+    }
+    fn preset(&self, _key: &str) -> Option<Value> {
+        None
+    }
+    fn save_with_secret(
+        &mut self,
+        _name: &str,
+        _expected: &str,
+        _next: &Value,
+        _secret: McpSecret<'_>,
+    ) -> bool {
+        false
+    }
+}
+
+pub struct WithMcpServers<'a, H, O> {
+    pub host: &'a mut H,
+    pub owner: &'a mut O,
+}
+
+impl<H: Handler, O: McpOwner> Handler for WithMcpServers<'_, H, O> {
+    super::method_ctx::mounted!(host);
+    fn mcp_request(&mut self, a: &AuthorityConnection, method: &str, p: &Value) -> McpReply {
+        let cap = mcp_rpc::capability(method).ok_or(McpError::Unavailable)?;
+        a.authorize("session:read", p)
+            .and_then(|()| a.authorize(cap, p))
+            .map_err(|_| McpError::Forbidden)?;
+        let generation = self.owner.generation(a).ok_or(McpError::Forbidden)?;
+        let current = |owner: &O| {
+            if owner.generation(a) == Some(generation) {
+                Ok(())
+            } else {
+                Err(McpError::Forbidden)
+            }
+        };
+        if method == "mcp.catalog" {
+            return Ok(json!({"servers":[]}));
+        }
+        let snapshot = self.owner.snapshot().map_err(|_| McpError::Failed)?;
+        let (servers, sources) = snapshot
+            .resolved(self.owner)
+            .map_err(|_| McpError::Failed)?;
+        current(self.owner)?;
+        if matches!(method, "mcp.servers.list" | "mcp.servers.status") {
+            let result = mcp_rpc::inventory(
+                self.owner,
+                &servers,
+                &sources,
+                &snapshot.descriptions,
+                method == "mcp.servers.status",
+            )?;
+            current(self.owner)?;
+            return Ok(result);
+        }
+        let name = p["name"]
+            .as_str()
+            .map(str::trim)
+            .filter(|n| valid_name(n) && !matches!(*n, "." | ".."))
+            .ok_or(McpError::Invalid)?;
+        let existing = servers.get(name);
+        if let Some(entry) = existing {
+            if !self.owner.authorized("get", name, &canonical_digest(entry)) {
+                return Err(McpError::Forbidden);
+            }
+        }
+        if method == "mcp.servers.test" {
+            let item = existing.ok_or(McpError::Missing)?;
+            current(self.owner)?;
+            let response = mcp_rpc::test_server(self.owner, name, item, p["refresh"] == true);
+            current(self.owner)?;
+            return Ok(response);
+        }
+        let add = method == "mcp.servers.add";
+        if sources[name].is_string()
+            || (add
+                && (existing.is_some()
+                    || snapshot.config["mcp_servers"].get(name).is_some()
+                    || snapshot.portable.get(name).is_some()))
+        {
+            return Err(McpError::Conflict);
+        }
+        if !add && existing.is_none() {
+            return Err(McpError::Missing);
+        }
+        if ["", "mcp_servers", &format!("mcp_servers.{name}")]
+            .iter()
+            .any(|key| self.owner.managed(key))
+        {
+            return Err(McpError::Rejected);
+        }
+        let mut next = snapshot.config.clone();
+        let default_var = env_key_for_server(name);
+        let mut secret = None;
+        let action = match method {
+            "mcp.servers.add" => {
+                let mut entry = if p["config"].is_object() {
+                    p["config"].clone()
+                } else {
+                    json!({})
+                };
+                if entry["url"].is_null() && entry["command"].is_null() {
+                    let key = p["preset"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .ok_or(McpError::Invalid)?;
+                    let mut preset = self.owner.preset(key).ok_or(McpError::Invalid)?;
+                    preset
+                        .as_object_mut()
+                        .ok_or(McpError::Failed)?
+                        .extend(entry.as_object().ok_or(McpError::Invalid)?.clone());
+                    entry = preset;
+                }
+                let url = entry["url"].as_str().unwrap_or_default().trim().to_owned();
+                if let Some(raw) = p["bearer_token"].as_str() {
+                    if url.is_empty() || !entry["headers"].is_null() || !entry["auth"].is_null() {
+                        return Err(McpError::Invalid);
+                    }
+                    secret = Some(mcp_secret(&default_var, raw, true)?);
+                    entry["auth"] = json!("header");
+                }
+                let saved = checked_server(name, &entry, |key| {
+                    secret.is_some() || self.owner.has_local_key(key, &url)
+                })
+                .map_err(|_| McpError::Invalid)?;
+                next["mcp_servers"][name] = saved;
+                "add"
+            }
+            "mcp.servers.remove" => {
+                next["mcp_servers"]
+                    .as_object_mut()
+                    .ok_or(McpError::Failed)?
+                    .remove(name);
+                "remove"
+            }
+            "mcp.servers.set_api_key" => {
+                let item = &mut next["mcp_servers"][name];
+                let variable = p["env_var"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or(&default_var);
+                let http = item["url"].is_string();
+                // Validate the existing destination independently of its old
+                // header template. Never bind a key to an ambiguous transport.
+                let mut destination = item.clone();
+                if http {
+                    destination
+                        .as_object_mut()
+                        .ok_or(McpError::Invalid)?
+                        .remove("headers");
+                }
+                checked_server(name, &destination, |_| true).map_err(|_| McpError::Invalid)?;
+                let key = mcp_secret(
+                    variable,
+                    p["value"].as_str().ok_or(McpError::Invalid)?,
+                    http,
+                )?;
+                // Do not switch an OAuth server to another auth mode implicitly.
+                if http {
+                    if !item["auth"].is_null() && item["auth"] != "header" {
+                        return Err(McpError::Rejected);
+                    }
+                    if !item["headers"].is_null() && !item["headers"].is_object() {
+                        return Err(McpError::Invalid);
+                    }
+                    if let Some(headers) = item["headers"].as_object_mut() {
+                        headers.retain(|k, _| !k.eq_ignore_ascii_case("authorization"));
+                    }
+                    item["headers"]["Authorization"] = json!(format!("Bearer ${{{variable}}}"));
+                } else {
+                    if !item["command"].is_string()
+                        || (!item["env"].is_null() && !item["env"].is_object())
+                    {
+                        return Err(McpError::Invalid);
+                    }
+                    item["env"][variable] = json!(format!("${{{variable}}}"));
+                }
+                secret = Some(key);
+                "set_api_key"
+            }
+            _ => return Err(McpError::Unavailable),
+        };
+        let mut response = json!({"ok":true});
+        if action == "remove" {
+            response["removed"] = json!(true);
+        } else {
+            response["name"] = json!(name);
+            response["server"] =
+                mcp_rpc::summary(self.owner, name, &next["mcp_servers"][name], None, None);
+            if action == "set_api_key" {
+                response["env_var"] = json!(secret.as_ref().map(|s| s.variable));
+            }
+        }
+        if !self
+            .owner
+            .authorized(action, name, &canonical_digest(&next))
+        {
+            return Err(McpError::Forbidden);
+        }
+        current(self.owner)?;
+        super::contracts::registry::v1(method)
+            .ok_or(McpError::Unavailable)?
+            .check_output(&response)
+            .map_err(|_| McpError::Failed)?;
+        let expected = canonical_digest(&snapshot.config);
+        let saved = match secret {
+            Some(key) => self.owner.save_with_secret(name, &expected, &next, key),
+            None => self.owner.atomic_replace(&expected, &next),
+        };
+        if !saved {
+            return Err(McpError::Rejected);
+        }
+        Ok(response)
+    }
+}
+
+fn mcp_secret<'a>(variable: &'a str, raw: &'a str, http: bool) -> Result<McpSecret<'a>, McpError> {
+    if variable.len() > 256
+        || !variable.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        || !variable
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        || raw.len() > 16384
+        || raw.chars().any(char::is_control)
+    {
+        return Err(McpError::Invalid);
+    }
+    let value = if http {
+        let token = raw.trim();
+        let token = match token.split_once(' ') {
+            Some((prefix, rest)) if prefix.eq_ignore_ascii_case("bearer") => rest.trim(),
+            _ => token,
+        };
+        if token.eq_ignore_ascii_case("bearer") || token.chars().any(char::is_whitespace) {
+            return Err(McpError::Invalid);
+        }
+        token
+    } else {
+        raw
+    };
+    if value.trim().is_empty() {
+        return Err(McpError::Invalid);
+    }
+    Ok(McpSecret { variable, value })
+}

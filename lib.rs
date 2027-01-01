@@ -2933,6 +2933,7 @@ pub mod tui_gateway {
     pub mod command_discovery;
     pub mod connection_capabilities;
     pub mod event_replay;
+    pub mod mcp_rpc_helpers;
     pub mod method_ctx;
     pub mod methods_complete;
     pub mod methods_complete_helpers;

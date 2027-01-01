@@ -30,6 +30,16 @@ pub trait Handler {
     fn downstream_mut(&mut self) -> Option<&mut dyn Handler> {
         None
     }
+    fn mcp_request(
+        &mut self,
+        a: &AuthorityConnection,
+        method: &str,
+        params: &Value,
+    ) -> super::mcp_rpc_helpers::Reply {
+        self.downstream_mut()
+            .ok_or(super::mcp_rpc_helpers::Failure::Unavailable)?
+            .mcp_request(a, method, params)
+    }
     fn plugin_query(&self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         self.downstream()
             .ok_or_else(unknown_method)?

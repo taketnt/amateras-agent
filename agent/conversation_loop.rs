@@ -122,6 +122,10 @@ fn drive(
                 return Err(e.into());
             }
         }
+        if sequence.probe_route_changed(provider) {
+            stop_partial(&mut store, agent, &recovery)?;
+            return Err("provider route changed before stream retry".into());
+        }
         agent.interrupts.set_active(true, false);
         let started = std::time::Instant::now();
         let reply = match compression.as_deref_mut() {
@@ -159,6 +163,11 @@ fn drive(
         let reply = match reply {
             Ok(Attempt::Reply(reply)) => *reply,
             Ok(Attempt::Failed(failure)) => {
+                let Some(failure) =
+                    sequence.prepare_probe(agent, provider, failure, iterations.remaining())
+                else {
+                    continue;
+                };
                 let mut outage = store
                     .as_deref_mut()
                     .zip(provider.outage_route())
@@ -1435,6 +1444,8 @@ mod provider_attempt_tests {
         probes: usize,
         resize: Option<String>,
         targets: Vec<usize>,
+        switched: std::cell::Cell<bool>,
+        switch: bool,
     }
     impl Provider for Host {
         fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
@@ -1462,6 +1473,19 @@ mod provider_attempt_tests {
             }
         }
         fn wait_for_empty_retry(&mut self, _: Duration, _: &InterruptControl) {}
+        fn outage_route(&self) -> Option<crate::agent::provider_outage_budget::Route> {
+            if !self.switch {
+                return None;
+            }
+            let model = if self.switched.replace(true) {
+                "second"
+            } else {
+                "first"
+            };
+            Some(crate::agent::provider_outage_budget::Route::new(
+                "demo", "", model,
+            ))
+        }
         fn provider_policy(&self) -> ProviderPolicy {
             self.policy
         }
@@ -1678,6 +1702,99 @@ mod provider_attempt_tests {
         assert!(a.turn("go", &mut p, 3).is_err());
         assert_eq!(p.seen.len(), 2);
         assert!(p.delays.is_empty());
+    }
+    #[test]
+    fn stream_probe_usage_charged_and_tools_resume_streaming() {
+        let mut p = stream_host(vec![opaque_error(500), write(), done()]);
+        let a = successful(&mut p);
+        assert!(p.seen[1].get("stream").is_none());
+        assert!(p.seen[1].get("stream_options").is_none());
+        assert_eq!(p.seen[0]["messages"], p.seen[1]["messages"]);
+        assert_eq!(p.seen[2]["stream"], true);
+        assert_eq!(p.seen[2]["stream_options"]["include_usage"], true);
+        assert_eq!(a.provider_failures()[0]["action"], "stream_probe");
+        assert_eq!(a.retry_receipts()[0]["resolution"], "repaired");
+        assert_eq!(a.usage.session_total_tokens, 17);
+        assert!(p.delays.is_empty());
+    }
+    fn opaque_error(status: u16) -> Value {
+        json!({"status_code":status,"error":{"message":"private"},"usage":{"prompt_tokens":17}})
+    }
+    fn stream_host(events: Vec<Value>) -> Host {
+        let mut p = host(events);
+        p.policy.attempts = 1;
+        p.policy.cycles = 0;
+        p.options = json!({"stream":true,"stream_options":{"include_usage":true}});
+        p
+    }
+    #[test]
+    fn stream_probe_4xx_supersedes_opaque_failure() {
+        let mut p = stream_host(vec![opaque_error(500), opaque_error(400)]);
+        let mut agent = Agent::default();
+        let error = agent.turn("question", &mut p, 2).unwrap_err();
+        assert!(error.contains("400"), "{error}");
+        assert_eq!(agent.usage.session_total_tokens, 34);
+        assert!(!error.contains("private"));
+    }
+    #[test]
+    fn stream_probe_repeat_5xx_keeps_original() {
+        let mut p = stream_host(vec![opaque_error(502), opaque_error(503)]);
+        let mut agent = Agent::default();
+        assert!(agent
+            .turn("question", &mut p, 2)
+            .unwrap_err()
+            .contains("502"));
+        assert_eq!(agent.usage.session_total_tokens, 34);
+    }
+    #[test]
+    fn stream_probe_window_survives_turns() {
+        let mut p = stream_host(vec![opaque_error(500), done(), opaque_error(500), done()]);
+        let mut agent = Agent::default();
+        agent.turn("one", &mut p, 2).unwrap();
+        assert!(agent.turn("two", &mut p, 2).is_err());
+        assert_eq!(p.seen.len(), 3);
+        assert_eq!(p.seen[2]["stream"], true);
+    }
+    #[test]
+    fn probe_limits_route_switch_stops_before_dispatch() {
+        let mut p = stream_host(vec![opaque_error(500), done()]);
+        p.switch = true;
+        let err = Agent::default().turn("go", &mut p, 2).unwrap_err();
+        assert!(err.contains("route changed"), "{err}");
+        assert_eq!(p.seen.len(), 1);
+    }
+    #[test]
+    fn probe_limits_skip_after_output_or_wait_directive() {
+        let mut partial = opaque_error(500);
+        partial["_partial_stream"] = json!(true);
+        for error in [partial, fail(503), opaque_error(400)] {
+            let mut p = stream_host(vec![error, done()]);
+            assert!(Agent::default().turn("go", &mut p, 2).is_err());
+            assert_eq!(p.seen.len(), 1);
+        }
+    }
+    #[test]
+    fn probe_limits_exclude_incompatible_routes() {
+        for opts in [
+            json!({"provider":"llamacpp"}),
+            json!({"api_mode":"anthropic_messages"}),
+            json!({"api_mode":"codex_responses"}),
+            json!({"stream":false}),
+        ] {
+            let mut p = stream_host(vec![opaque_error(500), done()]);
+            p.options
+                .as_object_mut()
+                .unwrap()
+                .extend(opts.as_object().unwrap().clone());
+            assert!(Agent::default().turn("go", &mut p, 2).is_err());
+            assert_eq!(p.seen.len(), 1);
+        }
+    }
+    #[test]
+    fn probe_limits_require_remaining_step() {
+        let mut p = stream_host(vec![opaque_error(500), done()]);
+        assert!(Agent::default().turn("go", &mut p, 1).is_err());
+        assert_eq!(p.seen.len(), 1);
     }
     #[test]
     fn stream_compat_usage_rejected_once_in_turn() {

@@ -11,7 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const WINDOW: f64 = 3600.;
 const MARGIN: f64 = 1.;
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, PartialEq, Eq)]
 pub struct Route {
     provider: String,
     endpoint: String,

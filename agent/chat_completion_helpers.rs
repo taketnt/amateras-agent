@@ -373,6 +373,23 @@ pub(crate) enum StreamRepair {
     NonStreaming,
 }
 
+/// A gateway may return an opaque 5xx only on its streaming endpoint.
+/// Never change channel on a local router that needs streams for cancellation.
+pub(crate) fn may_probe_stream_error(
+    status: Option<u16>,
+    request: &Value,
+    options: &Value,
+) -> bool {
+    matches!(status, Some(500..=599))
+        && request["stream"] == true
+        && options["_managed_llamacpp"] != true
+        && !super::chat_completion_local::streams_llamacpp(options, None)
+        && matches!(
+            options["api_mode"].as_str().unwrap_or_default(),
+            "" | "chat_completions"
+        )
+}
+
 fn unknown_field(msg: &str) -> bool {
     [
         "extra",

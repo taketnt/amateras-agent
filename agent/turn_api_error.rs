@@ -177,6 +177,7 @@ impl Attempt {
 /// an HTTP body, raw error, credentials or request messages in diagnostics.
 #[derive(Debug)]
 pub struct ProviderFailure {
+    probe_eligible: bool,
     pub(crate) no_fast_capacity: bool,
     pub reason: FailoverReason,
     pub status: Option<u16>,
@@ -470,6 +471,9 @@ impl ProviderFailure {
             || nonempty(&response["choices"][0]["message"]["refusal"]);
         Self {
             reason: classified.reason,
+            probe_eligible: super::chat_completion_helpers::may_probe_stream_error(
+                status, request, options,
+            ),
             status,
             no_fast_capacity: inherited
                 && super::fast_mode::fast_mode_unprovisioned(
@@ -573,6 +577,10 @@ pub(crate) enum Next {
 
 #[derive(Default)]
 pub(crate) struct Sequence {
+    probe: Option<(
+        Box<ProviderFailure>,
+        Option<super::provider_outage_budget::Route>,
+    )>,
     pub repairs: super::turn_recovery::Repairs,
     pub state: super::turn_recovery::RetryState,
     pub ladder: super::turn_recovery_autorecover::Recovery,
@@ -584,9 +592,61 @@ pub(crate) struct Sequence {
 }
 
 impl Sequence {
+    pub fn probe_route_changed(&self, provider: &impl crate::Provider) -> bool {
+        self.probe
+            .as_ref()
+            .is_some_and(|(_, route)| *route != provider.outage_route())
+    }
+
+    /// Usage for the failed attempt has already been booked. Hold only its
+    /// normalized failure until the single non-streaming request completes.
+    pub fn prepare_probe(
+        &mut self,
+        agent: &mut crate::Agent,
+        provider: &impl crate::Provider,
+        failure: Box<ProviderFailure>,
+        remaining: usize,
+    ) -> Option<Box<ProviderFailure>> {
+        if let Some((original, _)) = self.probe.take() {
+            self.repairs.patch.probe_nonstream = false;
+            return Some(
+                if failure.partial || failure.cancelled || matches!(failure.status, Some(400..=499))
+                {
+                    failure
+                } else {
+                    original
+                },
+            );
+        }
+        if !failure.probe_eligible
+            || failure.partial
+            || failure.cancelled
+            || remaining == 0
+            || failure.retry_after.is_some_and(|delay| delay > 0.)
+            || agent.interrupts.is_interrupt_requested()
+            || !agent.stream_probe.reserve(std::time::Instant::now())
+        {
+            return Some(failure);
+        }
+        self.pending = true;
+        self.repairs.patch.probe_nonstream = true;
+        self.failures = self.failures.saturating_add(1);
+        agent
+            .provider_failures
+            .push(failure.report(self.failures, Next::Repair("stream_probe")));
+        agent
+            .retry_receipts
+            .note_attempt("stream_probe", None, 0., str::to_owned);
+        self.probe = Some((failure, provider.outage_route()));
+        None
+    }
+
     pub fn received(&mut self, agent: &mut crate::Agent) {
+        self.probe = None;
+        self.repairs.patch.probe_nonstream = false;
         if self.pending {
             for key in [
+                "stream_probe",
                 "provider_delay",
                 "provider_repair",
                 "provider_overflow",
@@ -894,6 +954,8 @@ impl Sequence {
             }
             Next::Repair(key) => {
                 let field = match key {
+                    "stream_options" => "利用量通知",
+                    "stream_unavailable" => "ストリーミング",
                     "audio_budget" => "音声の長さ（以前のクリップを省略）",
                     "schema_grammar" => "ツール定義の書式",
                     "context_management" => "サーバー側の圧縮設定",

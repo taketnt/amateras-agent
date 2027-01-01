@@ -2,6 +2,7 @@ use crate::{agent::conversation_loop::run_conversation, tools::todo_tool::TodoSt
 use serde_json::Value;
 #[derive(Default)]
 pub struct Agent {
+    pub(crate) stream_probe: crate::agent::chat_completion_stream_monitor::ProbeWindow,
     pub plugin_notices: crate::agent::plugin_live_notes::Notices,
     pub pause_boundary: Option<crate::agent::estop::Boundary>,
     pub interrupts: std::sync::Arc<crate::agent::interrupt_control::InterruptControl>,

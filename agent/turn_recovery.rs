@@ -458,6 +458,7 @@ impl RequestEvidence {
 /// transcript or the host's configuration.
 #[derive(Default)]
 pub struct RetryPatch {
+    pub(crate) probe_nonstream: bool,
     stream: super::chat_completion_helpers::StreamRepair,
     pub(crate) tools: Option<std::sync::Arc<[Value]>>,
     pub(crate) payload: super::turn_overflow::PayloadRecovery,
@@ -476,7 +477,12 @@ impl RetryPatch {
     }
     pub fn apply(&self, request: &mut Value) {
         use super::chat_completion_helpers::StreamRepair;
-        if self.stream != StreamRepair::None && request["stream"] == true {
+        if self.probe_nonstream {
+            if let Some(obj) = request.as_object_mut() {
+                obj.remove("stream");
+                obj.remove("stream_options");
+            }
+        } else if self.stream != StreamRepair::None && request["stream"] == true {
             if let Some(obj) = request.as_object_mut() {
                 obj.remove("stream_options");
                 if self.stream == StreamRepair::NonStreaming {

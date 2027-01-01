@@ -376,7 +376,7 @@ impl History<'_> {
         }
         Ok(out)
     }
-    fn decorate(&self, row: &mut Value, full: bool) -> Result<(), u16> {
+    pub(crate) fn decorate(&self, row: &mut Value, full: bool) -> Result<(), u16> {
         let sid = row["id"].as_str().ok_or(503u16)?.to_owned();
         let mut stmt = self
             .db
@@ -440,8 +440,14 @@ impl History<'_> {
         )
     }
 
-    pub fn list(&self, args: &Value) -> Response {
-        let filter = Filter::new(args)?;
+    pub(crate) fn collection_rows(&self, args: &Value) -> Result<Vec<Value>, u16> {
+        let mut rows = self.projected(&Filter::new(args)?)?;
+        for row in &mut rows {
+            stamp(row, self.profile, self.now)
+        }
+        Ok(rows)
+    }
+    fn projected(&self, filter: &Filter) -> Result<Vec<Value>, u16> {
         let metadata = self.metadata(None)?;
         let mut tips = HashMap::new();
         let mut titles = HashMap::new();
@@ -525,6 +531,11 @@ impl History<'_> {
                 })
                 .then_with(|| a["id"].as_str().cmp(&b["id"].as_str()))
         });
+        Ok(rows)
+    }
+    pub fn list(&self, args: &Value) -> Response {
+        let filter = Filter::new(args)?;
+        let mut rows = self.projected(&filter)?;
         let total = rows.len();
         let pinned = rows.partition_point(|r| enabled(&r["pinned"]));
         let mut selected = rows.drain(..pinned).collect::<Vec<_>>();

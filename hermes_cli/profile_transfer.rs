@@ -50,7 +50,7 @@ pub fn valid_name(name: &str) -> Option<String> {
     .then_some(s)
 }
 
-fn slug(text: &str) -> String {
+pub(crate) fn slug(text: &str) -> String {
     let mut result = String::new();
     let mut invalid = false;
     for ch in text.trim().to_ascii_lowercase().chars() {

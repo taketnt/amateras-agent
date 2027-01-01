@@ -1,6 +1,9 @@
 use crate::hermes_cli::web_upload_limit;
 pub const AUTH_BODY_LIMIT: usize = 64 * 1024;
 pub fn limit(method: &str, path: &str, maximum: usize) -> usize {
+    if method == "POST" && path.starts_with("/api/ops/transfer/") {
+        return maximum.min(crate::hermes_cli::web_routers::transfer::BODY_MAX);
+    }
     if path.starts_with("/auth/") {
         return maximum.min(AUTH_BODY_LIMIT);
     }

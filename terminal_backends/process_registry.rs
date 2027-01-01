@@ -557,6 +557,55 @@ impl<H: ProcessHost> ProcessRegistry<H> {
         self.host.authorize(caller, Operation::Kill(&row.key))?;
         self.host.kill(&row.key)
     }
+    /// Project only caller-visible rows without polling, writing or draining notifications.
+    pub(crate) fn visible_checkpoints<'a>(
+        &'a mut self,
+        caller: &'a Caller,
+    ) -> RegistryResult<impl Iterator<Item = &'a Checkpoint>> {
+        if !caller.identified() {
+            return Err("not_found");
+        }
+        self.host.authorize(caller, Operation::List)?;
+        Ok(self
+            .rows
+            .values()
+            .filter(|r| session_action_allowed(&self.host, r, caller)))
+    }
+
+    /// A UI selection is an exact key. A short tool alias or a replacement
+    /// process with the same display id must never inherit an earlier selection.
+    pub(crate) fn stop_selected(
+        &mut self,
+        caller: &Caller,
+        key: &ProcessKey,
+        explicit: bool,
+    ) -> RegistryResult<Value> {
+        let row = self
+            .rows
+            .get(&key.id)
+            .filter(|r| r.key == *key && session_action_allowed(&self.host, r, caller))
+            .ok_or("process_not_found")?;
+        self.host.authorize(caller, Operation::Kill(key))?;
+        let output = if explicit {
+            super::process_registry_results::completion_output(&self.host, row)
+        } else {
+            Value::Null
+        };
+        if row.running() {
+            self.host.kill(key)?;
+            return Ok(
+                json!({"status":"killed","session_id":key.id,"command":row.command,
+                "termination_source":if explicit{"process.kill"}else{"process.stop"},"output":output["output"]}),
+            );
+        }
+        let exit = row.exit.as_ref().ok_or("process_not_found")?;
+        let result = json!({"status":"already_exited","session_id":key.id,"command":row.command,"output":output["output"],
+            "exit_code":exit.code,"completion_reason":exit.reason,"termination_source":exit.source});
+        if explicit {
+            self.consume(&key.id)?;
+        }
+        Ok(result)
+    }
     pub fn list_sessions(&mut self, caller: &Caller) -> RegistryResult<Vec<Value>> {
         if !caller.identified() {
             return Err("not_found");

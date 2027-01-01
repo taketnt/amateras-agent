@@ -212,6 +212,16 @@ impl Transport {
                     .session(p, cap)
                     .and_then(|_| host.call(&self.actor, method, p))
             }
+            "process.list" | "process.kill" | "process.stop" | "subagent.list"
+            | "subagent.tail" | "subagent.steer" | "subagent.interrupt" => {
+                let cap = match method {
+                    "process.list" | "subagent.list" | "subagent.tail" => "session:read",
+                    _ => "session:control",
+                };
+                self.actor
+                    .session(p, cap)
+                    .and_then(|_| host.session_job(&self.actor, method, p))
+            }
             "reload.mcp" => self
                 .actor
                 .authorize("session:control", p)

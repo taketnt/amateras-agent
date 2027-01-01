@@ -61,6 +61,7 @@ pub fn subagent_row(record: &Value) -> Value {
     ] {
         row[k] = record[k].clone();
     }
+    row["started_at"] = crate::agent::subagents::registry::snapshot_started_at(record);
     row["child_session_id"] = json!(record["agent"]["session_id"]
         .as_str()
         .filter(|v| !v.is_empty()));
@@ -203,34 +204,92 @@ pub fn process_snapshot(
     lineage: &[String],
     subagents: &[&Value],
 ) -> Vec<Value> {
-    let mut keys: HashSet<_> = lineage
+    let scope = ProcessScope::new(route, lineage, subagents, None);
+    checkpoints
         .iter()
-        .map(String::as_str)
-        .filter(|s| !s.is_empty())
-        .collect();
-    let mut owners = keys.clone();
-    if !route.is_empty() {
-        keys.insert(route);
-    }
-    owners.extend(
-        subagents
-            .iter()
-            .filter_map(|r| r["subagent_id"].as_str())
-            .filter(|s| !s.is_empty()),
-    );
-    checkpoints.iter().filter(|row|{
-        let owner=if row.owner.task_id.is_empty(){&row.task_id}else{&row.owner.task_id};
-        keys.contains(row.owner.session_key.as_str()) && owners.contains(owner.as_str())
-    }).map(|row|{
-        let start=row.output.chars().count().saturating_sub(32768);
-        json!({"session_id":row.key.id,"command":row.command.chars().take(200).collect::<String>(),
-            "status":if row.running(){"running"}else{"exited"},
-            "exit_code":row.exit.as_ref().and_then(|v|v.code),"started_epoch":row.started_at,
-            "completion_reason":row.exit.as_ref().map(|e|&e.reason),"output_tail":row.output.chars().skip(start).collect::<String>()})
-    }).collect()
+        .filter(|r| scope.contains(r))
+        .map(process_row)
+        .collect()
 }
 
-/// Check ownership against the current registry as well as the subscribed session snapshot.
+struct ProcessScope<'a> {
+    keys: HashSet<&'a str>,
+    owners: HashSet<&'a str>,
+}
+impl<'a> ProcessScope<'a> {
+    fn new(
+        route: &'a str,
+        lineage: &'a [String],
+        subagents: &[&'a Value],
+        agent: Option<&'a str>,
+    ) -> Self {
+        let mut keys: HashSet<_> = lineage
+            .iter()
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+            .collect();
+        let mut owners = keys.clone();
+        if !route.is_empty() {
+            keys.insert(route);
+        }
+        owners.extend(agent.filter(|s| !s.is_empty()));
+        owners.extend(
+            subagents
+                .iter()
+                .filter_map(|r| r["subagent_id"].as_str())
+                .filter(|s| !s.is_empty()),
+        );
+        Self { keys, owners }
+    }
+    fn contains(&self, row: &Checkpoint) -> bool {
+        let owner = if row.owner.task_id.is_empty() {
+            &row.task_id
+        } else {
+            &row.owner.task_id
+        };
+        self.keys.contains(row.owner.session_key.as_str()) && self.owners.contains(owner.as_str())
+    }
+}
+fn process_row(row: &Checkpoint) -> Value {
+    let start = row
+        .output
+        .char_indices()
+        .rev()
+        .nth(32767)
+        .map_or(0, |(i, _)| i);
+    json!({"session_id":row.key.id,"command":row.command.chars().take(200).collect::<String>(),
+        "status":if row.running(){"running"}else{"exited"},
+        "exit_code":row.exit.as_ref().and_then(|v|v.code),"started_epoch":row.started_at,
+        "exited_at":null,"completion_reason":row.exit.as_ref().map(|e|&e.reason),"output_tail":&row.output[start..]})
+}
+
+fn stop_matching<H: ProcessHost>(
+    registry: &mut ProcessRegistry<H>,
+    caller: &Caller,
+    requested: Option<&str>,
+    owns: impl Fn(&Checkpoint) -> bool,
+) -> ControlResult {
+    let keys: Vec<_> = registry
+        .visible_checkpoints(caller)
+        .map_err(AuthorityRefusal::new)?
+        .filter(|r| owns(r) && requested.map_or_else(|| r.running(), |id| r.key.id == id))
+        .map(|r| r.key.clone())
+        .collect();
+    if requested.is_some() {
+        let key = keys
+            .first()
+            .ok_or_else(|| AuthorityRefusal::new("process_not_found"))?;
+        return registry
+            .stop_selected(caller, key, true)
+            .map_err(AuthorityRefusal::new);
+    }
+    let killed = keys
+        .iter()
+        .filter(|key| registry.stop_selected(caller, key, false).is_ok())
+        .count();
+    Ok(json!({"killed":killed}))
+}
+
 pub fn stop_processes<H: ProcessHost>(
     c: &AuthorityConnection,
     p: &Value,
@@ -247,29 +306,9 @@ pub fn stop_processes<H: ProcessHost>(
         fields(p, &["session_id", "profile"])?;
         None
     };
-    let visible = registry
-        .list_sessions(caller)
-        .map_err(AuthorityRefusal::new)?;
-    let mut killed = 0;
-    for row in visible {
-        let Some(id) = row["session_id"].as_str() else {
-            continue;
-        };
-        if requested.is_some_and(|v| v != id) || !owned.iter().any(|v| v["session_id"] == id) {
-            continue;
-        }
-        if !single && row["status"] != "running" {
-            continue;
-        }
-        registry
-            .kill_process(caller, id)
-            .map_err(AuthorityRefusal::new)?;
-        killed += 1;
-    }
-    if single && killed == 0 {
-        return Err(AuthorityRefusal::new("process_not_found"));
-    }
-    Ok(json!({"killed":killed}))
+    stop_matching(registry, caller, requested, |r| {
+        owned.iter().any(|v| v["session_id"] == r.key.id)
+    })
 }
 pub fn attach_file(
     c: &AuthorityConnection,
@@ -673,5 +712,234 @@ impl<R: RefreshRuntime, H: ReloadOwner> RefreshSession<'_, R, H> {
         }
         result["message"] = json!(messages.join("\n"));
         Ok(result)
+    }
+}
+
+/// Live owner operations. Hold the route lease throughout dispatch. The host
+/// must match the complete record (including generation) at each effect, and
+/// open transcript streams from its registry, never from request paths.
+pub trait JobOwner {
+    type Transcript: Read + Seek;
+    fn route_target(&self, route: &str) -> Option<&str>;
+    fn records(&self) -> &[Value];
+    fn transcript(&mut self, record: &Value) -> Option<Self::Transcript>;
+    fn steer(&mut self, record: &Value, message: &str) -> ControlResult<bool>;
+    fn interrupt(&mut self, record: &Value) -> ControlResult<bool>;
+    /// Some(true) records an interrupt before registration. None denotes a
+    /// store failure unless the child has registered in the meantime.
+    fn stop_pending(&mut self, target: &str, id: &str) -> Option<bool>;
+    fn stop_background(&mut self, route: &str, target: &str) -> ControlResult<usize>;
+    fn finished(&self, lineage: &[String]) -> ControlResult<(Vec<Value>, Vec<Value>)>;
+}
+
+/// Construct per call from the serving profile, under its session lease.
+/// A messaging route can outlive the conversation that first used it.
+pub struct SessionJobs<'a, H: ProcessHost, D: JobOwner> {
+    pub db: &'a Connection,
+    pub profile: &'a str,
+    pub subject: &'a str,
+    pub session: &'a str,
+    pub route: &'a str,
+    pub local: bool,
+    pub managed: bool,
+    pub store_key: &'a str,
+    pub agent_session: Option<&'a str>,
+    pub caller: &'a Caller,
+    pub registry: &'a mut ProcessRegistry<H>,
+    pub owner: &'a mut D,
+}
+
+fn live_children<'a>(
+    records: &'a [Value],
+    store: &str,
+    target: &str,
+    agent: Option<&str>,
+    lineage: Option<&[String]>,
+) -> ControlResult<Vec<&'a Value>> {
+    // A durable owner is sufficient to redraw the roster after eviction,
+    // never to open a stream or forward a command without a resident parent.
+    if lineage.is_none() && agent.is_none_or(str::is_empty) {
+        return Ok(Vec::new());
+    }
+    let mut ids = HashSet::new();
+    for row in records.iter().filter(|r| r["store_key"] == store) {
+        if let Some(id) = row["subagent_id"].as_str().filter(|s| !s.is_empty()) {
+            if !ids.insert(id) {
+                return Err(AuthorityRefusal::new("stale_generation"));
+            }
+        }
+    }
+    let mut roots = lineage.unwrap_or_default().to_vec();
+    roots.push(target.to_owned());
+    if let Some(s) = agent.filter(|s| !s.is_empty()) {
+        roots.push(s.into())
+    }
+    Ok(subagent_records(records, store, &roots))
+}
+
+impl<H: ProcessHost, D: JobOwner> SessionJobs<'_, H, D> {
+    fn check_route(&self, target: &str) -> ControlResult<()> {
+        if self.route.is_empty()
+            || target.is_empty()
+            || self.owner.route_target(self.route) != Some(target)
+        {
+            return Err(AuthorityRefusal::new("stale_generation"));
+        }
+        if self.managed {
+            return Err(AuthorityRefusal::new("unsupported_projection"));
+        }
+        if self.store_key.is_empty() {
+            return Err(denied());
+        }
+        Ok(())
+    }
+    fn target(&self) -> ControlResult<String> {
+        if !self.local {
+            return Ok(self.session.into());
+        }
+        let binding = _local::receipt(self.db, self.session)
+            .map_err(|_| AuthorityRefusal::new("storage_unavailable"))?;
+        if binding.profile_id != self.profile
+            || binding.principal_id != self.subject
+            || binding.route != self.route
+            || binding.session_id.0 != self.session
+        {
+            return Err(denied());
+        }
+        Ok(binding.current_target().0)
+    }
+    pub fn dispatch(&mut self, a: &AuthorityConnection, method: &str, p: &Value) -> ControlResult {
+        let read_only = matches!(method, "process.list" | "subagent.list" | "subagent.tail");
+        let sid = a.session(
+            p,
+            if read_only {
+                "session:read"
+            } else {
+                "session:control"
+            },
+        )?;
+        if a.profile() != self.profile || a.subject() != self.subject || sid != self.session {
+            return Err(denied());
+        }
+        let id = match method {
+            "process.list" | "process.stop" | "subagent.list" => {
+                fields(p, &["session_id", "profile"])?;
+                None
+            }
+            "process.kill" => {
+                fields(p, &["session_id", "profile", "process_id"])?;
+                Some(text(&p["process_id"])?)
+            }
+            "subagent.tail" | "subagent.interrupt" | "subagent.steer" => {
+                if method == "subagent.steer" {
+                    fields(p, &["session_id", "profile", "subagent_id", "text"])?;
+                    text(&p["text"])?;
+                } else {
+                    fields(p, &["session_id", "profile", "subagent_id"])?;
+                }
+                Some(text(&p["subagent_id"])?)
+            }
+            _ => return Err(invalid()),
+        };
+        let target = self.target()?;
+        self.check_route(&target)?;
+        let roster = method == "subagent.list";
+        let lineage = if roster || method.starts_with("process.") {
+            compression_lineage(self.db, &target)?
+        } else {
+            vec![]
+        };
+        let children = live_children(
+            self.owner.records(),
+            self.store_key,
+            &target,
+            self.agent_session,
+            roster.then_some(&lineage),
+        )?;
+        if method.starts_with("process.") {
+            let scope = ProcessScope::new(self.route, &lineage, &children, self.agent_session);
+            if read_only {
+                let rows: Vec<_> = self
+                    .registry
+                    .visible_checkpoints(self.caller)
+                    .map_err(AuthorityRefusal::new)?
+                    .filter(|r| scope.contains(r))
+                    .map(process_row)
+                    .collect();
+                return Ok(json!({"processes":rows}));
+            }
+            let mut reply = stop_matching(self.registry, self.caller, id, |r| scope.contains(r))?;
+            if method == "process.stop" {
+                self.check_route(&target)?;
+                reply["delegations"] = json!(self.owner.stop_background(self.route, &target)?);
+            }
+            return Ok(reply);
+        }
+        if roster {
+            let rows: Vec<_> = children.into_iter().map(subagent_row).collect();
+            let (failed, outcomes) = self.owner.finished(&lineage).unwrap_or_default();
+            return Ok(json!({"subagents":rows,"delegations":failed,"outcomes":outcomes}));
+        }
+        let id = id.ok_or_else(invalid)?;
+        let child = children
+            .into_iter()
+            .find(|r| r["subagent_id"] == id)
+            .cloned();
+        match method {
+            "subagent.tail" => {
+                let stream = child.as_ref().and_then(|r| self.owner.transcript(r));
+                Ok(match stream {
+                    Some(mut stream) => read_tail_file(id, &mut stream),
+                    None => json!({"subagent_id":id,"available":false,"truncated":false,"text":""}),
+                })
+            }
+            "subagent.steer" => {
+                let message = text(&p["text"])?;
+                let queued = match child {
+                    Some(r) if r["accepting_steer"] == true => self.owner.steer(&r, message)?,
+                    _ => false,
+                };
+                Ok(
+                    json!({"status":if queued{"queued"}else{"rejected"},"subagent_id":id,"text":message}),
+                )
+            }
+            "subagent.interrupt" => {
+                let found = match child {
+                    Some(r) => self.owner.interrupt(&r)?,
+                    None => {
+                        let recorded = if self.agent_session.is_some_and(|s| !s.is_empty()) {
+                            self.owner.stop_pending(&target, id)
+                        } else {
+                            Some(false)
+                        };
+                        if self.target()? != target {
+                            return Err(AuthorityRefusal::new("stale_generation"));
+                        }
+                        self.check_route(&target)?;
+                        if recorded == Some(true) {
+                            true
+                        } else {
+                            let now = live_children(
+                                self.owner.records(),
+                                self.store_key,
+                                &target,
+                                self.agent_session,
+                                None,
+                            )?
+                            .into_iter()
+                            .find(|r| r["subagent_id"] == id)
+                            .cloned();
+                            match now {
+                                Some(r) => self.owner.interrupt(&r)?,
+                                None => recorded
+                                    .ok_or_else(|| AuthorityRefusal::new("storage_unavailable"))?,
+                            }
+                        }
+                    }
+                };
+                Ok(json!({"found":found,"subagent_id":id}))
+            }
+            _ => Err(invalid()),
+        }
     }
 }

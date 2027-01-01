@@ -99,13 +99,37 @@ impl Server {
             .unwrap();
 
         write!(socket,"{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n{headers}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{data}",self.1,data.len()).unwrap();
-        let mut response = String::new();
-        socket.read_to_string(&mut response).unwrap();
-        let (head, body) = response.split_once("\r\n\r\n").unwrap();
+        let mut response = Vec::new();
+        socket.read_to_end(&mut response).unwrap();
+        let end = response.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        let head = std::str::from_utf8(&response[..end])
+            .unwrap()
+            .to_lowercase();
+        let mut raw = &response[end + 4..];
+        // A chunk boundary can split one UTF-8 code point. Keep the raw
+        // event stream framing for frames(), but decode JSON after assembly.
+        let body =
+            if head.contains("application/json") && head.contains("transfer-encoding: chunked") {
+                let mut bytes = Vec::new();
+                loop {
+                    let end = raw.windows(2).position(|w| w == b"\r\n").unwrap();
+                    let size = usize::from_str_radix(std::str::from_utf8(&raw[..end]).unwrap(), 16)
+                        .unwrap();
+                    if size == 0 {
+                        break;
+                    }
+                    let (part, rest) = raw[end + 2..].split_at(size);
+                    bytes.extend_from_slice(part);
+                    raw = rest.strip_prefix(b"\r\n").unwrap();
+                }
+                String::from_utf8(bytes).unwrap()
+            } else {
+                std::str::from_utf8(raw).unwrap().to_owned()
+            };
         (
             head.split_whitespace().nth(1).unwrap().parse().unwrap(),
-            head.to_lowercase(),
-            body.to_string(),
+            head,
+            body,
         )
     }
 }
@@ -9319,5 +9343,151 @@ mod audio_guards {
         let s = s.restart("local-test");
         let next = json!({"input":"next","previous_response_id":a["id"]});
         assert_eq!(s.request(RESP, AUTH, &next.to_string()).0, 400)
+    }
+}
+
+mod preferences_api {
+    use super::*;
+    const URL: &str = "/api/ui-preferences";
+    const K: &str = "amateras.desktop.font";
+    fn patch(s: &Server, b: Value) -> Value {
+        let (code, headers, raw) = s.method("PATCH", URL, AUTH, &b.to_string());
+        assert_eq!(code, 200, "{raw}");
+        assert!(headers.contains("cache-control: no-store"));
+        serde_json::from_str(&raw).unwrap()
+    }
+    #[test]
+    fn initial() {
+        let s = Server::start();
+        assert_eq!(
+            probe(&s, URL),
+            json!({"exists":false,"revision":0,"values":{}})
+        );
+        assert!(!s.2.join("ui-preferences.json").exists())
+    }
+    #[test]
+    fn discovery() {
+        let s = Server::start();
+        let v = probe(&s, "/v1/capabilities");
+        assert_eq!(v["features"]["ui_preferences"], true);
+        assert_eq!(v["endpoints"]["ui_preferences"]["path"], URL);
+        assert_eq!(v["endpoints"]["ui_preferences_update"]["method"], "PATCH")
+    }
+    #[test]
+    fn saved() {
+        let s = Server::start();
+        let a = patch(&s, json!({"values":{(K):"明朝"}}));
+        assert_eq!(probe(&s.restart("local-test"), URL), a)
+    }
+    #[test]
+    fn unauthenticated() {
+        let s = Server::start();
+        assert_eq!(s.request(URL, "", "").0, 401);
+        assert_eq!(s.method("PATCH", URL, "", "{}").0, 401)
+    }
+    #[test]
+    fn wrong_method() {
+        let s = Server::start();
+        assert_eq!(s.method("DELETE", URL, AUTH, "").0, 405);
+        assert_eq!(s.request(URL, AUTH, "{}").0, 405)
+    }
+    #[test]
+    fn seed() {
+        let s = Server::start();
+        let a = patch(&s, json!({"values":{(K):"x"}}));
+        assert_eq!(patch(&s, json!({"values":{(K):"y"},"seed":true})), a)
+    }
+    #[test]
+    fn merge() {
+        let s = Server::start();
+        patch(&s, json!({"values":{(K):"[1,2]"}}));
+        let b = patch(&s, json!({"values":{(K):"[1,3]"},"bases":{(K):"[1]"}}));
+        assert_eq!(b["values"][K], "[1,3,2]")
+    }
+    #[test]
+    fn delete() {
+        let s = Server::start();
+        patch(&s, json!({"values":{(K):"x"}}));
+        let b = patch(&s, json!({"values":{(K):null}}));
+        assert_eq!(b["values"], json!({}));
+        assert_eq!(b["revision"], 2)
+    }
+    #[test]
+    fn private_errors() {
+        let s = Server::start();
+        let (code, _, b) = s.method(
+            "PATCH",
+            URL,
+            AUTH,
+            r#"{"values":{"private-marker":"secret"}}"#,
+        );
+        assert_eq!(code, 400);
+        assert!(!b.contains("private-marker") && !b.contains("secret"))
+    }
+    #[test]
+    fn bad_shape() {
+        let s = Server::start();
+        assert_eq!(
+            s.method(
+                "PATCH",
+                URL,
+                AUTH,
+                r#"{"values":{"amateras.desktop.font":1}}"#
+            )
+            .0,
+            422
+        )
+    }
+    #[test]
+    fn query() {
+        let s = Server::start();
+        let a = patch(&s, json!({"values":{(K):"x"}}));
+        assert_eq!(probe(&s, &format!("{URL}?client=desktop")), a)
+    }
+    #[test]
+    fn multi_byte() {
+        let s = Server::start();
+        let text = "あ".repeat(24000);
+        let a = patch(&s, json!({"values":{(K):text}}));
+        assert_eq!(a["values"][K], text)
+    }
+    #[test]
+    fn browser() {
+        let s = Server::with_origins(
+            Server::fresh_path(),
+            "local-test",
+            "{}",
+            false,
+            None,
+            Some("https://app.example"),
+        );
+        let (code, h, _) = s.method(
+            "PATCH",
+            URL,
+            &format!("{AUTH}Origin: https://app.example\r\n"),
+            "{}",
+        );
+        assert_eq!(code, 200);
+        assert!(h.contains("access-control-allow-origin: https://app.example"))
+    }
+    #[test]
+    fn foreign() {
+        let s = Server::start();
+        assert_eq!(
+            s.method(
+                "PATCH",
+                URL,
+                &format!("{AUTH}Origin: https://evil.example\r\n"),
+                "{}"
+            )
+            .0,
+            403
+        )
+    }
+    #[test]
+    fn unreadable() {
+        let s = Server::start();
+        std::fs::create_dir(s.2.join("ui-preferences.json")).unwrap();
+        assert_eq!(s.request(URL, AUTH, "").0, 503)
     }
 }

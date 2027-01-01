@@ -231,6 +231,12 @@ impl Store {
         if let Some(env) = initial {
             db.execute("INSERT INTO stored_responses(scope,id,envelope,transcript) VALUES(?1,?2,?3,'null')",
                 params![self.scope,env["id"].as_str(),env.to_string()])?;
+            if let Some(id) = state["session_id"].as_str() {
+                db.execute(
+                    "INSERT INTO api_session_responses(scope,session_id,response_id) VALUES(?,?,?)",
+                    params![self.scope, id, env["id"].as_str()],
+                )?;
+            }
             Self::prune(&db, &self.scope)?;
         }
         db.commit()

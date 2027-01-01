@@ -223,6 +223,14 @@ pub(super) fn session_schema(db: &Connection) -> rusqlite::Result<()> {
         scope,json_extract(doc,'$.title')) WHERE doc IS NOT NULL;
     CREATE INDEX IF NOT EXISTS api_session_activity ON api_sessions(
         scope,json_extract(doc,'$.last_active') DESC,id) WHERE doc IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS api_session_responses(
+        scope TEXT NOT NULL,session_id TEXT NOT NULL,response_id TEXT NOT NULL,
+        PRIMARY KEY(scope,response_id));
+    CREATE INDEX IF NOT EXISTS api_session_responses_by_session ON api_session_responses(scope,session_id);
+    CREATE TRIGGER IF NOT EXISTS remove_session_response AFTER DELETE ON stored_responses
+    BEGIN
+        DELETE FROM api_session_responses WHERE scope=OLD.scope AND response_id=OLD.id;
+    END;
     CREATE TABLE IF NOT EXISTS api_session_models(
         scope TEXT NOT NULL, session_id TEXT NOT NULL, options TEXT NOT NULL,
         PRIMARY KEY(scope,session_id));
@@ -275,7 +283,7 @@ fn parse_query(raw: &str) -> Api<Value> {
     }
     Ok(out)
 }
-fn check_id(id: &str) -> Api<()> {
+pub(super) fn check_id(id: &str) -> Api<()> {
     if id.is_empty()
         || id.len() > 256
         || id.trim() != id
@@ -665,6 +673,9 @@ impl Store {
                     return Ok((200, messages(&tx, scope, &id, &json!({}), Some(mid))?))
                 }
                 ("DELETE", []) => {
+                    tx.execute("DELETE FROM stored_responses WHERE scope=?1 AND id IN
+                        (SELECT response_id FROM api_session_responses WHERE scope=?1 AND session_id=?2)",
+                        params![scope,id]).stored()?;
                     tx.execute(
                         "DELETE FROM api_session_models WHERE scope=? AND session_id=?",
                         params![scope, id],
@@ -816,6 +827,9 @@ impl Store {
             rows.push(json!({"role":role,"content":text}));
         }
         rows[start..].reverse();
+        if serde_json::to_vec(&rows).map_err(|_| UNAVAILABLE)?.len() > 4 * 1024 * 1024 {
+            return Err((413, "history_too_large"));
+        }
         Ok(rows)
     }
 }

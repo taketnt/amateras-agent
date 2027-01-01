@@ -144,11 +144,18 @@ fn authenticated(req: &Request, secret: &str) -> bool {
         == 0
 }
 fn read_json(req: &mut Request) -> Result<Value, Failure> {
-    let bytes = crate::gateway::run_api::read_bounded_http_body(req.as_reader(), None, 65536)
-        .map_err(|error| match error.kind() {
-            std::io::ErrorKind::InvalidData => (413, "input_too_large"),
-            _ => (400, "invalid_body"),
-        })?;
+    read_json_limited(req, 65536)
+}
+fn read_json_limited(req: &mut Request, limit: usize) -> Result<Value, Failure> {
+    // Check the declared size before waiting for the sender. Chunked
+    // requests are subject to the same limit on actual decoded bytes.
+    let len = header(req, "Content-Length")?.map(str::to_owned);
+    let bytes =
+        crate::gateway::run_api::read_bounded_http_body(req.as_reader(), len.as_deref(), limit)
+            .map_err(|error| match error.kind() {
+                std::io::ErrorKind::InvalidData => (413, "input_too_large"),
+                _ => (400, "invalid_body"),
+            })?;
     serde_json::from_slice(&bytes).map_err(|_| (400, "invalid_json"))
 }
 /// One waiting completion per server. Keep the remaining workers available for
@@ -354,16 +361,44 @@ impl std::io::Read for CompletionBody {
     }
 }
 
+fn bound_input(
+    req: &mut Request,
+    chat: bool,
+) -> Result<(Value, super::api_server_runs::TranscriptBinding), Failure> {
+    let mut body = read_json_limited(req, MAX_REQUEST_BYTES)?;
+    let binding = super::api_server_runs::TranscriptBinding::parse(
+        &mut body,
+        header(req, "X-Hermes-Session-Id")?,
+        chat,
+    )?;
+    Ok((body, binding))
+}
+fn transcript_header(reply: &mut Reply, binding: &super::api_server_runs::TranscriptBinding) {
+    if let Some(id) = binding.id() {
+        let mut encoded = String::new();
+        for b in id.bytes() {
+            if b.is_ascii_graphic() {
+                encoded.push(b as char)
+            } else {
+                use std::fmt::Write;
+                write!(encoded, "%{b:02X}").unwrap();
+            }
+        }
+        if let Ok(h) = tiny_http::Header::from_bytes("X-Hermes-Session-Id", encoded.as_bytes()) {
+            reply.add_header(h);
+        }
+    }
+}
 fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply, Failure> {
     use super::api_server_openai_routes::CompletionRequest;
     let headers = AdmissionHeaders::parse(req)?;
-    let options =
-        CompletionRequest::parse(&read_json(req)?, chat).map_err(|reason| (400, reason))?;
+    let (body, binding) = bound_input(req, chat)?;
+    let options = CompletionRequest::parse(&body, chat).map_err(|reason| (400, reason))?;
     let slot = WaitSlot::acquire()?;
     let actor = crate::gateway::approval_actor::Actor::local_operator();
     let (run, replayed) = {
         let mut runs = runs.lock().unwrap();
-        let (receipt, replayed) = runs.admit_completion(&options, &headers, &actor)?;
+        let (receipt, replayed) = runs.admit_completion(&options, &headers, &actor, &binding)?;
         (
             runs.find(receipt["run_id"].as_str().ok_or((500, "invalid_receipt"))?)?,
             replayed,
@@ -426,6 +461,7 @@ fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply
             ),
         }
     };
+    transcript_header(&mut reply, &binding);
     headers.apply(&mut reply, replayed);
     Ok(reply)
 }
@@ -539,7 +575,8 @@ impl BrowserOrigins {
         );
         for line in [
             "Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS",
-            "Access-Control-Allow-Headers: Authorization, Content-Type, Idempotency-Key, X-Hermes-Session-Id",
+            "Access-Control-Allow-Headers: Authorization, Content-Type, Idempotency-Key, X-Hermes-Session-Id, X-Hermes-Session-Key",
+            "Access-Control-Expose-Headers: X-Hermes-Session-Id, X-Hermes-Session-Key, Idempotency-Replayed",
             "Access-Control-Max-Age: 600"
         ]{reply.add_header(line.parse::<tiny_http::Header>().unwrap());}
     }
@@ -628,6 +665,8 @@ fn capabilities(cors: bool) -> Value {
         features[name] = json!(false);
     }
     features["cors"] = cors.into();
+    features["max_turn_request_bytes"] = MAX_REQUEST_BYTES.into();
+    features["session_id_header"] = "X-Hermes-Session-Id".into();
     features["session_key_header"] = SESSION_KEY_HEADER.into();
     features["runs_idempotency"] = json!({"supported":true,"durable":true,"retention_seconds":super::api_server_run_idempotency::RETENTION_SECONDS});
     json!({
@@ -926,7 +965,7 @@ fn session_chat(
 ) -> Result<Reply, Failure> {
     let id = super::api_server_store::chat_id(encoded)?;
     let headers = AdmissionHeaders::parse(req)?;
-    let turn = session_turn(&read_json(req)?)?;
+    let turn = session_turn(&read_json_limited(req, MAX_REQUEST_BYTES)?)?;
     if stream {
         if !request_version_supports_stream(req) {
             return Err((400, "stream_requires_http_1_1"));
@@ -1032,9 +1071,13 @@ fn route(
     let actor = crate::gateway::approval_actor::Actor::local_operator();
     if req.method() == &Method::Post && req.url() == "/v1/runs" {
         let headers = AdmissionHeaders::parse(req)?;
-        let body = read_json(req)?;
-        let (value, replayed) = runs.lock().unwrap().admit(body, &headers, &actor)?;
+        let (body, binding) = bound_input(req, false)?;
+        let (value, replayed) = runs
+            .lock()
+            .unwrap()
+            .admit(body, &headers, &actor, &binding)?;
         let mut reply = json_reply(202, value);
+        transcript_header(&mut reply, &binding);
         headers.apply(&mut reply, replayed);
         return Ok(reply);
     }

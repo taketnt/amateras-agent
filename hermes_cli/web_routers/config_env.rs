@@ -902,3 +902,88 @@ impl Host for CustomEndpoints<'_> {
         Ok(edit.response)
     }
 }
+
+use super::_common::ProfileSettings;
+use crate::hermes_cli::{
+    config_defaults::default_config,
+    config_value_checks::validate_config_structure,
+    web_server_config::{config_for_web, merge_web_config, schema_for_profile, ConfigPolicy},
+};
+pub struct Configuration<'a> {
+    pub settings: &'a dyn ProfileSettings,
+    pub policy: &'a dyn ConfigPolicy,
+}
+pub struct Configurations<'a> {
+    pub profiles: BTreeMap<String, Configuration<'a>>,
+    pub default_profile: &'a str,
+    pub writable: bool,
+}
+fn approval_mode(cfg: &Value, defaults: &Value) -> &'static str {
+    crate::approval::context::normalize_approval_mode(
+        cfg["approvals"]
+            .get("mode")
+            .unwrap_or(&defaults["approvals"]["mode"]),
+    )
+}
+impl Host for Configurations<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        settings_owner(call, self.default_profile).is_ok()
+            && match (call.request.route.method, call.request.route.operation) {
+                (
+                    "GET",
+                    "get_config" | "get_config_issues" | "get_defaults" | "get_schema"
+                    | "get_egress_status",
+                ) => true,
+                ("PUT", "update_config") => self.writable,
+                _ => false,
+            }
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Reply {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let owner = settings_owner(&call, self.default_profile)?;
+        let profile = self.profiles.get(owner).ok_or(404u16)?;
+        let policy = profile.policy;
+        let store = profile.settings;
+        let args = call.arguments()?;
+        let defaults = default_config();
+        match call.request.route.operation {
+            "get_defaults" => Ok(defaults),
+            "get_schema" => Ok(schema_for_profile(policy)),
+            "get_egress_status" => Ok(json!({"text":policy.egress_status()?})),
+            "get_config" => config_for_web(
+                &store.load()?,
+                (args["include_defaults"] != false).then_some(&defaults),
+            ),
+            "get_config_issues" => {
+                let raw = store.load()?;
+                let issues=validate_config_structure(&raw,&defaults).into_iter().map(|issue|json!({"severity":issue.severity,"message":issue.message,"hint":issue.hint})).collect::<Vec<_>>();
+                Ok(json!({"issues":issues}))
+            }
+            "update_config" => {
+                if store.managed() {
+                    return Err(409);
+                }
+                let before = store.load()?;
+                let next = merge_web_config(
+                    &before,
+                    &defaults,
+                    call.json.ok_or(422u16)?,
+                    policy,
+                    args["preserve_language"] == true,
+                )?;
+                if next != before {
+                    store.replace(&before, &next)?;
+                    if owner == self.default_profile
+                        && approval_mode(&before, &defaults) != approval_mode(&next, &defaults)
+                    {
+                        policy.approvals_changed()
+                    }
+                }
+                Ok(json!({"ok":true}))
+            }
+            _ => Err(403),
+        }
+    }
+}

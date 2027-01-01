@@ -1,11 +1,9 @@
 use super::{
-    mutation_transcript::rewind_in_transaction,
+    mutation_transcript::rewind_with_handoff,
     sql_common::in_one_read,
     uid_projection::{active, id, stored_rows},
 };
-use crate::session_rules::user_provenance::{
-    classify_user_row_provenance, is_delegation_text, EXTRA_RUNTIME_USER_PREFIXES,
-};
+use crate::session_rules::turns::{split_user_originated_turn, typed_prompt_content};
 use rusqlite::{Connection, Error::InvalidQuery, Result, TransactionBehavior};
 use serde_json::Value;
 
@@ -15,7 +13,9 @@ pub struct RewindPlan {
     revision: i64,
     expected_ids: Vec<i64>,
     target: i64,
-    content: Value,
+    stored: Value,
+    handoff: Option<Value>,
+    live: Value,
     turns: usize,
 }
 impl RewindPlan {
@@ -23,7 +23,7 @@ impl RewindPlan {
         self.target
     }
     pub fn content(&self) -> &Value {
-        &self.content
+        &self.live["content"]
     }
     pub fn turns_undone(&self) -> usize {
         self.turns
@@ -33,26 +33,6 @@ pub struct RewindOutcome {
     pub live_view: Value,
     pub rewound_count: usize,
     pub turns_undone: usize,
-}
-
-fn user_turn(row: &Value) -> bool {
-    if row["role"] != "user"
-        || row["display_kind"] == "hidden"
-        || row["display_metadata"]["model_only"] == true
-    {
-        return false;
-    }
-    let provenance = classify_user_row_provenance(
-        row,
-        |r| r["_compressed_summary"] == true,
-        |c| {
-            c.as_str()
-                .map(str::to_owned)
-                .unwrap_or_else(|| c.to_string())
-        },
-        |s| is_delegation_text(s) || EXTRA_RUNTIME_USER_PREFIXES.iter().any(|p| s.starts_with(p)),
-    );
-    !provenance.is_synthetic && !provenance.is_summary
 }
 
 pub fn plan_user_turn_rewind(
@@ -71,18 +51,27 @@ pub fn plan_user_turn_rewind(
         let expected_ids = rows.iter().filter(|r| active(r)).filter_map(id).collect();
         let turns = rows
             .iter()
-            .filter(|r| active(r) && user_turn(r))
+            .filter(|r| active(r))
+            .filter_map(|row| {
+                let (handoff, live) = split_user_originated_turn(row);
+                Some((row, handoff, live?))
+            })
             .collect::<Vec<_>>();
         let index = if ordinal < 0 {
-            turns.len().saturating_sub(ordinal.unsigned_abs())
+            turns
+                .len()
+                .checked_sub(ordinal.unsigned_abs())
+                .ok_or(InvalidQuery)?
         } else {
             ordinal as usize
         };
-        let row = turns.get(index).ok_or(InvalidQuery)?;
+        let (row, handoff, view) = turns.get(index).ok_or(InvalidQuery)?;
+        let mut live = view.clone();
+        live["content"] = typed_prompt_content(&view["content"], row);
         if row.get("_merged_turn_prefix").is_some() || row.get("_merged_turn_spans").is_some() {
             return Err(InvalidQuery);
         }
-        if require_retryable && row["content"].as_str().is_none_or(|s| s.trim().is_empty()) {
+        if require_retryable && live["content"].as_str().is_none_or(|s| s.trim().is_empty()) {
             return Err(InvalidQuery);
         }
         Ok(RewindPlan {
@@ -90,24 +79,27 @@ pub fn plan_user_turn_rewind(
             revision,
             expected_ids,
             target: id(row).ok_or(InvalidQuery)?,
-            content: row["content"].clone(),
+            stored: row["content"].clone(),
+            handoff: handoff.clone(),
+            live,
             turns: turns.len() - index,
         })
     })
 }
 pub fn rewind_user_turn(db: &mut Connection, plan: RewindPlan) -> Result<RewindOutcome> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let ids = rewind_in_transaction(
+    let (ids, _) = rewind_with_handoff(
         &tx,
         &plan.sid,
         plan.target,
         &plan.expected_ids,
-        &plan.content,
+        &plan.stored,
         plan.revision,
+        plan.handoff.as_ref(),
     )?;
     tx.commit()?;
     Ok(RewindOutcome {
-        live_view: serde_json::json!({"role":"user","content":plan.content}),
+        live_view: plan.live,
         rewound_count: ids.len(),
         turns_undone: plan.turns,
     })

@@ -2,7 +2,7 @@
 use super::{
     core::session_row_dict,
     prompt_refs::point_session_at_stored_text,
-    sql_common::{escape_like, resume_lineage_ids, RECOVERABLE_END_REASONS},
+    sql_common::{escape_like, CONTINUATION_EDGE, RECOVERABLE_END_REASONS},
     turn_clock, worker_lifecycle,
 };
 use rusqlite::{params, Connection, OptionalExtension, Result, TransactionBehavior};
@@ -92,12 +92,21 @@ pub fn promote_to_session_reset(db: &Connection, sid: &str, when: f64) -> Result
     end(db, sid, "session_reset", when, true)
 }
 
-fn lineage(db: &Connection, sid: &str) -> Result<Vec<String>> {
-    let ancestors = resume_lineage_ids(db, sid)?;
-    let root = ancestors.first().ok_or(rusqlite::Error::InvalidQuery)?;
-    let mut ids = turn_clock::conversation(db, root, false)?;
-    ids.insert(root.to_owned());
-    Ok(ids.into_iter().collect())
+pub(crate) fn lineage(db: &Connection, sid: &str) -> Result<Vec<String>> {
+    // Walk both ways from the requested segment. Descending from its oldest
+    // ancestor would cross into siblings and unrelated forked histories.
+    let mut stmt = db.prepare(&format!(
+        "WITH RECURSIVE
+        ancestors(id) AS (SELECT ?1 UNION SELECT p.id FROM ancestors a
+          JOIN sessions c ON c.id=a.id JOIN sessions p ON p.id=c.parent_session_id
+          WHERE {CONTINUATION_EDGE}),
+        descendants(id) AS (SELECT ?1 UNION SELECT c.id FROM descendants d
+          JOIN sessions p ON p.id=d.id JOIN sessions c ON c.parent_session_id=p.id
+          WHERE {CONTINUATION_EDGE})
+        SELECT id FROM ancestors UNION SELECT id FROM descendants"
+    ))?;
+    let rows = stmt.query_map([sid], |r| r.get(0))?;
+    rows.collect()
 }
 pub fn reopen_session(db: &mut Connection, sid: &str) -> Result<bool> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;

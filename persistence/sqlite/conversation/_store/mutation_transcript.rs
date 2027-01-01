@@ -17,6 +17,27 @@ pub fn rewind_in_transaction(
     expected_content: &Value,
     revision: i64,
 ) -> Result<Vec<i64>> {
+    rewind_with_handoff(
+        tx,
+        sid,
+        target,
+        expected_ids,
+        expected_content,
+        revision,
+        None,
+    )
+    .map(|(ids, _)| ids)
+}
+
+pub(crate) fn rewind_with_handoff(
+    tx: &Transaction<'_>,
+    sid: &str,
+    target: i64,
+    expected_ids: &[i64],
+    expected_content: &Value,
+    revision: i64,
+    handoff: Option<&Value>,
+) -> Result<(Vec<i64>, Option<i64>)> {
     if target <= 0 || write_guards_reject(tx, sid, false)? {
         return Err(InvalidQuery);
     }
@@ -40,21 +61,61 @@ pub fn rewind_in_transaction(
     let links = snapshot_display_links(tx, sid)?;
     rewind_repaired_replies(tx, sid, target)?;
     let mut update=tx.prepare("UPDATE messages SET body=json_set(body,'$.active',0,'$.compacted',0) WHERE session_id=?1 AND rowid=?2 AND coalesce(json_extract(body,'$.active'),1)=1")?;
+    let steers: std::collections::HashSet<_> = rows
+        .iter()
+        .filter(|r| r["display_kind"] == "steer")
+        .filter_map(id)
+        .collect();
     for rid in &ids[start..] {
         if update.execute(params![sid, rid])? != 1 {
             return Err(InvalidQuery);
+        }
+        if !steers.contains(rid) {
+            continue;
         }
         for earlier in links.get(rid).into_iter().flatten() {
             tx.execute("UPDATE messages SET body=json_set(body,'$.compacted',0) WHERE session_id=?1 AND rowid=?2 AND json_extract(body,'$.display_kind')='steer' AND json_extract(body,'$.display_order')=?3",params![sid,earlier,rid])?;
         }
     }
 
+    let replacement = if let Some(summary) = handoff {
+        if tx.execute(
+            "INSERT INTO messages(session_id,seq,body) VALUES(?,?,?)",
+            params![sid, rows.len(), summary.to_string()],
+        )? != 1
+        {
+            return Err(InvalidQuery);
+        }
+        Some(tx.last_insert_rowid())
+    } else {
+        None
+    };
     let todos = get_latest_todo_result(tx, sid, None)?
         .unwrap_or_else(|| json!({"revision":0,"todos":[]}).to_string());
     let state: Value = serde_json::from_str(&todos).map_err(|_| InvalidQuery)?;
     crate::todo::TodoStore::restore(&state).map_err(|_| InvalidQuery)?;
-    if tx.execute("UPDATE sessions SET revision=revision+1,rewind_count=rewind_count+1,phase=?1,todos=?2,updated_at=CAST(strftime('%s','now') AS INTEGER) WHERE id=?3 AND revision=?4 AND archived=0 AND row_count=?5",params![if start==0{"new"}else{"complete"},todos,sid,revision,rows.len()])?!=1{return Err(InvalidQuery);}
-    Ok(ids[start..].to_vec())
+    let phase = if start == 0 && replacement.is_none() {
+        "new"
+    } else {
+        "complete"
+    };
+    if tx.execute(
+        "UPDATE sessions SET revision=revision+1,rewind_count=rewind_count+1,
+        phase=?1,todos=?2,updated_at=CAST(strftime('%s','now') AS INTEGER),row_count=row_count+?6
+        WHERE id=?3 AND revision=?4 AND archived=0 AND row_count=?5",
+        params![
+            phase,
+            todos,
+            sid,
+            revision,
+            rows.len(),
+            replacement.is_some()
+        ],
+    )? != 1
+    {
+        return Err(InvalidQuery);
+    }
+    Ok((ids[start..].to_vec(), replacement))
 }
 
 crate::native::inputs::fields! {

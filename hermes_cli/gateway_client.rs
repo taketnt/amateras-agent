@@ -1,12 +1,13 @@
 //! JSON-RPC framing over a caller-authorized, already bound gateway transport.
 
 use crate::contracts::{
-    base::{Request, PROTOCOL},
+    base::{Checked, Request, Spec, PROTOCOL},
     canonical::RuntimeDescribe,
     config_free_tier_control::{Preference, PreferenceValue},
     profiles_vault_complete_foreign_subagents::{
         CompletePath, CompleteSlash, CompleteSlashResult, CompletionItem, CompletionItemsResult,
     },
+    projects_pets::wire as projects,
     registry::{self, Kind},
 };
 use std::{
@@ -188,6 +189,65 @@ impl<T: Transport> GatewayClient<T> {
             reply_surface_supported: false,
             observe_computer_supported: false,
         }
+    }
+
+    fn project_query<R: Spec>(&mut self, method: &str, p: Value) -> Result<Checked<R>, Failure> {
+        if !project_read(method, &p) {
+            return Err(Failure::NotSent);
+        }
+        let result = self.call(method, p, Some(10))?;
+        Checked::parse(result).map_err(|_| rpc_error(&json!({"message":"invalid_gateway_result"})))
+    }
+    pub fn projects(&mut self) -> Result<Checked<projects::ProjectsPayload>, Failure> {
+        self.project_query("projects.list", json!({}))
+    }
+    pub fn project(&mut self, id: &str) -> Result<Checked<projects::ProjectResult>, Failure> {
+        self.project_query("projects.get", json!({"id":id}))
+    }
+    pub fn project_for_cwd(
+        &mut self,
+        cwd: Option<&str>,
+    ) -> Result<Checked<projects::ProjectsForCwdResult>, Failure> {
+        self.project_query(
+            "projects.for_cwd",
+            cwd.map_or_else(|| json!({}), |cwd| json!({"cwd":cwd})),
+        )
+    }
+    pub fn project_tree(
+        &mut self,
+        limit: u16,
+        pinned: &[String],
+    ) -> Result<Checked<projects::ProjectsTreeResult>, Failure> {
+        self.project_query(
+            "projects.tree",
+            json!({"per_project_limit":limit,"pinned_ids":pinned}),
+        )
+    }
+    pub fn project_sessions(
+        &mut self,
+        id: &str,
+        limit: u16,
+        cursor: Option<&str>,
+        pinned: &[String],
+    ) -> Result<Checked<projects::ProjectsProjectSessionsResult>, Failure> {
+        let mut params = json!({"project_id":id,"limit":limit,"pinned_ids":pinned});
+        if let Some(cursor) = cursor {
+            params["cursor"] = json!(cursor);
+        }
+        let result: Checked<projects::ProjectsProjectSessionsResult> =
+            self.project_query("projects.project_sessions", params)?;
+        let project = &result.value()["project"];
+        if !project.is_null() && project["id"] != id {
+            return Err(rpc_error(&json!({"message":"invalid_gateway_result"})));
+        }
+        Ok(result)
+    }
+    /// A terminal can read the host inventory. Scans and replacement of
+    /// cached rows remain explicit host operations.
+    pub fn discovered_repos(
+        &mut self,
+    ) -> Result<Checked<projects::ProjectsDiscoverReposResult>, Failure> {
+        self.project_query("projects.discover_repos", json!({"scan":false}))
     }
 
     /// A missing session targets the profile bound at negotiation. Never
@@ -630,6 +690,40 @@ fn command_methods_have_contracts() {
     assert!(!COMMAND_METHODS.contains(&"session.control"));
 }
 
+fn project_read(method: &str, p: &Value) -> bool {
+    if p.get("profile").is_some() || !p.is_object() {
+        return false;
+    }
+    let valid = |v: &Value| {
+        v.as_str().is_some_and(|s| {
+            !s.trim().is_empty() && s.len() <= 4096 && !s.chars().any(char::is_control)
+        })
+    };
+    match method {
+        "projects.list" => true,
+        "projects.get" => valid(&p["id"]),
+        "projects.for_cwd" => p.get("cwd").is_none_or(valid),
+        "projects.discover_repos" => p.get("scan").is_none_or(|s| s == false),
+        "projects.tree" | "projects.project_sessions" => {
+            (method == "projects.tree" || valid(&p["project_id"]))
+                && p.get("cursor").is_none_or(valid)
+                && ["limit", "per_project_limit", "preview_limit"]
+                    .iter()
+                    .all(|k| {
+                        p.get(*k)
+                            .is_none_or(|v| matches!(v.as_u64(), Some(1..=200)))
+                    })
+                && p.get("session_limit")
+                    .is_none_or(|v| matches!(v.as_u64(), Some(1..=5000)))
+                && p.get("pinned_ids").is_none_or(|v| {
+                    v.as_array()
+                        .is_some_and(|a| a.len() <= 500 && a.iter().all(valid))
+                })
+        }
+        _ => false,
+    }
+}
+
 fn preference_request(method: &str, p: &Value) -> bool {
     if !matches!(method, "config.get" | "config.set") {
         return false;
@@ -679,7 +773,10 @@ impl Transport for Socket {
         if registry::v1(method).is_none_or(|contract| contract.check_input(params).is_err()) {
             return false;
         }
-        if COMMAND_METHODS.contains(&method) || preference_request(method, params) {
+        if COMMAND_METHODS.contains(&method)
+            || preference_request(method, params)
+            || project_read(method, params)
+        {
             return self.negotiated;
         }
         if method == "session.mutate" {
@@ -999,5 +1096,33 @@ mod tests {
         let unknown = client.receive(Duration::from_secs(2)).unwrap().unwrap();
         client.answer(&unknown, None).unwrap();
         peer.join().unwrap();
+    }
+}
+
+#[test]
+fn project_queries_are_read_only_and_bounded() {
+    assert!(project_read("projects.list", &json!({})));
+    assert!(project_read(
+        "projects.tree",
+        &json!({"per_project_limit":200,"pinned_ids":["日本語"]})
+    ));
+    for (m, p) in [
+        ("projects.discover_repos", json!({"scan":true})),
+        ("projects.delete", json!({"id":"p"})),
+        ("projects.record_repos", json!({"repos":[]})),
+        ("projects.tree", json!({"profile":"other"})),
+        ("projects.tree", json!({"per_project_limit":201})),
+        (
+            "projects.project_sessions",
+            json!({"project_id":"p","cursor":"\n"}),
+        ),
+        (
+            "projects.project_sessions",
+            json!({"project_id":"p","limit":0}),
+        ),
+        ("projects.get", json!({"id":" "})),
+        ("projects.for_cwd", json!({"cwd":"path\0tail"})),
+    ] {
+        assert!(!project_read(m, &p));
     }
 }

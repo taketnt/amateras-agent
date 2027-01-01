@@ -485,7 +485,11 @@ impl Run {
             request
                 .history
                 .push(json!({"role":"assistant","content":state["output"]}));
-            Some((envelope, request.history))
+            Some(super::api_server_run_idempotency::StoredTurn {
+                envelope,
+                history: request.history,
+                conversation: request.conversation,
+            })
         });
         if store.update_status(state, saved).is_err() {
             state["status"] = "interrupted".into();
@@ -627,12 +631,23 @@ impl Runs {
         }
         let mut history = request.map(|r| r.history.clone()).unwrap_or_default();
         if let Some(r) = request {
-            if let Some(parent) = &r.previous {
-                let prior = self
-                    .store
-                    .response(parent, true)
-                    .map_err(|_| STORAGE)?
-                    .ok_or((404, "previous_response_not_found"))?;
+            // Resolve the head only for a new admission. Replaying a completed
+            // request must never move an active conversation backwards.
+            let prior = if r.explicit_history {
+                None
+            } else if let Some(parent) = &r.previous {
+                Some(
+                    self.store
+                        .response(parent, true)
+                        .map_err(|_| STORAGE)?
+                        .ok_or((404, "previous_response_not_found"))?,
+                )
+            } else if let Some(name) = &r.conversation {
+                self.store.conversation_history(name).map_err(|_| STORAGE)?
+            } else {
+                None
+            };
+            if let Some(prior) = prior {
                 let system = history
                     .first()
                     .is_some_and(|m| m["role"] == "system")

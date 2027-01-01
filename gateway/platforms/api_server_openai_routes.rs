@@ -697,6 +697,8 @@ fn validate_local_messages(
 pub struct CompletionRequest {
     pub(super) store: bool,
     pub(super) previous: Option<String>,
+    pub(super) conversation: Option<String>,
+    pub(super) explicit_history: bool,
     pub(super) truncate: bool,
     pub history: Vec<Value>,
     pub(super) context_id: Option<String>,
@@ -715,7 +717,7 @@ impl CompletionRequest {
             match key.as_str() {
                 "model" if v == "amateras" => {}
                 "store" if v == false || (!chat && v == true) => {}
-                "previous_response_id"
+                "previous_response_id" | "conversation"
                     if !chat
                         && v.as_str()
                             .is_some_and(|id| !id.trim().is_empty() && id.len() <= 255) => {}
@@ -782,10 +784,18 @@ impl CompletionRequest {
         let store = body["store"] == true;
         let previous = body["previous_response_id"].as_str();
 
+        let conversation = body["conversation"].as_str();
+        if let Some(name) = conversation {
+            if previous.is_some() || name.chars().any(char::is_control) {
+                return Err(invalid);
+            }
+            context["conversation"] = name.into();
+        }
         if let Some(id) = previous {
             context["previous_response_id"] = id.into();
         }
         let context_id = if store
+            || conversation.is_some()
             || previous.is_some()
             || rows.len() > 1
             || context["conversation_history"]
@@ -830,13 +840,11 @@ impl CompletionRequest {
         }
         Ok(Self {
             store,
-            previous: previous
-                .filter(|_| {
-                    body["conversation_history"]
-                        .as_array()
-                        .is_none_or(Vec::is_empty)
-                })
-                .map(str::to_owned),
+            previous: previous.map(str::to_owned),
+            conversation: conversation.map(str::to_owned),
+            explicit_history: body["conversation_history"]
+                .as_array()
+                .is_some_and(|rows| !rows.is_empty()),
             truncate: body["truncation"] == "auto",
             history,
             context_id,

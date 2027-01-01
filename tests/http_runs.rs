@@ -1228,3 +1228,165 @@ fn response_chain_explicit_history_wins() {
     );
     assert_eq!(read_turn(&mut s)["messages"][0]["content"], "answer");
 }
+
+fn named_input(name: &str, input: &str) -> Value {
+    json!({"conversation":name,"input":input,"store":true})
+}
+fn named_turn(s: &mut Server, body: Value, auth: &str) -> Vec<String> {
+    save_answer(s, body, auth);
+    read_turn(s)["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["content"].as_str().unwrap().to_owned())
+        .collect()
+}
+#[test]
+fn named_session_restart_and_isolation() {
+    let mut s = Server::start();
+    assert_eq!(
+        named_turn(&mut s, named_input("会話", "one"), AUTH),
+        ["one"]
+    );
+    assert_eq!(
+        named_turn(&mut s, named_input("other", "private"), AUTH),
+        ["private"]
+    );
+    let mut s = s.restart("local-test");
+    assert_eq!(
+        named_turn(&mut s, named_input("会話", "two"), AUTH),
+        ["one", "ok", "two"]
+    );
+    let mut s = s.restart("second-token");
+    assert_eq!(
+        named_turn(
+            &mut s,
+            named_input("会話", "another"),
+            "Authorization: Bearer second-token\r\n"
+        ),
+        ["another"]
+    );
+    let mut s = s.restart("local-test");
+    assert_eq!(
+        named_turn(&mut s, named_input("会話", "three"), AUTH),
+        ["one", "ok", "two", "ok", "three"]
+    );
+}
+#[test]
+fn named_session_reads_without_advancing() {
+    let mut s = Server::start();
+    named_turn(&mut s, named_input("a", "first"), AUTH);
+    for input in ["preview", "again"] {
+        assert_eq!(
+            named_turn(&mut s, json!({"conversation":"a","input":input}), AUTH),
+            ["first", "ok", input]
+        );
+    }
+    assert_eq!(
+        named_turn(&mut s, named_input("a", "next"), AUTH),
+        ["first", "ok", "next"]
+    );
+}
+#[test]
+fn named_session_rejects_ambiguous_requests() {
+    let s = Server::start();
+    for name in [
+        json!(""),
+        json!("  "),
+        json!("a\nb"),
+        json!("a".repeat(256)),
+        json!(false),
+        json!({"id":"x"}),
+    ] {
+        assert_eq!(
+            s.request(
+                RESP,
+                AUTH,
+                &json!({"conversation":name,"input":"x"}).to_string()
+            )
+            .0,
+            400
+        );
+    }
+    assert_eq!(
+        s.request(
+            RESP,
+            AUTH,
+            &json!({"conversation":"a","input":"x","previous_response_id":"r"}).to_string()
+        )
+        .0,
+        400
+    );
+    assert_eq!(
+        s.request(
+            "/v1/chat/completions",
+            AUTH,
+            &json!({"conversation":"a","messages":[{"role":"user","content":"x"}]}).to_string()
+        )
+        .0,
+        400
+    );
+}
+#[test]
+fn named_session_explicit_history_replaces_head() {
+    let mut s = Server::start();
+    named_turn(&mut s, named_input("a", "old"), AUTH);
+    let mut b = named_input("a", "new");
+    b["conversation_history"] = json!([{"role":"assistant","content":"start"}]);
+    assert_eq!(named_turn(&mut s, b, AUTH), ["start", "new"]);
+    assert_eq!(
+        named_turn(&mut s, named_input("a", "next"), AUTH),
+        ["start", "new", "ok", "next"]
+    );
+}
+#[test]
+fn named_replay_old_key_keeps_latest() {
+    let mut s = Server::start();
+    let headers = format!("{AUTH}Idempotency-Key: named-1\r\n");
+    let first = named_input("test", "one");
+    named_turn(&mut s, first.clone(), &headers);
+    named_turn(&mut s, named_input("test", "two"), AUTH);
+    let mut s = s.restart("local-test");
+    let (code, h, _) = s.request(RESP, &headers, &first.to_string());
+    assert_eq!(code, 200);
+    assert!(h.contains("idempotency-replayed: true"));
+    assert_eq!(
+        s.request(RESP, &headers, &named_input("other", "one").to_string())
+            .0,
+        409
+    );
+    assert_eq!(
+        named_turn(&mut s, named_input("test", "three"), AUTH),
+        ["one", "ok", "two", "ok", "three"]
+    );
+}
+#[test]
+fn named_replay_delete_does_not_revive() {
+    let mut s = Server::start();
+    let first = save_answer(&mut s, named_input("a", "one"), AUTH);
+    read_turn(&mut s);
+    let next = save_answer(&mut s, named_input("a", "two"), AUTH);
+    read_turn(&mut s);
+    assert_eq!(s.method("DELETE", &response_path(&first), AUTH, "").0, 200);
+    assert_eq!(
+        named_turn(&mut s, json!({"conversation":"a","input":"peek"}), AUTH),
+        ["one", "ok", "two", "ok", "peek"]
+    );
+    assert_eq!(s.method("DELETE", &response_path(&next), AUTH, "").0, 200);
+    assert_eq!(named_turn(&mut s, named_input("a", "new"), AUTH), ["new"]);
+}
+#[test]
+fn named_replay_stream_commits_once() {
+    let mut s = Server::start();
+    let mut body = named_input("stream", "one");
+    body["stream"] = true.into();
+    respond(&mut s);
+    let (code, h, b) = s.request(RESP, AUTH, &body.to_string());
+    assert_eq!(code, 200);
+    assert_eq!(frames(&h, &b).last().unwrap()["type"], "response.completed");
+    read_turn(&mut s);
+    assert_eq!(
+        named_turn(&mut s, named_input("stream", "two"), AUTH),
+        ["one", "ok", "two"]
+    );
+}

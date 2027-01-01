@@ -372,6 +372,16 @@ pub enum MutationCommand {
     Sidebar(Sidebar),
 }
 impl MutationCommand {
+    pub fn changes_policy(&self) -> bool {
+        matches!(
+            self,
+            Self::ModelPick(_)
+                | Self::ReasoningPick(_)
+                | Self::Workspace(_)
+                | Self::EditorMcp(_)
+                | Self::EditPolicy(_)
+        )
+    }
     pub fn operation(&self) -> &'static str {
         match self {
             Self::ModelPick(_) => "model",
@@ -833,6 +843,18 @@ crate::native::records::snapshot! {
         targets [many SessionId],
         children [many SessionId],
     }
+}
+
+/// Return the policy only while this generation still owns the live projection.
+pub trait PolicyRuntime: SessionRuntimeRepository {
+    fn current_policy(
+        &self,
+        epoch: i64,
+        profile: &str,
+        principal: &str,
+        sid: &str,
+        generation: i64,
+    ) -> Result<Option<JsonValue>, PersistenceError>;
 }
 
 /// Read the current target under the same authority as the pending mutation.

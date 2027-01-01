@@ -121,6 +121,9 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         expected_generation: Option<i64>,
         live_guard: Option<&GateRefusal>,
     ) -> Result<MutationPreparation, PersistenceError> {
+        if command.changes_policy() {
+            self.ownership.assert_profile_owner()?;
+        }
         self.read(|db| {
             for v in [principal_id, session_id, request_id] {
                 text(v)?;
@@ -154,7 +157,9 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
             }
             let branch = matches!(command, MutationCommand::Branch(_));
             let v = picks::local_snapshot(db, session_id, !branch)?;
-            if (branch || matches!(command, MutationCommand::Compress(_)))
+            if (branch
+                || command.changes_policy()
+                || matches!(command, MutationCommand::Compress(_)))
                 && v["receipt"]["principal_id"] != principal_id
             {
                 return Err(refuse("permission_denied"));
@@ -247,7 +252,7 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
             same_owner: &same_owner,
             media_root: media_root.map(std::path::Path::new),
         });
-        if deleting || matches!(command, MutationCommand::Compress(_)) {
+        if deleting || command.changes_policy() || matches!(command, MutationCommand::Compress(_)) {
             self.ownership.assert_profile_owner()?
         }
         let owner = u64::try_from(epoch).map_err(|_| refuse("stale_epoch"))?;
@@ -482,6 +487,37 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
             guards::delete_footprint(db, &session_id.0, &|a, b| {
                 self.ownership.same_history_owner(a, b, owner)
             })
+        })
+    }
+}
+
+impl PolicyRuntime for SQLiteSessionRuntimeRepository {
+    fn current_policy(
+        &self,
+        epoch: i64,
+        profile: &str,
+        principal: &str,
+        sid: &str,
+        generation: i64,
+    ) -> RuntimeResult<Option<Value>> {
+        self.ownership.assert_profile_owner()?;
+        self.read(|db| {
+            fence(db, epoch)?;
+            if session(db, sid)?.1 != generation {
+                return Ok(None);
+            }
+            let current = picks::local_snapshot(db, sid, false)?;
+            let receipt = &current["receipt"];
+            if receipt["profile_id"] != profile
+                || receipt["principal_id"] != principal
+                || receipt["session_id"] != sid
+            {
+                return Err(refuse("permission_denied"));
+            }
+            if !receipt["policy"].is_object() {
+                return Err(refuse("storage_unavailable"));
+            }
+            Ok(Some(receipt["policy"].clone()))
         })
     }
 }

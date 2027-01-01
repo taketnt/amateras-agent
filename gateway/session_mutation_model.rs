@@ -21,7 +21,7 @@ pub fn is_model_reset(payload: &Value) -> PolicyResult<bool> {
     Ok(reset)
 }
 pub fn refuse_persistent(effort: &str, offered: bool) -> PolicyResult<()> {
-    if effort.eq_ignore_ascii_case("persistent") && !offered {
+    if effort.trim().eq_ignore_ascii_case("persistent") && !offered {
         return Err("invalid_params");
     }
     Ok(())
@@ -56,8 +56,9 @@ pub fn prepare_model(
         .ok_or("model_resolution_failed")?;
     let provider = route["target_provider"]
         .as_str()
+        .filter(|p| !p.trim().is_empty())
         .ok_or("model_resolution_failed")?;
-    if provider.eq_ignore_ascii_case("nous")
+    if provider.trim().eq_ignore_ascii_case("nous")
         || route["base_url"]
             .as_str()
             .is_some_and(|s| s.contains(['@', '?', '#']))

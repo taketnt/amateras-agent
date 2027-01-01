@@ -1383,3 +1383,63 @@ impl<
         )
     }
 }
+
+pub struct WithPolicy<'a, H, R> {
+    pub host: &'a mut H,
+    pub runtime: &'a R,
+    pub profile: &'a str,
+    pub epoch: i64,
+}
+impl<
+        H: Handler + crate::gateway::session_mutations::PolicyOwner,
+        R: crate::persistence::authority::runtime::PolicyRuntime,
+    > Handler for WithPolicy<'_, H, R>
+{
+    fn import_sessions(&mut self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
+        self.host.import_sessions(a, p)
+    }
+    fn can_replay_delete(&self, a: &AuthorityConnection, p: &Value) -> bool {
+        self.host.can_replay_delete(a, p)
+    }
+    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
+        self.host.owns(a, s)
+    }
+    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
+        self.host.owner(a, s)
+    }
+    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
+        self.host.accepts(a, m)
+    }
+    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        self.host.clarifications(a)
+    }
+    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
+        self.host.next_outgoing(a)
+    }
+    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.host.profile_preference(a, m, p)
+    }
+    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
+        self.host.activity(a, p)
+    }
+    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
+        self.host.answer(a, answer)
+    }
+    fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        if m != "session.mutate"
+            || !crate::gateway::session_mutations::policy_operation(&p["operation"])
+        {
+            return self.host.call(a, m, p);
+        }
+        let sid = a.session(p, "session:control")?;
+        self.host.owner(a, sid)?;
+        crate::gateway::session_mutations::policy_session(
+            self.runtime,
+            self.epoch,
+            self.profile,
+            a,
+            p,
+            self.host,
+        )
+    }
+}

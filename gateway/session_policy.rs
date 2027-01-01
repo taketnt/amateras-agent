@@ -45,8 +45,19 @@ pub(crate) fn ensure_section<'a>(config: &'a mut Value, key: &str) -> PolicyResu
 }
 pub fn pin_reasoning_effort(config: &mut Value, effort: &str, session: bool) -> PolicyResult<()> {
     if !matches!(
-        effort,
-        "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "persistent" | "auto"
+        effort.trim().to_ascii_lowercase().as_str(),
+        "none"
+            | "false"
+            | "disabled"
+            | "minimal"
+            | "low"
+            | "medium"
+            | "high"
+            | "xhigh"
+            | "max"
+            | "ultra"
+            | "persistent"
+            | "auto"
     ) {
         return Err("invalid_params");
     }

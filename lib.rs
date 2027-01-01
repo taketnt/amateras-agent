@@ -2251,6 +2251,7 @@ pub mod hermes_cli {
     pub mod gateway_tools_notify;
     pub mod gc_pace;
     pub mod github_api;
+    pub mod github_pr_preview;
     pub mod gitlock;
     pub mod heartbeat;
     pub mod home_data_layout;

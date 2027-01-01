@@ -255,3 +255,19 @@ impl Host for GitReview<'_> {
         }
     }
 }
+
+use crate::hermes_cli::github_pr_preview::{Previews, Reference};
+impl Host for Previews<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        permits(call, self.profile()) && call.request.route.operation == "github_pr_preview_route"
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Result<Value, u16> {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let args = call.arguments()?;
+        let val = |k: &str| args[k].as_str().unwrap_or_default();
+        let reference = Reference::new(val("owner"), val("repo"), val("number"))?;
+        self.get(&reference)
+    }
+}

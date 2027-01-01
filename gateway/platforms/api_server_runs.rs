@@ -565,7 +565,7 @@ impl Run {
 
     fn execute(
         self: Arc<Self>,
-        input: String,
+        input: Value,
         options: Value,
         history: Vec<Value>,
         save: Option<super::api_server_openai_routes::CompletionRequest>,
@@ -581,7 +581,14 @@ impl Run {
         };
         let mut provider =
             Stdio::with_request_options(options, |event| self.publish_progress(event));
-        let result = agent.turn(&input, &mut provider, 12);
+        let result = crate::agent::conversation_loop::run_content(
+            &mut agent,
+            &input,
+            &mut provider,
+            12,
+            None,
+            None,
+        );
         let mut fields = match result {
             Ok(answer) => terminal_run_status(&json!({"final_response":answer})),
             Err(_) if Stdio::peer_closed() => {
@@ -704,7 +711,7 @@ use sha2::{Digest, Sha256};
 /// approvals, request options and history until claimed or withdrawn.
 struct Work {
     run: Arc<Run>,
-    input: String,
+    input: Value,
     options: Value,
     history: Vec<Value>,
     save: Option<super::api_server_openai_routes::CompletionRequest>,
@@ -1053,6 +1060,9 @@ impl Runs {
             fields.remove("author");
             fields.remove("require_model_lock");
         }
+        if input["input"].is_array() {
+            input["input"] = json!([{"role":"user","content":input["input"]}]);
+        }
         let request = super::api_server_openai_routes::CompletionRequest::parse_run(&input)
             .map_err(|s| (400, s))?;
         let actor = Actor::local_operator();
@@ -1192,7 +1202,7 @@ impl Runs {
                     Some("running" | "waiting_for_approval")
                 )
             });
-        let steer_text = request.input.trim();
+        let steer_text = request.input.as_str().unwrap_or_default().trim();
         let steer = policy == Some("steer")
             && !steer_text.is_empty()
             && locked.as_ref().is_some_and(|live| {

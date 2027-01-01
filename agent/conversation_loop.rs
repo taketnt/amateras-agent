@@ -27,6 +27,25 @@ pub(crate) fn run_with_compaction(
     store: Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,
     compression: Option<&mut super::conversation_compression::Compression<'_>>,
 ) -> Result<String, String> {
+    run_content(
+        agent,
+        &Value::from(prompt),
+        provider,
+        budget,
+        store,
+        compression,
+    )
+}
+
+/// Keep validated content parts intact through retries and tool rounds.
+pub(crate) fn run_content(
+    agent: &mut Agent,
+    prompt: &Value,
+    provider: &mut impl Provider,
+    budget: usize,
+    store: Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,
+    compression: Option<&mut super::conversation_compression::Compression<'_>>,
+) -> Result<String, String> {
     agent.retry_receipts = Default::default();
     agent.last_retry_receipts.clear();
     agent.provider_failures.clear();
@@ -49,7 +68,7 @@ pub(crate) fn run_with_compaction(
 
 fn drive(
     agent: &mut Agent,
-    prompt: &str,
+    prompt: &Value,
     provider: &mut impl Provider,
     budget: usize,
     mut store: Option<&mut crate::persistence::sqlite::conversation::sessions::Store>,
@@ -356,7 +375,7 @@ fn drive(
             ) && state.codex_ack_continuations < 2
             {
                 let mut evidence = provider.continuation_policy().evidence(
-                    &Value::from(prompt),
+                    prompt,
                     "",
                     &text,
                     &agent.history,

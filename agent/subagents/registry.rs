@@ -309,3 +309,12 @@ crate::native::inputs::checks! {
         status_is_running ["status"] eq => "running",
     }
 }
+
+/// Registration time is not the start of execution.
+pub fn snapshot_started_at(record: &serde_json::Value) -> serde_json::Value {
+    if record["status"] == "queued" || !record["started_at"].is_number() {
+        serde_json::Value::Null
+    } else {
+        record["started_at"].clone()
+    }
+}

@@ -22,6 +22,15 @@ pub enum Outgoing {
     },
 }
 pub trait Handler {
+    /// Only a session owner can bind a process registry and a live child roster.
+    fn session_job(
+        &mut self,
+        _actor: &AuthorityConnection,
+        _method: &str,
+        _params: &Value,
+    ) -> ControlResult {
+        Err(AuthorityRefusal::new("unknown_method"))
+    }
     /// A dedicated owner path. Never forward a reload to a legacy handler.
     fn reload_mcp(&mut self, _actor: &AuthorityConnection, _params: &Value) -> ControlResult {
         Err(AuthorityRefusal::new("unknown_method"))
@@ -1583,5 +1592,18 @@ impl<
             }
         }
         self.host.call(a, m, p)
+    }
+}
+
+impl<
+        H: crate::terminal_backends::process_registry::ProcessHost,
+        D: crate::gateway::session_ancillary::JobOwner,
+    > Handler for crate::gateway::session_ancillary::SessionJobs<'_, H, D>
+{
+    fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
+        a.profile() == self.profile && a.subject() == self.subject && sid == self.session
+    }
+    fn session_job(&mut self, a: &AuthorityConnection, method: &str, p: &Value) -> ControlResult {
+        self.dispatch(a, method, p)
     }
 }

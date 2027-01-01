@@ -628,3 +628,347 @@ impl Host for JobRoutes<'_> {
         Ok(json!({"ok":true,"resumed":resumed}))
     }
 }
+use crate::hermes_cli::local_runtime::{
+    bootstrap::staged_in,
+    catalog::{recommended_entry, select_variant, CatalogEntry, QuantVariant},
+    estimator::HardwareBudget,
+    gguf::{model_id_from_stem, split_parts},
+    hardware::NvidiaSample,
+    hf_browse::{BrowseHost, Browser},
+};
+use std::{collections::BTreeSet, path::Path};
+
+pub fn human_gb(bytes: u64) -> String {
+    format!("{:.1} GB", bytes as f64 / (1u64 << 30) as f64)
+}
+pub fn context_label(tokens: u64) -> String {
+    format!("{}K", tokens / 1024)
+}
+
+pub fn hardware_view(
+    b: &HardwareBudget,
+    total: u64,
+    available: u64,
+    sample: Option<&NvidiaSample>,
+) -> Value {
+    let gpu = sample.filter(|_| !b.cpu_engine);
+    json!({"uma":b.uma,"vram_total_bytes":b.total_device_bytes,"vram_usable_bytes":b.usable_vram_bytes,
+ "ram_total_bytes":total,"ram_available_bytes":available,"vram_label":human_gb(b.total_device_bytes),
+ "gpu_name":gpu.map(|g|&g.gpu_name),"gpu_util_percent":gpu.map(|g|g.gpu_util_percent),"vram_used_bytes":gpu.map(|g|g.used_bytes)})
+}
+
+pub fn staged_row(file: &Path) -> Option<Value> {
+    let stem = file.file_name()?.to_str()?.strip_suffix(".gguf")?;
+    let id = model_id_from_stem(stem);
+    if id.is_empty() {
+        return None;
+    }
+    let parts = split_parts(file)
+        .ok()?
+        .unwrap_or_else(|| vec![file.to_owned()]);
+    if parts.first()?.as_path() != file {
+        return None;
+    }
+    let size = parts.iter().try_fold(0u64, |bytes, p| {
+        let meta = p.symlink_metadata().ok()?;
+        if !meta.is_file() {
+            return None;
+        }
+        bytes.checked_add(meta.len())
+    })?;
+    Some(json!({"id":id,"size_bytes":size,"size_label":human_gb(size)}))
+}
+
+pub fn staged_rows(dir: &Path) -> Vec<Value> {
+    staged_in(dir, true)
+        .iter()
+        .filter_map(|p| staged_row(p))
+        .collect()
+}
+
+pub fn active_model(config: &Value) -> Option<&str> {
+    let m = &config["model"];
+    if !matches_llamacpp_providers(&m["provider"].as_str()?.trim().to_ascii_lowercase()) {
+        return None;
+    }
+    ["default", "name"]
+        .into_iter()
+        .filter_map(|key| m[key].as_str())
+        .map(str::trim)
+        .find(|s| !s.is_empty())
+}
+
+pub fn resident_models(router: &Value, plans: &Value, properties: &Value) -> (Value, Value) {
+    let mut loaded = json!({});
+    let mut placement = json!({});
+    for row in router["data"].as_array().into_iter().flatten() {
+        let Some(id) = row["id"].as_str().filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let Some(status @ ("loaded" | "ready" | "loading")) = row["status"]["value"].as_str()
+        else {
+            continue;
+        };
+        loaded[id] = json!(status);
+    }
+    for (id, state) in loaded.as_object().into_iter().flatten() {
+        let mut facts = json!({});
+        if let Some(n) = plans[id]["window"].as_u64() {
+            facts["window"] = json!(n);
+            facts["window_label"] = json!(context_label(n));
+            facts["spilled"] = json!(plans[id]["spilled"] == true)
+        }
+        if state != "loading" {
+            let granted = &properties[id]["default_generation_settings"]["n_ctx"];
+            if let Some(n) = granted
+                .as_u64()
+                .or_else(|| granted.as_str()?.parse().ok())
+                .filter(|&n| n > 0)
+            {
+                facts["granted_window"] = json!(n);
+                facts["granted_window_label"] = json!(context_label(n))
+            }
+        }
+        if facts != json!({}) {
+            placement[id] = facts
+        }
+    }
+    (loaded, placement)
+}
+
+#[derive(Default)]
+pub struct RuntimeStatus {
+    pub config: Value,
+    pub configured_tag: String,
+    pub installed: Option<(String, String)>,
+    pub package_current: bool,
+    pub endpoint: Option<String>,
+    pub router: Value,
+    pub decisions: Value,
+    pub properties: Value,
+    pub loading: Value,
+    pub models_dir: String,
+    pub models: Vec<Value>,
+}
+impl RuntimeStatus {
+    pub fn tag(&self) -> &str {
+        self.installed
+            .as_ref()
+            .map(|(_, tag)| tag.as_str())
+            .unwrap_or(&self.configured_tag)
+    }
+    pub fn view(&self) -> Value {
+        let enabled = self.config["local_runtime"]["enabled"] == true;
+        let (loaded, placement) = if self.endpoint.is_some() {
+            resident_models(&self.router, &self.decisions, &self.properties)
+        } else {
+            (json!({}), json!({}))
+        };
+        let mut loading = json!({});
+        for (id, row) in self.loading.as_object().into_iter().flatten() {
+            if let (Some(stage), Some(value), Some(percent)) = (
+                row["stage"].as_str(),
+                row["value"].as_f64(),
+                row["percent"].as_u64(),
+            ) {
+                loading[id] = json!({"stage":stage,"value":value,"percent":percent.min(100)})
+            }
+        }
+        json!({"enabled":enabled,"tag":self.tag(),"configured_tag":self.configured_tag,
+ "update_available":enabled&&self.installed.is_some()&&!self.package_current,
+ "runtime_installed":self.installed.is_some(),"runtime_backend":self.installed.as_ref().map(|(b,_)|b),
+ "server_running":self.endpoint.is_some(),"server_base_url":self.endpoint.as_deref().filter(|url|!url.contains(['@','?','#'])),
+ "active_model_id":active_model(&self.config),"loaded_models":loaded,"loading":loading,
+ "placement":placement,"models":self.models,"models_dir":self.models_dir})
+    }
+}
+
+pub fn needs_engine(tag: &str, minimum: &str) -> bool {
+    let build = |s: &str| s.trim_start_matches('b').parse::<u64>().ok();
+    !minimum.is_empty() && !matches!((build(tag),build(minimum)),(Some(a),Some(b)) if a>=b)
+}
+#[derive(Default)]
+pub struct Inventory {
+    pub staged: BTreeSet<String>,
+    pub files: BTreeSet<String>,
+    pub assets: BTreeSet<String>,
+}
+impl Inventory {
+    pub fn installed(&self, e: &CatalogEntry, v: &QuantVariant) -> bool {
+        self.staged.contains(v.model_id())
+            && !v.files.is_empty()
+            && v.files.iter().all(|f| self.files.contains(f.local_name()))
+            && e.mmproj
+                .iter()
+                .chain(e.mtp_head.iter())
+                .all(|f| self.assets.contains(f.local_name()))
+    }
+}
+
+pub struct CatalogView<'a> {
+    pub entries: &'a [CatalogEntry],
+    pub budget: &'a HardwareBudget,
+    pub backend: &'a str,
+    pub tag: &'a str,
+    pub inventory: &'a Inventory,
+}
+impl CatalogView<'_> {
+    pub fn recommendation(&self) -> Option<(String, &'static str)> {
+        let candidates = self
+            .entries
+            .iter()
+            .filter(|e| !needs_engine(self.tag, &e.min_engine))
+            .cloned()
+            .collect::<Vec<_>>();
+        recommended_entry(&candidates, self.budget, self.backend)
+            .map(|(entry, reason)| (entry.id.clone(), reason))
+    }
+    pub fn view(&self) -> Value {
+        let pick = self.recommendation();
+        let models = self
+            .entries
+            .iter()
+            .map(|e| {
+                self.row(
+                    e,
+                    pick.as_ref()
+                        .filter(|(id, _)| id == &e.id)
+                        .map(|(_, reason)| *reason),
+                )
+            })
+            .collect::<Vec<_>>();
+        json!({"models":models})
+    }
+    fn row(&self, e: &CatalogEntry, reason: Option<&str>) -> Value {
+        let dl = e.variants.iter().find(|v| self.inventory.installed(e, v));
+        let mut row = json!({"id":e.id,"display_name":e.display_name,"description":e.description,
+ "native_context":e.n_ctx_train,"native_context_label":context_label(e.n_ctx_train),
+ "recommended":reason.is_some(),"recommended_reason":reason,
+ "downloaded":dl.is_some(),"downloaded_model_id":dl.map(QuantVariant::model_id),
+ "downloaded_quant":dl.map(|v|&v.quant),"mtp":e.mtp_capable(),"vision":e.mmproj.is_some(),
+ "needs_engine":needs_engine(self.tag,&e.min_engine),"min_engine":(!e.min_engine.is_empty()).then_some(&e.min_engine)});
+        let Some(choice) = select_variant(e, self.budget) else {
+            row["fits"] = json!(false);
+            row["fit_summary"] = json!("Needs more memory than this machine has");
+            if let Some(small) = e.variants.iter().min_by_key(|v| v.size_bytes()) {
+                let total = e.download_bytes(small);
+                row["size_bytes"] = json!(total);
+                row["size_label"] = json!(human_gb(total));
+                row["fit_detail"] = json!(format!(
+                    "{} ({}) exceeds available device and system memory",
+                    small.quant,
+                    human_gb(total)
+                ))
+            }
+            return row;
+        };
+        let v = choice.variant;
+        let total = e.download_bytes(v);
+        row["fits"] = json!(true);
+        row["size_bytes"] = json!(total);
+        row["size_label"] = json!(human_gb(total));
+        row["model_id"] = json!(v.model_id());
+        row["quant"] = json!(v.quant);
+        row["quant_validated"] = json!(v.validated);
+        row["variant_count"] = json!(e.variants.len());
+        let why = match choice.reason_key {
+            "best-large-window" => "fits with a large context window",
+            "best-fits" => "fits in device memory",
+            _ => "requires system memory and may run slower",
+        };
+        row["quant_reason"] = json!(format!("{} {why}", v.quant));
+        if let Ok(d) = e.launch_plan(v, self.budget).decision {
+            row["start_window"] = json!(d.window);
+            row["start_window_label"] = json!(context_label(d.window));
+            row["spilled"] = json!(d.spilled());
+            let mut shape = if d.window >= e.n_ctx_train {
+                format!("Full {} context", context_label(e.n_ctx_train))
+            } else {
+                format!(
+                    "Starts at {} and grows toward {}",
+                    context_label(d.window),
+                    context_label(e.n_ctx_train)
+                )
+            };
+            if d.spilled() {
+                shape.push_str(" (uses system memory and may run slower)")
+            }
+            row["fit_summary"] = json!(shape)
+        } else {
+            row["fit_summary"] = row["quant_reason"].clone()
+        }
+        row
+    }
+}
+
+pub trait ModelReader {
+    fn status(&self) -> Result<RuntimeStatus, u16>;
+    fn hardware(&self) -> Reply;
+    fn catalog(&self) -> Result<CatalogView<'_>, u16>;
+    /// Explicit opt-in only. The browse host checks every remote destination.
+    fn browser(&self) -> Option<(&Mutex<Browser>, &dyn BrowseHost)> {
+        None
+    }
+}
+pub struct ModelViews<'a> {
+    pub profiles: BTreeMap<String, &'a dyn ModelReader>,
+    pub default_profile: &'a str,
+}
+impl Host for ModelViews<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        settings_owner(call, self.default_profile).is_ok()
+            && call.principal.is_some_and(|p| p.local_owner)
+            && call.request.route.method == "GET"
+            && matches!(
+                call.request.route.operation,
+                "local_models_status"
+                    | "local_models_hardware"
+                    | "local_models_catalog"
+                    | "local_models_search"
+                    | "local_models_search_files"
+            )
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Reply {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let p = self
+            .profiles
+            .get(settings_owner(&call, self.default_profile)?)
+            .ok_or(404u16)?;
+        let args = call.arguments()?;
+        let op = call.request.route.operation;
+        match op {
+            "local_models_status" => return Ok(p.status()?.view()),
+            "local_models_hardware" => return p.hardware(),
+            "local_models_catalog" => return Ok(p.catalog()?.view()),
+            _ => {}
+        }
+        let q = args["q"].as_str().unwrap_or_default().trim();
+        if op == "local_models_search" && q.is_empty() {
+            return Ok(json!({"hits":[]}));
+        }
+        let (cache, host) = p.browser().ok_or(403u16)?;
+        if op == "local_models_search" {
+            let hits = cache
+                .lock()
+                .map_err(|_| 503u16)?
+                .search_models(host, q, args["limit"].as_i64().unwrap_or(20))
+                .map_err(|_| 502u16)?;
+            Ok(
+                json!({"hits":hits.into_iter().map(|v|json!({"repo":v.repo,"downloads":v.downloads,"likes":v.likes,"updated":v.updated,"gated":v.gated})).collect::<Vec<_>>()}),
+            )
+        } else {
+            let repo = args["repo"].as_str().ok_or(422u16)?;
+            let budget = p.catalog()?.budget.policy();
+            let files = cache
+                .lock()
+                .map_err(|_| 503u16)?
+                .priced_repo_files(host, repo, budget)
+                .map_err(|_| 502u16)?;
+            Ok(
+                json!({"files":files.into_iter().map(|g|json!({"label":g.label,"paths":g.paths,"total_bytes":g.total_bytes,"fit":g.fit})).collect::<Vec<_>>()}),
+            )
+        }
+    }
+}

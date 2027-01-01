@@ -460,12 +460,32 @@ pub fn response_frames(env: &Value) -> Result<Vec<Value>, &'static str> {
         if !added.is_object() {
             return Err("invalid response item");
         }
-        added["status"] = json!("in_progress");
-        if item["type"] == "message" {
+        let commentary = item["type"] == "message" && item["phase"] == "commentary";
+        if item["type"] != "function_call_output" && !commentary {
+            added["status"] = json!("in_progress");
+        }
+        if item["type"] == "reasoning" {
+            added["summary"] = json!([]);
+        }
+        if item["type"] == "message" && !commentary {
             added["content"] = json!([]);
         }
         frames.push(json!({"type":"response.output_item.added","output_index":i,"item":added,"sequence_number":frames.len()}));
-        if item["type"] == "message" {
+        if item["type"] == "reasoning" {
+            for (j, part) in item["summary"].as_array().into_iter().flatten().enumerate() {
+                if part["type"] != "summary_text" {
+                    continue;
+                }
+                let Some(text) = part["text"].as_str() else {
+                    continue;
+                };
+                for mut frame in summary_frames(item, i, j, text) {
+                    frame["sequence_number"] = frames.len().into();
+                    frames.push(frame);
+                }
+            }
+        }
+        if item["type"] == "message" && !commentary {
             for (j, part) in item["content"].as_array().into_iter().flatten().enumerate() {
                 if let Some(s) = part["text"].as_str() {
                     frames.push(json!({"type":"response.output_text.delta","delta":s,"output_index":i,"content_index":j,"item_id":item["id"],"sequence_number":frames.len(),"logprobs":[]}));
@@ -480,14 +500,31 @@ pub fn response_frames(env: &Value) -> Result<Vec<Value>, &'static str> {
     );
     Ok(frames)
 }
+fn summary_frames(item: &Value, index: usize, part: usize, text: &str) -> [Value; 4] {
+    let mut frames = [
+        json!({"type":"response.reasoning_summary_part.added","part":{"type":"summary_text","text":""}}),
+        json!({"type":"response.reasoning_summary_text.delta","delta":text}),
+        json!({"type":"response.reasoning_summary_text.done","text":text}),
+        json!({"type":"response.reasoning_summary_part.done","part":{"type":"summary_text","text":text}}),
+    ];
+    for frame in &mut frames {
+        frame["output_index"] = index.into();
+        frame["item_id"] = item["id"].clone();
+        frame["summary_index"] = part.into();
+    }
+    frames
+}
+
 /// A per-response event sequence. The host must commit terminal frames before publication.
 pub struct ResponsesStream {
     response_id: String,
+    counters: super::api_server_response_identity::Counters,
     model: String,
     created: u64,
     items: Vec<Value>,
     events: Vec<Value>,
     pending: std::collections::HashMap<String, usize>,
+    summary: Option<(usize, String)>,
     message: Option<usize>,
     text: String,
     terminal: Option<Value>,
@@ -504,15 +541,56 @@ impl ResponsesStream {
         );
         Self {
             response_id: response_id.into(),
+            counters: Default::default(),
             model: model.into(),
             created,
             items: vec![],
             events: vec![json!({"type":"response.created","sequence_number":0,"response":env})],
             pending: Default::default(),
+            summary: None,
             message: None,
             text: String::new(),
             terminal: None,
         }
+    }
+    /// The local observer only authorizes lifecycle information. Never
+    /// forward provider arguments, result text, debug fields or tool previews.
+    pub(super) fn observe_local(&mut self, event: &Value) {
+        let Some(name) = event["tool"]
+            .as_str()
+            .filter(|s| !s.is_empty() && !s.starts_with('_'))
+        else {
+            return;
+        };
+        let Some(id) = event["tool_call_id"].as_str().filter(|s| !s.is_empty()) else {
+            return;
+        };
+        match event["event"].as_str() {
+            Some("tool.started") if self.pending.is_empty() && self.items.len() < 512 => {
+                let _ = self.emit_tool_started(id, name, "{}");
+            }
+            Some("tool.completed")
+                if self
+                    .pending
+                    .get(id)
+                    .is_some_and(|&i| self.items[i]["name"] == name) =>
+            {
+                let text = if event["error"] == true {
+                    "failed"
+                } else {
+                    "completed"
+                };
+                let _ = self.emit_tool_completed(id, text);
+            }
+            _ => {}
+        }
+    }
+    pub(super) fn committed_tools(&self) -> Vec<Value> {
+        let mut items = self.items.clone();
+        if !self.pending.is_empty() {
+            items.pop();
+        }
+        items
     }
     pub fn events(&self) -> &[Value] {
         &self.events
@@ -527,11 +605,15 @@ impl ResponsesStream {
             return Err("response already settled");
         }
         let i = self.items.len();
-        let mut proposed = self.items.clone();
-        proposed.push(item);
-        let item = identify_output(&proposed, &self.response_id)?
-            .pop()
-            .ok_or("missing output ID")?;
+        let mut item = item;
+        item["id"] = super::api_server_response_identity::next_item_id(
+            &self.response_id,
+            &mut self.counters,
+            item["type"].as_str().ok_or("missing output type")?,
+            item["call_id"].as_str(),
+            item["phase"] == "commentary",
+        )?
+        .into();
         self.emit(
             "response.output_item.added",
             json!({"output_index":i,"item":item}),
@@ -546,10 +628,44 @@ impl ResponsesStream {
             json!({"output_index":i,"item":self.items[i]}),
         );
     }
+    /// Only a summary approved for display by the host may enter this
+    /// channel. Private provider reasoning is never read from the result.
+    pub fn emit_summary_delta(&mut self, text: &str) -> Result<(), &'static str> {
+        if self.terminal.is_some() {
+            return Err("response already settled");
+        }
+        if text.is_empty() {
+            return Ok(());
+        }
+        let (i, first) = if let Some((i, buf)) = self.summary.as_mut() {
+            buf.push_str(text);
+            (*i, false)
+        } else {
+            let i = self.add(json!({"type":"reasoning","status":"in_progress","summary":[]}))?;
+            self.summary = Some((i, text.into()));
+            (i, true)
+        };
+        let [added, delta, _, _] = summary_frames(&self.items[i], i, 0, text);
+        if first {
+            self.emit("response.reasoning_summary_part.added", added);
+        }
+        self.emit("response.reasoning_summary_text.delta", delta);
+        Ok(())
+    }
+    fn close_summary(&mut self) {
+        if let Some((i, text)) = self.summary.take() {
+            let [_, _, done, part] = summary_frames(&self.items[i], i, 0, &text);
+            self.items[i]["summary"] = json!([part["part"]]);
+            self.emit("response.reasoning_summary_text.done", done);
+            self.emit("response.reasoning_summary_part.done", part);
+            self.done(i);
+        }
+    }
     pub fn emit_text_delta(&mut self, text: &str) -> Result<(), &'static str> {
         if self.terminal.is_some() {
             return Err("response already settled");
         }
+        self.close_summary();
         let i = if let Some(i) = self.message {
             i
         } else {
@@ -564,6 +680,7 @@ impl ResponsesStream {
         Ok(())
     }
     pub fn emit_commentary(&mut self, text: &str) -> Result<(), &'static str> {
+        self.close_summary();
         let mut item = message_item(text);
         item["phase"] = json!("commentary");
         let i = self.add(item)?;
@@ -579,6 +696,7 @@ impl ResponsesStream {
         if call_id.is_empty() || self.pending.contains_key(call_id) {
             return Err("missing or duplicate tool call ID");
         }
+        self.close_summary();
         let i=self.add(json!({"type":"function_call","status":"in_progress","call_id":call_id,"name":name,"arguments":approved_arguments}))?;
         self.pending.insert(call_id.into(), i);
         Ok(())
@@ -604,6 +722,7 @@ impl ResponsesStream {
         if let Some(env) = &self.terminal {
             return Ok(env.clone());
         }
+        self.close_summary();
         let mut status = response_status(result);
         if !self.pending.is_empty() && status == "completed" {
             status = "incomplete";
@@ -729,6 +848,7 @@ impl ChatToolProgress {
 #[derive(Clone)]
 pub struct CompletionRequest {
     pub(super) store: bool,
+    pub(super) responses: bool,
     pub(super) previous: Option<String>,
     pub(super) conversation: Option<String>,
     pub(super) explicit_history: bool,
@@ -903,6 +1023,7 @@ impl CompletionRequest {
         }
         Ok(Self {
             store,
+            responses: !run && !chat,
             previous: previous.map(str::to_owned),
             conversation: conversation.map(str::to_owned),
             explicit_history,
@@ -926,6 +1047,13 @@ impl CompletionRequest {
             state["created_at"].as_f64().unwrap_or_default() as u64,
         ))
     }
+    pub(super) fn local_stream(&self, state: &Value) -> Option<ResponsesStream> {
+        if !self.responses {
+            return None;
+        }
+        let (id, created) = self.identity(state).ok()?;
+        Some(ResponsesStream::new(&id, LOCAL_MODEL, created))
+    }
     pub fn snapshot(&self, state: &Value) -> Result<Value, &'static str> {
         let (id, created) = self.identity(state)?;
         if state["status"] != "completed" {
@@ -941,12 +1069,17 @@ impl CompletionRequest {
             ));
         }
         let item = json!({"id":format!("msg_{}",state["run_id"].as_str().unwrap_or_default()),"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":output,"annotations":[]}]});
+        let mut items = state["response_items"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        items.push(item);
         let mut env = response_envelope(
             &id,
             "amateras",
             created,
             "completed",
-            &[item],
+            &items,
             &state["usage"],
         );
         env["store"] = self.store.into();
@@ -970,6 +1103,13 @@ impl CompletionRequest {
     }
     /// Emit only the committed answer. Drafts can be invalidated by approval, a retry, or a failed write.
     pub fn terminal_frames(&self, state: &Value) -> Result<String, &'static str> {
+        self.terminal_after(state, 0)
+    }
+    pub(super) fn terminal_after(
+        &self,
+        state: &Value,
+        emitted: usize,
+    ) -> Result<String, &'static str> {
         let (id, created) = self.identity(state)?;
         if state["status"] == "running" {
             return Err("run not terminal");
@@ -988,13 +1128,13 @@ impl CompletionRequest {
                 response_envelope(&id, "amateras", created, "failed", &[], &state["usage"]);
             env["error"] = error;
             return sse_frame(
-                &json!({"type":"response.failed","sequence_number":1,"response":env}),
+                &json!({"type":"response.failed","sequence_number":emitted+1,"response":env}),
             );
         }
         let snapshot = self.snapshot(state)?;
         if !self.chat {
             let mut wire = String::new();
-            for frame in response_frames(&snapshot)?.iter().skip(1) {
+            for frame in response_frames(&snapshot)?.iter().skip(1 + emitted) {
                 wire.push_str(&sse_frame(frame)?);
             }
             return Ok(wire);

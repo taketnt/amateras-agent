@@ -1040,3 +1040,201 @@ impl<H: Handler, O: CreationHost> Handler for WithCreation<'_, H, O> {
         Ok(value)
     }
 }
+
+use super::profile_roster_cache::{Reader, RosterCache};
+use crate::{
+    gateway::{
+        session_controls::{denied, invalid, ControlResult},
+        session_group_controls,
+    },
+    hermes_cli::{
+        isolated_scope::scope_to_launch_profile,
+        profiles::{get_profile_dir, list_profile_names},
+    },
+    persistence::sqlite::conversation::sessions::roster,
+};
+
+/// The host holds a lease on the homes for the duration of the call and
+/// advances generation on every change of reader privileges or installation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RosterScope {
+    pub subject: String,
+    pub profile: String,
+    pub generation: u64,
+    pub root: PathBuf,
+    pub discover: bool,
+    /// Only an authenticated sibling route grants access to its sessions.
+    pub routes: BTreeSet<String>,
+    pub install_id: String,
+    pub machine_name: String,
+    pub bot_mode_protocol: bool,
+}
+
+#[derive(Default)]
+pub struct RosterDetails {
+    pub provider: Option<String>,
+    pub model: Option<String>,
+    pub bot_title: String,
+    pub skill_count: u64,
+}
+
+pub trait RosterHost {
+    fn roster_scope(&self, a: &AuthorityConnection) -> ControlResult<RosterScope>;
+    fn decode_profile(&self, text: &str) -> Option<Value>;
+    /// Return the last known inventory. Do not scan skills during a poll.
+    fn launch_details(&self, scope: &RosterScope) -> RosterDetails;
+}
+
+pub struct WithRoster<'a, H, O> {
+    pub host: &'a mut H,
+    pub owner: &'a O,
+    pub cache: &'a mut RosterCache,
+}
+
+fn public_meta(doc: &Value) -> Value {
+    let names: Vec<_> = doc["previous_names"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|s| valid_id(s))
+        .collect();
+    let mut fields = json!({"ui_meta_revisions":revisions(doc),
+        "previous_names":names,
+        "description":doc["description"].as_str().unwrap_or_default().trim(),
+        "display_name":doc["display_name"].as_str().unwrap_or_default()});
+    if doc["ui_meta"].as_object().is_some_and(|m| !m.is_empty()) {
+        fields["ui_meta"] = doc["ui_meta"].clone();
+    }
+    fields
+}
+
+fn roster_sessions(home: &Path, reader: &Reader) -> Option<Value> {
+    let db = home.join("state.db");
+    if !regular(&db).ok()? {
+        return None;
+    }
+    for sidecar in ["state.db-wal", "state.db-shm", "state.db-journal"] {
+        regular(&home.join(sidecar)).ok()?;
+    }
+    roster::read(&db, (!reader.operator).then_some(reader.subject.as_str())).ok()
+}
+
+fn directory(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
+}
+impl<H, O: RosterHost> WithRoster<'_, H, O> {
+    fn list(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        const METHOD: &str = "profiles.list";
+        session_group_controls::validate(a, METHOD, p)?;
+        let spec = v1(METHOD).ok_or_else(invalid)?;
+        spec.check_input(p).map_err(|_| invalid())?;
+        let include = p["include_sessions"].as_bool().unwrap_or(true);
+        let scope = self.owner.roster_scope(a)?;
+        let root = &scope.root;
+        if config_backend::user_config_ignored()
+            || scope.subject != a.subject()
+            || scope.profile != a.profile()
+            || !valid_id(&scope.profile)
+            || !root.is_absolute()
+            || !directory(root)
+            || fs::canonicalize(root).as_ref().ok() != Some(root)
+        {
+            return Err(denied());
+        }
+        let profiles = root.join("profiles");
+        let named = directory(&profiles);
+        if scope.profile != "default" && !named {
+            return Err(denied());
+        }
+        let mut names = vec![scope.profile.clone()];
+        if scope.discover && named {
+            names.extend(list_profile_names(root).unwrap_or_default());
+        }
+        names.extend(scope.routes.iter().cloned());
+        let names = scope_to_launch_profile(names, String::as_str);
+        if !names.contains(&scope.profile) {
+            return Err(denied());
+        }
+        let mut seen = BTreeSet::new();
+        let mut rows = Vec::new();
+        for name in names {
+            if !valid_id(&name) || !seen.insert(name.clone()) || (!named && name != "default") {
+                continue;
+            }
+            let home = get_profile_dir(root, &name).map_err(|_| denied())?;
+            let launch = name == scope.profile;
+            if !directory(&home)
+                || fs::canonicalize(&home).as_ref().ok() != Some(&home)
+                || !crate::hermes_cli::profiles::profile_exists(root, &name)
+            {
+                if launch {
+                    return Err(denied());
+                }
+                continue;
+            }
+            let reader = Reader {
+                subject: scope.subject.clone(),
+                profile: name.clone(),
+                generation: scope.generation,
+                operator: launch && a.allows("session:operator"),
+            };
+            let meta = self
+                .cache
+                .metadata(&home, &reader, || {
+                    let bytes =
+                        read(&home.join("profile.yaml"), DOCUMENT, Failure::Read).ok()??;
+                    let text = std::str::from_utf8(&bytes)
+                        .ok()?
+                        .trim_start_matches('\u{feff}');
+                    let doc = self.owner.decode_profile(text)?;
+                    doc.is_object().then(|| public_meta(&doc))
+                })
+                .unwrap_or_else(|| public_meta(&Value::Null));
+            let details = if launch {
+                self.owner.launch_details(&scope)
+            } else {
+                RosterDetails::default()
+            };
+            let mut row = json!({"name":name,"is_default":name=="default","path":home.to_string_lossy(),
+                "model":details.model,"provider":details.provider,"skill_count":details.skill_count,
+                "has_avatar":avatars(&home,Failure::Read).is_ok_and(|v|!v.is_empty())});
+            let object = row.as_object_mut().expect("profile object");
+            object.extend(meta.as_object().expect("metadata").clone());
+            if launch
+                && name == "default"
+                && details.bot_title.trim().is_empty()
+                && object["display_name"]
+                    .as_str()
+                    .is_some_and(|s| s.trim().is_empty())
+                && !scope.machine_name.trim().is_empty()
+            {
+                object.insert("display_name".into(), json!(scope.machine_name));
+                object.insert("display_name_from_machine".into(), json!(true));
+            }
+            if include && (launch || scope.routes.contains(&name)) {
+                let fields=self.cache.sessions(&home,&reader,||roster_sessions(&home,&reader))
+                    .unwrap_or_else(||json!({"last_session":null,"canonical_session":null,"worker_session":null}));
+                object.extend(fields.as_object().ok_or_else(invalid)?.clone());
+            }
+            rows.push(row);
+        }
+        if self.owner.roster_scope(a)? != scope || config_backend::user_config_ignored() {
+            return Err(denied());
+        }
+        let value = json!({"profiles":rows,"install_id":scope.install_id,"bot_mode_protocol":scope.bot_mode_protocol});
+        spec.check_output(&value).map_err(|_| invalid())?;
+        Ok(value)
+    }
+}
+
+impl<H: Handler, O: RosterHost> Handler for WithRoster<'_, H, O> {
+    super::method_ctx::mounted!(host);
+    fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        if m == "profiles.list" {
+            self.list(a, p)
+        } else {
+            self.host.call(a, m, p)
+        }
+    }
+}

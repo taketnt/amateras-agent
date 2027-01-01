@@ -2956,6 +2956,7 @@ pub mod tui_gateway {
     pub mod methods_subagents;
     pub mod methods_tools;
     pub mod methods_tools_plugin_servers;
+    pub mod profile_roster_cache;
     pub mod project_tree;
     pub mod project_tree_paging;
     pub mod prompt_attachments;

@@ -222,6 +222,10 @@ impl Transport {
                     .session(p, cap)
                     .and_then(|_| host.session_job(&self.actor, method, p))
             }
+            "approval.pending" | "approval.received" => self
+                .actor
+                .session(p, "session:read")
+                .and_then(|_| host.approval_replay(&self.actor, p, method == "approval.received")),
             "reload.mcp" => self
                 .actor
                 .authorize("session:control", p)

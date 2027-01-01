@@ -269,3 +269,341 @@ crate::native::inputs::checks! {
         has_notify_failed ["notify_failed"] truthy,
     }
 }
+
+use super::notify_lease::NotifyLease;
+use crate::gateway::approval_actor::{Actor, Authority};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    sync::{
+        mpsc::{self, Receiver, Sender},
+        Arc, Mutex,
+    },
+};
+
+/// A withdrawal or expiry is not a denial by the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Settlement {
+    Answer {
+        choice: Choice,
+        include: Option<Vec<i64>>,
+        reason: Option<String>,
+    },
+    Withdrawn(String),
+    Expired,
+}
+
+struct Delivery {
+    answer: Sender<Settlement>,
+    observers: Vec<Sender<Settlement>>,
+}
+type Ticket = Arc<Mutex<Option<Delivery>>>;
+
+// A revoked dispatch lease and an answer may race. Taking the sender is the
+// commit point. No host callback runs while the ticket is locked.
+fn finish(ticket: &Ticket, result: Settlement) -> bool {
+    let Some(delivery) = ticket.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        return false;
+    };
+    let delivered = delivery.answer.send(result.clone()).is_ok();
+    for observer in delivery.observers {
+        let _ = observer.send(result.clone());
+    }
+    delivered
+}
+
+struct Waiting {
+    route: String,
+    id: String,
+    authority: Authority,
+    ticket: Ticket,
+    deadline: Option<f64>,
+    background: bool,
+    optional: bool,
+    card_deny_only: bool,
+    text_deny_only: bool,
+    session: bool,
+    permanent: bool,
+    jobs: BTreeSet<i64>,
+}
+impl Waiting {
+    fn active(&self) -> bool {
+        self.ticket.lock().is_ok_and(|v| v.is_some())
+    }
+    fn decision(
+        &self,
+        choice: Choice,
+        include: Option<&[i64]>,
+        reason: Option<&str>,
+    ) -> Result<Settlement, &'static str> {
+        let choice = match choice {
+            Choice::Always if !self.permanent => {
+                if self.session {
+                    Choice::Session
+                } else {
+                    Choice::Once
+                }
+            }
+            Choice::Session if !self.session => return Err("invalid_params"),
+            choice => choice,
+        };
+        let include = match include {
+            Some(indices)
+                if !self.jobs.is_empty() && indices.iter().all(|i| self.jobs.contains(i)) =>
+            {
+                Some(
+                    indices
+                        .iter()
+                        .copied()
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .collect(),
+                )
+            }
+            Some(_) => return Err("invalid_params"),
+            None => None,
+        };
+        Ok(Settlement::Answer {
+            choice,
+            include,
+            reason: reason.filter(|s| !s.is_empty()).map(String::from),
+        })
+    }
+}
+
+/// One owner-loop queue per session incarnation. Call tick with owner time
+/// before inspecting it. Entries retain only decision metadata, not commands.
+#[derive(Default)]
+pub struct GatewayQueue {
+    waiting: VecDeque<Waiting>,
+    used: HashSet<String>,
+    now: Option<f64>,
+}
+impl GatewayQueue {
+    pub fn tick(&mut self, now: f64) -> Result<(), &'static str> {
+        if !now.is_finite() || self.now.is_some_and(|prior| prior > now) {
+            return Err("invalid_params");
+        }
+        self.now = Some(now);
+        self.waiting.retain(|w| {
+            if w.deadline.is_some_and(|t| now >= t) {
+                finish(&w.ticket, Settlement::Expired);
+            }
+            w.active()
+        });
+        Ok(())
+    }
+    pub(crate) fn enqueue(
+        &mut self,
+        route: &str,
+        shown: &Value,
+        authority: Authority,
+        lease: Option<&NotifyLease>,
+    ) -> Receiver<Settlement> {
+        let (tx, rx) = mpsc::channel();
+        let ticket = Arc::new(Mutex::new(Some(Delivery {
+            answer: tx,
+            observers: vec![],
+        })));
+        if let Some(lease) = lease {
+            let weak = Arc::downgrade(&ticket);
+            lease.on_cancel(move || {
+                if let Some(ticket) = weak.upgrade() {
+                    finish(&ticket, Settlement::Withdrawn("dispatch_ended".into()));
+                }
+            });
+        }
+        let id = shown["prompt_id"]
+            .as_str()
+            .expect("validated prompt")
+            .to_owned();
+        let offered = |word: &str| {
+            shown["choices"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|v| v == word))
+        };
+        self.used.insert(id.clone());
+        self.waiting.push_back(Waiting {
+            route: route.into(),
+            id,
+            authority,
+            ticket,
+            deadline: shown["deadline_at"].as_f64(),
+            background: lease.is_some(),
+            optional: shown["optional"] == true,
+            card_deny_only: true,
+            text_deny_only: false,
+            session: offered("session"),
+            permanent: offered("always"),
+            jobs: shown["jobs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v["index"].as_i64())
+                .collect(),
+        });
+        rx
+    }
+    pub(crate) fn is_empty(&self) -> bool {
+        self.waiting.is_empty()
+    }
+    pub fn owns(&self, id: &str) -> bool {
+        self.used.contains(id)
+    }
+    pub fn route(&self, id: &str) -> Option<&str> {
+        self.waiting
+            .iter()
+            .find(|w| w.id == id && w.active())
+            .map(|w| w.route.as_str())
+    }
+    pub fn acknowledged(&self, route: &str, id: &str) -> bool {
+        self.route(id) == Some(route)
+    }
+    pub fn blocking_count(&self) -> usize {
+        self.waiting
+            .iter()
+            .filter(|w| !w.optional && w.active())
+            .count()
+    }
+    pub fn pending_ids(&self, route: &str) -> Vec<&str> {
+        self.waiting
+            .iter()
+            .filter(|w| w.route == route && w.active())
+            .map(|w| w.id.as_str())
+            .collect()
+    }
+    fn entry(&mut self, route: &str, id: &str) -> Option<&mut Waiting> {
+        self.waiting
+            .iter_mut()
+            .find(|w| w.route == route && w.id == id && w.active())
+    }
+    pub fn observe(&mut self, route: &str, id: &str) -> Option<Receiver<Settlement>> {
+        let entry = self.entry(route, id)?;
+        let (tx, rx) = mpsc::channel();
+        entry.ticket.lock().ok()?.as_mut()?.observers.push(tx);
+        Some(rx)
+    }
+    pub fn withdraw(&mut self, route: &str, id: &str, cause: &str) -> bool {
+        self.entry(route, id)
+            .is_some_and(|w| finish(&w.ticket, Settlement::Withdrawn(cause.into())))
+    }
+    fn cancel(&mut self, select: impl Fn(&Waiting) -> bool, cause: &str) -> usize {
+        let mut count = 0;
+        self.waiting.retain(|w| {
+            if select(w) && finish(&w.ticket, Settlement::Withdrawn(cause.into())) {
+                count += 1
+            }
+            w.active()
+        });
+        count
+    }
+    pub fn end_turn(&mut self, route: &str) -> usize {
+        self.cancel(|w| w.route == route && !w.background, "turn_ended")
+    }
+    pub fn dismiss_optional(&mut self, route: &str, cause: &str) -> usize {
+        self.cancel(|w| w.route == route && w.optional, cause)
+    }
+    pub fn restrict_text(&mut self, route: &str, id: &str) {
+        if let Some(w) = self.entry(route, id) {
+            w.text_deny_only = true;
+            w.card_deny_only = true;
+        }
+    }
+    pub fn card_rendered(&mut self, route: &str, id: &str, complete: bool) {
+        if let Some(w) = self.entry(route, id) {
+            w.card_deny_only = !complete;
+        }
+    }
+    pub fn answer_card(
+        &mut self,
+        route: &str,
+        id: &str,
+        actor: &Actor,
+        admitted: bool,
+        choice: Choice,
+    ) -> Result<bool, &'static str> {
+        let Some(w) = self.entry(route, id) else {
+            return Ok(false);
+        };
+        if (choice != Choice::Deny && w.card_deny_only)
+            || !w.authority.may_answer(actor, choice, admitted)
+        {
+            return Ok(false);
+        }
+        let answer = w.decision(choice, None, None)?;
+        Ok(finish(&w.ticket, answer))
+    }
+    /// Validate the complete selection before waking any waiter. A stale
+    /// request never selects the next entry on the route.
+    pub fn answer_text(
+        &mut self,
+        route: &str,
+        actor: &Actor,
+        reply: TextReply<'_>,
+    ) -> Result<Vec<Choice>, &'static str> {
+        if reply.include.is_some() && reply.ids.len() != 1 {
+            return Err("invalid_params");
+        }
+        let mut seen = HashSet::new();
+        let mut plan = vec![];
+        for id in reply.ids {
+            if !seen.insert(id) {
+                continue;
+            }
+            let Some(w) = self
+                .waiting
+                .iter()
+                .find(|w| w.route == route && w.id == *id && w.active())
+            else {
+                continue;
+            };
+            if (reply.choice != Choice::Deny && w.text_deny_only)
+                || !w.authority.may_answer(actor, reply.choice, reply.admitted)
+            {
+                return Err("permission_denied");
+            }
+            plan.push((
+                &w.ticket,
+                w.decision(reply.choice, reply.include, reply.reason)?,
+            ));
+        }
+        let mut granted = vec![];
+        for (ticket, decision) in plan {
+            if let Settlement::Answer { choice, .. } = decision {
+                if finish(ticket, decision) {
+                    granted.push(choice)
+                }
+            }
+        }
+        Ok(granted)
+    }
+    pub(crate) fn answer_viewer(
+        &mut self,
+        id: &str,
+        choice: Choice,
+        include: Option<&[i64]>,
+    ) -> Result<bool, &'static str> {
+        let Some(w) = self.waiting.iter().find(|w| w.id == id && w.active()) else {
+            return Ok(false);
+        };
+        if (choice == Choice::Always && !w.permanent)
+            || (choice != Choice::Deny
+                && !w.jobs.is_empty()
+                && include.is_none_or(<[i64]>::is_empty))
+        {
+            return Err("invalid_params");
+        }
+        Ok(finish(&w.ticket, w.decision(choice, include, None)?))
+    }
+}
+impl Drop for GatewayQueue {
+    fn drop(&mut self) {
+        self.cancel(|_| true, "owner_ended");
+    }
+}
+pub struct TextReply<'a> {
+    pub ids: &'a [String],
+    pub choice: Choice,
+    pub admitted: bool,
+    pub include: Option<&'a [i64]>,
+    pub reason: Option<&'a str>,
+}

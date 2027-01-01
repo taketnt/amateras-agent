@@ -176,6 +176,10 @@ const fn incoming<I: Spec>(kind: Kind, name: &'static str) -> Contract {
 pub const PLUGIN_CAPABILITY: &str = "plugin-rpc-v1";
 pub static CONTRACTS: &[Contract] = &[
     rpc::<
+        profiles_vault_complete_foreign_subagents::CompletePathParams,
+        profiles_vault_complete_foreign_subagents::CompletionItemsResult,
+    >(Kind::Method, "complete.path"),
+    rpc::<
         profiles_vault_complete_foreign_subagents::CompleteSlashParams,
         profiles_vault_complete_foreign_subagents::CompleteSlashResult,
     >(Kind::Method, "complete.slash"),
@@ -1273,7 +1277,7 @@ mod tests {
     #[test]
     fn every_transport_has_unique_names_and_complete_pairs() {
         for (kind, count) in [
-            (Kind::Method, 187),
+            (Kind::Method, 188),
             (Kind::Canonical, 68),
             (Kind::Namespace, 1),
             (Kind::ServerRequest, 5),
@@ -1312,6 +1316,15 @@ mod tests {
             lookup(Kind::Method, "session.create").unwrap().input.name,
             "SessionCreateParams"
         );
+        let path = v1("complete.path").unwrap();
+        assert!(path
+            .check_input(&serde_json::json!({"word":"@file:src/","session_id":"s","cwd":"."}))
+            .is_ok());
+        assert!(path.check_input(&serde_json::json!({"word":1})).is_err());
+        assert!(path.check_output(&serde_json::json!({"items":[{"text":"@file:src/main.rs","display":"main.rs","meta":""}]})).is_ok());
+        assert!(path
+            .check_output(&serde_json::json!({"items":[{"display":"no text"}]}))
+            .is_err());
         assert_eq!(v1("ping").unwrap().kind, Kind::Method);
         assert_eq!(v1("plugin.test.run").unwrap().kind, Kind::Namespace);
         assert!(v1("plugin..run").is_none());
@@ -1323,7 +1336,6 @@ mod tests {
             "voice.record",
             "wake.start",
             "pet.select",
-            "complete.path",
         ] {
             assert!(v1(name).is_none());
         }

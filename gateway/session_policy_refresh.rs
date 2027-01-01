@@ -25,7 +25,7 @@ fn names(v: &Value) -> BTreeSet<String> {
         .map(str::to_owned)
         .collect()
 }
-fn terminal_uses_host_cwd(terminal: &Value) -> bool {
+pub(crate) fn terminal_uses_host_cwd(terminal: &Value) -> bool {
     let backend = terminal["TERMINAL_ENV"]
         .as_str()
         .unwrap_or("local")

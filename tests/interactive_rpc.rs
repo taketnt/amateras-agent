@@ -219,7 +219,9 @@ fn replay_honors_byte_limits_gaps_and_epoch_changes() {
 fn exported_contract_references_resolve() {
     let doc = registry::openrpc();
     let schemas = doc["components"]["schemas"].as_object().unwrap();
-    assert_eq!(schemas.len(), 750);
+    assert_eq!(schemas.len(), 752);
+    assert!(schemas.contains_key("CompletePathParams"));
+    assert!(schemas.contains_key("CompletionItemsResult"));
     assert_eq!(
         schemas["ConnectorsListParams"]["properties"]["owner"]["discriminator"]["propertyName"],
         "type"
@@ -448,4 +450,203 @@ fn discovery_filters_commands_tools_and_scoped_sessions() {
         t.dispatch(&mut h, &req("tools.list", json!({"session_id":"other"})))["error"]["code"],
         4001
     )
+}
+
+struct CompletionRoot(std::path::PathBuf);
+impl CompletionRoot {
+    fn new() -> Self {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "complete-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir(&root).unwrap();
+        Self(root)
+    }
+    fn file(&self, path: &str) {
+        let full = self.0.join(path);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, "").unwrap();
+    }
+    fn query(&self, terminal: Value, p: Value) -> Value {
+        use amateras_agent::{
+            tools::registry::{Names, ToolRegistry},
+            tui_gateway::{command_discovery::Catalog, methods_tools::Discovery},
+        };
+        let registry = ToolRegistry::default();
+        let visible = Names::default();
+        let catalog = Catalog::default();
+        let mut h = Discovery::new(
+            "user",
+            "default",
+            Some("s"),
+            &catalog,
+            &registry,
+            &visible,
+            &visible,
+        )
+        .with_workspace(&self.0, &terminal);
+        transport().dispatch(&mut h, &req("complete.path", p))
+    }
+    fn items(&self, word: &str) -> Value {
+        let reply = self.query(
+            json!({}),
+            json!({"session_id":"s","word":word,"cwd":"/wrong"}),
+        );
+        assert!(reply["result"]["items"].is_array(), "{reply}");
+        reply["result"]["items"].clone()
+    }
+}
+impl Drop for CompletionRoot {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).unwrap()
+    }
+}
+#[test]
+fn path_rpc_directives_and_plain_listing() {
+    let root = CompletionRoot::new();
+    root.file("src/日本語.rs");
+    root.file("start.txt");
+    root.file(".hidden");
+    assert_eq!(root.items("@").as_array().unwrap().len(), 6);
+    assert_eq!(root.items(""), json!([]));
+    assert_eq!(
+        root.items("./S"),
+        json!([
+        {"text":"./src/","display":"src/","meta":"dir"},
+        {"text":"./start.txt","display":"start.txt","meta":""}])
+    );
+    assert_eq!(root.items("@s")[0]["text"], "@folder:src/");
+    assert_eq!(root.items("@folder")[0]["text"], "@folder:src/");
+    assert_eq!(
+        root.items("@file:s"),
+        json!([{"text":"@file:start.txt","display":"start.txt","meta":""}])
+    );
+    assert_eq!(root.items("@file:src/日")[0]["text"], "@file:src/日本語.rs");
+    assert_eq!(root.items("@/src/")[0]["text"], "@file:src/日本語.rs");
+    assert_eq!(root.items("@url:x"), json!([]));
+}
+#[test]
+fn path_rpc_ownership_and_input() {
+    let root = CompletionRoot::new();
+    root.file("source.txt");
+    for p in [
+        json!({"session_id":"other","word":"s"}),
+        json!({"session_id":"s","profile":"other","word":"s"}),
+        json!({"session_id":"s","word":12}),
+        json!({"session_id":"s","word":"s","extra":"x"}),
+    ] {
+        let v = root.query(json!({}), p);
+        assert!(v.get("error").is_some(), "{v}");
+    }
+    assert_eq!(
+        root.query(json!({}), json!({"word":"s"}))["result"]["items"],
+        json!([])
+    );
+}
+#[test]
+fn path_rpc_frozen_terminal_policy() {
+    let root = CompletionRoot::new();
+    root.file("secret");
+    let p = json!({"word":"s","session_id":"s"});
+    for backend in [json!("ssh"), json!("docker"), json!("modal"), json!(true)] {
+        assert_eq!(
+            root.query(json!({"TERMINAL_ENV":backend}), p.clone())["result"]["items"],
+            json!([])
+        );
+    }
+    let mounted = json!({"TERMINAL_ENV":"docker","TERMINAL_DOCKER_MOUNT_CWD_TO_WORKSPACE":"yes"});
+    assert_eq!(
+        root.query(mounted, p)["result"]["items"][0]["text"],
+        "secret"
+    );
+}
+#[test]
+fn path_search_rank_and_folders() {
+    let root = CompletionRoot::new();
+    for file in [
+        "src/appChrome.rs",
+        "chrome",
+        "ChromeTabs",
+        "xchrome.rs",
+        "x_c_h_r_o_m_e",
+        "deps/Chrome/other",
+    ] {
+        root.file(file)
+    }
+    let rows = root.items("@chrome");
+    let names: Vec<_> = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "@folder:deps/Chrome/",
+            "@file:chrome",
+            "@file:ChromeTabs",
+            "@file:src/appChrome.rs",
+            "@file:xchrome.rs",
+            "@file:x_c_h_r_o_m_e"
+        ]
+    );
+    assert_eq!(rows[3]["meta"], "src");
+    assert_eq!(root.items("@folder:ch"), json!([]));
+}
+#[test]
+fn path_search_excludes_hidden_and_generated() {
+    let root = CompletionRoot::new();
+    for name in [
+        ".hidden/file.txt",
+        "node_modules/file.txt",
+        "target/file.txt",
+        "build/file.txt",
+        ".file.txt",
+        "real/file.txt",
+    ] {
+        root.file(name)
+    }
+    assert_eq!(
+        root.items("@file:fi"),
+        json!([{"text":"@file:real/file.txt","display":"file.txt","meta":"real"}])
+    );
+    assert_eq!(root.items("@.fi")[0]["text"], "@file:.file.txt");
+    assert_eq!(root.items("@folder:").as_array().unwrap().len(), 2);
+}
+#[test]
+fn path_search_limit() {
+    let root = CompletionRoot::new();
+    for n in 0..40 {
+        root.file(&format!("item{n:02}"))
+    }
+    for query in ["i", "@it"] {
+        let v = root.items(query);
+        assert_eq!(v.as_array().unwrap().len(), 30);
+        assert_eq!(v[29]["display"], "item29");
+    }
+}
+#[test]
+fn path_search_stays_below_workspace() {
+    let root = CompletionRoot::new();
+    let other = CompletionRoot::new();
+    other.file("outside.txt");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&other.0, root.0.join("link")).unwrap();
+    for word in [
+        "../",
+        "@file:../",
+        "./link/",
+        "@outside",
+        "@link/",
+        "/",
+        "~/",
+        "@//",
+        "@file:./../",
+    ] {
+        assert_eq!(root.items(word), json!([]), "{word}");
+    }
 }

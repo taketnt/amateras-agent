@@ -11,6 +11,8 @@ use crate::{
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 pub struct Discovery<'a> {
+    workspace: Option<&'a std::path::Path>,
+    index: super::methods_complete_helpers::FileIndex,
     subject: &'a str,
     profile: &'a str,
     session: Option<&'a str>,
@@ -30,6 +32,8 @@ impl<'a> Discovery<'a> {
         enabled: &'a Names,
     ) -> Self {
         Self {
+            workspace: None,
+            index: Default::default(),
             subject,
             profile,
             session,
@@ -38,6 +42,17 @@ impl<'a> Discovery<'a> {
             visible,
             enabled,
         }
+    }
+    /// Host-supplied frozen session policy only. Never trust the composer's cwd.
+    pub fn with_workspace(mut self, cwd: &'a std::path::Path, terminal: &Value) -> Self {
+        self.workspace = (self.session.is_some()
+            && cwd.is_absolute()
+            && terminal.is_object()
+            && terminal.get("TERMINAL_ENV").is_none_or(Value::is_string)
+            && crate::gateway::session_policy_refresh::terminal_uses_host_cwd(terminal))
+        .then_some(cwd);
+        self.index = Default::default();
+        self
     }
     fn bound(&self, actor: &AuthorityConnection) -> bool {
         actor.profile() == self.profile && actor.subject() == self.subject
@@ -105,6 +120,7 @@ impl Handler for Discovery<'_> {
                     | "commands.catalog"
                     | "command.resolve"
                     | "complete.slash"
+                    | "complete.path"
             )
     }
     fn call(&mut self, actor: &AuthorityConnection, method: &str, p: &Value) -> ControlResult {
@@ -121,6 +137,13 @@ impl Handler for Discovery<'_> {
                 .catalog
                 .resolve(p["name"].as_str().ok_or_else(invalid)?)
                 .ok_or_else(|| AuthorityRefusal::new("unknown_command")),
+            "complete.path" => crate::gateway::session_complete_path::complete_path(
+                p["session_id"].as_str().unwrap_or_default(),
+                p,
+                |_| Ok(self.workspace),
+                |root, word| methods_complete::path_completion_items(root, word, &mut self.index),
+            )
+            .map_err(AuthorityRefusal::new),
             "commands.catalog" => Ok(self.catalog.describe()),
             "complete.slash" => Ok(methods_complete::slash(
                 self.catalog,

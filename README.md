@@ -1271,6 +1271,26 @@ Gateway に `WithTurn` を組み込むと、会話単位の `config.get` と `co
 - `WithQueue` と組み合わせると、`prompt.resume_queue` で保存済みの保留を解除した後、新たな停止がない場合にメモリの保留も解除します。
 
 
+### 会話の目標と定期実行を確認・変更する
+
+Gateway に `WithAutomation` を組み込むと、購読している会話で次の操作ができます。
+`session.control.read` は目標、反復実行、以前に設定した定期実行の状態を返します。
+会話が圧縮された場合は引き継ぎ先を読みます。照会だけで待機条件を解除したり、検証コマンドを実行したりすることはありません。
+
+| `session.control` の操作 | 内容 |
+| --- | --- |
+| `goal.pause`、`goal.resume`、`goal.clear`、`goal.unwait` | 目標を一時停止、再開、解除、または待機解除する |
+| `goal.edit` | `expected_title` と一致する目標を `text` に変更する |
+| `subgoal.add`、`subgoal.remove`、`subgoal.clear` | 小目標を追加、1から始まる番号で削除、または全削除する |
+| `loop.pause`、`loop.resume`、`loop.stop` | 反復実行を一時停止、再開、または停止する |
+| `heartbeat.pause`、`heartbeat.resume`、`heartbeat.clear` | 以前に設定した定期実行だけを変更する |
+
+目標の編集と小目標の追加では `args.expected_created_at` を送ると、同名の目標に置き換わった場合にも誤更新を防げます。
+変更が成功すると、応答の `control` と同じ内容を `session.control.update` で通知します。
+目標の再開で `dispatch.type` が `send` の場合、次の入力を送信するかどうかはクライアントが決めます。
+ホストは会話ごとに `Controls` を共有し、保存先と操作権限の確認、再開文の作成、スケジューラの更新、通知の配信を担当します。
+
+
 ### 会話を検索して利用状況を確認する
 
 Gateway では認証済みのリクエストで、同じ認証キーに属する保存済み会話を参照できます。
@@ -1769,7 +1789,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [gateway/session_context](gateway/session_context.rs) | [gateway/session_context.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_context.py) | 1.0.6 | 一部対応 | セッションの環境設定。環境設定の検査対象に AMATERAS_PLATFORM、AMATERAS_KANBAN_TASK を登録 |
 | [gateway/session_context_refs](gateway/session_context_refs.rs) | [gateway/session_context_refs.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_context_refs.py) | 1.0.6 | 一部対応 | 参照展開の範囲と拒否判定。設定の読み取り（context_length）。結果・状態の読み取り（Row）。添字で読む項目の欠落を検出（Row）。任意項目の読み取りと既定値（ModelConfig） |
 | [gateway/session_contract](gateway/session_contract.rs) | [gateway/session_contract.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_contract.py) | 1.0.6 | 一部対応 | セッション型、購読条件、権限の照合に対応。セッション管理の全操作をまとめた実装は未接続。入力項目の検査と型変換（SessionActor、SessionRef、DetachedHoldWindow）。`SessionActor`、`SessionRef`、`DetachedHoldWindow` のローカル複製と一括更新。データクラスの引数検査と複製 |
-| [gateway/session_control_actions](gateway/session_control_actions.rs) | [gateway/session_control_actions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_control_actions.py) | 1.0.6 | 一部対応 | 操作要求の振り分け。`HEARTBEAT_ACTIONS`の照合・参照。`wire_inputs` で `Args`、`Params` の4項目を参照。結果・状態の読み取り（Result）。添字で読む項目の欠落を検出（Args、Params、Result、Snapshot）。任意項目の読み取りと既定値（Args） |
+| [gateway/session_control_actions](gateway/session_control_actions.rs) | [gateway/session_control_actions.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_control_actions.py) | 1.0.6 | 一部対応 | 操作要求の振り分け。`HEARTBEAT_ACTIONS`の照合・参照。`wire_inputs` で `Args`、`Params` の4項目を参照。結果・状態の読み取り（Result）。添字で読む項目の欠落を検出（Args、Params、Result、Snapshot）。任意項目の読み取りと既定値（Args）。目標・小目標・反復実行・定期実行の14操作を、圧縮後の保存先で検証して反映する |
 | [gateway/session_controls](gateway/session_controls.rs) | [gateway/session_controls.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_controls.py) | 1.0.6 | 一部対応 | 購読と制御メソッドの検証。履歴・書き出し・自動処理の権限検査。`CONNECTION_LOCAL_METHODS`の照合・参照。`END_REASON_PATTERN` のパターン照合。`wire_inputs` で `Params`、`Request` の30項目を参照。結果・状態の読み取り（Result、Row）。設定・実行データの読み取り（Frame、Policy）。添字で読む項目の欠落を検出（Frame、Identity、Params、Receipt、Replay、Row、Saved）。キー、要素、部分文字列の有無（Identity、Params、Row）、代替項目の優先順（Params、Row）。任意項目の読み取りと既定値（Client、Identity、Saved）、項目の取り出し・既定値の挿入（Params）。項目の設定（Data、Display、Out、Payload、Result、Transcript）。値の比較と真偽の判定（Identity、Params、Policy、Row）。添付の取り消し、送信受付後の消費と直近64件の再送、購読ごとの破棄。PDFから変換した複数のページを送信待ちに一括で登録。接続の認証情報から入力の取り消しと復旧に使う操作主体を取得する。質問への回答と途中保存に同じ接続権限を使う |
 | [gateway/session_display](gateway/session_display.rs) | [gateway/session_display.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_display.py) | 1.0.6 | 一部対応 | 送信単位の表示情報と添付参照。`IMAGE_SUFFIXES`の照合・参照。`wire_inputs` で `Event`、`Params`、`Payload` の13項目を参照。結果・状態の読み取り（Item、Row）。上限値・既定値2件。設定・実行データの読み取り（Display、NativeEvent、Source）。添字で読む項目の欠落を検出（Committed）。代替項目の優先順（Committed）。任意項目の読み取りと既定値（Att、Committed、Native、Out）。項目の設定（Committed、Out）。値の比較と真偽の判定（Event、Params、Payload、Row）、文字列の正規化（Source） |
 | [gateway/session_envelope](gateway/session_envelope.rs) | [gateway/session_envelope.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/gateway/session_envelope.py) | 1.0.6 | 一部対応 | 配信情報の正規化と明示許可済みMoA設定の復元。`wire_inputs` で `Metadata` の3項目を参照。上限値・既定値1件。設定・実行データの読み取り（Envelope）。添字で読む項目の欠落を検出（Envelope、Legacy、Payload）。キー、要素、部分文字列の有無（Envelope、Provenance）。任意項目の読み取りと既定値（Envelope、Provenance）。項目の設定（EncodedSource、Envelope、Projected） |
@@ -2864,12 +2884,13 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [tui_gateway/methods_config_set](tui_gateway/methods_config_set.rs) | [tui_gateway/methods_config_set.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/methods_config_set.py) | 1.0.6 | 一部対応 | 変更対象を項目単位で検査し、連動する設定をまとめて保存。モデル変更や承認設定は対象外 |
 | [tui_gateway/methods_projects](tui_gateway/methods_projects.rs) | [tui_gateway/methods_projects.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/methods_projects.py) | 1.0.6 | 一部対応 | SQLiteでの作成、編集、アーカイブ、フォルダー、利用先、履歴と検出済みリポジトリの管理。自動探索は未対応。ホストが指定した探索範囲と除外設定に従ってリポジトリを検出。探索が途中で終わった場合はキャッシュを維持し、会話の件数と最終活動日時を合算。WebとRPCで履歴と探索結果の集計を共有し、Webの閲覧時はキャッシュを更新しない |
 | [tui_gateway/methods_prompt](tui_gateway/methods_prompt.rs) | [tui_gateway/methods_prompt.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/methods_prompt.py) | 1.0.6 | 一部対応 | PDFの入力とページ範囲の検査、PopplerによるPNG変換、ページ一覧と省略範囲の通知。ほかのプロンプト操作は一部対応 |
+| [tui_gateway/methods_session_control](tui_gateway/methods_session_control.rs) | [tui_gateway/methods_session_control.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/methods_session_control.py) | 1.0.6 | 一部対応 | 会話の自動実行状態を表示し、変更後の状態を購読者に通知する。実行管理との接続はホスト側で行う |
 | [tui_gateway/methods_tools](tui_gateway/methods_tools.rs) | [tui_gateway/methods_tools.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/methods_tools.py) | 1.0.6 | 一部対応 | 公開を許可したツールとツールセット、コマンド一覧と別名の解決。ツールの実行は含まない。セッションの所有権と端末設定を確認してパス補完を処理。表示可能なツールセットの有効状態を引数候補に反映。セッション設定から補完ルートを取得し、設定の交換時に検索キャッシュを破棄 |
 | [tui_gateway/prompt_attachments](tui_gateway/prompt_attachments.rs) | [tui_gateway/prompt_attachments.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/prompt_attachments.py) | 1.0.6 | 一部対応 | file.attachの受領情報、インラインデータ、選択済みファイルを会話で利用。購読と権限を検査し、保存先の重複を回避。画像の待機列は未対応 |
 | [tui_gateway/project_tree](tui_gateway/project_tree.rs) | [tui_gateway/project_tree.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/project_tree.py) | 1.0.6 | 一部対応 | 明示したプロジェクトと最長一致するフォルダーへの履歴の分類、リポジトリ・ブランチ別表示と使用量の集計。登録フォルダ、会話由来の自動プロジェクト、未分類の会話、作業ツリー、ブランチを分類。ページに含まれる会話と固定した会話を返す。Web向けに表示件数と集計範囲を分離 |
 | [tui_gateway/project_tree_paging](tui_gateway/project_tree_paging.rs) | [tui_gateway/project_tree_paging.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/project_tree_paging.py) | 1.0.6 | 一部対応 | 時刻とIDでのページ送り、固定・実行中の履歴と分岐元の識別。スナップショットのキャッシュは未対応 |
 | [tui_gateway/rpc_dispatch](tui_gateway/rpc_dispatch.rs) | [tui_gateway/rpc_dispatch.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/rpc_dispatch.py) | 1.0.6 | 一部対応 | JSON-RPCの単一要求、入力と結果の検査、エラー応答 |
-| [tui_gateway/server](tui_gateway/server.rs) | [tui_gateway/server.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/server.py) | 1.0.6 | 一部対応 | 接続時の通知、履歴取得、セッション操作と互換メソッドの振り分け。セッションを指定しない設定操作を明示的に許可したホストへ振り分ける。添付の登録・取り消しと送信時の検証、会話に対応する受付結果の確認。補助質問とバックグラウンド処理の受付、会話の再開時に古い世代の処理を中止。PDFの添付を購読と送信権限の確認後に受け付け、入力と変換のエラーを区別。送信待ちの編集で選択した添付を会話ごとに検証する。複数の質問を接続ごとに配信し、回答済みの項目を再接続時に返す。実行中の追加指示に明示した添付を会話ごとに検証する |
+| [tui_gateway/server](tui_gateway/server.rs) | [tui_gateway/server.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/server.py) | 1.0.6 | 一部対応 | 接続時の通知、履歴取得、セッション操作と互換メソッドの振り分け。セッションを指定しない設定操作を明示的に許可したホストへ振り分ける。添付の登録・取り消しと送信時の検証、会話に対応する受付結果の確認。補助質問とバックグラウンド処理の受付、会話の再開時に古い世代の処理を中止。PDFの添付を購読と送信権限の確認後に受け付け、入力と変換のエラーを区別。送信待ちの編集で選択した添付を会話ごとに検証する。複数の質問を接続ごとに配信し、回答済みの項目を再接続時に返す。実行中の追加指示に明示した添付を会話ごとに検証する。購読中の会話に限って自動実行の状態照会と変更を受け付ける |
 | [tui_gateway/server_requests](tui_gateway/server_requests.rs) | [tui_gateway/server_requests.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/server_requests.py) | 1.0.6 | 一部対応 | サーバー要求の番号、応答の検査、期限切れと取り消し |
 | [tui_gateway/session_registry](tui_gateway/session_registry.rs) | [tui_gateway/session_registry.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/session_registry.py) | 1.0.6 | 一部対応 | 接続ごとの購読と古い購読番号による解除の防止 |
 | [tui_gateway/session_transports](tui_gateway/session_transports.rs) | [tui_gateway/session_transports.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/tui_gateway/session_transports.py) | 1.0.6 | 一部対応 | 利用者・プロファイル・実行環境を照合して再接続。購読と未回答の要求は切断時に破棄。接続ごとに購読先の添付保存先とクライアントの添付管理方式を保持し、再接続で破棄。補助タスクをホストに引き渡し、完了通知を会話のイベント履歴に保存。購読解除と再接続で無効化。会話ごとにPDFの変換方法と選択済みファイルを登録し、購読解除と再接続で破棄。配信済みの質問を会話と接続ごとに記録し、切断時に破棄する |

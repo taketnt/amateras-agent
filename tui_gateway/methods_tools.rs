@@ -54,6 +54,28 @@ impl<'a> Discovery<'a> {
         self.index = Default::default();
         self
     }
+    /// Resolve only a host-owned snapshot from session_policy::build_policy.
+    /// Replacing it drops cached names even if the new snapshot is unavailable.
+    pub fn with_session_policy(mut self, session: &str, policy: &'a Value) -> Self {
+        self.workspace = None;
+        self.index = Default::default();
+        if session.is_empty() || self.session != Some(session) {
+            return self;
+        }
+        let Some(cwd) = policy["cwd"].as_str() else {
+            return self;
+        };
+        let Ok(terminal) = crate::gateway::session_policy::decode(policy, "terminal_json") else {
+            return self;
+        };
+        if terminal.get("TERMINAL_CWD").is_some_and(|v| v != cwd) {
+            return self;
+        }
+        self.with_workspace(std::path::Path::new(cwd), &terminal)
+    }
+    pub(super) fn session_id(&self) -> Option<&str> {
+        self.session
+    }
     fn bound(&self, actor: &AuthorityConnection) -> bool {
         actor.profile() == self.profile && actor.subject() == self.subject
     }
@@ -106,22 +128,24 @@ impl<'a> Discovery<'a> {
         }
     }
 }
+pub(super) fn discovery_method(method: &str) -> bool {
+    matches!(
+        method,
+        "tools.list"
+            | "toolsets.list"
+            | "tools.show"
+            | "commands.catalog"
+            | "command.resolve"
+            | "complete.slash"
+            | "complete.path"
+    )
+}
 impl Handler for Discovery<'_> {
     fn owns(&self, actor: &AuthorityConnection, sid: &str) -> bool {
         self.bound(actor) && !sid.is_empty() && self.session == Some(sid)
     }
     fn accepts(&self, actor: &AuthorityConnection, method: &str) -> bool {
-        self.bound(actor)
-            && matches!(
-                method,
-                "tools.list"
-                    | "toolsets.list"
-                    | "tools.show"
-                    | "commands.catalog"
-                    | "command.resolve"
-                    | "complete.slash"
-                    | "complete.path"
-            )
+        self.bound(actor) && discovery_method(method)
     }
     fn call(&mut self, actor: &AuthorityConnection, method: &str, p: &Value) -> ControlResult {
         actor.authorize("session:read", p)?;

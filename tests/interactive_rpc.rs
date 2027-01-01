@@ -996,3 +996,217 @@ mod composer_wire {
         );
     }
 }
+
+mod completion_mount {
+    use super::*;
+    use amateras_agent::{
+        gateway::session_policy::build_policy,
+        tools::registry::{Names, ToolRegistry},
+        tui_gateway::{
+            command_discovery::Catalog, method_ctx::WithDiscovery, methods_tools::Discovery,
+        },
+    };
+    #[derive(Default)]
+    struct Scope {
+        catalog: Catalog,
+        registry: ToolRegistry,
+        names: Names,
+    }
+    impl Scope {
+        fn discovery(&self) -> Discovery<'_> {
+            Discovery::new(
+                "user",
+                "default",
+                Some("s"),
+                &self.catalog,
+                &self.registry,
+                &self.names,
+                &self.names,
+            )
+        }
+    }
+    #[test]
+    fn session_and_completion_share_connection() {
+        let root = CompletionRoot::new();
+        root.file("src/lib.rs");
+        let policy = build_policy(
+            &json!({"source":"tui"}),
+            &json!({}),
+            &root.0,
+            &json!({}),
+            |_, _, _| Ok(vec![]),
+        )
+        .unwrap();
+        let mut scope = Scope::default();
+        scope.catalog.skill("review", "Review", 1, "local");
+        let mut host = Host {
+            queued: true,
+            ..Host::default()
+        };
+        let mut mount = WithDiscovery::new(
+            &mut host,
+            scope.discovery().with_session_policy("s", &policy),
+        );
+        let mut t = transport();
+        let resumed = t.dispatch(
+            &mut mount,
+            &req("session.resume", json!({"session_id":"s"})),
+        );
+        assert_eq!(resumed["result"]["session_id"], "s");
+        let path = t.dispatch(
+            &mut mount,
+            &req(
+                "complete.path",
+                json!({"session_id":"s","word":"@lib","cwd":"/wrong"}),
+            ),
+        );
+        assert_eq!(
+            path["result"]["items"][0]["text"], "@file:src/lib.rs",
+            "{path}"
+        );
+        let slash = t.dispatch(
+            &mut mount,
+            &req("complete.slash", json!({"session_id":"s","text":"/rev"})),
+        );
+        assert_eq!(slash["result"]["items"][0]["kind"], "skill");
+        let outgoing = t.poll(&mut mount, 1).unwrap().unwrap();
+        assert_eq!(outgoing["params"]["payload"]["text"], "stream");
+        assert_eq!(host.calls, 1);
+    }
+    #[test]
+    fn prompt_answer_reaches_session_owner() {
+        let scope = Scope::default();
+        let (mut t, mut h) = attached();
+        let mut mount = WithDiscovery::new(&mut h, scope.discovery());
+        t.dispatch(
+            &mut mount,
+            &req("client.capabilities", json!({"server_requests":true})),
+        );
+        let q = t
+            .ask(
+                &mount,
+                "s",
+                "approval",
+                &json!({"session_id":"s","request_id":"a"}),
+                1,
+                3,
+            )
+            .unwrap();
+        let reply = json!({"jsonrpc":"2.0","id":q["id"],"result":{"choice":"deny"}});
+        assert!(t.receive(&mut mount, &reply.to_string(), 2).is_none());
+        assert_eq!(h.answers.len(), 1);
+        assert_eq!(h.answers[0].result.as_ref().unwrap()["choice"], "deny");
+    }
+    #[test]
+    fn no_fallback_after_revocation() {
+        let mut scope = Scope::default();
+        scope.catalog.skill("private", "hidden", 2, "local");
+        let root = CompletionRoot::new();
+        root.file("private-file");
+        let revoked = std::cell::Cell::new(false);
+        struct Owner<'a>(&'a std::cell::Cell<bool>);
+        impl Handler for Owner<'_> {
+            fn owns(&self, _: &AuthorityConnection, sid: &str) -> bool {
+                sid == "s" && !self.0.get()
+            }
+            fn accepts(&self, _: &AuthorityConnection, _: &str) -> bool {
+                true
+            }
+            fn call(&mut self, _: &AuthorityConnection, _: &str, _: &Value) -> ControlResult {
+                panic!("revoked access fell back to the host")
+            }
+        }
+        let mut host = Owner(&revoked);
+        let mut mount = WithDiscovery::new(
+            &mut host,
+            scope.discovery().with_workspace(&root.0, &json!({})),
+        );
+        let mut t = transport();
+        let query = req("complete.path", json!({"session_id":"s","word":"@private"}));
+        assert_eq!(
+            t.dispatch(&mut mount, &query)["result"]["items"][0]["text"],
+            "@file:private-file"
+        );
+        revoked.set(true);
+        for (name, params) in [
+            ("complete.path", json!({"session_id":"s","word":"@private"})),
+            ("complete.slash", json!({"text":"/"})),
+            ("commands.catalog", json!({})),
+            ("tools.list", json!({"session_id":"s"})),
+            ("session.resume", json!({"session_id":"s"})),
+        ] {
+            let reply = t.dispatch(&mut mount, &req(name, params));
+            assert!(reply.get("error").is_some(), "{reply}");
+            assert!(!reply.to_string().contains("private"));
+        }
+    }
+}
+
+mod completion_policy {
+    use super::*;
+    use amateras_agent::{
+        tools::registry::{Names, ToolRegistry},
+        tui_gateway::{command_discovery::Catalog, methods_tools::Discovery},
+    };
+    fn candidates(root: &CompletionRoot, session: &str, policy: &Value) -> Value {
+        let names = Names::default();
+        let registry = ToolRegistry::default();
+        let catalog = Catalog::default();
+        let mut h = Discovery::new(
+            "user",
+            "default",
+            Some("s"),
+            &catalog,
+            &registry,
+            &names,
+            &names,
+        )
+        .with_workspace(&root.0, &json!({}));
+        let mut t = transport();
+        let request = req("complete.path", json!({"session_id":"s","word":"@source"}));
+        assert_eq!(
+            t.dispatch(&mut h, &request)["result"]["items"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        let mut rebound = h.with_session_policy(session, policy);
+        t.dispatch(&mut rebound, &request)["result"]["items"].clone()
+    }
+    #[test]
+    fn replaced_root_drops_cache() {
+        let old = CompletionRoot::new();
+        old.file("source-old");
+        let new = CompletionRoot::new();
+        new.file("source-new");
+        let rows = candidates(&old, "s", &json!({"cwd":new.0,"terminal_json":"{}"}));
+        assert_eq!(rows[0]["text"], "@file:source-new");
+        assert!(!rows.to_string().contains("old"));
+    }
+    #[test]
+    fn malformed_or_remote_replacement_drops_cache() {
+        let root = CompletionRoot::new();
+        root.file("source");
+        for terminal in [
+            "null",
+            "invalid",
+            "[]",
+            r#"{"TERMINAL_ENV":"ssh"}"#,
+            r#"{"TERMINAL_CWD":"/other"}"#,
+        ] {
+            assert_eq!(
+                candidates(&root, "s", &json!({"cwd":root.0,"terminal_json":terminal})),
+                json!([])
+            );
+        }
+        assert_eq!(
+            candidates(&root, "s", &json!({"cwd":"relative","terminal_json":"{}"})),
+            json!([])
+        );
+        assert_eq!(
+            candidates(&root, "other", &json!({"cwd":root.0,"terminal_json":"{}"})),
+            json!([])
+        );
+    }
+}

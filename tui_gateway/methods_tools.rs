@@ -114,52 +114,35 @@ impl<'a> Discovery<'a> {
         actor.profile() == self.profile && actor.subject() == self.subject
     }
     fn tools(&self, method: &str) -> Value {
-        let mut groups: BTreeMap<&str, Vec<(&str, &str)>> = BTreeMap::new();
-        for (name, tool) in self
+        let entries = self
             .registry
-            .get_all_entries(self.session.unwrap_or_default())
-        {
-            if !self.visible.contains(&name) {
-                continue;
-            }
-            let line = tool.schema["description"]
-                .as_str()
-                .and_then(|s| s.lines().next())
-                .unwrap_or_default();
-            let desc = line.find(". ").map_or(line, |i| &line[..=i]);
-            groups
-                .entry(&tool.toolset)
-                .or_default()
-                .push((&tool.name, desc))
-        }
-        let mut rows = vec![];
-        let mut total = 0;
-        for (set, items) in groups {
-            let enabled = self.enabled.contains(set);
-            if method == "tools.show" {
-                if !enabled {
-                    continue;
-                }
-                total += items.len();
-                let tools: Vec<_> = items
-                    .iter()
-                    .map(|(name, desc)| json!({"name":name,"description":desc}))
-                    .collect();
-                rows.push(json!({"name":set,"tools":tools}))
-            } else {
-                let mut row =
-                    json!({"name":set,"description":"","tool_count":items.len(),"enabled":enabled});
-                if method == "tools.list" {
-                    row["tools"] = json!(items.iter().map(|i| i.0).collect::<Vec<_>>())
-                }
-                rows.push(row)
-            }
-        }
+            .get_all_entries(self.session.unwrap_or_default());
+        let visible = entries
+            .into_iter()
+            .filter(|(name, _)| self.visible.contains(name));
         if method == "tools.show" {
-            json!({"sections":rows,"total":total})
-        } else {
-            json!({"toolsets":rows})
+            return crate::gateway::session_ancillary::tool_sections(
+                visible
+                    .filter(|(_, tool)| self.enabled.contains(&tool.toolset))
+                    .map(|(_, tool)| {
+                        (
+                            tool.toolset.as_str(),
+                            tool.name.as_str(),
+                            tool.schema["description"].as_str().unwrap_or_default(),
+                        )
+                    }),
+            );
         }
+        let mut groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for (_, tool) in visible {
+            groups.entry(&tool.toolset).or_default().push(&tool.name)
+        }
+        let rows:Vec<_>=groups.into_iter().map(|(set,items)|{
+            let mut row=json!({"name":set,"description":"","tool_count":items.len(),"enabled":self.enabled.contains(set)});
+            if method=="tools.list"{row["tools"]=json!(items)}
+            row
+        }).collect();
+        json!({"toolsets":rows})
     }
 }
 pub(super) fn discovery_method(method: &str) -> bool {
@@ -175,6 +158,14 @@ pub(super) fn discovery_method(method: &str) -> bool {
     )
 }
 impl Handler for Discovery<'_> {
+    fn session_tools(&self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
+        Some((|| {
+            crate::gateway::session_controls::fields(p, &["session_id", "profile"])?;
+            let sid = a.session(p, "session:read")?;
+            self.owner(a, sid)?;
+            Ok(self.tools("tools.show"))
+        })())
+    }
     fn reload_skills(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
         self.rescan(a, p, || Ok(()))
     }

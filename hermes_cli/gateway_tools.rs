@@ -183,6 +183,29 @@ impl GatewayProcessView {
         Ok(r)
     }
 
+    /// Fetch the gateway's current pre-search catalog. Never substitute local
+    /// tools when a remote session refuses or returns an inconsistent view.
+    pub fn session_tools(&self, c: &mut impl Authorized) -> Result<SessionToolList, String> {
+        use crate::tui_gateway::contracts::registry::{lookup, Kind};
+        if self.session.trim().is_empty() {
+            return Err("missing session".into());
+        }
+        let result = rpc(c, "tools.show", json!({"session_id":self.session}))?;
+        let invalid = || "invalid tool catalog".to_string();
+        let spec = lookup(Kind::Method, "tools.show").ok_or_else(invalid)?;
+        spec.check_output(&result).map_err(|_| invalid())?;
+        let (tools, groups) = session_tools(&result);
+        if result["total"].as_u64() != Some(tools.len() as u64)
+            || groups.len() != tools.len()
+            || groups
+                .iter()
+                .any(|(name, set)| name.trim().is_empty() || set.trim().is_empty())
+        {
+            return Err(invalid());
+        }
+        Ok((tools, groups))
+    }
+
     pub fn reload_gateway_skills(
         &self,
         c: &mut impl Authorized,
@@ -194,7 +217,8 @@ impl GatewayProcessView {
     }
 }
 
-pub fn session_tools(result: &Value) -> (Vec<Value>, BTreeMap<String, String>) {
+pub type SessionToolList = (Vec<Value>, BTreeMap<String, String>);
+pub fn session_tools(result: &Value) -> SessionToolList {
     let mut tools = Vec::new();
     let mut groups = BTreeMap::new();
     for section in result["sections"].as_array().into_iter().flatten() {

@@ -30,6 +30,9 @@ pub trait Handler {
     fn downstream_mut(&mut self) -> Option<&mut dyn Handler> {
         None
     }
+    fn session_tools(&self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
+        self.downstream()?.session_tools(a, p)
+    }
     fn reload_skills(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
         self.downstream_mut()
             .ok_or_else(unknown_method)?
@@ -131,6 +134,17 @@ impl<'a, H: Handler> WithDiscovery<'a, H> {
 }
 impl<H: Handler> Handler for WithDiscovery<'_, H> {
     mounted!(host);
+    fn session_tools(&self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
+        if let Some(result) = self.host.session_tools(a, p) {
+            return Some(result);
+        }
+        let sid = p["session_id"].as_str()?;
+        Some(self.host.owner(a, sid).and_then(|_| {
+            self.discovery
+                .session_tools(a, p)
+                .unwrap_or_else(|| Err(unknown_method()))
+        }))
+    }
     fn reload_skills(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
         let sid = a.session(p, "session:control")?;
         self.discovery.rescan(a, p, || self.host.owner(a, sid))
@@ -1329,5 +1343,23 @@ impl<
             return self.host.session_job(a, m, p);
         }
         self.jobs.dispatch(a, m, p)
+    }
+}
+
+/// A dedicated tool listing never falls through to a generic request handler.
+pub struct WithSessionTools<'a, H> {
+    pub host: &'a mut H,
+    pub tools: crate::gateway::session_ancillary::SessionTools<'a>,
+}
+impl<H: Handler> Handler for WithSessionTools<'_, H> {
+    mounted!(host);
+    fn session_tools(&self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
+        if p["session_id"] != self.tools.scope.session {
+            return self.host.session_tools(a, p);
+        }
+        Some(
+            self.tools
+                .show(a, p, || self.host.owner(a, &self.tools.scope.session)),
+        )
     }
 }

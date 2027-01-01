@@ -373,6 +373,34 @@ pub fn attach_file(
     stage(sid, p)
 }
 
+/// Project only the public first line. Never send parameters, handler
+/// metadata, environment requirements or search hints over tools.show.
+pub(crate) fn tool_sections<'a>(
+    rows: impl IntoIterator<Item = (&'a str, &'a str, &'a str)>,
+) -> Value {
+    let mut groups = std::collections::BTreeMap::<&str, Vec<(&str, &str)>>::new();
+    let mut total = 0usize;
+    for (group, name, description) in rows {
+        let first = description.lines().next().unwrap_or_default();
+        let sentence = first.find(". ").map_or(first, |i| &first[..=i]);
+        let group = if group.is_empty() { "unknown" } else { group };
+        groups.entry(group).or_default().push((name, sentence));
+        total += 1;
+    }
+    let sections: Vec<_> = groups
+        .into_iter()
+        .map(|(name, mut entries)| {
+            entries.sort_by_key(|(tool, _)| *tool);
+            let tools: Vec<_> = entries
+                .into_iter()
+                .map(|(name, description)| json!({"name":name,"description":description}))
+                .collect();
+            json!({"name":name,"tools":tools})
+        })
+        .collect();
+    json!({"sections":sections,"total":total})
+}
+
 pub fn show_tools(
     c: &AuthorityConnection,
     p: &Value,
@@ -381,29 +409,143 @@ pub fn show_tools(
 ) -> ControlResult {
     fields(p, &["session_id", "profile"])?;
     c.session(p, "session:read")?;
-    let mut sections = std::collections::BTreeMap::<String, Vec<Value>>::new();
-    let mut functions = tools
+    let rows: Vec<_> = tools
         .iter()
         .filter_map(|tool| {
             let function = &tool["function"];
+            let name = function["name"].as_str().filter(|s| !s.is_empty())?;
             Some((
-                function["name"].as_str()?,
-                function["description"].as_str().unwrap_or(""),
+                group(name).unwrap_or_default(),
+                name,
+                function["description"].as_str().unwrap_or_default(),
             ))
         })
-        .collect::<Vec<_>>();
-    functions.sort_by_key(|(name, _)| *name);
-    for (name, text) in functions {
-        let first = text.lines().next().unwrap_or("");
-        let description = first.find(". ").map(|i| &first[..i + 1]).unwrap_or(first);
-        sections
-            .entry(group(name).unwrap_or_else(|| "unknown".into()))
-            .or_default()
-            .push(json!({"name":name,"description":description}));
+        .collect();
+    Ok(tool_sections(
+        rows.iter()
+            .map(|(group, name, desc)| (group.as_str(), *name, *desc)),
+    ))
+}
+
+use crate::{
+    approval::context::ApprovalContext,
+    tools::{
+        registry::{Selection, ToolRegistry},
+        schemas::{get_tool_definitions, BuildOptions, SchemaHost},
+    },
+};
+
+/// Prepare the catalog on the owner lane when no resident selection is
+/// available. Use the already committed launch/refresh policy so no request
+/// can override a session's workspace, profile, platform or tool choices.
+pub fn policy_tool_selection(
+    policy: &Value,
+    registry: &mut ToolRegistry,
+    ctx: &ApprovalContext,
+    options: &BuildOptions,
+    host: &dyn SchemaHost,
+) -> ControlResult<Selection> {
+    use super::session_policy::{decode, restore_policy};
+    use crate::tools::toolsets::Toolsets;
+    let policy = restore_policy(policy).map_err(AuthorityRefusal::new)?;
+    if policy["platform"] != ctx.platform || ctx.session_key.trim().is_empty() {
+        return Err(denied());
     }
-    Ok(
-        json!({"sections":sections.into_iter().map(|(name,tools)|json!({"name":name,"tools":tools})).collect::<Vec<_>>()}),
-    )
+    let mut config = decode(&policy, "config_json").map_err(AuthorityRefusal::new)?;
+    // Resolve MCP server aliases without implicitly adding profile servers.
+    // An explicit empty choice stays empty even when the profile has defaults.
+    config["platform_toolsets"] = json!({(ctx.platform.as_str()):policy["toolsets"]});
+    let catalog = Toolsets::for_session(registry, &ctx.session_key);
+    let mut build = options.clone();
+    build.selection = catalog.for_platform(&config, &ctx.platform, false);
+    build
+        .selection
+        .disabled
+        .extend(options.selection.disabled.iter().cloned());
+    if options.selection.enabled.is_some() {
+        let allowed = catalog.select_tool_names(&options.selection, &ctx.platform);
+        build.dropped.extend(
+            registry
+                .get_all_tool_names(&ctx.session_key)
+                .difference(&allowed)
+                .cloned(),
+        );
+    }
+    if policy["source"] == "oneshot" || ctx.single_query {
+        build.selection.disabled.insert("clarify".into());
+    }
+    build.skip_tool_search_assembly = true;
+    get_tool_definitions(registry, ctx, &build, host)
+        .map(|d| d.selection)
+        .map_err(|_| AuthorityRefusal::new("invalid_result"))
+}
+
+/// Identity supplied by the session owner. A registry key can be a route,
+/// distinct from the public session id. Both must still match the live lease.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToolScope {
+    pub profile: String,
+    pub subject: String,
+    pub session: String,
+    pub registry_key: String,
+    pub platform: String,
+    pub generation: u64,
+}
+
+/// Borrow a published selection, including deferred tools omitted by search
+/// assembly. No probe, schema callback, tool or provider runs on a read.
+pub struct SessionTools<'a> {
+    pub scope: &'a ToolScope,
+    pub registry: &'a ToolRegistry,
+    pub context: &'a ApprovalContext,
+    pub selection: &'a Selection,
+    pub current: &'a dyn Fn(&ToolScope) -> bool,
+}
+impl SessionTools<'_> {
+    pub fn show(
+        &self,
+        a: &AuthorityConnection,
+        p: &Value,
+        owner: impl Fn() -> ControlResult<()>,
+    ) -> ControlResult {
+        fields(p, &["session_id", "profile"])?;
+        let sid = a.session(p, "session:read")?;
+        let scope = self.scope;
+        let ctx = self.context;
+        if sid != scope.session
+            || a.profile() != scope.profile
+            || a.subject() != scope.subject
+            || scope.registry_key.trim().is_empty()
+            || ctx.session_key != scope.registry_key
+            || scope.platform.trim().is_empty()
+            || ctx.platform != scope.platform
+            || (!ctx.session_id.is_empty() && ctx.session_id != sid)
+        {
+            return Err(denied());
+        }
+        let check = || {
+            owner()?;
+            if !self.selection.current(self.registry, ctx) || !(self.current)(scope) {
+                return Err(AuthorityRefusal::new("stale_generation"));
+            }
+            Ok(())
+        };
+        check()?;
+        let rows = self.selection.definitions.iter().map(|(name, definition)| {
+            let group = self
+                .registry
+                .get_toolset_for_tool(name, &ctx.session_key)
+                .unwrap_or("unknown");
+            (
+                group,
+                name.as_str(),
+                definition["description"].as_str().unwrap_or_default(),
+            )
+        });
+        let result = tool_sections(rows);
+        check()?;
+        Ok(result)
+    }
 }
 pub fn reload_skills(
     c: &AuthorityConnection,

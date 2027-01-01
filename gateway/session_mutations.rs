@@ -230,3 +230,216 @@ crate::native::inputs::checks! {
         operation_is_sidebar ["operation"] eq => "sidebar",
     }
 }
+
+use super::{
+    session_controls::{denied, invalid, text, AuthorityConnection, ControlResult},
+    session_local_mcp::{fingerprint, private_mutation_payload, session_scope, PrivateServers},
+};
+use crate::persistence::authority::bindings::local_session_id;
+use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
+
+/// Only public discovery results go into the child policy. The transports
+/// themselves stay with the host and are installed after the durable commit.
+pub struct BranchSelection {
+    pub connected: BTreeSet<usize>,
+    pub schemas: Vec<Value>,
+    pub config_secret_ref: Option<String>,
+}
+
+pub trait BranchOwner {
+    /// Check current source ownership, admission and the live operation policy.
+    fn authorize_branch(&self, actor: &AuthorityConnection, parent: &str) -> ControlResult<()>;
+    fn borrowed_servers(&self, _scope: &str) -> ControlResult<Value> {
+        Err(AuthorityRefusal::new("launch_credentials_unavailable"))
+    }
+    /// No discovery runs before the revision, generation and execution checks.
+    fn select_branch(
+        &self,
+        _child: &str,
+        _servers: &PrivateServers,
+    ) -> ControlResult<BranchSelection> {
+        Err(AuthorityRefusal::new("runtime_coordination_required"))
+    }
+    /// Attach the new route to the runtime and notify viewers exactly once.
+    fn branch_committed(&mut self, parent: &str, result: &Value, servers: Option<PrivateServers>);
+}
+
+fn editor_manifest(policy: &Value) -> Result<Option<Value>, &'static str> {
+    match &policy["editor_mcp_json"] {
+        Value::Null => Ok(None),
+        Value::String(s) if s.is_empty() => Ok(None),
+        Value::String(s) => {
+            let data: Value = serde_json::from_str(s).map_err(|_| "storage_unavailable")?;
+            if data["scope"].as_str().is_none_or(str::is_empty) {
+                return Err("storage_unavailable");
+            }
+            Ok(Some(data))
+        }
+        _ => Err("storage_unavailable"),
+    }
+}
+
+fn child_toolsets(policy: &Value, old: Option<&Value>) -> Result<BTreeSet<String>, &'static str> {
+    let mut tools = BTreeSet::new();
+    if let Some(list) = policy.get("toolsets") {
+        for item in list.as_array().ok_or("storage_unavailable")? {
+            tools.insert(item.as_str().ok_or("storage_unavailable")?.to_owned());
+        }
+    }
+    if let Some(manifest) = old {
+        if let Some(names) = manifest.get("names") {
+            for name in names.as_object().ok_or("storage_unavailable")?.values() {
+                tools.remove(&format!(
+                    "mcp-{}",
+                    name.as_str().ok_or("storage_unavailable")?
+                ));
+            }
+        } else {
+            let digest = format!(
+                "{:x}",
+                Sha256::digest(
+                    manifest["scope"]
+                        .as_str()
+                        .ok_or("storage_unavailable")?
+                        .as_bytes()
+                )
+            );
+            let prefix = format!("mcp-editor_{}_", &digest[..20]);
+            tools.retain(|s| !s.starts_with(&prefix));
+        }
+    }
+    Ok(tools)
+}
+
+fn prepare_branch(
+    owner: &impl BranchOwner,
+    actor: &AuthorityConnection,
+    parent: &str,
+    request: &str,
+    initial: &Value,
+    servers: &mut Option<PrivateServers>,
+) -> Result<Value, &'static str> {
+    let receipt = &initial["snapshot"]["receipt"];
+    if receipt["profile_id"] != actor.profile()
+        || receipt["principal_id"] != actor.subject()
+        || receipt["session_id"] != parent
+    {
+        return Err("permission_denied");
+    }
+    let policy = &receipt["policy"];
+    let old = editor_manifest(policy)?;
+    if servers.is_none() {
+        let Some(data) = old.as_ref() else {
+            return Ok(initial.clone());
+        };
+        let scope = session_scope(actor.profile(), parent);
+        if data["scope"] != scope {
+            return Err("revision_conflict");
+        }
+        let list = owner
+            .borrowed_servers(&scope)
+            .map_err(|_| "launch_credentials_unavailable")?;
+        if data["fingerprint"] != fingerprint(&list) {
+            return Err("launch_credentials_unavailable");
+        }
+        *servers = private_mutation_payload("branch", json!({"mcp_servers":list}))
+            .map_err(|_| "invalid_params")?
+            .1;
+    } else if policy["source"] != "acp" {
+        return Err("invalid_params");
+    }
+    let servers = servers.as_ref().ok_or("invalid_params")?;
+    let mut tools = child_toolsets(policy, old.as_ref())?;
+    // Include the parent so independent forks can safely use the same request id.
+    let key = format!(
+        "branch:{:x}",
+        Sha256::digest(json!([parent, request]).to_string())
+    );
+    let child = local_session_id(actor.profile(), actor.subject(), &key).0;
+    let scope = session_scope(actor.profile(), &child);
+    let names = servers.server_names(&scope);
+    let selected = owner
+        .select_branch(&child, servers)
+        .map_err(|e| match e.reason.as_str() {
+            "session_busy" => "session_busy",
+            "launch_credentials_unavailable" => "launch_credentials_unavailable",
+            "invalid_params" => "invalid_params",
+            _ => "runtime_coordination_required",
+        })?;
+    let mut connected = json!({});
+    for i in selected.connected {
+        let name = names.get(i).ok_or("invalid_params")?;
+        tools.insert(format!("mcp-{name}"));
+        connected[i.to_string()] = name.clone().into();
+    }
+    let manifest = (!names.is_empty()).then(|| {
+        json!({
+            "scope":scope,
+            "names":connected,
+            "fingerprint":fingerprint(servers.transports()),
+            "schemas":selected.schemas
+        })
+        .to_string()
+    });
+    Ok(json!({
+        "snapshot":initial["snapshot"],
+        "request_id":key,
+        "child":child,
+        "parent_editor_mcp_json":policy["editor_mcp_json"],
+        "editor_mcp_json":manifest,
+        "toolsets":tools,
+        "config_secret_ref":selected.config_secret_ref
+    }))
+}
+
+/// Canonical session.mutate branch path. Pass only a fingerprint through
+/// mutation parsing, idempotency receipts and durable policy preparation.
+pub fn branch_session(
+    store: &dyn SessionRuntimeRepository,
+    epoch: i64,
+    profile: &str,
+    actor: &AuthorityConnection,
+    params: &Value,
+    owner: &mut impl BranchOwner,
+) -> ControlResult {
+    let sid = actor.session(params, "session:read")?;
+    actor.session(params, "session:control")?;
+    actor.authorize("session:create", params)?;
+    if profile != actor.profile() {
+        return Err(denied());
+    }
+    if params["operation"] != "branch" {
+        return Err(invalid());
+    }
+    let request = text(&params["request_id"])?;
+    let mut p = params.clone();
+    let (payload, mut servers) = private_mutation_payload("branch", p["payload"].take())?;
+    p["payload"] = payload;
+    let control = Control {
+        profile,
+        subject: actor.subject(),
+        capabilities: &["session:control", "session:create"],
+    };
+    let outcome = mutate_session(
+        store,
+        epoch,
+        &control,
+        profile,
+        sid,
+        &p,
+        |s, _| owner.authorize_branch(actor, s).map_err(Into::into),
+        |_| false,
+        |_, _, initial| prepare_branch(owner, actor, sid, request, initial, &mut servers),
+        |_, _| {},
+    )
+    .map_err(|e| AuthorityRefusal::new(e.refusal_reason().unwrap_or("storage_unavailable")))?;
+    let MutationResponse::Committed(result) = outcome else {
+        return Err(invalid());
+    };
+    let reply = Value::Object(result.result);
+    if !result.replayed {
+        owner.branch_committed(sid, &reply, servers)
+    }
+    Ok(reply)
+}

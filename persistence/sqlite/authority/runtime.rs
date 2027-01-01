@@ -148,7 +148,17 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
             if expected_generation.is_some_and(|n| n != generation) {
                 return Err(refuse("stale_generation"));
             }
-            let v = picks::local_snapshot(db, session_id, true)?;
+            let branch = matches!(command, MutationCommand::Branch(_));
+            let v = picks::local_snapshot(db, session_id, !branch)?;
+            if branch {
+                if v["receipt"]["principal_id"] != principal_id {
+                    return Err(refuse("permission_denied"));
+                }
+                let target = v["target"]
+                    .as_str()
+                    .ok_or_else(|| refuse("storage_unavailable"))?;
+                guards::require_branchable(db, &[session_id.to_owned(), target.to_owned()])?;
+            }
             Ok(MutationPreparation::LocalSnapshot(snapshot(&v)?))
         })
     }

@@ -588,16 +588,7 @@ fn messages(db: &Connection, scope: &str, id: &str, q: &Value, single: Option<&s
     let mut rows = stmt
         .query_map(
             params![scope, id, before, requested, limit + 1, read.offset],
-            |r| {
-                let mut row=json!({"id":r.get::<_,i64>(0)?,"session_id":id,"role":r.get::<_,String>(1)?,
-                    "content":stored_content(r,2)?,"timestamp":r.get::<_,f64>(3)?});
-                if let Some(label)=r.get::<_,Option<String>>(4)?{
-                    if let Some(author)=crate::agent::turn_author::parse_turn_author(&Value::String(label)){
-                        row["author"]=author;
-                    }
-                }
-                Ok(row)
-            },
+            |r| wire_message(r, id),
         )
         .stored()?
         .collect::<rusqlite::Result<Vec<_>>>()
@@ -637,6 +628,16 @@ impl Store {
         let mut db = self.db.lock().unwrap();
         let tx = db.transaction().stored()?;
         let unsupported = (405, "method_not_allowed");
+        if method == "GET" && path == "/api/sessions/empty/count" {
+            history_args(url)?;
+            return Ok((200, empty_count(&tx, scope)?));
+        }
+        // A session named "stats" keeps its original resource URL.
+        if method=="GET"&&path=="/api/sessions/stats"&&(query["view"]=="stats"||
+            !tx.query_row("SELECT EXISTS(SELECT 1 FROM api_sessions WHERE scope=? AND id='stats' AND doc IS NOT NULL)",[scope],|r|r.get::<_,bool>(0)).stored()?){
+            history_args(url)?;
+            return Ok((200,history_stats(&tx,scope)?))
+        }
         let (code, doc) = if path == "/api/sessions" {
             match method {
                 "GET" => return Ok((200, list(&tx, scope, &query)?)),
@@ -668,6 +669,24 @@ impl Store {
                 ("POST", ["fork"]) => (201, create(&tx, scope, body, Some(doc))?),
                 ("GET", ["messages"]) => {
                     return Ok((200, messages(&tx, scope, &id, &query, None)?))
+                }
+                ("GET", ["timeline"]) => {
+                    return Ok((200, prompt_index(&tx, scope, &id, &history_args(url)?)?))
+                }
+                ("GET", ["messages", "around"]) => {
+                    return Ok((200, around_prompt(&tx, scope, &id, &history_args(url)?)?))
+                }
+                ("GET", ["latest-descendant"]) => {
+                    history_args(url)?;
+                    // Local API forks are separate conversations.
+                    return Ok((
+                        200,
+                        json!({"requested_session_id":id,"session_id":id,"path":[id],"changed":false}),
+                    ));
+                }
+                ("GET", ["export"]) => {
+                    history_args(url)?;
+                    return Ok((200, export_history(&tx, scope, &id, doc)?));
                 }
                 ("GET", ["messages", mid]) => {
                     return Ok((200, messages(&tx, scope, &id, &json!({}), Some(mid))?))
@@ -1053,4 +1072,160 @@ impl Store {
         tx.commit().stored()?;
         Ok(json!({"results":hits}))
     }
+}
+
+use crate::persistence::sqlite::conversation::_store::timeline;
+
+fn wire_message(r: &rusqlite::Row<'_>, id: &str) -> rusqlite::Result<Value> {
+    let mut row = json!({"id":r.get::<_,i64>(0)?,"session_id":id,"role":r.get::<_,String>(1)?,
+        "content":stored_content(r,2)?,"timestamp":r.get::<_,f64>(3)?});
+    if let Some(label) = r.get::<_, Option<String>>(4)? {
+        if let Some(author) = crate::agent::turn_author::parse_turn_author(&Value::String(label)) {
+            row["author"] = author;
+        }
+    }
+    Ok(row)
+}
+fn history_args(url: &str) -> Api<Value> {
+    use crate::hermes_cli::{
+        web_deps::Invocation, web_server, web_server_profiles::serving_profile_name,
+    };
+    let invalid = |code| (code, "invalid_history_query");
+    let request = web_server::resolve("GET", url, "").map_err(invalid)?;
+    let args = Invocation {
+        request: &request,
+        principal: None,
+        json: None,
+        raw: &[],
+        content_type: None,
+    }
+    .arguments()
+    .map_err(invalid)?;
+    if serving_profile_name(args["profile"].as_str(), "default") != "default" {
+        return Err((403, "invalid_profile"));
+    }
+    Ok(args)
+}
+
+fn history_stats(db: &Connection, scope: &str) -> Api<Value> {
+    let mut stmt=db.prepare("SELECT json_extract(doc,'$.source'),json_extract(doc,'$.archived'),count(*)
+        FROM api_sessions WHERE scope=? AND doc IS NOT NULL AND coalesce(json_extract(doc,'$.hidden'),0)=0
+        GROUP BY 1,2").stored()?;
+    let mut rows = stmt.query([scope]).stored()?;
+    let (mut total, mut archived) = (0i64, 0i64);
+    let mut sources = std::collections::BTreeMap::new();
+    while let Some(row) = rows.next().stored()? {
+        let source: String = row.get(0).stored()?;
+        let n: i64 = row.get(2).stored()?;
+        total += n;
+        *sources.entry(source).or_insert(0i64) += n;
+        if row.get::<_, bool>(1).stored()? {
+            archived += n
+        }
+    }
+    let count:i64=db.query_row("SELECT count(*) FROM api_messages m JOIN api_sessions s
+        ON s.scope=m.scope AND s.id=m.session_id WHERE m.scope=? AND s.doc IS NOT NULL AND coalesce(json_extract(s.doc,'$.hidden'),0)=0",
+        [scope],|r|r.get(0)).stored()?;
+    Ok(
+        json!({"total":total,"archived":archived,"active_store":total-archived,"by_source":sources,"messages":count}),
+    )
+}
+fn empty_count(db: &Connection, scope: &str) -> Api<Value> {
+    let n: i64 = db
+        .query_row(
+            "SELECT count(*) FROM api_sessions s WHERE scope=? AND doc IS NOT NULL
+        AND json_extract(doc,'$.ended_at') IS NOT NULL AND json_extract(doc,'$.archived')=0
+        AND json_extract(doc,'$.hidden')=0 AND json_extract(doc,'$.pinned')=0
+        AND json_extract(doc,'$.message_count')=0 AND NOT EXISTS(
+            SELECT 1 FROM api_messages WHERE scope=s.scope AND session_id=s.id)",
+            [scope],
+            |r| r.get(0),
+        )
+        .stored()?;
+    Ok(json!({"count":n}))
+}
+
+// Only retain the requested prompt previews; skipped messages and image
+// attachments do not accumulate in memory while computing the total.
+fn prompt_index(db: &Connection, scope: &str, id: &str, args: &Value) -> Api<Value> {
+    let limit = args["limit"].as_u64().unwrap_or(500) as usize;
+    let after = args["after_row_id"].as_i64().unwrap_or_default();
+    let mut stmt = db
+        .prepare(
+            "SELECT id,role,content,timestamp,author FROM api_messages
+        WHERE scope=? AND session_id=? AND role='user' ORDER BY id",
+        )
+        .stored()?;
+    let mut rows = stmt.query(params![scope, id]).stored()?;
+    let mut entries = vec![];
+    let mut total = 0usize;
+    let mut start = 0usize;
+    while let Some(row) = rows.next().stored()? {
+        let message = wire_message(row, id).stored()?;
+        let Some(text) = timeline::prompt_text(&message) else {
+            continue;
+        };
+        total += 1;
+        if message["id"] == after {
+            entries.clear();
+            start = total;
+        } else if entries.len() < limit {
+            entries.push(json!({"row_id":message["id"],"timestamp":message["timestamp"],"preview":timeline::preview(&text)}));
+        }
+    }
+    let more = start + entries.len() < total;
+    let next = entries.last().filter(|_| more).map(|v| &v["row_id"]);
+    Ok(
+        json!({"session_id":id,"profile":"default","entries":entries,"pagination":{
+        "limit":limit,"after_row_id":after,"returned":entries.len(),"total":total,"has_more":more,"next_cursor":next}}),
+    )
+}
+fn around_prompt(db: &Connection, scope: &str, id: &str, args: &Value) -> Api<Value> {
+    let limit = args["limit"].as_i64().unwrap_or(120);
+    let anchor = args["row_id"].as_i64().ok_or((422, "missing_row_id"))?;
+    let absent = (404, "prompt_not_found");
+    let mut stmt = db
+        .prepare(
+            "SELECT id,role,content,timestamp,author FROM api_messages
+        WHERE scope=? AND session_id=? AND id>=? ORDER BY id LIMIT ?",
+        )
+        .stored()?;
+    let mut rows = stmt.query(params![scope, id, anchor, limit]).stored()?;
+    let first = wire_message(rows.next().stored()?.ok_or(absent)?, id).stored()?;
+    if first["id"] != anchor || timeline::prompt_text(&first).is_none() {
+        return Err(absent);
+    }
+    let mut page = vec![first];
+    while let Some(row) = rows.next().stored()? {
+        page.push(wire_message(row, id).stored()?)
+    }
+    let (offset, total): (i64, i64) = db
+        .query_row(
+            "SELECT count(*) FILTER(WHERE id<?),count(*) FROM api_messages
+        WHERE scope=? AND session_id=?",
+            params![anchor, scope, id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .stored()?;
+    Ok(
+        json!({"session_id":id,"profile":"default","messages":page,"pagination":{
+        "row_id":anchor,"limit":limit,"returned":page.len(),"order":"oldest","offset":offset,"total":total,
+        "has_older":offset>0,"has_newer":offset+(page.len() as i64)<total}}),
+    )
+}
+fn export_history(db: &Connection, scope: &str, id: &str, mut doc: Value) -> Api<Value> {
+    let mut stmt=db.prepare("SELECT id,role,content,timestamp,author FROM api_messages WHERE scope=? AND session_id=? ORDER BY id").stored()?;
+    let mut rows = stmt.query(params![scope, id]).stored()?;
+    let mut data = vec![];
+    let mut budget = 16usize * 1024 * 1024;
+    while let Some(row) = rows.next().stored()? {
+        let message = wire_message(row, id).stored()?;
+        budget = budget
+            .checked_sub(message.to_string().len())
+            .ok_or((413, "session_export_too_large"))?;
+        data.push(message)
+    }
+    doc["profile"] = "default".into();
+    doc["messages"] = data.into();
+    Ok(doc)
 }

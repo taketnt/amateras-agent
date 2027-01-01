@@ -638,3 +638,255 @@ impl SessionSearch<'_> {
         Ok(json!({"results":results}))
     }
 }
+
+use crate::{
+    gateway::platforms::api_server_store::{message_response, transcript_read},
+    hermes_cli::web_server_sessions::{History, Response, Storage},
+    persistence::sqlite::conversation::_store::{timeline, transcript_paging},
+};
+
+/// Read-only session routes for a single profile. The connection belongs
+/// to the host; no path is constructed from request data.
+pub struct SessionHistory<'a> {
+    pub db: &'a Connection,
+    pub profile: &'a str,
+    pub now: f64,
+}
+
+fn public_message(row: &Value, inline: bool) -> Option<Value> {
+    if row["display_kind"] == "hidden"
+        || row["display_metadata"]["model_only"] == true
+        || row["display_metadata"]["model_only"] == 1
+        || row["display_metadata"]["compaction_inflight_task_restatement"] == true
+    {
+        return None;
+    }
+    if row["_compressed_summary"] == true || row["_compressed_summary"] == 1 {
+        return None;
+    }
+    let mut out = message_response(row);
+    if row["_content_truncated"] == true {
+        for key in ["content_truncated", "content_chars", "content_bytes"] {
+            out[key] = row[format!("_{key}")].clone();
+        }
+    }
+    if out["display_kind"] == "hidden" {
+        return None;
+    }
+    if !inline && out["content"].is_array() {
+        out["content"] = timeline::flatten(&out["content"]).into();
+    }
+    Some(out)
+}
+
+fn project_page(rows: &[Value], inline: bool) -> Vec<Value> {
+    rows.iter()
+        .filter_map(|row| public_message(row, inline))
+        .collect()
+}
+fn tagged(mut payload: Value, sid: &str, profile: &str) -> Value {
+    payload["session_id"] = sid.into();
+    payload["profile"] = profile.into();
+    payload
+}
+impl History<'_> {
+    fn page(&self, id: &str, args: &Value) -> Response {
+        let read = transcript_read(args).map_err(|_| 400u16)?;
+        let page =
+            transcript_paging::get_messages_page(self.db, id, &read).map_err(|e| match e {
+                rusqlite::Error::InvalidQuery if read.before_cursor.is_some() => 400u16,
+                _ => 503,
+            })?;
+        let mut messages = project_page(&page.rows, args["inline_images"] != false);
+        if !read.include_lineage
+            || sql_common::resume_lineage_ids(self.db, id)
+                .available()?
+                .len()
+                == 1
+        {
+            for row in &mut messages {
+                row["session_id"] = id.into()
+            }
+        }
+        let mut pagination = json!({"limit":read.limit,"offset":read.offset,
+            "order":if read.latest{"latest"}else{"oldest"},"returned":messages.len()});
+        if read.latest {
+            pagination["has_more"] = page.has_more.into();
+            pagination["next_cursor"] = json!(page
+                .next_cursor
+                .map(|c| c.encode())
+                .transpose()
+                .map_err(|_| 503u16)?);
+        }
+        Ok(json!({"messages":messages,"pagination":pagination}))
+    }
+
+    fn single(&self, id: &str, args: &Value) -> Response {
+        let wanted = args["message_id"]
+            .as_i64()
+            .filter(|n| *n > 0)
+            .ok_or(404u16)?;
+        let ids = sql_common::resume_lineage_ids(self.db, id).available()?;
+        let set = crate::persistence::sqlite::conversation::_store::lineage_tail::lineage_rows(
+            self.db, &ids, true,
+        )
+        .available()?;
+        let row = set
+            .rows
+            .iter()
+            .find(|r| r["_row_id"] == wanted)
+            .and_then(|r| public_message(r, args["inline_images"] != false))
+            .ok_or(404u16)?;
+        Ok(json!({"message":row}))
+    }
+
+    // The JSON host returns one document. Bound retained data and use
+    // keyset reads so large sessions do not incur growing OFFSET scans.
+    fn export(&self, id: &str) -> Response {
+        let mut document = self.detail(id)?;
+        let mut messages = vec![];
+        let mut budget = 16usize * 1024 * 1024;
+        let mut after = 0i64;
+        let mut stmt=self.db.prepare("SELECT rowid,body FROM messages WHERE session_id=? AND rowid>? ORDER BY rowid LIMIT 500").available()?;
+        loop {
+            let mut rows = stmt.query(rusqlite::params![id, after]).available()?;
+            let mut n = 0;
+            while let Some(row) = rows.next().available()? {
+                n += 1;
+                after = row.get(0).available()?;
+                let bytes = row.get_ref(1).available()?.as_bytes().map_err(|_| 503u16)?;
+                budget = budget.checked_sub(bytes.len()).ok_or(413u16)?;
+                let mut message: Value = serde_json::from_slice(bytes).map_err(|_| 503u16)?;
+                if !message.is_object() {
+                    return Err(503);
+                }
+                message["_row_id"] = after.into();
+                message["session_id"] = id.into();
+                if let Some(mut wire) = public_message(&message, true) {
+                    for key in ["active", "compacted"] {
+                        if let Some(flag) = message.get(key) {
+                            wire[key] = flag.clone()
+                        }
+                    }
+                    messages.push(wire)
+                }
+            }
+            if n < 500 {
+                break;
+            }
+        }
+        document["messages"] = messages.into();
+        Ok(document)
+    }
+    fn read(&self, op: &str, args: &Value) -> Response {
+        let sid = args["session_id"].as_str().unwrap_or_default();
+        match op {
+            "get_sessions" => return self.list(args),
+            "get_session_stats" => return self.stats(),
+            "count_empty_sessions_endpoint" => return self.empty(),
+            "get_session_mutation_snapshot" => return self.snapshot(sid),
+            _ => {}
+        }
+        let exact = matches!(op, "get_session_timeline" | "get_session_messages_around");
+        let id = self.resolve(sid, exact)?;
+        match op {
+            "get_session_detail" => return self.detail(&id),
+            "get_session_latest_descendant" => return self.latest(&id),
+            "export_session_endpoint" => return self.export(&id),
+            _ => {}
+        }
+        self.check_lineage(&id)?;
+        let limit = args["limit"].as_u64().unwrap_or(500) as usize;
+        let payload = match op {
+            "get_session_messages" => self.page(&id, args)?,
+            "get_session_message" => self.single(&id, args)?,
+            "get_session_timeline" => timeline::get_session_timeline(
+                self.db,
+                &id,
+                limit,
+                args["after_row_id"].as_i64().unwrap_or_default(),
+            )
+            .available()?,
+            "get_session_messages_around" => {
+                let mut result = timeline::get_session_messages_around(
+                    self.db,
+                    &id,
+                    args["row_id"].as_i64().ok_or(422u16)?,
+                    limit,
+                    args["tool_preview_chars"].as_u64().map(|n| n as usize),
+                    &[],
+                )
+                .available()?
+                .ok_or(404u16)?;
+                let rows = project_page(result["messages"].as_array().ok_or(503u16)?, true);
+                result["pagination"]["returned"] = rows.len().into();
+                result["messages"] = rows.into();
+                result
+            }
+            _ => return Err(404),
+        };
+        Ok(tagged(payload, &id, self.profile))
+    }
+}
+
+impl Host for SessionHistory<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        let route = call.request.route;
+        route.method == "GET"
+            && matches!(
+                route.operation,
+                "get_sessions"
+                    | "get_session_stats"
+                    | "count_empty_sessions_endpoint"
+                    | "get_session_detail"
+                    | "get_session_latest_descendant"
+                    | "get_session_mutation_snapshot"
+                    | "get_session_messages"
+                    | "get_session_timeline"
+                    | "get_session_messages_around"
+                    | "get_session_message"
+                    | "export_session_endpoint"
+                    | "search_sessions"
+            )
+            && call.principal.is_some_and(|p| {
+                p.valid()
+                    && matches!(p.source, Source::Session | Source::Native | Source::Bearer)
+                    && p.profile.as_deref().is_none_or(|s| s == self.profile)
+            })
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Response {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let args = call.arguments()?;
+        if serving_profile_name(args["profile"].as_str(), self.profile) != self.profile {
+            return Err(403);
+        }
+        if !self.now.is_finite() {
+            return Err(503);
+        }
+        let tx = self.db.unchecked_transaction().available()?;
+        let op = call.request.route.operation;
+        let result = if op == "search_sessions" {
+            // Search runs over a profile store. Refuse a mixed-owner
+            // database rather than return an unscoped result set.
+            if tx.query_row("SELECT EXISTS(SELECT 1 FROM sessions WHERE profile_name IS NOT NULL AND profile_name!=?)",
+                [self.profile],|r|r.get::<_,bool>(0)).available()?{return Err(403)}
+            SessionSearch {
+                db: &tx,
+                profile: self.profile,
+                now: self.now,
+            }
+            .invoke(call)?
+        } else {
+            History {
+                db: &tx,
+                profile: self.profile,
+                now: self.now,
+            }
+            .read(op, &args)?
+        };
+        tx.commit().available()?;
+        Ok(result)
+    }
+}

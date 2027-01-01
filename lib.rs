@@ -834,6 +834,7 @@ pub mod tools {
     pub mod mcp_tool_agent;
     pub mod mcp_tool_discovery;
     pub mod memory_tool;
+    pub mod memory_tool_store;
     pub mod preview_tool;
     pub mod process_manage_tool;
     pub mod process_registry;

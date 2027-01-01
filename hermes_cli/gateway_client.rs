@@ -477,6 +477,7 @@ const COMMAND_METHODS: &[&str] = &[
     "image.attach_bytes",
     "session.export",
     "session.worktrees",
+    "session.control.read",
     "rollback.list",
     "rollback.diff",
     "rollback.restore",
@@ -510,6 +511,8 @@ fn command_methods_have_contracts() {
         assert!(registry::v1(method).is_some(), "{method}");
     }
     assert!(!COMMAND_METHODS.contains(&"mcp.servers.set_api_key"));
+    assert!(COMMAND_METHODS.contains(&"session.control.read"));
+    assert!(!COMMAND_METHODS.contains(&"session.control"));
 }
 
 fn skin_request(method: &str, p: &Value) -> bool {

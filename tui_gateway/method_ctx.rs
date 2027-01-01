@@ -30,6 +30,11 @@ pub trait Handler {
     fn downstream_mut(&mut self) -> Option<&mut dyn Handler> {
         None
     }
+    fn configure_tools(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        self.downstream_mut()
+            .ok_or_else(unknown_method)?
+            .configure_tools(a, p)
+    }
     fn session_tools(&self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
         self.downstream()?.session_tools(a, p)
     }

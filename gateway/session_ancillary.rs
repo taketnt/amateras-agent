@@ -474,6 +474,18 @@ pub fn policy_tool_selection(
     if policy["source"] == "oneshot" || ctx.single_query {
         build.selection.disabled.insert("clarify".into());
     }
+    // A server can remain registered while a profile filter changes. Apply
+    // that filter to the original MCP tool name before probing availability.
+    for (name, entry) in registry.get_all_entries(&ctx.session_key) {
+        if let crate::tools::registry::Owner::Mcp { server, tool } = &entry.owner {
+            let raw = &config["mcp_servers"][server]["tools"];
+            if crate::hermes_cli::mcp_config::normalize_mcp_tools_filter(raw).is_err()
+                || !crate::tools::mcp::models::ToolFilterPolicy::from_raw(raw).allows(tool)
+            {
+                build.dropped.insert(name);
+            }
+        }
+    }
     build.skip_tool_search_assembly = true;
     get_tool_definitions(registry, ctx, &build, host)
         .map(|d| d.selection)

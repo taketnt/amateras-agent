@@ -221,6 +221,12 @@ impl Transport {
                 .actor
                 .session(p, "session:read")
                 .and_then(|_| host.approval_replay(&self.actor, p, method == "approval.received")),
+            "tools.configure" => self.actor.authorize("session:control", p).and_then(|()| {
+                if p.get("session_id").is_some() {
+                    self.actor.session(p, "session:control")?;
+                }
+                host.configure_tools(&self.actor, p)
+            }),
             "tools.show" if p.get("session_id").is_some() => {
                 self.actor.session(p, "session:read").and_then(|_| {
                     host.session_tools(&self.actor, p).unwrap_or_else(|| {

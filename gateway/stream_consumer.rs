@@ -52,6 +52,7 @@ struct Pending {
     queue: VecDeque<(Action, String)>,
     final_turn: bool,
     fallback: bool,
+    overflow: Option<VecDeque<(Action, String)>>,
 }
 pub struct GatewayStreamConsumer {
     cfg: StreamConsumerConfig,
@@ -216,17 +217,33 @@ impl GatewayStreamConsumer {
     }
     fn queue(&mut self, host: &impl StreamHost, target: String, final_turn: bool) {
         let editing = self.transport.message_id.is_some() && self.transport.mode == Mode::Edit;
-        let chunks = self.chunks(host, &target);
+        let confirmed = self
+            .transport
+            .partial
+            .then(|| visible_prefix(&self.transport.preview, &self.cfg.cursor));
+        let payload = confirmed
+            .as_deref()
+            .and_then(|p| target.strip_prefix(p))
+            .unwrap_or(&target);
+        if confirmed.is_some() {
+            self.transport.continuation = payload.len() != target.len();
+        }
+        let chunks = self.chunks(host, payload);
         let need = self
             .transport
             .ceiling
             .need(&chunks, |s| host.message_count(s));
         let mut queue = VecDeque::new();
-        if self.transport.ceiling.exceeds(need, editing) {
-            queue.push_back((Action::File, target.clone()));
-        } else if self.transport.mode == Mode::Buffered && !self.transport.preview.is_empty() {
+        if need > 0 && self.transport.ceiling.exceeds(need, editing) {
+            queue.push_back((Action::File, payload.to_owned()));
+        } else if confirmed.is_none()
+            && self.transport.mode == Mode::Buffered
+            && !self.transport.preview.is_empty()
+        {
             let prefix = visible_prefix(&self.transport.preview, &self.cfg.cursor);
-            for part in self.chunks(host, &continuation_text(&target, &prefix)) {
+            let tail = continuation_text(&target, &prefix);
+            self.transport.continuation = tail != target;
+            for part in self.chunks(host, &tail) {
                 queue.push_back((Action::Send, part));
             }
         } else {
@@ -246,6 +263,7 @@ impl GatewayStreamConsumer {
             queue,
             final_turn,
             fallback: false,
+            overflow: None,
         });
     }
     /// Resume only unsent frames. An uncertain operation is never automatically repeated.
@@ -253,6 +271,7 @@ impl GatewayStreamConsumer {
         let Some(mut work) = self.pending.take() else {
             return Delivery::Buffered;
         };
+        let mut resumed_partial = false;
         while let Some((action, body)) = work.queue.front().cloned() {
             if action != Action::File && host.measure(&body) > self.cfg.message_limit {
                 self.pending = Some(work);
@@ -263,6 +282,42 @@ impl GatewayStreamConsumer {
                 Delivery::Sent => {
                     work.queue.pop_front();
                 }
+                Delivery::Failed if self.transport.partial => {
+                    // This receipt belongs to the current frame, not the
+                    // entire answer. Keep subsequent chunks in their order.
+                    let tail = &body[self.transport.preview.len()..];
+                    work.queue.pop_front();
+                    if !tail.is_empty() {
+                        work.queue.push_front((Action::Send, tail.to_owned()));
+                    }
+                    // A single frame may have opened multiple platform messages.
+                    // Recheck the whole remainder against the turn's reply cap.
+                    if !work.fallback
+                        && self.transport.ceiling.cap.is_some()
+                        && !work.queue.is_empty()
+                    {
+                        let need = work.queue.iter().fold(0usize, |n, (_, s)| {
+                            n.saturating_add(host.message_count(s).max(1))
+                        });
+                        if self.transport.ceiling.exceeds(need, false) {
+                            let file = work
+                                .queue
+                                .iter()
+                                .map(|(_, s)| s.as_str())
+                                .collect::<Vec<_>>()
+                                .join("\n");
+                            work.overflow = Some(std::mem::take(&mut work.queue));
+                            work.queue.push_back((Action::File, file));
+                        }
+                    }
+                    if !tail.is_empty() {
+                        if resumed_partial {
+                            self.pending = Some(work);
+                            return Delivery::Buffered;
+                        }
+                        resumed_partial = true;
+                    }
+                }
                 Delivery::Failed
                     if !work.fallback
                         && matches!(action, Action::File | Action::Edit | Action::Native) =>
@@ -270,9 +325,18 @@ impl GatewayStreamConsumer {
                     work.fallback = true;
                     if action == Action::File {
                         self.transport.ceiling.handoff_failed = true;
+                        if let Some(queue) = work.overflow.take() {
+                            work.queue = queue;
+                            continue;
+                        }
                     }
                     let prefix = visible_prefix(&self.transport.preview, &self.cfg.cursor);
-                    let suffix = continuation_text(&work.target, &prefix);
+                    let suffix = if action == Action::File && self.transport.continuation {
+                        body
+                    } else {
+                        continuation_text(&work.target, &prefix)
+                    };
+                    self.transport.continuation = suffix != work.target;
                     work.queue = self
                         .chunks(host, &suffix)
                         .into_iter()

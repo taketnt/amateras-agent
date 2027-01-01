@@ -93,6 +93,8 @@ pub struct Transport {
     pub metadata: Value,
     pub reply_to: Option<String>,
     strikes: u8,
+    pub(super) partial: bool,
+    pub(super) continuation: bool,
 }
 impl Transport {
     pub fn new(mode: Mode, interval: f64, cap: Option<usize>) -> Self {
@@ -110,11 +112,15 @@ impl Transport {
             metadata: json!({}),
             reply_to: None,
             strikes: 0,
+            partial: false,
+            continuation: false,
         }
     }
     pub fn reset_segment(&mut self) {
         self.message_id = None;
         self.preview.clear();
+        self.partial = false;
+        self.continuation = false;
         self.strikes = 0;
         self.next_at = 0.;
     }
@@ -135,12 +141,18 @@ impl Transport {
         if now < self.next_at && self.strikes > 0 {
             return Delivery::RetryAt(self.next_at);
         }
-        let meta = metadata_for_send(
+        self.partial = false;
+        let mut meta = metadata_for_send(
             &self.metadata,
             self.reply_to.as_deref(),
             finalize,
             !finalize,
         );
+        if self.continuation {
+            if let Some(m) = meta.as_object_mut() {
+                m.remove("reply_to_message_id");
+            }
+        }
         let id = match action {
             Action::Edit | Action::Native | Action::RemovePreview => self.message_id.as_deref(),
             _ => None,
@@ -173,19 +185,33 @@ impl Transport {
             return Delivery::Uncertain;
         }
         if raw["partial_overflow"] == true {
-            if let Some(prefix) = raw["delivered_prefix"]
-                .as_str()
-                .filter(|s| !s.is_empty() && text.starts_with(*s))
-            {
-                self.preview = prefix.into();
-                self.mode = Mode::Buffered;
-                if action == Action::Send {
-                    self.uncertain = true;
-                    return Delivery::Uncertain;
+            if matches!(action, Action::Send | Action::Edit | Action::Native) {
+                if let Some(prefix) = super::stream_consumer_fallback::confirmed_prefix(text, raw) {
+                    self.ceiling.observe_delivered(&result);
+                    self.preview = prefix.into();
+                    self.message_id = [&raw["last_message_id"], &result["message_id"]]
+                        .into_iter()
+                        .find_map(|v| match v {
+                            Value::String(s) if !s.trim().is_empty() && s != "__no_edit__" => {
+                                Some(s.clone())
+                            }
+                            Value::Number(n) if n.as_u64() != Some(0) => Some(n.to_string()),
+                            _ => None,
+                        })
+                        .or_else(|| self.message_id.take());
+                    self.mode = Mode::Buffered;
+                    self.partial = true;
+                    self.continuation = true;
+                    self.strikes = 0;
+                    self.next_at = 0.;
+                    return if finalize {
+                        Delivery::Failed
+                    } else {
+                        Delivery::Buffered
+                    };
                 }
-                self.ceiling.note_unknown();
-                return Delivery::Failed;
             }
+            self.ceiling.note_unknown();
             self.uncertain = true;
             return Delivery::Uncertain;
         }
@@ -230,6 +256,7 @@ impl Transport {
                 self.mode = Mode::Buffered;
             }
         }
+        self.continuation |= finalize;
         self.preview = text.to_owned();
         Delivery::Sent
     }

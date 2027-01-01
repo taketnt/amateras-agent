@@ -19,8 +19,20 @@ impl StreamCeiling {
         if result["success"] != true {
             return;
         }
+        self.observe_delivered(result);
+    }
+
+    /// Called on failure only after the adapter confirmed an exact prefix.
+    pub(super) fn observe_delivered(&mut self, result: &Value) {
         let mut identified = false;
         for id in std::iter::once(&result["message_id"])
+            .chain(std::iter::once(&result["raw_response"]["last_message_id"]))
+            .chain(
+                result["raw_response"]["delivered_message_ids"]
+                    .as_array()
+                    .into_iter()
+                    .flatten(),
+            )
             .chain(
                 result["continuation_message_ids"]
                     .as_array()
@@ -35,7 +47,7 @@ impl StreamCeiling {
             )
         {
             let id = match id {
-                Value::String(s) if !s.is_empty() && s != "__no_edit__" => s.clone(),
+                Value::String(s) if !s.trim().is_empty() && s != "__no_edit__" => s.clone(),
                 Value::Number(n) if n.as_u64() != Some(0) => n.to_string(),
                 _ => continue,
             };

@@ -18,6 +18,14 @@ pub fn visible_prefix(text: &str, cursor: &str) -> String {
     }
     text.into()
 }
+/// A durable partial receipt is an exact boundary, including whitespace.
+/// Unlike a cosmetic preview, its last word must not be repeated.
+pub(super) fn confirmed_prefix<'a>(text: &str, raw: &'a Value) -> Option<&'a str> {
+    raw["delivered_prefix"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty() && text.starts_with(*s))
+}
+
 pub fn continuation_text(final_text: &str, shown: &str) -> String {
     let prefix = shown.trim_start();
     let target = final_text.trim_start();

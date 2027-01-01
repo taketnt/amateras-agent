@@ -152,6 +152,9 @@ fn parse_body(
         .unwrap_or("")
         .trim()
         .to_ascii_lowercase();
+    if route.body == "ChatImageUpload" && mime == "multipart/form-data" {
+        return Ok(None);
+    }
     if route.body == "UploadFile" {
         if mime != "multipart/form-data" {
             return Err(415);

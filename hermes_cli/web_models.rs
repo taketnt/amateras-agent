@@ -31,6 +31,14 @@ impl Field {
 }
 pub const MODELS: &[(&str, bool, &[Field])] = &[
     (
+        "ChatImageUpload",
+        false,
+        &[
+            Field::new("data_url", "str", true, false),
+            Field::new("filename", "str", false, true),
+        ],
+    ),
+    (
         "AdoptDesktopHalf",
         false,
         &[

@@ -693,7 +693,11 @@ fn validate_local_messages(
 }
 
 /// One local turn. Both wire formats share the same durable run and key binding.
+#[derive(Clone)]
 pub struct CompletionRequest {
+    pub(super) store: bool,
+    pub(super) previous: Option<String>,
+    pub(super) truncate: bool,
     pub history: Vec<Value>,
     pub(super) context_id: Option<String>,
     pub input: String,
@@ -710,7 +714,11 @@ impl CompletionRequest {
         for (key, v) in body.as_object().ok_or(invalid)? {
             match key.as_str() {
                 "model" if v == "amateras" => {}
-                "store" if v == false => {}
+                "store" if v == false || (!chat && v == true) => {}
+                "previous_response_id"
+                    if !chat
+                        && v.as_str()
+                            .is_some_and(|id| !id.trim().is_empty() && id.len() <= 255) => {}
                 "stream" => {
                     stream = super::api_server_request_options::request_flag(v).ok_or(invalid)?
                 }
@@ -771,7 +779,15 @@ impl CompletionRequest {
         }
         // Bind retries to all supplied history, even messages dropped by
         // automatic truncation. Keep the original one-message key encoding.
-        let context_id = if rows.len() > 1
+        let store = body["store"] == true;
+        let previous = body["previous_response_id"].as_str();
+
+        if let Some(id) = previous {
+            context["previous_response_id"] = id.into();
+        }
+        let context_id = if store
+            || previous.is_some()
+            || rows.len() > 1
             || context["conversation_history"]
                 .as_array()
                 .is_some_and(|rows| !rows.is_empty())
@@ -779,10 +795,20 @@ impl CompletionRequest {
             || context["truncation"].is_string()
         {
             context["input"] = json!(rows);
-            Some(responses_fingerprint(&context))
+            let hash = responses_fingerprint(&context);
+            Some(if store {
+                format!("stored:{hash}")
+            } else {
+                hash
+            })
         } else {
             None
         };
+        // Resolve the parent only after checking for a durable replay.
+        context
+            .as_object_mut()
+            .unwrap()
+            .remove("previous_response_id");
         let mut prepared =
             super::api_server_response_admissions::prepare_context(&context, &rows, None, "")
                 .map_err(|_| invalid)?;
@@ -798,6 +824,15 @@ impl CompletionRequest {
             history.insert(0, json!({"role":"system","content":system}));
         }
         Ok(Self {
+            store,
+            previous: previous
+                .filter(|_| {
+                    body["conversation_history"]
+                        .as_array()
+                        .is_none_or(Vec::is_empty)
+                })
+                .map(str::to_owned),
+            truncate: body["truncation"] == "auto",
             history,
             context_id,
             input,
@@ -840,7 +875,7 @@ impl CompletionRequest {
             &[item],
             &state["usage"],
         );
-        env["store"] = false.into();
+        env["store"] = self.store.into();
         env["error"] = Value::Null;
         Ok(env)
     }
@@ -855,7 +890,8 @@ impl CompletionRequest {
                 None,
             ));
         }
-        let env = response_envelope(&id, "amateras", created, "in_progress", &[], &Value::Null);
+        let mut env = response_envelope(&id, "amateras", created, "in_progress", &[], &Value::Null);
+        env["store"] = self.store.into();
         sse_frame(&json!({"type":"response.created","response":env,"sequence_number":0}))
     }
     /// Emit only the committed answer. Drafts can be invalidated by approval, a retry, or a failed write.

@@ -31,6 +31,7 @@ display:
 - 起動中のローカル Gateway には `attach` に CLI のパスを渡します。指定した CLI の `gateway attach --json` で取得した接続券をループバックの `/api/ws` で一度だけ使います。現在は Hermes で確認できます。本体 CLI の接続券取得は未接続です。
 - 接続先を直接指定する場合は `Socket::explicit` に WebSocket URL を渡します。リモートには暗号化された `wss://` を使ってください。ローカルの接続券や HTTP プロキシは使いません。
 - ソケットを `GatewayClient::new` に渡し、`GatewayConnection::connect` で端末セッションが使えることを確認します。`request` で要求を送り、`receive` でイベントとサーバー要求を受け取ります。応答が途切れた場合、送信結果は不明です。自動で再送しません。
+- `GatewayClient::display_settings` は会話 ID を指定して、Gateway が端末向けに返す設定から発言時刻の表示と貼り付けを折りたたむ行数・文字数を取得します。未設定の値は `None` です。
 
 ### 通信データの検査
 

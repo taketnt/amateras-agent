@@ -367,3 +367,58 @@ crate::native::inputs::normalized! {
         provider_lower ["provider"] lower false false => "",
     }
 }
+
+/// The owner resolves title/lineage and the active composer override from its
+/// own history. No client-supplied title or request can designate a Bot Chat.
+#[derive(Clone, Copy, Default)]
+pub struct BotChat {
+    pub follows: bool,
+    pub canonical: bool,
+    pub composer_pick: bool,
+}
+pub fn adopt_bot_policy(
+    old: &Value,
+    live: &Value,
+    picked: &std::collections::HashSet<String>,
+    chat: BotChat,
+) -> super::session_policy::PolicyResult<Value> {
+    use super::session_policy::{decode, ensure_section, follows_profile, profile_target};
+    use crate::tools::toolsets::{strings, CLIENT_SURFACE_TOOLSETS};
+    if old["ignore_user_config"] == true {
+        return Ok(old.clone());
+    }
+    let mut policy = old.clone();
+    let request = decode(old, "request_json")?;
+    let mut config = decode(old, "config_json")?;
+    if chat.follows && !follows_profile(old) && request.get("follow_profile_config").is_none() {
+        if chat.composer_pick
+            || (picked.contains("model") && config["model"]["selection_profile"].is_null())
+        {
+            ensure_section(&mut config, "model")?["selection_profile"] =
+                json!(profile_target(live));
+        }
+        if picked.contains("reasoning") && !config["session_pins"]["reasoning"].is_boolean() {
+            ensure_section(&mut config, "session_pins")?["reasoning"] = json!(true)
+        }
+        config["follow_adopted"] = json!(true);
+        policy["config_json"] = json!(config.to_string());
+    }
+    if chat.canonical
+        && matches_terminal_surfaces(old["source"].as_str().unwrap_or_default())
+        && !managed_workers_on(&config)
+    {
+        policy["source"] = json!("gui");
+        policy["platform"] = json!("desktop");
+        if request.get("toolsets").is_none() && old["editor_mcp_json"].is_null() {
+            let mut tools = strings(&old["toolsets"]);
+            let disabled = strings(&config["agent"]["disabled_toolsets"]);
+            for group in CLIENT_SURFACE_TOOLSETS {
+                if group == "desktop_ui" || !disabled.contains(group) {
+                    tools.insert(group.into());
+                }
+            }
+            policy["toolsets"] = json!(tools);
+        }
+    }
+    Ok(policy)
+}

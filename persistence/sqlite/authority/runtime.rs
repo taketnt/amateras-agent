@@ -697,3 +697,40 @@ impl DeferredRuntime for SQLiteSessionRuntimeRepository {
         })
     }
 }
+
+impl RefreshRuntime for SQLiteSessionRuntimeRepository {
+    fn assert_refresh_epoch(&self, epoch: i64) -> RuntimeResult<()> {
+        self.ownership.assert_profile_owner()?;
+        self.read(|db| fence(db, epoch))
+    }
+    fn commit_refresh_scoped(
+        &self,
+        s: PickScope<'_>,
+        state: &PickState,
+        new: &Object,
+    ) -> RuntimeResult<i64> {
+        self.ownership.assert_profile_owner()?;
+        self.access(|db| {
+            write(db, |tx| {
+                let current = pick_state(tx, s)?;
+                if current.revision != state.revision
+                    || current.generation != state.generation
+                    || current.policy != state.policy
+                {
+                    return Err(refuse("revision_conflict"));
+                }
+                picks::commit_refreshed_policy(
+                    tx,
+                    s.epoch,
+                    s.sid,
+                    state
+                        .policy
+                        .as_object()
+                        .ok_or_else(|| refuse("invalid_params"))?,
+                    new,
+                    state.generation,
+                )
+            })
+        })
+    }
+}

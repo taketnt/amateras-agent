@@ -80,75 +80,29 @@ impl Deadlines {
         policy: &crate::run_agent::WaitPolicy<'_>,
         request: &serde_json::Value,
     ) -> Result<Self, String> {
-        use super::chat_completion_helpers::{
-            bounded_codex_timeout, estimate_request_context_tokens,
-            openai_codex_stale_timeout_floor, CODEX_FIRST_PROGRESS_TIMEOUT_SECONDS,
-        };
-        let mut result = Self {
-            stale_timeout: policy.non_stream_stale(request)?,
-            ..Default::default()
-        };
-        if !policy.codex_responses {
-            return Ok(result);
+        let wd = super::chat_completion_helpers::resolve_nonstream_watchdogs(policy, request)?;
+        Ok(Self {
+            stale_timeout: wd.stale_timeout,
+            ttfb_timeout: wd.ttfb_enabled.then_some(wd.ttfb_timeout),
+            progress_timeout: wd.progress_timeout,
+            idle_timeout: wd.idle_enabled.then_some(wd.idle_timeout),
+            idle_requires_progress: wd.idle_requires_progress,
+        })
+    }
+    /// Poll the transport before the overall deadline. A reconnect grants
+    /// another first-event window but cannot extend the total call budget.
+    pub fn expired(&self, c: Clock, elapsed: f64) -> Option<Watchdog> {
+        let mut transport = *self;
+        transport.stale_timeout = f64::INFINITY;
+        if c.retry_started.is_some() {
+            transport.idle_timeout = None;
         }
-        let tokens = estimate_request_context_tokens(request);
-        let local = super::process_transport::is_local_server(policy.transport);
-        let effort = policy.effort_floor();
-        let idle_default = effort.max(match tokens {
-            100001.. => 180.,
-            50001.. => 120.,
-            10001.. => 60.,
-            _ => 12.,
-        });
-        let first = policy.seconds("AMATERAS_CODEX_TTFB_TIMEOUT_SECONDS");
-        let mut ttfb = first.unwrap_or(120.);
-        if !local {
-            result.stale_timeout = bounded_codex_timeout(
-                result.stale_timeout,
-                tokens,
-                policy
-                    .seconds("AMATERAS_CODEX_HARD_TIMEOUT_SECONDS")
-                    .unwrap_or(1500.),
-            );
-            let strict = policy
-                .env
-                .get("AMATERAS_CODEX_TTFB_STRICT")
-                .is_some_and(|s| {
-                    matches!(
-                        s.trim().to_ascii_lowercase().as_str(),
-                        "true" | "yes" | "on" | "1"
-                    )
-                });
-            let scale_at = policy
-                .seconds("AMATERAS_CODEX_TTFB_DISABLE_ABOVE_TOKENS")
-                .unwrap_or(10000.);
-            if ttfb > 0. && !strict && scale_at > 0. && tokens as f64 >= scale_at {
-                ttfb = ttfb.max(idle_default)
-            }
-            if let Some(cap) = policy
-                .seconds("AMATERAS_CODEX_TTFB_MAX_SECONDS")
-                .filter(|v| *v > 0.)
-            {
-                ttfb = ttfb.min(cap)
-            }
-        } else if first.is_none() {
-            ttfb = ttfb.max(policy.timeouts.local_stale(policy.env))
-        }
-        if first.is_none() {
-            ttfb = ttfb.max(effort)
-        }
-        result.ttfb_timeout = (ttfb > 0.).then_some(ttfb);
-        let idle = policy.seconds("AMATERAS_CODEX_EVENT_STALE_TIMEOUT_SECONDS");
-        result.idle_timeout = Some(idle.unwrap_or(idle_default)).filter(|s| *s > 0.);
-        if !local
-            && policy.openai_codex_backend
-            && openai_codex_stale_timeout_floor(tokens) > 0.
-            && idle.is_none()
-        {
-            result.idle_requires_progress = true;
-            result.progress_timeout = CODEX_FIRST_PROGRESS_TIMEOUT_SECONDS;
-        }
-        Ok(result)
+        transport
+            .earliest(c)
+            .filter(|(_, t)| elapsed > *t)
+            .or_else(|| {
+                (elapsed > self.stale_timeout).then_some(("wall-clock stale", self.stale_timeout))
+            })
     }
     pub fn earliest(&self, c: Clock) -> Option<Watchdog> {
         let mut next = self

@@ -128,3 +128,111 @@ fn request_output_and_effort() {
     p.remaining = Some(200.);
     assert_eq!(p.non_stream_stale(&req), Ok(100.));
 }
+
+mod breaker {
+    use super::*;
+    use amateras_agent::agent::{
+        chat_completion_helpers::{
+            check_stale_giveup, record_interrupted_provider_wait, resolve_nonstream_watchdogs,
+        },
+        chat_completion_nonstream::{RequestClient, RequestScope},
+        chat_completion_wait_notice::{Clock, Deadlines},
+    };
+    use std::sync::{Arc, Mutex};
+    struct Client(Value, Mutex<Vec<String>>);
+    impl RequestClient for Client {
+        fn dispatch(&self, _: &Value, scope: &RequestScope) -> Result<Value, String> {
+            assert!(scope.active());
+            self.1.lock().unwrap().push("sent".into());
+            Ok(self.0.clone())
+        }
+        fn close(&self, s: &str) {
+            self.1.lock().unwrap().push(s.into())
+        }
+    }
+    fn call(response: Value, streak: &mut usize, limit: i64) -> Vec<String> {
+        let client = Arc::new(Client(response, Mutex::new(Vec::new())));
+        let request = NonStreamRequest {
+            request: Value::Null,
+            deadlines: Deadlines::default(),
+        };
+        let result = request.run_with_limit(client.clone(), streak, limit, || false, |_| {});
+        let trace = client.1.lock().unwrap().clone();
+        assert_eq!(result.is_ok(), trace.first().unwrap() == "sent");
+        trace
+    }
+    #[test]
+    fn blocks_before_dispatch() {
+        let mut count = 5;
+        assert_eq!(call(json!({}), &mut count, 5), ["stale_giveup"]);
+        assert_eq!(count, 5);
+        assert!(check_stale_giveup(4, 5).is_ok());
+        assert!(check_stale_giveup(6, 5).is_err());
+    }
+    #[test]
+    fn disabled_and_recovery() {
+        let mut count = 9;
+        assert_eq!(
+            call(Value::Null, &mut count, 0),
+            ["sent", "request_complete"]
+        );
+        assert_eq!(count, 9);
+        assert_eq!(
+            call(json!({}), &mut count, -1),
+            ["sent", "request_complete"]
+        );
+        assert_eq!(count, 0);
+    }
+    #[test]
+    fn interrupted_wait() {
+        let mut n = 0;
+        for (t, seen) in [(29.99, false), (30., true), (100., true)] {
+            assert!(!record_interrupted_provider_wait(&mut n, t, seen));
+        }
+        assert!(record_interrupted_provider_wait(&mut n, 30., false));
+        assert_eq!(n, 1);
+        n = usize::MAX;
+        assert!(record_interrupted_provider_wait(&mut n, 60., false));
+        assert_eq!(n, usize::MAX);
+    }
+    #[test]
+    fn reconnect_lifecycle_is_not_progress() {
+        let mut clock = Clock {
+            call_start: 100.,
+            retry_started: Some(120.),
+            ..Default::default()
+        };
+        let mut d = Deadlines {
+            ttfb_timeout: Some(10.),
+            idle_timeout: Some(3.),
+            stale_timeout: 60.,
+            ..Default::default()
+        };
+        assert_eq!(d.expired(clock, 30.), None);
+        assert_eq!(d.expired(clock, 31.), Some(("TTFB", 30.)));
+        clock.last_event = Some(124.);
+        assert_eq!(d.expired(clock, 35.), None);
+        d.progress_timeout = 15.;
+        assert_eq!(d.expired(clock, 36.), Some(("first progress", 35.)));
+        clock.retry_started = None;
+        clock.last_progress = Some(124.);
+        assert_eq!(d.expired(clock, 60.1), Some(("stream idle", 27.)));
+        clock.last_event = Some(159.);
+        assert_eq!(d.expired(clock, 60.1), Some(("wall-clock stale", 60.)));
+    }
+    #[test]
+    fn typed_limits() {
+        let env = BTreeMap::from([("AMATERAS_CODEX_TTFB_MAX_SECONDS".into(), "15".into())]);
+        let keys = BTreeSet::new();
+        let mut p = policy(&Value::Null, &env, &keys);
+        let cfg = json!({"effort":"high"});
+        p.reasoning = &cfg;
+        let wd = resolve_nonstream_watchdogs(&p, &Value::Null).unwrap();
+        assert!(!wd.ttfb_enabled && !wd.idle_enabled);
+        p.codex_responses = true;
+        let wd = resolve_nonstream_watchdogs(&p, &json!({"input":"abcd".repeat(12000)})).unwrap();
+        assert_eq!(wd.ttfb_timeout, 300.);
+        assert!(wd.est_tokens > 10000);
+        assert_eq!(wd.idle_timeout, 300.);
+    }
+}

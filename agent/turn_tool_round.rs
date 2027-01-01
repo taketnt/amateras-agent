@@ -705,6 +705,9 @@ impl RegisteredTools {
     pub(crate) fn definitions_arc(&self) -> Arc<[Value]> {
         self.definitions.clone()
     }
+    pub(crate) fn registered_names(&self) -> Names {
+        self.registry.get_all_tool_names(self.session())
+    }
     pub(crate) fn names(&self) -> &Names {
         &self.names
     }

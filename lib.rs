@@ -784,6 +784,7 @@ pub mod utils {
     pub mod git;
     pub mod path_containment;
     pub mod path_safety;
+    pub(crate) mod sequence_match;
     pub mod spill_safety;
     pub mod text;
     pub mod unchanged_empty;

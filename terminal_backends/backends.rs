@@ -615,3 +615,27 @@ crate::native::inputs::selectors! {
         pre ["pre"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cc {
+        modal_mode,
+        vercel_runtime || null,
+    }
+    Config {
+        container_disk => 51200,
+        local_persistent => true,
+        modal_mode,
+        ssh_host,
+        ssh_user,
+    }
+    SshConfig {
+        allow_empty_user,
+        host,
+        key => "",
+        passthrough_env => true,
+        persistent => true,
+        port => 22,
+        sync_files => true,
+    }
+}

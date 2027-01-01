@@ -126,6 +126,13 @@ pub fn start_code_skew_watchdog(
     )
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Permit {
+        ok,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

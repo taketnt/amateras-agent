@@ -257,3 +257,19 @@ crate::native::inputs::selectors! {
         in_progress ["in_progress"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        store,
+    }
+}
+
+crate::native::inputs::edits! {
+    Cur {
+        pop_parent remove ["parent"] => null,
+    }
+    Item {
+        pop_parent remove ["parent"] => null,
+    }
+}

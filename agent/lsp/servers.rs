@@ -877,3 +877,18 @@ crate::native::inputs::selectors! {
         extensions ["extensions"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        command,
+        description,
+        extensions,
+        root_markers,
+    }
+    Init {
+        bash_ide ["bashIde"] || {},
+        bundle_path ["bundlePath"],
+        shellcheck_path ["shellcheckPath"],
+    }
+}

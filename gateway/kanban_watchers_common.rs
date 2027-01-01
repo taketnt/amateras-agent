@@ -111,3 +111,10 @@ crate::native::inputs::fields! {
         auto_decompose_per_tick => 3,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        kanban => {},
+    }
+}

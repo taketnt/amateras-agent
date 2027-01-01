@@ -118,3 +118,18 @@ pub fn follow_detached_pin(
     }
     result
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Evt {
+        parent_session_id || "",
+        session_key || "",
+    }
+    First {
+        origin_session_id,
+        session_key || "",
+    }
+    Routed {
+        session_key || "",
+    }
+}

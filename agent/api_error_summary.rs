@@ -243,3 +243,10 @@ crate::native::inputs::selectors! {
         grok ["grok"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Err {
+        message,
+    }
+}

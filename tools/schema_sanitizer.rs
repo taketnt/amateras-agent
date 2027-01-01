@@ -481,3 +481,34 @@ crate::native::inputs::selectors! {
         null ["null"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Branch {
+        type_field ["type"],
+    }
+    Fn {
+        parameters,
+    }
+    Out {
+        function,
+        properties,
+        type_field ["type"],
+    }
+    Sub {
+        items,
+    }
+    Top {
+        properties,
+        required,
+    }
+}
+
+crate::native::inputs::edits! {
+    Out {
+        setdefault_nullable insert ["nullable"] => true,
+    }
+    Replacement {
+        setdefault_nullable insert ["nullable"] => true,
+    }
+}

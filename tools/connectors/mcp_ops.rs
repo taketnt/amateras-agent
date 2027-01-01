@@ -230,3 +230,23 @@ crate::native::inputs::selectors! {
         error_or_status ["error", "status"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        args,
+        command,
+        cwd,
+        env,
+        url,
+    }
+    Config {
+        mcp_servers,
+    }
+    Diff {
+        added,
+    }
+    Launch {
+        target,
+    }
+}

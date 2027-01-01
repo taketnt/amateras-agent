@@ -147,3 +147,12 @@ crate::native::inputs::selectors! {
         model ["model"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        custom_providers,
+        model,
+        providers,
+    }
+}

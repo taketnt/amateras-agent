@@ -166,3 +166,10 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Msg {
+        api_content,
+    }
+}

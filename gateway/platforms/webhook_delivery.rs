@@ -226,3 +226,15 @@ crate::native::inputs::required! {
         deliver_extra,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Delivery {
+        profile,
+        route,
+    }
+    Envelope {
+        webhook_delivery,
+        webhook_route,
+    }
+}

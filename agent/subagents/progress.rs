@@ -229,3 +229,16 @@ crate::native::inputs::fields! {
         stall_quiet_seconds ["_stall_quiet_seconds"] || 0,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    FunctionArgs {
+        action || "",
+        goal || "",
+        tasks,
+    }
+    SessionRef {
+        delegation_id,
+        parent_scope ["_parent_scope"],
+    }
+}

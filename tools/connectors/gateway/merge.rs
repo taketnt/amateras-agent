@@ -238,6 +238,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        index_field ["index"],
+    }
+    Remote {
+        account,
+        data,
+        data_use,
+        error,
+        untrusted,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

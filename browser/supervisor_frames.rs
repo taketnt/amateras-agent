@@ -200,3 +200,10 @@ crate::native::inputs::selectors! {
         securityorigin_or_origin ["securityOrigin", "origin"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Frame {
+        security_origin ["securityOrigin"],
+    }
+}

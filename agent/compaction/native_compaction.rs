@@ -478,3 +478,24 @@ crate::native::inputs::selectors! {
         text_or_input_text_or_output_text ["text", "input_text", "output_text"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        codex_responses_compact_threshold,
+        codex_responses_native => "auto",
+    }
+    Compression {
+        checkpoint_required,
+        enabled => true,
+    }
+    Ev {
+        type_field ["type"],
+    }
+}
+
+crate::native::inputs::edits! {
+    RespKwargs {
+        pop_context_management remove ["context_management"] => null,
+    }
+}

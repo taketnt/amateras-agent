@@ -67,3 +67,24 @@ crate::native::inputs::selectors! {
         custom ["custom"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Block {
+        key_env,
+    }
+    Config {
+        model,
+    }
+    Entry {
+        key_cmd || "",
+    }
+    Holder {
+        name || "",
+        provider_key || "",
+    }
+    Owner {
+        name,
+        provider_key || "",
+    }
+}

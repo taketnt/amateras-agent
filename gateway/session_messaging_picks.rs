@@ -217,3 +217,10 @@ crate::native::inputs::selectors! {
         reasoning ["reasoning"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        model,
+    }
+}

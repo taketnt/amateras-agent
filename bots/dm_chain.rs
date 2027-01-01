@@ -82,3 +82,17 @@ crate::native::inputs::required! {
         profile,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ack {
+        error,
+        status,
+    }
+    Combined {
+        fan_out => [],
+    }
+    Doc {
+        bot_peers,
+    }
+}

@@ -352,6 +352,33 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Attempt {
+        failure_class,
+        origin,
+        registry,
+    }
+    Fm {
+        description => "",
+    }
+    Installed {
+        content_hash => "",
+        install_path => "",
+    }
+    Skill {
+        category => "",
+    }
+    Synced {
+        copied,
+        updated,
+    }
+    Tap {
+        path => "skills/",
+        repo => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

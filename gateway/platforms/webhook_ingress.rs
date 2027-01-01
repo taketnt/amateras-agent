@@ -135,3 +135,10 @@ crate::native::inputs::selectors! {
         webhook_route ["webhook_route"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    RouteConfig {
+        coalesce,
+    }
+}

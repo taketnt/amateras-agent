@@ -479,3 +479,12 @@ crate::native::inputs::required! {
         tools_may_have_run,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Tail {
+        content,
+        display_kind,
+        role,
+    }
+}

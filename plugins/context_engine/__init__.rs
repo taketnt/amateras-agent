@@ -171,3 +171,13 @@ crate::native::inputs::selectors! {
         register_context_engine ["register_context_engine"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        context,
+    }
+    ContextCfg {
+        engine,
+    }
+}

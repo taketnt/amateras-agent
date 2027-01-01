@@ -15,3 +15,11 @@ crate::native::inputs::fields! {
 }
 
 pub const CLAIM_STALE_SECONDS: f64 = 3600.0;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Owner {
+        image,
+        pid,
+    }
+}

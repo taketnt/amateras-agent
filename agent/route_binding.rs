@@ -75,3 +75,11 @@ crate::native::inputs::required! {
         use_prompt_caching,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Rt {
+        compressor_api_mode => "",
+        reasoning_config,
+    }
+}

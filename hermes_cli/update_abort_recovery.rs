@@ -169,6 +169,14 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    RawServe {
+        failed,
+        verified,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

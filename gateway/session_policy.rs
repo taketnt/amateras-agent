@@ -450,3 +450,46 @@ crate::native::inputs::selectors! {
         default_or_model ["default", "model"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Agent {
+        reasoning_overrides,
+    }
+    Bound {
+        model,
+    }
+    Cfg {
+        agent => {},
+        gateway => {},
+        max_turns,
+    }
+    Config {
+        checkpoints,
+        mcp_servers,
+    }
+    Frozen {
+        selection_profile,
+    }
+    Kanban {
+        accept_hooks,
+    }
+    Live {
+        agent || {},
+    }
+    Terminal {
+        terminal_cwd ["TERMINAL_CWD"],
+        terminal_docker_mount_cwd_to_workspace ["TERMINAL_DOCKER_MOUNT_CWD_TO_WORKSPACE"] || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        setdefault_agent insert ["agent"] => {},
+        setdefault_model insert ["model"] => {},
+        setdefault_platform_toolsets insert ["platform_toolsets"] => {},
+    }
+    Request {
+        setdefault_source insert ["source"] => "cli",
+    }
+}

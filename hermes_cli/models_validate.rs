@@ -198,6 +198,17 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Probe {
+        models,
+        probed_url,
+        resolved_base_url,
+        suggested_base_url,
+        used_fallback,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

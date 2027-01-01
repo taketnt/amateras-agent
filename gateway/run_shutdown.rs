@@ -124,3 +124,22 @@ crate::native::inputs::required! {
         restart_safe,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        metadata,
+    }
+    Stz {
+        idle_timeout_minutes,
+    }
+    UserCfg {
+        gateway,
+    }
+}
+
+crate::native::inputs::edits! {
+    Info {
+        pop_pause_reason remove ["pause_reason"] => null,
+    }
+}

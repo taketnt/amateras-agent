@@ -212,6 +212,27 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Again {
+        pid,
+        start_time,
+    }
+    Document {
+        webapp,
+    }
+    Owner {
+        pid,
+    }
+    Providers {
+        providers,
+    }
+    Work {
+        active_agents || 0,
+        active_work,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

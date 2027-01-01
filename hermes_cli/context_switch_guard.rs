@@ -147,6 +147,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        model => {},
+    }
+    ModelCfg {
+        base_url,
+        context_length,
+        default_field ["default"],
+        model,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

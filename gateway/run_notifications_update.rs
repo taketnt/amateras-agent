@@ -279,3 +279,15 @@ crate::native::inputs::fields! {
         prompt => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        session_key || "",
+    }
+    Pending {
+        chat_id,
+        platform,
+        session_key,
+    }
+}

@@ -105,3 +105,11 @@ crate::native::inputs::required! {
         cut,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fallback {
+        requested,
+        used,
+    }
+}

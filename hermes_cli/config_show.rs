@@ -141,6 +141,38 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AuxComp {
+        model => "",
+        provider => "auto",
+    }
+    Compression {
+        enabled => true,
+        protect_first_n => 3,
+        protect_last_n => 20,
+        target_ratio => 0.20,
+        threshold => 0.50,
+        threshold_tokens,
+    }
+    Config {
+        agent => {},
+        auxiliary => {},
+        compression => {},
+        display => {},
+        model => "not set",
+        terminal => {},
+        timezone => "",
+    }
+    Ump {
+        first_lines => 2,
+        last_lines => 2,
+    }
+    Var {
+        skill => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

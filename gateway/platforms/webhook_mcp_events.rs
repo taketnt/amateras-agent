@@ -166,3 +166,12 @@ crate::native::inputs::selectors! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    RouteConfig {
+        deliver => "log",
+        mcp_event,
+        prompt,
+    }
+}

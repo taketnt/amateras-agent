@@ -57,3 +57,10 @@ crate::native::inputs::required! {
         cron_warning,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Result {
+        cron_warning,
+    }
+}

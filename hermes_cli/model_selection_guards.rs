@@ -135,6 +135,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ModelCfg {
+        switch_context_confirm_tokens,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

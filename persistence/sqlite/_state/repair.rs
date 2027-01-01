@@ -489,3 +489,17 @@ crate::native::inputs::required! {
         repaired,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ledger {
+        failed_attempts => 0,
+        fingerprint,
+    }
+}
+
+crate::native::inputs::edits! {
+    Result {
+        pop_repair_attempted remove ["_repair_attempted"] => false,
+    }
+}

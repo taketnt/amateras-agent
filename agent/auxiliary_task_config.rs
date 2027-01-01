@@ -155,3 +155,15 @@ crate::hermes_cli::config::readers! {
         auxiliary => {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        auxiliary => {},
+    }
+    User {
+        base_url || "",
+        model || "",
+        provider || "",
+    }
+}

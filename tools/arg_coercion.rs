@@ -255,3 +255,10 @@ crate::native::inputs::selectors! {
         null ["null"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Parameters {
+        properties,
+    }
+}

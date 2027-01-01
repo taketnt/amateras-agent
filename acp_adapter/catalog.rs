@@ -148,3 +148,10 @@ crate::native::inputs::selectors! {
         last_active_or_started_at ["last_active", "started_at"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Held {
+        updated_at,
+    }
+}

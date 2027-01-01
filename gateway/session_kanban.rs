@@ -338,3 +338,17 @@ crate::native::inputs::selectors! {
         db ["db"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Bound {
+        claim_lock,
+        pid,
+    }
+}
+
+crate::native::inputs::edits! {
+    Result {
+        pop_pending_steer remove ["pending_steer"],
+    }
+}

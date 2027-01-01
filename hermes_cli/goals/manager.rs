@@ -543,6 +543,24 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        edited_round_key || "",
+    }
+    Decision {
+        continuation_prompt || "",
+        verdict,
+    }
+    GateDecision {
+        reason => "",
+        should_continue,
+    }
+    WaitDirective {
+        seconds || 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

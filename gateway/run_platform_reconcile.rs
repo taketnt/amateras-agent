@@ -285,3 +285,9 @@ crate::native::inputs::required! {
         hot_start,
     }
 }
+
+crate::native::inputs::edits! {
+    Slot {
+        pop_deferred_install remove ["deferred_install"] => null,
+    }
+}

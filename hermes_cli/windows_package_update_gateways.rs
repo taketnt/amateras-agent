@@ -331,6 +331,30 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ack {
+        already_stopping,
+        cancelled,
+        not_paused,
+        pausing,
+        plan_restored,
+        waiting_on || [],
+    }
+    Recorded {
+        gateways,
+    }
+}
+
+crate::native::inputs::edits! {
+    Entry {
+        pop_store_pause remove ["store_pause"] => null,
+    }
+    Recorded {
+        pop_fence remove ["fence"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

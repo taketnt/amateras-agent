@@ -118,3 +118,9 @@ crate::native::inputs::selectors! {
         speed ["speed"],
     }
 }
+
+crate::native::inputs::edits! {
+    Overrides {
+        pop_speed remove ["speed"] => null,
+    }
+}

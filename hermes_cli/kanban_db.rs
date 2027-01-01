@@ -597,6 +597,25 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Handoff {
+        implementer,
+    }
+    Termination {
+        termination_attempted,
+    }
+    Updated {
+        artifacts,
+    }
+}
+
+crate::native::inputs::edits! {
+    Metadata {
+        pop_staged_artifacts remove ["_staged_artifacts"] => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

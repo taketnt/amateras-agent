@@ -439,3 +439,16 @@ crate::native::inputs::selectors! {
         sessions_dir ["sessions_dir"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    NestedGateway {
+        multiplex_profiles,
+    }
+}
+
+crate::native::inputs::edits! {
+    PlatformConfig {
+        setdefault_enabled insert ["enabled"] => true,
+    }
+}

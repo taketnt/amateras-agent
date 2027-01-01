@@ -147,3 +147,15 @@ crate::native::inputs::selectors! {
         error ["error"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Active {
+        cdp_url,
+        launcher_key,
+    }
+    SessionInfo {
+        bb_session_id,
+        home_key,
+    }
+}

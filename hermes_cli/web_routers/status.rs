@@ -153,3 +153,28 @@ crate::native::inputs::selectors! {
         state_or_status ["state", "status"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        model,
+    }
+    Item {
+        status,
+    }
+    RemoteHealthBody {
+        gateway_state,
+    }
+    Res {
+        ok,
+    }
+    StorageCheck {
+        detail,
+        status => "degraded",
+    }
+    Topology {
+        multiplex_standalone_reason,
+        parked_profiles => [],
+        profile_platforms || {},
+    }
+}

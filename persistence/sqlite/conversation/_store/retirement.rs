@@ -109,3 +109,13 @@ crate::native::inputs::selectors! {
         unknown ["unknown"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Receipt {
+        session_id,
+    }
+    Value {
+        session_id,
+    }
+}

@@ -155,3 +155,24 @@ crate::native::inputs::selectors! {
         relay ["relay"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Event {
+        session_key || "",
+    }
+    Evt {
+        session_id || "",
+        session_key || "",
+    }
+    Prepared {
+        refusal_permanent ["_refusal_permanent"],
+        replaces ["_replaces"],
+    }
+}
+
+crate::native::inputs::edits! {
+    Source {
+        pop_message_id remove ["message_id"] => null,
+    }
+}

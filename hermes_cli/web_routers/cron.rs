@@ -181,3 +181,59 @@ crate::native::inputs::selectors! {
         ended_at_or_last_active ["ended_at", "last_active"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Attempt {
+        delivery_outcome,
+    }
+    Doc {
+        started_at || 0,
+    }
+    Entry {
+        fields => [],
+    }
+    Inflight {
+        claimed_at,
+        id,
+    }
+    Item {
+        name || "",
+    }
+    Job {
+        enabled => true,
+        id,
+        is_default_profile,
+        job_id,
+        last_error || "",
+        last_run_at,
+        last_status || "",
+        state,
+    }
+    Refreshed {
+        last_run_at,
+    }
+    Row {
+        name,
+        status || "",
+    }
+    Session {
+        cron_execution_id,
+        cron_job_id,
+        ended_at,
+        id,
+        last_active,
+        source,
+        started_at || 0,
+        title || "",
+    }
+    Updates {
+        context_from,
+    }
+}
+
+crate::native::inputs::edits! {
+    Spec {
+        pop_origin remove ["origin"] => null,
+    }
+}

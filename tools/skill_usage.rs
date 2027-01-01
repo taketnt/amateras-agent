@@ -70,3 +70,15 @@ crate::native::inputs::required! {
         created_by,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cur {
+        prune_builtins => false,
+    }
+    Facts {
+        reuse_after_patch,
+        reused,
+        use_count,
+    }
+}

@@ -474,6 +474,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Block {
+        allow_private_urls,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

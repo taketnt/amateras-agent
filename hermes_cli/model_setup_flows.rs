@@ -192,6 +192,33 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Agg {
+        model,
+        provider,
+    }
+    Config {
+        moa,
+    }
+    Moa {
+        presets || {},
+    }
+    Preset {
+        aggregator || {},
+        reference_models || [],
+    }
+}
+
+crate::native::inputs::edits! {
+    Model {
+        pop_base_url remove ["base_url"] => null,
+    }
+    ModelCfg {
+        pop_base_url remove ["base_url"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

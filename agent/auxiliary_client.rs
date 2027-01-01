@@ -587,6 +587,122 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Agg {
+        model || "",
+        provider || "",
+    }
+    CallerExtraBody {
+        response_format,
+    }
+    Ch {
+        finish_reason || "stop",
+        message,
+    }
+    Config {
+        reasoning_effort,
+    }
+    Creds {
+        args || [],
+        command => "",
+    }
+    CustomEntry {
+        key_cmd => "",
+        key_env,
+    }
+    Err {
+        message,
+    }
+    Extensions {
+        network_stream,
+    }
+    ExtraBody {
+        provider,
+        reasoning,
+        service_tier,
+    }
+    Kw {
+        refused,
+    }
+    Metadata {
+        api_mode || "",
+    }
+    OrConfig {
+        response_cache => false,
+        response_cache_ttl => 300,
+    }
+    ParsedEffort {
+        enabled,
+    }
+    Preset {
+        aggregator || {},
+    }
+    Provider {
+        agent_key,
+    }
+    ReasoningCfg {
+        enabled,
+    }
+    ReasoningConfig {
+        enabled,
+    }
+    ResponseFormat {
+        json_schema,
+        type_field ["type"],
+    }
+    TaskConfig {
+        base_url => "",
+        extra_body,
+        key_env,
+        model => "",
+        provider => "",
+        reasoning_effort,
+    }
+    Tc {
+        function || {},
+    }
+    Tls {
+        ssl_ca_cert,
+        ssl_verify,
+    }
+    ToolChoice {
+        function => {},
+        type_field ["type"] => "",
+    }
+}
+
+crate::native::inputs::edits! {
+    AsyncKwargs {
+        setdefault_max_retries insert ["max_retries"] => 0,
+    }
+    Body {
+        pop_reasoning remove ["reasoning"] => null,
+    }
+    Context {
+        pop_local_model remove ["local_model"] => null,
+        pop_route_class remove ["route_class"] => null,
+    }
+    ExtraBody {
+        pop_reasoning remove ["reasoning"],
+    }
+    Kwargs {
+        pop_skip_zai_max_tokens remove ["_skip_zai_max_tokens"] => false,
+        setdefault_max_retries insert ["max_retries"] => 0,
+    }
+    RespKwargs {
+        pop_issuer_kind remove ["_issuer_kind"] => null,
+        pop_wire_aliases remove ["_wire_aliases"] => null,
+    }
+    RetryKwargs {
+        pop_extra_body remove ["extra_body"] => null,
+        pop_max_completion_tokens remove ["max_completion_tokens"] => null,
+        pop_max_tokens remove ["max_tokens"] => null,
+        pop_reasoning_config remove ["_reasoning_config"] => null,
+        pop_reasoning_effort remove ["reasoning_effort"] => null,
+    }
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

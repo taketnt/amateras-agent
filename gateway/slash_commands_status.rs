@@ -153,3 +153,42 @@ crate::native::inputs::required! {
         state,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ActiveOverride {
+        base_url,
+        model,
+        provider,
+    }
+    Cat {
+        id || "",
+        label,
+        tokens || 0,
+    }
+    Child {
+        current_tool,
+        seconds_since_activity,
+        task_index,
+    }
+    Config {
+        privacy,
+    }
+    ModelCfg {
+        provider,
+    }
+    Privacy {
+        private_account_usage,
+    }
+    Proc {
+        command => "",
+        uptime_seconds => 0,
+    }
+    Rt {
+        model,
+        provider,
+    }
+    UserConfig {
+        model => {},
+    }
+}

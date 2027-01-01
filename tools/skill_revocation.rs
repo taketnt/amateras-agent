@@ -107,3 +107,10 @@ crate::native::inputs::required! {
         path,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Document {
+        revoked,
+    }
+}

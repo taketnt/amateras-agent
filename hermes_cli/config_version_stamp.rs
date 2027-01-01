@@ -73,6 +73,16 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        config_version ["_config_version"],
+    }
+    ToWrite {
+        lsp,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

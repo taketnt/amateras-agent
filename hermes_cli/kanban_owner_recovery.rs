@@ -350,6 +350,18 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Bound {
+        claim_lock,
+        pid,
+        started_at,
+    }
+    Lost {
+        reason || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -246,6 +246,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::edits! {
+    Config {
+        setdefault_plugins insert ["plugins"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

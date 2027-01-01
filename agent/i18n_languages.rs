@@ -59,3 +59,10 @@ impl Catalog {
             .collect()
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Pack {
+        source || "plugin",
+    }
+}

@@ -224,6 +224,19 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Gate {
+        wake_agent ["wakeAgent"] => true,
+    }
+    Loaded {
+        content || "",
+        error,
+        skill_dir,
+        success,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

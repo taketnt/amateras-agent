@@ -306,6 +306,25 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ModelCfg {
+        default_field ["default"],
+        provider,
+    }
+    Seeded {
+        copied,
+        skipped_opt_out,
+    }
+}
+
+crate::native::inputs::edits! {
+    Cfg {
+        pop_mcp_servers remove ["mcp_servers"] => null,
+        setdefault_mcp_servers insert ["mcp_servers"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

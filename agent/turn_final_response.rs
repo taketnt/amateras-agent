@@ -384,3 +384,10 @@ pub fn finish_text_response(
     v.final_response = Some(answer);
     v
 }
+
+crate::native::inputs::edits! {
+    Frag {
+        pop_length_continuation_fragment remove ["_length_continuation_fragment"] => null,
+        pop_length_continuation_nudge remove ["_length_continuation_nudge"] => null,
+    }
+}

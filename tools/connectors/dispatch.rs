@@ -253,6 +253,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Miss {
+        account,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

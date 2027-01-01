@@ -386,3 +386,21 @@ crate::native::inputs::selectors! {
         permanent ["permanent"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        args => [],
+        command,
+        transport => "http",
+    }
+    Config {
+        lazy => false,
+    }
+    Lazy {
+        lazy_servers,
+    }
+    SrvCfg {
+        supports_parallel_tool_calls => false,
+    }
+}

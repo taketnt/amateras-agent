@@ -169,6 +169,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        cron,
+    }
+    CronCfg {
+        allow_agent_scheduling,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

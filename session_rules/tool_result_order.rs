@@ -156,3 +156,16 @@ crate::native::inputs::required! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Assistant {
+        tool_calls,
+    }
+}
+
+crate::native::inputs::edits! {
+    Msg {
+        pop_tool_calls remove ["tool_calls"] => null,
+    }
+}

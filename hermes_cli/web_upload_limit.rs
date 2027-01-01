@@ -170,6 +170,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Form {
+        file,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

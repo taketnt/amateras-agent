@@ -237,6 +237,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Listed {
+        enabled,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

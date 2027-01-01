@@ -422,6 +422,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        max_tokens,
+    }
+    Cfg {
+        agent,
+        compression,
+        model,
+    }
+    ModelCfg {
+        context_length,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

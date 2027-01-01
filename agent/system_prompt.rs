@@ -291,3 +291,14 @@ crate::native::inputs::selectors! {
         cronjob_manage ["cronjob_manage"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Client {
+        name => "",
+        version => "",
+    }
+    Merged {
+        rich_messages,
+    }
+}

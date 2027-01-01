@@ -99,3 +99,11 @@ pub fn normalize_room_dispatch(
         json!({"input":prompt,"session_id":session,"hosted_room_dispatch":d,"_room_execution_policy":policy}),
     )
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Body {
+        hosted_room_dispatch,
+        input,
+    }
+}

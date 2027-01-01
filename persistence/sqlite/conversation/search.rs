@@ -43,3 +43,19 @@ crate::native::inputs::required! {
         total,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Match {
+        context,
+        id,
+        model,
+        role,
+        session_id,
+        session_started,
+        snippet,
+        source,
+        timestamp,
+        tool_name,
+    }
+}

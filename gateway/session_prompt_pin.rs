@@ -53,3 +53,15 @@ pub fn set_prompt_pin(
     *entry = candidate;
     Ok(true)
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Pin {
+        channel_prompt,
+        context_key,
+        context_prompt,
+        parent_chat_id,
+        redact_pii,
+        version,
+    }
+}

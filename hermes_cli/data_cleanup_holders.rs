@@ -206,6 +206,14 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Identity {
+        pid,
+        start_time,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

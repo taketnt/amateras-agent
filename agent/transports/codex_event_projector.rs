@@ -250,3 +250,19 @@ crate::native::inputs::selectors! {
         text ["text"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Change {
+        kind || {},
+        path || "",
+    }
+    Fragment {
+        text || "",
+        type_field ["type"],
+    }
+    Notification {
+        method => "",
+        params => {},
+    }
+}

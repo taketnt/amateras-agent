@@ -75,3 +75,18 @@ crate::native::inputs::fields! {
 
 pub const CHUNK_MAX: usize = 8 * 1024 * 1024;
 pub const UPLOAD_STALE_SECONDS: usize = 3600;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Body {
+        request_key,
+    }
+    Item {
+        archive_root,
+        name,
+    }
+    Result {
+        created || [],
+        undone || [],
+    }
+}

@@ -278,3 +278,30 @@ crate::native::inputs::selectors! {
         url ["url"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        args => [],
+        client_cert,
+        client_key,
+        command,
+        elicitation => {},
+        protocol => "auto",
+        sampling => {},
+        single_instance,
+        skip_preflight,
+        ssl_verify => true,
+        transport,
+        url,
+    }
+    ElicitationConfig {
+        enabled => true,
+    }
+    Fresh {
+        url,
+    }
+    SamplingConfig {
+        enabled => true,
+    }
+}

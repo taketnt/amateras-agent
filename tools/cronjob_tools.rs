@@ -251,3 +251,34 @@ crate::native::inputs::required! {
         next_run_at,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Bg {
+        delegation_id,
+        dispatched,
+    }
+    Claim {
+        by || "",
+    }
+    Dispatch {
+        delegation_id,
+        error => "rejected",
+        reason,
+        status,
+    }
+    Execution {
+        error,
+    }
+    Kw {
+        session_id,
+    }
+    Refreshed {
+        last_delivery_queued,
+        last_delivery_reached_none,
+        last_delivery_reached_none_execution_id,
+        last_error,
+        last_status,
+        next_run_at,
+    }
+}

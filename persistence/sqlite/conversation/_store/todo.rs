@@ -188,3 +188,10 @@ crate::native::inputs::required! {
         tool_call_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Inner {
+        name,
+    }
+}

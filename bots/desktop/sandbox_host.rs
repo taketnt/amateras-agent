@@ -106,6 +106,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Live {
+        display ["DISPLAY"],
+    }
+    Marker {
+        container,
+        docker || "docker",
+    }
+    Published {
+        display ["DISPLAY"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

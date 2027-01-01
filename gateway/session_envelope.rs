@@ -406,3 +406,13 @@ crate::native::inputs::selectors! {
         relay ["relay"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Envelope {
+        webhook_route,
+    }
+    Provenance {
+        transport_home,
+    }
+}

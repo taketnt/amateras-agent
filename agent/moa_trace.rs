@@ -43,3 +43,17 @@ crate::hermes_cli::config::readers! {
         trace_dir,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    MoaCfg {
+        save_traces,
+        trace_dir,
+    }
+}
+
+crate::native::inputs::edits! {
+    Trace {
+        pop_input_messages remove ["input_messages"] => null,
+    }
+}

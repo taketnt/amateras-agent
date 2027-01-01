@@ -175,6 +175,32 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        model,
+    }
+    CfgEntra {
+        scope || "",
+    }
+    Config {
+        model,
+    }
+    Creds {
+        args || [],
+        base_url => "",
+        command => "",
+        source => "process",
+    }
+    ModelCfg {
+        api,
+        api_mode,
+        base_url,
+        entra,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

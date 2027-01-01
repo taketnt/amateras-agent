@@ -247,3 +247,13 @@ crate::native::inputs::selectors! {
         arguments ["arguments"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Live {
+        properties || {},
+    }
+    Served {
+        additional_properties ["additionalProperties"] => false,
+    }
+}

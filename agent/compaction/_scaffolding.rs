@@ -213,6 +213,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::edits! {
+    View {
+        pop_todo_snapshot_synthetic remove ["_todo_snapshot_synthetic"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

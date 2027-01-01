@@ -188,3 +188,13 @@ crate::native::inputs::selectors! {
         provenance_or_last_activity_provenance ["provenance", "last_activity_provenance"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Activity {
+        last_activity_desc,
+        last_activity_description,
+        last_activity_provenance || "unknown",
+        provenance,
+    }
+}

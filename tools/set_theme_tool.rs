@@ -69,3 +69,10 @@ crate::native::inputs::selectors! {
         mode ["mode"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        callback,
+    }
+}

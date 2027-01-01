@@ -137,3 +137,10 @@ crate::native::inputs::required! {
         result,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Event {
+        params || {},
+    }
+}

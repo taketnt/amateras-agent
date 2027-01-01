@@ -107,3 +107,20 @@ crate::native::inputs::required! {
         snapshot,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Mem {
+        mem_available_kib,
+        mem_total_kib,
+    }
+    Memory {
+        host_memory_pressure,
+    }
+    Out {
+        snapshot || {},
+    }
+    Psi {
+        memory => {},
+    }
+}

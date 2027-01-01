@@ -183,3 +183,25 @@ crate::native::inputs::selectors! {
         image_url_or_reference_image_urls ["image_url", "reference_image_urls"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        image_gen,
+    }
+    Img {
+        upscaled,
+    }
+    Kw {
+        task_id,
+    }
+    Sources {
+        image_url,
+        reference_image_urls,
+        upscale,
+    }
+    Up {
+        height => "unknown",
+        width => "unknown",
+    }
+}

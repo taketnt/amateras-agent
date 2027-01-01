@@ -536,3 +536,26 @@ crate::native::inputs::selectors! {
         next_offset ["next_offset"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        session_id,
+        task_id || "default",
+    }
+    ResultDict {
+        file_size => 0,
+        is_binary,
+        omitted ["_omitted"],
+        truncated,
+        truncated_by,
+        truncated_lines,
+        warning,
+    }
+}
+
+crate::native::inputs::edits! {
+    ResultDict {
+        setdefault_files insert ["files"] => [],
+    }
+}

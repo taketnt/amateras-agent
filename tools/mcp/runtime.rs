@@ -294,3 +294,10 @@ crate::native::inputs::selectors! {
         permanent ["permanent"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    NewCfg {
+        supports_parallel_tool_calls => false,
+    }
+}

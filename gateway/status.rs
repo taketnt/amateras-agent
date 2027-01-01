@@ -161,3 +161,28 @@ crate::native::inputs::selectors! {
         gateway ["gateway"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    HealthBody {
+        pid,
+    }
+    Identity {
+        sha,
+        version,
+    }
+    Rt {
+        desired_state,
+        exit_reason,
+        gateway_state,
+    }
+    SessionStore {
+        status || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Payload {
+        setdefault_platforms insert ["platforms"] => {},
+    }
+}

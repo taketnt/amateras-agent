@@ -349,3 +349,42 @@ crate::native::inputs::selectors! {
         message_or_text_or_task ["message", "text", "task"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    A2aCfg {
+        enabled,
+    }
+    Args {
+        agent,
+        agent_name,
+        capability || "",
+        limit || 50,
+        message,
+        mode || "all",
+        name || "",
+        task || "",
+        text,
+        url || "",
+    }
+    Card {
+        capabilities => {},
+        description => "",
+        security,
+        skills => [],
+        supported_interfaces ["supportedInterfaces"] => [],
+    }
+    Cfg {
+        a2a_agents,
+    }
+    Iface {
+        protocol_binding ["protocolBinding"],
+        url,
+    }
+    Payload {
+        status || {},
+    }
+    Peer {
+        tenant || "",
+    }
+}

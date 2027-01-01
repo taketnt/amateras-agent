@@ -233,3 +233,10 @@ crate::native::inputs::required! {
         etag ["ETag"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    CfgTerminal {
+        cwd,
+    }
+}

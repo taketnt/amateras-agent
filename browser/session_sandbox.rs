@@ -101,3 +101,13 @@ crate::native::inputs::required! {
         session_name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Published {
+        display ["DISPLAY"],
+    }
+    SessionInfo {
+        launcher_key || "",
+    }
+}

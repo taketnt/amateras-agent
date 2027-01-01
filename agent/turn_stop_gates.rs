@@ -144,3 +144,10 @@ crate::native::records::snapshot! {
 }
 
 pub const MAX_LSP_TURN_END_NOTES: usize = 3;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    FinalMsg {
+        display_kind,
+    }
+}

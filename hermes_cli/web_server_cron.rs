@@ -66,3 +66,33 @@ crate::native::inputs::selectors! {
         pinned ["pinned"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        desired_state,
+    }
+    Effective {
+        base_url,
+        deliver,
+        failure_deliver,
+        prompt,
+        provider,
+    }
+    Extra {
+        key,
+    }
+    Job {
+        no_agent,
+        prompt,
+        script,
+        skill,
+        skills,
+    }
+}
+
+crate::native::inputs::edits! {
+    Updates {
+        pop_enabled_toolsets remove ["enabled_toolsets"],
+    }
+}

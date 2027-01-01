@@ -324,3 +324,15 @@ crate::native::inputs::required! {
         state,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Found {
+        deadline_at,
+        delivery,
+        execution_generation,
+        kind,
+        owner_epoch,
+        principal_id,
+    }
+}

@@ -196,3 +196,9 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Some("50000"),
     )]
 };
+
+crate::native::inputs::edits! {
+    Summary {
+        pop_raw_usage remove ["raw_usage"] => null,
+    }
+}

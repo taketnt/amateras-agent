@@ -232,6 +232,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Shown {
+        dynamic_user ["DynamicUser"],
+        user ["User"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

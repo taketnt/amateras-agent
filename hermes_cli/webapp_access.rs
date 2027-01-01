@@ -96,3 +96,21 @@ crate::native::inputs::required! {
         port,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        webapp,
+    }
+    Document {
+        webapp,
+    }
+    Gateway {
+        state,
+        url,
+    }
+    Registration {
+        name,
+        updated,
+    }
+}

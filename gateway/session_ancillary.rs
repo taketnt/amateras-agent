@@ -478,3 +478,10 @@ crate::native::inputs::selectors! {
         jobs ["jobs"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    StagedUpload {
+        profile_home,
+    }
+}

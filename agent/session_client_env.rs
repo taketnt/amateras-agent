@@ -222,3 +222,14 @@ crate::native::inputs::selectors! {
         client_env ["client_env"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Committed {
+        client_env_json,
+        client_env_rules_json,
+    }
+    Config {
+        terminal,
+    }
+}

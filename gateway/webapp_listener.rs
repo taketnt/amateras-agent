@@ -133,3 +133,10 @@ crate::native::inputs::required! {
         url,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Document {
+        webapp,
+    }
+}

@@ -224,6 +224,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Claim {
+        by,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

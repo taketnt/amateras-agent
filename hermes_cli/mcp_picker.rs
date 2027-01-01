@@ -508,6 +508,24 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ann {
+        destructive_hint ["destructiveHint"],
+    }
+    Cfg {
+        args,
+        url,
+    }
+    Rt {
+        tools || 0,
+    }
+    ToolsCfg {
+        exclude,
+        include,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

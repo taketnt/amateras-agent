@@ -140,6 +140,14 @@ pub fn insert_session_row_in_transaction(
     Ok(())
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ModelConfig {
+        delegate_from ["_delegate_from"],
+        reset_from ["_reset_from"],
+    }
+}
+
 #[cfg(test)]
 mod sqlite_tests {
     use super::*;

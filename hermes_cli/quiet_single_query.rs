@@ -178,6 +178,17 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Streams {
+        err => "",
+        out => "",
+    }
+    Wait {
+        timed_out,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

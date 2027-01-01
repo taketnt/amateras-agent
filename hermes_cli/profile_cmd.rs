@@ -220,6 +220,19 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Er {
+        default_field ["default"],
+        description,
+        required => true,
+    }
+    Mirrored {
+        env,
+        model_inherited,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

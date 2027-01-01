@@ -789,6 +789,44 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        block_cycle_threshold,
+        blocked_stale_hours => 24,
+        crash_threshold => 2,
+        failure_limit,
+        graph ["_graph"],
+        spawn_failure_threshold => 3,
+    }
+    Child {
+        id,
+        status,
+    }
+    Config {
+        auxiliary,
+        failure_limit,
+        kanban,
+        triage_aux_status,
+    }
+    Graph {
+        children || [],
+        parents || [],
+    }
+    ModelCfg {
+        default_field ["default"],
+        model,
+    }
+    Parent {
+        id,
+        status,
+    }
+    RawConfig {
+        kanban,
+        model,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -607,6 +607,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::edits! {
+    Job {
+        pop_model_unreachable remove ["_model_unreachable"] => false,
+        pop_quota_hold_seconds remove ["_quota_hold_seconds"] => null,
+        pop_session_storage_busy remove ["_session_storage_busy"] => false,
+    }
+}
+
 #[cfg(test)]
 mod local_host_tests {
     use super::*;

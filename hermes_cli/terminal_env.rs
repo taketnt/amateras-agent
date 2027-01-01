@@ -179,6 +179,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Sources {
+        terminal_docker_image ["TERMINAL_DOCKER_IMAGE"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

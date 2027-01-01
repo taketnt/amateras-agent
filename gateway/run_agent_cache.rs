@@ -342,3 +342,11 @@ crate::native::inputs::selectors! {
         request_overrides ["request_overrides"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Persisted {
+        model,
+        provider,
+    }
+}

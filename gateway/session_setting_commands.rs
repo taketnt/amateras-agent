@@ -249,3 +249,11 @@ crate::native::inputs::fields! {
 }
 
 pub const FENCE_ATTEMPTS: usize = 3;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    SessionReasoning {
+        effort,
+        enabled,
+    }
+}

@@ -511,3 +511,9 @@ crate::native::inputs::selectors! {
         tool ["tool"],
     }
 }
+
+crate::native::inputs::edits! {
+    Match {
+        pop_content remove ["content"] => null,
+    }
+}

@@ -25,3 +25,10 @@ pub fn cleanup_dead_connections<C: ClientPool>(primary: Option<&C>, request: Opt
     }
     !dead.is_empty()
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cache {
+        client,
+    }
+}

@@ -146,6 +146,16 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        plugins,
+    }
+    Host {
+        launcher,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -147,3 +147,12 @@ crate::native::inputs::required! {
         version,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Contract {
+        ready,
+        reason || "runtime contract is incomplete",
+        version || "",
+    }
+}

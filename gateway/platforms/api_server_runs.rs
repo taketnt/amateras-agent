@@ -846,3 +846,32 @@ crate::native::inputs::selectors! {
         status_expires_at_or_expires_at ["status_expires_at", "expires_at"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Body {
+        hosted_room_dispatch,
+        room_execution_policy ["_room_execution_policy"],
+    }
+    Claims {
+        expires_at || 0,
+        status_expires_at,
+    }
+    Gate {
+        refused,
+    }
+    Kw {
+        tool_call_id,
+    }
+    Stored {
+        conversation_history => [],
+        instructions,
+        session_id,
+    }
+}
+
+crate::native::inputs::edits! {
+    Current {
+        pop_approval remove ["approval"] => null,
+    }
+}

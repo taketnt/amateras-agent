@@ -185,3 +185,20 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Incoming {
+        pending_silence_turn,
+    }
+    Original {
+        pending_silence_turn,
+    }
+}
+
+crate::native::inputs::edits! {
+    Metadata {
+        pop_pending_silence_turn remove ["pending_silence_turn"] => null,
+        pop_silence_admission_id remove ["silence_admission_id"] => null,
+    }
+}

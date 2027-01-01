@@ -453,6 +453,17 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Payload {
+        api_origin,
+    }
+    Work {
+        active_agents,
+        active_work,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -172,3 +172,10 @@ crate::native::inputs::required! {
         sha256,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Payload {
+        api_turn_v1,
+    }
+}

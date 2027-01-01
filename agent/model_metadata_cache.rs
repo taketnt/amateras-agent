@@ -278,3 +278,11 @@ pub fn parse_context_limit_from_error(error: &str) -> Option<u64> {
 }
 
 pub const CONTEXT_CACHE_LOCK_TIMEOUT_SECONDS: f64 = 5.0;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Document {
+        bedrock_confirmed_v1 || {},
+        context_lengths || {},
+    }
+}

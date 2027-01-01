@@ -68,6 +68,19 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cat {
+        providers => [],
+    }
+    Creds {
+        last_refresh,
+    }
+    Prov {
+        post_setup,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

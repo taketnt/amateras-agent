@@ -156,3 +156,20 @@ crate::native::inputs::required! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Creds {
+        model,
+        provider,
+    }
+    Rt {
+        requested_provider,
+    }
+}
+
+crate::native::inputs::edits! {
+    Entry {
+        pop_child_role remove ["_child_role"] => null,
+    }
+}

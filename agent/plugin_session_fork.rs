@@ -269,3 +269,16 @@ crate::native::inputs::required! {
         function,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fn {
+        arguments,
+        name,
+        parameters,
+    }
+    Tc {
+        function || {},
+        id,
+    }
+}

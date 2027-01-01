@@ -184,3 +184,11 @@ crate::native::inputs::selectors! {
         picker ["picker"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Bridge {
+        retry_at => 0,
+        state,
+    }
+}

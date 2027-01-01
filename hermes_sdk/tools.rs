@@ -240,3 +240,13 @@ crate::native::inputs::selectors! {
         ctx ["ctx"],
     }
 }
+
+crate::native::inputs::edits! {
+    Field {
+        pop_title remove ["title"] => null,
+    }
+    Schema {
+        pop_title remove ["title"] => null,
+        setdefault_required insert ["required"] => [],
+    }
+}

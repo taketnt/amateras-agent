@@ -168,3 +168,11 @@ crate::native::inputs::selectors! {
         connector_or_name ["connector", "name"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        session_id,
+        tool_call_id,
+    }
+}

@@ -251,6 +251,29 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Block {
+        pin,
+    }
+    Local {
+        sidecar,
+    }
+    Sidecar {
+        catalog_name,
+        pin || "",
+        repo,
+        tier || "community",
+    }
+}
+
+crate::native::inputs::edits! {
+    Migrated {
+        pop_catalog_name remove ["catalog_name"] => null,
+        pop_catalog_tier remove ["catalog_tier"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

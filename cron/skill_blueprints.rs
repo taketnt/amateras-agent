@@ -167,6 +167,22 @@ crate::native::failure::named! {
     BlueprintError: ["ValueError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Blueprint {
+        enabled_toolsets,
+        model,
+        no_agent => false,
+        prompt,
+        provider,
+        schedule => "",
+    }
+    Fm {
+        metadata,
+        name => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

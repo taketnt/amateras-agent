@@ -165,3 +165,13 @@ crate::native::inputs::selectors! {
         id_or_model_or_name ["id", "model", "name"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        providers,
+    }
+    Entry {
+        key_env,
+    }
+}

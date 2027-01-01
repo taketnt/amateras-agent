@@ -157,6 +157,22 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Caller {
+        elevated,
+        session,
+    }
+    Proc {
+        elevated,
+        session,
+    }
+    Strings {
+        args => "",
+        relative,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

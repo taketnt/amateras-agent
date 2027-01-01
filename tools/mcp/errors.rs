@@ -545,3 +545,14 @@ crate::native::inputs::required! {
         url,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        client_cert,
+        client_key,
+    }
+    Rejection {
+        status,
+    }
+}

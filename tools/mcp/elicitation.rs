@@ -436,3 +436,16 @@ crate::native::inputs::selectors! {
         oneof_or_anyof ["oneOf", "anyOf"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        allowed_models => [],
+        expose_client_tools,
+        log_level => "info",
+        max_rpm => 10,
+        max_tokens_cap => 4096,
+        max_tool_rounds => 5,
+        model,
+    }
+}

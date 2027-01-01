@@ -144,3 +144,12 @@ crate::native::inputs::fields! {
         start_time,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Holder {
+        pid,
+        pidns,
+        start_time,
+    }
+}

@@ -230,3 +230,19 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fn {
+        arguments,
+        name,
+    }
+    Follower {
+        projected_orphan ["_projected_orphan"],
+        role,
+        tool_call_id,
+    }
+    Tc {
+        function,
+    }
+}

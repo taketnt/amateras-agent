@@ -343,6 +343,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::edits! {
+    Kwargs {
+        pop_system_prompt remove ["system_prompt"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

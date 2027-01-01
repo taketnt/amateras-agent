@@ -140,3 +140,10 @@ crate::native::inputs::selectors! {
         real_profile_choice ["real_profile_choice"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    SessionInfo {
+        launcher_key,
+    }
+}

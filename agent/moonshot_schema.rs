@@ -145,9 +145,9 @@ pub fn sanitize_moonshot_tool_parameters(parameters: &Value) -> Value {
     }
     repair(&mut v);
     v["type"] = json!("object");
-    if v.get("properties").is_none() {
-        v["properties"] = json!({})
-    }
+    object_edits::Repaired(&mut v)
+        .setdefault_properties()
+        .expect("object schema");
     required(&mut v);
     v
 }
@@ -200,5 +200,25 @@ crate::native::inputs::selectors! {
     }
     Repaired {
         any_of ["anyOf"],
+    }
+}
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fn {
+        parameters,
+    }
+    Repaired {
+        enum_field ["enum"],
+        type_field ["type"],
+    }
+}
+
+crate::native::inputs::edits! {
+    Repaired {
+        pop_enum_field remove ["enum"],
+        pop_nullable remove ["nullable"] => null,
+        pop_type_field remove ["type"] => null,
+        setdefault_properties insert ["properties"] => {},
     }
 }

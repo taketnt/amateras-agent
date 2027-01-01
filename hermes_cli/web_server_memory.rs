@@ -77,3 +77,31 @@ crate::native::inputs::selectors! {
         kind_or_type ["kind", "type"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        memory,
+        plugins,
+    }
+    Dep {
+        check || "",
+        install || "",
+    }
+    Field {
+        env_key ["_env_key"],
+    }
+    Mem {
+        provider,
+    }
+    MemoryCfg {
+        provider_config,
+    }
+    Raw {
+        key || "",
+    }
+    Setup {
+        dependencies_installed => true,
+        external_dependencies || [],
+    }
+}

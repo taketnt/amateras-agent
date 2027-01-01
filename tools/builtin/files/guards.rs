@@ -157,3 +157,17 @@ crate::native::inputs::required! {
         value,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        container_persistent => true,
+        env_type,
+    }
+    Decision {
+        cancelled,
+        choice,
+        notify_failed,
+        resolved,
+    }
+}

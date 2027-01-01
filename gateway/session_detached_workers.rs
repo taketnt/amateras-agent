@@ -235,3 +235,19 @@ crate::native::inputs::required! {
         target_session_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Gateway {
+        detached_workers,
+    }
+    Hold {
+        stop_generation,
+    }
+}
+
+crate::native::inputs::edits! {
+    Row {
+        pop_stop_generation remove ["stop_generation"] => null,
+    }
+}

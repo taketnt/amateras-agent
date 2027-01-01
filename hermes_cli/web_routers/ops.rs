@@ -154,3 +154,28 @@ crate::native::inputs::required! {
         memory,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        hooks,
+        memory,
+    }
+    Form {
+        file,
+        force || "",
+        request_key,
+    }
+    Mem {
+        provider,
+    }
+    Started {
+        replayed,
+    }
+}
+
+crate::native::inputs::edits! {
+    Cfg {
+        pop_hooks remove ["hooks"] => null,
+    }
+}

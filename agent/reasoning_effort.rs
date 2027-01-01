@@ -563,6 +563,22 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ModelCfg {
+        reasoning_efforts,
+    }
+    Ordinary {
+        enabled,
+    }
+    ReasoningConfig {
+        enabled,
+    }
+    ThinkingConfig {
+        thinking_level ["thinkingLevel"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

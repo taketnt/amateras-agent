@@ -241,3 +241,11 @@ crate::native::inputs::selectors! {
         orphan_end_grace_s ["orphan_end_grace_s"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Dashboard {
+        startup_orphan_sweep,
+        ws_orphan_reap_grace_s,
+    }
+}

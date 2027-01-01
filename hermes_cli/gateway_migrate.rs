@@ -216,6 +216,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Service {
+        kind,
+        system,
+    }
+}
+
+crate::native::inputs::edits! {
+    UserConfig {
+        pop_multiplex_profiles remove ["multiplex_profiles"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

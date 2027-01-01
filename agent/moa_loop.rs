@@ -185,3 +185,50 @@ crate::native::inputs::selectors! {
         cache_disabled ["_cache_disabled"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Aggregator {
+        model || "",
+        provider,
+    }
+    AggSlot {
+        model,
+        provider,
+    }
+    Pending {
+        aggregator_input_messages,
+        aggregator_label => "",
+        aggregator_output,
+        aggregator_slot || {},
+        aggregator_streamed,
+        aggregator_temperature,
+        preset => "",
+        reference_outputs => [],
+    }
+    Prepared {
+        guidance,
+    }
+    Preset {
+        aggregator || {},
+        degraded_reference_policy || "loud",
+        enabled => true,
+        fanout || "user_turn",
+        reference_models || [],
+        reference_timeout,
+    }
+    Rt {
+        base_url || "",
+        request_overrides,
+    }
+}
+
+crate::native::inputs::edits! {
+    AggRuntime {
+        pop_extra_body remove ["extra_body"] => null,
+    }
+    ApiKwargs {
+        pop_moa_prepare_only remove ["_moa_prepare_only"] => false,
+        pop_moa_prepared_request remove ["_moa_prepared_request"] => null,
+    }
+}

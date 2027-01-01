@@ -662,3 +662,25 @@ crate::native::inputs::selectors! {
         skill_md ["SKILL.md"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Frontmatter {
+        description => "",
+        environments,
+        metadata,
+        name,
+        platforms,
+        requires_apps,
+    }
+    Item {
+        key => "",
+    }
+    SkillsCfg {
+        disabled,
+        external_dirs,
+    }
+    Var {
+        default_field ["default"] => "",
+    }
+}

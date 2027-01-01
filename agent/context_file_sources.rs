@@ -108,3 +108,11 @@ pub fn render_context_file_lines(sources: &[Source]) -> Vec<String> {
 pub fn list_context_file_sources(config: &super::prompt_builder::ContextConfig) -> Vec<Source> {
     super::prompt_builder::build_context_files_prompt(config).sources
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Src {
+        est_tokens || 0,
+        status || "",
+    }
+}

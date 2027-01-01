@@ -483,3 +483,32 @@ crate::native::inputs::selectors! {
         platform_message_id_or_message_id ["platform_message_id", "message_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        branched_from ["_branched_from"],
+        delegate_from ["_delegate_from"],
+        reset_from ["_reset_from"],
+    }
+    Msg {
+        api_content,
+    }
+    Previous {
+        emoji,
+    }
+    Reaction {
+        seen,
+    }
+}
+
+crate::native::inputs::edits! {
+    Msg {
+        pop_compressed_summary remove ["_compressed_summary"] => 0,
+        pop_content_bytes remove ["_content_bytes"] => null,
+        pop_content_chars remove ["_content_chars"] => null,
+        pop_content_truncated remove ["_content_truncated"] => 0,
+        pop_display_identity remove ["display_identity"] => null,
+        pop_display_order remove ["display_order"] => null,
+    }
+}

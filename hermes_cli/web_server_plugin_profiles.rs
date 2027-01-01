@@ -53,3 +53,11 @@ crate::native::inputs::selectors! {
         native_http_principal_or_plugin_ws_ticket_principal ["native_http_principal", "plugin_ws_ticket_principal"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    State {
+        native_http_principal,
+        plugin_ws_ticket_principal,
+    }
+}

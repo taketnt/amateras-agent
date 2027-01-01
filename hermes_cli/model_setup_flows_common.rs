@@ -199,6 +199,19 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        model,
+    }
+}
+
+crate::native::inputs::edits! {
+    Model {
+        pop_base_url remove ["base_url"] => null,
+    }
+}
+
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;

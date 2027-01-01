@@ -136,3 +136,10 @@ crate::native::inputs::required! {
         user_data_dir,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Launch {
+        timeout,
+    }
+}

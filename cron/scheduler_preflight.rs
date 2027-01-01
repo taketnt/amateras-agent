@@ -210,6 +210,23 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        cron,
+    }
+    Cron {
+        model_provider || "",
+    }
+    CronCfg {
+        preflight => true,
+    }
+    Layered {
+        gateway,
+        profile_routes,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

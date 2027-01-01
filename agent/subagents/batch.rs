@@ -142,3 +142,22 @@ crate::native::inputs::required! {
         goal,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Dispatch {
+        error,
+        reason,
+        status,
+    }
+    Refusal {
+        error => "rejected",
+        reason,
+    }
+}
+
+crate::native::inputs::edits! {
+    Entry {
+        pop_child_role remove ["_child_role"] => null,
+    }
+}

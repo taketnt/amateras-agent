@@ -496,3 +496,20 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Origin {
+        guild_id,
+    }
+    Recovered {
+        origin_json || "",
+        session_key || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Spec {
+        pop_origin_json remove ["origin_json"],
+    }
+}

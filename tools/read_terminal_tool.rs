@@ -43,3 +43,10 @@ crate::native::inputs::fields! {
         start_line,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        callback,
+    }
+}

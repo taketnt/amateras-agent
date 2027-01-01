@@ -232,6 +232,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Identity {
+        code_version || "",
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

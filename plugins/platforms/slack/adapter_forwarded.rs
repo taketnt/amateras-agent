@@ -115,3 +115,24 @@ crate::native::inputs::selectors! {
         name_or_title_or_id ["name", "title", "id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Att {
+        blocks,
+        channel_id,
+        channel_name,
+        fallback || "",
+        is_msg_unfurl,
+        is_share,
+        message_blocks || [],
+        text || "",
+        ts,
+    }
+    FileObj {
+        id || "file",
+        mimetype || "",
+        name,
+        title,
+    }
+}

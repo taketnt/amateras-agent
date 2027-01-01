@@ -322,3 +322,43 @@ crate::native::inputs::selectors! {
         available_or_rows ["available", "rows"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Bounds {
+        empty,
+        errors || [],
+        high,
+        low,
+    }
+    Cleanup {
+        messages_removed || 0,
+        messages_retained || 0,
+        sessions_reconstructed || 0,
+    }
+    Counts {
+        messages,
+        sessions,
+    }
+    Inspection {
+        errors,
+        recoverable,
+    }
+    Mapping {
+        unrecognized_layout_rows || 0,
+        unrecognized_layout_widths || {},
+    }
+    OrphanCleanup {
+        total_removed_or_relinked || 0,
+    }
+    Refusal {
+        detail,
+    }
+}
+
+crate::native::inputs::edits! {
+    Result {
+        pop_source_rows remove ["source_rows"],
+        setdefault_aggregate_edges insert ["aggregate_edges"] => [],
+    }
+}

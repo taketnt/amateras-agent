@@ -96,6 +96,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::edits! {
+    Result {
+        pop_pending_steer remove ["pending_steer"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

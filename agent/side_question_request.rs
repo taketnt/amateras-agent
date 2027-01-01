@@ -102,3 +102,26 @@ crate::native::inputs::selectors! {
         web_search_options ["web_search_options"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ExtraBody {
+        plugins,
+        tools,
+    }
+    Reasoning {
+        effort || "",
+    }
+    Tail {
+        content,
+    }
+}
+
+crate::native::inputs::edits! {
+    Part {
+        pop_cache_control remove ["cache_control"] => null,
+    }
+    Tail {
+        pop_cache_control remove ["cache_control"] => null,
+    }
+}

@@ -262,3 +262,10 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    First {
+        home,
+    }
+}

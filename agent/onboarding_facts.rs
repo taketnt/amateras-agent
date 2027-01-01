@@ -54,3 +54,11 @@ crate::native::inputs::required! {
         nvidia_platform,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Machine {
+        native_arch => "",
+        os_family => "",
+    }
+}

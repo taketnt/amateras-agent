@@ -233,6 +233,19 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Gateway {
+        platforms,
+    }
+}
+
+crate::native::inputs::edits! {
+    Raw {
+        pop_gateway remove ["gateway"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

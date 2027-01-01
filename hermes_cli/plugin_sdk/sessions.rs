@@ -483,6 +483,17 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Answer {
+        key || "",
+    }
+    Shown {
+        content,
+        display_kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

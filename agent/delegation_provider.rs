@@ -93,3 +93,10 @@ crate::hermes_cli::config::readers! {
 crate::native::failure::named! {
     DelegationRouteError: ["ValueError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        backends,
+    }
+}

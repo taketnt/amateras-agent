@@ -1016,3 +1016,50 @@ crate::native::inputs::selectors! {
         type_or_spacetype ["type", "spaceType"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Attachment {
+        attachment_data_ref ["attachmentDataRef"] || {},
+        content_type ["contentType"] || "",
+        download_uri ["downloadUri"] || "",
+        name || "",
+        source || "",
+    }
+    Claims {
+        email || "",
+    }
+    Member {
+        member => {},
+        name,
+        type_field ["type"],
+    }
+    Members {
+        memberships => [],
+    }
+    Mpl {
+        membership || {},
+        space || {},
+    }
+    MsgPayloadWrapper {
+        message || {},
+        space,
+    }
+    Sender {
+        display_name ["displayName"],
+        email || "",
+        name || "",
+    }
+    Slash {
+        command_id ["commandId"] || "",
+    }
+    Space {
+        display_name ["displayName"],
+        name || "",
+        space_type ["spaceType"] || "",
+        type_field ["type"],
+    }
+    UploadResp {
+        attachment_data_ref ["attachmentDataRef"],
+    }
+}

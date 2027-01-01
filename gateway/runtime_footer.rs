@@ -229,3 +229,15 @@ crate::native::inputs::selectors! {
         enabled ["enabled"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        enabled,
+        fields,
+        runtime_footer,
+    }
+    PlatCfg {
+        runtime_footer,
+    }
+}

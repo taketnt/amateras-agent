@@ -393,3 +393,10 @@ crate::native::inputs::selectors! {
         profile_homes ["profile_homes"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ba {
+        username,
+    }
+}

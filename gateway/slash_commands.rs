@@ -305,3 +305,17 @@ crate::native::inputs::selectors! {
         upload ["upload"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Card {
+        jobs,
+        kind || "command",
+    }
+    Job {
+        index_field ["index"] => 0,
+    }
+    Pending {
+        command,
+    }
+}

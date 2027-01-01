@@ -243,3 +243,13 @@ crate::native::inputs::selectors! {
         target_or_dst_or_destination ["target", "dst", "destination"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        container_persistent => true,
+        docker_mount_cwd_to_workspace,
+        docker_network => true,
+        docker_volumes,
+    }
+}

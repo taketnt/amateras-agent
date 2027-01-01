@@ -154,3 +154,54 @@ crate::native::inputs::selectors! {
         base_url_or_url_or_api ["base_url", "url", "api"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Block {
+        reasoning_effort || "",
+    }
+    Cfg {
+        memory,
+        providers,
+    }
+    Config {
+        model,
+    }
+    DiskCfg {
+        model,
+    }
+    Entry {
+        api,
+        base_url,
+        key,
+        options,
+        url,
+    }
+    Memory {
+        provider,
+    }
+    ModelCfg {
+        base_url,
+    }
+    ModelVal {
+        context_length => 0,
+        name => "",
+    }
+    RawEntry {
+        key_env || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        pop_model_context_length remove ["model_context_length"] => 0,
+        pop_model_meta remove ["_model_meta"] => null,
+    }
+    DiskModel {
+        pop_context_length remove ["context_length"] => null,
+    }
+    SlotCfg {
+        pop_base_url remove ["base_url"] => null,
+        pop_reasoning_effort remove ["reasoning_effort"] => null,
+    }
+}

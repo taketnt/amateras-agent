@@ -261,6 +261,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ref {
+        async_field ["async"],
+        generation,
+        live,
+        methods || {},
+        module,
+        name || "callback",
+        qualname,
+        sig,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

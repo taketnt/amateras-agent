@@ -146,3 +146,18 @@ crate::native::inputs::required! {
         tools,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        url,
+    }
+    Result {
+        error => "",
+        prompts,
+        resources,
+    }
+    ServerConfig {
+        url,
+    }
+}

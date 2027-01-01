@@ -70,3 +70,11 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Rt {
+        base_url,
+        provider,
+    }
+}

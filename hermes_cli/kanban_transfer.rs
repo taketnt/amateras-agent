@@ -648,6 +648,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::edits! {
+    Meta {
+        pop_db_path remove ["db_path"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1097,6 +1097,14 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    PreviousMsg {
+        finish_reason,
+        role,
+    }
+}
+
 #[cfg(test)]
 mod empty_tool_reply_tests {
     use super::*;

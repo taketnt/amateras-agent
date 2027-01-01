@@ -35,3 +35,10 @@ crate::native::inputs::required! {
         policy,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Asked {
+        before_handler,
+    }
+}

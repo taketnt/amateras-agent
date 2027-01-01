@@ -376,6 +376,49 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Adopted {
+        absorbed || [],
+        baselines,
+        cold_start_if_installed,
+        cold_start_profiles || {},
+        identities || {},
+        pause_id,
+        platform,
+        posix_units,
+        service_profiles || {},
+        services,
+        stop_prepared,
+        stop_requested,
+        stop_sent,
+        unmapped,
+    }
+    Baseline {
+        dirty_at_pause || [],
+        dirty_digests,
+        landed || {},
+        move_paths,
+        pause_id,
+    }
+    Draining {
+        unmapped || [],
+    }
+    Found {
+        pre_sha,
+    }
+    Ident {
+        ct || null,
+        pid || 0,
+    }
+    Marker {
+        accepted,
+        stopper_pid,
+        target_start_time,
+        written_at || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

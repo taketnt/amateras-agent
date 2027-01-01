@@ -218,3 +218,18 @@ crate::native::inputs::required! {
         cron_job,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Batch {
+        max_events,
+    }
+    RouteConfig {
+        batch,
+    }
+    Settings {
+        max_events,
+        max_wait_seconds,
+        window_seconds,
+    }
+}

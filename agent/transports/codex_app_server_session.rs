@@ -464,3 +464,38 @@ crate::native::inputs::selectors! {
         id_or_sessionid ["id", "sessionId"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ch {
+        kind || {},
+        path,
+    }
+    Note {
+        params || {},
+    }
+    Pending {
+        method,
+    }
+    Ref {
+        path,
+        url,
+    }
+    Req {
+        id,
+        method => "",
+        params || {},
+    }
+    ThreadObj {
+        id,
+        session_id ["sessionId"],
+    }
+    Ts {
+        turn || {},
+    }
+    TurnObj {
+        error,
+        id,
+        status,
+    }
+}

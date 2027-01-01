@@ -441,3 +441,15 @@ crate::native::inputs::selectors! {
         credits ["credits"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        cost_unit,
+        spend_limit,
+        tool_costs,
+    }
+    Doc {
+        mcp_servers,
+    }
+}

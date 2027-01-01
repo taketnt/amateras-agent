@@ -836,3 +836,22 @@ crate::native::inputs::selectors! {
         last_active ["last_active"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    CleanSession {
+        model_config,
+        started_at,
+    }
+    Imported {
+        foreign_session_id,
+        path,
+        tool,
+    }
+    Origin {
+        foreign_session_id,
+    }
+    Raw {
+        parent_session_id || "",
+    }
+}

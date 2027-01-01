@@ -146,3 +146,10 @@ crate::native::inputs::selectors! {
         dedup_hits ["dedup_hits"],
     }
 }
+
+crate::native::inputs::edits! {
+    TaskData {
+        setdefault_not_found insert ["not_found"] => {},
+        setdefault_read_coverage insert ["read_coverage"] => {},
+    }
+}

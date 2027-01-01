@@ -84,3 +84,10 @@ crate::native::inputs::fields! {
         base_url,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        requeue_attempts ["_requeue_attempts"] => 0,
+    }
+}

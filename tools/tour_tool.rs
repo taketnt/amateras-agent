@@ -139,3 +139,10 @@ crate::native::inputs::selectors! {
         selector_or_title_or_text ["selector", "title", "text"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        callback,
+    }
+}

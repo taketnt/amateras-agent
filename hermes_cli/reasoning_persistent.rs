@@ -90,6 +90,13 @@ pub fn persistent_rejection(effort: &str, route: Route<'_>) -> Option<String> {
     ))
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Resolved {
+        effort,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -274,6 +274,33 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        max_spawn,
+    }
+    Counts {
+        rate_limited => 0,
+        skipped_locked => 0,
+    }
+    Sample {
+        mem_available_kib,
+        mem_total_kib,
+    }
+    Termination {
+        host_local,
+        signal_refused,
+        terminated,
+        termination_attempted,
+    }
+}
+
+crate::native::inputs::edits! {
+    HookFields {
+        pop_task_id remove ["task_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

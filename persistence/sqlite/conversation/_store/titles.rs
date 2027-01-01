@@ -227,3 +227,10 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Tip {
+        end_reason,
+    }
+}

@@ -103,3 +103,14 @@ crate::native::inputs::required! {
         gateway,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Gateway {
+        platforms,
+    }
+    YamlCfg {
+        gateway,
+        platforms,
+    }
+}

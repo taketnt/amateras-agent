@@ -233,3 +233,18 @@ crate::native::inputs::required! {
         path,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Args {
+        path,
+    }
+    Arguments {
+        content,
+        new_string,
+        old_string,
+        patch,
+        path || "",
+        replace_all => false,
+    }
+}

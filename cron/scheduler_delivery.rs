@@ -963,6 +963,46 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        cron => {},
+    }
+    CronCfg {
+        wrap_response => true,
+    }
+    DeliveryCfg {
+        notify => true,
+    }
+    Kept {
+        resolved_from ["_resolved_from"] || "",
+    }
+    Origin {
+        chat_name,
+        chat_type || "",
+        scope_id,
+        thread_id,
+        user_id,
+    }
+    Refreshed {
+        last_delivery_queued,
+    }
+    Sub {
+        cron_continuable_surface,
+    }
+    UserCfg {
+        cron,
+    }
+}
+
+crate::native::inputs::edits! {
+    Job {
+        pop_bot_chat_delivery_receipts remove ["_bot_chat_delivery_receipts"] => null,
+        pop_delivery_reached_none remove ["_delivery_reached_none"] => null,
+        setdefault_bot_chat_delivery_receipts insert ["_bot_chat_delivery_receipts"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{

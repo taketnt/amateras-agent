@@ -551,3 +551,50 @@ crate::native::inputs::selectors! {
         reasoning_context ["reasoning.context"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Experimental {
+        persistent,
+    }
+    ExtraBody {
+        provider || {},
+    }
+    Normalized {
+        extra_body,
+    }
+    Persistent {
+        deadline || "",
+    }
+    Reasoning {
+        effort || "",
+        experimental,
+    }
+    ReasoningConfig {
+        enabled,
+    }
+}
+
+crate::native::inputs::edits! {
+    Container {
+        pop_prompt_cache_key remove ["prompt_cache_key"] => null,
+    }
+    Experimental {
+        pop_persistent remove ["persistent"] => null,
+    }
+    Kwargs {
+        pop_prompt_cache_options remove ["prompt_cache_options"] => null,
+        pop_service_tier remove ["service_tier"] => null,
+        pop_timeout remove ["timeout"] => null,
+        setdefault_parallel_tool_calls insert ["parallel_tool_calls"] => true,
+        setdefault_tool_choice insert ["tool_choice"] => "auto",
+    }
+    Msg {
+        pop_codex_reasoning_items remove ["codex_reasoning_items"],
+    }
+    Reasoning {
+        pop_context remove ["context"] => null,
+        pop_effort remove ["effort"] => null,
+        pop_experimental remove ["experimental"] => null,
+    }
+}

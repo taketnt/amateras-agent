@@ -1154,3 +1154,35 @@ crate::native::inputs::selectors! {
         code_or_type ["code", "type"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Err {
+        message || "",
+        metadata,
+        type_field ["type"] || "",
+    }
+    ErrObj {
+        message || "",
+        metadata => {},
+    }
+    ErrorObj {
+        code,
+        message,
+        status,
+        type_field ["type"] || "",
+    }
+    Hints {
+        should_fallback,
+    }
+    Holder {
+        display_message,
+    }
+    Image {
+        url,
+    }
+    Verdict {
+        error_context || {},
+        should_fallback,
+    }
+}

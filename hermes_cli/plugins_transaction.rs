@@ -168,6 +168,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Feed {
+        artifacts || {},
+    }
+}
+
+crate::native::inputs::edits! {
+    Record {
+        pop_catalog_name remove ["catalog_name"] => null,
+        pop_catalog_tier remove ["catalog_tier"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

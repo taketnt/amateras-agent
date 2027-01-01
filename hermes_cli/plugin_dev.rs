@@ -139,3 +139,11 @@ crate::native::inputs::required! {
         source,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Dep {
+        id,
+        version_range,
+    }
+}

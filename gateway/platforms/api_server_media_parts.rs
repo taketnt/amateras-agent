@@ -136,3 +136,13 @@ crate::native::inputs::required! {
         image_url,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ImageRef {
+        url,
+    }
+    Rk {
+        api_mode || "",
+    }
+}

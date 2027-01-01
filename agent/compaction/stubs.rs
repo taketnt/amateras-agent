@@ -680,3 +680,15 @@ crate::native::inputs::selectors! {
         url_or_href ["url", "href"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    First {
+        href,
+        url,
+    }
+    Original {
+        effect_disposition,
+        tool_call_id => "",
+    }
+}

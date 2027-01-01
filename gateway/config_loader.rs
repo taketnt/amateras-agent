@@ -264,3 +264,42 @@ crate::native::inputs::selectors! {
         require_mention ["require_mention"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Managed {
+        gateway,
+    }
+    Nested {
+        extra,
+    }
+    NestedGateway {
+        platforms,
+    }
+    Plat {
+        extra,
+    }
+    PlatformCfg {
+        channel_overrides,
+        extra => {},
+    }
+    Root {
+        extra,
+    }
+    YamlCfg {
+        allow_all_users,
+        gateway,
+        platforms,
+        require_mention,
+        signal => {},
+    }
+}
+
+crate::native::inputs::edits! {
+    SigPlat {
+        setdefault_extra insert ["extra"] => {},
+    }
+    TgPlat {
+        setdefault_extra insert ["extra"] => {},
+    }
+}

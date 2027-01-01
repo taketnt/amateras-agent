@@ -156,3 +156,14 @@ crate::native::inputs::fields! {
         model_alias,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Child {
+        id,
+        status,
+    }
+    Settings {
+        n_ctx,
+    }
+}

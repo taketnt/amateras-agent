@@ -368,3 +368,50 @@ crate::native::inputs::selectors! {
         api_content ["api_content"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Experimental {
+        persistent,
+    }
+    Fn {
+        name,
+    }
+    Item {
+        encrypted_content,
+    }
+    Normalized {
+        tools,
+    }
+    Reasoning {
+        experimental,
+    }
+    Ri {
+        encrypted_content,
+        id,
+        issuer_kind ["_issuer_kind"],
+        issuer_model ["_issuer_model"],
+        type_field ["type"],
+    }
+    Tc {
+        call_id,
+        function => {},
+        id,
+    }
+    Url {
+        url,
+    }
+    Val {
+        data,
+        format || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Kwargs {
+        pop_instructions remove ["instructions"] => null,
+    }
+    Msg {
+        pop_codex_reasoning_items remove ["codex_reasoning_items"],
+    }
+}

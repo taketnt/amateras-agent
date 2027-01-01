@@ -237,3 +237,17 @@ crate::native::inputs::selectors! {
         result ["result"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Err {
+        data,
+        message => "",
+    }
+}
+
+crate::native::inputs::edits! {
+    SpawnEnv {
+        setdefault_rust_log insert ["RUST_LOG"] => "warn",
+    }
+}

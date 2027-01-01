@@ -541,3 +541,27 @@ crate::native::inputs::required! {
         thinking,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ApiMsg {
+        role,
+    }
+    Message {
+        api_content,
+    }
+    SourceMsg {
+        role,
+        tool_calls,
+    }
+    Tc {
+        function,
+        id || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Shadow {
+        pop_reasoning_content remove ["reasoning_content"] => null,
+    }
+}

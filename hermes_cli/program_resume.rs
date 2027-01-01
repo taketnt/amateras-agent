@@ -193,6 +193,14 @@ impl<T: Terminal> ProgramResumeReporter<T> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Launch {
+        ignore_user_config,
+        safe_mode,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

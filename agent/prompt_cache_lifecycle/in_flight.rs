@@ -57,3 +57,11 @@ crate::native::inputs::selectors! {
         cache_control ["cache_control"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Facts {
+        marker_ttl,
+        sent_at,
+    }
+}

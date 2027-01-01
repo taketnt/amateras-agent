@@ -82,6 +82,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Completed {
+        receipt_handled,
+        resume_handled,
+        serves_handled,
+    }
+    Found {
+        pre_update_plan ["_pre_update_plan"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

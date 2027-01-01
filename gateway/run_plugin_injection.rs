@@ -212,3 +212,9 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::edits! {
+    Fields {
+        pop_profile remove ["profile"] => null,
+    }
+}

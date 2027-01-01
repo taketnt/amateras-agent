@@ -227,3 +227,23 @@ crate::native::inputs::selectors! {
         lineage ["lineage"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        enabled,
+    }
+    Effective {
+        agent || {},
+        model || {},
+    }
+    Receipt {
+        legacy_session_id,
+    }
+}
+
+crate::native::inputs::edits! {
+    Info {
+        pop_provider remove ["provider"] => null,
+    }
+}

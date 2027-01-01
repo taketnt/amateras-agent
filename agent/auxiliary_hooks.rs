@@ -346,3 +346,30 @@ crate::native::inputs::selectors! {
         messages_or_input ["messages", "input"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Base {
+        model,
+        provider,
+    }
+    First {
+        content,
+        role,
+    }
+    Metadata {
+        api_request_id || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Context {
+        pop_route_class remove ["route_class"] => null,
+    }
+    Kw {
+        pop_client remove ["client"] => null,
+    }
+    Summary {
+        pop_raw_usage remove ["raw_usage"] => null,
+    }
+}

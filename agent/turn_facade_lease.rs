@@ -425,3 +425,17 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Owner {
+        role,
+        row_id ["_row_id"],
+    }
+}
+
+crate::native::inputs::edits! {
+    EarlyResult {
+        pop_hard_interrupted remove ["_hard_interrupted"] => false,
+    }
+}

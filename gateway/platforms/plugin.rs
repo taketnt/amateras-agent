@@ -372,3 +372,9 @@ crate::native::inputs::fields! {
         delivered_prefix,
     }
 }
+
+crate::native::inputs::edits! {
+    Raw {
+        setdefault_delivery_uncertain insert ["delivery_uncertain"] => false,
+    }
+}

@@ -24,3 +24,25 @@ crate::native::inputs::required! {
         writes,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Plan {
+        error || "report cannot be exported",
+        ok,
+        reads || [],
+    }
+    Preflight {
+        unavailable_codes || {},
+    }
+    Result {
+        error || "report cannot be exported",
+        ok,
+    }
+}
+
+crate::native::inputs::edits! {
+    Result {
+        pop_source remove ["source"] => null,
+    }
+}

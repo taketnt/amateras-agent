@@ -233,3 +233,20 @@ crate::native::inputs::selectors! {
         terminal_docker_image ["TERMINAL_DOCKER_IMAGE"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    EnvOverlay {
+        terminal_docker_image ["TERMINAL_DOCKER_IMAGE"],
+    }
+    ManagedTerminal {
+        docker_image,
+    }
+    RawTerminal {
+        docker_image,
+    }
+    Scope {
+        terminal_cwd ["TERMINAL_CWD"],
+        terminal_env ["TERMINAL_ENV"] => "",
+    }
+}

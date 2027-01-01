@@ -294,6 +294,39 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        providers,
+    }
+    Config {
+        model,
+    }
+    Probe {
+        probed_url,
+        resolved_base_url,
+        suggested_base_url,
+        used_fallback,
+    }
+    ProviderEntry {
+        key_env => "",
+    }
+    ProviderInfo {
+        key_cmd => "",
+        key_env => "",
+        provider_key || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Model {
+        pop_api remove ["api"] => null,
+        pop_api_mode remove ["api_mode"] => null,
+        pop_base_url remove ["base_url"] => null,
+        pop_key_env remove ["key_env"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

@@ -93,3 +93,10 @@ crate::native::inputs::fields! {
         results => [],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    SkillsCfg {
+        tier1_advisory => true,
+    }
+}

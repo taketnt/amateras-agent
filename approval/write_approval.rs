@@ -462,3 +462,22 @@ crate::native::inputs::required! {
         content,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Op {
+        action => "",
+        content || "",
+        file_content || "",
+        name || "",
+        old_string || "",
+        replace_all,
+    }
+    Payload {
+        name => "",
+        new_string || "",
+        old_string || "",
+        operations || [],
+        replace_all,
+    }
+}

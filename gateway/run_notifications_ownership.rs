@@ -249,3 +249,15 @@ crate::native::inputs::selectors! {
         delegate_from ["_delegate_from"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        delegate_from ["_delegate_from"],
+    }
+    Evt {
+        parent_session_id || "",
+        session_id,
+        session_key || "",
+    }
+}

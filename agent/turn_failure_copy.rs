@@ -260,3 +260,10 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Err {
+        code,
+    }
+}

@@ -257,3 +257,23 @@ crate::native::inputs::selectors! {
         message_or_reason ["message", "reason"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Blob {
+        toolset_keys,
+    }
+    PluginsCfg {
+        hook_callback_timeout,
+    }
+    PluginsConfig {
+        disabled => [],
+        enabled,
+    }
+    RawConfig {
+        plugins,
+    }
+    Result {
+        rule_key,
+    }
+}

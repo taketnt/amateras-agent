@@ -158,3 +158,10 @@ crate::native::inputs::required! {
         orig_width,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        task_id,
+    }
+}

@@ -509,3 +509,12 @@ crate::native::inputs::selectors! {
         cache_control ["cache_control"],
     }
 }
+
+crate::native::inputs::edits! {
+    Msg {
+        pop_cache_control remove ["cache_control"] => null,
+    }
+    Tool {
+        pop_cache_control remove ["cache_control"] => null,
+    }
+}

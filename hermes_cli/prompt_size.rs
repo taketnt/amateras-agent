@@ -222,3 +222,19 @@ crate::native::inputs::selectors! {
         default_or_model ["default", "model"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        disabled_toolsets,
+    }
+    Fn {
+        name,
+    }
+    Frontmatter {
+        name,
+    }
+    ModelCfg {
+        default_field ["default"],
+    }
+}

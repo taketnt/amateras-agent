@@ -266,3 +266,11 @@ crate::native::inputs::selectors! {
         can_alert ["can_alert"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Identity {
+        kind,
+        name,
+    }
+}

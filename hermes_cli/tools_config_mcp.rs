@@ -119,6 +119,31 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ToolsCfg {
+        include,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        setdefault_mcp_servers insert ["mcp_servers"] => {},
+        setdefault_plugins insert ["plugins"] => {},
+    }
+    Existing {
+        pop_exclude remove ["exclude"] => null,
+        pop_include remove ["include"] => null,
+    }
+    PluginsCfg {
+        setdefault_mcp_tools insert ["mcp_tools"] => {},
+    }
+    ToolsCfg {
+        pop_exclude remove ["exclude"] => null,
+        pop_include remove ["include"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

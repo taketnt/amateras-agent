@@ -462,6 +462,45 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        webapp,
+    }
+    Dashboard {
+        public_url,
+    }
+    Gateway {
+        kind,
+    }
+    Gs {
+        active,
+        enabled,
+        foreign,
+        installed,
+        kind,
+        state_unread,
+        system_unit,
+        task,
+        unit,
+    }
+    Rec {
+        supervisor,
+    }
+    Stray {
+        chats,
+        idle_exit,
+        kinds || [],
+        parent,
+        start_time,
+        system_unit,
+        unit,
+    }
+    Webapp {
+        public_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

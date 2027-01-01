@@ -439,6 +439,53 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        custom_providers,
+        fallback_model,
+        model,
+        platform_toolsets,
+        terminal,
+    }
+    Expanded {
+        security || {},
+    }
+    Hit {
+        security || {},
+    }
+    Loaded {
+        terminal,
+    }
+    Normalized {
+        fallback_model => {},
+        security || {},
+    }
+    RawDefault {
+        default_field ["default"],
+        model,
+        provider || "",
+    }
+    UserConfig {
+        model,
+    }
+    Var {
+        url,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        pop_max_turns remove ["max_turns"] => null,
+    }
+    ModelCfg {
+        pop_api remove ["api"] => null,
+        pop_api_mode remove ["api_mode"] => null,
+        pop_base_url remove ["base_url"] => null,
+        pop_key_env remove ["key_env"] => null,
+    }
+}
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();

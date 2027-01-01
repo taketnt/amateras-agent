@@ -362,3 +362,15 @@ crate::native::inputs::fields! {
         profile,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Captured {
+        result,
+    }
+    Decision {
+        continuation_prompt || "",
+        message || "",
+        should_continue,
+    }
+}

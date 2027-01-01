@@ -247,3 +247,29 @@ crate::native::inputs::required! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        fallback_providers,
+        request_overrides,
+    }
+    Full {
+        delegation || {},
+    }
+    Merged {
+        extra_body,
+    }
+    RoutingCfg {
+        fallback_providers,
+    }
+    UserConfig {
+        delegation,
+    }
+}
+
+crate::native::inputs::edits! {
+    Explicit {
+        pop_extra_body remove ["extra_body"] => null,
+    }
+}

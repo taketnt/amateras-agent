@@ -541,3 +541,33 @@ crate::native::inputs::selectors! {
         sha_or_version ["sha", "version"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    After {
+        delegation_backend ["_delegation_backend"],
+        memory_names,
+        tools,
+    }
+    Before {
+        delegation_backend ["_delegation_backend"],
+        memory_names,
+        tools,
+    }
+    Identity {
+        sha,
+        version,
+    }
+    Live {
+        tools,
+    }
+    Saved {
+        delegation_backend,
+        memory_provider_tool_names,
+        tools || [],
+        version,
+    }
+    ToolDef {
+        function || {},
+    }
+}

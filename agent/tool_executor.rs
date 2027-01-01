@@ -524,3 +524,30 @@ crate::native::inputs::required! {
         error,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Bounded {
+        text_summary,
+    }
+    Cfg {
+        image_gen,
+    }
+    FunctionArgs {
+        command => "",
+        device,
+        path => "",
+        workdir,
+    }
+    ImageGen {
+        max_parallel_requests,
+    }
+    Probe {
+        error => "",
+        hint => "",
+        parameters => {},
+    }
+    RiskMetadata {
+        risk,
+    }
+}

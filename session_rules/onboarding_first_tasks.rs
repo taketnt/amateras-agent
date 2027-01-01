@@ -199,6 +199,18 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Option {
+        id,
+        label,
+    }
+    Picks {
+        connected,
+        installed,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

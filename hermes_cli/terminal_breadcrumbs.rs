@@ -174,6 +174,13 @@ crate::native::inputs::fields! {
 
 pub const STALE_AFTER_SECONDS: usize = 30 * 24 * 60 * 60;
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Crumb {
+        session_id || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

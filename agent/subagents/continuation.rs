@@ -73,3 +73,18 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Owed {
+        outcome,
+        output_schema,
+        resume_mode,
+    }
+}
+
+crate::native::inputs::edits! {
+    Record {
+        pop_resume remove ["resume"] => null,
+    }
+}

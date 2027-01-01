@@ -367,6 +367,16 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Branch {
+        ahead => "0",
+        behind => "0",
+        head => "",
+        upstream,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -370,6 +370,69 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cell {
+        outcome,
+    }
+    Config {
+        enabled,
+    }
+    CurrentLatest {
+        update_id,
+    }
+    CurrentUpdate {
+        update_id,
+    }
+    Data {
+        started_at || "",
+    }
+    Entry {
+        identity_pending,
+    }
+    FreshRecovery {
+        serve_units || {},
+        skipped => [],
+        stale_runtimes => [],
+    }
+    Identity {
+        code_sha,
+        code_version,
+        pid,
+        served_profiles,
+    }
+    Latest {
+        action_id,
+    }
+    Post {
+        sha,
+    }
+    Pre {
+        sha,
+    }
+    Prior {
+        carried_manual_serves || [],
+        pending_manual_serves || [],
+        plan || {},
+    }
+    Sync {
+        outcome,
+        refusal,
+        warnings,
+    }
+}
+
+crate::native::inputs::edits! {
+    Data {
+        setdefault_followups insert ["followups"] => [],
+        setdefault_stages insert ["stages"] => [],
+    }
+    Record {
+        setdefault_followups insert ["followups"] => [],
+        setdefault_kind insert ["kind"] => "update",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

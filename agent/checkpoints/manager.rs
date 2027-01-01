@@ -342,6 +342,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cp {
+        files_changed => 0,
+        insertions => 0,
+        workdir => "",
+    }
+    Plan {
+        error => "Safe-restore plan failed",
+        ledger_empty,
+        success,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

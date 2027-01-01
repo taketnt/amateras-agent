@@ -369,3 +369,18 @@ crate::native::inputs::selectors! {
         name ["name"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ReasoningConfig {
+        effort => "medium",
+        enabled,
+    }
+}
+
+crate::native::inputs::edits! {
+    Kwargs {
+        pop_tools remove ["tools"] => null,
+        setdefault_extra_body insert ["extra_body"] => {},
+    }
+}

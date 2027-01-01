@@ -35,3 +35,13 @@ crate::native::inputs::required! {
         profile_home,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Info {
+        issuer,
+        profile_home,
+        provider,
+        user_id,
+    }
+}

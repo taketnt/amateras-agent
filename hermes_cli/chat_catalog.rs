@@ -161,6 +161,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Architecture {
+        output_modalities,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

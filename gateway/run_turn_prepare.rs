@@ -412,3 +412,31 @@ crate::native::inputs::required! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    EventMetadata {
+        gateway_completion_ids,
+        gateway_proven_session_id || "",
+        gateway_session_id || "",
+        gateway_session_key || "",
+        gateway_session_strict,
+    }
+    Frozen {
+        model || {},
+    }
+    Primary {
+        model,
+        provider,
+    }
+    UnavailableOverride {
+        model,
+    }
+}
+
+crate::native::inputs::edits! {
+    RuntimeKwargs {
+        pop_fallback_notice remove ["_fallback_notice"] => null,
+        pop_model remove ["model"] => null,
+    }
+}

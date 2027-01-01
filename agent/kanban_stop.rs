@@ -66,3 +66,14 @@ crate::native::inputs::fields! {
 }
 
 pub const DEFAULT_MAX_ATTEMPTS: usize = 2;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fn {
+        name,
+    }
+    Tc {
+        function,
+        name,
+    }
+}

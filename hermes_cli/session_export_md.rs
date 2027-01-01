@@ -492,6 +492,16 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Seg {
+        messages || [],
+    }
+    Segment {
+        messages || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

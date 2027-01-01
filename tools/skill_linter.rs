@@ -84,3 +84,13 @@ pub fn lookup_shell_util_to_tool(key: &str) -> Option<&'static str> {
 pub const INCIDENT_REF_PER_KCHAR: f64 = 0.5;
 pub const MAX_REFERENCE_FILES: usize = 60;
 pub const BODY_SOFT_BUDGET_CHARS: usize = 24_000;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Frontmatter {
+        description => "",
+        metadata,
+        name => "",
+        platforms,
+    }
+}

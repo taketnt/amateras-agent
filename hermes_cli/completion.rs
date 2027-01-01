@@ -319,6 +319,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Sinfo {
+        help => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

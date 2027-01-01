@@ -306,3 +306,29 @@ crate::native::inputs::selectors! {
         task_indexes_or_goals ["task_indexes", "goals"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Combined {
+        results || [],
+    }
+    Partial {
+        partial,
+        results,
+    }
+    Record {
+        goals || [],
+    }
+    Saved {
+        result,
+    }
+    Task {
+        goal || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Record {
+        setdefault_finished_children insert ["_finished_children"] => {},
+    }
+}

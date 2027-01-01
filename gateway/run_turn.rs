@@ -149,3 +149,11 @@ crate::native::inputs::selectors! {
         queued_terminal_inbound_id ["queued_terminal_inbound_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Agg {
+        model,
+        provider,
+    }
+}

@@ -115,3 +115,40 @@ crate::native::inputs::selectors! {
         privacy_filter ["privacy_filter"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        auxiliary => {},
+        moa,
+        model => {},
+    }
+    Entry {
+        inherit_from,
+    }
+    ExistingMoa {
+        active_preset,
+        default_preset,
+        presets,
+    }
+    ModelCfg {
+        base_url => "",
+        context_length,
+        name => "",
+        provider => "",
+    }
+    Normalized {
+        default_preset,
+    }
+    RawCfg {
+        moa,
+    }
+    Row {
+        models || [],
+        slug => "",
+    }
+    SlotCfg {
+        base_url => "",
+        provider => "auto",
+    }
+}

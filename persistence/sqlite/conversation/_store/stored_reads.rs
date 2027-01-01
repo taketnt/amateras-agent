@@ -339,3 +339,10 @@ crate::native::inputs::required! {
         content,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        delegate_from ["_delegate_from"],
+    }
+}

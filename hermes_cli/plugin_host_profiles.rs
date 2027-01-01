@@ -262,6 +262,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cached {
+        fingerprint,
+        module_name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

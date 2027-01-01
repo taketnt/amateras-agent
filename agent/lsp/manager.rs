@@ -138,3 +138,19 @@ crate::native::inputs::fields! {
         servers || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        lsp,
+    }
+    LspCfg {
+        broken_retry_seconds,
+        enabled,
+        exclude_roots,
+        install_strategy => "manual",
+        trusted_workspaces,
+        wait_mode => "document",
+        warmup_timeout,
+    }
+}

@@ -193,3 +193,18 @@ crate::native::inputs::selectors! {
         auto_claim_or_owner_pid ["auto_claim", "owner_pid"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Auto {
+        at,
+        attempt || 1,
+        gives_up_at,
+    }
+    Prior {
+        results,
+    }
+    Unit {
+        parent_session_id,
+    }
+}

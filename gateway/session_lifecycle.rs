@@ -348,3 +348,10 @@ crate::native::inputs::selectors! {
         reset_from ["_reset_from"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        delegate_from ["_delegate_from"],
+    }
+}

@@ -138,3 +138,20 @@ crate::native::inputs::selectors! {
         user_approved_or_smart_approved ["user_approved", "smart_approved"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    BrowserCfg {
+        use_gateway,
+    }
+    Guard {
+        approved => false,
+        message || "browser_exec blocked by approval guard.",
+        smart_approved,
+        user_approved,
+        user_summary,
+    }
+    Kw {
+        task_id,
+    }
+}

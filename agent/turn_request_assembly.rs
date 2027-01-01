@@ -163,3 +163,10 @@ crate::native::inputs::required! {
         messages,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Am {
+        content,
+    }
+}

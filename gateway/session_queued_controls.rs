@@ -274,3 +274,9 @@ crate::native::inputs::selectors! {
         clarify_batch ["clarify_batch"],
     }
 }
+
+crate::native::inputs::edits! {
+    RequestParams {
+        setdefault_clarify_batch insert ["clarify_batch"] => true,
+    }
+}

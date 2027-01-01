@@ -88,3 +88,18 @@ crate::native::inputs::selectors! {
         name_or_env_var ["name", "env_var"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Frontmatter {
+        prerequisites,
+        required_environment_variables,
+        setup,
+    }
+    Prereqs {
+        env_vars,
+    }
+    Setup {
+        help,
+    }
+}

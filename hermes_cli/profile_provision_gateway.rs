@@ -121,6 +121,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Described {
+        instance_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

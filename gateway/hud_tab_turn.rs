@@ -128,3 +128,11 @@ crate::native::inputs::selectors! {
         computer_use ["computer_use"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Surface {
+        interrupted,
+        surface,
+    }
+}

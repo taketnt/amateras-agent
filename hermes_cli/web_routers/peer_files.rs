@@ -14,3 +14,10 @@ pub fn workspace_path(home: &Path, segments: &[&str]) -> Result<PathBuf, u16> {
         &segments.iter().collect::<PathBuf>(),
     )
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Form {
+        file,
+    }
+}

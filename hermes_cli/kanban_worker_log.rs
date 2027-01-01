@@ -249,6 +249,14 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    KanbanCfg {
+        worker_log_backup_count,
+        worker_log_rotate_bytes,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

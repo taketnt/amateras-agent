@@ -113,3 +113,10 @@ crate::native::inputs::selectors! {
         tool_call ["tool_call"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Clips {
+        parts => {},
+    }
+}

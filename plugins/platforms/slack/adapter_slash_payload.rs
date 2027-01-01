@@ -59,6 +59,14 @@ pub fn slash_thread_id(command: &Value) -> Option<String> {
     None
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Command {
+        command || "",
+        text || "",
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

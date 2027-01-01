@@ -97,6 +97,14 @@ pub fn get_install_id(
 
 crate::native::patterns::compiled!(INSTALL_ID_PATTERN, r#"\A(?:^[0-9a-f]{32}$)\z"#);
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    TargetCache {
+        root,
+        value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

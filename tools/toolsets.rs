@@ -409,3 +409,18 @@ crate::native::inputs::selectors! {
         includes_or_posture ["includes", "posture"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        known_plugin_toolsets => {},
+        mcp_servers,
+    }
+    Toolset {
+        includes => [],
+        tools => [],
+    }
+    TsDef {
+        posture,
+    }
+}

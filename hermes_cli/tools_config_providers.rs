@@ -211,6 +211,68 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cat {
+        icon => "",
+        name,
+        providers => [],
+        setup_note,
+        setup_title => "Choose a provider",
+    }
+    Chosen {
+        models => [],
+        name,
+        slug,
+    }
+    Config {
+        image_gen => {},
+        web,
+    }
+    CurCfg {
+        model,
+        provider,
+    }
+    GenCfg {
+        provider,
+        use_gateway,
+    }
+    ImageCfg {
+        provider,
+        use_gateway,
+    }
+    Var {
+        default_field ["default"] => "",
+        url => "",
+    }
+    WebCfg {
+        provider_tier,
+        use_gateway,
+    }
+}
+
+crate::native::inputs::edits! {
+    Cfg {
+        pop_use_gateway remove ["use_gateway"] => null,
+    }
+    Config {
+        setdefault_browser insert ["browser"] => {},
+        setdefault_computer_use insert ["computer_use"] => {},
+    }
+    Section {
+        pop_use_gateway remove ["use_gateway"] => null,
+    }
+    VisionCfg {
+        pop_base_url remove ["base_url"] => null,
+        pop_model remove ["model"] => null,
+    }
+    WebCfg {
+        pop_extract_backend remove ["extract_backend"] => null,
+        pop_search_backend remove ["search_backend"] => null,
+        setdefault_provider_tier insert ["provider_tier"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

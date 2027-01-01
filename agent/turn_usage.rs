@@ -268,6 +268,15 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AggSlot {
+        base_url,
+        model,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod response_ledger_tests {
     use super::*;

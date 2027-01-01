@@ -163,6 +163,31 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AfterCfg {
+        model,
+    }
+    Config {
+        model,
+    }
+    ModelCfg {
+        default_field ["default"],
+    }
+}
+
+crate::native::inputs::edits! {
+    Cfg {
+        pop_model remove ["model"] => null,
+    }
+    Config {
+        pop_fallback_model remove ["fallback_model"] => null,
+    }
+    Store {
+        pop_active_provider remove ["active_provider"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

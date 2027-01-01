@@ -144,6 +144,36 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Carrier {
+        content,
+        role,
+        tool_calls,
+    }
+    Following {
+        content,
+    }
+    Inflight {
+        content,
+    }
+    Message {
+        api_content,
+    }
+    Prior {
+        role,
+    }
+    Replay {
+        content,
+    }
+}
+
+crate::native::inputs::edits! {
+    Replay {
+        pop_timestamp remove ["timestamp"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -336,3 +336,26 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    After {
+        updated_at,
+    }
+    Approved {
+        enable,
+        force,
+        target_profile || "",
+    }
+    Before {
+        updated_at,
+    }
+    Live {
+        mcp_servers || [],
+        skills,
+    }
+    Server {
+        connected,
+        tools,
+    }
+}

@@ -161,6 +161,31 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        api_base,
+        model,
+    }
+    ModelIn {
+        api_base,
+        model,
+        name,
+        provider,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        pop_api_base remove ["api_base"] => null,
+    }
+    Model {
+        pop_api_base remove ["api_base"] => null,
+        pop_model remove ["model"] => null,
+        pop_name remove ["name"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

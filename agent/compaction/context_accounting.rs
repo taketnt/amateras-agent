@@ -824,3 +824,17 @@ crate::native::inputs::required! {
         model,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Anchor {
+        base_last_fp,
+        base_last_role,
+        base_prefix_fp,
+        completion_tokens || 0,
+        prompt_only,
+    }
+    BaseMsg {
+        role,
+    }
+}

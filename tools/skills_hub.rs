@@ -40,3 +40,10 @@ crate::native::inputs::required! {
         identifier,
     }
 }
+
+crate::native::inputs::edits! {
+    Data {
+        setdefault_installed insert ["installed"] => {},
+        setdefault_taps insert ["taps"] => [],
+    }
+}

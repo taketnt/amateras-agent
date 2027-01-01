@@ -33,3 +33,10 @@ crate::native::inputs::fields! {
         topics,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Topic {
+        thread_id || "",
+    }
+}

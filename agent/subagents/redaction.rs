@@ -121,3 +121,17 @@ crate::native::inputs::selectors! {
         schema_valid ["schema_valid"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cleaned {
+        summary,
+    }
+}
+
+crate::native::inputs::edits! {
+    Cleaned {
+        pop_schema_errors remove ["schema_errors"] => null,
+        pop_schema_note remove ["schema_note"] => null,
+    }
+}

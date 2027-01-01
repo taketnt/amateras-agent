@@ -126,3 +126,20 @@ crate::native::inputs::selectors! {
         response_format ["response_format"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ExtraBody {
+        response_format,
+    }
+    ResponseFormat {
+        type_field ["type"],
+    }
+}
+
+crate::native::inputs::edits! {
+    RetryKwargs {
+        pop_extra_body remove ["extra_body"] => null,
+        pop_response_format remove ["response_format"] => null,
+    }
+}

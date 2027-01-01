@@ -122,3 +122,10 @@ crate::native::inputs::fields! {
 }
 
 pub const UNREACHABLE_GIVE_UP_S: f64 = 120.0;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Check {
+        output => "",
+    }
+}

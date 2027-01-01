@@ -175,6 +175,27 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        custom_providers,
+        model,
+        providers,
+    }
+    ModelCfg {
+        provider,
+    }
+    Owner {
+        base_url,
+        name,
+    }
+    Vision {
+        base_url,
+        model,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

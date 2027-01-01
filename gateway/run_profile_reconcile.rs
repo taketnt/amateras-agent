@@ -223,3 +223,10 @@ crate::native::inputs::required! {
         served_profiles,
     }
 }
+
+crate::native::inputs::edits! {
+    Result {
+        setdefault_parked insert ["parked"] => [],
+        setdefault_unreadable insert ["unreadable"] => {},
+    }
+}

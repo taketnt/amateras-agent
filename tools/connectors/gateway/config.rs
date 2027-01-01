@@ -138,6 +138,19 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        tools,
+    }
+    Tools {
+        connectors,
+    }
+    ToolsCfg {
+        connectors,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

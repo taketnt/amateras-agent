@@ -159,3 +159,12 @@ crate::native::inputs::fields! {
         updated_at => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Origin {
+        chat_id => "",
+        platform,
+        thread_id || "",
+    }
+}

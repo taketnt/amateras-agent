@@ -411,3 +411,16 @@ crate::native::inputs::selectors! {
         send ["send"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Diag {
+        bytes || 0,
+        chunks || 0,
+        finish_reason_seen,
+        first_chunk_at,
+        http_status,
+        serving_provider,
+        started_at,
+    }
+}

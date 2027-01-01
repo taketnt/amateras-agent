@@ -329,3 +329,13 @@ crate::native::inputs::required! {
         snapshot_required,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Frame {
+        session_id,
+    }
+    Progress {
+        omitted => 0,
+    }
+}

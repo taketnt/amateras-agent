@@ -162,3 +162,12 @@ pub fn drop_mixin_self_attributes(
     }
     Some(rows)
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Diag {
+        code,
+        message || "",
+        range || {},
+    }
+}

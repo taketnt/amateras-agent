@@ -804,6 +804,17 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Payload {
+        assignee,
+        failure_reason,
+        last_output,
+        model_override,
+        provider_override,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

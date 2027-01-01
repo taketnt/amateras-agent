@@ -193,3 +193,10 @@ crate::native::inputs::selectors! {
         ty ["ty"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ref {
+        path,
+    }
+}

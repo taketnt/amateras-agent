@@ -194,6 +194,23 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Claim {
+        by,
+    }
+    Inputs {
+        monitor,
+        script,
+    }
+    Prepared {
+        claim_by,
+        monitor_context,
+        monitor_state,
+        prerun_script,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

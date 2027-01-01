@@ -118,3 +118,23 @@ crate::native::inputs::selectors! {
         running_or_stopping ["running", "stopping"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Decision {
+        silent,
+        timestamp,
+    }
+    Directory {
+        platforms => {},
+    }
+    Prompt {
+        display_kind,
+    }
+    Row {
+        session_key || "",
+    }
+    Watcher {
+        session_id,
+    }
+}

@@ -511,3 +511,16 @@ crate::native::inputs::required! {
         text_summary,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    BlockBody {
+        message,
+    }
+    FunctionArgs {
+        path,
+    }
+    UnderlyingArgs {
+        calls || [],
+    }
+}

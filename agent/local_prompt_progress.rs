@@ -111,3 +111,17 @@ crate::native::inputs::fields! {
         finish_reason,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Progress {
+        processed || 0,
+        total || 0,
+    }
+}
+
+crate::native::inputs::edits! {
+    Merged {
+        setdefault_return_progress insert ["return_progress"] => true,
+    }
+}

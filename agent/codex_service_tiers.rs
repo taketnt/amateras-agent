@@ -296,6 +296,26 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ExtraBody {
+        access_programs || {},
+    }
+    Messages {
+        persistent_instructions,
+        persistent_turn_budget,
+    }
+    Programs {
+        cyber,
+    }
+}
+
+crate::native::inputs::edits! {
+    Overrides {
+        pop_service_tier remove ["service_tier"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

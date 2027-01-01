@@ -168,3 +168,10 @@ crate::native::inputs::selectors! {
         error_or_notice ["error", "notice"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        trust,
+    }
+}

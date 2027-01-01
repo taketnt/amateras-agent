@@ -184,3 +184,15 @@ crate::native::inputs::selectors! {
         yolo_toggle ["yolo_toggle"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Pin {
+        channel_prompt,
+        context_key,
+        context_prompt,
+        parent_chat_id,
+        redact_pii,
+        version,
+    }
+}

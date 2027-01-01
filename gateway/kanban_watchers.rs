@@ -247,3 +247,17 @@ crate::native::inputs::required! {
         task_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        kanban => {},
+    }
+    KanbanCfg {
+        dispatch_in_gateway => true,
+        notify_in_gateway => true,
+    }
+    Sub {
+        thread_id || "",
+    }
+}

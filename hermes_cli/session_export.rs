@@ -476,6 +476,18 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Export {
+        id,
+    }
+    Prompt {
+        created_at || "timestamp unavailable",
+        message_id,
+        text || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

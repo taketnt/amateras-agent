@@ -98,3 +98,11 @@ crate::native::inputs::required! {
         tracer_provider ["TracerProvider"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Otlp {
+        enabled,
+        endpoint,
+    }
+}

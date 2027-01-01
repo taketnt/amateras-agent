@@ -506,6 +506,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Am {
+        tool_calls,
+    }
+    First {
+        content,
+        role,
+    }
+    Prepared {
+        guidance,
+    }
+}
+
 #[cfg(test)]
 mod continuation_loop_tests {
     use super::*;

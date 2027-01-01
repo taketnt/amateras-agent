@@ -518,3 +518,13 @@ crate::native::inputs::selectors! {
         legacy_session_id ["legacy_session_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        session_key,
+    }
+    Origin {
+        profile,
+    }
+}

@@ -351,6 +351,49 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Accepted {
+        trust,
+    }
+    Config {
+        args => [],
+        command,
+        cwd,
+        env => {},
+        mcp_servers ["mcpServers"],
+        url,
+    }
+    Declared {
+        cost_unit,
+        costs,
+        spend_limit,
+    }
+    Frontmatter {
+        description,
+        name,
+    }
+    Manifest {
+        keywords => [],
+    }
+    Namespace {
+        servers => {},
+    }
+    Server {
+        type_field ["type"],
+        url,
+    }
+}
+
+crate::native::inputs::edits! {
+    Declared {
+        pop_costs remove ["costs"],
+    }
+    Manifest {
+        pop_extensions remove ["extensions"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

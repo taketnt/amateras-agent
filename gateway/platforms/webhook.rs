@@ -340,3 +340,26 @@ crate::native::inputs::selectors! {
         message_thread_id_or_thread_id ["message_thread_id", "thread_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Delivery {
+        deliver_extra => {},
+        mirror,
+        profile,
+        route || "webhook",
+    }
+    RouteConfig {
+        batch,
+        coalesce,
+        cron_job,
+        deliver => "log",
+        enabled => true,
+        events => [],
+        profile,
+        prompt => "",
+        script,
+        skills => [],
+        toolsets,
+    }
+}

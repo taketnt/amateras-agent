@@ -469,3 +469,21 @@ crate::native::inputs::selectors! {
         format ["format"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Checks {
+        runs,
+    }
+    Fn {
+        arguments,
+        name || "",
+    }
+    Receipts {
+        files_changed || [],
+        files_changed_total,
+        root,
+        runs,
+        sibling_edits,
+    }
+}

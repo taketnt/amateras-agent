@@ -306,3 +306,14 @@ crate::native::inputs::selectors! {
         parent_session_id_or_session_key ["parent_session_id", "session_key"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Evt {
+        parent_session_id,
+        session_key,
+    }
+    Record {
+        session_key,
+    }
+}

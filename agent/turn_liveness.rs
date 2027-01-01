@@ -182,3 +182,13 @@ crate::hermes_cli::config::readers! {
         turn_liveness,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        turn_liveness,
+    }
+    Config {
+        agent,
+    }
+}

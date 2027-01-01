@@ -246,3 +246,13 @@ crate::native::inputs::selectors! {
         no_mcp ["no_mcp"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        url,
+    }
+    Config {
+        enabled => true,
+    }
+}

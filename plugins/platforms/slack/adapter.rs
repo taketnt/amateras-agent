@@ -650,3 +650,157 @@ crate::native::inputs::selectors! {
         id_or_task_id ["id", "task_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Active {
+        team_id => "",
+        thread_ts => "",
+    }
+    Asker {
+        late,
+    }
+    AssistantMeta {
+        team_id => "",
+    }
+    AssistantThread {
+        channel_id,
+        context,
+        team_id || "",
+        thread_ts,
+        user_id,
+    }
+    Att {
+        fields => [],
+        footer => "",
+        from_url => "",
+        is_msg_unfurl,
+        text => "",
+        title => "",
+        title_link => "",
+    }
+    Ch {
+        is_im,
+        name,
+        name_normalized,
+        user => "",
+    }
+    Child {
+        elements => [],
+        type_field ["type"] => "",
+    }
+    Command {
+        channel_id => "",
+        command || "",
+        response_url,
+        team_id => "",
+        user_id => "",
+    }
+    Ctx {
+        team_id => "",
+    }
+    Edited {
+        ts || "",
+    }
+    El {
+        channel_id,
+        message_ts,
+        type_field ["type"] => "",
+    }
+    Elem {
+        elements => [],
+        language => "",
+        style,
+        type_field ["type"] => "",
+    }
+    Element {
+        type_field ["type"] => "",
+    }
+    Entity {
+        type_field ["type"] || "",
+        value,
+    }
+    EnvelopeTeam {
+        id,
+    }
+    Event {
+        item_user || "",
+    }
+    Fb {
+        ok => true,
+        ts,
+    }
+    FileObj {
+        mimetype => "",
+        name || "",
+        shares || {},
+        subtype || "",
+        timestamp,
+        user => "",
+        user_team,
+    }
+    First {
+        thread_ts,
+        ts,
+        user || "",
+    }
+    InfoResp {
+        error,
+        file || {},
+        ok,
+    }
+    Md {
+        expect_edits,
+        interim_send ["_interim_send"],
+        notify,
+        sender_id,
+        thread_id,
+        thread_ts,
+        user_id,
+    }
+    Parent {
+        ts => "",
+    }
+    Root {
+        attachments,
+        files,
+        text || "",
+    }
+    Selected {
+        value => "",
+    }
+    Share {
+        thread_ts || "",
+        ts,
+    }
+    Stream {
+        base => 0,
+        draft_id,
+        sent => "",
+        started => 0,
+    }
+    Streaming {
+        progress,
+    }
+    Team {
+        id,
+    }
+    TextObj {
+        text || "",
+    }
+    User {
+        is_bot,
+        is_workflow_bot,
+        profile => {},
+        real_name,
+    }
+}
+
+crate::native::inputs::edits! {
+    RetryKwargs {
+        pop_blocks remove ["blocks"] => null,
+    }
+    Synthetic {
+        pop_thread_ts remove ["thread_ts"] => null,
+    }
+}

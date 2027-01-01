@@ -168,6 +168,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Queued {
+        home_name => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

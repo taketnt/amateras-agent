@@ -520,6 +520,52 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Adopted {
+        recovered,
+    }
+    After {
+        messages || [],
+    }
+    Complete {
+        response_reused,
+    }
+    Config {
+        effort,
+        enabled,
+    }
+    Out {
+        failed,
+        final_response,
+        interrupted,
+        pre_transform_response,
+        response_previewed,
+        response_reused,
+        response_transformed,
+    }
+    Payload {
+        index_field ["index"],
+        key,
+    }
+    Prompt {
+        execution_generation,
+        kind,
+        prompt_id,
+    }
+    Staged {
+        display_kind,
+    }
+    Stored {
+        api_calls,
+        compressed ["_compressed"],
+        messages,
+    }
+    Usage {
+        context_source,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

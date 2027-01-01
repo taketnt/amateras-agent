@@ -162,3 +162,13 @@ crate::native::inputs::required! {
         generation,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Hello {
+        ancestors,
+        birth,
+        pid,
+        type_field ["type"],
+    }
+}

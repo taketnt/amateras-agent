@@ -191,6 +191,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        environment_probe => true,
+    }
+}
+
 #[cfg(test)]
 mod identify_tests {
     use super::*;

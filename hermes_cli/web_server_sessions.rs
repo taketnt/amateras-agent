@@ -48,3 +48,20 @@ crate::native::inputs::required! {
         is_active,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        auto_archive => false,
+        auto_archive_days => 3,
+        min_interval_hours => 24,
+    }
+    Row {
+        turn_started_at,
+    }
+    Session {
+        last_active,
+        profile_home,
+        running,
+    }
+}

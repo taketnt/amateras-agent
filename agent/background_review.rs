@@ -172,3 +172,40 @@ crate::native::inputs::selectors! {
         skill_manage ["skill_manage"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Aux {
+        background_review => {},
+    }
+    Change {
+        description,
+        new_field ["new"] => "",
+        old => "",
+    }
+    Fn {
+        name => "",
+    }
+    Modes {
+        audio,
+    }
+    Op {
+        action => "",
+    }
+    Rt {
+        api_mode || "",
+        args || [],
+        command,
+        max_tokens,
+        routed,
+    }
+    Tc {
+        id,
+    }
+}
+
+crate::native::inputs::edits! {
+    Counts {
+        pop_api_calls remove ["api_calls"],
+    }
+}

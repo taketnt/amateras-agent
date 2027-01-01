@@ -88,3 +88,11 @@ crate::native::inputs::selectors! {
         reasoning_or_codex_reasoning_items ["reasoning", "codex_reasoning_items"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    InterimMsg {
+        codex_reasoning_items,
+        reasoning,
+    }
+}

@@ -293,3 +293,39 @@ crate::native::inputs::selectors! {
         reasoning_content_or_reasoning ["reasoning_content", "reasoning"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AssistantMsg {
+        tool_calls,
+    }
+    Fn {
+        name => "",
+    }
+    FunctionArgs {
+        action,
+        context,
+        goal,
+        images,
+        max_iterations,
+        message,
+        role,
+        subagent_id,
+        tasks,
+    }
+    Inference {
+        max_tokens ["maxTokens"],
+    }
+    Prior {
+        role,
+    }
+    Tc {
+        function,
+    }
+}
+
+crate::native::inputs::edits! {
+    Msg {
+        pop_codex_reasoning_items remove ["codex_reasoning_items"] => null,
+    }
+}

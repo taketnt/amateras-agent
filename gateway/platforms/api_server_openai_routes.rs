@@ -1105,3 +1105,37 @@ crate::native::inputs::selectors! {
         failed_or_error ["failed", "error"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Chosen {
+        route,
+    }
+    Cm {
+        content => "",
+        role,
+    }
+    First {
+        text => "",
+        type_field ["type"],
+    }
+    Fn {
+        arguments,
+    }
+    Projected {
+        display_kind,
+    }
+    Replay {
+        events,
+        fingerprint,
+    }
+    ResponseEnv {
+        status,
+    }
+    Selection {
+        requested_model,
+    }
+    Tc {
+        function => {},
+    }
+}

@@ -263,6 +263,43 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        model,
+    }
+    Check {
+        prefix ["PREFIX"] => "",
+        termux_version ["TERMUX_VERSION"],
+    }
+    Config {
+        model,
+        providers,
+        security,
+    }
+    Disp {
+        interface,
+    }
+    Info {
+        provider_key => "",
+    }
+    SecurityCfg {
+        allow_data_training_tiers_noninteractive,
+    }
+    St {
+        needs_refresh,
+    }
+    Status {
+        key_source,
+    }
+}
+
+crate::native::inputs::edits! {
+    Passthrough {
+        pop_resume remove ["resume"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

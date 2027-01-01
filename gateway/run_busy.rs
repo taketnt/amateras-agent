@@ -305,3 +305,10 @@ crate::native::inputs::selectors! {
         compression_exhausted_or_failure_reason ["compression_exhausted", "failure_reason"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Captured {
+        result,
+    }
+}

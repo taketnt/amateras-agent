@@ -303,3 +303,13 @@ crate::native::inputs::fields! {
         write_on_hit => 0,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Explicit {
+        reads,
+    }
+    Implicit {
+        reads,
+    }
+}

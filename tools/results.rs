@@ -1027,3 +1027,25 @@ crate::native::inputs::selectors! {
         message_or_code ["message", "code"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        tool_output,
+    }
+    First {
+        message,
+    }
+    Original {
+        content,
+        role,
+        tool_call_id || "",
+    }
+    Probe {
+        output => "",
+        returncode => 1,
+    }
+    Replacement {
+        content,
+    }
+}

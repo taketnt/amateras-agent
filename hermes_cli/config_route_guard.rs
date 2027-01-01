@@ -188,6 +188,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    New {
+        base_url,
+        provider,
+    }
+    Old {
+        base_url,
+        provider,
+    }
+    UserConfig {
+        model,
+    }
+}
+
+crate::native::inputs::edits! {
+    New {
+        pop_base_url remove ["base_url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

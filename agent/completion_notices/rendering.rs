@@ -1023,6 +1023,25 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        model,
+    }
+    Earlier {
+        omitted || 0,
+        output || "",
+    }
+    Evt {
+        session_id => "unknown",
+        termination_source || "Hermes",
+    }
+    Later {
+        omitted || 0,
+        output || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

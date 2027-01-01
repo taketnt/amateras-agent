@@ -190,3 +190,18 @@ crate::native::inputs::required! {
         value,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Speed {
+        options || [],
+    }
+    Stats {
+        cache_read_tokens || null,
+        context_tokens || 0,
+        input_tokens || 0,
+        output_tokens || 0,
+        reasoning_tokens || null,
+        total_tokens || 0,
+    }
+}

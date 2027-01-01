@@ -338,3 +338,26 @@ crate::native::inputs::selectors! {
         uri ["uri"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Annotations {
+        read_only_hint,
+    }
+    Config {
+        client_cert,
+        client_key,
+        command,
+        env,
+        ssl_verify => true,
+        timeout,
+        url,
+    }
+    Raw {
+        handler_key,
+    }
+    ToolsFilter {
+        exclude,
+        include,
+    }
+}

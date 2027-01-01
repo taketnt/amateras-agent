@@ -853,3 +853,35 @@ crate::native::inputs::selectors! {
         model_or_provider ["model", "provider"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Lock {
+        confirmed,
+        model_options,
+        route_source,
+    }
+    ModelConfig {
+        browser_model_lock,
+        delegate_from ["_delegate_from"],
+    }
+    Platforms {
+        api_server => {},
+    }
+    Reasoning {
+        effort,
+        enabled,
+    }
+    Requested {
+        model,
+        provider,
+    }
+    RouteCfg {
+        model,
+        provider,
+    }
+    SessionOverride {
+        base_url,
+        provider,
+    }
+}

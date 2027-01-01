@@ -208,3 +208,10 @@ crate::native::inputs::required! {
         priority_mode,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    MenuCfg {
+        priority,
+    }
+}

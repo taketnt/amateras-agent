@@ -87,3 +87,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("VIRTUAL_ENV", InputType::Text, None)]
 };
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    WatcherEnv {
+        virtual_env ["VIRTUAL_ENV"],
+    }
+}

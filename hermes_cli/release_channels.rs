@@ -310,6 +310,38 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Artifact {
+        key,
+        sha256,
+        size,
+    }
+    Delivery {
+        branch,
+        kind,
+    }
+    Feed {
+        channel,
+        key,
+    }
+    Package {
+        artifact,
+        feed,
+        identity,
+        version,
+    }
+    Receiver {
+        kind,
+    }
+    Record {
+        identity,
+    }
+    Value {
+        manifest_key ["manifestKey"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

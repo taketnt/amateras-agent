@@ -181,3 +181,10 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Receipt {
+        session_id,
+    }
+}

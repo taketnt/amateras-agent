@@ -129,3 +129,14 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        provider_key || "",
+    }
+    Held {
+        base_url || "",
+        provider || "",
+    }
+}

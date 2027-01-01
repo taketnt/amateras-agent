@@ -151,3 +151,12 @@ crate::native::inputs::selectors! {
         content_or_tool_calls ["content", "tool_calls"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Prev {
+        content,
+        role,
+        tool_calls,
+    }
+}

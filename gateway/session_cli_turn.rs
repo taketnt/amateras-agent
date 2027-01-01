@@ -325,3 +325,24 @@ crate::native::inputs::selectors! {
         requested_provider_or_route ["requested_provider", "route"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Api {
+        requested_model,
+        requested_provider,
+        route,
+    }
+    Fn {
+        name,
+    }
+    Holder {
+        auxiliary_usage || {},
+    }
+}
+
+crate::native::inputs::edits! {
+    Result {
+        pop_pending_steer remove ["pending_steer"] => null,
+    }
+}

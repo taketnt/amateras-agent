@@ -152,3 +152,15 @@ crate::native::inputs::selectors! {
         description_or_unserializablevalue ["description", "unserializableValue"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Probed {
+        result => {},
+    }
+    ResultObj {
+        description,
+        type_field ["type"] => "undefined",
+        unserializable_value ["unserializableValue"],
+    }
+}

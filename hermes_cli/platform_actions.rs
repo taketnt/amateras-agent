@@ -102,6 +102,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Required {
+        message_id,
+        thread_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

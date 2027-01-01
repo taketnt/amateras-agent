@@ -281,6 +281,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Identity {
+        native_bootstrap,
+        provider,
+    }
+}
+
+crate::native::inputs::edits! {
+    PopenKwargs {
+        pop_creationflags remove ["creationflags"] => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

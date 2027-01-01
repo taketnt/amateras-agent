@@ -203,3 +203,20 @@ crate::native::inputs::selectors! {
         resolved_or_cancelled ["resolved", "cancelled"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Attempt {
+        choice,
+        failure,
+        fallback,
+        name,
+        selected,
+    }
+    Decision {
+        cancelled,
+        choice,
+        notify_failed,
+        resolved,
+    }
+}

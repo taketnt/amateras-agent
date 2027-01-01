@@ -37,3 +37,14 @@ crate::native::inputs::selectors! {
         line_or_command ["line", "command"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        session_id || "",
+    }
+    Entry {
+        pid,
+        session_id,
+    }
+}

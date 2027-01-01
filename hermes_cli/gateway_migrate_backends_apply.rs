@@ -342,6 +342,37 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Again {
+        pid,
+        start_time,
+    }
+    Dial {
+        old_host,
+        verify_hosts,
+    }
+    Old {
+        argv || [],
+        mode,
+    }
+    Prior {
+        callback,
+    }
+    Stray {
+        system_unit,
+    }
+}
+
+crate::native::inputs::edits! {
+    Data {
+        setdefault_entered insert ["entered"] => [],
+    }
+    Prior {
+        pop_callback remove ["callback"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

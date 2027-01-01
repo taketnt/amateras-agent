@@ -463,3 +463,35 @@ crate::native::inputs::required! {
         lifecycle,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        args,
+        command,
+        cwd,
+        disabled => false,
+        enabled => true,
+        required => false,
+        supports_parallel_tool_calls => false,
+        tools,
+        trust,
+        url,
+    }
+    Config {
+        lifecycle,
+        timeout,
+    }
+    Updated {
+        path ["PATH"] => "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Cfg {
+        pop_disabled remove ["disabled"] => null,
+    }
+    Entry {
+        pop_disabled remove ["disabled"] => null,
+    }
+}

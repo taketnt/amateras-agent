@@ -764,6 +764,65 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        tools => {},
+        url,
+    }
+    Config {
+        connect_timeout => 30,
+        plugins,
+        url,
+    }
+    PluginsCfg {
+        mcp_tools,
+    }
+    Preset {
+        args || [],
+        command,
+        url,
+    }
+    RawCfg {
+        mcp_servers,
+        plugins,
+    }
+    ServerConfig {
+        url,
+    }
+    ToolsCfg {
+        exclude,
+        include,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        pop_mcp_servers remove ["mcp_servers"] => null,
+        setdefault_mcp_servers insert ["mcp_servers"] => {},
+    }
+    Entry {
+        pop_enabled remove ["enabled"] => null,
+        pop_tools remove ["tools"] => null,
+    }
+    Out {
+        pop_exclude remove ["exclude"] => null,
+    }
+    PluginsCfg {
+        pop_mcp_tools remove ["mcp_tools"] => null,
+    }
+    RawCfg {
+        pop_plugins remove ["plugins"] => null,
+    }
+    ServerConfig {
+        setdefault_tools insert ["tools"] => {},
+    }
+    ServerEntry {
+        pop_tools remove ["tools"] => null,
+        setdefault_tools insert ["tools"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

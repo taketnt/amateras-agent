@@ -333,3 +333,10 @@ pub const ORDERED_THREAD_ROUTING_KEYS: &[&str] = &[
     "direct_messages_topic_id",
     "telegram_direct_messages_topic_id",
 ];
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    SendMetadata {
+        telegram_reply_to_message_id,
+    }
+}

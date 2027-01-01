@@ -267,3 +267,11 @@ crate::native::inputs::required! {
         skill_md,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        session_id,
+        task_id,
+    }
+}

@@ -348,6 +348,22 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        tool_costs,
+        trust,
+    }
+    Manifest {
+        kind,
+        legacy_config_key,
+    }
+    Recorded {
+        providers,
+        tools || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

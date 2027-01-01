@@ -657,3 +657,19 @@ crate::native::inputs::selectors! {
         owner_task_id_or_task_id ["owner_task_id", "task_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Evt {
+        origin_ui_session_id,
+        session_id => "",
+        session_key || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    PtyEnv {
+        setdefault_git_pager insert ["GIT_PAGER"] => "cat",
+        setdefault_pager insert ["PAGER"] => "cat",
+    }
+}

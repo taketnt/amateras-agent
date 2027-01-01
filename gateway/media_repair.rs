@@ -227,3 +227,10 @@ crate::native::inputs::selectors! {
         tool_call_id_or_call_id ["tool_call_id", "call_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Holder {
+        screenshot_path,
+    }
+}

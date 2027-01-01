@@ -404,6 +404,21 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Check {
+        conclusion,
+        sha,
+        status,
+    }
+    Pr {
+        base_ref ["baseRef"] || {},
+    }
+    Protection {
+        required_status_checks ["requiredStatusChecks"] => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

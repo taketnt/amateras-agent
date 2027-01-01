@@ -68,6 +68,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        platform_toolsets,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

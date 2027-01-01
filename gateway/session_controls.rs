@@ -434,3 +434,26 @@ crate::native::inputs::selectors! {
         hidden_or_archived ["hidden", "archived"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Client {
+        kind,
+    }
+    Identity {
+        native_bootstrap,
+        user_id,
+    }
+    Saved {
+        usage || {},
+    }
+}
+
+crate::native::inputs::edits! {
+    Params {
+        pop_cols remove ["cols"] => null,
+        pop_hidden remove ["hidden"] => false,
+        pop_title remove ["title"],
+        setdefault_follow_profile_config insert ["follow_profile_config"] => true,
+    }
+}

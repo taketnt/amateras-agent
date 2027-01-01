@@ -118,3 +118,10 @@ crate::native::inputs::selectors! {
         delegation ["delegation"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Defn {
+        tools,
+    }
+}

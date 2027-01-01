@@ -256,6 +256,23 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        disabled_toolsets,
+    }
+    Shared {
+        enabled,
+        send,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        setdefault_platform_toolsets insert ["platform_toolsets"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

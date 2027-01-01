@@ -320,6 +320,18 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        plugins,
+    }
+    Plugins {
+        disabled,
+        enabled,
+        entries,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

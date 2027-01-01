@@ -102,3 +102,10 @@ crate::native::inputs::required! {
         reject_message,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Options {
+        descriptor_key,
+    }
+}

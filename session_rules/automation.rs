@@ -356,3 +356,13 @@ crate::native::inputs::selectors! {
         identities ["identities"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        edited_round_key || "",
+    }
+    Native {
+        automation,
+    }
+}

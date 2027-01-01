@@ -107,3 +107,9 @@ crate::native::inputs::edits! {
         setdefault_parked_profiles insert ["parked_profiles"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Descriptor {
+        set_served_profiles ["served_profiles"],
+    }
+}

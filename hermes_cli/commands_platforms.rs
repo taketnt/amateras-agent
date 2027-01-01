@@ -215,3 +215,9 @@ crate::native::inputs::fields! {
         priority,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_usage_hint ["usage_hint"],
+    }
+}

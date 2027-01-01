@@ -440,3 +440,10 @@ crate::native::inputs::required! {
         session_key,
     }
 }
+
+crate::native::inputs::assign! {
+    Record {
+        set_adoptable ["adoptable"] => false,
+        set_reason ["reason"],
+    }
+}

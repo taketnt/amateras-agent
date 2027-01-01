@@ -736,6 +736,65 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Config {
+        set_agent ["agent"],
+        set_auxiliary ["auxiliary"],
+        set_compression ["compression"],
+        set_config_version ["_config_version"],
+        set_curator ["curator"],
+        set_delegation ["delegation"],
+        set_display ["display"],
+        set_known_builtin_toolsets ["known_builtin_toolsets"],
+        set_mcp_servers ["mcp_servers"],
+        set_platform_toolsets ["platform_toolsets"],
+        set_plugins ["plugins"],
+        set_providers ["providers"],
+        set_stt ["stt"],
+    }
+    Display {
+        set_platforms ["platforms"],
+    }
+    Entry {
+        set_enabled ["enabled"] => false,
+    }
+    Plugins {
+        set_enabled ["enabled"],
+    }
+    PluginsCfg {
+        set_enabled ["enabled"],
+    }
+    Preset {
+        set_reference_models ["reference_models"],
+    }
+    RawAgent {
+        set_system_prompt ["system_prompt"] => "",
+    }
+    RawAux {
+        set_curator ["curator"],
+    }
+    RawDeleg {
+        set_max_concurrent_children ["max_concurrent_children"],
+    }
+    RawDisplay {
+        set_personality ["personality"] => "",
+    }
+    Results {
+        set_failed_step ["failed_step"],
+        set_failed_warning ["failed_warning"],
+    }
+    Slot {
+        set_model ["model"],
+    }
+    Sub {
+        set_write_approval ["write_approval"],
+    }
+    Target {
+        set_model ["model"],
+        set_tool_progress ["tool_progress"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

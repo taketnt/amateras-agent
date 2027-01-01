@@ -316,6 +316,16 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    ExtraBody {
+        set_access_programs ["access_programs"],
+    }
+    Overrides {
+        set_extra_body ["extra_body"],
+        set_service_tier ["service_tier"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

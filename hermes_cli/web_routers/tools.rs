@@ -193,3 +193,24 @@ crate::native::inputs::fields! {
         browser_engine,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_active_extract_backend ["active_extract_backend"],
+        set_active_search_backend ["active_search_backend"],
+        set_selection_keys ["selection_keys"],
+        set_stt_auto_provider ["stt_auto_provider"],
+    }
+    Response {
+        set_capability ["capability"],
+        set_feature ["feature"],
+    }
+    Result {
+        set_key ["key"],
+    }
+    Row {
+        set_alt_env_vars ["alt_env_vars"],
+        set_capabilities ["capabilities"],
+        set_web_backend ["web_backend"],
+    }
+}

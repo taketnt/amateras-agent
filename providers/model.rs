@@ -241,3 +241,14 @@ crate::native::inputs::fields! {
         enabled,
     }
 }
+
+crate::native::inputs::assign! {
+    ClientKwargs {
+        set_env ["env"],
+    }
+    Namespace {
+        set_build_api_kwargs_extras ["build_api_kwargs_extras"],
+        set_fetch_account_usage ["fetch_account_usage"],
+        set_get_usage_cost ["get_usage_cost"],
+    }
+}

@@ -252,6 +252,15 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Doc {
+        set_config ["config"],
+    }
+    Entry {
+        set_subdir ["subdir"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

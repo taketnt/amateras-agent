@@ -340,3 +340,18 @@ crate::native::inputs::fields! {
         user_prompt_deferred,
     }
 }
+
+crate::native::inputs::assign! {
+    Committed {
+        set_kind ["kind"],
+        set_reply_to ["reply_to"],
+        set_title_preview ["title_preview"],
+    }
+    Out {
+        set_user_attachment_refs ["user_attachment_refs"],
+        set_user_prompt_batch ["user_prompt_batch"] => true,
+        set_user_prompt_deferred ["user_prompt_deferred"] => true,
+        set_user_submission_id ["user_submission_id"],
+        set_user_text ["user_text"],
+    }
+}

@@ -183,6 +183,15 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Record {
+        set_delay ["delay"],
+        set_receipt_status ["receipt_status"],
+        set_refusals ["refusals"],
+        set_retry_at ["retry_at"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

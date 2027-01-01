@@ -285,3 +285,14 @@ crate::native::inputs::fields! {
         sandbox_key => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_command ["command"],
+        set_owner_pid ["owner_pid"],
+        set_owner_task_id ["owner_task_id"],
+    }
+    Fields {
+        set_output_log ["output_log"],
+    }
+}

@@ -124,3 +124,14 @@ crate::native::inputs::fields! {
         memory => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_snapshot ["snapshot"],
+    }
+    Payload {
+        set_mem ["mem"],
+        set_oom ["oom"],
+        set_start_time ["start_time"],
+    }
+}

@@ -120,3 +120,12 @@ crate::native::inputs::selectors! {
         final_assistant_row_id ["final_assistant_row_id"],
     }
 }
+
+crate::native::inputs::assign! {
+    Receipt {
+        set_complete ["complete"],
+        set_final_assistant_row_id ["final_assistant_row_id"],
+        set_user_row_id ["user_row_id"],
+        set_user_row_ids ["user_row_ids"],
+    }
+}

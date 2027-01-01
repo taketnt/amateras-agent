@@ -246,6 +246,13 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Stripped {
+        set_config ["config"],
+        set_state ["state"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

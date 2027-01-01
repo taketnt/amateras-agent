@@ -23,3 +23,10 @@ crate::native::inputs::fields! {
         pid,
     }
 }
+
+crate::native::inputs::assign! {
+    State {
+        set_last_run_at ["last_run_at"],
+        set_last_run_summary ["last_run_summary"],
+    }
+}

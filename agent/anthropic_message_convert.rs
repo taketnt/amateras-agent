@@ -681,3 +681,22 @@ crate::native::inputs::edits! {
         setdefault_type_field insert ["type"] => "object",
     }
 }
+
+crate::native::inputs::assign! {
+    Blk {
+        set_content ["content"],
+    }
+    Block {
+        set_citations ["citations"],
+        set_content ["content"],
+    }
+    Clean {
+        set_input ["input"],
+    }
+    Msg {
+        set_content ["content"],
+    }
+    Out {
+        set_cache_control ["cache_control"],
+    }
+}

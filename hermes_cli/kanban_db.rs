@@ -616,6 +616,23 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Metadata {
+        set_artifacts ["artifacts"],
+        set_staged_artifacts ["_staged_artifacts"],
+    }
+    Payload {
+        set_implementer ["implementer"],
+        set_limit ["limit"],
+        set_rekind_reason ["rekind_reason"],
+        set_requested_kind ["requested_kind"],
+        set_verified_cards ["verified_cards"],
+    }
+    Updated {
+        set_artifacts ["artifacts"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

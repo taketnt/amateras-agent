@@ -127,3 +127,14 @@ crate::native::inputs::fields! {
         reset_from ["_reset_from"],
     }
 }
+
+crate::native::inputs::assign! {
+    Data {
+        set_branched_from ["_branched_from"],
+        set_fork_after_row_id ["fork_after_row_id"],
+        set_reset_from ["_reset_from"],
+    }
+    Msg {
+        set_content ["content"] => "",
+    }
+}

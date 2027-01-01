@@ -339,6 +339,18 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Meta {
+        set_archived ["archived"],
+        set_created_at ["created_at"],
+        set_db_path ["db_path"],
+        set_name ["name"],
+    }
+    Raw {
+        set_slug ["slug"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

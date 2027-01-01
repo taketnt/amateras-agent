@@ -173,3 +173,15 @@ crate::native::inputs::edits! {
         pop_child_role remove ["_child_role"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    ChildSessionRef {
+        set_session_id ["session_id"],
+    }
+    Entry {
+        set_unstarted_auto ["unstarted_auto"] => true,
+    }
+    Rt {
+        set_service_tier ["service_tier"],
+    }
+}

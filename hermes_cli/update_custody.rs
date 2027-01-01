@@ -144,6 +144,17 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Kwargs {
+        set_creationflags ["creationflags"],
+        set_env ["env"],
+        set_pass_fds ["pass_fds"],
+        set_preexec_fn ["preexec_fn"],
+        set_stdin ["stdin"],
+        set_stdout ["stdout"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

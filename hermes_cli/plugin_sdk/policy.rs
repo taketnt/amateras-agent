@@ -332,6 +332,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Result {
+        set_error ["error"],
+        set_url ["url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

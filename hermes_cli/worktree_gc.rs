@@ -192,6 +192,15 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Current {
+        set_branch ["branch"],
+        set_head ["head"],
+        set_locked ["locked"] => true,
+        set_path ["path"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

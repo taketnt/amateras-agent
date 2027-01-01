@@ -346,3 +346,22 @@ crate::native::inputs::edits! {
         pop_pending_steer remove ["pending_steer"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Committed {
+        set_api_text ["api_text"],
+        set_clarify_batch ["clarify_batch"] => true,
+        set_goal_resume ["goal_resume"],
+        set_model_override ["model_override"],
+        set_observe_computer ["observe_computer"] => true,
+    }
+    Fields {
+        set_auxiliary_usage ["auxiliary_usage"],
+        set_final_response ["final_response"],
+        set_pending_steer ["pending_steer"],
+    }
+    Runtime {
+        set_api_mode ["api_mode"],
+        set_base_url ["base_url"],
+    }
+}

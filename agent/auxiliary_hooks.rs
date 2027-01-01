@@ -373,3 +373,23 @@ crate::native::inputs::edits! {
         pop_raw_usage remove ["raw_usage"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Base {
+        set_plugin_id ["plugin_id"],
+    }
+    Context {
+        set_local_model ["local_model"],
+        set_route_class ["route_class"],
+    }
+    Ident {
+        set_platform ["platform"],
+        set_session_id ["session_id"],
+        set_task_id ["task_id"],
+        set_turn_id ["turn_id"],
+    }
+    Summary {
+        set_prompt_tokens ["prompt_tokens"],
+        set_total_tokens ["total_tokens"],
+    }
+}

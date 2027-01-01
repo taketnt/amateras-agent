@@ -216,3 +216,11 @@ crate::native::inputs::required! {
         text,
     }
 }
+
+crate::native::inputs::assign! {
+    Projected {
+        set_display_commentary ["display_commentary"],
+        set_display_content ["display_content"],
+        set_display_reasoning ["display_reasoning"],
+    }
+}

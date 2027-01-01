@@ -188,6 +188,18 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Cfg {
+        set_model ["model"],
+    }
+    Config {
+        set_fallback_providers ["fallback_providers"],
+    }
+    Store {
+        set_active_provider ["active_provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

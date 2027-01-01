@@ -58,3 +58,9 @@ crate::native::inputs::fields! {
         restart_failure || {},
     }
 }
+
+crate::native::inputs::assign! {
+    Record {
+        set_step ["step"],
+    }
+}

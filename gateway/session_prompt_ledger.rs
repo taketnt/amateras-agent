@@ -336,3 +336,10 @@ crate::native::inputs::fields! {
         principal_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Found {
+        set_skipped ["skipped"] => true,
+        set_state ["state"],
+    }
+}

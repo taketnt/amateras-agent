@@ -100,3 +100,13 @@ impl BoundedOutputCollector {
 }
 
 pub const SPILL_MAX_AGE_S: usize = 7 * 86400;
+
+crate::native::inputs::assign! {
+    Result {
+        set_control_lines ["control_lines"],
+        set_cut ["cut"],
+        set_full_output_path ["full_output_path"],
+        set_output_total_chars ["output_total_chars"],
+        set_raw_signals ["raw_signals"],
+    }
+}

@@ -83,3 +83,10 @@ crate::native::inputs::fields! {
         task_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_not_moved_reason ["not_moved_reason"],
+        set_note ["note"],
+    }
+}

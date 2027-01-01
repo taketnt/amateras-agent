@@ -72,3 +72,9 @@ crate::native::inputs::edits! {
         setdefault_monitoring insert ["monitoring"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Slot {
+        set_install_id ["install_id"],
+    }
+}

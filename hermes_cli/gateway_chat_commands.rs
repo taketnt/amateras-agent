@@ -303,6 +303,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Request {
+        set_cwd ["cwd"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

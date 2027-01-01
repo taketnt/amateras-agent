@@ -186,3 +186,13 @@ crate::native::inputs::edits! {
         setdefault_platforms insert ["platforms"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_platforms ["platforms"],
+        set_updated_at ["updated_at"],
+    }
+    Record {
+        set_profile ["profile"],
+    }
+}

@@ -573,3 +573,12 @@ crate::native::inputs::fields! {
         url,
     }
 }
+
+crate::native::inputs::assign! {
+    Msg {
+        set_content ["content"],
+    }
+    ResizeKwargs {
+        set_force_jpeg ["force_jpeg"] => true,
+    }
+}

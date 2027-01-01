@@ -135,3 +135,11 @@ crate::native::inputs::edits! {
         pop_schema_note remove ["schema_note"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Cleaned {
+        set_schema_errors ["schema_errors"],
+        set_schema_note ["schema_note"],
+        set_schema_valid ["schema_valid"],
+    }
+}

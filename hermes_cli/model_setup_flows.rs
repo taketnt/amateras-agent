@@ -219,6 +219,25 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Config {
+        set_model ["model"],
+    }
+    Model {
+        set_default ["default"],
+        set_provider ["provider"] => "moa",
+    }
+    ModelCfg {
+        set_base_url ["base_url"],
+        set_default ["default"],
+        set_provider ["provider"] => "nous",
+    }
+    Vcfg {
+        set_project_id ["project_id"],
+        set_region ["region"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

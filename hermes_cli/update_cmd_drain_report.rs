@@ -249,6 +249,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    State {
+        set_last ["last"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

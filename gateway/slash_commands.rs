@@ -319,3 +319,11 @@ crate::native::inputs::fields! {
         command,
     }
 }
+
+crate::native::inputs::assign! {
+    Data {
+        set_delivered_via_upstream_relay ["delivered_via_upstream_relay"] => true,
+        set_transport_profile ["transport_profile"],
+        set_update_id ["update_id"],
+    }
+}

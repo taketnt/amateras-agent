@@ -63,6 +63,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    WorkerEnv {
+        set_pythonpath ["PYTHONPATH"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

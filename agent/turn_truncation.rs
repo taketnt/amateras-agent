@@ -497,6 +497,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    InterimMsg {
+        set_length_continuation_fragment ["_length_continuation_fragment"] => true,
+    }
+}
+
 #[cfg(test)]
 mod length_recovery_tests {
     use super::*;

@@ -124,3 +124,9 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::assign! {
+    Record {
+        set_retry ["retry"],
+    }
+}

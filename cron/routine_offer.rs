@@ -359,6 +359,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Args {
+        set_continuity ["continuity"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -253,6 +253,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_params ["params"],
+        set_result ["result"],
+    }
+    Payload {
+        set_focus ["focus"],
+        set_preview ["preview"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -373,6 +373,19 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Backups {
+        set_launcher_argv ["launcher_argv"],
+        set_launcher_env ["launcher_env"],
+        set_registration ["registration"],
+        set_registration_mode ["registration_mode"],
+    }
+    Data {
+        set_message ["message"],
+        set_step ["step"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

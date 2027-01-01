@@ -271,3 +271,26 @@ crate::native::inputs::fields! {
         title || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Body {
+        set_profiles_failed ["profiles_failed"],
+    }
+    Existing {
+        set_last_active ["lastActive"],
+        set_preview_sessions ["previewSessions"],
+        set_repos ["repos"],
+        set_session_count ["sessionCount"],
+    }
+    Project {
+        set_merge_key ["mergeKey"],
+    }
+    Row {
+        set_display_name ["display_name"],
+        set_display_name_from_machine ["display_name_from_machine"] => true,
+    }
+    Session {
+        set_is_default_profile ["is_default_profile"],
+        set_profile ["profile"],
+    }
+}

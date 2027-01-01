@@ -247,6 +247,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_host ["host"],
+    }
+    Intended {
+        set_stop_prepared ["stop_prepared"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -308,3 +308,38 @@ crate::native::inputs::edits! {
         pop_display_kind remove ["display_kind"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_by_source ["by_source"],
+    }
+    Pagination {
+        set_has_more ["has_more"],
+        set_next_cursor ["next_cursor"],
+    }
+    Payload {
+        set_id ["id"],
+        set_is_default_profile ["is_default_profile"],
+        set_lineage_root ["lineage_root"],
+        set_profile ["profile"],
+        set_project_membership ["project_membership"],
+        set_session_id ["session_id"],
+    }
+    Projected {
+        set_display_content ["display_content"],
+        set_display_kind ["display_kind"] => "hidden",
+    }
+    Result {
+        set_messages ["messages"],
+    }
+    Session {
+        set_continuation_kind ["continuation_kind"] => "compression",
+        set_git_repo_root ["git_repo_root"],
+        set_is_active ["is_active"],
+        set_is_default_profile ["is_default_profile"],
+        set_profile ["profile"],
+        set_scheduler_owned ["scheduler_owned"],
+        set_show_subagents ["show_subagents"],
+        set_turn_started_at ["turn_started_at"] => null,
+    }
+}

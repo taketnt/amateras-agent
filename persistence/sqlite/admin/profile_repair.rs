@@ -634,3 +634,26 @@ crate::native::inputs::fields! {
         session_key,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_session_key ["session_key"],
+    }
+    Origin {
+        set_profile ["profile"],
+    }
+    Payload {
+        set_profile ["profile"],
+        set_session_key ["session_key"],
+    }
+    Receipt {
+        set_route ["route"],
+    }
+    Session {
+        set_parent_session_id ["parent_session_id"] => null,
+        set_profile_name ["profile_name"],
+        set_system_prompt_hash ["system_prompt_hash"],
+        set_title ["title"],
+        set_tool_names ["tool_names"],
+    }
+}

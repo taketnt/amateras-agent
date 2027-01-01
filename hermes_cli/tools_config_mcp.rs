@@ -144,6 +144,13 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    ToolsCfg {
+        set_exclude ["exclude"],
+        set_include ["include"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

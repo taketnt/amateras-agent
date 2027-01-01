@@ -1063,3 +1063,15 @@ crate::native::inputs::fields! {
         attachment_data_ref ["attachmentDataRef"],
     }
 }
+
+crate::native::inputs::assign! {
+    Body {
+        set_thread ["thread"],
+    }
+    Kwargs {
+        set_message_reply_option ["messageReplyOption"] => "REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD",
+    }
+    Msg {
+        set_thread ["thread"],
+    }
+}

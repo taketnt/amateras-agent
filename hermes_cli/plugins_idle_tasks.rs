@@ -308,6 +308,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    State {
+        set_interval_hours ["interval_hours"],
+        set_paused ["paused"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

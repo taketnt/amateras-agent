@@ -483,6 +483,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Aliased {
+        set_call_id ["call_id"],
+        set_id ["id"],
+    }
+}
+
 #[cfg(test)]
 mod wire_ownership_tests {
     use super::*;

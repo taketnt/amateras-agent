@@ -198,6 +198,20 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_generation ["generation"] => true,
+        set_name ["name"],
+        set_original ["original"],
+        set_prompt ["prompt"],
+        set_tools ["tools"] => false,
+        set_usage_multiplier ["usage_multiplier"],
+    }
+    Row {
+        set_input_cache_read ["input_cache_read"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -78,3 +78,10 @@ crate::native::inputs::selectors! {
         row_id ["row_id"],
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_message_id ["message_id"],
+        set_row_id ["row_id"],
+    }
+}

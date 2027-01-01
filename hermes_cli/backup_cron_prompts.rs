@@ -189,6 +189,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Job {
+        set_prompt ["prompt"],
+    }
+    Result {
+        set_profile ["profile"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -243,6 +243,15 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Memo {
+        set_heads ["heads"],
+    }
+    Settings {
+        set_archive_dirty ["archive_dirty"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

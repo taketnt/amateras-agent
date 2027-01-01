@@ -174,3 +174,9 @@ crate::native::inputs::edits! {
         pop_retryable remove ["retryable"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Failure {
+        set_permanent ["permanent"] => true,
+    }
+}

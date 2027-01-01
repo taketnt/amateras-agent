@@ -261,6 +261,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    PoolResult {
+        set_source ["source"] => "direct-alias",
+    }
+    Result {
+        set_api_mode ["api_mode"],
+        set_base_url ["base_url"],
+        set_capabilities ["capabilities"],
+        set_extra_body ["extra_body"],
+        set_key_cmd ["key_cmd"],
+        set_key_env ["key_env"],
+        set_model ["model"],
+        set_provider_key ["provider_key"],
+        set_request_overrides ["request_overrides"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

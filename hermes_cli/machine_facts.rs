@@ -216,6 +216,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Out {
+        set_gpus ["gpus"],
+    }
+    Raw {
+        set_memory_gb ["memory_gb"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -160,6 +160,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Out {
+        set_artifacts ["artifacts"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

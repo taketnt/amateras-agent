@@ -218,6 +218,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Job {
+        set_model_unreachable ["_model_unreachable"] => true,
+        set_next_run_at ["next_run_at"],
+        set_session_storage_busy ["_session_storage_busy"] => true,
+        set_state ["state"] => "scheduled",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

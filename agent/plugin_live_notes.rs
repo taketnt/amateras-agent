@@ -53,3 +53,9 @@ crate::native::inputs::fields! {
         tool_call_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Message {
+        set_content ["content"],
+    }
+}

@@ -3248,6 +3248,70 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Claim {
+        set_at ["at"],
+        set_outage ["outage"] => true,
+    }
+    Claimed {
+        set_unstarted_undo ["_unstarted_undo"],
+    }
+    Fields {
+        set_state ["state"] => "scheduled",
+    }
+    Job {
+        set_canonical_completions ["canonical_completions"],
+        set_failure_streak ["failure_streak"],
+        set_fire_claim ["fire_claim"],
+        set_last_delivery_error ["last_delivery_error"],
+        set_last_dispatch ["last_dispatch"],
+        set_last_error ["last_error"],
+        set_last_failure ["last_failure"],
+        set_last_fire_error ["last_fire_error"],
+        set_last_run_at ["last_run_at"],
+        set_last_run_silent ["last_run_silent"],
+        set_last_status ["last_status"],
+        set_latest_execution ["latest_execution"],
+        set_live_execution ["live_execution"],
+        set_next_run_at ["next_run_at"],
+        set_run_claim ["run_claim"],
+        set_scheduled_instant ["_scheduled_instant"],
+        set_skill ["skill"],
+        set_skills ["skills"],
+        set_state ["state"],
+    }
+    Normalized {
+        set_name ["name"],
+        set_schedule_display ["schedule_display"],
+        set_skill ["skill"],
+        set_skills ["skills"],
+        set_state ["state"],
+    }
+    Rep {
+        set_completed ["completed"],
+    }
+    Repeat {
+        set_completed ["completed"],
+        set_times ["times"],
+    }
+    Rj {
+        set_id ["id"],
+        set_paused_at ["paused_at"],
+        set_paused_reason ["paused_reason"],
+        set_schedule ["schedule"] => {},
+    }
+    Updated {
+        set_next_run_at ["next_run_at"],
+        set_schedule ["schedule"],
+        set_schedule_display ["schedule_display"],
+    }
+    Updates {
+        set_next_run_at ["next_run_at"],
+        set_repeat ["repeat"],
+        set_schedule ["schedule"],
+    }
+}
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

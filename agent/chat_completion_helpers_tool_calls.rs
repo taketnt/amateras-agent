@@ -115,3 +115,10 @@ crate::native::inputs::required! {
         function,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_extra_content ["extra_content"],
+        set_id ["id"],
+    }
+}

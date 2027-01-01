@@ -270,6 +270,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    MemoryCfg {
+        set_provider ["provider"] => "",
+    }
+    PluginsCfg {
+        set_disabled ["disabled"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

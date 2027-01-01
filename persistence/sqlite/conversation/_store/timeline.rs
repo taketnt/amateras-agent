@@ -223,3 +223,9 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+crate::native::inputs::assign! {
+    Params {
+        set_start ["start"],
+    }
+}

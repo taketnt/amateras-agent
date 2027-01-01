@@ -501,6 +501,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Memo {
+        set_windows_drive ["_windows_drive"],
+    }
+    Rec {
+        set_control_group ["control_group"],
+        set_unit_file_state ["unit_file_state"],
+        set_was_active ["was_active"],
+        set_was_loaded ["was_loaded"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

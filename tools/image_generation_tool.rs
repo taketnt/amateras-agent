@@ -205,3 +205,38 @@ crate::native::inputs::fields! {
         width => "unknown",
     }
 }
+
+crate::native::inputs::assign! {
+    DebugCallData {
+        set_error ["error"],
+        set_generation_time ["generation_time"],
+        set_images_generated ["images_generated"],
+        set_success ["success"] => true,
+    }
+    Info {
+        set_creative_controls ["creative_controls"],
+        set_max_reference_images ["max_reference_images"],
+        set_max_source_images ["max_source_images"],
+        set_modalities ["modalities"],
+        set_model ["model"],
+        set_provider ["provider"],
+        set_source_image_role ["source_image_role"] => "style",
+        set_supports_upscale ["supports_upscale"],
+    }
+    Kwargs {
+        set_image_url ["image_url"],
+        set_model ["model"],
+        set_reference_image_urls ["reference_image_urls"],
+        set_upscale ["upscale"],
+    }
+    Payload {
+        set_prompt ["prompt"],
+        set_seed ["seed"],
+    }
+    Properties {
+        set_image_url ["image_url"],
+        set_prompt ["prompt"],
+        set_reference_image_urls ["reference_image_urls"],
+        set_upscale ["upscale"],
+    }
+}

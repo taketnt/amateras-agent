@@ -6,3 +6,9 @@ pub const ROUTER: &[Route] = &[
         .body("UploadFile", true)
         .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+crate::native::inputs::assign! {
+    Result {
+        set_staged_upload ["staged_upload"],
+    }
+}

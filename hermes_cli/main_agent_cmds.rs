@@ -229,6 +229,15 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Config {
+        set_memory ["memory"] => {},
+    }
+    SkillsCfg {
+        set_trusted_project_dirs ["trusted_project_dirs"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

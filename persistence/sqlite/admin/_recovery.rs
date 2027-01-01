@@ -362,3 +362,47 @@ crate::native::inputs::edits! {
         setdefault_aggregate_edges insert ["aggregate_edges"] => [],
     }
 }
+
+crate::native::inputs::assign! {
+    Report {
+        set_journal_mode ["journal_mode"],
+        set_recoverable ["recoverable"],
+        set_tables ["tables"],
+    }
+    Result {
+        set_bound ["bound"],
+        set_columns ["columns"],
+        set_edge_probes ["edge_probes"] => [],
+        set_error ["error"],
+        set_excluded_keys ["excluded_keys"],
+        set_finalized ["finalized"] => true,
+        set_query_limit_reached ["query_limit_reached"],
+        set_rowid_bounds ["rowid_bounds"],
+        set_rows ["rows"],
+        set_session_prompt_refs_cleared ["session_prompt_refs_cleared"],
+        set_sessions_parent_cleared ["sessions_parent_cleared"],
+        set_skipped_rowid_span ["skipped_rowid_span"],
+        set_source_meta_rows ["source_meta_rows"],
+        set_status ["status"],
+        set_system_prompts_removed ["system_prompts_removed"],
+        set_total_removed_or_relinked ["total_removed_or_relinked"],
+    }
+    Rows {
+        set_high ["high"],
+        set_low ["low"],
+    }
+    Verification {
+        set_complete ["complete"],
+        set_foreign_key_check ["foreign_key_check"],
+        set_fts_checks ["fts_checks"],
+        set_fts_meta ["fts_meta"],
+        set_healthy ["healthy"],
+        set_integrity_check ["integrity_check"],
+        set_journal_mode ["journal_mode"],
+        set_loss_detected ["loss_detected"] => true,
+        set_opens_cleanly ["opens_cleanly"],
+        set_pending_fts_keys ["pending_fts_keys"],
+        set_schema_version ["schema_version"],
+        set_table_counts ["table_counts"],
+    }
+}

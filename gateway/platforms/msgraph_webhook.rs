@@ -285,3 +285,9 @@ crate::native::inputs::fields! {
         subscription_id ["subscriptionId"] => "unknown",
     }
 }
+
+crate::native::inputs::assign! {
+    Source {
+        set_is_bot ["is_bot"],
+    }
+}

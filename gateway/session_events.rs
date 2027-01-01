@@ -339,3 +339,13 @@ crate::native::inputs::fields! {
         omitted => 0,
     }
 }
+
+crate::native::inputs::assign! {
+    Progress {
+        set_at ["at"],
+        set_omitted ["omitted"],
+    }
+    Record {
+        set_duration_s ["duration_s"],
+    }
+}

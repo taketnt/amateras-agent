@@ -215,3 +215,33 @@ crate::native::inputs::edits! {
         pop_swap_total remove ["SwapTotal"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Carry {
+        set_prior_host_memory_pressure ["prior_host_memory_pressure"],
+    }
+    Claim {
+        set_create_time ["create_time"],
+        set_prior_suspected_oom ["prior_suspected_oom"] => true,
+        set_prior_unclean_exit ["prior_unclean_exit"] => true,
+    }
+    Evidence {
+        set_last_heartbeat_at ["last_heartbeat_at"],
+        set_last_heartbeat_mem ["last_heartbeat_mem"],
+        set_state_db_integrity ["state_db_integrity"],
+        set_suspected_oom ["suspected_oom"] => true,
+    }
+    Exited {
+        set_host_memory_pressure ["host_memory_pressure"],
+    }
+    Record {
+        set_indexes ["indexes"],
+        set_prior_pid ["prior_pid"],
+        set_result ["result"],
+        set_seconds ["seconds"],
+    }
+    Sample {
+        set_boot_id ["boot_id"],
+        set_swap_used_kib ["swap_used_kib"],
+    }
+}

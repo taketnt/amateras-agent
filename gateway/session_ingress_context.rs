@@ -197,3 +197,10 @@ crate::native::inputs::fields! {
         transport_profile,
     }
 }
+
+crate::native::inputs::assign! {
+    Provenance {
+        set_relay ["relay"],
+        set_transport_profile ["transport_profile"],
+    }
+}

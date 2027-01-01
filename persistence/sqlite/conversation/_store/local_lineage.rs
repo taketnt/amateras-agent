@@ -93,3 +93,10 @@ crate::native::inputs::selectors! {
         legacy_session_id ["legacy_session_id"],
     }
 }
+
+crate::native::inputs::assign! {
+    Receipt {
+        set_entry ["entry"],
+        set_lineage ["lineage"],
+    }
+}

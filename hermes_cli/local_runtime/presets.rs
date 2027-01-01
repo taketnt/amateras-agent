@@ -507,6 +507,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Keys {
+        set_backend_sampling ["backend-sampling"] => "on",
+        set_cache_ram ["cache-ram"],
+        set_lazy_mode ["lazy-mode"] => "on",
+        set_mmproj ["mmproj"],
+        set_model ["model"],
+        set_model_draft ["model-draft"],
+        set_parallel ["parallel"] => "1",
+        set_spec_draft_backend_sampling ["spec-draft-backend-sampling"] => "on",
+        set_spec_draft_n_max ["spec-draft-n-max"],
+        set_spec_type ["spec-type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

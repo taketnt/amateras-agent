@@ -343,6 +343,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Out {
+        set_default ["default"],
+        set_required ["required"] => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

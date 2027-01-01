@@ -273,6 +273,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Cost {
+        set_breakdown ["breakdown"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

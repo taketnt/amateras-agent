@@ -212,3 +212,20 @@ crate::native::inputs::fields! {
         result,
     }
 }
+
+crate::native::inputs::assign! {
+    Captured {
+        set_runtime_footer ["runtime_footer"],
+        set_stored_notice ["stored_notice"],
+    }
+    Entry {
+        set_message_id ["message_id"],
+    }
+    Receipt {
+        set_final_response ["final_response"],
+        set_silenced ["silenced"],
+    }
+    Result {
+        set_agent_persisted ["agent_persisted"] => true,
+    }
+}

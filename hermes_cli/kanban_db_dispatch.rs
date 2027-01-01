@@ -301,6 +301,35 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Counts {
+        set_rate_limited ["rate_limited"],
+        set_skipped_locked ["skipped_locked"],
+    }
+    Detail {
+        set_infrastructure ["infrastructure"] => true,
+    }
+    EventPayload {
+        set_exit_code ["exit_code"],
+        set_exit_kind ["exit_kind"],
+    }
+    Extra {
+        set_sticky ["sticky"] => true,
+    }
+    Info {
+        set_host_local ["host_local"] => true,
+        set_pid_recycled ["pid_recycled"] => true,
+        set_sigkill ["sigkill"] => true,
+        set_signal_refused ["signal_refused"] => true,
+        set_terminated ["terminated"],
+        set_termination_attempted ["termination_attempted"] => true,
+    }
+    Payload {
+        set_log_offset ["log_offset"],
+        set_sticky ["sticky"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

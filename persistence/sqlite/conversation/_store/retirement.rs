@@ -119,3 +119,19 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Receipt {
+        set_result ["result"],
+        set_result_json ["result_json"] => null,
+    }
+    Row {
+        set_lineage_json ["lineage_json"],
+        set_payload_json ["payload_json"],
+        set_receipts ["receipts"],
+        set_retired_at ["retired_at"],
+    }
+    Value {
+        set_result ["result"],
+    }
+}

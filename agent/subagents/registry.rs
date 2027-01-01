@@ -284,3 +284,17 @@ crate::native::inputs::edits! {
         setdefault_accepting_steer insert ["accepting_steer"] => true,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_note ["note"],
+    }
+    Record {
+        set_accepting_steer ["accepting_steer"] => false,
+        set_start_claimed ["start_claimed"] => true,
+    }
+    Retained {
+        set_ancestor_owner_session_ids ["ancestor_owner_session_ids"],
+        set_state ["state"],
+    }
+}

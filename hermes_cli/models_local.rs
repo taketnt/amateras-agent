@@ -387,6 +387,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    LoadPayload {
+        set_context_length ["context_length"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

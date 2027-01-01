@@ -156,3 +156,10 @@ crate::native::inputs::fields! {
         providers,
     }
 }
+
+crate::native::inputs::assign! {
+    Resolved {
+        set_base_url ["base_url"],
+        set_provider ["provider"],
+    }
+}

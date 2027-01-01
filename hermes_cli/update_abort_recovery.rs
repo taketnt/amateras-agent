@@ -177,6 +177,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Kwargs {
+        set_creationflags ["creationflags"],
+        set_start_new_session ["start_new_session"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

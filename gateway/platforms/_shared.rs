@@ -192,3 +192,13 @@ crate::native::inputs::required! {
         delivery,
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_delivered_message_ids ["delivered_message_ids"],
+        set_delivery ["delivery"],
+    }
+    Seed {
+        set_home_channel ["home_channel"],
+    }
+}

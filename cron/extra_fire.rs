@@ -191,6 +191,14 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Job {
+        set_fire_claim ["fire_claim"] => null,
+        set_manual_run_at ["manual_run_at"],
+        set_next_run_at ["next_run_at"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

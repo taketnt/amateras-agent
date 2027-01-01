@@ -227,3 +227,33 @@ crate::native::inputs::edits! {
         setdefault_agent_persisted insert ["agent_persisted"] => false,
     }
 }
+
+crate::native::inputs::assign! {
+    CancelledFlag {
+        set_cancelled ["cancelled"] => true,
+    }
+    Captured {
+        set_result ["result"],
+        set_usage ["usage"],
+    }
+    Kwargs {
+        set_hold_silence_reply ["hold_silence_reply"] => true,
+        set_persist_user_display_kind ["persist_user_display_kind"],
+        set_persist_user_display_metadata ["persist_user_display_metadata"],
+        set_persist_user_message ["persist_user_message"],
+        set_persist_user_message_uid ["persist_user_message_uid"],
+        set_persist_user_platform_id ["persist_user_platform_id"],
+        set_persist_user_timestamp ["persist_user_timestamp"],
+        set_prelude ["prelude"],
+        set_relay_metadata ["relay_metadata"],
+        set_title_user_message ["title_user_message"],
+    }
+    Reply {
+        set_outcome ["outcome"] => "cancelled",
+    }
+    Result {
+        set_failure_reason ["failure_reason"],
+        set_failure_retryable ["failure_retryable"] => false,
+        set_final_response ["final_response"],
+    }
+}

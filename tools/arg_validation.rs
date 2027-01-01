@@ -257,3 +257,9 @@ crate::native::inputs::fields! {
         additional_properties ["additionalProperties"] => false,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_warning ["_warning"],
+    }
+}

@@ -129,3 +129,10 @@ crate::native::patterns::compiled!(PROFILE_LABEL_PATTERN, r#"^[a-z0-9][a-z0-9_-]
 
 pub const BUDGET_PROGRESS_OPS: usize = 1000;
 pub const BROWSE_SIBLING_POLL_S: f64 = 0.1;
+
+crate::native::inputs::assign! {
+    Report {
+        set_backup_path ["backup_path"],
+        set_error ["error"],
+    }
+}

@@ -185,6 +185,12 @@ crate::native::failure::named! {
     LiveConnectionError: ["RuntimeError", "Exception"],
 }
 
+crate::native::inputs::assign! {
+    Kwargs {
+        set_factory ["factory"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

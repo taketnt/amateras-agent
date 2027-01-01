@@ -233,6 +233,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Document {
+        set_webapp ["webapp"],
+    }
+    State {
+        set_active ["active"],
+        set_enabled ["enabled"],
+        set_installed ["installed"],
+        set_running_pid ["running_pid"],
+        set_unit ["unit"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

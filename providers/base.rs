@@ -279,3 +279,13 @@ crate::native::inputs::fields! {
         data => [],
     }
 }
+
+crate::native::inputs::assign! {
+    ClientKwargs {
+        set_args ["args"],
+        set_command ["command"],
+        set_process_env ["process_env"],
+        set_select_model ["select_model"],
+        set_timeout_cap ["timeout_cap"],
+    }
+}

@@ -284,6 +284,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Fields {
+        set_found ["found"],
+        set_inventory ["inventory"],
+        set_owners ["owners"],
+    }
+    Payload {
+        set_found ["found"],
+        set_inventory ["inventory"],
+        set_owners ["owners"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

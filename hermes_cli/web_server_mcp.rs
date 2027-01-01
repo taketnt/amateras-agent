@@ -199,6 +199,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Out {
+        set_description ["description"],
+    }
+    ServerConfig {
+        set_args ["args"],
+        set_command ["command"],
+        set_env ["env"],
+        set_url ["url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -128,3 +128,12 @@ crate::native::inputs::required! {
         timed_out,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_completed ["completed"],
+        set_still_running ["still_running"],
+        set_timed_out ["timed_out"],
+        set_waited ["waited"],
+    }
+}

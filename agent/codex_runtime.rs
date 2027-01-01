@@ -388,3 +388,22 @@ crate::native::inputs::edits! {
         pop_prompt_cache_retention remove ["prompt_cache_retention"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    FinalRow {
+        set_content ["content"],
+    }
+    Message {
+        set_content ["content"],
+        set_display_kind ["display_kind"] => "hidden",
+    }
+    Pending {
+        set_arguments ["arguments"],
+    }
+    Sanitized {
+        set_extra_body ["extra_body"],
+    }
+    StreamKwargs {
+        set_stream ["stream"] => true,
+    }
+}

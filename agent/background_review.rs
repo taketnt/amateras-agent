@@ -209,3 +209,14 @@ crate::native::inputs::edits! {
         pop_api_calls remove ["api_calls"],
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_max_tokens ["max_tokens"],
+        set_prefill_messages ["prefill_messages"],
+        set_reasoning_config ["reasoning_config"],
+    }
+    Modes {
+        set_image ["image"],
+    }
+}

@@ -110,6 +110,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Result {
+        set_detail ["detail"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

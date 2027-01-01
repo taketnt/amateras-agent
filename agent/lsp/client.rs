@@ -270,3 +270,9 @@ crate::native::inputs::fields! {
         change,
     }
 }
+
+crate::native::inputs::assign! {
+    Change {
+        set_range ["range"],
+    }
+}

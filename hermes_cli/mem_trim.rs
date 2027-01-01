@@ -213,6 +213,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Snapshot {
+        set_history_bytes ["history_bytes"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

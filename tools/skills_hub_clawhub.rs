@@ -126,3 +126,13 @@ crate::native::inputs::fields! {
         items,
     }
 }
+
+crate::native::inputs::assign! {
+    Merged {
+        set_latest_version ["latestVersion"],
+        set_owner ["owner"],
+    }
+    Params {
+        set_owner ["owner"],
+    }
+}

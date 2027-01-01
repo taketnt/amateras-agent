@@ -110,3 +110,13 @@ crate::native::inputs::required! {
         waited_s,
     }
 }
+
+crate::native::inputs::assign! {
+    Receipt {
+        set_resolution ["resolution"],
+        set_waited_s ["waited_s"],
+    }
+    Result {
+        set_retry_receipts ["retry_receipts"],
+    }
+}

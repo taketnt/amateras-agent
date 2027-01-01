@@ -169,3 +169,9 @@ crate::native::inputs::edits! {
         pop_tool_calls remove ["tool_calls"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Msg {
+        set_tool_calls ["tool_calls"],
+    }
+}

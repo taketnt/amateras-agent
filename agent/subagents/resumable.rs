@@ -404,3 +404,29 @@ crate::native::inputs::fields! {
         pruned,
     }
 }
+
+crate::native::inputs::assign! {
+    Durable {
+        set_cwd ["cwd"],
+        set_gave_up ["gave_up"],
+        set_pending ["pending"],
+        set_promised ["promised"] => true,
+        set_stopped ["stopped"] => true,
+    }
+    Entry {
+        set_auto_gave_up ["auto_gave_up"],
+        set_auto_resume ["auto_resume"],
+        set_error ["error"],
+        set_resume_mode ["resume_mode"],
+        set_subagent_id ["subagent_id"],
+    }
+    Record {
+        set_auto_first_stopped_at ["auto_first_stopped_at"],
+        set_auto_gave_up ["auto_gave_up"],
+        set_auto_promised ["auto_promised"],
+        set_pin_paths ["pin_paths"],
+        set_repo_baselines ["repo_baselines"],
+        set_session_id ["session_id"],
+        set_worktree ["worktree"],
+    }
+}

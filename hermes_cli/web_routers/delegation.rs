@@ -78,3 +78,14 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::assign! {
+    Block {
+        set_default ["default"],
+    }
+    Row {
+        set_fallback_providers ["fallback_providers"],
+        set_reasoning_effort ["reasoning_effort"],
+        set_service_tier ["service_tier"],
+    }
+}

@@ -855,3 +855,19 @@ crate::native::inputs::fields! {
         parent_session_id || "",
     }
 }
+
+crate::native::inputs::assign! {
+    CleanSession {
+        set_id ["id"],
+        set_model_config ["model_config"],
+    }
+    Item {
+        set_session_id ["session_id"],
+    }
+    Params {
+        set_auto_archived ["auto_archived"],
+    }
+    Session {
+        set_turn_started_at ["turn_started_at"] => null,
+    }
+}

@@ -439,3 +439,19 @@ crate::native::inputs::edits! {
         pop_hard_interrupted remove ["_hard_interrupted"] => false,
     }
 }
+
+crate::native::inputs::assign! {
+    DeferredUser {
+        set_api_content ["api_content"],
+        set_display_kind ["display_kind"],
+        set_display_metadata ["display_metadata"],
+        set_platform_message_id ["platform_message_id"],
+    }
+    Result {
+        set_hard_interrupted ["_hard_interrupted"] => true,
+        set_interrupt_message ["interrupt_message"],
+    }
+    TaskContext {
+        set_session_id ["session_id"],
+    }
+}

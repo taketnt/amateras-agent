@@ -226,3 +226,13 @@ crate::native::inputs::fields! {
 pub const MAX_PLUGIN_LOAD_REARMS: u8 = 3;
 pub const TOKEN_CONTENTION_EPISODE_SECS: f64 = 1800.0;
 pub const RECONNECT_SUSPEND_GAP_SECS: f64 = 60.0;
+
+crate::native::inputs::assign! {
+    Info {
+        set_load_rearms ["load_rearms"],
+        set_queued_at ["queued_at"],
+    }
+    QueueInfo {
+        set_attempts ["attempts"],
+    }
+}

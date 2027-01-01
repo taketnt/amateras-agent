@@ -378,3 +378,27 @@ crate::native::inputs::fields! {
         shown,
     }
 }
+
+crate::native::inputs::assign! {
+    Complete {
+        set_error_surface ["error_surface"],
+        set_failure_reason ["failure_reason"],
+        set_persisted_turn ["persisted_turn"],
+        set_reasoning ["reasoning"],
+        set_response_previewed ["response_previewed"] => true,
+        set_response_reused ["response_reused"] => true,
+        set_response_transformed ["response_transformed"] => true,
+        set_runtime_footer ["runtime_footer"],
+        set_text ["text"],
+        set_unsaved ["unsaved"],
+        set_usage ["usage"],
+        set_warning ["warning"],
+    }
+    Kept {
+        set_shown ["shown"] => true,
+    }
+    Settlement {
+        set_prepared ["prepared"],
+        set_shown ["shown"] => true,
+    }
+}

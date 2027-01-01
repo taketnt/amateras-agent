@@ -286,3 +286,9 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+crate::native::inputs::assign! {
+    Message {
+        set_content ["content"],
+    }
+}

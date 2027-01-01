@@ -911,6 +911,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Palette {
+        set_badge_bg ["badge_bg"],
+        set_badge_fg ["badge_fg"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

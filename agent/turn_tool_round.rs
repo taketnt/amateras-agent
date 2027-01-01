@@ -1105,6 +1105,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    AssistantMsg {
+        set_content ["content"] => "",
+    }
+}
+
 #[cfg(test)]
 mod empty_tool_reply_tests {
     use super::*;

@@ -250,3 +250,10 @@ crate::native::inputs::fields! {
         target,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_error ["error"],
+        set_next_action ["next_action"],
+    }
+}

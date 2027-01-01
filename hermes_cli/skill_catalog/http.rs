@@ -447,6 +447,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Data {
+        set_provider_errors ["provider_errors"],
+        set_provider_review_candidates ["provider_review_candidates"],
+        set_provider_sources ["provider_sources"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

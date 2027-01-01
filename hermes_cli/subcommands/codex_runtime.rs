@@ -45,3 +45,9 @@ const SPEC: &str = r###"[
 ]"###;
 
 super::_shared::define_commands!(SPEC);
+
+crate::native::inputs::assign! {
+    Payload {
+        set_target_path ["target_path"],
+    }
+}

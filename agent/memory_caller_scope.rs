@@ -123,3 +123,9 @@ crate::native::inputs::fields! {
         home_key,
     }
 }
+
+crate::native::inputs::assign! {
+    Scope {
+        set_agent_identity ["agent_identity"],
+    }
+}

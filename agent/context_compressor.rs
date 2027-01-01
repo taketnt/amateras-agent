@@ -327,6 +327,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Msg {
+        set_content ["content"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

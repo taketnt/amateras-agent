@@ -1422,6 +1422,19 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Repl {
+        set_dow ["dow"],
+        set_hour ["hour"],
+        set_interval_min ["interval_min"],
+        set_minute ["minute"],
+    }
+    Spec {
+        set_origin ["origin"],
+        set_skills ["skills"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -804,3 +804,62 @@ crate::native::inputs::edits! {
         pop_thread_ts remove ["thread_ts"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Btn {
+        set_action_id ["action_id"],
+        set_style ["style"],
+        set_value ["value"],
+    }
+    FallbackEvent {
+        set_thread_ts ["thread_ts"],
+    }
+    Kwargs {
+        set_blocks ["blocks"],
+        set_markdown_text ["markdown_text"],
+        set_reply_broadcast ["reply_broadcast"] => true,
+        set_thread_ts ["thread_ts"],
+    }
+    Metadata {
+        set_channel_id ["channel_id"],
+        set_team_id ["team_id"],
+        set_thread_ts ["thread_ts"],
+    }
+    NormalizedEvent {
+        set_slack_changed_event_ts ["_slack_changed_event_ts"],
+    }
+    PostKwargs {
+        set_thread_ts ["thread_ts"],
+    }
+    Result {
+        set_warnings ["warnings"],
+    }
+    RetryKwargs {
+        set_blocks ["blocks"] => [],
+    }
+    StartKwargs {
+        set_markdown_text ["markdown_text"],
+        set_recipient_team_id ["recipient_team_id"],
+        set_recipient_user_id ["recipient_user_id"],
+    }
+    State {
+        set_selected_provider_slug ["selected_provider_slug"],
+        set_stage ["stage"],
+    }
+    Stream {
+        set_sent ["sent"],
+    }
+    Synthetic {
+        set_channel ["channel"],
+        set_channel_type ["channel_type"],
+        set_team ["team"],
+        set_thread_ts ["thread_ts"],
+        set_user_team ["user_team"],
+    }
+    TextObj {
+        set_emoji ["emoji"] => true,
+    }
+    UpdateKwargs {
+        set_blocks ["blocks"],
+    }
+}

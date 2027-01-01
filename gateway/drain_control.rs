@@ -242,3 +242,9 @@ crate::native::inputs::selectors! {
         principal ["principal"],
     }
 }
+
+crate::native::inputs::assign! {
+    Descriptor {
+        set_drain_reason ["drain_reason"],
+    }
+}

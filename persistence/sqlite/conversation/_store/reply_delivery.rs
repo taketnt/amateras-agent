@@ -202,3 +202,9 @@ crate::native::inputs::edits! {
         pop_silence_admission_id remove ["silence_admission_id"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Metadata {
+        set_settled_silence_turn ["settled_silence_turn"],
+    }
+}

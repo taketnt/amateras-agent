@@ -163,3 +163,10 @@ crate::native::inputs::required! {
         events,
     }
 }
+
+crate::native::inputs::assign! {
+    Call {
+        set_max_bytes ["max_bytes"],
+        set_replay_epoch ["replay_epoch"],
+    }
+}

@@ -73,3 +73,9 @@ crate::native::inputs::fields! {
         edit_approval_policy => "ask",
     }
 }
+
+crate::native::inputs::assign! {
+    Data {
+        set_pattern_keys ["pattern_keys"],
+    }
+}

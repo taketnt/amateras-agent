@@ -615,6 +615,27 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Job {
+        set_last_delivery_queued ["last_delivery_queued"] => null,
+    }
+    MarkKwargs {
+        set_execution_id ["execution_id"],
+        set_expected_fire_owner ["expected_fire_owner"],
+        set_ladder_rung ["ladder_rung"] => true,
+        set_model_unreachable ["model_unreachable"] => true,
+        set_quota_hold_seconds ["quota_hold_seconds"],
+        set_recover_consumed_fire ["recover_consumed_fire"],
+        set_silent ["silent"],
+        set_status ["status"],
+        set_storage_busy ["storage_busy"] => true,
+    }
+    Result {
+        set_error ["error"],
+        set_value ["value"],
+    }
+}
+
 #[cfg(test)]
 mod local_host_tests {
     use super::*;

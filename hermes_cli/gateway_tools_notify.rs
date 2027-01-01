@@ -373,6 +373,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Adopted {
+        set_receipt ["receipt"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -237,3 +237,25 @@ crate::native::inputs::edits! {
         pop_origin remove ["origin"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Effective {
+        set_skill ["skill"] => null,
+    }
+    Entry {
+        set_prefill ["prefill"],
+    }
+    Normalized {
+        set_base_url ["base_url"],
+        set_context_from ["context_from"],
+        set_deliver ["deliver"],
+        set_enabled_toolsets ["enabled_toolsets"],
+        set_failure_deliver ["failure_deliver"],
+    }
+    Outcome {
+        set_delivery_outcome ["delivery_outcome"],
+    }
+    Row {
+        set_title ["title"],
+    }
+}

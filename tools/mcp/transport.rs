@@ -436,3 +436,15 @@ crate::native::inputs::fields! {
         all,
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_event_hooks ["event_hooks"],
+    }
+    Payload {
+        set_version ["version"],
+    }
+    ResolvedEnv {
+        set_path ["PATH"],
+    }
+}

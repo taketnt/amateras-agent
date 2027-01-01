@@ -163,6 +163,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    MantleEntry {
+        set_base_url ["base_url"],
+    }
+    Providers {
+        set_bedrock_mantle ["bedrock-mantle"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

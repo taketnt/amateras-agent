@@ -654,6 +654,13 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Meta {
+        set_default_workdir ["default_workdir"] => null,
+        set_project_id ["project_id"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

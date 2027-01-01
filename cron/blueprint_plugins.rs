@@ -158,6 +158,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Data {
+        set_options ["options"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

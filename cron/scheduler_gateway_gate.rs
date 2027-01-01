@@ -113,6 +113,13 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Job {
+        set_last_fire_error ["last_fire_error"],
+        set_run_claim ["run_claim"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

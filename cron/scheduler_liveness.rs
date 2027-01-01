@@ -106,6 +106,13 @@ impl ExecutionProgressStamper {
     }
 }
 
+crate::native::inputs::assign! {
+    TripSample {
+        set_idle_s ["idle_s"],
+        set_raw_idle_s ["raw_idle_s"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

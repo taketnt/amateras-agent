@@ -89,3 +89,9 @@ crate::native::inputs::selectors! {
         error ["error"],
     }
 }
+
+crate::native::inputs::assign! {
+    Tally {
+        set_unsaved_after_run ["unsaved_after_run"],
+    }
+}

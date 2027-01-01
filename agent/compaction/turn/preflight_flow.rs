@@ -618,3 +618,12 @@ crate::native::inputs::fields! {
         url,
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_accept ["accept"],
+        set_account_as_cold ["account_as_cold"],
+        set_cold_cache ["cold_cache"],
+        set_turn_start ["turn_start"],
+    }
+}

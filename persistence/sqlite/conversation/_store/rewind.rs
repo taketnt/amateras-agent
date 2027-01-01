@@ -167,3 +167,9 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::assign! {
+    Warm {
+        set_row_id ["_row_id"],
+    }
+}

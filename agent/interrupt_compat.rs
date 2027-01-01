@@ -25,3 +25,9 @@ pub fn request_children_hard_interrupt(agent: &dyn InterruptTarget) {
         }));
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_tool_reason ["tool_reason"],
+    }
+}

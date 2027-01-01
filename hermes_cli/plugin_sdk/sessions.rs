@@ -494,6 +494,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Row {
+        set_parent_session_id ["parent_session_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

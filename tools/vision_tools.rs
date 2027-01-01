@@ -165,3 +165,17 @@ crate::native::inputs::fields! {
         task_id,
     }
 }
+
+crate::native::inputs::assign! {
+    DebugCallData {
+        set_error ["error"],
+        set_image_size_bytes ["image_size_bytes"],
+        set_video_size_bytes ["video_size_bytes"],
+    }
+    Failure {
+        set_source_unavailable ["source_unavailable"] => true,
+    }
+    Result {
+        set_scale_note ["scale_note"],
+    }
+}

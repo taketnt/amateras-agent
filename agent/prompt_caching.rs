@@ -518,3 +518,16 @@ crate::native::inputs::edits! {
         pop_cache_control remove ["cache_control"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Message {
+        set_content ["content"],
+    }
+    Msg {
+        set_cache_control ["cache_control"],
+        set_content ["content"],
+    }
+    Part {
+        set_cache_control ["cache_control"],
+    }
+}

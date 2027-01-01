@@ -139,6 +139,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Extra {
+        set_kanban_task_id ["kanban_task_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

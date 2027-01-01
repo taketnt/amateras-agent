@@ -896,3 +896,9 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_system_prompt ["system_prompt"],
+    }
+}

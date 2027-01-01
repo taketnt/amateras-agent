@@ -119,3 +119,35 @@ crate::native::inputs::fields! {
         source_version ["sourceVersion"],
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_behind ["behind"],
+        set_branch ["branch"],
+        set_channel ["channel"],
+        set_channel_selectable ["channel_selectable"],
+        set_commits ["commits"],
+        set_forced ["forced"] => true,
+        set_message ["message"],
+        set_update_available ["update_available"] => true,
+    }
+    Report {
+        set_gateway_down ["gateway_down"],
+        set_lines ["lines"],
+        set_messaging_off ["messaging_off"],
+        set_routines_paused ["routines_paused"],
+        set_undo_archive ["undo_archive"],
+    }
+    Response {
+        set_action_id ["action_id"],
+        set_active_work ["active_work"],
+        set_can_cancel ["can_cancel"],
+        set_cancelled ["cancelled"],
+        set_cancelling ["cancelling"],
+        set_forced ["forced"],
+        set_lines ["lines"],
+        set_receipt ["receipt"],
+        set_wait_remaining_s ["wait_remaining_s"],
+        set_waiting_for_idle ["waiting_for_idle"],
+    }
+}

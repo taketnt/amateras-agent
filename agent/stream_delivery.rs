@@ -352,3 +352,13 @@ crate::native::inputs::edits! {
         pop_silence_admission_id remove ["silence_admission_id"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    AssistantMsg {
+        set_display_kind ["display_kind"] => "hidden",
+    }
+    FinalMsg {
+        set_content ["content"],
+        set_display_metadata ["display_metadata"],
+    }
+}

@@ -82,3 +82,12 @@ crate::native::inputs::fields! {
         use_count,
     }
 }
+
+crate::native::inputs::assign! {
+    Rec {
+        set_archived_at ["archived_at"],
+        set_created_at ["created_at"],
+        set_patch_generation ["patch_generation"],
+        set_state ["state"],
+    }
+}

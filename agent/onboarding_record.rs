@@ -353,6 +353,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Holder {
+        set_step ["step"],
+        set_was_active ["was_active"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

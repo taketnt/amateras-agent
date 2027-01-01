@@ -897,6 +897,15 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Result {
+        set_failure_resets_at ["failure_resets_at"],
+        set_final_response ["final_response"],
+        set_free_tier ["free_tier"],
+        set_partial ["partial"] => true,
+    }
+}
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

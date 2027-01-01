@@ -143,3 +143,9 @@ crate::native::inputs::edits! {
         pop_response_format remove ["response_format"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    RetryKwargs {
+        set_extra_body ["extra_body"],
+    }
+}

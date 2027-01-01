@@ -1186,3 +1186,25 @@ crate::native::inputs::fields! {
         should_fallback,
     }
 }
+
+crate::native::inputs::assign! {
+    Context {
+        set_display_message ["display_message"],
+    }
+    Ctx {
+        set_reset_at ["reset_at"],
+    }
+    Extra {
+        set_hook_declines_rotation ["hook_declines_rotation"] => true,
+        set_quota_exhausted ["quota_exhausted"] => true,
+        set_route_rejects_model ["route_rejects_model"] => true,
+        set_statusless_structured ["statusless_structured"] => true,
+        set_transport ["transport"],
+    }
+    Hints {
+        set_retryable ["retryable"] => false,
+    }
+    Verdict {
+        set_error_context ["error_context"],
+    }
+}

@@ -170,3 +170,9 @@ crate::native::inputs::selectors! {
         refused ["refused"],
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_siblings ["siblings"],
+    }
+}

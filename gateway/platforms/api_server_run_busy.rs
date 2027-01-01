@@ -143,3 +143,9 @@ crate::native::inputs::fields! {
         history,
     }
 }
+
+crate::native::inputs::assign! {
+    Chosen {
+        set_head ["head"],
+    }
+}

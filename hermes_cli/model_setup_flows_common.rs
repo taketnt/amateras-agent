@@ -212,6 +212,17 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Cfg {
+        set_model ["model"],
+    }
+    Model {
+        set_api_mode ["api_mode"],
+        set_base_url ["base_url"],
+        set_provider ["provider"],
+    }
+}
+
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;

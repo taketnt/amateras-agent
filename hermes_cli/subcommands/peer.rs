@@ -337,3 +337,9 @@ crate::native::inputs::fields! {
         status => "unknown",
     }
 }
+
+crate::native::inputs::assign! {
+    Cfg {
+        set_bot_peers ["bot_peers"],
+    }
+}

@@ -551,6 +551,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    AgentUser {
+        set_max_turns ["max_turns"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

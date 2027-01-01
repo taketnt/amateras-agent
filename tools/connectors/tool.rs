@@ -176,3 +176,14 @@ crate::native::inputs::fields! {
         tool_call_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_connectors ["connectors"],
+        set_hint ["hint"],
+        set_hosted_available ["hosted_available"] => false,
+        set_hosted_error ["hosted_error"],
+        set_mcp_servers ["mcp_servers"],
+        set_unknown ["unknown"],
+    }
+}

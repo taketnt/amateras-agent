@@ -359,3 +359,13 @@ crate::native::inputs::fields! {
         tools,
     }
 }
+
+crate::native::inputs::assign! {
+    Extra {
+        set_skill ["skill"],
+    }
+    Row {
+        set_platforms ["platforms"],
+        set_subdir ["subdir"],
+    }
+}

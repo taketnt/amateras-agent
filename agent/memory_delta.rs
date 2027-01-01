@@ -388,3 +388,9 @@ crate::native::inputs::fields! {
         new_text || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Message {
+        set_api_content ["api_content"],
+    }
+}

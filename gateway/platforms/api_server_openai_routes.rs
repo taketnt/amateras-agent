@@ -1147,3 +1147,27 @@ crate::native::inputs::fields! {
         function => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Data {
+        set_sequence_number ["sequence_number"],
+    }
+    FinishChunk {
+        set_error ["error"],
+        set_model ["model"],
+    }
+    First {
+        set_text ["text"],
+    }
+    Item {
+        set_arguments ["arguments"],
+        set_output ["output"],
+    }
+    ResponseData {
+        set_error ["error"],
+        set_output ["output"],
+    }
+    RunKwargs {
+        set_notification_category ["notification_category"] => "diagnostic",
+    }
+}

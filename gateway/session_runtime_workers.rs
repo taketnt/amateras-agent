@@ -250,3 +250,11 @@ crate::native::inputs::fields! {
         execution_generation,
     }
 }
+
+crate::native::inputs::assign! {
+    Unit {
+        set_profile ["profile"],
+        set_route ["route"],
+        set_waiting_for_user ["waiting_for_user"] => true,
+    }
+}

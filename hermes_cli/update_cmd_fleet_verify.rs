@@ -307,6 +307,15 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Outcome {
+        set_outcome ["outcome"],
+    }
+    Row {
+        set_identity_pending ["identity_pending"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

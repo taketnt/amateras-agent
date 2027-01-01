@@ -140,3 +140,11 @@ crate::native::inputs::fields! {
         webapp,
     }
 }
+
+crate::native::inputs::assign! {
+    Status {
+        set_bind_host ["bind_host"],
+        set_multi_account_sign_in ["multi_account_sign_in"],
+        set_pool_claim ["pool_claim"] => true,
+    }
+}

@@ -616,3 +616,9 @@ crate::native::inputs::fields! {
         warming_off,
     }
 }
+
+crate::native::inputs::assign! {
+    Data {
+        set_route_class ["route_class"],
+    }
+}

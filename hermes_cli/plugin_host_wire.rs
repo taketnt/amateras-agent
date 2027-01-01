@@ -236,6 +236,14 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Payload {
+        set_base ["base"],
+        set_module ["module"],
+        set_reason ["reason"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

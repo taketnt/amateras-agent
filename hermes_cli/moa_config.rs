@@ -111,3 +111,13 @@ crate::native::inputs::fields! {
         presets,
     }
 }
+
+crate::native::inputs::assign! {
+    Clean {
+        set_enabled ["enabled"],
+        set_reasoning_effort ["reasoning_effort"],
+    }
+    MergedMoa {
+        set_presets ["presets"],
+    }
+}

@@ -182,3 +182,11 @@ crate::native::inputs::edits! {
         pop_model remove ["model"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Overrides {
+        set_model_options ["model_options"],
+        set_requested_model ["requested_model"],
+        set_requested_provider ["requested_provider"],
+    }
+}

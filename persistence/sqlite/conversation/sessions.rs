@@ -703,3 +703,18 @@ crate::native::inputs::fields! {
         session_key,
     }
 }
+
+crate::native::inputs::assign! {
+    Chat {
+        set_title ["title"],
+    }
+    Fields {
+        set_canonical_session ["canonical_session"],
+        set_last_session ["last_session"],
+        set_worker_session ["worker_session"],
+    }
+    Outcome {
+        set_step ["step"],
+        set_was_active ["was_active"],
+    }
+}

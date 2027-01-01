@@ -224,3 +224,9 @@ crate::native::inputs::fields! {
         model,
     }
 }
+
+crate::native::inputs::assign! {
+    Fields {
+        set_effort ["effort"],
+    }
+}

@@ -389,6 +389,31 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Active {
+        set_posix_stopped ["posix_stopped"] => false,
+        set_posix_units ["posix_units"],
+        set_resume_needed ["resume_needed"] => false,
+        set_unmapped ["unmapped"],
+        set_unmapped_pids ["unmapped_pids"],
+    }
+    Candidate {
+        set_listener_instance_id ["_listener_instance_id"],
+        set_listener_pid ["_listener_pid"],
+    }
+    Entry {
+        set_ct ["ct"],
+        set_isolated_owner ["_isolated_owner"] => true,
+        set_listener_pid ["_listener_pid"],
+        set_listener_switched ["_listener_switched"] => true,
+        set_pause_adopted ["_pause_adopted"],
+        set_pause_owned ["_pause_owned"],
+    }
+    Unit {
+        set_stop_unsettled ["stop_unsettled"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

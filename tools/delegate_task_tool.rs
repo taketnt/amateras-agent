@@ -161,3 +161,16 @@ crate::native::inputs::fields! {
         parent_agent,
     }
 }
+
+crate::native::inputs::assign! {
+    OverridesParams {
+        set_properties ["properties"],
+    }
+    Properties {
+        set_tasks ["tasks"],
+    }
+    Tasks {
+        set_items ["items"],
+        set_max_items ["maxItems"],
+    }
+}

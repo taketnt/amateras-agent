@@ -188,3 +188,9 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Row {
+        set_lineage_ids ["_lineage_ids"],
+    }
+}

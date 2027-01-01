@@ -948,3 +948,12 @@ crate::native::inputs::fields! {
         kernel,
     }
 }
+
+crate::native::inputs::assign! {
+    Cleaned {
+        set_kernel ["kernel"],
+    }
+    Flags {
+        set_hard_stop_enabled ["hard_stop_enabled"] => true,
+    }
+}

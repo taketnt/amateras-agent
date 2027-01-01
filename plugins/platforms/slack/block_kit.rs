@@ -655,3 +655,20 @@ crate::native::inputs::edits! {
         pop_column_settings remove ["column_settings"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Block {
+        set_column_settings ["column_settings"],
+        set_elements ["elements"],
+        set_text ["text"],
+    }
+    Clamped {
+        set_text ["text"],
+    }
+    El {
+        set_style ["style"],
+    }
+    LinkEl {
+        set_style ["style"],
+    }
+}

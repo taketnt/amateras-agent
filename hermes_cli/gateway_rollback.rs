@@ -244,6 +244,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Params {
+        set_all ["all"] => true,
+        set_file_path ["file_path"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

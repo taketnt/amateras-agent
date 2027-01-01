@@ -381,6 +381,36 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_account ["account"],
+        set_data_use ["data_use"],
+        set_files ["files"],
+        set_untrusted ["untrusted"] => true,
+    }
+    Error {
+        set_details ["details"],
+        set_family ["family"],
+        set_request_id ["request_id"],
+        set_status ["status"],
+    }
+    Found {
+        set_connections ["connections"],
+        set_schemas ["schemas"],
+    }
+    Item {
+        set_enabled ["enabled"] => false,
+    }
+    Result {
+        set_connectors ["connectors"],
+    }
+    Withheld {
+        set_account ["account"],
+        set_error ["error"],
+        set_notice ["notice"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

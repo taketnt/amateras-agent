@@ -313,3 +313,14 @@ crate::native::inputs::fields! {
         reads,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_attempts ["attempts"],
+        set_longest_hit ["longest_hit"],
+        set_reads ["reads"],
+        set_samples ["samples"],
+        set_updated ["updated"],
+        set_write_on_hit ["write_on_hit"],
+    }
+}

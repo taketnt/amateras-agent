@@ -499,3 +499,13 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::assign! {
+    Params {
+        set_developer_instructions ["developerInstructions"],
+        set_effort ["effort"],
+        set_model ["model"],
+        set_model_provider ["modelProvider"],
+        set_service_tier ["serviceTier"],
+    }
+}

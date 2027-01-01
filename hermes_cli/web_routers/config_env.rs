@@ -267,3 +267,35 @@ crate::native::inputs::edits! {
         pop_context_length remove ["context_length"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    AgentCfg {
+        set_reasoning_overrides ["reasoning_overrides"],
+    }
+    Cfg {
+        set_agent ["agent"],
+        set_model ["model"],
+        set_providers ["providers"],
+    }
+    Entry {
+        set_api_mode ["api_mode"],
+        set_key_env ["key_env"],
+        set_model ["model"],
+        set_models ["models"],
+        set_provider_primary ["provider_primary"],
+    }
+    Level {
+        set_context_length ["context_length"],
+    }
+    ModelCfg {
+        set_context_length ["context_length"],
+        set_key_env ["key_env"],
+    }
+    Response {
+        set_id ["id"],
+        set_ok ["ok"] => true,
+    }
+    Row {
+        set_category ["category"] => "custom",
+    }
+}

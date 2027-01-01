@@ -452,3 +452,16 @@ crate::native::inputs::edits! {
         setdefault_enabled insert ["enabled"] => true,
     }
 }
+
+crate::native::inputs::assign! {
+    PlatformConfig {
+        set_home_channel ["home_channel"],
+    }
+    Result {
+        set_channel_overrides ["channel_overrides"],
+        set_home_channel ["home_channel"],
+    }
+    Values {
+        set_idle_compact_after_seconds ["idle_compact_after_seconds"],
+    }
+}

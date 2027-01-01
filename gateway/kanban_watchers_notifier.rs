@@ -459,3 +459,9 @@ crate::native::inputs::fields! {
         user_id_alt,
     }
 }
+
+crate::native::inputs::assign! {
+    Metadata {
+        set_thread_id ["thread_id"],
+    }
+}

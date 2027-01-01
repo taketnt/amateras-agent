@@ -138,3 +138,10 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Info {
+        set_next_retry ["next_retry"],
+        set_retry_now ["retry_now"] => true,
+    }
+}

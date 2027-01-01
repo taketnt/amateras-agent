@@ -164,3 +164,9 @@ crate::native::inputs::fields! {
         unserializable_value ["unserializableValue"],
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_recent_dialogs ["recent_dialogs"],
+    }
+}

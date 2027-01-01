@@ -235,3 +235,19 @@ crate::native::inputs::fields! {
         holder_surface,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_detail ["detail"],
+        set_peers ["peers"],
+        set_target_state ["target_state"],
+        set_teammates ["teammates"],
+    }
+    Result {
+        set_detail ["detail"],
+        set_notification_error ["notification_error"],
+        set_process_id ["process_id"],
+        set_reply_delivery ["reply_delivery"],
+        set_target_state ["target_state"],
+    }
+}

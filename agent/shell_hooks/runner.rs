@@ -139,6 +139,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Result {
+        set_parsed ["parsed"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

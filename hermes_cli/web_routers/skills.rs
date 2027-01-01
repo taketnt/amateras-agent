@@ -104,3 +104,18 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_available ["available"],
+        set_rate_limited ["rate_limited"],
+        set_searchable ["searchable"],
+    }
+    Payload {
+        set_category ["category"],
+        set_installed ["installed"],
+    }
+    Row {
+        set_revoked ["revoked"],
+    }
+}

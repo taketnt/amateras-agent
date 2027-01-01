@@ -179,3 +179,21 @@ crate::native::inputs::edits! {
         pop_hooks remove ["hooks"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Cfg {
+        set_memory ["memory"] => {},
+    }
+    NewEntry {
+        set_matcher ["matcher"],
+        set_timeout ["timeout"],
+    }
+    Response {
+        set_archive ["archive"],
+    }
+    Route {
+        set_deliver_extra ["deliver_extra"],
+        set_deliver_only ["deliver_only"] => true,
+        set_script ["script"],
+    }
+}

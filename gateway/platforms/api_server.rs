@@ -885,3 +885,66 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::assign! {
+    AgentKwargs {
+        set_service_tier ["service_tier"],
+    }
+    AgentOverrides {
+        set_model_options ["model_options"],
+    }
+    ApiPlatform {
+        set_metrics ["metrics"],
+    }
+    ConversationKwargs {
+        set_relay_metadata ["relay_metadata"],
+    }
+    Kwargs {
+        set_repeat ["repeat"],
+        set_skills ["skills"],
+    }
+    Payload {
+        set_has_model_config ["has_model_config"],
+        set_has_system_prompt ["has_system_prompt"],
+        set_is_internal_child ["is_internal_child"],
+        set_tool_call_id ["tool_call_id"],
+    }
+    Platforms {
+        set_api_server ["api_server"],
+    }
+    Projected {
+        set_content ["content"] => "",
+        set_display_kind ["display_kind"] => "hidden",
+    }
+    Reservation {
+        set_active ["active"] => false,
+        set_detached ["detached"] => true,
+    }
+    Result {
+        set_compressed ["_compressed"] => true,
+        set_model_lock ["model_lock"],
+        set_requested ["requested"],
+        set_runtime ["runtime"],
+        set_session_id ["session_id"],
+    }
+    Route {
+        set_provider ["provider"],
+    }
+    Runtime {
+        set_requested ["requested"],
+        set_route_source ["route_source"],
+    }
+    RuntimeKwargs {
+        set_provider ["provider"],
+    }
+    RuntimeOptions {
+        set_reasoning_config ["reasoning_config"],
+        set_service_tier ["service_tier"],
+    }
+    RuntimeRequest {
+        set_require_model_lock ["require_model_lock"] => true,
+    }
+    Usage {
+        set_runtime ["runtime"],
+    }
+}

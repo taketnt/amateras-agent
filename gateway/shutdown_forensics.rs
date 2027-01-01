@@ -240,3 +240,20 @@ crate::native::inputs::fields! {
         pid,
     }
 }
+
+crate::native::inputs::assign! {
+    Ctx {
+        set_loadavg_1m ["loadavg_1m"],
+        set_planned_stop_marker ["planned_stop_marker"],
+        set_supervisor ["supervisor"],
+        set_takeover_marker ["takeover_marker"],
+        set_takeover_marker_for_self ["takeover_marker_for_self"],
+        set_tracer ["tracer"],
+        set_tracer_pid ["tracer_pid"],
+        set_under_systemd ["under_systemd"],
+    }
+    Summary {
+        set_ppid ["ppid"],
+        set_uid ["uid"],
+    }
+}

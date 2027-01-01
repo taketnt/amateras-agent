@@ -153,3 +153,14 @@ crate::native::inputs::edits! {
         setdefault_read_coverage insert ["read_coverage"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_ranges ["ranges"],
+        set_redacted ["redacted"],
+    }
+    TaskData {
+        set_consecutive ["consecutive"],
+        set_last_key ["last_key"],
+    }
+}

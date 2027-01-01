@@ -428,3 +428,10 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::assign! {
+    State {
+        set_new ["new"],
+        set_old ["old"],
+    }
+}

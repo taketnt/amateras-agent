@@ -136,3 +136,23 @@ crate::native::inputs::fields! {
         output => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Body {
+        set_user_summary ["user_summary"],
+    }
+    EnvMap {
+        set_tz ["TZ"],
+    }
+    Metadata {
+        set_stdout_spill_path ["stdout_spill_path"],
+        set_warning ["warning"],
+    }
+    Result {
+        set_error ["error"],
+        set_kernel ["kernel"],
+        set_output ["output"],
+        set_status ["status"] => "error",
+        set_tool_errors ["tool_errors"],
+    }
+}

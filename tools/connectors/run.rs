@@ -166,3 +166,10 @@ pub fn run_operation(
         }
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_note ["note"],
+        set_status ["status"] => "settled",
+    }
+}

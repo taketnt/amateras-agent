@@ -307,3 +307,9 @@ crate::native::inputs::fields! {
         approvers_only,
     }
 }
+
+crate::native::inputs::assign! {
+    Record {
+        set_state ["state"],
+    }
+}

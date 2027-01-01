@@ -48,3 +48,16 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Frame {
+        set_command ["command"],
+        set_id ["id"],
+        set_message ["message"],
+        set_prompt ["prompt"],
+    }
+    ResolveKwargs {
+        set_active_session_file ["active_session_file"],
+        set_workspace_cwd ["workspace_cwd"],
+    }
+}

@@ -493,3 +493,16 @@ crate::native::inputs::edits! {
         setdefault_source insert ["source"] => "cli",
     }
 }
+
+crate::native::inputs::assign! {
+    Config {
+        set_checkpoints ["checkpoints"],
+        set_model ["model"],
+    }
+    Result {
+        set_error_surface ["error_surface"],
+    }
+    Terminal {
+        set_terminal_cwd ["TERMINAL_CWD"],
+    }
+}

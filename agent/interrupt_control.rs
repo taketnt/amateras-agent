@@ -577,3 +577,9 @@ crate::native::inputs::selectors! {
         submission_id ["submission_id"],
     }
 }
+
+crate::native::inputs::assign! {
+    Row {
+        set_display_metadata ["display_metadata"],
+    }
+}

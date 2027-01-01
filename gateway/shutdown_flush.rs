@@ -331,3 +331,9 @@ crate::native::inputs::fields! {
         text => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Extra {
+        set_source ["source"],
+    }
+}

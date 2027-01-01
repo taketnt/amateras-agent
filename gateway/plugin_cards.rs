@@ -280,3 +280,9 @@ crate::native::inputs::fields! {
         text,
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_directive ["directive"],
+    }
+}

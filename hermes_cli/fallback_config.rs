@@ -221,6 +221,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Kwargs {
+        set_explicit_base_url ["explicit_base_url"],
+    }
+    Normalized {
+        set_base_url ["base_url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

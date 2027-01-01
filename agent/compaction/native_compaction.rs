@@ -499,3 +499,9 @@ crate::native::inputs::edits! {
         pop_context_management remove ["context_management"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    RespKwargs {
+        set_input ["input"],
+    }
+}

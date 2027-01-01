@@ -59,3 +59,9 @@ crate::native::inputs::fields! {
         pythonpath ["PYTHONPATH"] => "",
     }
 }
+
+crate::native::inputs::assign! {
+    WatcherEnv {
+        set_pythonpath ["PYTHONPATH"],
+    }
+}

@@ -103,3 +103,9 @@ crate::native::inputs::required! {
         code,
     }
 }
+
+crate::native::inputs::assign! {
+    Diag {
+        set_code ["code"],
+    }
+}

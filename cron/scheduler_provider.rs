@@ -189,6 +189,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    ClaimedJob {
+        set_execution_id ["execution_id"],
+    }
+    ClaimKwargs {
+        set_force ["force"] => true,
+        set_manual ["manual"] => true,
+        set_occurrence ["occurrence"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

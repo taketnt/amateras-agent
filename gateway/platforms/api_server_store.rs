@@ -175,3 +175,13 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::assign! {
+    Message {
+        set_display_metadata ["display_metadata"],
+    }
+    Pagination {
+        set_has_more ["has_more"],
+        set_next_cursor ["next_cursor"],
+    }
+}

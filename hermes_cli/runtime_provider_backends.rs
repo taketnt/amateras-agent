@@ -201,6 +201,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Runtime {
+        set_guardrail_config ["guardrail_config"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

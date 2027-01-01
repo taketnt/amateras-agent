@@ -176,3 +176,18 @@ crate::native::inputs::edits! {
         pop_message_id remove ["message_id"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Card {
+        set_notification_category ["notification_category"] => "diagnostic",
+    }
+    Descriptor {
+        set_heartbeat ["heartbeat"],
+        set_identities ["identities"],
+        set_resumes_parent ["resumes_parent"] => true,
+        set_wakes_parent ["wakes_parent"] => true,
+    }
+    Event {
+        set_refusal_permanent ["_refusal_permanent"],
+    }
+}

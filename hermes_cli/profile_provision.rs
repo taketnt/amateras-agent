@@ -325,6 +325,18 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Cfg {
+        set_model ["model"],
+    }
+    Mirrored {
+        set_env ["env"],
+    }
+    Raw {
+        set_model ["model"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

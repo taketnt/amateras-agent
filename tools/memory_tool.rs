@@ -185,3 +185,13 @@ crate::native::inputs::fields! {
         target,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_matched_entry ["matched_entry"],
+        set_operations ["operations"],
+    }
+    TargetSchema {
+        set_enum ["enum"],
+    }
+}

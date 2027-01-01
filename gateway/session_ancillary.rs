@@ -485,3 +485,9 @@ crate::native::inputs::fields! {
         profile_home,
     }
 }
+
+crate::native::inputs::assign! {
+    Session {
+        set_attachment_own_home ["attachment_own_home"],
+    }
+}

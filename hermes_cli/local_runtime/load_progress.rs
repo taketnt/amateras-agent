@@ -199,6 +199,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_percent ["percent"],
+        set_stage ["stage"],
+        set_ts ["ts"],
+        set_value ["value"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

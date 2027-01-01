@@ -268,6 +268,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    State {
+        set_last_run_summary_shown_at ["last_run_summary_shown_at"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

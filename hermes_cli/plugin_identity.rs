@@ -242,6 +242,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Shared {
+        set_dirs ["dirs"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

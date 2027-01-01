@@ -512,3 +512,29 @@ crate::native::inputs::edits! {
         pop_display_order remove ["display_order"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Msg {
+        set_api_content ["api_content"],
+        set_compressed_summary ["_compressed_summary"] => true,
+        set_content ["content"],
+        set_content_bytes ["content_bytes"],
+        set_content_chars ["content_chars"],
+        set_content_truncated ["content_truncated"] => true,
+        set_display_kind ["display_kind"],
+        set_display_metadata ["display_metadata"],
+        set_message_id ["message_id"],
+        set_observed ["observed"] => true,
+        set_platform_message_id ["platform_message_id"],
+        set_reasoning_content ["reasoning_content"],
+        set_row_id ["_row_id"],
+        set_timestamp ["timestamp"],
+        set_tool_calls ["tool_calls"],
+    }
+    Reaction {
+        set_seen ["seen"] => true,
+    }
+    TargetRow {
+        set_content ["content"],
+    }
+}

@@ -266,3 +266,12 @@ crate::native::inputs::fields! {
         params => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Msg {
+        set_reasoning ["reasoning"],
+    }
+    Result {
+        set_status ["status"],
+    }
+}

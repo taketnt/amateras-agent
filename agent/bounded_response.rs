@@ -55,3 +55,9 @@ crate::native::inputs::required! {
         truncated,
     }
 }
+
+crate::native::inputs::assign! {
+    State {
+        set_truncated ["truncated"] => true,
+    }
+}

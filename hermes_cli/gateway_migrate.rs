@@ -230,6 +230,13 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Runtime {
+        set_platforms ["platforms"],
+        set_served_profiles ["served_profiles"] => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

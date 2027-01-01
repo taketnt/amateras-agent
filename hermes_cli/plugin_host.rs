@@ -275,6 +275,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Params {
+        set_profile_name ["profile_name"],
+    }
+    Ref {
+        set_generation ["generation"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

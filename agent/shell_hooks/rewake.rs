@@ -335,3 +335,10 @@ crate::native::inputs::fields! {
         user_message || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Event {
+        set_hook_key ["_hook_key"],
+        set_superseded_by ["superseded_by"],
+    }
+}

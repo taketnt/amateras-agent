@@ -452,6 +452,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Result {
+        set_job ["job"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

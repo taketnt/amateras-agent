@@ -96,3 +96,9 @@ crate::native::inputs::fields! {
         bot_peers,
     }
 }
+
+crate::native::inputs::assign! {
+    Combined {
+        set_fan_out ["fan_out"],
+    }
+}

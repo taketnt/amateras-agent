@@ -383,6 +383,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    TopLevel {
+        set_provider ["provider"] => "custom",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

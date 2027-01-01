@@ -222,3 +222,10 @@ crate::native::inputs::required! {
         response,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_error ["error"],
+        set_response ["response"],
+    }
+}

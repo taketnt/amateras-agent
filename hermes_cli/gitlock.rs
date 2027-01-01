@@ -269,6 +269,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    RunKwargs {
+        set_creationflags ["creationflags"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

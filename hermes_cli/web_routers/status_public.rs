@@ -27,3 +27,11 @@ crate::native::inputs::fields! {
         gateway_state,
     }
 }
+
+crate::native::inputs::assign! {
+    Status {
+        set_gateway_exit_reason ["gateway_exit_reason"],
+        set_gateway_platforms ["gateway_platforms"],
+        set_multiplex_standalone_reason ["multiplex_standalone_reason"] => null,
+    }
+}

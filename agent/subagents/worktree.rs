@@ -126,3 +126,12 @@ crate::native::inputs::fields! {
         pruned,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_dirty ["dirty"],
+        set_inspection_failed ["inspection_failed"] => true,
+        set_note ["note"],
+        set_pruned ["pruned"],
+    }
+}

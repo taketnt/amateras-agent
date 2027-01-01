@@ -332,3 +332,42 @@ crate::native::inputs::edits! {
         setdefault_finished_children insert ["_finished_children"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Diagnostics {
+        set_git_state_hint ["git_state_hint"],
+        set_hide_transcript_paths ["hide_transcript_paths"] => true,
+        set_resumable_subagent_ids ["resumable_subagent_ids"],
+        set_transcript_tails ["transcript_tails"],
+    }
+    Entry {
+        set_auto_resume ["auto_resume"],
+        set_seconds_since_activity ["seconds_since_activity"],
+        set_task_index ["task_index"],
+    }
+    Event {
+        set_results ["results"],
+    }
+    Evt {
+        set_restored ["restored"] => true,
+        set_startup_replay ["startup_replay"] => true,
+    }
+    Item {
+        set_children_activity ["children_activity"],
+        set_in_tool ["in_tool"],
+        set_profile_home ["profile_home"],
+        set_seconds_since_progress ["seconds_since_progress"],
+    }
+    Record {
+        set_approval_lease ["_approval_lease"],
+        set_completed_at ["completed_at"],
+        set_interrupt_fn ["interrupt_fn"] => null,
+        set_progress_fn ["progress_fn"] => null,
+        set_stall_stopped ["_stall_stopped"],
+        set_status ["status"] => "finalizing",
+    }
+    Task {
+        set_owner_cwd ["owner_cwd"],
+        set_registration_id ["registration_id"],
+    }
+}

@@ -167,3 +167,25 @@ crate::native::inputs::fields! {
         category || "general",
     }
 }
+
+crate::native::inputs::assign! {
+    Fields {
+        set_update_behind ["update_behind"],
+        set_update_command ["update_command"],
+    }
+    Info {
+        set_context_length ["context_length"],
+        set_enabled_toolsets ["enabled_toolsets"],
+        set_mcp_servers ["mcp_servers"],
+        set_provider ["provider"],
+        set_skills ["skills"],
+        set_system_prompt ["system_prompt"],
+        set_tool_availability ["tool_availability"],
+        set_tool_count ["tool_count"],
+        set_tools ["tools"],
+        set_usage ["usage"],
+    }
+    Notices {
+        set_tool_availability_warnings ["tool_availability_warnings"],
+    }
+}

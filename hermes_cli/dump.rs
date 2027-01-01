@@ -309,6 +309,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Overrides {
+        set_fallback_providers ["fallback_providers"],
+        set_toolsets ["toolsets"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

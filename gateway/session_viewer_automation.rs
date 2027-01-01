@@ -189,3 +189,9 @@ crate::native::inputs::required! {
         contract,
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_state ["state"],
+    }
+}

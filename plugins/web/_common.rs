@@ -260,3 +260,12 @@ crate::native::inputs::fields! {
         message || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_error ["error"],
+    }
+    Key {
+        set_optional ["optional"] => true,
+    }
+}

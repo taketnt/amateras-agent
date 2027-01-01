@@ -52,3 +52,17 @@ crate::native::inputs::fields! {
         issuer => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Extra {
+        set_connection_id ["connection_id"],
+        set_plugin ["plugin"],
+        set_profile_home ["profile_home"],
+        set_remote_profile ["remote_profile"],
+        set_sign_in ["sign_in"],
+    }
+    Payload {
+        set_connection_id ["connection_id"],
+        set_plugin ["plugin"],
+    }
+}

@@ -403,3 +403,9 @@ crate::native::inputs::fields! {
         results => [],
     }
 }
+
+crate::native::inputs::assign! {
+    Handlers {
+        set_dispatch ["dispatch"],
+    }
+}

@@ -157,3 +157,16 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::assign! {
+    Captured {
+        set_result ["result"],
+    }
+    Response {
+        set_notification_reply_muted ["_notification_reply_muted"],
+    }
+    Result {
+        set_already_sent ["already_sent"] => true,
+        set_media_already_delivered ["media_already_delivered"],
+    }
+}

@@ -534,3 +534,21 @@ crate::native::inputs::edits! {
         setdefault_cli_turn_v1 insert ["cli_turn_v1"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Cli {
+        set_api_text ["api_text"],
+    }
+    Merged {
+        set_display_text ["display_text"],
+        set_identities ["identities"],
+        set_presentation ["presentation"] => "user",
+    }
+    Payload {
+        set_attachments_v1 ["attachments_v1"],
+        set_text ["text"],
+    }
+    Row {
+        set_payload ["payload"],
+    }
+}

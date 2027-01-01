@@ -222,3 +222,14 @@ crate::native::inputs::edits! {
         setdefault_properties insert ["properties"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Node {
+        set_required ["required"],
+    }
+    Repaired {
+        set_any_of ["anyOf"],
+        set_enum ["enum"],
+        set_type ["type"] => "object",
+    }
+}

@@ -182,6 +182,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Record {
+        set_revision ["revision"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

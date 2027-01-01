@@ -344,3 +344,22 @@ crate::native::inputs::edits! {
         pop_command_allowlist remove ["command_allowlist"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Config {
+        set_command_allowlist ["command_allowlist"],
+    }
+    Frame {
+        set_detach_v1 ["detach_v1"],
+    }
+    Request {
+        set_activity_frames_v1 ["activity_frames_v1"],
+        set_construct_v1 ["construct_v1"],
+        set_schedule_outcome_v1 ["schedule_outcome_v1"] => true,
+        set_tool_dispatch_v1 ["tool_dispatch_v1"],
+    }
+    Scope {
+        set_require_exit ["require_exit"] => true,
+        set_stop_generation ["stop_generation"],
+    }
+}

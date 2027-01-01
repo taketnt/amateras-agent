@@ -361,6 +361,17 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    ProxyCfg {
+        set_enabled ["enabled"] => true,
+    }
+    Terminal {
+        set_container_disk ["container_disk"] => 51200,
+        set_container_persistent ["container_persistent"],
+        set_vercel_image ["vercel_image"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

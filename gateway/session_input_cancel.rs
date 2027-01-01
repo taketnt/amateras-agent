@@ -192,3 +192,10 @@ crate::native::inputs::fields! {
         generation,
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_cancelled_input_ids ["cancelled_input_ids"],
+        set_terminal_input_ids ["terminal_input_ids"],
+    }
+}

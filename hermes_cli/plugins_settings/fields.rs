@@ -215,6 +215,14 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Field {
+        set_choices ["choices"],
+        set_default ["default"],
+        set_value ["value"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -838,3 +838,9 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::assign! {
+    Route {
+        set_context_length ["context_length"],
+    }
+}

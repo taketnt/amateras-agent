@@ -150,3 +150,9 @@ crate::native::inputs::fields! {
         url,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_blocked_by_policy ["blocked_by_policy"],
+    }
+}

@@ -528,3 +528,16 @@ crate::native::inputs::fields! {
         profile,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_session_key ["session_key"],
+    }
+    Origin {
+        set_profile ["profile"],
+    }
+    Receipt {
+        set_legacy_session_id ["legacy_session_id"],
+        set_route ["route"],
+    }
+}

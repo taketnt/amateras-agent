@@ -449,3 +449,9 @@ crate::native::inputs::fields! {
         model,
     }
 }
+
+crate::native::inputs::assign! {
+    MsgDict {
+        set_content ["content"],
+    }
+}

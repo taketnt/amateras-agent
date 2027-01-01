@@ -42,3 +42,16 @@ crate::native::inputs::fields! {
         viewer_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Allowed {
+        set_at ["at"],
+        set_input ["input"],
+    }
+    Held {
+        set_ever ["ever"],
+    }
+    Stamped {
+        set_at ["at"],
+    }
+}

@@ -233,3 +233,48 @@ crate::native::inputs::fields! {
         t,
     }
 }
+
+crate::native::inputs::assign! {
+    CompleteKwargs {
+        set_cost_usd ["cost_usd"],
+        set_failure_reason ["failure_reason"],
+    }
+    Entry {
+        set_cost_status ["cost_status"],
+        set_cost_usd ["cost_usd"],
+        set_effect_fence ["effect_fence"],
+        set_error ["error"],
+        set_failure_reason ["failure_reason"],
+        set_failure_resets_at ["failure_resets_at"],
+        set_handed_off_processes ["handed_off_processes"],
+        set_missed_steer ["missed_steer"],
+        set_orphaned_processes ["orphaned_processes"],
+        set_route ["route"],
+        set_schema_errors ["schema_errors"],
+        set_schema_note ["schema_note"],
+        set_schema_retries ["schema_retries"],
+        set_schema_valid ["schema_valid"],
+        set_stale_paths ["stale_paths"],
+        set_summary ["summary"],
+        set_unread_completions ["unread_completions"],
+        set_usage_limit ["usage_limit"],
+    }
+    EntryDict {
+        set_worktree ["worktree"],
+    }
+    LastSeen {
+        set_ts ["ts"],
+    }
+    Result {
+        set_api_calls ["api_calls"],
+        set_final_response ["final_response"],
+        set_messages ["messages"],
+        set_pending_steer ["pending_steer"],
+    }
+    SettledResult {
+        set_stale_stop_seconds ["_stale_stop_seconds"],
+    }
+    WorkerThreadHolder {
+        set_t ["t"],
+    }
+}

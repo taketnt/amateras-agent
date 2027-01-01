@@ -105,3 +105,9 @@ crate::native::inputs::fields! {
         external_dependencies || [],
     }
 }
+
+crate::native::inputs::assign! {
+    Setup {
+        set_dependencies_installed ["dependencies_installed"],
+    }
+}

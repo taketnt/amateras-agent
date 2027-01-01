@@ -238,3 +238,137 @@ fn option_schema_defaults_do_not_alias() {
         Value::Null
     );
 }
+
+mod live {
+    use super::*;
+    use amateras_agent::gateway::run::*;
+    #[test]
+    fn longer_only_when_unpersisted() {
+        let stored = [json!({"role":"user","content":"a","_db_persisted":true})];
+        let mut cache = vec![
+            stored[0].clone(),
+            json!({"role":"assistant","content":"b","_db_persisted":true}),
+        ];
+        assert_eq!(select_cached_agent_history(&stored, None), stored);
+        assert_eq!(select_cached_agent_history(&stored, Some(&cache)), stored);
+        cache[1]["_db_persisted"] = false.into();
+        assert_eq!(select_cached_agent_history(&stored, Some(&cache)), cache);
+        assert_eq!(
+            select_cached_agent_history(&stored, Some(&cache[1..])),
+            stored
+        );
+    }
+    #[test]
+    fn warnings_and_scaffolding_are_not_evidence() {
+        use amateras_agent::session_rules::turns::ORDERED_EPHEMERAL_SCAFFOLDING_FLAGS;
+        let stored = [json!({"_db_persisted":true})];
+        for flag in ORDERED_EPHEMERAL_SCAFFOLDING_FLAGS
+            .iter()
+            .copied()
+            .chain(["_projected_orphan"])
+        {
+            let live = [stored[0].clone(), json!({(flag):true})];
+            assert_eq!(select_cached_agent_history(&stored, Some(&live)), stored);
+        }
+    }
+    #[test]
+    fn newest_legacy_row_has_no_timestamp() {
+        let mut rows = vec![
+            json!({"role":"assistant","timestamp":7}),
+            json!({"role":"system","timestamp":9}),
+            json!({"role":"session_meta"}),
+            Value::Null,
+        ];
+        assert_eq!(last_transcript_timestamp(&rows), Some(&json!(7)));
+        rows.push(json!({"role":"user","content":"legacy"}));
+        assert_eq!(last_transcript_timestamp(&rows), None);
+    }
+    #[test]
+    fn separate_context_and_persisted_text() {
+        let current = json!("answer this");
+        let cache = [
+            json!({"role":"user","observed":true,"content":"chatter"}),
+            json!({"role":"assistant","content":"prior"}),
+        ];
+        let (history, body) = build_gateway_agent_input(
+            &[],
+            Some(&cache),
+            &current,
+            Some("observed Telegram group context"),
+            &Value::Null,
+            None,
+            |_| false,
+        );
+        assert_eq!(history, [cache[1].clone()]);
+        assert_eq!(current, "answer this");
+        let text = body.as_str().unwrap();
+        assert!(text.contains("context only, not requests]\nchatter\n\n"));
+        assert!(text.ends_with("\nanswer this"));
+        assert_eq!(cache[0]["content"], "chatter");
+    }
+    #[test]
+    fn ordinary_context_unchanged() {
+        let rows = [json!({"role":"user","observed":true,"content":"history"})];
+        let (history, body) =
+            build_gateway_agent_input(&rows, None, &json!("ask"), None, &Value::Null, None, |_| {
+                false
+            });
+        assert_eq!(history, [json!({"role":"user","content":"history"})]);
+        assert_eq!(body, "ask");
+    }
+}
+
+mod delivery {
+    use super::*;
+    use amateras_agent::gateway::run::*;
+    #[test]
+    fn first_text_only() {
+        let body = json!([{"type":"image_url","image_url":{"url":"local"}},{"type":"text","text":"ask"},{"type":"text","text":"later"}]);
+        let out = wrap_current_message_with_observed_context(&body, Some("observed"));
+        assert_eq!(out[0], body[0]);
+        assert!(out[1]["text"].as_str().unwrap().ends_with("\nask"));
+        assert_eq!(out[2], body[2]);
+        assert_eq!(body[1]["text"], "ask");
+    }
+    #[test]
+    fn media_only_gains_one_text_part() {
+        let body = json!([{"type":"image"}]);
+        let out = wrap_current_message_with_observed_context(&body, Some("observed"));
+        assert_eq!(out[0]["type"], "text");
+        assert_eq!(out[1], body[0]);
+        assert_eq!(
+            wrap_current_message_with_observed_context(&body, Some("")),
+            body
+        );
+        assert_eq!(
+            wrap_current_message_with_observed_context(&Value::Null, Some("a")),
+            Value::Null
+        );
+    }
+    #[test]
+    fn interim_keeps_route() {
+        let info = json!({"thread":"a","_interim_send":false});
+        assert_eq!(
+            interim_metadata(&info),
+            json!({"thread":"a","_interim_send":true})
+        );
+        assert_eq!(info["_interim_send"], false);
+        assert_eq!(
+            interim_metadata(&Value::Null),
+            json!({"_interim_send":true})
+        );
+    }
+    #[test]
+    fn discord_lifecycle_only() {
+        let info = json!({"thread":"a"});
+        assert_eq!(
+            non_conversational_metadata(" Discord ", &info),
+            json!({"thread":"a","non_conversational":true})
+        );
+        assert_eq!(non_conversational_metadata("other", &info), info);
+        assert_eq!(
+            non_conversational_metadata("other", &Value::Null),
+            Value::Null
+        );
+    }
+}

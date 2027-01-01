@@ -262,3 +262,10 @@ crate::native::inputs::fields! {
         type_field ["type"] || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Rendered {
+        set_image_type ["imageType"],
+        set_image_url ["imageUrl"],
+    }
+}

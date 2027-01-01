@@ -540,3 +540,9 @@ crate::native::inputs::required! {
         parameters,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_error ["error"],
+    }
+}

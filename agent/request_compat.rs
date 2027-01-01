@@ -164,3 +164,9 @@ crate::native::inputs::edits! {
         pop_stream_options remove ["stream_options"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_stream_options ["stream_options"],
+    }
+}

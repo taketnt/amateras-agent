@@ -276,3 +276,9 @@ crate::native::inputs::fields! {
         key,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_display ["display"],
+    }
+}

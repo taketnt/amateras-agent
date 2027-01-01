@@ -175,3 +175,13 @@ crate::native::inputs::fields! {
         trust,
     }
 }
+
+crate::native::inputs::assign! {
+    Facts {
+        set_files ["files"],
+    }
+    Outcome {
+        set_error ["error"],
+        set_result ["result"],
+    }
+}

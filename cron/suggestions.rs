@@ -319,6 +319,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Spec {
+        set_origin ["origin"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

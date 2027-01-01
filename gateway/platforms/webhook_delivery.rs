@@ -238,3 +238,11 @@ crate::native::inputs::fields! {
         webhook_route,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_mirror ["mirror"] => true,
+        set_profile ["profile"],
+        set_route ["route"],
+    }
+}

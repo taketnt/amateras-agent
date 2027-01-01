@@ -166,6 +166,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Found {
+        set_legacy ["legacy"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

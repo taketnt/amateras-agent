@@ -71,3 +71,9 @@ crate::native::inputs::fields! {
         state,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_served_profiles ["served_profiles"],
+    }
+}

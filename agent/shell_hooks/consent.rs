@@ -202,6 +202,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Data {
+        set_approvals ["approvals"],
+    }
+    Raw {
+        set_approvals ["approvals"] => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

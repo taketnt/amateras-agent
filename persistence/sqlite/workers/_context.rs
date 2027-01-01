@@ -167,3 +167,9 @@ crate::native::inputs::fields! {
         memory_provider_tool_names => [],
     }
 }
+
+crate::native::inputs::assign! {
+    Event {
+        set_generation ["generation"],
+    }
+}

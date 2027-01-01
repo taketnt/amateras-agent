@@ -274,6 +274,20 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Migrated {
+        set_catalog ["catalog"],
+    }
+    Row {
+        set_catalog_sha ["catalog_sha"],
+        set_catalog_version ["catalog_version"],
+        set_update_available ["update_available"],
+    }
+    Scope {
+        set_index ["index"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

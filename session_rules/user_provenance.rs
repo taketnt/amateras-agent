@@ -236,6 +236,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Target {
+        set_row_id ["_row_id"],
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

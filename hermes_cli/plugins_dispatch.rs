@@ -396,6 +396,15 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Failure {
+        set_exc ["exc"],
+    }
+    Outcome {
+        set_value ["value"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

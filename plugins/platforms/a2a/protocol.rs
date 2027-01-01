@@ -584,3 +584,23 @@ crate::native::inputs::edits! {
         pop_artifacts remove ["artifacts"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Card {
+        set_security ["security"],
+        set_security_schemes ["securitySchemes"],
+    }
+    Msg {
+        set_context_id ["contextId"],
+    }
+    Rec {
+        set_push_url ["push_url"],
+        set_state ["state"],
+    }
+    Status {
+        set_message ["message"],
+    }
+    Task {
+        set_artifacts ["artifacts"],
+    }
+}

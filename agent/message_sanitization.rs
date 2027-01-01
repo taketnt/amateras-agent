@@ -565,3 +565,19 @@ crate::native::inputs::edits! {
         pop_reasoning_content remove ["reasoning_content"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    ApiKwargs {
+        set_tools ["tools"],
+    }
+    Msg {
+        set_content ["content"],
+    }
+    Row {
+        set_display_metadata ["display_metadata"],
+        set_finish_reason ["finish_reason"] => "interrupted",
+    }
+    Shadow {
+        set_content ["content"],
+    }
+}

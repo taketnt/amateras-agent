@@ -347,6 +347,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Msg {
+        set_display_kind ["display_kind"] => "hidden",
+        set_display_metadata ["display_metadata"],
+        set_platform_message_id ["platform_message_id"],
+        set_row_id ["_row_id"],
+        set_timestamp ["timestamp"],
+    }
+    Row {
+        set_row_id ["_row_id"],
+    }
+}
+
 #[cfg(test)]
 mod session_diagnostic_tests {
     use super::*;

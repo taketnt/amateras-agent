@@ -186,6 +186,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Normalized {
+        set_backend ["backend"],
+    }
+    Target {
+        set_terminal_docker_image_pinned ["TERMINAL_DOCKER_IMAGE_PINNED"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

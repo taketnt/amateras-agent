@@ -384,3 +384,26 @@ crate::native::inputs::edits! {
         setdefault_extra_body insert ["extra_body"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Block {
+        set_name ["name"],
+        set_text ["text"],
+    }
+    Kwargs {
+        set_base_url ["base_url"],
+        set_default_query ["default_query"],
+        set_http_client ["http_client"],
+        set_system ["system"],
+        set_tool_choice ["tool_choice"],
+        set_tools ["tools"],
+    }
+    Merged {
+        set_x_api_key ["X-Api-Key"],
+    }
+    Tool {
+        set_description ["description"],
+        set_eager_input_streaming ["eager_input_streaming"] => false,
+        set_name ["name"],
+    }
+}

@@ -77,3 +77,16 @@ crate::native::inputs::fields! {
 pub const WATCH_TICK_SECONDS: f64 = 1.0;
 pub const MIN_READ_SECONDS: f64 = 1.0;
 pub const MAX_READ_SECONDS: f64 = 10.0;
+
+crate::native::inputs::assign! {
+    Body {
+        set_turned_off_for_this_agent ["turned_off_for_this_agent"],
+    }
+    Entry {
+        set_retired ["retired"] => true,
+    }
+    Payload {
+        set_note ["note"],
+        set_status ["status"],
+    }
+}

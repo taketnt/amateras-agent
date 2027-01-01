@@ -411,3 +411,17 @@ crate::native::inputs::selectors! {
         running_or_stopping ["running", "stopping"],
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_description ["description"],
+        set_display_name ["display_name"],
+        set_ui_meta ["ui_meta"],
+        set_ui_meta_revisions ["ui_meta_revisions"],
+    }
+    Row {
+        set_has_avatar ["has_avatar"],
+        set_ui_meta ["ui_meta"],
+        set_ui_meta_revisions ["ui_meta_revisions"],
+    }
+}

@@ -280,3 +280,10 @@ crate::native::inputs::fields! {
         value,
     }
 }
+
+crate::native::inputs::assign! {
+    Box {
+        set_exc ["exc"],
+        set_value ["value"],
+    }
+}

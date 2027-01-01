@@ -386,3 +386,20 @@ crate::native::inputs::fields! {
         jobs,
     }
 }
+
+crate::native::inputs::assign! {
+    Prompt {
+        set_approval_kind ["approval_kind"],
+        set_boundary ["boundary"],
+        set_choices ["choices"],
+        set_edit ["edit"],
+        set_effect ["effect"],
+        set_file_diff ["file_diff"],
+        set_jobs ["jobs"],
+        set_optional ["optional"] => true,
+        set_remaining_s ["remaining_s"],
+        set_runs_on ["runs_on"],
+        set_timeout_s ["timeout_s"],
+        set_why ["why"],
+    }
+}

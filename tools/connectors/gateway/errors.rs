@@ -281,6 +281,17 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Payload {
+        set_code ["code"],
+        set_connect_card_available ["connect_card_available"] => true,
+        set_connect_url ["connect_url"],
+        set_connection_id ["connection_id"],
+        set_connector ["connector"],
+        set_hint ["hint"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

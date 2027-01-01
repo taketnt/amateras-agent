@@ -189,6 +189,28 @@ pub struct PreparedTurn {
     pub deferred_holder: Option<String>,
     pub lease: TurnLeaseToken,
 }
+impl PreparedTurn {
+    /// Reconstruct only the provider input. The persisted user text,
+    /// timestamps and title remain those captured at admission.
+    pub fn agent_input(
+        &self,
+        live: Option<&[Value]>,
+        channel_prompt: Option<&str>,
+        config: &Value,
+        tz: Option<&dyn super::message_timestamps::TimeZone>,
+        visible: impl Fn(&str) -> bool,
+    ) -> (Vec<Value>, Value) {
+        super::run::build_gateway_agent_input(
+            &self.history,
+            live,
+            &Value::String(self.message_text.clone()),
+            channel_prompt,
+            config,
+            tz,
+            visible,
+        )
+    }
+}
 pub struct TurnInput<'a> {
     pub key: &'a str,
     pub quick_key: &'a str,
@@ -438,5 +460,23 @@ crate::native::inputs::edits! {
     RuntimeKwargs {
         pop_fallback_notice remove ["_fallback_notice"] => null,
         pop_model remove ["model"] => null,
+    }
+}
+
+crate::native::inputs::assign! {
+    Captured {
+        set_result ["result"],
+    }
+    Config {
+        set_gateway_runtime ["gateway_runtime"],
+    }
+    Route {
+        set_request_overrides ["request_overrides"],
+        set_service_tier ["service_tier"],
+    }
+    Runtime {
+        set_args ["args"],
+        set_capabilities ["capabilities"],
+        set_fallback_active ["fallback_active"],
     }
 }

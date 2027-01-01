@@ -273,6 +273,17 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    AgentCfg {
+        set_disabled_toolsets ["disabled_toolsets"],
+    }
+    Row {
+        set_badge ["badge"],
+        set_env_vars ["env_vars"],
+        set_tag ["tag"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

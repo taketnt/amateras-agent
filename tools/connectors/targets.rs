@@ -462,6 +462,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Cfg {
+        set_args ["args"],
+        set_cwd ["cwd"],
+        set_env ["env"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

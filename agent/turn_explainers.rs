@@ -199,3 +199,10 @@ pub fn lookup_exit_reason_explanations(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::assign! {
+    Fill {
+        set_backups_dir ["backups_dir"],
+        set_db_path ["db_path"],
+    }
+}

@@ -227,3 +227,9 @@ crate::native::inputs::edits! {
         pop_home_channel remove ["home_channel"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Extra {
+        set_key ["key"],
+    }
+}

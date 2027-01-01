@@ -1581,6 +1581,36 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    ClaimedJob {
+        set_execution_id ["execution_id"],
+        set_scheduled_instant ["_scheduled_instant"],
+    }
+    Job {
+        set_execution_id ["execution_id"],
+        set_last_delivery_queued ["last_delivery_queued"],
+        set_quota_hold_seconds ["_quota_hold_seconds"],
+    }
+    MarkKwargs {
+        set_delivery_error ["delivery_error"],
+        set_expected_fire_owner ["expected_fire_owner"],
+        set_ladder_rung ["ladder_rung"] => true,
+    }
+    QueuedJob {
+        set_failure_incident_id ["_failure_incident_id"],
+    }
+    Runtime {
+        set_fallback_notice ["_fallback_notice"],
+        set_provider ["provider"],
+    }
+    RuntimeKwargs {
+        set_explicit_base_url ["explicit_base_url"],
+    }
+    WorkerState {
+        set_future ["future"],
+    }
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

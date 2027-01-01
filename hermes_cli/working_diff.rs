@@ -158,6 +158,12 @@ fn collect(
 pub const GIT_TIMEOUT: usize = 15;
 pub const MAX_UNTRACKED_FILES: usize = 50;
 
+crate::native::inputs::assign! {
+    Result {
+        set_empty ["empty"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

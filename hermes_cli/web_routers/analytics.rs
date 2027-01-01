@@ -58,3 +58,17 @@ crate::native::inputs::fields! {
         output_tokens || 0,
     }
 }
+
+crate::native::inputs::assign! {
+    Row {
+        set_tool_calls ["tool_calls"] => 0,
+    }
+    Target {
+        set_avg_tokens_per_session ["avg_tokens_per_session"],
+        set_last_used_at ["last_used_at"],
+        set_sessions ["sessions"],
+    }
+    Totals {
+        set_distinct_models ["distinct_models"],
+    }
+}

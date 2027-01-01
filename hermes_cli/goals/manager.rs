@@ -561,6 +561,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Common {
+        set_response ["response"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

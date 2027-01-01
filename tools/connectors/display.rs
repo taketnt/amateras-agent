@@ -71,3 +71,9 @@ crate::native::inputs::fields! {
         settled_by,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_said ["said"],
+    }
+}

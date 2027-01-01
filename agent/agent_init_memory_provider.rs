@@ -113,3 +113,16 @@ crate::native::inputs::required! {
         platform,
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_agent_identity ["agent_identity"],
+        set_cwd ["cwd"],
+        set_notice_callback ["notice_callback"],
+        set_parent_session_id ["parent_session_id"],
+        set_session_title ["session_title"],
+        set_session_title_source ["session_title_source"],
+        set_status_callback ["status_callback"],
+        set_warning_callback ["warning_callback"],
+    }
+}

@@ -478,6 +478,13 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Out {
+        set_reasoning_details ["reasoning_details"],
+        set_tool_calls ["tool_calls"],
+    }
+}
+
 #[cfg(test)]
 mod wire_tests {
     use super::*;

@@ -147,6 +147,22 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Report {
+        set_auxiliary ["auxiliary"],
+        set_failed ["failed"],
+        set_failure ["failure"],
+        set_service_tier ["service_tier"],
+        set_total_including_auxiliary ["total_including_auxiliary"],
+    }
+    Result {
+        set_auxiliary_usage ["auxiliary_usage"],
+    }
+    Totals {
+        set_total_tokens ["total_tokens"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

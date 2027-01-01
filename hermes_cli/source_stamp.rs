@@ -90,6 +90,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Stamp {
+        set_adopted_at ["adoptedAt"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

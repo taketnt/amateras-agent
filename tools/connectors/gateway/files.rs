@@ -359,6 +359,19 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Args {
+        set_materialize ["materialize"] => true,
+    }
+    Error {
+        set_details ["details"],
+        set_hint ["hint"] => "Pass a permitted local file path.",
+    }
+    Saved {
+        set_data ["data"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

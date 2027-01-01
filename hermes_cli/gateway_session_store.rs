@@ -387,6 +387,30 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Fence {
+        set_expected_generation ["expected_generation"],
+    }
+    Fields {
+        set_toolsets ["toolsets"],
+    }
+    Params {
+        set_cwd ["cwd"],
+        set_request_id ["request_id"],
+        set_row_cwd ["row_cwd"],
+        set_source ["source"],
+        set_title ["title"],
+    }
+    Policy {
+        set_run_budget ["run_budget"],
+        set_verbose ["verbose"] => true,
+    }
+    Prepared {
+        set_child ["child"],
+        set_params ["params"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

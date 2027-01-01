@@ -168,3 +168,11 @@ crate::native::inputs::fields! {
         timeout_note => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_note ["note"],
+        set_notify_on_complete ["notify_on_complete"] => true,
+        set_timeout_note ["timeout_note"],
+    }
+}

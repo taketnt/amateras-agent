@@ -243,3 +243,18 @@ crate::native::inputs::fields! {
         task_id || "default",
     }
 }
+
+crate::native::inputs::assign! {
+    DeliveryMetadata {
+        set_direct_messages_topic_id ["direct_messages_topic_id"],
+        set_telegram_dm_topic_reply_fallback ["telegram_dm_topic_reply_fallback"] => true,
+        set_telegram_reply_to_message_id ["telegram_reply_to_message_id"],
+    }
+    Extra {
+        set_note ["note"],
+        set_requested_kind ["requested_kind"],
+    }
+    Metadata {
+        set_artifacts ["artifacts"],
+    }
+}

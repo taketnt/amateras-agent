@@ -256,3 +256,13 @@ crate::native::inputs::fields! {
         sandbox_key => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Record {
+        set_command ["command"],
+        set_output ["output"],
+    }
+    Result {
+        set_admission ["admission"] => "recorded",
+    }
+}

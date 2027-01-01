@@ -278,6 +278,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Row {
+        set_absorbed_row_ids ["_absorbed_row_ids"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

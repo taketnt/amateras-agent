@@ -256,3 +256,19 @@ crate::native::inputs::fields! {
         enabled => true,
     }
 }
+
+crate::native::inputs::assign! {
+    Extra {
+        set_discovery_error ["discovery_error"],
+    }
+    Kwargs {
+        set_cfg ["cfg"],
+        set_client_redirect_uri ["client_redirect_uri"],
+        set_env ["env"],
+        set_on_commit ["on_commit"],
+    }
+    Payload {
+        set_note ["note"],
+        set_status ["status"],
+    }
+}

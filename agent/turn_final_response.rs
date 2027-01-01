@@ -391,3 +391,14 @@ crate::native::inputs::edits! {
         pop_length_continuation_nudge remove ["_length_continuation_nudge"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    FinalMsg {
+        set_api_content ["api_content"],
+        set_content ["content"],
+        set_dropped_toolcall_nudge ["_dropped_toolcall_nudge"] => true,
+    }
+    InterimMsg {
+        set_api_content ["api_content"],
+    }
+}

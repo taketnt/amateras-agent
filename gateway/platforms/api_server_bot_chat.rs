@@ -255,3 +255,9 @@ crate::native::inputs::fields! {
         chat_id || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Current {
+        set_status ["status"] => "claimed",
+    }
+}

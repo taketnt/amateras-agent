@@ -190,3 +190,12 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::assign! {
+    Message {
+        set_db_row_snapshot ["_db_row_snapshot"],
+        set_message_uid ["message_uid"],
+        set_tool_call_uid ["_tool_call_uid"],
+        set_tool_call_uids ["_tool_call_uids"],
+    }
+}

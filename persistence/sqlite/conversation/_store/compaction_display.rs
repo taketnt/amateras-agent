@@ -380,3 +380,9 @@ crate::native::inputs::selectors! {
         absorbed_message_uids ["absorbed_message_uids"],
     }
 }
+
+crate::native::inputs::assign! {
+    Msg {
+        set_display_metadata ["display_metadata"],
+    }
+}

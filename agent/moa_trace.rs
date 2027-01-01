@@ -57,3 +57,9 @@ crate::native::inputs::edits! {
         pop_input_messages remove ["input_messages"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Trace {
+        set_output ["output"],
+    }
+}

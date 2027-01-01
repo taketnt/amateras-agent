@@ -815,6 +815,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Out {
+        set_rate_limit_agent ["rate_limit_agent"],
+        set_rate_limit_agent_route ["rate_limit_agent_route"],
+        set_rate_limit_model_override ["rate_limit_model_override"],
+        set_rate_limit_provider_override ["rate_limit_provider_override"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

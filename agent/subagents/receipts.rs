@@ -487,3 +487,16 @@ crate::native::inputs::fields! {
         sibling_edits,
     }
 }
+
+crate::native::inputs::assign! {
+    Checks {
+        set_sibling_edits ["sibling_edits"] => true,
+    }
+    Out {
+        set_files_changed_total ["files_changed_total"],
+        set_note ["note"],
+    }
+    Run {
+        set_current ["current"] => false,
+    }
+}

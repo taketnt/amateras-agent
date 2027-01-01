@@ -512,3 +512,19 @@ crate::native::inputs::fields! {
         user_char_limit => 1375,
     }
 }
+
+crate::native::inputs::assign! {
+    ClientKwargs {
+        set_args ["args"],
+        set_base_url ["base_url"],
+        set_command ["command"],
+        set_default_query ["default_query"],
+        set_timeout ["timeout"],
+    }
+    Kwargs {
+        set_timeout ["timeout"],
+    }
+    Overrides {
+        set_extra_body ["extra_body"],
+    }
+}

@@ -426,3 +426,20 @@ crate::native::inputs::fields! {
         result || {},
     }
 }
+
+crate::native::inputs::assign! {
+    Cached {
+        set_pending ["pending"],
+        set_pending_watermark ["_pending_watermark"],
+    }
+    Params {
+        set_admission_ids ["admission_ids"],
+        set_input_ids ["input_ids"],
+    }
+    ResumeParams {
+        set_editor ["editor"],
+    }
+    Submit {
+        set_attachments ["attachments"],
+    }
+}

@@ -79,3 +79,9 @@ pub fn split_command_line(command: &str) -> Result<Vec<String>, &'static str> {
     }
     Ok(tokens.into_iter().map(|v| v.value).collect())
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_error ["error"],
+    }
+}

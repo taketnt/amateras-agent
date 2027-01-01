@@ -205,3 +205,36 @@ crate::native::inputs::edits! {
         pop_reasoning_effort remove ["reasoning_effort"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Cfg {
+        set_auxiliary ["auxiliary"],
+        set_model ["model"],
+    }
+    Config {
+        set_model ["model"],
+        set_model_context_length ["model_context_length"],
+    }
+    DiskModel {
+        set_context_length ["context_length"],
+        set_default ["default"],
+    }
+    Entry {
+        set_category ["category"],
+    }
+    ModelCfg {
+        set_key_env ["key_env"],
+    }
+    Ordered {
+        set_model_context_length ["model_context_length"],
+    }
+    Result {
+        set_reasoning_effort ["reasoning_effort"],
+    }
+    SlotCfg {
+        set_base_url ["base_url"],
+        set_model ["model"],
+        set_provider ["provider"],
+        set_reasoning_effort ["reasoning_effort"],
+    }
+}

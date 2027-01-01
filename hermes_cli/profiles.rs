@@ -265,3 +265,16 @@ crate::native::inputs::edits! {
         pop_multiplex_profiles remove ["multiplex_profiles"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Existing {
+        set_description ["description"],
+        set_description_auto ["description_auto"],
+        set_display_name ["display_name"],
+        set_previous_names ["previous_names"],
+    }
+    Meta {
+        set_previous_names ["previous_names"],
+        set_ui_meta ["ui_meta"],
+    }
+}

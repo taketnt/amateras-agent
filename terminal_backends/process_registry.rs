@@ -673,3 +673,23 @@ crate::native::inputs::edits! {
         setdefault_pager insert ["PAGER"] => "cat",
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_completion_reason ["completion_reason"],
+        set_detached ["detached"] => true,
+        set_exit_code ["exit_code"],
+        set_exited_at ["exited_at"],
+        set_notify_on_complete ["notify_on_complete"] => true,
+        set_persist_on_release ["persist_on_release"] => true,
+        set_session_scoped ["session_scoped"] => true,
+        set_wsl_chain ["wsl_chain"] => true,
+        set_wsl_note ["wsl_note"],
+    }
+    Result {
+        set_command ["command"],
+        set_completion_handoff ["completion_handoff"],
+        set_scope_stop_failed ["scope_stop_failed"],
+        set_timeout_note ["timeout_note"],
+    }
+}

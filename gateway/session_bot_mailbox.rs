@@ -267,3 +267,9 @@ crate::native::inputs::selectors! {
         owner ["owner"],
     }
 }
+
+crate::native::inputs::assign! {
+    Ticket {
+        set_status ["status"] => "queued",
+    }
+}

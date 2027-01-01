@@ -252,6 +252,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Kwargs {
+        set_creationflags ["creationflags"],
+        set_start_new_session ["start_new_session"] => true,
+    }
+    Result {
+        set_covered ["covered"],
+        set_serve_units ["serve_units"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -356,6 +356,34 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_deletions ["deletions"],
+        set_files_changed ["files_changed"],
+        set_insertions ["insertions"],
+        set_workdir ["workdir"],
+    }
+    InitEnv {
+        set_git_config_global ["GIT_CONFIG_GLOBAL"],
+        set_git_config_nosystem ["GIT_CONFIG_NOSYSTEM"] => "1",
+        set_git_config_system ["GIT_CONFIG_SYSTEM"],
+    }
+    Meta {
+        set_created_at ["created_at"],
+        set_hash ["_hash"],
+        set_last_touch ["last_touch"],
+        set_workdir ["workdir"],
+    }
+    Result {
+        set_empty ["empty"] => true,
+        set_failed_deletes ["failed_deletes"],
+        set_file ["file"],
+        set_restored_files ["restored_files"],
+        set_skipped_oversize ["skipped_oversize"],
+        set_skipped_user_edits ["skipped_user_edits"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1335,6 +1335,64 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    ApiMsg {
+        set_content ["content"],
+    }
+    Current {
+        set_event ["event"],
+    }
+    DeltasWereSent {
+        set_yes ["yes"],
+    }
+    Diag {
+        set_bytes ["bytes"],
+        set_chunks ["chunks"],
+        set_finish_reason_seen ["finish_reason_seen"] => true,
+        set_first_chunk_at ["first_chunk_at"],
+        set_serving_provider ["serving_provider"],
+    }
+    FirstDeltaFired {
+        set_done ["done"],
+    }
+    LastChunkTime {
+        set_t ["t"],
+    }
+    ManagedStreamHolder {
+        set_stream ["stream"],
+    }
+    Merged {
+        set_require_parameters ["require_parameters"],
+        set_sort ["sort"],
+    }
+    Msg {
+        set_reasoning_content ["reasoning_content"],
+        set_reasoning_details ["reasoning_details"],
+        set_tool_calls ["tool_calls"],
+    }
+    NormalizedError {
+        set_code ["code"],
+    }
+    Overrides {
+        set_extra_body ["extra_body"],
+    }
+    ProviderToolInFlight {
+        set_yes ["yes"] => true,
+    }
+    Result {
+        set_error ["error"],
+        set_partial_tool_names ["partial_tool_names"] => [],
+        set_response ["response"],
+    }
+    SummaryKwargs {
+        set_moa_prepared_request ["_moa_prepared_request"],
+    }
+    TcDict {
+        set_codex_output_index ["_codex_output_index"],
+        set_extra_content ["extra_content"],
+    }
+}
+
 #[cfg(test)]
 mod chat_recovery_tests {
     use super::*;

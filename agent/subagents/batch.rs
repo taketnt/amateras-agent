@@ -161,3 +161,29 @@ crate::native::inputs::edits! {
         pop_child_role remove ["_child_role"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Combined {
+        set_delegation_id ["delegation_id"],
+        set_group ["group"],
+        set_live_transcripts ["live_transcripts"],
+        set_process_notes ["process_notes"],
+    }
+    Entry {
+        set_live_transcript ["live_transcript"],
+        set_reason ["reason"],
+        set_subagent_id ["subagent_id"],
+    }
+    Payload {
+        set_control_hint ["control_hint"],
+        set_inline_results ["inline_results"],
+        set_live_transcripts ["live_transcripts"],
+        set_live_transcripts_hint ["live_transcripts_hint"],
+        set_refused ["refused"],
+        set_subagent_ids ["subagent_ids"],
+        set_units ["units"],
+    }
+    Result {
+        set_note ["note"],
+    }
+}

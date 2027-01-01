@@ -232,3 +232,9 @@ crate::native::inputs::required! {
         home,
     }
 }
+
+crate::native::inputs::assign! {
+    Handoff {
+        set_detached ["detached"] => true,
+    }
+}

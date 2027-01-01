@@ -68,3 +68,9 @@ crate::native::inputs::fields! {
         task_tier_overrides,
     }
 }
+
+crate::native::inputs::assign! {
+    Cleaned {
+        set_extra_body ["extra_body"],
+    }
+}

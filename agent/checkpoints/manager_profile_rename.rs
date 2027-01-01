@@ -134,6 +134,12 @@ pub fn migrate_profile_checkpoint_projects(
     Ok(result)
 }
 
+crate::native::inputs::assign! {
+    Result {
+        set_errors ["errors"] => 1,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

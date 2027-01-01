@@ -212,3 +212,14 @@ crate::native::inputs::fields! {
         providers,
     }
 }
+
+crate::native::inputs::assign! {
+    Frozen {
+        set_model ["model"],
+    }
+    Resolved {
+        set_custom_providers ["custom_providers"],
+        set_profile_custom_count ["_profile_custom_count"],
+        set_providers ["providers"],
+    }
+}

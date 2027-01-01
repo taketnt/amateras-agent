@@ -59,6 +59,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Retained {
+        set_detail ["detail"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

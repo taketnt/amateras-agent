@@ -128,3 +128,160 @@ crate::native::inputs::normalized! {
         type_field_strip_lower ["type"] trim_lower false true => "",
     }
 }
+
+use serde_json::json;
+use std::collections::BTreeMap;
+pub fn title(name: &str) -> String {
+    name.split(['_', '-', ' '])
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            let mut chars = s.chars();
+            format!(
+                "{}{}",
+                chars.next().unwrap().to_uppercase(),
+                chars.as_str().to_lowercase()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+pub fn stringify(v: &Value) -> String {
+    match v {
+        Value::Null => String::new(),
+        Value::String(s) => s.clone(),
+        _ => v.to_string(),
+    }
+}
+pub fn coerce_bool(value: &Value, default: bool) -> Result<bool, u16> {
+    match value {
+        Value::Bool(b) => Ok(*b),
+        Value::Null => Ok(default),
+        Value::Number(n) => Ok(n.as_f64() != Some(0.0)),
+        Value::String(s) if s.is_empty() => Ok(default),
+        Value::String(s) => crate::utils::booleans::parse_bool_token(s).ok_or(400),
+        _ => Err(400),
+    }
+}
+fn field_kind(raw: &Value, options: &[Value]) -> &'static str {
+    let hint = raw["kind"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .or_else(|| raw["type"].as_str())
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let default = &raw["default"];
+    if raw["secret"] == true || hint == "secret" {
+        "secret"
+    } else if !options.is_empty() {
+        "select"
+    } else if matches!(hint.as_str(), "boolean" | "bool") || default.is_boolean() {
+        "boolean"
+    } else if matches!(hint.as_str(), "integer" | "int") || default.is_i64() || default.is_u64() {
+        "integer"
+    } else if matches!(hint.as_str(), "float" | "number") || default.is_f64() {
+        "number"
+    } else {
+        "text"
+    }
+}
+fn options(raw: &Value) -> Vec<Value> {
+    raw["choices"].as_array().filter(|a|!a.is_empty()).or_else(||raw["options"].as_array()).into_iter().flatten().map(|o|{
+ let v=if o.is_object(){stringify(&o["value"])}else{stringify(o)};
+ json!({"value":v,"label":o["label"].as_str().unwrap_or(&v),"description":o["description"].as_str().unwrap_or_default()})
+ }).collect()
+}
+pub fn normalize_schema(schema: &Value) -> Vec<Value> {
+    provider_schema(schema).into_iter().filter_map(|raw|{
+ let key=raw["key"].as_str()?.trim();
+ if key.is_empty(){return None}
+ let options=options(raw);
+ let mut field=json!({"key":key,"label":raw["label"].as_str().filter(|s|!s.is_empty()).map(str::to_owned).unwrap_or_else(||title(key)),
+ "kind":field_kind(raw,&options),"options":options,"required":raw["required"]==true,
+ "default":raw.get("default").cloned().unwrap_or(json!("")),
+ "when":raw["when"].as_object(),"_env_key":raw["env_var"].as_str().filter(|s|!s.is_empty())});
+ for key in ["url","description","placeholder"]{field[key]=raw[key].as_str().unwrap_or_default().into()}
+ for key in ["minimum","maximum","step"]{field[key]=raw[key].clone()}
+ Some(field)
+ }).collect()
+}
+pub fn existing_values(name: &str, legacy: &Value, flat: &Value, config: &Value) -> Value {
+    let mut data = serde_json::Map::new();
+    let memory = &config["memory"];
+    for source in [&memory["provider_config"], legacy, flat, &memory[name]] {
+        if let Some(map) = source.as_object() {
+            data.extend(map.clone())
+        }
+    }
+    if name == "holographic" {
+        if let Some(map) = config["plugins"]["hermes-memory-store"].as_object() {
+            data.extend(map.clone())
+        }
+    }
+    Value::Object(data)
+}
+pub fn allowed(field: &Value, v: &str) -> bool {
+    field["options"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|o| o["value"] == v)
+}
+pub fn default_value(field: &Value) -> Result<Value, u16> {
+    if field["kind"] == "boolean" {
+        Ok(coerce_bool(&field["default"], false)?.into())
+    } else {
+        Ok(field.get("default").cloned().unwrap_or(json!("")))
+    }
+}
+pub fn field_value(
+    field: &Value,
+    data: &Value,
+    env: &BTreeMap<String, String>,
+) -> Result<Value, u16> {
+    let kind = &field["kind"];
+    if kind == "secret" {
+        return Ok(json!(""));
+    }
+    let key = field["key"].as_str().ok_or(400u16)?;
+    let fallback = default_value(field)?;
+    let value = if !data[key].is_null() && data[key] != "" {
+        data[key].clone()
+    } else if let Some(s) = field["_env_key"]
+        .as_str()
+        .and_then(|k| env.get(k))
+        .filter(|s| !s.is_empty())
+    {
+        json!(s)
+    } else {
+        fallback.clone()
+    };
+    if kind == "boolean" {
+        return Ok(coerce_bool(&value, false)?.into());
+    }
+    let text = stringify(&value);
+    if kind == "select" && !allowed(field, &text) {
+        return Ok(stringify(&fallback).into());
+    }
+    Ok(text.into())
+}
+pub fn field_visible(
+    field: &Value,
+    data: &Value,
+    env: &BTreeMap<String, String>,
+    fields: &[Value],
+) -> Result<bool, u16> {
+    if let Some(deps) = field["when"].as_object() {
+        for (k, expected) in deps {
+            let actual = if let Some(dep) = fields.iter().find(|d| d["key"] == *k) {
+                field_value(dep, data, env)?
+            } else {
+                data[k].clone()
+            };
+            if stringify(&actual) != stringify(expected) {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
+}

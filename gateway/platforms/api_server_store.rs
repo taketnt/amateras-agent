@@ -191,3 +191,434 @@ crate::native::inputs::checks! {
         role_is_assistant ["role"] eq => "assistant",
     }
 }
+
+// HTTP sessions share the local gateway's authenticated namespace. Store
+// prompts separately from the client document and retain deleted IDs as fences.
+use super::api_server_run_idempotency::Store;
+use super::api_server_runs::{now, Failure};
+use rusqlite::{params, OptionalExtension};
+
+const UNAVAILABLE: Failure = (503, "session_db_unavailable");
+const MISSING: Failure = (404, "session_not_found");
+const INVALID_ID: Failure = (400, "invalid_session_id");
+const INVALID_TITLE: Failure = (400, "invalid_title");
+const INVALID_FIELD: Failure = (400, "invalid_session_field");
+type Api<T> = Result<T, Failure>;
+
+trait StorageResult<T> {
+    fn stored(self) -> Api<T>;
+}
+impl<T> StorageResult<T> for rusqlite::Result<T> {
+    fn stored(self) -> Api<T> {
+        self.map_err(|_| UNAVAILABLE)
+    }
+}
+pub(super) fn session_schema(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "
+    CREATE TABLE IF NOT EXISTS api_sessions(
+        scope TEXT NOT NULL, id TEXT NOT NULL, doc TEXT, prompt TEXT,
+        PRIMARY KEY(scope,id));
+    CREATE UNIQUE INDEX IF NOT EXISTS api_session_titles ON api_sessions(
+        scope,json_extract(doc,'$.title')) WHERE doc IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS api_session_activity ON api_sessions(
+        scope,json_extract(doc,'$.last_active') DESC,id) WHERE doc IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS api_messages(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL,
+        session_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL,
+        timestamp REAL NOT NULL);
+    CREATE INDEX IF NOT EXISTS api_history ON api_messages(scope,session_id,id);",
+    )
+}
+
+fn decode_component(raw: &str, query: bool) -> Api<String> {
+    let error = (400, "invalid_encoding");
+    let mut bytes = raw.bytes();
+    let mut result = Vec::new();
+    while let Some(b) = bytes.next() {
+        result.push(match b {
+            b'%' => {
+                let mut digit = || {
+                    bytes
+                        .next()
+                        .and_then(|n| (n as char).to_digit(16))
+                        .ok_or(error)
+                };
+                (digit()? * 16 + digit()?) as u8
+            }
+            b'+' if query => b' ',
+            _ => b,
+        });
+    }
+    String::from_utf8(result).map_err(|_| error)
+}
+fn parse_query(raw: &str) -> Api<Value> {
+    let mut out = json!({});
+    for pair in raw.split('&').filter(|s| !s.is_empty()) {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        let key = decode_component(k, true)?;
+        if out.get(&key).is_none() {
+            out[key] = decode_component(v, true)?.into();
+        }
+    }
+    Ok(out)
+}
+fn check_id(id: &str) -> Api<()> {
+    if id.is_empty()
+        || id.len() > 256
+        || id.trim() != id
+        || matches!(id, "." | "..")
+        || id.contains(['/', '\\', '?', '#', '%'])
+        || id.chars().any(char::is_control)
+    {
+        Err(INVALID_ID)
+    } else {
+        Ok(())
+    }
+}
+fn session_title(raw: &Value) -> Api<Option<String>> {
+    if raw.is_null() {
+        return Ok(None);
+    }
+    crate::persistence::sqlite::conversation::_store::titles::sanitize_title(Some(
+        raw.as_str().ok_or(INVALID_TITLE)?,
+    ))
+    .map_err(|_| INVALID_TITLE)
+}
+fn source(raw: &Value) -> String {
+    let s = raw.as_str().unwrap_or_default().trim().to_ascii_lowercase();
+    match s.as_str() {
+        "browser" => "hermes_browser".into(),
+        "cli" | "desktop" | "dashboard" | "telegram" | "discord" | "slack" | "hermes_browser" => s,
+        _ => "api_server".into(),
+    }
+}
+fn session_value(raw: String) -> Api<Value> {
+    serde_json::from_str::<Value>(&raw)
+        .ok()
+        .filter(Value::is_object)
+        .ok_or(UNAVAILABLE)
+}
+fn live_doc(db: &Connection, scope: &str, id: &str) -> Api<Value> {
+    let raw = db
+        .query_row(
+            "SELECT doc FROM api_sessions WHERE scope=? AND id=? AND doc IS NOT NULL",
+            params![scope, id],
+            |r| r.get(0),
+        )
+        .optional()
+        .stored()?
+        .ok_or(MISSING)?;
+    session_value(raw)
+}
+fn title_free(db: &Connection, scope: &str, id: &str, title: &Value) -> Api<bool> {
+    let Some(name) = title.as_str() else {
+        return Ok(true);
+    };
+    db.query_row("SELECT NOT EXISTS(SELECT 1 FROM api_sessions WHERE scope=? AND id!=? AND doc IS NOT NULL AND json_extract(doc,'$.title')=?)",params![scope,id,name],|r|r.get(0)).stored()
+}
+fn save_doc(db: &Connection, scope: &str, id: &str, doc: &Value) -> Api<()> {
+    if !title_free(db, scope, id, &doc["title"])? {
+        return Err(INVALID_TITLE);
+    }
+    let changed = db
+        .execute(
+            "UPDATE api_sessions SET doc=? WHERE scope=? AND id=? AND doc IS NOT NULL",
+            params![doc.to_string(), scope, id],
+        )
+        .stored()?;
+    if changed != 1 {
+        return Err(MISSING);
+    }
+    Ok(())
+}
+fn patch(db: &Connection, scope: &str, id: &str, mut doc: Value, body: &Value) -> Api<Value> {
+    let fields = body.as_object().ok_or(INVALID_FIELD)?;
+    for (key, v) in fields {
+        match key.as_str() {
+            "title" => doc["title"] = json!(session_title(v)?),
+            "pinned" | "hidden" | "archived" | "unread" => {
+                doc[key] = v.as_bool().ok_or(INVALID_FIELD)?.into();
+            }
+            "end_reason" => {
+                let reason = v.as_str().ok_or(INVALID_FIELD)?.trim();
+                if !reason.is_empty() && doc["ended_at"].is_null() {
+                    doc["ended_at"] = now().into();
+                    doc["end_reason"] = reason.into();
+                }
+            }
+            _ => return Err((400, "unsupported_session_field")),
+        }
+    }
+    if body["pinned"] == true {
+        doc["hidden"] = false.into();
+    } else if body["hidden"] == true {
+        doc["pinned"] = false.into();
+    }
+    save_doc(db, scope, id, &doc)?;
+    Ok(doc)
+}
+
+fn create(db: &Connection, scope: &str, body: &Value, parent: Option<Value>) -> Api<Value> {
+    let fields = body.as_object().ok_or(INVALID_FIELD)?;
+    for key in fields.keys() {
+        if !matches!(key.as_str(), "id" | "session_id" | "title")
+            && (parent.is_some() || !matches!(key.as_str(), "source" | "system_prompt"))
+        {
+            return Err((400, "unsupported_session_field"));
+        }
+    }
+    let stamp = now();
+    let id = match body.get("id").or_else(|| body.get("session_id")) {
+        Some(value) => value.as_str().ok_or(INVALID_ID)?.trim().to_owned(),
+        None => db
+            .query_row(
+                "SELECT 'api_'||?||'_'||lower(hex(randomblob(8)))",
+                [stamp as u64],
+                |r| r.get(0),
+            )
+            .stored()?,
+    };
+    check_id(&id)?;
+    if let Some(deleted) = db
+        .query_row(
+            "SELECT doc IS NULL FROM api_sessions WHERE scope=? AND id=?",
+            params![scope, id],
+            |r| r.get::<_, bool>(0),
+        )
+        .optional()
+        .stored()?
+    {
+        return Err((
+            409,
+            if deleted {
+                "session_deleted"
+            } else {
+                "session_exists"
+            },
+        ));
+    }
+    let mut title = json!(session_title(&body["title"])?);
+    let prompt = if let Some(old) = &parent {
+        if body["title"].is_null() {
+            let base = old["title"].as_str().unwrap_or("fork");
+            for i in 2u64.. {
+                let suffix = format!(" #{i}");
+                title = format!(
+                    "{}{}",
+                    base.chars().take(100 - suffix.len()).collect::<String>(),
+                    suffix
+                )
+                .into();
+                if title_free(db, scope, &id, &title)? {
+                    break;
+                }
+            }
+        }
+        db.query_row(
+            "SELECT prompt FROM api_sessions WHERE scope=? AND id=?",
+            params![scope, old["id"].as_str()],
+            |r| r.get::<_, Option<String>>(0),
+        )
+        .stored()?
+    } else {
+        match body.get("system_prompt") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(v.as_str().ok_or((400, "invalid_system_prompt"))?.to_owned()),
+        }
+    };
+    if !title_free(db, scope, &id, &title)? {
+        return Err(INVALID_TITLE);
+    }
+    let mut doc = json!({"id":id,"title":title,"source":source(&body["source"]),"parent_session_id":null,
+        "started_at":stamp,"last_active":stamp,"ended_at":null,"end_reason":null,"preview":null,
+        "pinned":false,"archived":false,"hidden":false,"unread":false,"message_count":0,"tool_call_count":0,
+        "input_tokens":0,"output_tokens":0,"api_call_count":0,"has_model_config":false,
+        "has_system_prompt":prompt.as_ref().is_some_and(|s|!s.is_empty()),"is_internal_child":false});
+    if let Some(mut old) = parent {
+        let prior = old["id"].as_str().ok_or(UNAVAILABLE)?.to_owned();
+        doc["parent_session_id"] = prior.clone().into();
+        doc["preview"] = old["preview"].clone();
+        doc["message_count"]=db.execute("INSERT INTO api_messages(scope,session_id,role,content,timestamp)
+            SELECT scope,?1,role,content,timestamp FROM api_messages WHERE scope=?2 AND session_id=?3 ORDER BY id",
+            params![id,scope,prior]).stored()?.into();
+        if old["ended_at"].is_null() {
+            old["end_reason"] = "branched".into();
+            old["ended_at"] = stamp.into();
+            save_doc(db, scope, &prior, &old)?;
+        }
+    }
+    db.execute(
+        "INSERT INTO api_sessions(scope,id,doc,prompt) VALUES(?,?,?,?)",
+        params![scope, id, doc.to_string(), prompt],
+    )
+    .stored()?;
+    Ok(doc)
+}
+
+fn list(db: &Connection, scope: &str, q: &Value) -> Api<Value> {
+    let number = |key: &str, default: i64, max: i64| {
+        q[key]
+            .as_str()
+            .and_then(|s| s.trim().parse::<i64>().ok())
+            .filter(|n| *n >= 0)
+            .unwrap_or(default)
+            .min(max)
+    };
+    let limit = number("limit", 50, 200);
+    let offset = number("offset", 0, 1_000_000);
+    let text = |k: &str| q[k].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let title = text("title");
+    let hidden = title.is_some()
+        && super::api_server_request_options::coerce_request_bool(&q["include_hidden"], false);
+    let source = text("source");
+    let mut stmt=db.prepare("WITH visible AS (
+        SELECT id,doc,json_extract(doc,'$.last_active') AS activity,json_extract(doc,'$.pinned') AS pin
+        FROM api_sessions WHERE scope=?1 AND doc IS NOT NULL AND json_extract(doc,'$.archived')=0
+        AND (?2 OR json_extract(doc,'$.hidden')=0)
+        AND (?3 IS NULL OR json_extract(doc,'$.title')=?3)
+        AND (?4 IS NULL OR json_extract(doc,'$.source')=?4)
+        ), windowed AS (SELECT * FROM visible WHERE pin=0 ORDER BY activity DESC,id LIMIT ?5 OFFSET ?6)
+        SELECT doc,pin,activity,id FROM windowed UNION ALL
+        SELECT doc,pin,activity,id FROM visible WHERE pin=1 ORDER BY pin DESC,activity DESC,id").stored()?;
+    let mut data = vec![];
+    let mut count = 0;
+    for row in stmt
+        .query_map(params![scope, hidden, title, source, limit, offset], |r| {
+            r.get::<_, String>(0)
+        })
+        .stored()?
+    {
+        let doc = session_value(row.stored()?)?;
+        if doc["pinned"] != true {
+            count += 1;
+        }
+        data.push(doc);
+    }
+    Ok(json!({"object":"list","data":data,"limit":limit,"offset":offset,"has_more":count>=limit}))
+}
+fn messages(db: &Connection, scope: &str, id: &str, q: &Value, single: Option<&str>) -> Api<Value> {
+    use crate::persistence::core::identity::MessageId;
+    let missing = (404, "message_not_found");
+    let invalid = (400, "invalid_pagination");
+    let read = transcript_read(q).map_err(|_| invalid)?;
+    let requested = single
+        .map(|s| s.parse::<i64>().ok().filter(|n| *n > 0).ok_or(missing))
+        .transpose()?;
+    let limit = read.limit.unwrap_or(500);
+    let before = if let Some(cursor) = &read.before_cursor {
+        if cursor.lineage_tag != TranscriptCursor::lineage_tag_for(id)
+            || cursor.position != cursor.durable_id.0
+        {
+            return Err(invalid);
+        }
+        Some(cursor.position)
+    } else {
+        None
+    };
+    let direction = if read.latest { "DESC" } else { "ASC" };
+    let mut stmt = db
+        .prepare(&format!(
+            "SELECT id,role,content,timestamp FROM api_messages
+        WHERE scope=? AND session_id=? AND (?3 IS NULL OR id<?3) AND (?4 IS NULL OR id=?4)
+        ORDER BY id {direction} LIMIT ?5 OFFSET ?6"
+        ))
+        .stored()?;
+    let mut rows = stmt
+        .query_map(
+            params![scope, id, before, requested, limit + 1, read.offset],
+            |r| {
+                Ok(
+                    json!({"id":r.get::<_,i64>(0)?,"session_id":id,"role":r.get::<_,String>(1)?,
+            "content":r.get::<_,String>(2)?,"timestamp":r.get::<_,f64>(3)?}),
+                )
+            },
+        )
+        .stored()?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .stored()?;
+    if requested.is_some() {
+        return Ok(
+            json!({"object":"amateras.message","session_id":id,"data":rows.pop().ok_or(missing)?}),
+        );
+    }
+    let more = rows.len() > limit as usize;
+    rows.truncate(limit as usize);
+    let mut page = json!({"limit":limit,"offset":read.offset,"order":if read.latest{"latest"}else{"oldest"},"returned":rows.len()});
+    if read.latest {
+        rows.reverse();
+        page["has_more"] = more.into();
+        page["next_cursor"] = Value::Null;
+        if let Some(pos) = rows.first().filter(|_| more).and_then(|r| r["id"].as_i64()) {
+            page["next_cursor"] = TranscriptCursor::for_lineage(pos, MessageId(pos), read.view, id)
+                .and_then(|c| c.encode())
+                .map_err(|_| invalid)?
+                .into();
+        }
+    }
+    Ok(json!({"object":"list","data":rows,"session_id":id,"pagination":page}))
+}
+
+impl Store {
+    pub(super) fn session_request(
+        &self,
+        method: &str,
+        url: &str,
+        body: &Value,
+    ) -> Api<(u16, Value)> {
+        let (path, query) = url.split_once('?').unwrap_or((url, ""));
+        let query = parse_query(query)?;
+        let scope = &self.scope;
+        let mut db = self.db.lock().unwrap();
+        let tx = db.transaction().stored()?;
+        let unsupported = (405, "method_not_allowed");
+        let (code, doc) = if path == "/api/sessions" {
+            match method {
+                "GET" => return Ok((200, list(&tx, scope, &query)?)),
+                "POST" => (201, create(&tx, scope, body, None)?),
+                _ => return Err(unsupported),
+            }
+        } else {
+            let mut parts = path
+                .strip_prefix("/api/sessions/")
+                .ok_or(MISSING)?
+                .split('/');
+            let id = decode_component(parts.next().ok_or(INVALID_ID)?, false)?;
+            check_id(&id)?;
+            let doc = live_doc(&tx, scope, &id)?;
+            let rest = parts.collect::<Vec<_>>();
+            match (method, rest.as_slice()) {
+                ("GET", []) => (200, doc),
+                ("PATCH", []) => (200, patch(&tx, scope, &id, doc, body)?),
+                ("POST", ["fork"]) => (201, create(&tx, scope, body, Some(doc))?),
+                ("GET", ["messages"]) => {
+                    return Ok((200, messages(&tx, scope, &id, &query, None)?))
+                }
+                ("GET", ["messages", mid]) => {
+                    return Ok((200, messages(&tx, scope, &id, &json!({}), Some(mid))?))
+                }
+                ("DELETE", []) => {
+                    tx.execute(
+                        "DELETE FROM api_messages WHERE scope=? AND session_id=?",
+                        params![scope, id],
+                    )
+                    .stored()?;
+                    tx.execute(
+                        "UPDATE api_sessions SET doc=NULL,prompt=NULL WHERE scope=? AND id=?",
+                        params![scope, id],
+                    )
+                    .stored()?;
+                    tx.commit().stored()?;
+                    return Ok((
+                        200,
+                        json!({"object":"hermes.session.deleted","id":id,"deleted":true}),
+                    ));
+                }
+                (_, []) => return Err(unsupported),
+                _ => return Err((404, "not_found")),
+            }
+        };
+        tx.commit().stored()?;
+        Ok((code, json!({"object":"hermes.session","session":doc})))
+    }
+}

@@ -36,8 +36,8 @@ pub(super) struct StoredTurn {
 }
 
 pub(super) struct Store {
-    scope: String,
-    db: Mutex<Connection>,
+    pub(super) scope: String,
+    pub(super) db: Mutex<Connection>,
 }
 fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
@@ -139,6 +139,7 @@ impl Store {
                 DELETE FROM conversation_heads WHERE scope=OLD.scope AND response_id=OLD.id;
             END;",
         )?;
+        super::api_server_store::session_schema(&tx)?;
         tx.execute_batch(&format!("CREATE INDEX IF NOT EXISTS terminal_by_time ON run_idempotency(scope,({SETTLED_AT})) WHERE active=0;"))?;
         {
             let mut q =

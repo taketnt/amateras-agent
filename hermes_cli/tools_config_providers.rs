@@ -322,6 +322,114 @@ crate::native::inputs::normalized! {
     }
 }
 
+pub(crate) fn config_changes(before: &Value, after: &Value) -> Value {
+    fn walk(old: &Value, new: &Value, prefix: &str, out: &mut Value) {
+        let keys = old
+            .as_object()
+            .into_iter()
+            .chain(new.as_object())
+            .flat_map(|o| o.keys())
+            .collect::<BTreeSet<_>>();
+        for key in keys {
+            let path = format!("{prefix}{key}");
+            let (a, b) = (&old[key], &new[key]);
+            if a == b {
+                continue;
+            }
+            if (a.is_object() && b.is_null()) || (b.is_object() && (a.is_null() || a.is_object())) {
+                walk(a, b, &format!("{path}."), out)
+            } else {
+                out[path] = b.clone()
+            }
+        }
+    }
+    let mut out = json!({});
+    walk(before, after, "", &mut out);
+    out
+}
+
+pub(crate) fn provider_key<'a>(group: &str, row: &'a Value) -> Option<(&'static str, &'a str)> {
+    let (key, marker) = match group {
+        "browser" if row.get("browser_engine").is_some() => ("engine", "browser_engine"),
+        "browser" => ("cloud_provider", "browser_provider"),
+        "web" => ("backend", "web_backend"),
+        "tts" => ("provider", "tts_provider"),
+        "stt" => ("provider", "stt_provider"),
+        "x_search" => ("provider", "x_search_provider"),
+        "computer_use" => ("backend", "computer_use_backend"),
+        "image_gen" if row.get("image_gen_plugin_name").is_none() => {
+            ("provider", "imagegen_backend")
+        }
+        "image_gen" => ("provider", "image_gen_plugin_name"),
+        "video_gen" => ("provider", "video_gen_plugin_name"),
+        _ => return None,
+    };
+    row[marker]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| (key, s))
+}
+pub fn active_selection(config: &Value, group: &str, row: &Value) -> bool {
+    let Some((key, expected)) = provider_key(group, row) else {
+        return false;
+    };
+    if group == "web" {
+        return web_serving_backends(config).contains(expected);
+    }
+    config[group][key]
+        .as_str()
+        .is_some_and(|s| s.trim().eq_ignore_ascii_case(expected))
+}
+pub fn provider_selection(
+    config: &Value,
+    group: &str,
+    row: &Value,
+    capability: Option<&str>,
+) -> Result<Value, &'static str> {
+    if !config.is_object()
+        || !row["managed_nous_feature"].is_null()
+        || row["requires_nous_auth"] == true
+    {
+        return Err("unsupported provider");
+    }
+    let (key, value) = provider_key(group, row).ok_or("unsupported provider")?;
+    let mut next = config.clone();
+    if !next[group].is_null() && !next[group].is_object() {
+        return Err("invalid provider settings");
+    }
+    if let Some(cap) = capability {
+        if group != "web" || !web_provider_capabilities(value).contains(&cap) {
+            return Err("unsupported capability");
+        }
+        next[group][format!("{cap}_backend")] = value.into();
+        if let Some(tiers) = next[group]["provider_tier"].as_object_mut() {
+            tiers.remove(value);
+        }
+    } else if group == "web" {
+        return select_web_provider(config, value);
+    } else {
+        next[group][key] = value.into();
+        if let Some(obj) = next[group].as_object_mut() {
+            obj.remove("use_gateway");
+        }
+    }
+    Ok(next)
+}
+pub fn provider_selection_keys(config: &Value, group: &str, rows: &[Value]) -> BTreeSet<String> {
+    let mut keys = BTreeSet::new();
+    for row in rows {
+        for base in [config, &json!({})] {
+            if let Ok(next) = provider_selection(base, group, row, None) {
+                if let Some(changes) = config_changes(base, &next).as_object() {
+                    keys.extend(changes.keys().cloned())
+                }
+            }
+        }
+    }
+    keys
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

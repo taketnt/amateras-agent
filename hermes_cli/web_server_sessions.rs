@@ -311,7 +311,7 @@ impl History<'_> {
 
     // Select compact, public metadata only. Resolve large fields for the
     // requested page after sorting and filtering, never for the whole store.
-    fn metadata(&self, id: Option<&str>) -> Result<Vec<Value>, u16> {
+    pub(crate) fn metadata(&self, id: Option<&str>) -> Result<Vec<Value>, u16> {
         let mut fields = String::new();
         let mut stmt = self
             .db

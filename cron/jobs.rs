@@ -1258,6 +1258,40 @@ mod local_store {
     }
 
     impl CronStore {
+        /// A web read must not repair jobs.json or initialize a ledger.
+        pub(crate) fn snapshot(&self) -> Result<Vec<Value>, String> {
+            Ok(self
+                .read()?
+                .0
+                .into_iter()
+                .map(normalize_job_record)
+                .collect())
+        }
+        pub(crate) fn output_files(&self, id: &str) -> Vec<PathBuf> {
+            if matches!(id.trim(), "" | "." | ".." | "unknown")
+                || id.contains(['/', '\\', ':', '\0'])
+            {
+                return vec![];
+            }
+            let base = self.dir.join("output");
+            let folder = base.join(id);
+            if [&self.dir, &base, &folder]
+                .iter()
+                .any(|p| !p.symlink_metadata().is_ok_and(|m| m.is_dir()))
+            {
+                return vec![];
+            }
+            let Ok(entries) = fs::read_dir(folder) else {
+                return vec![];
+            };
+            entries
+                .flatten()
+                .filter(|e| e.file_type().is_ok_and(|k| k.is_file()))
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|ext| ext == "md"))
+                .collect()
+        }
+
         pub fn save_job_output(&self, id: &str, output: &str, keep: usize) -> io::Result<PathBuf> {
             if matches!(id.trim(), "" | "." | "..") || id.contains(['/', '\\', ':', '\0']) {
                 return Err(io::ErrorKind::InvalidInput.into());

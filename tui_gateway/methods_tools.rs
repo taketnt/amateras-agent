@@ -609,3 +609,234 @@ impl<H: Handler, O: ToolChangeOwner> Handler for WithToolSettings<'_, H, O> {
         self.settings.configure(a, p, self.host)
     }
 }
+
+use super::{
+    methods_plugin_catalog::PublishedCatalog, methods_tools_plugin_servers::Registrations,
+};
+use crate::hermes_cli::{
+    plugin_catalog::{adopted, exact_sha},
+    plugin_catalog_presence,
+    plugin_identity::keyed_identity,
+    plugins_cmd::matches_bundled_default_on_kinds,
+    plugins_cmd_catalog::same_source_catalog,
+    plugins_cmd_listing::Selection,
+    plugins_settings::fields::plugin_settings_fields,
+};
+
+/// All maps use canonical loader keys, including when two categories share a leaf name.
+#[derive(Default)]
+pub struct InstalledPlugins {
+    pub entries: Vec<Value>,
+    pub selection: Selection,
+    pub runtime: Registrations,
+    pub settings: BTreeMap<String, Value>,
+    pub present_secrets: BTreeMap<String, Names>,
+    pub installs: BTreeMap<String, Value>,
+}
+
+fn field<'a>(v: &'a Value, key: &str) -> &'a str {
+    v[key].as_str().unwrap_or_default()
+}
+
+impl InstalledPlugins {
+    fn status(&self, entry: &Value, key: &str, keys: &Names) -> &'static str {
+        let names = keyed_identity(key, field(entry, "name"), keys);
+        if !names.is_disjoint(&self.selection.disabled) || entry["removed"] == true {
+            return "disabled";
+        }
+        let default_on = entry["source"] == "bundled"
+            && entry["portable"] != true
+            && !field(entry, "install_dir").is_empty()
+            && matches_bundled_default_on_kinds(field(&entry["manifest"], "kind"));
+        if default_on
+            || !names.is_disjoint(&self.selection.enabled)
+            || !names.is_disjoint(&self.selection.active)
+        {
+            "enabled"
+        } else {
+            "not enabled"
+        }
+    }
+    fn legacy(&self) -> Value {
+        let admitted: Names = self
+            .entries
+            .iter()
+            .filter(|e| adopted(field(e, "name")))
+            .filter_map(|e| e["key"].as_str().map(String::from))
+            .collect();
+        let plugins: Vec<_> = self
+            .runtime
+            .loaded
+            .iter()
+            .filter(|(key, _)| admitted.contains(*key) || adopted(key))
+            .map(|(name, item)| {
+                let version = item.version.as_deref().unwrap_or("?");
+                json!({"name":name,"version":version,"enabled":!item.disabled})
+            })
+            .collect();
+        json!({"plugins":plugins})
+    }
+    fn rows(&self, catalog: &PublishedCatalog) -> Value {
+        let mut entries: Vec<_> = self
+            .entries
+            .iter()
+            .filter(|e| {
+                adopted(field(e, "name"))
+                    && matches!(
+                        field(e, "source"),
+                        "git" | "user" | "project" | "bundled" | "entrypoint"
+                    )
+            })
+            .collect();
+        let key = |e: &Value| {
+            e["key"]
+                .as_str()
+                .unwrap_or_else(|| field(e, "name"))
+                .to_owned()
+        };
+        entries.sort_by_key(|e| {
+            (
+                field(e, "name"),
+                field(e, "version"),
+                field(e, "description"),
+                field(e, "source"),
+                key(e),
+            )
+        });
+        let mut counts = BTreeMap::new();
+        for e in &entries {
+            *counts.entry(key(e)).or_insert(0) += 1;
+        }
+        let keys: Names = self.entries.iter().map(key).collect();
+        let mut tools = self.runtime.ownership();
+        let mut rows = Vec::new();
+        let mut bundled = 0;
+        for entry in entries {
+            let id = key(entry);
+            if id.is_empty() || counts[&id] != 1 {
+                continue;
+            }
+            let source = field(entry, "source");
+            bundled += usize::from(source == "bundled");
+            let dir = field(entry, "install_dir");
+            let portable = entry["portable"] == true;
+            let manifest = &entry["manifest"];
+            let servers = if portable && !dir.is_empty() {
+                self.runtime.rows(&id, manifest)
+            } else {
+                vec![]
+            };
+            let schema = manifest["config_schema"]
+                .as_object()
+                .map(|s| {
+                    plugin_settings_fields(
+                        &id,
+                        s,
+                        self.settings.get(&id).unwrap_or(&Value::Null),
+                        |env| {
+                            self.present_secrets
+                                .get(&id)
+                                .is_some_and(|v| v.contains(env))
+                        },
+                    )
+                })
+                .unwrap_or_default();
+            let mut row = json!({"name":entry["name"],"key":id,"version":field(entry,"version"),
+                "description":field(entry,"description"),"source":source,"status":self.status(entry,&id,&keys),
+                "portable":portable,"install_dir":dir,"has_desktop_half":!dir.is_empty() && entry["has_desktop_half"]==true,
+                "settings_schema":schema,"servers":servers,"tools":tools.remove(&id).unwrap_or_default(),"catalog_default":false});
+            if let Some(install) = self.installs.get(&id).filter(|_| !dir.is_empty()) {
+                for (src, dst) in [("sha", "installed_sha"), ("pinned_sha", "pinned_sha")] {
+                    if exact_sha(field(install, src)) {
+                        row[dst] = install[src].clone();
+                    }
+                }
+                if install["installed_source"].is_string() {
+                    row["installed_source"] = install["installed_source"].clone()
+                }
+                if !field(install, "update_target").is_empty() {
+                    row["update_available"] = json!(true);
+                    row["update_target"] = install["update_target"].clone();
+                }
+                let mut matched = catalog.entries().iter().filter(|item| {
+                    same_source_catalog(item, install)
+                        && (field(install, "catalog_name").is_empty()
+                            || item["name"] == install["catalog_name"])
+                });
+                if let (Some(item), None) = (matched.next(), matched.next()) {
+                    for k in ["name", "tier", "sha", "version", "default"] {
+                        row[format!("catalog_{k}")] = item[k].clone();
+                    }
+                }
+            }
+            rows.push(row)
+        }
+        json!({"user_count":rows.len()-bundled,"bundled_count":bundled,"plugins":rows})
+    }
+}
+
+/// One authenticated snapshot. The host invalidates the lease on profile or registry replacement.
+pub struct WithPlugins<'a, H> {
+    pub host: &'a mut H,
+    pub profile: &'a str,
+    pub subject: &'a str,
+    pub current: &'a dyn Fn() -> bool,
+    pub installed: &'a InstalledPlugins,
+    pub catalog: plugin_catalog_presence::Catalog<'a>,
+    pub removed: &'a [Value],
+}
+impl<H: Handler> Handler for WithPlugins<'_, H> {
+    super::method_ctx::mounted!(host);
+    fn plugin_query(&self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        use crate::gateway::session_controls::fields;
+        a.authorize("session:read", p)?;
+        if a.profile() != self.profile || a.subject() != self.subject || !(self.current)() {
+            return Err(denied());
+        }
+        let published = || PublishedCatalog::new(self.catalog.entries, self.removed);
+        let value = match m {
+            "plugins.list" => {
+                fields(p, &[])?;
+                self.installed.legacy()
+            }
+            "plugins.catalog.lookup" => {
+                fields(p, &["profile", "name"])?;
+                let name = p["name"].as_str().ok_or_else(invalid)?;
+                published().lookup(name)
+            }
+            "plugins.manage" => {
+                let action = p
+                    .get("action")
+                    .map_or(Ok("list"), |v| v.as_str().ok_or_else(invalid))?;
+                match action {
+                    "list" => {
+                        fields(p, &["profile", "action"])?;
+                        self.installed.rows(&published())
+                    }
+                    "onboarding" => {
+                        fields(p, &["profile", "action"])?;
+                        json!({"onboarding":published().presence(&self.catalog).onboarding_entries()})
+                    }
+                    "presence" => {
+                        fields(p, &["profile", "action", "names"])?;
+                        let names = match &p["names"] {
+                            Value::Null => vec![],
+                            Value::Array(values) => values
+                                .iter()
+                                .map(|v| v.as_str().ok_or_else(invalid))
+                                .collect::<ControlResult<Vec<_>>>()?,
+                            _ => return Err(invalid()),
+                        };
+                        json!({"presence":published().presence(&self.catalog).presence_for(&names)})
+                    }
+                    _ => return Err(AuthorityRefusal::new("unknown_method")),
+                }
+            }
+            _ => return Err(AuthorityRefusal::new("unknown_method")),
+        };
+        if !(self.current)() {
+            return Err(denied());
+        }
+        Ok(value)
+    }
+}

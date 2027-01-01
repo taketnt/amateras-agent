@@ -30,6 +30,11 @@ pub trait Handler {
     fn downstream_mut(&mut self) -> Option<&mut dyn Handler> {
         None
     }
+    fn plugin_query(&self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.downstream()
+            .ok_or_else(unknown_method)?
+            .plugin_query(a, m, p)
+    }
     fn configure_tools(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
         self.downstream_mut()
             .ok_or_else(unknown_method)?

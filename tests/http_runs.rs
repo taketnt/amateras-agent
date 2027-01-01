@@ -191,10 +191,17 @@ fn admission_replay_and_events() {
 }
 
 impl Server {
+    // Child::wait drops its stdin handle before waiting. Keep the writer
+    // until the process is gone so a crash cannot race a normal EOF.
+    fn crash(&mut self) {
+        let writer = self.0.stdin.take();
+        self.0.kill().unwrap();
+        self.0.wait().unwrap();
+        drop(writer);
+    }
     fn restart(self, key: &str) -> Self {
         let mut old = self;
-        old.0.kill().unwrap();
-        old.0.wait().unwrap();
+        old.crash();
         Self::launch(std::mem::take(&mut old.2), key)
     }
 }
@@ -238,8 +245,7 @@ const ASK: &str = r#"{"todo_list":"ask"}"#;
 impl Server {
     fn policy(self, key: &str, policy: &str, remember: bool) -> Self {
         let mut old = self;
-        old.0.kill().unwrap();
-        old.0.wait().unwrap();
+        old.crash();
         Self::configured(std::mem::take(&mut old.2), key, policy, remember)
     }
     fn submit(&mut self, auth: &str, times: usize) -> String {
@@ -3408,8 +3414,7 @@ mod steering_receipt {
     #[test]
     fn failed_group_commit() {
         let mut s = Server::start();
-        s.0.kill().unwrap();
-        s.0.wait().unwrap();
+        s.crash();
         {
             let db = rusqlite::Connection::open(s.2.join("runs_idempotency.db")).unwrap();
             db.execute_batch("CREATE TRIGGER reject_member BEFORE UPDATE ON run_idempotency WHEN NEW.status_json LIKE '%steer_evidence%' BEGIN SELECT RAISE(ABORT,'test'); END;").unwrap();
@@ -3422,8 +3427,7 @@ mod steering_receipt {
         let parent = probe(&s, &p);
         assert_eq!(parent["status"], "interrupted");
         assert!(parent.get("output").is_none());
-        s.0.kill().unwrap();
-        s.0.wait().unwrap();
+        s.crash();
         let db = rusqlite::Connection::open(s.2.join("runs_idempotency.db")).unwrap();
         let active: i64 = db
             .query_row(
@@ -3459,8 +3463,7 @@ mod retention {
     const H: &str = "Authorization: Bearer local-test\r\nIdempotency-Key: sample\r\n";
     const BODY: &str = r#"{"input":"test"}"#;
     pub(super) fn alter(mut s: Server, f: impl FnOnce(&rusqlite::Connection)) -> Server {
-        s.0.kill().unwrap();
-        s.0.wait().unwrap();
+        s.crash();
         {
             let db = rusqlite::Connection::open(s.2.join("runs_idempotency.db")).unwrap();
             f(&db);
@@ -5647,8 +5650,7 @@ mod provider_disconnect {
         drop(s.0.stdin.take());
         assert!(event_chunk(&mut events).contains("run.queued"));
         assert!(event_chunk(&mut events).contains("run.interrupted"));
-        s.0.kill().unwrap();
-        s.0.wait().unwrap();
+        s.crash();
         let mut more = String::new();
         s.0.stdout
             .take()
@@ -7987,5 +7989,109 @@ mod turn_limits {
     fn broken_json() {
         let s = Server::start();
         assert_eq!(s.request(RESP, AUTH, &" ".repeat(70_000)).0, 400)
+    }
+}
+
+mod interrupted_group {
+    use super::{busy_interrupt::*, shared_turn::attach, *};
+    fn check(s: &Server, p: &str) {
+        let v = probe(s, p);
+        assert_eq!(v["status"], "interrupted");
+        assert_eq!(v["interrupted"], true);
+        assert_eq!(v["completed"], false);
+        assert_eq!(v["last_event"], "run.interrupted");
+        assert!(!v.to_string().contains("private-note"))
+    }
+    #[test]
+    fn pipe_close() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let p = attach(&s, SESSION, "private-note");
+        drop(s.0.stdin.take());
+        let e = s.event(&p, AUTH, 0);
+        assert_eq!(e["event"], "run.interrupted");
+        assert_eq!(e["steer_evidence"], "unknown");
+        check(&s, &head);
+        check(&s, &p);
+        let s = s.restart("local-test");
+        check(&s, &head);
+        check(&s, &p);
+    }
+    #[test]
+    fn crash_before_dispatch() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let p = attach(&s, SESSION, "private-note");
+        let s = s.restart("local-test");
+        check(&s, &head);
+        check(&s, &p);
+        assert_eq!(probe(&s, &p)["steer_evidence"], "unknown");
+        assert_eq!(s.event(&p, AUTH, 0)["event"], "run.interrupted")
+    }
+    #[test]
+    fn crash_after_dispatch() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let p = attach(&s, SESSION, "private-note");
+        send_calls(&mut s, vec![tool_call("a", json!({}))]);
+        assert!(read_turn(&mut s).to_string().contains("private-note"));
+        let s = s.restart("local-test");
+        check(&s, &head);
+        check(&s, &p);
+        assert_eq!(probe(&s, &p)["steer_evidence"], "unknown")
+    }
+    #[test]
+    fn multiple_followers() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let first = attach(&s, SESSION, "first");
+        let last = attach(&s, SESSION, "last");
+        drop(s.0.stdin.take());
+        assert_eq!(s.event(&last, AUTH, 0)["event"], "run.interrupted");
+        for p in [head, first, last] {
+            check(&s, &p)
+        }
+    }
+    #[test]
+    fn replay_does_not_reattach() {
+        let mut s = Server::start();
+        begin(&mut s, SESSION);
+        let h = format!("{SESSION}Idempotency-Key: keep\r\n");
+        let p = attach(&s, &h, "private-note");
+        let mut s = s.restart("local-test");
+        begin(&mut s, SESSION);
+        assert_eq!(attach(&s, &h, "private-note"), p);
+        check(&s, &p);
+        send_calls(&mut s, vec![tool_call("a", json!({}))]);
+        assert!(!read_turn(&mut s).to_string().contains("private-note"))
+    }
+    #[test]
+    fn recovery_consumes_active_rows_once() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let child = attach(&s, SESSION, "private-note");
+        let s = retention::alter(s, |db| {
+            let n: i64 = db
+                .query_row(
+                    "SELECT count(*) FROM run_idempotency WHERE active=1",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(n, 2);
+        });
+        let before = probe(&s, &child);
+        let s = retention::alter(s, |db| {
+            let n: i64 = db
+                .query_row(
+                    "SELECT count(*) FROM run_idempotency WHERE active=1",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(n, 0);
+        });
+        check(&s, &head);
+        assert_eq!(probe(&s, &child), before)
     }
 }

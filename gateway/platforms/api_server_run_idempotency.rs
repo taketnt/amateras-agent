@@ -153,6 +153,8 @@ impl Store {
                     return Err(rusqlite::Error::InvalidQuery);
                 }
                 status["status"] = "interrupted".into();
+                status["interrupted"] = true.into();
+                status["completed"] = false.into();
                 if status["delivery"] == "steered" {
                     status["steer_evidence"] = "unknown".into();
                 }

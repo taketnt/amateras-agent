@@ -112,7 +112,7 @@ impl Live {
     fn terminal(&self) -> bool {
         !matches!(
             self.data["status"].as_str(),
-            Some("running" | "stopping" | "waiting_for_approval")
+            Some("queued" | "running" | "stopping" | "waiting_for_approval")
         )
     }
     fn terminal_event(&self) -> Value {
@@ -127,6 +127,7 @@ impl Live {
             "interrupted",
             "error",
             "turn_exit_reason",
+            "reason",
             "pending_steer",
             "usage",
         ] {
@@ -253,7 +254,10 @@ impl Run {
                 live.responses
                     .as_ref()
                     .is_none_or(|s| s.events().len() <= next)
-                    && matches!(live.data["status"].as_str(), Some("running" | "stopping"))
+                    && matches!(
+                        live.data["status"].as_str(),
+                        Some("queued" | "running" | "stopping")
+                    )
             })
             .unwrap();
         if let Some(event) = live.responses.as_ref().and_then(|s| s.events().get(next)) {
@@ -351,6 +355,7 @@ impl Run {
             return None;
         }
         match state["status"].as_str()? {
+            "queued" => live.events.after(cursor).cloned(),
             "running" => live
                 .events
                 .0
@@ -606,8 +611,80 @@ impl Run {
 
 use super::api_server_run_idempotency::Store;
 use sha2::{Digest, Sha256};
-pub(super) struct Runs {
+
+/// One worker owns the shared stdio stream. A queued turn retains its own
+/// approvals, request options and history until claimed or withdrawn.
+struct Work {
+    run: Arc<Run>,
+    input: String,
+    options: Value,
+    history: Vec<Value>,
+    save: Option<super::api_server_openai_routes::CompletionRequest>,
+    gate: Gate,
+}
+
+const MAX_WAITING: usize = 8;
+
+#[derive(Default)]
+struct Dispatcher {
     current: Option<Arc<Run>>,
+    waiting: std::collections::VecDeque<Work>,
+}
+impl Dispatcher {
+    fn busy(&self) -> bool {
+        !self.waiting.is_empty()
+            || self
+                .current
+                .as_ref()
+                .is_some_and(|r| !r.state.lock().unwrap().terminal())
+    }
+    fn find(&self, id: &str) -> Option<Arc<Run>> {
+        self.current
+            .iter()
+            .chain(self.waiting.iter().map(|w| &w.run))
+            .find(|r| r.state.lock().unwrap().data["run_id"] == id)
+            .cloned()
+    }
+    fn drain(queue: Arc<Mutex<Self>>, mut work: Work, store: Arc<Store>) {
+        loop {
+            let finished = work.run.clone();
+            work.run.execute(
+                work.input,
+                work.options,
+                work.history,
+                work.save,
+                store.clone(),
+                work.gate,
+            );
+            let mut q = queue.lock().unwrap();
+            // A new admission may have replaced a terminal head before we
+            // reacquired the lock. Only its own worker can drain that queue.
+            if !q
+                .current
+                .as_ref()
+                .is_some_and(|r| Arc::ptr_eq(r, &finished))
+            {
+                return;
+            }
+            let Some(next) = q.waiting.pop_front() else {
+                return;
+            };
+            q.current = Some(next.run.clone());
+            {
+                let mut live = next.run.state.lock().unwrap();
+                if live.data["status"] == "queued" {
+                    live.data["status"] = "running".into();
+                    live.publish(json!({"event":"run.started"}));
+                    next.run.changed.notify_all();
+                }
+            }
+            work = next;
+        }
+    }
+}
+
+pub(super) struct Runs {
+    queue: Arc<Mutex<Dispatcher>>,
     policy: Policy,
     remember: bool,
     store: Arc<Store>,
@@ -616,16 +693,14 @@ pub(super) type Failure = (u16, &'static str);
 const STORAGE: Failure = (503, "run_store_unavailable");
 impl Runs {
     fn busy(&self) -> bool {
-        self.current
-            .as_ref()
-            .is_some_and(|run| !run.state.lock().unwrap().terminal())
+        self.queue.lock().unwrap().busy()
     }
     pub(super) fn health(&self) -> (bool, bool) {
         (self.busy(), self.store.readable())
     }
     pub fn open(token: &str) -> Result<Self, String> {
         Ok(Self {
-            current: None,
+            queue: Default::default(),
             policy: Policy::gateway_policy()?,
             remember: match std::env::var("AMATERAS_REMEMBER_APPROVALS") {
                 Err(std::env::VarError::NotPresent) => false,
@@ -637,10 +712,8 @@ impl Runs {
         })
     }
     pub fn find(&self, id: &str) -> Result<Arc<Run>, Failure> {
-        if let Some(run) = &self.current {
-            if run.state.lock().unwrap().data["run_id"] == id {
-                return Ok(run.clone());
-            }
+        if let Some(run) = self.queue.lock().unwrap().find(id) {
+            return Ok(run);
         }
         let state = self
             .store
@@ -649,6 +722,42 @@ impl Runs {
             .ok_or((404, "run_not_found"))?;
         Ok(Arc::new(Run::new(state)))
     }
+
+    pub fn withdraw(&self, id: &str, stop: bool) -> Result<Value, Failure> {
+        // Claim and withdrawal use the same lock. Commit first, then
+        // discard the payload and notify existing SSE readers.
+        let mut q = self.queue.lock().unwrap();
+        if let Some(i) = q
+            .waiting
+            .iter()
+            .position(|w| w.run.state.lock().unwrap().data["run_id"] == id)
+        {
+            let run = q.waiting[i].run.clone();
+            let mut live = run.state.lock().unwrap();
+            let mut state = live.data.clone();
+            state["status"] = "cancelled".into();
+            state["reason"] = "withdrawn".into();
+            state["interrupted"] = true.into();
+            state["completed"] = false.into();
+            state["last_event"] = "run.cancelled".into();
+            state["updated_at"] = now().into();
+            self.store
+                .update_status(&state, None)
+                .map_err(|_| STORAGE)?;
+            live.data = state.clone();
+            q.waiting.remove(i);
+            run.changed.notify_all();
+            return Ok(state);
+        }
+        drop(q);
+        let run = self.find(id)?;
+        if stop {
+            Ok(run.stop())
+        } else {
+            Err((409, "run_not_cancellable"))
+        }
+    }
+
     pub fn admit(
         &mut self,
         body: Value,
@@ -672,7 +781,8 @@ impl Runs {
         }
         // The worker commits under the run lock. Take the locks in the
         // same order so a reader never combines two different revisions.
-        let live = self.current.as_ref().map(|r| r.state.lock().unwrap());
+        let current = self.queue.lock().unwrap().current.clone();
+        let live = current.as_ref().map(|r| r.state.lock().unwrap());
         let mut env = self
             .store
             .response(id, false)
@@ -709,6 +819,11 @@ impl Runs {
         headers: &super::api_server::AdmissionHeaders,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
+        let queue_requested = match super::api_server_run_busy::parse_if_busy(&body) {
+            Ok(None) => false,
+            Ok(Some("queue")) => true,
+            _ => return Err((400, "invalid_if_busy")),
+        };
         let key = &headers.idempotency;
         let mut identity = json!({"body":body,"gateway_session_key":headers.session});
         if let Some(id) = request.context_id.as_deref() {
@@ -729,24 +844,23 @@ impl Runs {
                     .as_str()
                     .ok_or(STORAGE)?;
                 let snapshot = self.find(id)?.snapshot();
-                return Ok((
-                    accepted_response(
-                        id,
-                        required_inputs::Record(&snapshot)
-                            .status()
-                            .map_err(|_| STORAGE)?
-                            .as_str()
-                            .ok_or(STORAGE)?,
-                        true,
-                    )
-                    .0,
-                    true,
-                ));
+                let status = snapshot["status"].as_str().ok_or(STORAGE)?;
+                let mut accepted = accepted_response(id, status, true).0;
+                if queue_requested {
+                    accepted["delivery"] = snapshot["delivery"].clone();
+                }
+                return Ok((accepted, true));
             }
         }
-        if self.busy() {
+        let mut queue = self.queue.lock().unwrap();
+        let busy = queue.busy();
+        if busy && !queue_requested {
             return Err((429, "run_busy"));
         }
+        if queue.waiting.len() >= MAX_WAITING {
+            return Err((429, "run_queue_full"));
+        }
+        let delivery = if busy { "queued" } else { "started" };
         let mut history = request.history.clone();
         // Resolve the head only for a new admission. Replaying a completed
         // request must never move an active conversation backwards.
@@ -792,9 +906,19 @@ impl Runs {
         });
         let timestamp = now();
         let id = self.store.new_id().map_err(|_| STORAGE)?;
-        let state = json!({"run_id":id,"object":"hermes.run","status":"running","created_at":timestamp,"updated_at":timestamp});
+        let mut state = json!({"run_id":id,"object":"hermes.run","status":if busy{"queued"}else{"running"},"created_at":timestamp,"updated_at":timestamp});
+        if queue_requested {
+            state["delivery"] = delivery.into();
+        }
         let run = Arc::new(Run::new(state.clone()));
         run.state.lock().unwrap().responses = request.local_stream(&state);
+        if busy {
+            run.state
+                .lock()
+                .unwrap()
+                .publish(json!({"event":"run.queued"}));
+            state = run.snapshot();
+        }
         let waiter = run.clone();
         let authority = Authority::requester_only(actor);
         let ids = self.store.clone();
@@ -830,23 +954,37 @@ impl Runs {
             )
             .map_err(|_| STORAGE)?;
 
-        let input = request.input.clone();
-        let options = request.options.clone();
-        let worker = run.clone();
-        let store = self.store.clone();
-        self.current = Some(run.clone());
-        if std::thread::Builder::new()
-            .spawn(move || worker.execute(input, options, history, save, store, gate))
-            .is_err()
-        {
-            let mut live = run.state.lock().unwrap();
-            let state = &mut live.data;
-            state["status"] = "failed".into();
-            state["error"] = "Worker unavailable".into();
-            self.store.update_status(state, None).map_err(|_| STORAGE)?;
-            return Err((503, "worker_unavailable"));
+        let work = Work {
+            run: run.clone(),
+            input: request.input.clone(),
+            options: request.options.clone(),
+            history,
+            save,
+            gate,
+        };
+        if busy {
+            queue.waiting.push_back(work);
+        } else {
+            queue.current = Some(run.clone());
+            let shared = self.queue.clone();
+            let store = self.store.clone();
+            if std::thread::Builder::new()
+                .spawn(move || Dispatcher::drain(shared, work, store))
+                .is_err()
+            {
+                let mut live = run.state.lock().unwrap();
+                let state = &mut live.data;
+                state["status"] = "failed".into();
+                state["error"] = "Worker unavailable".into();
+                self.store.update_status(state, None).map_err(|_| STORAGE)?;
+                return Err((503, "worker_unavailable"));
+            }
         }
-        Ok((accepted_response(&id, "started", false).0, false))
+        let mut accepted = accepted_response(&id, delivery, false).0;
+        if queue_requested {
+            accepted["delivery"] = delivery.into();
+        }
+        Ok((accepted, false))
     }
 }
 

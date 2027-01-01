@@ -1446,12 +1446,7 @@ fn discovery_routes_match_listener() {
     assert_eq!(caps["object"], "hermes.api_server.capabilities");
     assert_eq!(caps["auth"], json!({"type":"bearer","required":true}));
     assert_eq!(caps["features"]["runs_idempotency"]["durable"], true);
-    for name in [
-        "run_cancel",
-        "run_unknown_resolution",
-        "session_resources",
-        "skills_api",
-    ] {
+    for name in ["run_unknown_resolution", "session_resources", "skills_api"] {
         assert_eq!(caps["features"][name], false);
         assert!(caps["endpoints"].get(name).is_none());
     }
@@ -2727,4 +2722,250 @@ mod invalid_turn_options {
     fn require_object() {
         reject(json!(["secret"]));
     }
+}
+
+mod fifo {
+    use super::*;
+    pub(super) fn queue(s: &Server, msg: &str) -> String {
+        let body = json!({"input":msg,"if_busy":"queue"});
+        path(s, &body, AUTH)
+    }
+    pub(super) fn path(s: &Server, body: &Value, h: &str) -> String {
+        let (code, _, raw) = s.request(RUNS, h, &body.to_string());
+        assert_eq!(code, 202, "{raw}");
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(v["status"], "queued");
+        assert_eq!(v["delivery"], "queued");
+        format!("{RUNS}/{}", v["run_id"].as_str().unwrap())
+    }
+    pub(super) fn blocked() -> (Server, String) {
+        let mut s = Server::start();
+        let p = steer_path(&s);
+        read_turn(&mut s);
+        (s, p)
+    }
+    #[test]
+    fn ordered() {
+        let (mut s, head) = blocked();
+        let second = queue(&s, "second");
+        let third = queue(&s, "third");
+        assert_eq!(probe(&s, &second)["status"], "queued");
+        assert_eq!(probe(&s, &third)["status"], "queued");
+        respond(&mut s);
+        for (path, text) in [(&second, "second"), (&third, "third")] {
+            assert_eq!(
+                read_turn(&mut s)["messages"],
+                json!([{"role":"user","content":text}])
+            );
+            assert_eq!(probe(&s, path)["status"], "running");
+            respond(&mut s);
+        }
+        for p in [&head, &second, &third] {
+            assert!(s
+                .request(&format!("{p}/events"), AUTH, "")
+                .2
+                .contains("run.completed"));
+        }
+    }
+    #[test]
+    fn options_and_history() {
+        let (mut s, _) = blocked();
+        let body = json!({"if_busy":"queue","input":"new","conversation_history":[{"role":"user","content":"mine"}],"model_options":{"reasoning_effort":"high"}});
+        path(&s, &body, AUTH);
+        respond(&mut s);
+        let turn = read_turn(&mut s);
+        assert_eq!(turn["messages"][0]["content"], "mine\n\nnew");
+        assert_eq!(turn["reasoning_effort"], "high");
+        respond(&mut s);
+    }
+    #[test]
+    fn replay_while_waiting() {
+        let (s, _) = blocked();
+        let h = format!("{AUTH}Idempotency-Key: queue-retry\r\n");
+        let mut body = json!({"if_busy":"queue","input":"a"});
+        let p = path(&s, &body, &h);
+        let (code, headers, raw) = s.request(RUNS, &h, &body.to_string());
+        assert_eq!(code, 202);
+        assert!(headers.contains("idempotency-replayed: true"));
+        assert!(raw.contains(p.rsplit('/').next().unwrap()));
+        assert!(raw.contains("queued"));
+        body["input"] = "b".into();
+        assert_eq!(s.request(RUNS, &h, &body.to_string()).0, 409);
+    }
+    #[test]
+    fn idle_start() {
+        let mut s = Server::start();
+        let (code, _, raw) = s.request(RUNS, AUTH, r#"{"input":"a","if_busy":"queue"}"#);
+        assert_eq!(code, 202);
+        assert_eq!(
+            serde_json::from_str::<Value>(&raw).unwrap()["delivery"],
+            "started"
+        );
+        read_turn(&mut s);
+        respond(&mut s);
+    }
+    #[test]
+    fn legacy_rejection() {
+        let (s, _) = blocked();
+        for path in [RUNS, "/v1/responses"] {
+            assert_eq!(s.request(path, AUTH, r#"{"input":"b"}"#).0, 429);
+        }
+        assert_eq!(
+            s.request("/v1/responses", AUTH, r#"{"input":"b","if_busy":"queue"}"#)
+                .0,
+            400
+        );
+    }
+    #[test]
+    fn invalid_policy() {
+        let s = Server::start();
+        for policy in [json!("invalid"), json!({}), json!(true)] {
+            let (code, _, raw) = s.request(
+                RUNS,
+                AUTH,
+                &json!({"input":"a","if_busy":policy}).to_string(),
+            );
+            assert_eq!(code, 400);
+            assert!(raw.contains("invalid_if_busy"));
+        }
+    }
+    #[test]
+    fn stream_handoff() {
+        let (mut s, _) = blocked();
+        let p = queue(&s, "next");
+        let mut events = events_socket(&s, &p);
+        assert!(event_chunk(&mut events).contains("run.queued"));
+        respond(&mut s);
+        assert!(event_chunk(&mut events).contains("run.started"));
+        read_turn(&mut s);
+        respond(&mut s);
+        assert!(event_chunk(&mut events).contains("run.completed"));
+    }
+    #[test]
+    fn restart() {
+        let (s, head) = blocked();
+        let h = format!("{AUTH}Idempotency-Key: interrupted-queue\r\n");
+        let body = json!({"if_busy":"queue","input":"next"});
+        let p = path(&s, &body, &h);
+        let s = s.restart("local-test");
+        for path in [head, p] {
+            assert_eq!(probe(&s, &path)["status"], "interrupted");
+        }
+        let (_, headers, raw) = s.request(RUNS, &h, &body.to_string());
+        assert!(headers.contains("idempotency-replayed: true"));
+        assert!(raw.contains("interrupted"));
+    }
+}
+
+mod withdrawal {
+    use super::{fifo::*, *};
+    fn cancel(s: &Server, p: &str) -> Value {
+        let (code, _, raw) = s.request(&format!("{p}/cancel"), AUTH, "{}");
+        assert_eq!(code, 200, "{raw}");
+        serde_json::from_str(&raw).unwrap()
+    }
+    #[test]
+    fn middle() {
+        let (mut s, head) = blocked();
+        let a = queue(&s, "a");
+        let b = queue(&s, "b");
+        queue(&s, "c");
+        let state = cancel(&s, &b);
+        assert_eq!(state["status"], "cancelled");
+        assert_eq!(state["reason"], "withdrawn");
+        assert_eq!(probe(&s, &head)["status"], "running");
+        assert_eq!(probe(&s, &a)["status"], "queued");
+        for text in ["a", "c"] {
+            respond(&mut s);
+            assert_eq!(read_turn(&mut s)["messages"][0]["content"], text);
+        }
+        respond(&mut s);
+    }
+    #[test]
+    fn stream() {
+        let (s, _) = blocked();
+        let p = queue(&s, "waiting");
+        let mut events = events_socket(&s, &p);
+        assert!(event_chunk(&mut events).contains("run.queued"));
+        cancel(&s, &p);
+        let frame = event_chunk(&mut events);
+        assert!(frame.contains("run.cancelled") && frame.contains("withdrawn"));
+    }
+    #[test]
+    fn replay_after_restart() {
+        let (s, _) = blocked();
+        let h = format!("{AUTH}Idempotency-Key: cancel-retry\r\n");
+        let body = json!({"if_busy":"queue","input":"a"});
+        let p = path(&s, &body, &h);
+        cancel(&s, &p);
+        let s = s.restart("local-test");
+        assert_eq!(probe(&s, &p)["reason"], "withdrawn");
+        let (_, headers, raw) = s.request(RUNS, &h, &body.to_string());
+        assert!(headers.contains("idempotency-replayed: true"));
+        assert!(raw.contains("cancelled"));
+    }
+    #[test]
+    fn stop_waiter() {
+        let (s, _) = blocked();
+        let p = queue(&s, "a");
+        let r = s.request(&format!("{p}/stop"), AUTH, "{}");
+        assert_eq!(r.0, 200);
+        assert!(r.2.contains("withdrawn"));
+        assert_eq!(s.request(&format!("{p}/cancel"), AUTH, "{}").0, 409);
+    }
+    #[test]
+    fn no_steer_into_queue() {
+        let (s, _) = blocked();
+        let p = queue(&s, "a");
+        assert_eq!(
+            s.request(&format!("{p}/steer"), AUTH, r#"{"input":"x"}"#).0,
+            409
+        );
+        assert_eq!(probe(&s, &p)["status"], "queued");
+    }
+    #[test]
+    fn capacity_reclaimed() {
+        let (s, _) = blocked();
+        let first = queue(&s, "first");
+        for i in 1..8 {
+            queue(&s, &i.to_string());
+        }
+        let h = format!("{AUTH}Idempotency-Key: overflow\r\n");
+        let body = json!({"if_busy":"queue","input":"last"});
+        let (code, _, raw) = s.request(RUNS, &h, &body.to_string());
+        assert_eq!(code, 429);
+        assert!(raw.contains("run_queue_full"));
+        cancel(&s, &first);
+        path(&s, &body, &h);
+    }
+    #[test]
+    fn cancel_after_claim() {
+        let (mut s, _) = blocked();
+        let p = queue(&s, "a");
+        respond(&mut s);
+        read_turn(&mut s);
+        assert_eq!(s.request(&format!("{p}/cancel"), AUTH, "{}").0, 409);
+        respond(&mut s);
+    }
+    #[test]
+    fn discover_cancel() {
+        let s = Server::start();
+        let caps = probe(&s, "/v1/capabilities");
+        assert_eq!(caps["features"]["run_cancel"], true);
+        assert_eq!(
+            caps["endpoints"]["run_cancel"],
+            json!({"method":"POST","path":"/v1/runs/{run_id}/cancel"})
+        );
+    }
+}
+
+#[test]
+fn queued_poll_cursor_survives_restart() {
+    let (s, _) = fifo::blocked();
+    let p = fifo::queue(&s, "next");
+    let event = s.event(&p, AUTH, -1);
+    assert_eq!(event["event"], "run.queued");
+    assert_eq!(event["seq"], 0);
+    let s = s.restart("local-test");
+    assert_eq!(s.event(&p, AUTH, 0)["event"], "run.interrupted");
 }

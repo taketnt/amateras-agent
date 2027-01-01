@@ -88,6 +88,51 @@ pub fn lookup_update_kind(key: &str) -> Option<&'static str> {
     }
 }
 
+/// Compare the complete local target, including the reviewed manifest and
+/// artifact digest. An earlier success in the batch can advance the overall
+/// generation without changing this particular target.
+#[derive(Debug, PartialEq, Eq)]
+pub enum CandidateState {
+    Ready,
+    Current,
+    Held,
+    Changed,
+}
+
+pub fn candidate_state(initial: &Value, now: &Value, name: &str) -> CandidateState {
+    use CandidateState::*;
+    let before = &initial["installed"][name];
+    let after = &now["installed"][name];
+    let staged = &initial["staged"][name];
+    if !before.is_object()
+        || !after.is_object()
+        || !staged.is_object()
+        || super::plugins_cmd_install::snapshot_generation(now).is_err()
+    {
+        return Changed;
+    }
+    if after["held_with_ref"] == true || after["pinned"] == true {
+        return Held;
+    }
+    if before == after && now["staged"][name] == *staged {
+        return Ready;
+    }
+    if after["revision"].is_string()
+        && after["revision"] == staged["revision"]
+        && after["source"] == before["source"]
+        && after["class"] == before["class"]
+        && after["manifest"] == staged["manifest"]
+        && after["owned"] == true
+        && after["revoked"] == false
+        && after["dirty"] == false
+        && after["pinned"] == false
+    {
+        Current
+    } else {
+        Changed
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

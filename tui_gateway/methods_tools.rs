@@ -869,6 +869,10 @@ use std::path::Path;
 /// The profile owner serializes changes until the corresponding callback returns.
 /// The publisher checks the selection revision and dependencies under its own lock.
 pub trait PluginOwner: Publisher {
+    /// Only expose the publisher for the currently leased profile.
+    fn maintenance(&mut self) -> Option<&mut dyn PluginMaintenance> {
+        None
+    }
     fn generation(&self, a: &AuthorityConnection) -> ControlResult<u64>;
     fn approve_patch(&mut self, a: &AuthorityConnection, patch: &ConfigPatch) -> ControlResult<()>;
     /// Return the current selection after checking the install, active profiles
@@ -1079,10 +1083,16 @@ impl<H: Handler, O: PluginOwner> Handler for WithPluginPreferences<'_, H, O> {
         Ok(result)
     }
     fn plugin_preferences(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
-        if p["action"] != "auto_update" || !p["enable"].is_null() {
+        if p["action"] != "check" && (p["action"] != "auto_update" || !p["enable"].is_null()) {
             a.authorize("session:control", p)?;
         }
         let g = self.generation(a, p)?;
+        if matches!(
+            p["action"].as_str(),
+            Some("check" | "update" | "update_all" | "remove")
+        ) {
+            return self.maintain(a, p, g);
+        }
         if p["action"] == "auto_update" {
             return self.save(a, p, g, None);
         }
@@ -1102,5 +1112,232 @@ impl<H: Handler, O: PluginOwner> Handler for WithPluginPreferences<'_, H, O> {
             Some("settings") => self.save(a, p, g, Some((&entry, key))),
             _ => Err(invalid()),
         }
+    }
+}
+
+use crate::hermes_cli::{
+    plugins_cadence::{cached_git_updates, profile_check_cache},
+    plugins_cmd_git::canonical_source,
+    plugins_cmd_install::{snapshot_generation, PluginHost},
+    plugins_cmd_remove::removal_plan,
+    plugins_cmd_update::{review_update, UpdateDecision},
+    plugins_cmd_update_all::{candidate_state, plan_update_all, CandidateState},
+    plugins_updates::{profile_checks, public_check_results},
+};
+
+/// Snapshots and artifacts must be local and scoped to the authenticated owner.
+/// The owner lease covers the batch. Each publication still needs its own approval.
+pub trait PluginMaintenance: PluginHost {
+    /// Replace the last check only if this inventory generation still matches.
+    fn record_checks(&mut self, generation: u64, rows: &[Value]) -> ControlResult<()>;
+    /// Refresh discovery after a successful atomic publication. Return true
+    /// only when the gateway actually reloaded the updated plugin.
+    fn refresh(&mut self, proposal: &Value, inventory: &mut InstalledPlugins) -> bool;
+}
+
+fn maintenance_error() -> AuthorityRefusal {
+    AuthorityRefusal::new("plugin_operation_failed")
+}
+
+impl InstalledPlugins {
+    fn target_key(&self, name: &str, old: &Value) -> Option<String> {
+        let key = old["key"].as_str().unwrap_or(name);
+        let entry = find_plugin_entry(&self.entries, &self.installs, key)?;
+        if entry["name"] != name
+            || entry["key"].as_str().unwrap_or(name) != key
+            || !matches!(entry["source"].as_str(), Some("git" | "user"))
+        {
+            return None;
+        }
+        Some(key.into())
+    }
+    fn sync_hints(&mut self, snapshot: &Value, cache: &[Value]) {
+        let Some(installs) = snapshot["installed"].as_object() else {
+            return;
+        };
+        let hints = cached_git_updates(cache, installs);
+        for row in self.installs.values_mut() {
+            if let Some(map) = row.as_object_mut() {
+                map.remove("update_target");
+            }
+        }
+        for (name, latest) in hints {
+            let old = &installs[&name];
+            let Some(key) = self.target_key(&name, old) else {
+                continue;
+            };
+            let Some(record) = self.installs.get_mut(&key) else {
+                continue;
+            };
+            let Ok(source) = canonical_source(field(record, "repo"), record["subdir"].as_str())
+            else {
+                continue;
+            };
+            if record["sha"] == old["revision"]
+                && old["source"] == source
+                && record["pinned_sha"].is_null()
+            {
+                record["update_target"] = json!(latest)
+            }
+        }
+    }
+}
+impl<H, O: PluginOwner> WithPluginPreferences<'_, H, O> {
+    fn local(&mut self) -> ControlResult<&mut dyn PluginMaintenance> {
+        self.owner.maintenance().ok_or_else(denied)
+    }
+    fn snapshot(&mut self) -> ControlResult {
+        let snapshot = self.local()?.snapshot().map_err(|_| maintenance_error())?;
+        snapshot_generation(&snapshot).map_err(|_| maintenance_error())?;
+        Ok(snapshot)
+    }
+    fn publish_local(
+        &mut self,
+        a: &AuthorityConnection,
+        p: &Value,
+        g: u64,
+        snapshot: &Value,
+        proposal: &Value,
+    ) -> ControlResult<bool> {
+        self.recheck(a, p, g)?;
+        if !self.local()?.authorize(proposal) {
+            return Err(denied());
+        }
+        // Approval can take arbitrarily long. Do not transfer approval to a
+        // different tree, even when its human-readable revision stayed the same.
+        if self.snapshot()? != *snapshot {
+            return Err(AuthorityRefusal::new("revision_conflict"));
+        }
+        self.recheck(a, p, g)?;
+        let local = self.owner.maintenance().ok_or_else(denied)?;
+        local
+            .publish_explicit(proposal)
+            .map_err(|_| maintenance_error())?;
+        Ok(local.refresh(proposal, self.installed))
+    }
+
+    fn maintain(&mut self, a: &AuthorityConnection, p: &Value, g: u64) -> ControlResult {
+        let action = field(p, "action");
+        match action {
+            "update" => plugin_fields(
+                p,
+                &["action", "profile", "name", "accept_capabilities", "force"],
+            )?,
+            "remove" => plugin_fields(p, &["action", "profile", "name", "force"])?,
+            "check" | "update_all" => plugin_fields(p, &["action", "profile"])?,
+            _ => return Err(invalid()),
+        }
+        for k in ["force", "accept_capabilities"] {
+            if !p[k].is_null() && !p[k].is_boolean() {
+                return Err(invalid());
+            }
+        }
+        let single = matches!(action, "remove" | "update");
+        let name = field(p, "name").trim();
+        if single && !adopted(name) {
+            return Err(invalid());
+        }
+        let snapshot = self.snapshot()?;
+        self.recheck(a, p, g)?;
+        if single
+            && self
+                .installed
+                .target_key(name, &snapshot["installed"][name])
+                .is_none()
+        {
+            return Err(denied());
+        }
+        if action == "remove" {
+            let mut proposal =
+                removal_plan(&snapshot, &json!({"name":name})).map_err(|_| denied())?;
+            proposal["force"] = json!(p["force"] == true);
+            self.publish_local(a, p, g, &snapshot, &proposal)?;
+            return Ok(json!({"ok":true,"name":name,"restart_required":true}));
+        }
+        let catalog = PublishedCatalog::new(self.catalog.entries, self.removed);
+        let checks = profile_checks(&snapshot, self.removed, catalog.entries())
+            .map_err(|_| maintenance_error())?;
+        if action == "update" {
+            let check = checks
+                .iter()
+                .find(|row| row["name"] == name)
+                .ok_or_else(invalid)?;
+            if !check["needs_fixing"].is_null()
+                || check["held"] == true
+                || !check["latest"].is_string()
+            {
+                return Err(denied());
+            }
+            let decision = review_update(
+                &snapshot,
+                name,
+                p["accept_capabilities"] == true,
+                p["force"] == true,
+            )
+            .map_err(|_| maintenance_error())?;
+            let (unchanged, reloaded) = match decision {
+                UpdateDecision::Current => (true, false),
+                UpdateDecision::Review(public) => return Ok(public),
+                UpdateDecision::Publish(proposal) => {
+                    (false, self.publish_local(a, p, g, &snapshot, &proposal)?)
+                }
+            };
+            return Ok(
+                json!({"ok":true,"name":name,"sha":check["latest"],"unchanged":unchanged,
+                "warnings":[],"restart_required":!unchanged&&!reloaded,"gateway_reloaded":reloaded}),
+            );
+        }
+        let installs = snapshot["installed"]
+            .as_object()
+            .ok_or_else(maintenance_error)?;
+        let cache = profile_check_cache(&checks, installs);
+        let version = snapshot_generation(&snapshot).map_err(|_| maintenance_error())?;
+        self.local()?.record_checks(version, &cache)?;
+        self.recheck(a, p, g)?;
+        self.installed.sync_hints(&snapshot, &cache);
+        if action == "check" {
+            return Ok(
+                json!({"check_results":public_check_results(&checks),"plugins":self.installed.rows(&catalog)["plugins"]}),
+            );
+        }
+        let mut plan = plan_update_all(&checks, &snapshot["installed"]);
+        let mut results = vec![];
+        for row in plan.movable {
+            let name = field(&row, "name");
+            self.recheck(a, p, g)?;
+            let now = self.snapshot()?;
+            let status = match candidate_state(&snapshot, &now, name) {
+                CandidateState::Held => {
+                    plan.skipped
+                        .push(json!({"name":name,"reason":"pinned revision"}));
+                    continue;
+                }
+                CandidateState::Current => "current",
+                CandidateState::Changed => "failed",
+                CandidateState::Ready
+                    if self
+                        .installed
+                        .target_key(name, &now["installed"][name])
+                        .is_none() =>
+                {
+                    "failed"
+                }
+                CandidateState::Ready => match review_update(&now, name, false, false) {
+                    Ok(UpdateDecision::Review(_)) => "needs_review",
+                    Ok(UpdateDecision::Current) => "current",
+                    Err(_) => "failed",
+                    Ok(UpdateDecision::Publish(proposal)) => {
+                        if self.publish_local(a, p, g, &now, &proposal).is_ok() {
+                            "updated"
+                        } else {
+                            "failed"
+                        }
+                    }
+                },
+            };
+            results.push(json!({"name":name,"status":status,"detail":""}));
+        }
+        self.recheck(a, p, g)?;
+        Ok(json!({"results":results,"skipped":plan.skipped,"current":plan.current}))
     }
 }

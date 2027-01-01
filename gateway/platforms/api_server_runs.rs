@@ -611,12 +611,12 @@ impl Runs {
     pub fn admit(
         &mut self,
         body: Value,
-        key: Option<String>,
+        headers: &super::api_server::AdmissionHeaders,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
         let request = super::api_server_openai_routes::CompletionRequest::parse_run(&body)
             .map_err(|reason| (400, reason))?;
-        self.admit_turn(body, &request, key, actor)
+        self.admit_turn(body, &request, headers, actor)
     }
 
     pub fn stored_response(&self, id: &str, delete: bool) -> Result<Value, Failure> {
@@ -638,25 +638,26 @@ impl Runs {
     pub fn admit_completion(
         &mut self,
         request: &super::api_server_openai_routes::CompletionRequest,
-        key: Option<String>,
+        headers: &super::api_server::AdmissionHeaders,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
-        self.admit_turn(json!({"input":request.input}), request, key, actor)
+        self.admit_turn(json!({"input":request.input}), request, headers, actor)
     }
 
     fn admit_turn(
         &mut self,
         body: Value,
         request: &super::api_server_openai_routes::CompletionRequest,
-        key: Option<String>,
+        headers: &super::api_server::AdmissionHeaders,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
-        let mut identity = json!({"body":body,"gateway_session_key":""});
+        let key = &headers.idempotency;
+        let mut identity = json!({"body":body,"gateway_session_key":headers.session});
         if let Some(id) = request.context_id.as_deref() {
             identity["context_id"] = json!(id);
         }
         let fp = format!("{:x}", Sha256::digest(identity.to_string().as_bytes()));
-        if let Some(k) = &key {
+        if let Some(k) = key {
             if k.is_empty() || k.len() > 255 || !k.bytes().all(|b| b.is_ascii_graphic()) {
                 return Err((400, "invalid_idempotency_key"));
             }

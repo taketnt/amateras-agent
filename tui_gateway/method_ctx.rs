@@ -50,3 +50,49 @@ pub trait Handler {
         }
     }
 }
+
+/// Mount read-only discovery alongside an existing session handler.
+/// The session owner remains authoritative, including after a revocation.
+pub struct WithDiscovery<'a, H> {
+    host: &'a mut H,
+    discovery: super::methods_tools::Discovery<'a>,
+}
+impl<'a, H: Handler> WithDiscovery<'a, H> {
+    pub fn new(host: &'a mut H, discovery: super::methods_tools::Discovery<'a>) -> Self {
+        Self { host, discovery }
+    }
+}
+impl<H: Handler> Handler for WithDiscovery<'_, H> {
+    fn owns(&self, actor: &AuthorityConnection, sid: &str) -> bool {
+        self.host.owns(actor, sid)
+    }
+    fn owner(&self, actor: &AuthorityConnection, sid: &str) -> ControlResult<()> {
+        self.host.owner(actor, sid)
+    }
+    fn accepts(&self, actor: &AuthorityConnection, method: &str) -> bool {
+        if super::methods_tools::discovery_method(method) {
+            return self.discovery.accepts(actor, method);
+        }
+        self.host.accepts(actor, method)
+    }
+    fn call(&mut self, actor: &AuthorityConnection, method: &str, p: &Value) -> ControlResult {
+        if !super::methods_tools::discovery_method(method) {
+            return self.host.call(actor, method, p);
+        }
+        // A catalog may contain project-specific skills even when the caller
+        // omits session_id. Never let a profile-wide request bypass ownership.
+        if let Some(sid) = self.discovery.session_id() {
+            self.host.owner(actor, sid)?;
+        }
+        self.discovery.call(actor, method, p)
+    }
+    fn next_outgoing(&mut self, actor: &AuthorityConnection) -> Option<Outgoing> {
+        self.host.next_outgoing(actor)
+    }
+    fn activity(&mut self, actor: &AuthorityConnection, p: &Value) -> ControlResult<()> {
+        self.host.activity(actor, p)
+    }
+    fn answer(&mut self, actor: &AuthorityConnection, answer: Answer) {
+        self.host.answer(actor, answer)
+    }
+}

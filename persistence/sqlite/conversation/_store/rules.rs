@@ -42,3 +42,5 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+pub const EPOCH_MAX: f64 = 4_200_000_000.0;

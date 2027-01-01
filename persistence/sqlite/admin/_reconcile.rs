@@ -126,3 +126,6 @@ crate::native::failure::named! {
 }
 
 crate::native::patterns::compiled!(PROFILE_LABEL_PATTERN, r#"^[a-z0-9][a-z0-9_-]{0,63}$"#);
+
+pub const BUDGET_PROGRESS_OPS: usize = 1000;
+pub const BROWSE_SIBLING_POLL_S: f64 = 0.1;

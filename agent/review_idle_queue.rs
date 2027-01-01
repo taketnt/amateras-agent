@@ -73,3 +73,7 @@ crate::native::inputs::fields! {
         base_url => "",
     }
 }
+
+pub const IDLE_SETTLE_S: f64 = 15.0;
+pub const POLL_INTERVAL_S: f64 = 5.0;
+pub const MAX_AGE_DEFAULT_S: f64 = 30.0 * 60.0;

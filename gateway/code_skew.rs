@@ -79,3 +79,5 @@ impl CodeSkew {
         Some((short(self.boot.as_deref()?), short(moved)))
     }
 }
+
+pub const GIT_TIMEOUT_S: f64 = 5.0;

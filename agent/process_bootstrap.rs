@@ -29,3 +29,6 @@ pub fn network_policy<'a>(url: &str, env: &'a BTreeMap<String, String>) -> Netwo
         keepalive_seconds: 20,
     }
 }
+
+pub const SHARED_TRANSPORTS_MAX: usize = 32;
+pub const DEFAULT_KEEPALIVE_EXPIRY: f64 = 20.0;

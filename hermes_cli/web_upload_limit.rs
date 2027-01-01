@@ -149,6 +149,8 @@ pub fn streamed_upload<F, T>(
     handle(part.file.as_mut().ok_or(400u16)?)
 }
 
+pub const FRAMING_MAX_BYTES: usize = 64 * 1024;
+
 #[cfg(test)]
 mod tests {
     use super::*;

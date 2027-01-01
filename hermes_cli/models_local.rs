@@ -303,6 +303,12 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const OLLAMA_DEFAULT_PORT: usize = 11434;
+pub const OLLAMA_LOCAL_MODELS_CACHE_TTL: usize = 300;
+pub const OLLAMA_LOCAL_PROBE_FAILURE_TTL: usize = 30;
+pub const OLLAMA_LOCAL_CACHE_MAX_ENTRIES: usize = 256;
+pub const OLLAMA_CLOUD_CACHE_TTL: usize = 3600;
+
 #[cfg(test)]
 mod tests {
     use super::*;

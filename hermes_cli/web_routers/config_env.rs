@@ -144,3 +144,6 @@ crate::native::inputs::fields! {
         data,
     }
 }
+
+pub const REVEAL_MAX_PER_WINDOW: usize = 5;
+pub const REVEAL_WINDOW_SECONDS: usize = 30;

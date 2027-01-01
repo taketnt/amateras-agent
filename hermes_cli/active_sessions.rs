@@ -162,6 +162,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const SELF_ORPHAN_GRACE_SECONDS: f64 = 30.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

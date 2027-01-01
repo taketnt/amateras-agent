@@ -317,6 +317,8 @@ crate::native::patterns::compiled!(
 
 crate::native::patterns::compiled!(DISCLOSURE_PATTERN, r#"\bDisclosure\s*[:\x{2014}]\s*(.+)"#);
 
+pub const TIMEOUT: f64 = 5.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

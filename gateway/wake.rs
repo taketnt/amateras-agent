@@ -139,3 +139,5 @@ pub fn delegation_display_metadata(event: &Value, warnings: bool) -> Value {
     }
     meta
 }
+
+pub const RECEIPT_CHARS: usize = 200;

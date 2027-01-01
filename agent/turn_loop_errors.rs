@@ -108,3 +108,5 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+pub const MAX_OUTER_LOOP_ERRORS: usize = 8;

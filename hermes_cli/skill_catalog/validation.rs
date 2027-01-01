@@ -379,6 +379,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MAX_INT: u64 = 9007199254740991;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -60,3 +60,5 @@ crate::native::inputs::fields! {
         source => "",
     }
 }
+
+pub const INSTALL_LOCK_TIMEOUT_S: f64 = 600.0;

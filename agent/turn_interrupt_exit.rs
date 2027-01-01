@@ -132,3 +132,5 @@ impl TurnExit<'_> {
         Ok(result)
     }
 }
+
+pub const SLEEP_SLICE_S: f64 = 0.2;

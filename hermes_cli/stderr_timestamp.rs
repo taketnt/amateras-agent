@@ -78,3 +78,5 @@ crate::native::patterns::compiled!(
     TIMESTAMP_PREFIX_PATTERN,
     r#"\A(?:^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}(?:\s|$))"#
 );
+
+pub const STDOUT_DRAIN_TIMEOUT_S: f64 = 5.0;

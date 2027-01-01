@@ -52,3 +52,5 @@ crate::native::inputs::fields! {
         base_url || "",
     }
 }
+
+pub const PURE_MEMO_MAX: usize = 512;

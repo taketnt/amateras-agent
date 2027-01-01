@@ -430,6 +430,8 @@ crate::native::records::snapshot! {
     }
 }
 
+pub const EARLY_COST_CTX_FRACTION: f64 = 0.15;
+
 #[cfg(test)]
 mod tests {
     use super::*;

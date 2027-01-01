@@ -549,6 +549,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const NEVER_ACTIVE_DEFAULT_DAYS: f64 = 30.0;
+
 #[cfg(test)]
 mod cli_tests {
     use super::*;

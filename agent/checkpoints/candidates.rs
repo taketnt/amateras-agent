@@ -226,6 +226,8 @@ pub fn count_candidates(root: &Path, excludes: &[&str], limit: usize, fresh: boo
     count.min(limit.saturating_add(1))
 }
 
+pub const FULL_READ_EVERY_S: f64 = 300.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

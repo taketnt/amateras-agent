@@ -22,3 +22,5 @@ crate::native::inputs::fields! {
         expected_generation,
     }
 }
+
+pub const AUTO_ARCHIVE_CHECK_INTERVAL_S: f64 = 300.0;

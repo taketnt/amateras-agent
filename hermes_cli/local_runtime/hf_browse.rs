@@ -259,6 +259,11 @@ crate::native::patterns::compiled!(
     r#"(?i)(?:^|[-_.])(?:mmproj|dspark|mtp|draft)(?:[-_.]|$)"#
 );
 
+pub const TIMEOUT_S: usize = 15;
+pub const ROUGH_KV_AND_OVERHEAD: u64 = 4 << 30;
+pub const CACHE_TTL_S: usize = 300;
+pub const CACHE_MAX: usize = 128;
+
 #[cfg(test)]
 mod tests {
     use super::*;

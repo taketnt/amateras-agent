@@ -305,3 +305,6 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+pub const MAX_INLINE_AUDIO_URL_CHARS: usize = 50 * 1024 * 1024;
+pub const MAX_RESPONSES_ITEM_ID_LENGTH: usize = 64;

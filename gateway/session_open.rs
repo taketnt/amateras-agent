@@ -118,3 +118,5 @@ impl Opens {
         !self.pending.contains_key(target) || since.elapsed() >= timeout.max(Duration::from_secs(5))
     }
 }
+
+pub const UNBOUNDED_TURN_WAIT_S: f64 = 5.0;

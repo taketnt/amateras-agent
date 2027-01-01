@@ -66,3 +66,6 @@ pub fn memory_status(heartbeat: &Value, sentinel: &Value, now: f64) -> Value {
         "last_boot_watchdog_exit":watchdog,"last_boot_memory_starved":watchdog&&sentinel["prior_host_memory_pressure"]==PRESSURE_CRITICAL,
         "last_boot_oom_kill":scope,"boot_id":sentinel["started_at"].as_str().filter(|s|!s.is_empty())})
 }
+
+pub const CRITICAL_AVAILABLE_FRACTION: f64 = 0.05;
+pub const ELEVATED_AVAILABLE_FRACTION: f64 = 0.15;

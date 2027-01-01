@@ -130,3 +130,11 @@ crate::native::inputs::fields! {
         written_at || "",
     }
 }
+
+pub const WINDOWS_LOCK_OFFSET: usize = 1024 * 1024;
+pub const GATEWAY_RUNNING_PID_CACHE_TTL_SECONDS: f64 = 1.0;
+pub const EPOCH_MIN_PLAUSIBLE: f64 = 946684800.0;
+pub const RUNTIME_STATUS_STALE_TTL_S: usize = 120;
+pub const TAKEOVER_MARKER_TTL_S: usize = 60;
+pub const PLANNED_STOP_MARKER_TTL_S: usize = 60;
+pub const PLANNED_STOP_MUTEX_WAIT_S: f64 = 2.0;

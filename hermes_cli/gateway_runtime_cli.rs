@@ -203,6 +203,8 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_MANAGED_DIR", InputType::Text, None)]
 };
 
+pub const EARLY_TIMEOUT: f64 = 1.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

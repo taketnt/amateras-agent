@@ -518,3 +518,6 @@ crate::native::inputs::fields! {
         method,
     }
 }
+
+pub const HTTP_REJECTION_BODY_CHARS: usize = 300;
+pub const EXC_TRAVERSAL_MAX_NODES: usize = 10_000;

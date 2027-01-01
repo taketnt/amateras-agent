@@ -234,3 +234,5 @@ impl Transport {
         Delivery::Sent
     }
 }
+
+pub const MAX_EDIT_BACKOFF_SECS: f64 = 30.0;

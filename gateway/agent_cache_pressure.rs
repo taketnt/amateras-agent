@@ -126,3 +126,9 @@ crate::hermes_cli::config::readers! {
 pub fn matches_off_words(value: &str) -> bool {
     matches!(value, "" | "off" | "none" | "false" | "disabled")
 }
+
+pub const AUTO_BUDGET_FRACTION: f64 = 0.65;
+pub const AUTO_BUDGET_FLOOR_MB: usize = 512;
+pub const DEFAULT_MAX_EVICTIONS_PER_PASS: usize = 16;
+pub const DEFAULT_PROTECT_RECENT: usize = 8;
+pub const BYTES_PER_MB: usize = 1024 * 1024;

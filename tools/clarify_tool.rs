@@ -78,3 +78,7 @@ crate::native::inputs::fields! {
         outcome || "",
     }
 }
+
+pub const MAX_CHOICES: usize = 4;
+pub const MAX_QUESTIONS: usize = 5;
+pub const MAX_CHOICE_CHARS: usize = 8000;

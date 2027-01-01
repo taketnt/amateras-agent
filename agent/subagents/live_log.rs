@@ -201,3 +201,10 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+pub const ASSISTANT_MAX: usize = 600;
+pub const THINKING_MAX: usize = 300;
+pub const ARGS_MAX: usize = 220;
+pub const RESULT_MAX: usize = 400;
+pub const KICKOFF_MAX: usize = 500;
+pub const STREAM_BUFFER_FLUSH_CHARS: usize = 4000;

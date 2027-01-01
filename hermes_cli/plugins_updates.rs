@@ -143,6 +143,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const FETCH_TIMEOUT: f64 = 10.0;
+pub const MAX_FEED_BYTES: usize = 1024 * 1024;
+
 #[cfg(test)]
 mod tests {
     use super::*;

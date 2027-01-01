@@ -347,3 +347,5 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+pub const CURSOR_MAX_CHARS: usize = 1024;

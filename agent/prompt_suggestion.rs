@@ -62,3 +62,10 @@ crate::native::inputs::fields! {
         output_tokens || 0,
     }
 }
+
+pub const TIMEOUT_SECONDS: f64 = 15.0;
+pub const MAX_CHARS: usize = 120;
+pub const MAX_WORDS: usize = 14;
+pub const MAX_UNCACHED_TAIL_TOKENS: usize = 8000;
+pub const BACKOFF_AFTER: usize = 20;
+pub const BACKOFF_EVERY: usize = 10;

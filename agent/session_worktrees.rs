@@ -281,3 +281,5 @@ crate::native::inputs::fields! {
         subagent_id,
     }
 }
+
+pub const GOAL_CHARS: usize = 160;

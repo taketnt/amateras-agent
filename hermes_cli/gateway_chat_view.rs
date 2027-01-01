@@ -346,6 +346,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const PREVIEW_CHARS: usize = 80;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -254,3 +254,5 @@ crate::native::inputs::fields! {
         yielded_session_id,
     }
 }
+
+pub const PRE_EXEC_GUARD_MIN_TIMEOUT_S: usize = 30;

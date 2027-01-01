@@ -223,3 +223,6 @@ crate::native::inputs::fields! {
         value,
     }
 }
+
+pub const REQUEST_TIMEOUT_S: usize = 120;
+pub const POLL_S: f64 = 0.25;

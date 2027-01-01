@@ -166,6 +166,8 @@ pub fn latched_retire_count(
     cut
 }
 
+pub const DIMENSION_PROBE_CHARS: usize = 32 * 1024;
+
 #[cfg(test)]
 mod outbound_image_tests {
     use super::*;

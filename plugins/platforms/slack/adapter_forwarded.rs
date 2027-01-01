@@ -93,3 +93,6 @@ crate::native::inputs::fields! {
         message,
     }
 }
+
+pub const SLACK_FORWARDS_MAX_CHARS: usize = 8000;
+pub const DEDUPE_MIN_CHARS: usize = 20;

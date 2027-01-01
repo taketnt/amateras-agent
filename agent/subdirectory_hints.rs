@@ -258,3 +258,5 @@ crate::native::inputs::fields! {
         command => "",
     }
 }
+
+pub const MAX_ANCESTOR_WALK: usize = 5;

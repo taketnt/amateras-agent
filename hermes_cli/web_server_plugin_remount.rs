@@ -22,3 +22,5 @@ impl Revisions {
         Ok(true)
     }
 }
+
+pub const HOSTED_LOAD_TIMEOUT_SECS: f64 = 30.0;

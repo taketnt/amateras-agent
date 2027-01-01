@@ -27,3 +27,8 @@ pub fn matches_platform_dead_states(value: &str) -> bool {
 }
 
 crate::native::patterns::compiled!(ANSI_ESCAPE_PATTERN, r#"\x1b\[[0-9;?]*[A-Za-z]"#);
+
+pub const DASHBOARD_JSON_RESPONSE_BODY_MAX_BYTES: usize = 1024 * 1024;
+pub const TOPOLOGY_CACHE_TTL: f64 = 10.0;
+pub const WINDOWS_11_MIN_BUILD: usize = 22000;
+pub const RESTART_REASON_MAX: usize = 300;

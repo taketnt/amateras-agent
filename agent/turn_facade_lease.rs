@@ -401,3 +401,7 @@ crate::native::inputs::fields! {
         tool_call_id,
     }
 }
+
+pub const REFRESH_WRITE_PATIENCE_S: f64 = 20.0;
+pub const REFRESH_EXPIRY_MARGIN_S: f64 = 2.0;
+pub const RELEASE_RETRY_S: f64 = 1.0;

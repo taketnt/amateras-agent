@@ -198,3 +198,8 @@ crate::native::inputs::fields! {
         full,
     }
 }
+
+pub const DEFAULT_WINDOW_SECONDS: f64 = 30.0;
+pub const DEFAULT_MAX_WAIT_SECONDS: f64 = 300.0;
+pub const DEFAULT_MAX_EVENTS: usize = 20;
+pub const MAX_EVENTS_CEILING: usize = 200;

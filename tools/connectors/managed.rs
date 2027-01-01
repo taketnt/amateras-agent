@@ -73,3 +73,7 @@ crate::native::inputs::fields! {
         status_reason ["statusReason"] || "",
     }
 }
+
+pub const WATCH_TICK_SECONDS: f64 = 1.0;
+pub const MIN_READ_SECONDS: f64 = 1.0;
+pub const MAX_READ_SECONDS: f64 = 10.0;

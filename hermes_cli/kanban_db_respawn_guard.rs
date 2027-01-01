@@ -719,6 +719,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const RESPAWN_GUARD_SUCCESS_WINDOW: usize = 3600;
+pub const RESPAWN_GUARD_PR_WINDOW: usize = 86400;
+
 #[cfg(test)]
 mod tests {
     use super::*;

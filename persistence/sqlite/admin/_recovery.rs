@@ -241,3 +241,5 @@ pub fn matches_canonical_tables(value: &str) -> bool {
             | "async_delegations"
     )
 }
+
+pub const MAX_SALVAGE_RANGE_QUERIES: usize = 10_000;

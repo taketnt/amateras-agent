@@ -281,3 +281,16 @@ crate::native::inputs::fields! {
         traceback,
     }
 }
+
+pub const MAX_ANYDOC_BYTES: usize = 50 * 1024 * 1024;
+pub const MAX_XLSX_COLS: usize = 16_384;
+pub const MAX_XLSX_GRID_CELLS: usize = 20_000_000;
+pub const ANYDOC_RETRY_SECONDS: f64 = 300.0;
+pub const PDF_EMPTY_PAGE_CHARS: usize = 20;
+pub const PDF_PAGE_SCAN_TIMEOUT: f64 = 20.0;
+pub const PDF_GAP_MAP_MAX_ENTRIES: usize = 20;
+pub const GAP_CONTEXT_CHARS: usize = 60;
+pub const MAX_OUTPUT_CHARS: usize = 20_000;
+pub const SQLITE_PREVIEW_ROWS: usize = 5;
+pub const SQLITE_MAX_TABLES: usize = 200;
+pub const SQLITE_CELL_CHARS: usize = 80;

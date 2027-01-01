@@ -67,3 +67,8 @@ pub(super) static SOURCE: super::schemas::Source = {
 };
 
 crate::native::patterns::compiled!(RE_PHONE_PATTERN, r#"\A(?:(?:\(\s*)?\+?[\d\s().-]+)\z"#);
+
+pub const FILL_VERIFY_INTERVAL_S: f64 = 0.01;
+pub const FILL_VERIFY_CEILING_S: f64 = 0.5;
+pub const FILL_VERIFY_STABLE_S: f64 = 0.2;
+pub const TYPE_PER_KEY_DELAY_S: f64 = 0.06;

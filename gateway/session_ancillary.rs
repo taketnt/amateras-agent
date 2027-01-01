@@ -429,3 +429,6 @@ crate::native::inputs::fields! {
         total || 0,
     }
 }
+
+pub const TAIL_BYTES: usize = 16384;
+pub const PROCESS_TAIL_CHARS: usize = 32768;

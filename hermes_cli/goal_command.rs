@@ -267,6 +267,8 @@ crate::native::records::snapshot! {
 
 crate::native::patterns::compiled!(TURN_COUNT_PATTERN, r#"\A(?:[+-]?\d+)\z"#);
 
+pub const MAX_CONTINUE_TURNS: usize = 1000;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -655,6 +655,10 @@ pub fn matches_yaml11_ambiguous_words(value: &str) -> bool {
     )
 }
 
+pub const REPLACE_RETRY_ATTEMPTS: usize = 4;
+pub const REPLACE_RETRY_BASE_DELAY_S: f64 = 0.02;
+pub const REPLACE_RETRY_MAX_DELAY_S: f64 = 0.1;
+
 #[cfg(test)]
 mod tests {
     use super::*;

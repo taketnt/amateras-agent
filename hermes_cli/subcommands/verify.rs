@@ -98,3 +98,6 @@ const SPEC: &str = r###"[
 ]"###;
 
 super::_shared::define_commands!(SPEC);
+
+pub const DEFAULT_PHASE_TIMEOUT: f64 = 600.0;
+pub const DEFAULT_READY_TIMEOUT: f64 = 60.0;

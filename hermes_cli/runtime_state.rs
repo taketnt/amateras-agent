@@ -79,6 +79,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const INSTALL_LOCK_TIMEOUT_SECONDS: f64 = 10.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

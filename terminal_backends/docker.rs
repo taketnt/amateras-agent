@@ -305,3 +305,5 @@ crate::native::inputs::fields! {
         returncode => 0,
     }
 }
+
+pub const REUSE_CANDIDATE_LIMIT: usize = 5;

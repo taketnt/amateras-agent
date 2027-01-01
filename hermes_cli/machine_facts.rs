@@ -183,6 +183,9 @@ pub fn hardware_summary(facts: &Value) -> String {
 
 crate::native::patterns::compiled!(BLANKS_PATTERN, r#"[\s\x00-\x1f\x7f]+"#);
 
+pub const TEXT_MAX: usize = 128;
+pub const GPUS_MAX: usize = 16;
+
 #[cfg(test)]
 mod tests {
     use super::*;

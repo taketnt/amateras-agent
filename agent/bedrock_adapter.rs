@@ -914,3 +914,8 @@ crate::native::inputs::fields! {
         text => "",
     }
 }
+
+pub const BOTO_CONNECT_TIMEOUT_SECONDS: usize = 60;
+pub const DISCOVERY_CACHE_TTL_SECONDS: usize = 3600;
+pub const BEDROCK_DEFAULT_CONTEXT_LENGTH: usize = 128_000;
+pub const WORDS_PER_TOKEN: f64 = 0.9;

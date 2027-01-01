@@ -96,3 +96,5 @@ pub fn activity_heartbeat<'a>(
         }
     }
 }
+
+pub const HUMAN_WAIT_MAX_SESSIONS: usize = 256;

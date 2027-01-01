@@ -261,6 +261,10 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const LEDGER_LOCK_TIMEOUT_S: f64 = 2.0;
+pub const SUPERVISOR_RESTART_MIN_UPTIME_S: f64 = 5.0;
+pub const SUPERVISOR_IDLE_EXIT_S: f64 = 30.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

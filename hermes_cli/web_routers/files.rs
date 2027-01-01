@@ -202,3 +202,11 @@ pub fn lookup_fs_mime_types(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+pub const MEDIA_MAX_BYTES: usize = 25 * 1024 * 1024;
+pub const LINK_CHAIN_MAX_HOPS: usize = 40;
+pub const FS_TEXT_SOURCE_MAX_BYTES: usize = 64 * 1024 * 1024;
+pub const FS_TEXT_PREVIEW_MAX_BYTES: usize = 8 * 1024 * 1024;
+pub const FS_TEXT_WRITE_MAX_BYTES: usize = 8 * 1024 * 1024;
+pub const MEDIA_PROXY_TIMEOUT_S: f64 = 20.0;
+pub const MEDIA_PROXY_MAX_REDIRECTS: usize = 3;

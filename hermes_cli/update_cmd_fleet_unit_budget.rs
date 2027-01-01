@@ -121,6 +121,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const UNIT_JOB_HARD_CAP_S: f64 = 900.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

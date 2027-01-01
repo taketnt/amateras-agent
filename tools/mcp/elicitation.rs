@@ -388,3 +388,5 @@ crate::native::inputs::fields! {
         outcome || "submitted",
     }
 }
+
+pub const MAX_REASKS: usize = 2;

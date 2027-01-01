@@ -176,6 +176,14 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const FREE_TIER_CACHE_TTL: usize = 180;
+pub const ANTHROPIC_MODELS_MAX_PAGES: usize = 20;
+pub const PROVIDER_MODELS_CACHE_TTL: usize = 3600;
+pub const PROVIDER_MODELS_STALE_SERVE_MAX: usize = 7 * 24 * 3600;
+pub const PROVIDER_MODELS_FALLBACK_TTL: usize = 60;
+pub const PROBE_NEG_TTL: f64 = 60.0;
+pub const DEEPINFRA_CATALOG_NEG_TTL: f64 = 60.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

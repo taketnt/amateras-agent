@@ -263,6 +263,8 @@ pub fn pack_profiles(
     Ok(manifest)
 }
 
+pub const NAME_MAX: usize = 64;
+
 #[cfg(test)]
 mod tests {
     use super::*;

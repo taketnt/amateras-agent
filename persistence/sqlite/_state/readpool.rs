@@ -375,3 +375,9 @@ impl Drop for ReadPool {
         }
     }
 }
+
+pub const READ_POOL_WAIT_S: f64 = 0.5;
+pub const READ_POOL_PROCESS_CAP: usize = 256;
+pub const HANDLES_PER_PATH_WARN: usize = 4;
+pub const FD_USAGE_CACHE_SECONDS: f64 = 0.25;
+pub const POOL_EXHAUSTION_WARN_INTERVAL_S: f64 = 60.0;

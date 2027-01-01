@@ -313,3 +313,5 @@ pub fn restorable(
 json!({"kind":"clarify","prompt_id":r["prompt_id"],"execution_generation":r["execution_generation"],"question":r["question"].as_str().unwrap_or(""),"choices":r["choices"].as_array().cloned().unwrap_or_default(),"multi_select":r["multi_select"]==true,"created_at":r["created_at"],"deadline_at":r["deadline_at"],"remaining_s":r["deadline_at"].as_f64().map(|d|(d-now).max(0.0)),"restored":true})
 }).collect())
 }
+
+pub const CAS_ATTEMPTS: usize = 8;

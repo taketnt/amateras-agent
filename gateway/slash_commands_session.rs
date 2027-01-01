@@ -254,3 +254,5 @@ crate::native::inputs::fields! {
         title,
     }
 }
+
+pub const RESET_CLEANUP_TIMEOUT_S: f64 = 30.0;

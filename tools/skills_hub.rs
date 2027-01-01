@@ -26,3 +26,7 @@ crate::native::inputs::fields! {
         source,
     }
 }
+
+pub const INDEX_CACHE_TTL: usize = 3600;
+pub const MAX_SKILL_FETCH_REDIRECTS: usize = 5;
+pub const DEFAULT_HTTP_TIMEOUT: usize = 20;

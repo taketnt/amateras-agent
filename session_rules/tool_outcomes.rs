@@ -163,3 +163,5 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+pub const TIMEOUT_EXIT_CODE: usize = 124;

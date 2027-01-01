@@ -510,6 +510,12 @@ crate::native::records::snapshot! {
     }
 }
 
+pub const DISCRETE_BANDWIDTH_GB_S: f64 = 1000.0;
+pub const UMA_BANDWIDTH_GB_S: f64 = 210.0;
+pub const CPU_BANDWIDTH_GB_S: f64 = 105.0;
+pub const HOST_BANDWIDTH_GB_S: f64 = 80.0;
+pub const REFRESH_TTL_S: usize = 6 * 3600;
+
 #[cfg(test)]
 mod tests {
     use super::*;

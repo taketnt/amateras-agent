@@ -74,6 +74,8 @@ pub fn current_git_branch(cwd: Option<&Path>) -> String {
     name
 }
 
+pub const TTL_SECONDS: f64 = 5.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -41,3 +41,6 @@ crate::native::inputs::fields! {
         id,
     }
 }
+
+pub const MAX_LOG_BYTES: usize = 512_000;
+pub const AUTO_DELETE_SECONDS: usize = 21600;

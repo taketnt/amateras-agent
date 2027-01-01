@@ -1011,6 +1011,11 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const ECHO_ARGS_MAX_CHARS: usize = 1500;
+pub const MAX_QUERIES_PER_CALL: usize = 7;
+pub const MAX_DESCRIBE_NAMES_PER_CALL: usize = 10;
+pub const MAX_TRACKED_TURNS: usize = 256;
+
 #[cfg(test)]
 mod tests {
     use super::*;

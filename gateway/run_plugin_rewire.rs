@@ -193,3 +193,6 @@ crate::native::inputs::fields! {
         home,
     }
 }
+
+pub const MCP_CONNECT_WAIT_S: f64 = 10.0;
+pub const PLATFORM_SETTLE_WAIT_S: f64 = 10.0;

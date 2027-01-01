@@ -497,3 +497,5 @@ pub mod refresh {
         }
     }
 }
+
+pub const PINNED_SNAPSHOTS_MAX: usize = 4096;

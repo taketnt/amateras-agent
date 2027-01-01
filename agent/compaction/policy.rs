@@ -1,4 +1,7 @@
 //! Resolve context and summary budgets from configuration and provider limits.
+use crate::agent::context_compressor::{
+    MIN_SUMMARY_TOKENS, SMALL_CTX_THRESHOLD_PERCENT, SMALL_CTX_WINDOW_LIMIT, SUMMARY_TOKENS_CEILING,
+};
 use serde_json::Value;
 
 pub const FALLBACK_CONTEXT_LENGTH: usize = 256_000;
@@ -111,8 +114,8 @@ impl CompactionPolicy {
             .or_else(|| raw.as_str()?.trim().parse().ok())
             .filter(|v| (0.01..=1.0).contains(v))
             .unwrap_or(0.5);
-        if context_length < 512_000 {
-            ratio = ratio.max(0.75);
+        if context_length < SMALL_CTX_WINDOW_LIMIT {
+            ratio = ratio.max(SMALL_CTX_THRESHOLD_PERCENT);
         }
         let cap = integer(&section["threshold_tokens"], 0, 1, usize::MAX);
         let mut threshold = compute_threshold(input_window, ratio);
@@ -137,10 +140,12 @@ impl CompactionPolicy {
             .max((self.tail_budget.saturating_mul(3) / 2).min(self.context_length / 5))
     }
     pub fn max_summary_tokens(&self) -> usize {
-        (self.context_length / 20).min(10_000)
+        (self.context_length / 20).min(SUMMARY_TOKENS_CEILING)
     }
     pub fn summary_budget(&self, input_tokens: usize) -> usize {
-        (input_tokens / 5).min(self.max_summary_tokens()).max(2_000)
+        (input_tokens / 5)
+            .min(self.max_summary_tokens())
+            .max(MIN_SUMMARY_TOKENS)
     }
 }
 
@@ -400,6 +405,9 @@ crate::native::patterns::compiled!(
     QUOTA_WORDS_PATTERN,
     r#"\b(?:output\s+(?:limits?|tokens?)|tokens?\s*(?:per\s+minute|/\s*min(?:ute)?)|tpm)\b"#
 );
+
+pub const MIN_CONTEXT: usize = 64_000;
+pub const MIN_TRIGGER_RATIO: f64 = 0.85;
 
 #[cfg(test)]
 mod tests {

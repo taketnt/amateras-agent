@@ -164,6 +164,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const IPV6_PROBE_TIMEOUT: f64 = 2.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

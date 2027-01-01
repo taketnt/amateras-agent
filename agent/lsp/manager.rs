@@ -128,3 +128,6 @@ crate::hermes_cli::config::readers! {
         trusted_workspaces,
     }
 }
+
+pub const DEFAULT_IDLE_TIMEOUT: usize = 600;
+pub const MIN_IDLE_TIMEOUT: usize = 30;

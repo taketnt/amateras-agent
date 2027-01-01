@@ -58,3 +58,8 @@ impl Grants {
 pub fn matches_event_platforms(value: &str) -> bool {
     matches!(value, "cron" | "subagent" | "webhook" | "msgraph_webhook")
 }
+
+pub const LEASE_TTL_SECONDS: f64 = 60.0;
+pub const MAX_PROMPT_CHARS: usize = 4096;
+pub const DEFAULT_TIMEOUT_SECONDS: f64 = 15.0;
+pub const MAX_TIMEOUT_SECONDS: f64 = 60.0;

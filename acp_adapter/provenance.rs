@@ -51,3 +51,5 @@ pub fn session_provenance_meta(db: &Connection, acp: &str, current: &str) -> Opt
     let provenance = build_session_provenance(db, acp, current)?;
     Some(json!({"hermes":{"sessionProvenance":provenance}}))
 }
+
+pub const MAX_WALK: usize = 100;

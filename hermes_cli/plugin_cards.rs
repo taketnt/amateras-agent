@@ -105,6 +105,9 @@ pub fn post(
     )
 }
 
+pub const TIMEOUT_S: f64 = 30.0;
+pub const POLL_S: f64 = 0.25;
+
 #[cfg(test)]
 mod tests {
     use super::*;

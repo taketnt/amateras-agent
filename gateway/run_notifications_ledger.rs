@@ -156,3 +156,6 @@ impl Operations {
         left[0] + left[1]
     }
 }
+
+pub const CANCEL_LAND_TIMEOUT_S: f64 = 5.0;
+pub const WATCHER_WAIT_S: f64 = 1.0;

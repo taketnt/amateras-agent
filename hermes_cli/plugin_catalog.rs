@@ -287,6 +287,15 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const LIVE_CATALOG_TTL_SECONDS: usize = 6 * 60 * 60;
+pub const LIVE_CATALOG_MAX_STALE_SECONDS: usize = 24 * 60 * 60;
+pub const LIVE_CATALOG_FAILURE_TTL_SECONDS: f64 = 60.0;
+pub const REQUEST_TIMEOUT: f64 = 5.0;
+pub const DOWNLOAD_DEADLINE_SECONDS: f64 = 60.0;
+pub const MAX_LIVE_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_LIVE_REDIRECTS: usize = 5;
+pub const YAML_CACHE_MAX: usize = 8192;
+
 #[cfg(test)]
 mod tests {
     use super::*;

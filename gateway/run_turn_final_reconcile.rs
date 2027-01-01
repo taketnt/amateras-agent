@@ -174,3 +174,5 @@ impl PreviewEdit {
         EditStep::Wait(delay)
     }
 }
+
+pub const FLOOD_WAIT_SLACK_SECS: f64 = 1.0;

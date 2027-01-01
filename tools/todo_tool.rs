@@ -227,3 +227,7 @@ crate::native::inputs::fields! {
         parent,
     }
 }
+
+pub const MAX_TODO_CONTENT_CHARS: usize = 4000;
+pub const MAX_TODO_ITEMS: usize = 256;
+pub const MAX_TODO_RESULT_CHARS: usize = 512_000;

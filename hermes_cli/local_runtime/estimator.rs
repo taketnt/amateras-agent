@@ -346,6 +346,9 @@ crate::native::records::labels! {
     }
 }
 
+pub const F16_BYTES_PER_ELEM: f64 = 2.0;
+pub const RECURRENT_STATE_PER_LAYER: usize = 4 << 20;
+
 #[cfg(test)]
 mod tests {
     use super::*;

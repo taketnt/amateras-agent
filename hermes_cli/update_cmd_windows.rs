@@ -189,6 +189,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const SERVICE_RETRY_BASE_S: f64 = 60.0;
+pub const SERVICE_RETRY_MAX_S: f64 = 3600.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

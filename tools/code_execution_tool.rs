@@ -76,3 +76,9 @@ crate::native::inputs::fields! {
         turn_id,
     }
 }
+
+pub const DEFAULT_TIMEOUT: usize = 300;
+pub const DEFAULT_MAX_TOOL_CALLS: usize = 50;
+pub const MAX_STDOUT_BYTES: usize = 50_000;
+pub const MAX_STDERR_BYTES: usize = 10_000;
+pub const MAX_SPILLED_STDOUT_BYTES: usize = 5_000_000;

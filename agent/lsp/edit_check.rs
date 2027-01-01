@@ -339,3 +339,6 @@ impl EditChecks {
         ))
     }
 }
+
+pub const VERDICT_CAP: usize = 256;
+pub const SPAWN_CEILING: f64 = 60.0;

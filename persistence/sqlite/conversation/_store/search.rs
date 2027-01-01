@@ -453,3 +453,7 @@ crate::native::inputs::fields! {
         lineage_root_id ["_lineage_root_id"] || "",
     }
 }
+
+pub const OPTIMIZE_CHUNK_ATTEMPTS: usize = 3;
+pub const VACUUM_TICK_S: f64 = 1.0;
+pub const HOLDER_SCAN_INTERVAL_S: f64 = 2.0;

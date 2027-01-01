@@ -256,3 +256,7 @@ crate::native::inputs::fields! {
         home,
     }
 }
+
+pub const TURN_POLL_SECS: f64 = 0.5;
+pub const VERB_WAIT_SECS: f64 = 10.0;
+pub const RECOVERY_HEAD_START_SECS: f64 = 5.0;

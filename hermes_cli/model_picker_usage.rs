@@ -223,6 +223,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MAX_USAGE_MULTIPLIER: usize = 100_000;
+
 #[cfg(test)]
 mod tests {
     use super::*;

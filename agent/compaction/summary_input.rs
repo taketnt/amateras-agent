@@ -411,3 +411,5 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+pub const FEASIBILITY_SKIP_MIDDLE_FRACTION: f64 = 0.10;

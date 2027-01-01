@@ -259,3 +259,5 @@ pub const ORDERED_MCP_TYPE_EXPORTS: &[&str] = &[
     "PromptListChangedNotification",
     "ResourceListChangedNotification",
 ];
+
+pub const OSV_MALWARE_CHECK_TIMEOUT_S: f64 = 5.0;

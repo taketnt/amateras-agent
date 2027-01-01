@@ -89,6 +89,9 @@ impl Burst {
     }
 }
 
+pub const RAPID_INPUT_ENTER_WINDOW_S: f64 = 0.05;
+pub const BURST_END_QUIET_S: f64 = 0.25;
+
 #[cfg(test)]
 mod tests {
     use super::*;

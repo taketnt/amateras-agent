@@ -150,3 +150,5 @@ crate::native::inputs::fields! {
         user,
     }
 }
+
+pub const WHATSAPP_ONBOARDING_TTL_SECONDS: usize = 600;

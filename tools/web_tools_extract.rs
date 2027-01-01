@@ -104,3 +104,5 @@ pub fn extract(host: &mut impl WebHost, items: &[Value], char_limit: Option<i64>
     }
     json!({"results":rows})
 }
+
+pub const DEFAULT_EXTRACT_TIMEOUT_S: f64 = 120.0;

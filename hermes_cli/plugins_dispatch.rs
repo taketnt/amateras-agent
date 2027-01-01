@@ -364,6 +364,14 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const HOOK_TIMEOUT_SUPPRESSION_SECONDS: f64 = 60.0;
+pub const HOOK_MAX_ABANDONED_WORKERS: usize = 3;
+pub const MIN_SYSTEM_PROMPT_SECTIONS_CHARS: usize = 8_000;
+pub const SECTION_STUB_CHARS: usize = 500;
+pub const HOOK_CALLBACK_TIMEOUT_SECS: f64 = 30.0;
+pub const MAX_HOOK_CALLBACK_TIMEOUT_SECS: f64 = 600.0;
+pub const PLUGIN_COMMAND_AWAIT_TIMEOUT_SECS: f64 = 30.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

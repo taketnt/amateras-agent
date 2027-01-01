@@ -101,3 +101,5 @@ crate::native::inputs::fields! {
         base_url || "",
     }
 }
+
+pub const TRANSIENT_CANDIDATE_QUARANTINE_SECONDS: f64 = 60.0;

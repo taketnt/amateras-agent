@@ -184,3 +184,9 @@ crate::native::inputs::fields! {
         skill_md_path => "",
     }
 }
+
+pub const CMD_NAME_LIMIT: usize = 32;
+pub const DEFAULT_TELEGRAM_MENU_MAX_COMMANDS: usize = 60;
+pub const TELEGRAM_BOT_API_MAX_COMMANDS: usize = 100;
+pub const SLACK_MAX_SLASH_COMMANDS: usize = 50;
+pub const SLACK_NAME_LIMIT: usize = 32;

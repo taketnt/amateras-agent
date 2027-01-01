@@ -273,6 +273,8 @@ pub fn lookup_windows_build_arch(key: &str) -> Option<&'static str> {
     }
 }
 
+pub const GPU_SCAN_LIMIT: usize = 16;
+
 #[cfg(test)]
 mod tests {
     use super::*;

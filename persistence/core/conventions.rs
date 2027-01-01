@@ -145,6 +145,8 @@ crate::native::records::labels! {
     }
 }
 
+pub const STORED_EPOCH_MAX: f64 = 4_200_000_000.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

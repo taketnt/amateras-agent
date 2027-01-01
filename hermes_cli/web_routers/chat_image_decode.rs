@@ -40,3 +40,6 @@ pub fn extension(bytes: &[u8]) -> Option<&'static str> {
 pub fn matches_chat_image_allowed_extensions(value: &str) -> bool {
     matches!(value, ".png" | ".jpg" | ".jpeg" | ".gif" | ".webp" | ".bmp")
 }
+
+pub const HEIF_MAX_DECODE_PIXELS: usize = 100_000_000;
+pub const HEIF_MAX_EDGE: usize = 2048;

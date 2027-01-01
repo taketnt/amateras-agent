@@ -154,6 +154,9 @@ crate::native::records::labels! {
     }
 }
 
+pub const MAX_PATHS_PER_AGENT: usize = 4096;
+pub const MAX_GLOBAL_WRITERS: usize = 4096;
+
 #[cfg(test)]
 mod tests {
     use super::*;

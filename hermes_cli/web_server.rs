@@ -361,3 +361,11 @@ crate::hermes_cli::config::readers! {
 pub fn matches_query_token_api_paths(value: &str) -> bool {
     matches!(value, "/api/files/download")
 }
+
+pub const DESKTOP_MCP_DISCOVERY_DELAY_S: f64 = 1.0;
+pub const DASHBOARD_HEALTH_WINDOW_SECONDS: f64 = 300.0;
+pub const DASHBOARD_SELFTEST_INTERVAL_SECONDS: f64 = 60.0;
+pub const GATEWAY_HEALTH_TIMEOUT_MAX: f64 = 1.0;
+pub const MANAGED_FILE_MAX_BYTES: usize = 100 * 1024 * 1024;
+pub const UPLOAD_CHUNK_BYTES: usize = 1024 * 1024;
+pub const GATEWAY_RESTART_COOLDOWN_SECONDS: f64 = 10.0;

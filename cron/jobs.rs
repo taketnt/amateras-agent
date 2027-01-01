@@ -3078,6 +3078,18 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const CRONITER_RETRY_SECONDS: f64 = 60.0;
+pub const TICKER_INTERVAL_SECONDS: usize = 60;
+pub const JOBS_LOCK_TIMEOUT_SECONDS: f64 = 30.0;
+pub const ONESHOT_RUN_CLAIM_TTL_SECONDS: usize = 1800;
+pub const DEFAULT_CRON_INACTIVITY_TIMEOUT: f64 = 600.0;
+pub const MIN_GRACE_SECONDS: usize = 120;
+pub const MAX_GRACE_SECONDS: usize = 7200;
+pub const LATE_DISPATCH_TOLERANCE_SECONDS: usize = 300;
+pub const SAVE_JOBS_MERGE_ATTEMPTS: usize = 5;
+pub const COMPLETED_ONESHOT_RETENTION_DAYS: usize = 7;
+pub const CRON_OUTPUT_DEFAULT_KEEP: usize = 50;
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

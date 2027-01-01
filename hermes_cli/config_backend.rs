@@ -728,6 +728,8 @@ crate::native::records::snapshot! {
 
 crate::native::patterns::compiled!(KIND_PATTERN, r#"\A(?:[a-z][a-z0-9_]{0,63})\z"#);
 
+pub const WRITE_GENERATION: usize = 0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

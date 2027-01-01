@@ -137,3 +137,5 @@ crate::native::records::snapshot! {
         client_env: std::collections::BTreeMap<String, String>,
     }
 }
+
+pub const LAUNCH_WAIT_S: f64 = 5.0;

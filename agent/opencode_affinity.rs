@@ -37,3 +37,5 @@ pub fn matches_commandcode_providers(value: &str) -> bool {
         "commandcode" | "commandcode-chat" | "commandcode-anthropic" | "commandcode-claude"
     )
 }
+
+pub const COMMANDCODE_MAX_SESSION_ID_LEN: usize = 256;

@@ -1450,6 +1450,14 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const DEFAULT_FAILURE_REPEAT_ALERT_HOURS: f64 = 6.0;
+pub const INFLIGHT_MIN_ALLOWANCE_MINUTES: f64 = 30.0;
+pub const DEFAULT_SCRIPT_TIMEOUT: usize = 3600;
+pub const RUN_CLAIM_HEARTBEAT_SECONDS: f64 = 60.0;
+pub const FIRE_CLAIM_MISS_CONFIRM_SECONDS: f64 = 1.0;
+pub const DEAD_OWNER_REAP_INTERVAL_SECONDS: f64 = 300.0;
+pub const WORKTREE_MAINTENANCE_INTERVAL_SECONDS: f64 = 6.0 * 3600.0;
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

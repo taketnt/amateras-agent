@@ -282,3 +282,5 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("TERMINAL_TIMEOUT", InputType::Integer, None)]
 };
+
+pub const CTX_MAX_PRIOR_ATTEMPTS: usize = 10;

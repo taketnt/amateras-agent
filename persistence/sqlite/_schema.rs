@@ -187,3 +187,11 @@ crate::native::inputs::fields! {
         holders_attempts => 0,
     }
 }
+
+pub const FTS_HOLDER_ESCALATE_ATTEMPTS: usize = 3;
+pub const FTS_HOLDER_ESCALATE_SECONDS: f64 = 60.0;
+pub const FTS_HOLDER_FUTILE_ATTEMPTS: usize = 10;
+pub const FTS_HOLDER_FUTILE_SECONDS: f64 = 1800.0;
+pub const FTS_STALE_RETRY_SECONDS: f64 = 60.0;
+pub const FTS_STALE_RETRY_MAX_SECONDS: f64 = 3600.0;
+pub const MESSAGE_UID_BACKFILL_BUDGET_S: f64 = 1.0;

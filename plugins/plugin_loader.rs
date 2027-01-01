@@ -110,3 +110,5 @@ crate::native::patterns::compiled!(
     PLUGIN_NAME_PATTERN,
     r#"\A(?:^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$)\z"#
 );
+
+pub const CONCURRENT_LOAD_WAIT_SECS: f64 = 10.0;

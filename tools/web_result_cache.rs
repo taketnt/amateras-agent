@@ -115,3 +115,6 @@ crate::native::inputs::fields! {
         title => "",
     }
 }
+
+pub const DEFAULT_TTL_MINUTES: usize = 20;
+pub const INDEX_MAX_ENTRIES: usize = 500;

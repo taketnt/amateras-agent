@@ -482,3 +482,8 @@ crate::native::inputs::fields! {
         absolute,
     }
 }
+
+pub const READ_OPEN_RETRY_SECONDS: f64 = 60.0;
+pub const READ_BUSY_TIMEOUT_S: f64 = 5.0;
+pub const CHECKPOINT_LOCK_TIMEOUT_S: f64 = 1.0;
+pub const READ_WRITER_LOCK_TIMEOUT_S: f64 = 5.0;

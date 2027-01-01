@@ -173,3 +173,7 @@ crate::native::inputs::fields! {
         recents_profile,
     }
 }
+
+pub const SIDEBAR_CACHE_TTL_SECONDS: f64 = 5.0;
+pub const SIDEBAR_CACHE_MAX_ENTRIES: usize = 32;
+pub const SIDEBAR_PROFILE_CACHE_MAX_ENTRIES: usize = 512;

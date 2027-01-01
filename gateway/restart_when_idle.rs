@@ -270,3 +270,6 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+pub const BARRIER_RETRY_S: f64 = 5.0;
+pub const BARRIER_RETRY_MAX_S: f64 = 60.0;

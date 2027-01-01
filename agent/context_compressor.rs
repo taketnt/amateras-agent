@@ -289,6 +289,21 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MIN_SUMMARY_TOKENS: usize = 2000;
+pub const SUMMARY_RATIO: f64 = 0.20;
+pub const SUMMARY_TOKENS_CEILING: usize = 10_000;
+pub const SUMMARY_INPUT_MAX_CHARS: usize = 160_000;
+pub const FALLBACK_SUMMARY_MAX_CHARS: usize = 8_000;
+pub const FALLBACK_PREVIOUS_SUMMARY_MAX_CHARS: usize = 3_000;
+pub const FALLBACK_TURN_MAX_CHARS: usize = 700;
+pub const AUTO_FOCUS_MAX_TURNS: usize = 3;
+pub const AUTO_FOCUS_TURN_MAX_CHARS: usize = 260;
+pub const AUTO_FOCUS_MAX_CHARS: usize = 700;
+pub const ACTIVE_TASK_MAX_CHARS: usize = 1400;
+pub const MAX_TAIL_MESSAGE_FLOOR: usize = 8;
+pub const SMALL_CTX_WINDOW_LIMIT: usize = 512_000;
+pub const SMALL_CTX_THRESHOLD_PERCENT: f64 = 0.75;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -273,3 +273,6 @@ crate::native::inputs::fields! {
         title || "",
     }
 }
+
+pub const DM_TIMEOUT_S: usize = 600;
+pub const LIST_TIMEOUT_S: usize = 30;

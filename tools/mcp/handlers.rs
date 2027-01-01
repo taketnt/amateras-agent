@@ -275,3 +275,5 @@ crate::native::inputs::fields! {
         arguments => {},
     }
 }
+
+pub const MAX_INPUT_REQUIRED_ROUNDS: usize = 10;

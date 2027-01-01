@@ -133,6 +133,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const TAG_PROBE_ATTEMPTS: usize = 3;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -188,3 +188,7 @@ crate::native::inputs::fields! {
         artifacts,
     }
 }
+
+pub const AUTO_HEARTBEAT_MIN_INTERVAL_SECONDS: f64 = 60.0;
+pub const COMMENT_POLL_MIN_INTERVAL_SECONDS: f64 = 6.0;
+pub const MAX_ATTACH_URL_REDIRECTS: usize = 5;

@@ -227,6 +227,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MANIFEST_NAMES_MAX: usize = 4096;
+
 #[cfg(test)]
 mod tests {
     use super::*;

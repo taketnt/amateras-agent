@@ -180,6 +180,9 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+pub const HUMAN_LEASE_ABANDONED_WINDOWS: usize = 4;
+pub const HUMAN_LEASE_ABANDONED_MIN_S: f64 = 600.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

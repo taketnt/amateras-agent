@@ -1072,3 +1072,6 @@ crate::native::inputs::fields! {
         function,
     }
 }
+
+pub const GRID_ROWS: usize = 5;
+pub const DETAILS_TABLE_LIMIT: usize = 15;

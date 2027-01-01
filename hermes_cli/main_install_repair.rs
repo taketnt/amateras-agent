@@ -162,6 +162,8 @@ pub fn configured_features_missing_deps(
     missing
 }
 
+pub const QUARANTINE_GRACE_SECONDS: usize = 15 * 60;
+
 #[cfg(test)]
 mod tests {
     use super::*;

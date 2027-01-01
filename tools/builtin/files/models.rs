@@ -296,6 +296,8 @@ crate::native::patterns::compiled!(LF_LINE_PATTERN, r#"[^\n]*\n|[^\n]+"#);
 
 crate::native::patterns::compiled!(GUTTER_PATTERN, r#"(?m)^\d+\|"#);
 
+pub const LINE_MATCH_LIMIT: usize = 20_000;
+
 #[cfg(test)]
 mod tests {
     use super::*;

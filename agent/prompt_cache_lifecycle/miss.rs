@@ -589,3 +589,5 @@ crate::native::inputs::fields! {
         written_tokens || 0,
     }
 }
+
+pub const BY_SESSION_CAP: usize = 512;

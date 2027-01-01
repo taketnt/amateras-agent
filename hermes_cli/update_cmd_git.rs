@@ -237,6 +237,8 @@ pub fn lookup_parked_skip_why(key: &str) -> Option<&'static str> {
     }
 }
 
+pub const ORPHAN_RESCUE_REF_MAX_AGE_DAYS: usize = 30;
+
 #[cfg(test)]
 mod tests {
     use super::*;

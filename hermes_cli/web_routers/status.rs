@@ -97,3 +97,7 @@ crate::native::inputs::fields! {
         action,
     }
 }
+
+pub const STATUS_ACTIVE_SESSIONS_TIMEOUT: f64 = 0.75;
+pub const STATUS_ACTIVE_SESSIONS_TTL: f64 = 10.0;
+pub const GATEWAY_HEALTH_ROUTE_TIMEOUT: f64 = 1.0;

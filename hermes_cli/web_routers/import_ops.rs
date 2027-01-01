@@ -17,3 +17,5 @@ pub fn refuse_superseded_undo(expected: &str, last: Option<&str>) -> Result<(), 
         Err(409)
     }
 }
+
+pub const REQUEST_KEY_MAX: usize = 128;

@@ -120,3 +120,5 @@ crate::native::inputs::fields! {
         output || "",
     }
 }
+
+pub const UNREACHABLE_GIVE_UP_S: f64 = 120.0;

@@ -121,3 +121,6 @@ pub fn matches_download_phases(value: &str) -> bool {
 pub fn matches_llamacpp_providers(value: &str) -> bool {
     matches!(value, "llamacpp" | "llama.cpp" | "llama-cpp")
 }
+
+pub const RATE_WINDOW: f64 = 8.0;
+pub const RATE_MIN_ELAPSED: f64 = 0.5;

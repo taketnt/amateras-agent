@@ -508,6 +508,8 @@ crate::native::patterns::compiled!(FFN_WEIGHT_PATTERN, r#"\A(?:blk\.(\d+)\.ffn_.
 
 crate::native::patterns::compiled!(SSM_CONV_PATTERN, r#"\A(?:blk\.(\d+)\.ssm_conv1d\.weight)"#);
 
+pub const LAZY_READ_MIN_BYTES: u64 = 4 << 30;
+
 #[cfg(test)]
 mod tests {
     use super::*;

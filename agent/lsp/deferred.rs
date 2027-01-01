@@ -130,3 +130,7 @@ impl Deferred {
             .collect()
     }
 }
+
+pub const MAX_OWNERS: usize = 64;
+pub const MAX_PER_OWNER: usize = 32;
+pub const MAX_WRITTEN: usize = 512;

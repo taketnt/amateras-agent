@@ -267,3 +267,5 @@ crate::native::patterns::compiled!(
     PATH_PATTERN,
     r#"\A(?:(?:/[A-Za-z0-9._~-]+|/\{[a-z_][a-z0-9_]*\})+)\z"#
 );
+
+pub const TELEGRAM_DATA_BYTES: usize = 64;

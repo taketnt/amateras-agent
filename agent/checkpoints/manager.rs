@@ -313,6 +313,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const LEDGER_MAX_ENTRIES: usize = 2000;
+pub const MAX_FILES: usize = 50_000;
+
 #[cfg(test)]
 mod tests {
     use super::*;

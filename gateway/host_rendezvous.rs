@@ -202,3 +202,5 @@ crate::native::inputs::fields! {
         updated_at ["updatedAt"] || "",
     }
 }
+
+pub const LEGACY_BOOT_SLACK_S: f64 = 120.0;

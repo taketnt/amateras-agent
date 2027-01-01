@@ -209,6 +209,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MIN_CONTEXT_CHARS: usize = 8000;
+
 #[cfg(test)]
 mod tests {
     use super::*;

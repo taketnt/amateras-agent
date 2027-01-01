@@ -84,3 +84,5 @@ pub fn start_gateway_runtime_api(
 crate::native::failure::named! {
     ApiPortError: ["ValueError", "Exception"],
 }
+
+pub const WEBAPP_ADDRESS_POLL_SECONDS: f64 = 0.5;

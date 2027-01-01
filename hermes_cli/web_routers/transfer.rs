@@ -72,3 +72,6 @@ crate::native::inputs::fields! {
         upload_id || "",
     }
 }
+
+pub const CHUNK_MAX: usize = 8 * 1024 * 1024;
+pub const UPLOAD_STALE_SECONDS: usize = 3600;

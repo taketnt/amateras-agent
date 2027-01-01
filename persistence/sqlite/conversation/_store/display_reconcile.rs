@@ -143,3 +143,6 @@ pub fn reconcile_display_orders(
     }
     Ok(changes)
 }
+
+pub const MAX_REKEYED: usize = 2000;
+pub const CHECK_PAGE_BYTES: usize = 1 << 20;

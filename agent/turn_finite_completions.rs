@@ -90,3 +90,5 @@ pub fn finite_completion_note(
     state.timed_out = true;
     Some(format!("[IMPORTANT: this is a one-shot run: it ends when you give your final answer, and these background processes are still running after a {:.0}s wait: {}. Their results will NOT reach you after that. Block on one with process_manage(action=\"wait\", session_id=..., timeout=...), kill the ones you no longer need, or give your final answer without them.]",timeout.as_secs_f64(),pending.join(", ")))
 }
+
+pub const MAX_ROUNDS: usize = 8;

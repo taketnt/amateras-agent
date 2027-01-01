@@ -115,3 +115,5 @@ impl FallbackNotice {
         Some(format!("✅ Primary model restored: {model} via {provider}; fallback {previous_model} via {previous_provider} is no longer active."))
     }
 }
+
+pub const FALLBACK_DETAIL_MAX_CHARS: usize = 200;

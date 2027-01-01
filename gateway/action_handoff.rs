@@ -100,3 +100,5 @@ crate::native::inputs::fields! {
         successor,
     }
 }
+
+pub const RESTART_RECORD_TTL_SECONDS: f64 = 600.0;

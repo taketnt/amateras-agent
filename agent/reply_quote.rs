@@ -52,3 +52,6 @@ pub fn with_reply_context(message: &Value, reply: &Value) -> Value {
         other => other.clone(),
     }
 }
+
+pub const MAX_EXCERPT: usize = 2000;
+pub const MAX_MESSAGE_ID: usize = 256;

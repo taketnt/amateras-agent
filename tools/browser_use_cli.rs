@@ -98,3 +98,10 @@ crate::native::inputs::fields! {
         shared_profile,
     }
 }
+
+pub const DEFAULT_TIMEOUT_S: usize = 300;
+pub const MIN_TIMEOUT_S: usize = 5;
+pub const MAX_TIMEOUT_S: usize = 1800;
+pub const STDERR_CAP_CHARS: usize = 4000;
+pub const POST_KILL_DRAIN_S: f64 = 10.0;
+pub const OWN_DURING_CALL_S: f64 = 0.5;

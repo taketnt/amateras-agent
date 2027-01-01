@@ -300,6 +300,13 @@ crate::native::failure::named! {
     MarkerBusy: ["OSError", "Exception"],
 }
 
+pub const WHOLE_SECOND_CT: f64 = 1.0;
+pub const MAX_ANCESTRY_DEPTH: usize = 128;
+pub const WINDOWS_LOCK_OFFSET: usize = 1 << 20;
+pub const OWN_PID_TMP_STALE_SECONDS: f64 = 60.0;
+pub const MUTEX_WAIT_SECONDS: f64 = 10.0;
+pub const CHECKOUT_CONTENTION_WAIT_SECONDS: f64 = 3.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

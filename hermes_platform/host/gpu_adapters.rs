@@ -47,3 +47,5 @@ crate::native::records::snapshot! {
         software,
     }
 }
+
+pub const MAX_ADAPTERS: usize = 16;

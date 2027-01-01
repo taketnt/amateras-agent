@@ -21,3 +21,6 @@ pub fn matches_gateway_query_keys(value: &str) -> bool {
         "token" | "ticket" | "internal" | "display_ticket" | "attach" | "profile"
     )
 }
+
+pub const HOSTED_REQUEST_TIMEOUT_SECS: f64 = 60.0;
+pub const UNKNOWN_PLUGIN_RESCAN_SECS: f64 = 10.0;

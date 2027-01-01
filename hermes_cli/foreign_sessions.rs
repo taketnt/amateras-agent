@@ -441,6 +441,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const TITLE_MAX: usize = 60;
+
 #[cfg(test)]
 mod tests {
     use super::*;

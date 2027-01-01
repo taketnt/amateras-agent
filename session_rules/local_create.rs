@@ -202,3 +202,6 @@ crate::native::inputs::fields! {
         route_derived,
     }
 }
+
+pub const MAX_NAMES: usize = 256;
+pub const MAX_BYTES: usize = 256 * 1024;

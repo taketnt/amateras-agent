@@ -295,3 +295,5 @@ fn work(shared: Arc<Shared>, id: u64, first: mpsc::Receiver<Job>) {
         }
     }
 }
+
+pub const IDLE_TIMEOUT_S: f64 = 60.0;

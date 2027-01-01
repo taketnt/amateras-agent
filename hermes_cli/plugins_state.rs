@@ -206,6 +206,8 @@ crate::native::patterns::compiled!(
     r#"\A(?:^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$)\z"#
 );
 
+pub const PLUGIN_STATE_QUOTA_BYTES: usize = 10 * 1024 * 1024;
+
 #[cfg(test)]
 mod tests {
     use super::*;

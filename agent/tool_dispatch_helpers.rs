@@ -481,3 +481,7 @@ crate::native::inputs::fields! {
         text,
     }
 }
+
+pub const UNTRUSTED_WRAP_MIN_CHARS: usize = 32;
+pub const ELISION_SCAN_MIN_CHARS: usize = 1_000;
+pub const ELISION_SCAN_MAX_CHARS: usize = 65_536;

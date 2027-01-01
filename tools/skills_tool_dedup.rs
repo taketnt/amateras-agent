@@ -64,3 +64,5 @@ crate::native::inputs::fields! {
         setup_needed,
     }
 }
+
+pub const SKILL_VIEW_DEDUP_CAP: usize = 200;

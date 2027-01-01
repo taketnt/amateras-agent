@@ -388,6 +388,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const INTERRUPT_SETTLE_SECONDS: f64 = 10.0;
+pub const POLL: f64 = 0.1;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -217,6 +217,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const FETCH_TIMEOUT: f64 = 15.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -350,3 +350,5 @@ crate::native::inputs::fields! {
         generation,
     }
 }
+
+pub const PAUSE_RENOTIFY_INTERVAL_SECONDS: f64 = 900.0;

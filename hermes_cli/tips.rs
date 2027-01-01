@@ -64,3 +64,7 @@ fn keys_stop_at_first_missing_entry_and_cache_separately() {
     tips.reset_tips_cache();
     assert!(tips.keys(false, str::to_owned).is_empty());
 }
+
+pub const TIP_KEY_WIDTH: usize = 3;
+pub const PLACEHOLDER_KEY_WIDTH: usize = 2;
+pub const MAX_KEYS: usize = 10_000;

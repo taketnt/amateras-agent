@@ -268,3 +268,6 @@ crate::native::inputs::fields! {
         transport_profile || "",
     }
 }
+
+pub const UPDATE_NOTIFY_MAX_ADAPTER_WAIT_SECONDS: f64 = 3600.0;
+pub const UPDATE_WATCH_TIMEOUT_SECONDS: f64 = 1800.0;

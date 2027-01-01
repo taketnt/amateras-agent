@@ -96,3 +96,5 @@ pub const ROUTER: &[Route] = &[
         .router("git")
         .body("GitBranchSwitchBody", true),
 ];
+
+pub const GITHUB_PR_MAX_CONCURRENT: usize = 4;

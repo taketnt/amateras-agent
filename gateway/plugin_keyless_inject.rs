@@ -120,3 +120,5 @@ impl WarningWindow {
         true
     }
 }
+
+pub const WARN_WINDOW_S: f64 = 300.0;

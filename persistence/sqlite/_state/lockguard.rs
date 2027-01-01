@@ -55,3 +55,5 @@ pub fn hold(db: &mut Connection) -> Result<Transaction<'_>> {
 pub fn release(guard: Transaction<'_>) -> Result<()> {
     guard.rollback()
 }
+
+pub const SHARED_SIZE: usize = 510;

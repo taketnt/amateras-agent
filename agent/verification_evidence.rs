@@ -277,6 +277,12 @@ crate::native::patterns::compiled!(
     r#"\A(?:^-(?:[IBuEsSOd]+|3(?:\.\d+)?|[WX].*)$)"#
 );
 
+pub const MAX_OUTPUT_SUMMARY_CHARS: usize = 2000;
+pub const MAX_EVIDENCE_AGE_DAYS: usize = 30;
+pub const MAX_EVENTS_PER_SESSION_ROOT: usize = 100;
+pub const MAX_TOTAL_UNREFERENCED_EVENTS: usize = 10_000;
+pub const MAX_UNATTRIBUTED_RUNS: usize = 256;
+
 #[cfg(test)]
 mod tests {
     use super::*;

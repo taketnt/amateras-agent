@@ -332,6 +332,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const CODE_ROOT_MAX_DEPTH: usize = 8;
+
 #[cfg(test)]
 mod tests {
     use super::*;

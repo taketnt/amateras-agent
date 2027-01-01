@@ -269,6 +269,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const LIVE_MAX_TOKENS: usize = 512;
+pub const LIVE_TIMEOUT_S: f64 = 30.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

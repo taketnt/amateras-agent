@@ -405,6 +405,20 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const AUX_STREAM_NO_PROGRESS_TIMEOUT_SECONDS: f64 = 60.0;
+pub const CODEX_GPT54_GPT55_COMPACTION_THRESHOLD: f64 = 0.85;
+pub const CODEX_SPARK_COMPACTION_THRESHOLD: f64 = 0.70;
+pub const AUX_UNHEALTHY_TTL_SECONDS: usize = 600;
+pub const DEFAULT_TRANSIENT_RETRIES: usize = 2;
+pub const TRANSIENT_RETRY_BACKOFF_BASE: f64 = 1.0;
+pub const CLIENT_CACHE_MAX_SIZE: usize = 64;
+pub const DEFAULT_AUX_TIMEOUT: f64 = 30.0;
+pub const COMPRESSION_TIMEOUT_FLOOR_SECONDS: f64 = 300.0;
+pub const AUX_STREAM_CEILING_FLOOR_SECONDS: f64 = 600.0;
+pub const AUX_STREAM_CEILING_MULTIPLIER: f64 = 4.0;
+pub const AFFORDABLE_RETRY_FLOOR_TOKENS: usize = 512;
+pub const AFFORDABLE_RETRY_MARGIN_TOKENS: usize = 64;
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

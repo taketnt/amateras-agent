@@ -45,3 +45,5 @@ pub fn ensure_compression_schema(conn: &mut Connection) -> Result<()> {
 pub const ORDERED_FTS5_SHADOW_SUFFIXES: &[&str] = &["content", "data", "docsize", "idx", "config"];
 
 pub const ORDERED_FTS_TRIGRAM_EXCLUDED_SOURCES: &[&str] = &["cron", "subagent"];
+
+pub const FTS_TOOL_CONTENT_PREFIX_CHARS: usize = 8_192;

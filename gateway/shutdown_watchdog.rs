@@ -94,3 +94,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_HOME", InputType::Text, None)]
 };
+
+pub const DEFAULT_SHUTDOWN_WATCHDOG_GRACE_S: f64 = 60.0;
+pub const DEFAULT_HEARTBEAT_INTERVAL_S: f64 = 30.0;
+pub const FIRE_FORENSICS_BUDGET_S: f64 = 5.0;
+pub const FIRE_SAMPLE_BUDGET_S: f64 = 2.0;
+pub const DECISION_LOCK_S: f64 = 0.1;
+pub const LOG_DRAIN_S: f64 = 1.0;

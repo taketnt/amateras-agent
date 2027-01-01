@@ -227,6 +227,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const DEFAULT_CLONE_TIMEOUT_SECONDS: usize = 300;
+pub const MAX_CLONE_TIMEOUT_SECONDS: usize = 3600;
+
 #[cfg(test)]
 mod tests {
     use super::*;

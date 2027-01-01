@@ -127,6 +127,8 @@ impl Reader for PublicReader {
     }
 }
 
+pub const GH_CLI_TIMEOUT_SECONDS: usize = 3;
+
 #[cfg(test)]
 mod tests {
     use super::*;

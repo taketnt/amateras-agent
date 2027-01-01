@@ -151,3 +151,6 @@ pub const ORDERED_POWER_DESCRIPTIONS: &[&str] = &[
     "systemctl poweroff/reboot",
     "telinit 0/6 (shutdown/reboot)",
 ];
+
+pub const MAX_REMOTE_CHECKS: usize = 64;
+pub const MAX_REMOTE_CHARS: usize = 16384;

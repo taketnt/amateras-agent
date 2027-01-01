@@ -472,3 +472,11 @@ crate::native::inputs::fields! {
         title,
     }
 }
+
+pub const SLACK_ERROR_BODY_LIMIT_BYTES: usize = 8 * 1024;
+pub const THREAD_ROOT_IMAGE_MAX: usize = 4;
+pub const SLACK_TABLE_MAX_CHARS: usize = 20_000;
+pub const SLACK_UNFURL_BLOCKS_MAX_CHARS: usize = 6000;
+pub const SOCKET_TASK_CANCEL_TIMEOUT_S: f64 = 3.0;
+pub const SLACK_MAX_DOCUMENT_BYTES: usize = 20 * 1024 * 1024;
+pub const SLACK_DM_CACHE_MAX: usize = 5000;

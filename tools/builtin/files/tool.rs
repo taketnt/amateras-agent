@@ -489,3 +489,10 @@ crate::native::inputs::fields! {
         target => "content",
     }
 }
+
+pub const DEFAULT_MAX_READ_CHARS: usize = 100_000;
+pub const ARCHIVE_GUTTER_CHARS: usize = 16;
+pub const LARGE_FILE_HINT_BYTES: usize = 512_000;
+pub const REWRITE_HINT_MIN_CHARS: usize = 20_000;
+pub const REWRITE_HINT_MIN_UNCHANGED: f64 = 0.80;
+pub const REWRITE_HINT_MAX_CHARS: usize = 400_000;

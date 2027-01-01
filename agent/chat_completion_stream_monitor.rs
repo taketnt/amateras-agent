@@ -17,7 +17,10 @@ pub(crate) struct ProbeWindow(Option<std::time::Instant>);
 impl ProbeWindow {
     pub(crate) fn reserve(&mut self, now: std::time::Instant) -> bool {
         if self.0.is_some_and(|last| {
-            now.saturating_duration_since(last) < std::time::Duration::from_secs(60)
+            now.saturating_duration_since(last)
+                < std::time::Duration::from_secs_f64(
+                    super::chat_completion_helpers::STREAM_5XX_PROBE_WINDOW_S,
+                )
         }) {
             return false;
         }

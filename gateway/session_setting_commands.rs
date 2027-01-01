@@ -247,3 +247,5 @@ crate::native::inputs::fields! {
         failure_reason,
     }
 }
+
+pub const FENCE_ATTEMPTS: usize = 3;

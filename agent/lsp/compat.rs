@@ -182,3 +182,5 @@ crate::native::inputs::fields! {
         references || [],
     }
 }
+
+pub const MAX_CONFIGS: usize = 16;

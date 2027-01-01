@@ -86,3 +86,9 @@ impl IdleSnapshot {
         )
     }
 }
+
+pub const DEFAULT_IDLE_TIMEOUT_MINUTES: usize = 2;
+pub const BROKERED_SUSPEND_TIMEOUT_S: f64 = 40.0;
+pub const FLY_FREEZE_GRACE_S: f64 = 15.0;
+pub const FLY_FREEZE_GRACE_TICK_S: f64 = 0.25;
+pub const SUSPEND_RETRY_S: f64 = 60.0;

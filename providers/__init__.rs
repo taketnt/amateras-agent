@@ -266,3 +266,7 @@ impl Registries {
         Ok(&self.snapshots[&key])
     }
 }
+
+pub const REGISTRY_GENERATION: usize = 0;
+pub const DISCOVERY_WAIT_S: f64 = 30.0;
+pub const PLUGIN_DIR_STAMP_TTL_SECONDS: f64 = 1.0;

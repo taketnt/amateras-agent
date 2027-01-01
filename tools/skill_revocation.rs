@@ -95,3 +95,8 @@ crate::native::inputs::fields! {
         reason || "",
     }
 }
+
+pub const REFRESH_SECONDS: usize = 60 * 60;
+pub const INSTALL_REFRESH_SECONDS: usize = 5 * 60;
+pub const DOWNLOAD_SECONDS: f64 = 10.0;
+pub const FAILURE_SECONDS: f64 = 60.0;

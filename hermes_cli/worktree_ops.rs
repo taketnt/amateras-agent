@@ -258,6 +258,11 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const PACK_SPRAWL_THRESHOLD: usize = 15;
+pub const REPACK_TIMEOUT: usize = 1800;
+pub const REPACK_MIN_INTERVAL: usize = 6 * 3600;
+pub const WORKTREE_MERGE_CACHE_MAX: usize = 1000;
+
 #[cfg(test)]
 mod tests {
     use super::*;

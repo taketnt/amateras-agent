@@ -109,3 +109,11 @@ impl Tracker {
         self.missing.clear();
     }
 }
+
+pub const PATCH_FAILURE_PATHS_CAP: usize = 64;
+pub const READ_HISTORY_CAP: usize = 500;
+pub const DEDUP_CAP: usize = 1000;
+pub const READ_COVERAGE_CAP: usize = 1000;
+pub const NOT_FOUND_CAP: usize = 500;
+pub const NOT_FOUND_TTL_SECONDS: f64 = 60.0;
+pub const READ_COVERAGE_RANGES_CAP: usize = 256;

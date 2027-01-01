@@ -239,3 +239,6 @@ pub fn repair_legacy_refused_turns(db: &mut Connection) -> Result<RepairCounts> 
 pub fn advance_legacy_refusal_repair(db: &mut Connection) -> Option<RepairCounts> {
     repair_legacy_refused_turns(db).ok()
 }
+
+pub const DISCOVER_BATCH: usize = 250;
+pub const SCAN_BUDGET_S: f64 = 1.0;

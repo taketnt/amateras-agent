@@ -403,6 +403,16 @@ pub fn launch_budget(
     b.usable_vram_bytes = b.usable_vram_bytes.min(usable);
     Some(b)
 }
+pub const MARGIN_FLOOR: usize = 2 << 30;
+pub const MARGIN_FRACTION: f64 = 0.09;
+pub const UMA_HEADROOM_FRACTION: f64 = 0.20;
+pub const PROMPT_CACHE_MAX: u64 = 8 << 30;
+pub const PROMPT_CACHE_MIN: usize = 512 << 20;
+pub const POOL_DISAGREEMENT_FACTOR: f64 = 1.5;
+pub const POOL_RAM_FRACTION: f64 = 0.75;
+pub const POOL_NEGATIVE_TTL_S: f64 = 60.0;
+pub const GPU_QUERY_TTL_S: f64 = 4.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

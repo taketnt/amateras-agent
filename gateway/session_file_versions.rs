@@ -139,3 +139,5 @@ crate::native::inputs::fields! {
         hash,
     }
 }
+
+pub const PREVIEW_BYTES: usize = 4 * 1024 * 1024;

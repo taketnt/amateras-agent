@@ -437,6 +437,14 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MAX_AUDIO_SECONDS: usize = 20 * 60;
+pub const MAX_INLINE_AUDIO_BYTES: usize = 36 * 1024 * 1024;
+pub const MAX_FRAMES: usize = 32;
+pub const MAX_FPS: f64 = 2.0;
+pub const FFMPEG_TIMEOUT: f64 = 120.0;
+pub const AUDIO_CONTEXT_TOKENS_PER_SECOND: usize = 10;
+pub const CACHE_SIZE: usize = 256;
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

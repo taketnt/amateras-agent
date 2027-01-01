@@ -499,6 +499,15 @@ pub fn matches_pid_scan_syntax_prefixes(value: &str) -> bool {
     )
 }
 
+pub const MAX_REFERENCED_SCRIPT_BYTES: usize = 1024 * 1024;
+pub const MAX_REFERENCED_SCRIPT_DEPTH: usize = 8;
+pub const WORKER_TIMEOUT_S: f64 = 5.0;
+pub const MAX_PREFIX_PEELS: usize = 8;
+pub const MAX_LIFECYCLE_SCAN_LINES: usize = 16384;
+pub const MAX_LIFECYCLE_SCAN_LINE_BYTES: usize = 64 * 1024;
+pub const MAX_LIFECYCLE_SCAN_PATHS: usize = 1024;
+pub const MAX_LIFECYCLE_SCAN_REMOTE_READS: usize = 64;
+
 #[cfg(test)]
 mod tests {
     use super::*;

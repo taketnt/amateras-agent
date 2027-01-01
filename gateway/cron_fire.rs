@@ -221,3 +221,5 @@ crate::native::inputs::fields! {
         job_id,
     }
 }
+
+pub const POLL_SECONDS: f64 = 0.1;

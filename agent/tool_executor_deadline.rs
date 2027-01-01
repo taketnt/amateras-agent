@@ -88,6 +88,8 @@ impl ToolTimeouts {
     }
 }
 
+pub const DECLARED_DEADLINE_GRACE_S: f64 = 5.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

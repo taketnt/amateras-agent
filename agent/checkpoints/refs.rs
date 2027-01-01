@@ -23,6 +23,8 @@ pub fn resolve_checkpoint_ref(checkpoints: &[Value], reference: &str) -> Result<
     Ok(token.to_owned())
 }
 
+pub const MIN_HASH: usize = 4;
+
 #[cfg(test)]
 mod tests {
     use super::*;

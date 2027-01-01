@@ -90,3 +90,5 @@ impl ParkedNotices {
         self.refuse_parked_route(source, profile, None, retry, Instant::now())
     }
 }
+
+pub const PARKED_NOTICE_WINDOW_S: f64 = 60.0;

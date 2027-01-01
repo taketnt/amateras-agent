@@ -461,3 +461,8 @@ crate::native::inputs::fields! {
         written_at,
     }
 }
+
+pub const MCP_TOOL_NAME_MAX_LENGTH: usize = 64;
+pub const MCP_TOOL_NAME_HASH_LENGTH: usize = 8;
+pub const MCP_RESOURCE_MAX_BYTES: usize = 50 * 1024 * 1024;
+pub const MCP_NATIVE_IMAGE_MAX: usize = 4;

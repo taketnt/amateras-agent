@@ -425,3 +425,6 @@ pub fn repair_message_sequence(messages: &[Value], store_read: bool) -> Vec<Valu
     }
     out
 }
+
+pub const PARAPHRASED_HANDOFF_WINDOW: usize = 400;
+pub const AUTO_LOAD_SCAFFOLDS_MAX: usize = 32;

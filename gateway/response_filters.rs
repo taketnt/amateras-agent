@@ -306,3 +306,5 @@ crate::native::inputs::fields! {
         tools_may_have_run,
     }
 }
+
+pub const MARKER_LENGTH_CAP: usize = 64;

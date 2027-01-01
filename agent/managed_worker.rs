@@ -369,6 +369,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const ORPHAN_GRACE_SECONDS: usize = 10;
+pub const DELEGATION_DRAIN_SECONDS: usize = 30;
+
 #[cfg(test)]
 mod tests {
     use super::*;

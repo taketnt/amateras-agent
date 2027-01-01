@@ -147,3 +147,5 @@ crate::native::inputs::fields! {
         turn_exit_reason,
     }
 }
+
+pub const CHILD_CAP_MIN: usize = 16_000;

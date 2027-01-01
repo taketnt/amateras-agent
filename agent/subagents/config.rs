@@ -200,3 +200,5 @@ crate::native::inputs::fields! {
         base_url,
     }
 }
+
+pub const MIN_SPAWN_DEPTH: usize = 1;

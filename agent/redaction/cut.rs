@@ -120,3 +120,7 @@ fn unicode_cut() {
 }
 
 pub const ORDERED_PRIVATE_KEY_CUES: &[&str] = &["PRIVATE KEY", "Private-Lines:"];
+
+pub const NEAR_CHARS: usize = 1_024;
+pub const MARGIN_CHARS: usize = 32;
+pub const MAX_STEPS: usize = 24;

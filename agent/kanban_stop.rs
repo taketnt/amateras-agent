@@ -64,3 +64,5 @@ crate::native::inputs::fields! {
         tool_calls || [],
     }
 }
+
+pub const DEFAULT_MAX_ATTEMPTS: usize = 2;

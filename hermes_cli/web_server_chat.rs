@@ -21,3 +21,7 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+pub const PTY_READ_CHUNK_TIMEOUT: f64 = 0.2;
+pub const PTY_IDLE_BACKOFF: f64 = 0.05;
+pub const CONSOLE_EXECUTOR_MAX_WORKERS: usize = 4;

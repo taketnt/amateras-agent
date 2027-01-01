@@ -680,3 +680,5 @@ crate::native::inputs::fields! {
         session_exists => false,
     }
 }
+
+pub const CHAIN_CAP: usize = 1000;

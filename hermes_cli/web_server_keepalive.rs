@@ -30,3 +30,9 @@ pub fn ws_ping_strikes(ping: Option<(f64, f64)>) -> usize {
 
 pub const ORDERED_KEEPALIVE_HOOKS: &[&str] =
     &["send_keepalive_ping", "keepalive_timeout", "handle_pong"];
+
+pub const WS_KEEPALIVE_DETECT_CAP_S: f64 = 100.0;
+pub const DEFAULT_WS_PING_STRIKES: usize = 2;
+pub const DEFAULT_WS_PING_S: f64 = 20.0;
+pub const WS_WRITE_STALL_ABORT_S: f64 = 60.0;
+pub const TCP_INFO_BYTES_ACKED: usize = 120;

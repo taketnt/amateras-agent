@@ -129,3 +129,8 @@ pub fn scan_sidecar_holders(path: &Path) -> io::Result<Vec<(u32, PathBuf)>> {
     }
     Ok(found)
 }
+
+pub const DARWIN_PROC_FD_INFO_SIZE: usize = 8;
+pub const DARWIN_FD_RECORD_SIZE: usize = 1200;
+pub const DARWIN_FD_SCAN_TIMEOUT_SECONDS: f64 = 5.0;
+pub const DARWIN_FD_SCAN_RETRY_DELAY_SECONDS: f64 = 1.0;

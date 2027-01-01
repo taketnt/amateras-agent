@@ -35,3 +35,5 @@ pub const ROUTER: &[Route] = &[
     .surface("desktop_plugins")
     .params(&[Param::new("path", Kind::Str, true)]),
 ];
+
+pub const PLUGIN_SOURCE_MAX_BYTES: usize = 16 * 1024 * 1024;

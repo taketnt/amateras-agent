@@ -648,3 +648,7 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+pub const COLD_CACHE_MIN_RECLAIM_TOKENS: usize = 16_000;
+pub const UNREAD_STUB_EXCERPT_CHARS: usize = 600;
+pub const MAX_PRUNED_SKILL_MARKERS: usize = 20;

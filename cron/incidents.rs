@@ -228,6 +228,8 @@ crate::native::patterns::compiled!(
     r#"\b\d+(?:\.\d+)?\s*(?:ms|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)\b"#
 );
 
+pub const MAX_SIGNATURE_ERROR_CHARS: usize = 200;
+
 #[cfg(test)]
 mod tests {
     use super::*;

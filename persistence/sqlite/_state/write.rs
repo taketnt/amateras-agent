@@ -178,3 +178,6 @@ pub fn maintain_after_commit(
 pub fn matches_wrapper_names(value: &str) -> bool {
     matches!(value, "_write_sql" | "_write_rowcount")
 }
+
+pub const OWNER_LOG_INTERVAL_S: f64 = 30.0;
+pub const STALL_S: f64 = 1.0;

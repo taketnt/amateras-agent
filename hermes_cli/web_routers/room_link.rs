@@ -37,3 +37,5 @@ pub fn allowed(method: &str, path: &str) -> bool {
         .iter()
         .any(|(verb, pattern)| method == *verb && super::peer::matches_path(pattern, path))
 }
+
+pub const WAKE_SECONDS: f64 = 20.0;

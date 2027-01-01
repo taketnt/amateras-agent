@@ -348,6 +348,11 @@ impl RuntimeMode {
     }
 }
 
+pub const CODE_SCAN_MAX_ENTRIES: usize = 500;
+pub const MAX_VERIFY_COMMANDS: usize = 8;
+pub const MAX_FACT_FILE_BYTES: usize = 256 * 1024;
+pub const GIT_TIMEOUT: f64 = 2.5;
+
 #[cfg(test)]
 mod tests {
     use super::*;

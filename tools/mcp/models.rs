@@ -430,3 +430,14 @@ pub const ORDERED_KEYED_LEDGERS: &[&str] = &[
     "tool_read_only_hints",
     "cost_policies",
 ];
+
+pub const RECYCLED_RECONNECT_TIMEOUT: f64 = 15.0;
+pub const PARKED_RETRY_INTERVAL: usize = 300;
+pub const PARKED_PROBE_BACKOFF_MAX: usize = 3600;
+pub const STDIO_RESPAWN_WAIT_SEC: f64 = 15.0;
+pub const DEFAULT_KEEPALIVE_INTERVAL: usize = 180;
+pub const MIN_KEEPALIVE_INTERVAL: usize = 5;
+pub const MCP_LOOP_DRAIN_TIMEOUT: f64 = 3.0;
+pub const MCP_DISCOVERY_PASS_MAX_SEC: usize = 300;
+pub const MCP_DISCOVERY_LOCK_RETRY_DELAY_S: f64 = 0.5;
+pub const BACKOFF_JITTER: f64 = 0.2;

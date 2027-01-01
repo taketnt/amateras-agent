@@ -324,3 +324,5 @@ crate::native::inputs::fields! {
         origin || {},
     }
 }
+
+pub const SLACK_DIRECTORY_WARNING_INTERVAL_SECONDS: usize = 3600;

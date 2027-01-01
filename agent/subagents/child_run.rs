@@ -124,3 +124,8 @@ crate::native::inputs::fields! {
         usage_limit,
     }
 }
+
+pub const HEARTBEAT_STALE_CYCLES_IDLE: usize = 15;
+pub const HEARTBEAT_STALE_CYCLES_IN_TOOL: usize = 40;
+pub const BUDGET_WARNING_FRACTION: f64 = 0.8;
+pub const ROSTER_GOAL_MAX: usize = 220;

@@ -136,3 +136,5 @@ crate::native::inputs::fields! {
         old_string,
     }
 }
+
+pub const BATCH_MAX_OPS: usize = 20;

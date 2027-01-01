@@ -518,6 +518,20 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const DEFAULT_JUDGE_TIMEOUT: f64 = 30.0;
+pub const DEFAULT_JUDGE_MAX_TOKENS: usize = 4096;
+pub const DEFAULT_MAX_CONSECUTIVE_PARSE_FAILURES: usize = 3;
+pub const DEFAULT_MAX_CONSECUTIVE_TRANSPORT_FAILURES: usize = 5;
+pub const DEFAULT_GATE_TIMEOUT_SECONDS: usize = 300;
+pub const DEFAULT_GATE_MAX_RETRIES: usize = 3;
+pub const MAX_BARRIER_WAIT_S: usize = 30 * 60;
+pub const GATE_OUTPUT_TAIL_CHARS: usize = 3000;
+pub const FREEZE_MAX_FILES: usize = 10_000;
+pub const DB_BOOTSTRAP_LOOP_WAIT_S: f64 = 0.25;
+pub const DB_BOOTSTRAP_INIT_WAIT_S: f64 = 1.5;
+pub const GOAL_REPASTE_MIN_CHARS: usize = 400;
+pub const GOAL_REPASTE_MIN_SHARE: f64 = 0.8;
+
 #[cfg(test)]
 mod tests {
     use super::*;

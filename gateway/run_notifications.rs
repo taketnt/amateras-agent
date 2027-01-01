@@ -424,3 +424,7 @@ crate::native::inputs::fields! {
         delivered_targets => [],
     }
 }
+
+pub const MAX_COMPLETION_INJECTION_ATTEMPTS: usize = 8;
+pub const COMPLETION_INJECTION_RETRY_MAX_DELAY: usize = 60;
+pub const WATCH_INJECTION_RETRY_BASE_DELAY: f64 = 4.0;

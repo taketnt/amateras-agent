@@ -80,3 +80,7 @@ pub fn lookup_shell_util_to_tool(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+pub const INCIDENT_REF_PER_KCHAR: f64 = 0.5;
+pub const MAX_REFERENCE_FILES: usize = 60;
+pub const BODY_SOFT_BUDGET_CHARS: usize = 24_000;

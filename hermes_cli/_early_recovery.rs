@@ -404,6 +404,10 @@ pub const ORDERED_GIT_LOCATION_ENV: &[&str] = &[
 
 crate::native::patterns::compiled!(OID_PATTERN, r#"\A(?:[0-9a-f]{40}(?:[0-9a-f]{24})?)\z"#);
 
+pub const INTERRUPTED_PULL_MAX_AGE_SECONDS: usize = 10 * 60;
+pub const RESTORE_CLAIM_WAIT_SECONDS: f64 = 10.0;
+pub const EARLY_CORE_INSTALL_MAX_ATTEMPTS: usize = 3;
+
 #[cfg(test)]
 mod tests {
     use super::*;

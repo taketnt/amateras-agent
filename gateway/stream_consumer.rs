@@ -58,6 +58,9 @@ pub struct GatewayStreamConsumer {
     pub transport: Transport,
     thought: StreamThinkFilter,
     segment: String,
+    // Byte offsets in raw input and masked preview differ after replacement.
+    consumed: usize,
+    settled: String,
     ledger: String,
     progress: Vec<String>,
     dirty: usize,
@@ -78,6 +81,8 @@ impl GatewayStreamConsumer {
             transport,
             thought: StreamThinkFilter::default(),
             segment: String::new(),
+            consumed: 0,
+            settled: String::new(),
             ledger: String::new(),
             progress: vec![],
             dirty: 0,
@@ -143,8 +148,15 @@ impl GatewayStreamConsumer {
         if !force && self.dirty < self.cfg.buffer_threshold && now < self.transport.next_at {
             return Delivery::Buffered;
         }
-        let (safe, n) = redact_settled(&self.segment, "", false, &|s| host.redact(s));
-        let safe = &safe[..n];
+        let mut candidate = self.settled.clone();
+        candidate.push_str(&self.segment[self.consumed..]);
+        let (mut safe, n) = redact_settled(&candidate, &self.settled, false, &|s| host.redact(s));
+        // The unsettled suffix is never rewritten. Keep the raw segment
+        // for final reconciliation, including context-sensitive masks.
+        self.consumed = self.segment.len() - (safe.len() - n);
+        safe.truncate(n);
+        self.settled = safe;
+        let safe = self.settled.as_str();
         if has_pending_media_directive(&self.segment) || has_pending_media_directive(safe) {
             return Delivery::Buffered;
         }
@@ -280,6 +292,8 @@ impl GatewayStreamConsumer {
             self.final_payload = Some(work.target);
         }
         self.segment.clear();
+        self.consumed = 0;
+        self.settled.clear();
         self.dirty = 0;
         self.progress.clear();
         self.transport.reset_segment();

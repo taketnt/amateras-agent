@@ -103,6 +103,8 @@ pub fn row(id: &str, owner: &str, key: &str, exited: bool) -> Checkpoint {
 }
 #[derive(Default)]
 pub struct Owner {
+    pub after_pending: Option<fn(&mut Owner)>,
+    pub tree: Option<amateras_agent::agent::subagents::registry::SpawnTree>,
     pub target: String,
     pub route: String,
     pub records: Vec<Value>,
@@ -117,6 +119,9 @@ impl JobOwner for Owner {
     type Transcript = Cursor<Vec<u8>>;
     fn route_target(&self, r: &str) -> Option<&str> {
         (r == self.route).then_some(&self.target)
+    }
+    fn spawn_tree(&self) -> Option<&amateras_agent::agent::subagents::registry::SpawnTree> {
+        self.tree.as_ref()
     }
     fn records(&self) -> &[Value] {
         &self.records
@@ -141,6 +146,9 @@ impl JobOwner for Owner {
     fn stop_pending(&mut self, t: &str, id: &str) -> Option<bool> {
         assert_eq!(self.target, t);
         self.events.push(format!("pending:{id}"));
+        if let Some(f) = self.after_pending.take() {
+            f(self)
+        }
         match self.result {
             "recorded" => Some(true),
             "storage" => None,

@@ -1,6 +1,7 @@
 //! Ancillary controls on an authenticated, subscribed session.
 use super::session_controls::{denied, fields, invalid, text, AuthorityConnection, ControlResult};
 use crate::{
+    agent::subagents::registry::{Instance, SpawnTree},
     persistence::{
         core::errors::AuthorityRefusal,
         sqlite::{authority::_local, conversation::_store::sql_common::resume_lineage_ids},
@@ -11,7 +12,7 @@ use crate::{
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     io::{Read, Seek, SeekFrom},
 };
 
@@ -87,36 +88,45 @@ pub fn subagent_records<'a>(
     if store_key.is_empty() {
         return vec![];
     }
-    let mut owned = HashSet::new();
-    loop {
-        let count = owned.len();
-        for rec in records {
-            if rec["store_key"] != store_key {
-                continue;
-            }
-            let Some(id) = rec["subagent_id"].as_str().filter(|s| !s.is_empty()) else {
-                continue;
-            };
-            if rec["owner_agent_session_id"]
-                .as_str()
-                .is_some_and(|k| lineage.iter().any(|v| v == k))
-                || rec["parent_id"].as_str().is_some_and(|k| owned.contains(k))
-            {
-                owned.insert(id);
-            }
+    let roots: HashSet<_> = lineage
+        .iter()
+        .map(String::as_str)
+        .filter(|s| !s.is_empty())
+        .collect();
+    let mut by_parent: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut pending = Vec::new();
+    let mut active = Vec::new();
+    let mut unique = HashSet::new();
+    for row in records.iter().filter(|r| r["store_key"] == store_key) {
+        let Some(id) = row["subagent_id"].as_str().filter(|v| !v.is_empty()) else {
+            continue;
+        };
+        if !unique.insert(id) {
+            return vec![];
         }
-        if count == owned.len() {
-            break;
+        active.push((id, row));
+        if row["owner_agent_session_id"]
+            .as_str()
+            .is_some_and(|s| roots.contains(s))
+        {
+            pending.push(id)
+        }
+        if let Some(parent) = row["parent_id"].as_str() {
+            by_parent.entry(parent).or_default().push(id)
         }
     }
-    records
-        .iter()
-        .filter(|r| {
-            r["store_key"] == store_key
-                && r["subagent_id"]
-                    .as_str()
-                    .is_some_and(|id| owned.contains(id))
-        })
+    // Walk each edge once even when the registry is in reverse spawn order.
+    let mut owned = HashSet::new();
+    while let Some(id) = pending.pop() {
+        if owned.insert(id) {
+            if let Some(children) = by_parent.remove(id) {
+                pending.extend(children)
+            }
+        }
+    }
+    active
+        .into_iter()
+        .filter_map(|(id, row)| owned.contains(id).then_some(row))
         .collect()
 }
 
@@ -741,6 +751,12 @@ pub trait JobOwner {
     type Transcript: Read + Seek;
     fn route_target(&self, route: &str) -> Option<&str>;
     fn records(&self) -> &[Value];
+    /// Return the spawn snapshot from the same lease as records(). Once
+    /// enabled, use an empty snapshot for an empty registry. None is reserved
+    /// for legacy owners that already scope the live records themselves.
+    fn spawn_tree(&self) -> Option<&SpawnTree> {
+        None
+    }
     fn transcript(&mut self, record: &Value) -> Option<Self::Transcript>;
     fn steer(&mut self, record: &Value, message: &str) -> ControlResult<bool>;
     fn interrupt(&mut self, record: &Value) -> ControlResult<bool>;
@@ -768,32 +784,105 @@ pub struct SessionJobs<'a, H: ProcessHost, D: JobOwner> {
     pub owner: &'a mut D,
 }
 
-fn live_children<'a>(
-    records: &'a [Value],
-    store: &str,
-    target: &str,
-    agent: Option<&str>,
-    lineage: Option<&[String]>,
-) -> ControlResult<Vec<&'a Value>> {
-    // A durable owner is sufficient to redraw the roster after eviction,
-    // never to open a stream or forward a command without a resident parent.
-    if lineage.is_none() && agent.is_none_or(str::is_empty) {
-        return Ok(Vec::new());
-    }
-    let mut ids = HashSet::new();
-    for row in records.iter().filter(|r| r["store_key"] == store) {
-        if let Some(id) = row["subagent_id"].as_str().filter(|s| !s.is_empty()) {
-            if !ids.insert(id) {
-                return Err(AuthorityRefusal::new("stale_generation"));
+/// A bound spawn tree is authoritative. Unbound or superseded rows may not
+/// regain access by supplying a matching parent_id or session label.
+struct ChildScope<'a> {
+    store: &'a str,
+    route: &'a str,
+    agent: Option<&'a str>,
+    target: &'a str,
+    lineage: Option<&'a [String]>,
+}
+impl ChildScope<'_> {
+    fn children<'a>(&self, owner: &'a impl JobOwner) -> ControlResult<Vec<&'a Value>> {
+        let records = owner.records();
+        let mut ids = HashSet::new();
+        for row in records.iter().filter(|r| r["store_key"] == self.store) {
+            if let Some(id) = row["subagent_id"].as_str().filter(|s| !s.is_empty()) {
+                if !ids.insert(id) {
+                    return Err(stale_parent());
+                }
             }
         }
+        let agent = self.agent.filter(|s| !s.is_empty());
+        if let Some(tree) = owner.spawn_tree() {
+            let resident = tree.resident();
+            if resident.map(|r| r.session.as_str()) != agent
+                || resident.is_some_and(|r| r.store != self.store)
+            {
+                return Err(stale_parent());
+            }
+            return Ok(self.bound_children(records, tree));
+        }
+        // Older hosts supply pre-scoped records without allocation identities.
+        if self.lineage.is_none() && agent.is_none() {
+            return Ok(Vec::new());
+        }
+        let mut roots = self.lineage.unwrap_or_default().to_vec();
+        roots.push(self.target.into());
+        if let Some(s) = agent {
+            roots.push(s.into())
+        }
+        Ok(subagent_records(records, self.store, &roots))
     }
-    let mut roots = lineage.unwrap_or_default().to_vec();
-    roots.push(target.to_owned());
-    if let Some(s) = agent.filter(|s| !s.is_empty()) {
-        roots.push(s.into())
+    fn bound_children<'a>(&self, records: &'a [Value], tree: &SpawnTree) -> Vec<&'a Value> {
+        let stored: HashSet<&str> = self
+            .lineage
+            .unwrap_or_default()
+            .iter()
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+            .chain(self.lineage.map(|_| self.target))
+            .collect();
+        let resident = tree.resident().map(|r| r.instance);
+        let active: Vec<_> = records
+            .iter()
+            .filter(|r| r["store_key"] == self.store)
+            .filter_map(|r| {
+                let instance = tree.child(
+                    r["subagent_id"].as_str()?,
+                    r["generation"].as_u64()?,
+                    self.store,
+                )?;
+                Some((instance, r))
+            })
+            .collect();
+        // First identify direct owners. Only roster reads may cross a
+        // resident rebuild using the durable history or a route-specific marker.
+        let mut owned = HashSet::new();
+        for &(instance, row) in &active {
+            if row["owner_agent_session_id"]
+                .as_str()
+                .is_some_and(|s| stored.contains(s))
+                || tree.ancestors(instance).any(|node| {
+                    Some(node.instance) == resident
+                        || (node.fallback_route.as_deref() == Some(self.route)
+                            && stored.contains(node.session.as_str()))
+                })
+            {
+                owned.insert(instance);
+            }
+        }
+        // A nested worker can precede its orchestrator in registry order.
+        active
+            .into_iter()
+            .filter_map(|(instance, row)| {
+                (owned.contains(&instance)
+                    || tree
+                        .ancestors(instance)
+                        .any(|p| owned.contains(&p.instance)))
+                .then_some(row)
+            })
+            .collect()
     }
-    Ok(subagent_records(records, store, &roots))
+}
+fn stale_parent() -> AuthorityRefusal {
+    AuthorityRefusal::new("stale_generation")
+}
+fn resident_identity(owner: &impl JobOwner) -> Option<Option<Instance>> {
+    owner
+        .spawn_tree()
+        .map(|tree| tree.resident().map(|r| r.instance))
 }
 
 impl<H: ProcessHost, D: JobOwner> SessionJobs<'_, H, D> {
@@ -862,13 +951,14 @@ impl<H: ProcessHost, D: JobOwner> SessionJobs<'_, H, D> {
         } else {
             vec![]
         };
-        let children = live_children(
-            self.owner.records(),
-            self.store_key,
-            &target,
-            self.agent_session,
-            roster.then_some(&lineage),
-        )?;
+        let scope = ChildScope {
+            store: self.store_key,
+            route: self.route,
+            target: &target,
+            agent: self.agent_session,
+            lineage: roster.then_some(&lineage),
+        };
+        let children = scope.children(self.owner)?;
         if method.starts_with("process.") {
             let scope = ProcessScope::new(self.route, &lineage, &children, self.agent_session);
             if read_only {
@@ -920,28 +1010,24 @@ impl<H: ProcessHost, D: JobOwner> SessionJobs<'_, H, D> {
                 let found = match child {
                     Some(r) => self.owner.interrupt(&r)?,
                     None => {
+                        let before = resident_identity(self.owner);
                         let recorded = if self.agent_session.is_some_and(|s| !s.is_empty()) {
                             self.owner.stop_pending(&target, id)
                         } else {
                             Some(false)
                         };
-                        if self.target()? != target {
+                        if self.target()? != target || resident_identity(self.owner) != before {
                             return Err(AuthorityRefusal::new("stale_generation"));
                         }
                         self.check_route(&target)?;
                         if recorded == Some(true) {
                             true
                         } else {
-                            let now = live_children(
-                                self.owner.records(),
-                                self.store_key,
-                                &target,
-                                self.agent_session,
-                                None,
-                            )?
-                            .into_iter()
-                            .find(|r| r["subagent_id"] == id)
-                            .cloned();
+                            let now = scope
+                                .children(self.owner)?
+                                .into_iter()
+                                .find(|r| r["subagent_id"] == id)
+                                .cloned();
                             match now {
                                 Some(r) => self.owner.interrupt(&r)?,
                                 None => recorded

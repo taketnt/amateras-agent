@@ -2259,6 +2259,7 @@ pub mod hermes_cli {
     pub mod input_sanitize;
     pub mod install_identity;
     pub mod install_state;
+    pub mod inventory;
     pub mod isolated_scope;
     pub mod lifecycle;
     pub mod logs;

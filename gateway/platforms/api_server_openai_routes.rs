@@ -4,6 +4,8 @@ use super::api_server_media_parts::{normalize_audio_part, normalize_image_part};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+pub(super) const LOCAL_MODEL: &str = "amateras";
+
 fn invalid(param: &str, reason: &str) -> Value {
     let (code, message) = reason
         .split_once(':')
@@ -715,7 +717,7 @@ impl CompletionRequest {
         let mut include_usage = false;
         for (key, v) in body.as_object().ok_or(invalid)? {
             match key.as_str() {
-                "model" if v == "amateras" => {}
+                "model" if v == LOCAL_MODEL => {}
                 "store" if v == false || (!chat && v == true) => {}
                 "previous_response_id" | "conversation"
                     if !chat

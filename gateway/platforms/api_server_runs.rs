@@ -512,6 +512,14 @@ pub(super) struct Runs {
 pub(super) type Failure = (u16, &'static str);
 const STORAGE: Failure = (503, "run_store_unavailable");
 impl Runs {
+    fn busy(&self) -> bool {
+        self.current
+            .as_ref()
+            .is_some_and(|run| !run.state.lock().unwrap().terminal())
+    }
+    pub(super) fn health(&self) -> (bool, bool) {
+        (self.busy(), self.store.readable())
+    }
     pub fn open(token: &str) -> Result<Self, String> {
         Ok(Self {
             current: None,
@@ -621,12 +629,7 @@ impl Runs {
                 ));
             }
         }
-        if self.current.as_ref().is_some_and(|r| {
-            matches!(
-                r.state.lock().unwrap().data["status"].as_str(),
-                Some("running" | "waiting_for_approval" | "stopping")
-            )
-        }) {
+        if self.busy() {
             return Err((429, "run_busy"));
         }
         let mut history = request.map(|r| r.history.clone()).unwrap_or_default();

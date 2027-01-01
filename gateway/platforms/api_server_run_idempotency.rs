@@ -21,6 +21,17 @@ fn decode(raw: &str) -> rusqlite::Result<Value> {
     serde_json::from_str(raw).map_err(|_| rusqlite::Error::InvalidQuery)
 }
 impl Store {
+    pub(super) fn readable(&self) -> bool {
+        self.db
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM run_idempotency WHERE scope=?1)",
+                [&self.scope],
+                |row| row.get::<_, bool>(0),
+            )
+            .is_ok()
+    }
     pub fn open(token: &str) -> Result<Self, String> {
         let mut db = Self::local_db("runs_idempotency.db")?;
         db.busy_timeout(Duration::from_millis(250))

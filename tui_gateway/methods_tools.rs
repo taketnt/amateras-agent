@@ -358,3 +358,123 @@ impl LiveSkills {
         Ok(diff)
     }
 }
+
+use crate::hermes_cli::{
+    config_backend::{parse, read_versioned},
+    config_store::ConfigStore,
+    tools_config::{Catalog as ConfigCatalog, EditError, ToolEdit},
+};
+
+/// Implement on the serialized profile/session owner. Keep the lease until
+/// committed returns. A running or queued turn must refuse the reset.
+pub trait ToolChangeOwner {
+    /// Verify write access and return the current idle generation.
+    fn idle_generation(&self, a: &AuthorityConnection, session: Option<&str>)
+        -> ControlResult<u64>;
+    /// Authorize exactly these profile leaves and the requested session reset.
+    fn approve(
+        &mut self,
+        a: &AuthorityConnection,
+        session: Option<&str>,
+        edit: &ToolEdit,
+    ) -> ControlResult<()>;
+    /// Invalidate the published selection and reset only the named session.
+    /// The file is already committed. Profile-only edits have no session reset.
+    fn committed(&mut self, session: Option<&str>, edit: &ToolEdit);
+}
+
+pub struct ToolSettings<'a, O> {
+    pub profile: &'a str,
+    pub subject: &'a str,
+    pub home: &'a std::path::Path,
+    pub catalog: ConfigCatalog<'a>,
+    pub plugin_servers: &'a Names,
+    pub locked: &'a [&'a str],
+    pub owner: &'a mut O,
+}
+fn storage_error(reason: String) -> AuthorityRefusal {
+    AuthorityRefusal::new(match reason.as_str() {
+        "configuration version conflict" | "config changed while editing" => "revision_conflict",
+        _ => "storage_unavailable",
+    })
+}
+impl<O: ToolChangeOwner> ToolSettings<'_, O> {
+    pub fn configure(
+        &mut self,
+        a: &AuthorityConnection,
+        p: &Value,
+        host: &impl Handler,
+    ) -> ControlResult {
+        use crate::gateway::session_controls::fields;
+        a.authorize("session:read", p)?;
+        a.authorize("session:control", p)?;
+        fields(p, &["action", "names", "session_id", "profile"])?;
+        if a.subject() != self.subject
+            || a.profile() != self.profile
+            || !self.home.is_absolute()
+            || self.home.is_symlink()
+        {
+            return Err(denied());
+        }
+        let session = match p.get("session_id") {
+            None => None,
+            Some(_) => Some(a.session(p, "session:control")?),
+        };
+        let enable = match p["action"].as_str() {
+            Some("enable") => true,
+            Some("disable") => false,
+            _ => return Err(invalid()),
+        };
+        let targets: Vec<_> = p["names"]
+            .as_array()
+            .ok_or_else(invalid)?
+            .iter()
+            .map(|v| v.as_str().map(str::to_owned).ok_or_else(invalid))
+            .collect::<ControlResult<_>>()?;
+        if targets.iter().all(|t| t.trim().is_empty()) {
+            return Err(invalid());
+        }
+        let check = |owner: &O| {
+            if let Some(sid) = session {
+                host.owner(a, sid)?
+            }
+            owner.idle_generation(a, session)
+        };
+        let generation = check(self.owner)?;
+        let (source, version) = read_versioned(self.home).map_err(storage_error)?;
+        let raw = parse(&source).map_err(storage_error)?;
+        let edit = self
+            .catalog
+            .plan_cli(&raw, &targets, enable, self.plugin_servers, self.locked)
+            .map_err(|e| match e {
+                EditError::PluginServer | EditError::Locked => denied(),
+                EditError::InvalidTargets => invalid(),
+                EditError::InvalidConfiguration => AuthorityRefusal::new("invalid_configuration"),
+            })?;
+        self.owner.approve(a, session, &edit)?;
+        if check(self.owner)? != generation {
+            return Err(AuthorityRefusal::new("stale_generation"));
+        }
+        // patch_keys compares the original version and rechecks managed paths
+        // under the profile lock, including when the requested value is current.
+        ConfigStore::for_home(self.home)
+            .patch_keys(&edit.patch, version, self.locked)
+            .map_err(storage_error)?;
+        self.owner.committed(session, &edit);
+        Ok(
+            json!({"changed":edit.changed,"unknown":edit.unknown,"missing_servers":edit.missing_servers,
+            "enabled_toolsets":edit.enabled_toolsets,"reset":session.is_some(),"info":null}),
+        )
+    }
+}
+
+pub struct WithToolSettings<'a, H, O> {
+    pub host: &'a mut H,
+    pub settings: ToolSettings<'a, O>,
+}
+impl<H: Handler, O: ToolChangeOwner> Handler for WithToolSettings<'_, H, O> {
+    super::method_ctx::mounted!(host);
+    fn configure_tools(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        self.settings.configure(a, p, self.host)
+    }
+}

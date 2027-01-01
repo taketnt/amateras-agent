@@ -88,6 +88,16 @@ impl Catalog<'_> {
             .collect()
     }
 
+    fn configurable(&self, name: &str, platform: &str) -> bool {
+        (self.builtin.contains(name) || self.plugins.contains(name))
+            && name != "context_engine"
+            && toolset_allowed_for_platform(name, platform)
+            && self
+                .groups
+                .get_toolset(name)
+                .is_some_and(|g| g.platforms.is_empty() || g.platforms.contains(platform))
+    }
+
     pub fn propose(
         &self,
         config: &Value,
@@ -105,14 +115,7 @@ impl Catalog<'_> {
         for name in targets {
             if name.contains(':') {
                 apply_mcp_change(&mut next, name, enable)?;
-            } else if (self.builtin.contains(name) || self.plugins.contains(name))
-                && name != "context_engine"
-                && toolset_allowed_for_platform(name, platform)
-                && self
-                    .groups
-                    .get_toolset(name)
-                    .is_some_and(|g| g.platforms.is_empty() || g.platforms.contains(platform))
-            {
+            } else if self.configurable(name, platform) {
                 groups.insert(name.clone());
             } else {
                 return Err("Unknown or restricted toolset".into());
@@ -291,6 +294,114 @@ crate::native::inputs::checks! {
     Shared {
         enabled_is_true ["enabled"] eq => true,
         send_is_true ["send"] eq => true,
+    }
+}
+
+/// An edit contains only the affected leaves and public tool names. It does
+/// not carry the complete profile, server commands, or connection settings.
+pub struct ToolEdit {
+    pub patch: super::config_store::ConfigPatch,
+    pub changed: Vec<String>,
+    pub unknown: Vec<String>,
+    pub missing_servers: Names,
+    pub enabled_toolsets: Names,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditError {
+    InvalidTargets,
+    PluginServer,
+    InvalidConfiguration,
+    Locked,
+}
+
+impl Catalog<'_> {
+    /// Plan a single profile write. Unknown groups and missing servers are
+    /// reported alongside accepted targets, in the order of the request.
+    pub fn plan_cli(
+        &self,
+        config: &Value,
+        targets: &[String],
+        enable: bool,
+        plugin_servers: &Names,
+        locks: &[&str],
+    ) -> Result<ToolEdit, EditError> {
+        use super::config_store::ConfigPatch;
+        use crate::tools::mcp::policy::valid_identifier;
+        use EditError::*;
+        let mut changed = Vec::new();
+        let mut unknown = Vec::new();
+        let mut missing_servers = Names::new();
+        let mut servers = Names::new();
+        for name in targets.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            if let Some((server, tool)) = name.split_once(':') {
+                if !valid_identifier(server) || !valid_identifier(tool) {
+                    return Err(InvalidTargets);
+                }
+                if plugin_servers.contains(server) {
+                    return Err(PluginServer);
+                }
+                if config.get("mcp_servers").is_some_and(|v| !v.is_object()) {
+                    return Err(InvalidConfiguration);
+                }
+                if config["mcp_servers"].get(server).is_none() {
+                    missing_servers.insert(server.into());
+                    continue;
+                }
+                servers.insert(server.into());
+            } else if !self.configurable(name, "cli") {
+                unknown.push(name.into());
+                continue;
+            }
+            changed.push(name.into())
+        }
+        if changed.is_empty() && unknown.is_empty() && missing_servers.is_empty() {
+            return Err(InvalidTargets);
+        }
+        let next = self
+            .propose(config, "cli", &changed, enable)
+            .map_err(|_| InvalidConfiguration)?;
+        let mut patch = ConfigPatch::default();
+        for (section, key) in [
+            ("platform_toolsets", "cli"),
+            ("known_builtin_toolsets", "cli"),
+            ("known_plugin_toolsets", "cli"),
+            ("agent", "disabled_toolsets"),
+        ] {
+            if config[section][key] != next[section][key] {
+                patch
+                    .set
+                    .insert(format!("{section}.{key}"), next[section][key].clone());
+            }
+        }
+        for server in servers {
+            let old = &config["mcp_servers"][&server]["tools"];
+            let new = &next["mcp_servers"][&server]["tools"];
+            for key in ["include", "exclude"] {
+                if old[key] != new[key] {
+                    patch.set.insert(
+                        format!("mcp_servers.{server}.tools.{key}"),
+                        new[key].clone(),
+                    );
+                }
+            }
+        }
+        // A dotted legacy key must not redirect the patch to another server.
+        if patch.apply(config, locks).map_err(|_| Locked)? != next {
+            return Err(InvalidConfiguration);
+        }
+        let enabled_toolsets = self
+            .groups
+            .for_platform(&next, "cli", false)
+            .enabled
+            .unwrap_or_default();
+        Ok(ToolEdit {
+            patch,
+            changed,
+            unknown,
+            missing_servers,
+            enabled_toolsets,
+        })
     }
 }
 

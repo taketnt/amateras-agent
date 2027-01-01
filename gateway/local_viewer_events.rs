@@ -181,3 +181,10 @@ crate::native::inputs::fields! {
         agent,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        show_reasoning => true,
+    }
+}

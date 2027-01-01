@@ -55,6 +55,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        active_work,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::update_cmd_posix_pause::State;

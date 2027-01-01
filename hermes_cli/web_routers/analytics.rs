@@ -24,3 +24,11 @@ pub const ROUTER: &[Route] = &[
             Param::new("profile", Kind::Str, false),
         ]),
 ];
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Target {
+        last_used_at || 0,
+        sessions || 0,
+    }
+}

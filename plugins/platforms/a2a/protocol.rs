@@ -501,3 +501,18 @@ crate::native::inputs::fields! {
         task,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Params {
+        context_id ["contextId"] || "",
+        message || {},
+    }
+    Rec {
+        agent_slug => "",
+        created_iso => "",
+        owner => "",
+        reply => "",
+        tenant => "",
+    }
+}

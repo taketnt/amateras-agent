@@ -133,3 +133,34 @@ pub const REFERENCE_DEFAULT_OUTPUT_RESERVE: usize = 8192;
 pub const REFERENCE_TRIM_SAFETY_FRACTION: f64 = 0.10;
 pub const REFERENCE_POLL_INTERVAL_S: f64 = 5.0;
 pub const REFERENCE_INTERRUPT_SETTLE_S: f64 = 0.05;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    AggRuntime {
+        api_mode || "",
+        base_url || "",
+        model || "",
+        provider || "",
+    }
+    Last {
+        content,
+        role,
+    }
+    MoaCfg {
+        default_preset || "default",
+        presets || {},
+    }
+    Overrides {
+        extra_body,
+    }
+    Raw {
+        privacy_filter,
+    }
+    Runtime {
+        cache_disabled ["_cache_disabled"],
+        model || "",
+    }
+    Slot {
+        enabled => true,
+    }
+}

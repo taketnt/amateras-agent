@@ -361,6 +361,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Values {
+        display_name ["DisplayName"] => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -35,3 +35,16 @@ crate::native::inputs::fields! {
         target,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Rec {
+        action,
+        created_at => 0.0,
+        id,
+        origin,
+        payload,
+        summary,
+        target,
+    }
+}

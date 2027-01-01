@@ -242,3 +242,13 @@ crate::native::inputs::fields! {
         target_url,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Target {
+        capability_digest,
+        installation_id,
+        kind,
+        profile,
+    }
+}

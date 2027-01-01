@@ -207,3 +207,11 @@ crate::native::records::snapshot! {
         env_vars,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Context {
+        cache_scope_id,
+        model || "",
+    }
+}

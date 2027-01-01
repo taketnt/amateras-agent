@@ -122,6 +122,18 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        git => "",
+        pre => "",
+    }
+    Stamp {
+        distribution,
+        payload,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

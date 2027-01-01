@@ -206,3 +206,10 @@ crate::native::inputs::fields! {
         unreadable || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Params {
+        new_field ["new"] || "",
+    }
+}

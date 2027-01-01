@@ -212,3 +212,11 @@ crate::native::inputs::fields! {
 }
 
 pub const CHANNEL_POLL_S: f64 = 0.25;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        multiplex,
+        served_profiles,
+    }
+}

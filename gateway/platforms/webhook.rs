@@ -302,3 +302,12 @@ crate::native::inputs::fields! {
 
 pub const DEFAULT_PORT: usize = 8644;
 pub const RATE_WINDOW_SECONDS: f64 = 60.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Route {
+        cron_job,
+        deliver => "log",
+        deliver_only,
+    }
+}

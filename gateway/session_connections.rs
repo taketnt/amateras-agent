@@ -230,3 +230,10 @@ crate::native::inputs::fields! {
         settled_at,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        agent || {},
+    }
+}

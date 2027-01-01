@@ -164,3 +164,14 @@ crate::native::inputs::fields! {
         connected,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Schema {
+        connector,
+        description || "",
+        file_downloadable,
+        input_schema,
+        source,
+    }
+}

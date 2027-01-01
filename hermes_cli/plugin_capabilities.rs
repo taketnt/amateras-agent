@@ -214,6 +214,16 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        plugins || {},
+    }
+    Manifest {
+        capabilities,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

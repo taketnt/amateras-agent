@@ -1024,6 +1024,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ErrorContext {
+        reset_at,
+    }
+}
+
 #[cfg(test)]
 mod provider_plan_tests {
     use super::*;

@@ -256,3 +256,12 @@ crate::native::inputs::fields! {
 }
 
 pub const PRE_EXEC_GUARD_MIN_TIMEOUT_S: usize = 30;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Overrides {
+        cwd,
+        cwd_source,
+        env_type,
+    }
+}

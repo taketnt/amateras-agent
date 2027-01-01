@@ -180,6 +180,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Slot {
+        is_processing,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

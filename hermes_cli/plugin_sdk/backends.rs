@@ -271,6 +271,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        backends,
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

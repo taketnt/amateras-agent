@@ -138,3 +138,11 @@ crate::native::inputs::fields! {
 }
 
 pub const BATCH_MAX_OPS: usize = 20;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        error => "unknown error",
+        success,
+    }
+}

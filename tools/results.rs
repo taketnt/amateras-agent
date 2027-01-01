@@ -994,3 +994,12 @@ pub const LINK_HEAD_BYTES: usize = 16_384;
 pub const SPILLOVER_MAX_AGE_HOURS: usize = 24;
 pub const MAX_RESULT_FILENAME_STEM: usize = 120;
 pub const PREVIEW_TAIL_CHARS: usize = 400;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        max_bytes,
+        max_line_length,
+        max_lines,
+    }
+}

@@ -780,3 +780,20 @@ crate::native::inputs::fields! {
         reset_from ["_reset_from"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CleanMessage {
+        content,
+        role,
+        timestamp,
+    }
+    Raw {
+        id || "",
+        messages || [],
+        project_id,
+        source || "import",
+        started_at,
+        system_prompt,
+    }
+}

@@ -181,3 +181,18 @@ crate::native::inputs::fields! {
         archived,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        effort || "",
+        model || {},
+    }
+    Defaults {
+        model,
+    }
+    Route {
+        api_mode,
+        base_url,
+    }
+}

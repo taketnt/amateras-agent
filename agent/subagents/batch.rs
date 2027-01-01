@@ -110,3 +110,12 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Summary {
+        api_call_count => 0,
+        current_tool,
+        last_activity_ts,
+    }
+}

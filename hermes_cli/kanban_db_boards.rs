@@ -309,6 +309,24 @@ impl Boards<'_> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        archived,
+        created_at,
+        project_profile,
+    }
+    PriorMeta {
+        color,
+        default_workdir,
+        description,
+        icon,
+        name,
+        project_id,
+        project_profile,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

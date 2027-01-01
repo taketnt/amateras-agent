@@ -92,3 +92,11 @@ pub fn finite_completion_note(
 }
 
 pub const MAX_ROUNDS: usize = 8;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Evt {
+        owner_task_id || "",
+        type_field ["type"] => "completion",
+    }
+}

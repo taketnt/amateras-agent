@@ -308,3 +308,19 @@ crate::native::inputs::fields! {
 
 pub const MAX_INLINE_AUDIO_URL_CHARS: usize = 50 * 1024 * 1024;
 pub const MAX_RESPONSES_ITEM_ID_LENGTH: usize = 64;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        codex_output_index ["_codex_output_index"],
+        id,
+        phase,
+        status,
+    }
+    RawItem {
+        content,
+        id,
+        role,
+        type_field ["type"],
+    }
+}

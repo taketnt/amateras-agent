@@ -121,3 +121,11 @@ crate::native::inputs::fields! {
 pub const OWNERSHIP_CLAIM_GRACE_SECONDS: f64 = 5.0;
 pub const SESSION_DOC_MATCH_SECONDS: f64 = 300.0;
 pub const CRON_FIRE_RETRY_AFTER_SECONDS: usize = 60;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        is_default_profile,
+        name,
+    }
+}

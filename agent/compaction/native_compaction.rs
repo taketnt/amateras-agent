@@ -434,3 +434,18 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Capabilities {
+        native_compaction => false,
+    }
+    PartMeta {
+        text,
+    }
+    Source {
+        content,
+        delegated_brief ["_delegated_brief"],
+        role,
+    }
+}

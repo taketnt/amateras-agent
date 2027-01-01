@@ -220,3 +220,20 @@ crate::native::inputs::fields! {
         gateway,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        extra,
+    }
+    GatewaySection {
+        allow_all_users,
+        platforms,
+    }
+    PlatBlock {
+        extra => {},
+    }
+    YamlCfg {
+        telegram || {},
+    }
+}

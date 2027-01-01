@@ -319,6 +319,13 @@ crate::native::patterns::compiled!(DISCLOSURE_PATTERN, r#"\bDisclosure\s*[:\x{20
 
 pub const TIMEOUT: f64 = 5.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        extensions || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

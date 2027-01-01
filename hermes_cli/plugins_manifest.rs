@@ -165,14 +165,9 @@ pub fn parse_manifest_file(
 }
 
 pub fn require_declared_env(manifest: &PluginManifest, name: &str) -> Result<(), &'static str> {
-    if !name.is_empty()
-        && ["requires_env", "optional_env"].iter().any(|field| {
-            manifest.data[*field]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .any(|v| v.as_str().or_else(|| v["name"].as_str()) == Some(name))
-        })
+    if super::config::platform_manifest_env_entries(&manifest.data, true)
+        .iter()
+        .any(|e| e.name == name)
     {
         Ok(())
     } else {
@@ -188,14 +183,17 @@ pub fn validate_config_schema(plugin: &str, schema: &Value, settings: &Value) ->
     for (key, spec) in schema.as_object().into_iter().flatten() {
         let path = format!("plugins.entries.{plugin}.settings.{key}");
         let Some(v) = settings.get(key) else {
-            if spec["required"] == true && spec.get("default").is_none() {
+            if runtime_inputs::Spec(spec).required() == true && spec.get("default").is_none() {
                 out.push(format!(
                     "{path} is required by the plugin's config_schema but is not set"
                 ));
             }
             continue;
         };
-        let ty = spec["type"].as_str().unwrap_or_default();
+        let ty = runtime_inputs::Spec(spec)
+            .type_field()
+            .as_str()
+            .unwrap_or_default();
         let ok = match ty.to_ascii_lowercase().as_str() {
             "str" | "string" | "secret" => v.is_string(),
             "int" | "integer" => v.is_i64() || v.is_u64(),
@@ -277,6 +275,14 @@ crate::native::inputs::fields! {
     Item {
         endonym,
         version_range,
+    }
+}
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Spec {
+        required,
+        type_field ["type"],
     }
 }
 

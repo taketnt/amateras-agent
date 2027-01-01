@@ -291,3 +291,16 @@ crate::native::inputs::fields! {
 
 pub const TITLE_PREVIEW_LIMIT: usize = 1000;
 pub const START_USER_TEXT_LIMIT: usize = 65_536;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        reply_to,
+    }
+    NativeEvent {
+        text => "",
+    }
+    Source {
+        chat_type || "",
+    }
+}

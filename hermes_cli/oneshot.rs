@@ -122,6 +122,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Report {
+        api_calls || 0,
+        estimated_cost_usd,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

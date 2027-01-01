@@ -354,3 +354,10 @@ crate::hermes_cli::config::readers! {
 }
 
 pub const HYDRATE_RETRY_INTERVAL_SEC: f64 = 30.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        error,
+    }
+}

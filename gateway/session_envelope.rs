@@ -368,3 +368,11 @@ crate::native::inputs::fields! {
 }
 
 pub const WHATSAPP_NATIVE_MAX_BYTES: usize = 16 * 1024;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Envelope {
+        media => [],
+        message_type => "text",
+    }
+}

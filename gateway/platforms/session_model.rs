@@ -169,3 +169,15 @@ crate::hermes_cli::config::readers! {
         excluded_providers,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        model || {},
+    }
+    ModelCfg {
+        base_url || "",
+        model || "",
+        provider || "openrouter",
+    }
+}

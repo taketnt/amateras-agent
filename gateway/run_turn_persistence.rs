@@ -156,3 +156,15 @@ crate::native::inputs::fields! {
 }
 
 pub const ENDED_SETUP_WRITE_WAIT_S: f64 = 5.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        content,
+        role,
+        timestamp,
+    }
+    Receipt {
+        final_response,
+    }
+}

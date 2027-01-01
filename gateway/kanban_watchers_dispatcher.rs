@@ -231,3 +231,13 @@ crate::native::records::snapshot! {
         max_in_progress_per_profile: Option<i64>,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    KanbanCfg {
+        default_assignee || "",
+    }
+    Raw {
+        kanban || {},
+    }
+}

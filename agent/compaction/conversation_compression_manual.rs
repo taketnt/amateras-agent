@@ -248,6 +248,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Summary {
+        aborted,
+        headline,
+        noop,
+        note,
+        refused_would_grow,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -97,6 +97,14 @@ pub fn lookup_status_markup(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        emits || [],
+        listens || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -133,6 +133,37 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        price => "",
+        speed => "",
+        strengths => "",
+    }
+    Provider {
+        browser_engine,
+        computer_use_backend,
+        image_gen_plugin_name,
+        imagegen_backend,
+        post_setup,
+        stt_provider,
+        tts_provider,
+        video_gen_plugin_name,
+        web_backend,
+        web_search_plugin_name,
+        web_tier,
+        x_search_provider,
+    }
+    Schema {
+        variants || [],
+    }
+    VisionCfg {
+        base_url || "",
+        model || "",
+        provider || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

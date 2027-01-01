@@ -594,6 +594,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    MonState {
+        last_changed_at,
+    }
+    RepeatInfo {
+        completed => 0,
+        times,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

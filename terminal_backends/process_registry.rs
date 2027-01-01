@@ -641,3 +641,12 @@ pub const READER_FINAL_DRAIN_WAIT_SECONDS: f64 = 1.0;
 pub const WATCH_GLOBAL_MAX_PER_WINDOW: usize = 15;
 pub const WATCH_GLOBAL_WINDOW_SECONDS: usize = 10;
 pub const WATCH_GLOBAL_COOLDOWN_SECONDS: usize = 30;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Evt {
+        owner_task_id,
+        restored,
+        task_id || "",
+    }
+}

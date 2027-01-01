@@ -48,3 +48,10 @@ pub fn policy_client(policy: &Value) -> Option<Value> {
 crate::native::patterns::compiled!(NAME_PATTERN, r#"\A(?:[a-z0-9][a-z0-9._-]{0,63})\z"#);
 
 crate::native::patterns::compiled!(VERSION_PATTERN, r#"\A(?:[!-~]{1,64})\z"#);
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        kind,
+    }
+}

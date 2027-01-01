@@ -230,3 +230,17 @@ crate::native::inputs::fields! {
         generation,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Flags {
+        preapproved,
+    }
+    Frame {
+        data,
+        type_field ["type"],
+    }
+    Scope {
+        require_exit,
+    }
+}

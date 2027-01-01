@@ -166,6 +166,17 @@ crate::native::inputs::fields! {
 
 pub const IPV6_PROBE_TIMEOUT: f64 = 2.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    EntraCfg {
+        scope || "",
+    }
+    ModelCfg {
+        entra || {},
+        provider || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

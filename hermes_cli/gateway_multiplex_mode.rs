@@ -83,6 +83,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    GatewaySection {
+        multiplex_profiles,
+    }
+    Section {
+        multiplex_profiles,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

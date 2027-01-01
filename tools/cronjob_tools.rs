@@ -220,3 +220,15 @@ crate::native::inputs::fields! {
 
 pub const CRON_RUN_HEARTBEAT_INTERVAL: f64 = 10.0;
 pub const CRON_RUN_HEARTBEAT_CEILING: f64 = 6.0 * 3600.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ClaimedJob {
+        deliver => "local",
+    }
+    ExecResult {
+        claimed => false,
+        error,
+        success => false,
+    }
+}

@@ -332,6 +332,16 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Terminal {
+        container_disk => 51200,
+        container_persistent => true,
+        vercel_image,
+        vercel_runtime,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

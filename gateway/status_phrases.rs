@@ -163,3 +163,13 @@ pub const ORDERED_YAML_SUFFIXES: &[&str] = &[".yaml", ".yml"];
 
 pub const MAX_CUSTOM_PHRASES_PER_SURFACE: usize = 80;
 pub const MAX_PHRASE_CHARS: usize = 160;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        platforms,
+    }
+    Section {
+        phrases,
+    }
+}

@@ -120,3 +120,10 @@ crate::native::inputs::fields! {
         is_user_defined,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ModelCfg {
+        provider || "",
+    }
+}

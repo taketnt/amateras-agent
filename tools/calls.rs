@@ -226,3 +226,10 @@ pub fn matches_agent_loop_tools(value: &str) -> bool {
         "todo_list" | "memory" | "session_search" | "delegate_task"
     )
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ParsedResult {
+        error,
+    }
+}

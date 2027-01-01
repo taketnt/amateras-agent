@@ -480,3 +480,67 @@ pub const SLACK_UNFURL_BLOCKS_MAX_CHARS: usize = 6000;
 pub const SOCKET_TASK_CANCEL_TIMEOUT_S: f64 = 3.0;
 pub const SLACK_MAX_DOCUMENT_BYTES: usize = 20 * 1024 * 1024;
 pub const SLACK_DM_CACHE_MAX: usize = 5000;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    AgentContext {
+        context_channel_id => "",
+    }
+    AssistantMeta {
+        channel_id => "",
+        thread_ts,
+    }
+    Channel {
+        id => "",
+        is_im => false,
+    }
+    Context {
+        channel_id,
+        entities || [],
+        user_id,
+    }
+    Ctx {
+        late,
+        user_id => "",
+    }
+    LastResult {
+        ts,
+    }
+    PostPayload {
+        error => "unknown",
+        ok => true,
+        ts,
+    }
+    PrevEntry {
+        started,
+    }
+    Profile {
+        bot_id,
+        display_name,
+        is_bot,
+        real_name,
+    }
+    Provider {
+        models,
+        plan_line,
+        slug => "",
+    }
+    Raw {
+        prompts,
+        title || "",
+    }
+    Scope {
+        native_task_cards ["nativeTaskCards"],
+    }
+    UpdatedMessage {
+        edited,
+        ts || "",
+    }
+    UploadResult {
+        error,
+        message_id,
+    }
+    Value {
+        channel_id,
+    }
+}

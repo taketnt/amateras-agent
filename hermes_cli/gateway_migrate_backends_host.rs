@@ -160,6 +160,30 @@ crate::native::inputs::fields! {
 pub const TIMEOUT: usize = 30;
 pub const WINDOWS_REPLACE_TRIES: usize = 10;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Props {
+        active_state ["ActiveState"],
+        main_pid ["MainPID"] || 0,
+        unit_file_state ["UnitFileState"] || "",
+    }
+    Rec {
+        active,
+        cwd || null,
+        enabled,
+        pid,
+        scope,
+        start_time,
+        supervisor,
+        unit,
+        unit_file_state,
+        unit_path,
+    }
+    Unit {
+        kind || "work",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

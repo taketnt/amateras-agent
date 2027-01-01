@@ -282,6 +282,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        expected_sha => "",
+        inventory,
+    }
+    Props {
+        active_state ["ActiveState"],
+        load_state ["LoadState"],
+        main_pid ["MainPID"] || 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

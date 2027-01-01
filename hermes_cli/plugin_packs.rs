@@ -219,6 +219,24 @@ crate::native::inputs::fields! {
 
 pub const FETCH_TIMEOUT: f64 = 15.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        plugins || {},
+    }
+    Meta {
+        description || "",
+        name,
+        version || "",
+    }
+    Raw {
+        config || {},
+        pack,
+        plugins,
+        skills || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

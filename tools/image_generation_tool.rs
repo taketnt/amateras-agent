@@ -113,3 +113,28 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Caps {
+        creative_controls,
+        max_reference_images,
+        max_source_images,
+        modalities,
+        source_image_role,
+        supports_upscale,
+    }
+    FalResult {
+        success,
+        upscaled,
+    }
+    Meta {
+        defaults => {},
+        edit_endpoint,
+        edit_image_param || "image_urls",
+        edit_supports,
+        max_reference_images || 1,
+        pinned || {},
+        upscale => false,
+    }
+}

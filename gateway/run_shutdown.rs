@@ -99,3 +99,15 @@ crate::native::inputs::fields! {
         restart_safe,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Summary {
+        current_tool,
+    }
+    Target {
+        chat_id,
+        platform => "",
+        thread_id,
+    }
+}

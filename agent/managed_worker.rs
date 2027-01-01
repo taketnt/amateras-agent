@@ -372,6 +372,13 @@ crate::native::inputs::fields! {
 pub const ORPHAN_GRACE_SECONDS: usize = 10;
 pub const DELEGATION_DRAIN_SECONDS: usize = 30;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Frame {
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

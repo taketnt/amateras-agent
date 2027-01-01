@@ -428,3 +428,30 @@ crate::native::inputs::fields! {
 pub const MAX_COMPLETION_INJECTION_ATTEMPTS: usize = 8;
 pub const COMPLETION_INJECTION_RETRY_MAX_DELAY: usize = 60;
 pub const WATCH_INJECTION_RETRY_BASE_DELAY: f64 = 4.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Evt {
+        automation_identities ["_automation_identities"],
+        chat_id,
+        chat_type,
+        completion_ids,
+        completion_reason || "exited",
+        delegation_id || "",
+        event_id,
+        exit_code,
+        message_id || "",
+        output || "",
+        results,
+        started_at,
+        task_failure_notice,
+        watch_injection_attempts ["_watch_injection_attempts"] || 0,
+        watch_next_retry_at ["_watch_next_retry_at"],
+        watch_retry_step ["_watch_retry_step"] || 0,
+    }
+    Parsed {
+        chat_id => "",
+        chat_type => "",
+        platform => "",
+    }
+}

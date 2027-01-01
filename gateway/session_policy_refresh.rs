@@ -181,3 +181,10 @@ crate::native::inputs::fields! {
         toolsets,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        agent || {},
+    }
+}

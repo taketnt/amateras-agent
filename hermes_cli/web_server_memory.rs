@@ -23,3 +23,33 @@ crate::hermes_cli::config::readers! {
         provider_config,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Field {
+        default_field ["default"] => "",
+        options => [],
+        required,
+        when,
+    }
+    Manifest {
+        external_dependencies || [],
+        requires_env,
+    }
+    Raw {
+        choices,
+        description || "",
+        env_var || "",
+        kind,
+        label,
+        maximum,
+        minimum,
+        options || [],
+        placeholder || "",
+        required => false,
+        step,
+        type_field ["type"] || "",
+        url || "",
+        when,
+    }
+}

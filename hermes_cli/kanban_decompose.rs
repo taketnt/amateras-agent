@@ -433,6 +433,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        assignee,
+        fanout,
+        tasks || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

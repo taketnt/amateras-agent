@@ -90,3 +90,13 @@ fn history_is_idempotent() {
     assert_eq!(meta["previous_names"], json!(["alice"]));
     assert!(record_profile_rename(&mut meta, "default").is_err());
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        detail,
+        error,
+        message,
+        ok,
+    }
+}

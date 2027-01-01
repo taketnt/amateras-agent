@@ -235,3 +235,10 @@ pub fn bind(
     }
     verdict
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Evt {
+        display_text ["_display_text"],
+    }
+}

@@ -154,6 +154,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        role,
+    }
+    LiveView {
+        content,
+    }
+    Value {
+        compressed ["_compressed"],
+        current_turn_message_uid,
+        current_turn_message_uids,
+        failure_reason,
+        messages_are_turn_suffix ["_messages_are_turn_suffix"],
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

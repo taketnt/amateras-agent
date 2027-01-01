@@ -60,10 +60,12 @@ pub fn estimate_with_image_cost(p: &Value, cost: usize) -> usize {
     let count = |v: &Value| chars(v, cost.min(1_000_000));
     let total = if let Some(a) = p.as_array() {
         a.iter().map(count).sum::<usize>()
-    } else if let Some(a) = p["messages"].as_array() {
-        a.iter().map(count).sum::<usize>() + count(&p["tools"])
+    } else if let Some(a) = runtime_inputs::ApiPayload(p).messages().as_array() {
+        a.iter().map(count).sum::<usize>() + count(runtime_inputs::ApiPayload(p).tools())
     } else if p.get("input").is_some() {
-        count(&p["input"]) + count(&p["instructions"]) + count(&p["tools"])
+        count(&p["input"])
+            + count(&p["instructions"])
+            + count(runtime_inputs::ApiPayload(p).tools())
     } else if let Some(map) = p.as_object() {
         map.values().map(count).sum()
     } else {
@@ -1081,6 +1083,26 @@ crate::native::inputs::fields! {
 pub const STREAM_5XX_PROBE_WINDOW_S: f64 = 60.0;
 pub const INTERRUPTED_WAIT_STALE_SECONDS: f64 = 30.0;
 pub const DIRECT_API_ACTIVITY_HEARTBEAT_SECONDS: f64 = 15.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ApiPayload {
+        messages,
+        tools,
+    }
+    Overrides {
+        extra_body,
+    }
+    Raw {
+        stream => [],
+    }
+    RequestOverrides {
+        speed,
+    }
+    Value {
+        type_field ["type"],
+    }
+}
 
 #[cfg(test)]
 mod chat_recovery_tests {

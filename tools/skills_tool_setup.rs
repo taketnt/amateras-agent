@@ -65,3 +65,11 @@ crate::native::inputs::fields! {
         url,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CallbackResult {
+        skipped,
+        success,
+    }
+}

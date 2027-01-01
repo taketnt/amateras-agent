@@ -185,6 +185,13 @@ crate::native::patterns::compiled!(
 
 crate::native::patterns::compiled!(REDIRECTION_PATTERN, r#"\A(?:\d*[<>]+(.*))\z"#);
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Runtime {
+        commands,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

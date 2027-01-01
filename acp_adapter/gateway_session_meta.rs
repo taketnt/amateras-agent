@@ -177,3 +177,10 @@ crate::native::inputs::fields! {
         reasoning_effort,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Stats {
+        context_length,
+    }
+}

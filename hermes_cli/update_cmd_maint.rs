@@ -215,6 +215,13 @@ crate::native::inputs::fields! {
 
 pub const COPY_ASIDE_TIMEOUT_S: usize = 1800;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    StopResult {
+        unrecovered,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

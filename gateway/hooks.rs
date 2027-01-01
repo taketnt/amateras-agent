@@ -152,3 +152,11 @@ impl ProfileHookRegistries {
             .is_some())
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        description => "",
+        events => [],
+    }
+}

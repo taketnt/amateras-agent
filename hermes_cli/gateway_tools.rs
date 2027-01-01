@@ -246,6 +246,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        name,
+        tools || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -405,6 +405,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Props {
+        active_state ["ActiveState"],
+        control_group ["ControlGroup"] || null,
+        unit_file_state ["UnitFileState"],
+    }
+    Rec {
+        mode,
+        pid,
+        was_active,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

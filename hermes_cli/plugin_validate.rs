@@ -292,6 +292,24 @@ crate::native::inputs::fields! {
 
 pub const PROBE_TIMEOUT: usize = 30;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        cost_unit || "credits",
+        spend_limit || 0,
+    }
+    Manifest {
+        config_schema,
+        name || "",
+        provides_model_providers,
+        requires_env || [],
+    }
+    Spec {
+        required,
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -159,6 +159,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Descriptor {
+        drain_reason,
+    }
+    Outcome {
+        cancelled,
+        not_paused,
+        plan_restored,
+    }
+}
+
 #[cfg(test)]
 mod identify_tests {
     use super::*;

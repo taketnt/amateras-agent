@@ -243,3 +243,15 @@ pub fn matches_canonical_tables(value: &str) -> bool {
 }
 
 pub const MAX_SALVAGE_RANGE_QUERIES: usize = 10_000;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        fts_storage_version,
+    }
+    TableReport {
+        available,
+        rows,
+        status,
+    }
+}

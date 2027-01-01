@@ -203,3 +203,10 @@ crate::native::inputs::fields! {
         profile,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Envelope {
+        provenance,
+    }
+}

@@ -103,3 +103,11 @@ crate::hermes_cli::config::readers! {
         auto_decompose => true,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Kcfg {
+        auto_decompose => true,
+        auto_decompose_per_tick => 3,
+    }
+}

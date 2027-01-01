@@ -195,6 +195,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Report {
+        backup_path,
+        error,
+        repaired,
+        strategy,
+    }
+    Stats {
+        fts_rebuild_deferral,
+        fts_rebuild_pending,
+        fts_storage_upgrade_needed,
+        fts_tables,
+        fts_teardown_pending,
+        journal_mode || null,
+        messages,
+        page_count,
+        sessions,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

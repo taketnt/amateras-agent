@@ -620,6 +620,26 @@ impl Transfer for BoardTransfer<'_, '_> {
         Ok(result)
     }
 }
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        board,
+        board_name,
+        exported_at,
+        format,
+        format_version,
+    }
+    Meta {
+        name,
+    }
+    StagedMeta {
+        color || "",
+        description || "",
+        icon || "",
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

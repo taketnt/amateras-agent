@@ -143,3 +143,17 @@ crate::hermes_cli::config::readers! {
         base_url,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Runtime {
+        base_url,
+        provider,
+    }
+    SessionRoute {
+        api_mode,
+        base_url,
+        model,
+        provider,
+    }
+}

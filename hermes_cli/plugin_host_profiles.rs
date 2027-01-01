@@ -214,6 +214,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        acp_options,
+        fixed_temperature,
+    }
+    Meta {
+        async_field ["async"],
+        field,
+        sig,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

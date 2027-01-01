@@ -441,3 +441,14 @@ pub const MCP_LOOP_DRAIN_TIMEOUT: f64 = 3.0;
 pub const MCP_DISCOVERY_PASS_MAX_SEC: usize = 300;
 pub const MCP_DISCOVERY_LOCK_RETRY_DELAY_S: f64 = 0.5;
 pub const BACKOFF_JITTER: f64 = 0.2;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        protocol || "auto",
+    }
+    Raw {
+        exclude,
+        include,
+    }
+}

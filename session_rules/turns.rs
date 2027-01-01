@@ -428,3 +428,15 @@ pub fn repair_message_sequence(messages: &[Value], store_read: bool) -> Vec<Valu
 
 pub const PARAPHRASED_HANDOFF_WINDOW: usize = 400;
 pub const AUTO_LOAD_SCAFFOLDS_MAX: usize = 32;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    LiveView {
+        content,
+    }
+    Value {
+        content,
+        multimodal ["_multimodal"],
+        text_summary,
+    }
+}

@@ -105,3 +105,10 @@ crate::native::inputs::fields! {
         payload || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        status => "queued",
+    }
+}

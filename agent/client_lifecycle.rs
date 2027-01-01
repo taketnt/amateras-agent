@@ -29,3 +29,13 @@ crate::native::inputs::fields! {
         base_url => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CustomProvider {
+        base_url || "",
+    }
+    Value {
+        type_field ["type"],
+    }
+}

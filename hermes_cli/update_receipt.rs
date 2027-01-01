@@ -334,6 +334,14 @@ crate::native::inputs::fields! {
 
 pub const CODE_ROOT_MAX_DEPTH: usize = 8;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        gateway_restart,
+        update_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

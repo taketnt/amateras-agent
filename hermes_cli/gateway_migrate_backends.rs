@@ -113,6 +113,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Props {
+        environment ["Environment"] => "",
+        unit_file_state ["UnitFileState"] || null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

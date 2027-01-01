@@ -180,3 +180,15 @@ crate::hermes_cli::config::readers! {
         filters,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    RouteConfig {
+        filters || [],
+    }
+    Spec {
+        field,
+        missing,
+        not_field ["not"],
+    }
+}

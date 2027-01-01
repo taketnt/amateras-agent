@@ -422,6 +422,18 @@ crate::native::patterns::compiled!(
     r#"\A(?:python(?:w|\d+(?:\.\d+)*)?(?:\.exe)?)\z"#
 );
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Definition {
+        disabled ["Disabled"],
+        environment_variables ["EnvironmentVariables"] => {},
+        group_name ["GroupName"],
+        label ["Label"],
+        program_arguments ["ProgramArguments"],
+        root_directory ["RootDirectory"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

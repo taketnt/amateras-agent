@@ -474,3 +474,11 @@ pub const REPAIR_BACKUP_MIN_FREE_BYTES: usize = 256 * 1024 * 1024;
 pub const REPAIR_BACKUP_FREE_FRACTION: f64 = 0.02;
 pub const INTEGRITY_CHECK_LEASE_S: f64 = 900.0;
 pub const INTEGRITY_CHECK_LEASE_RENEW_S: f64 = 60.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Report {
+        repaired,
+        strategy,
+    }
+}

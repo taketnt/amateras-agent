@@ -256,6 +256,14 @@ crate::native::failure::named! {
 
 crate::native::patterns::compiled!(ACTION_ID_PATTERN, r#"\A(?:^[A-Za-z0-9_-]{8,128}$)\z"#);
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        action_id,
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

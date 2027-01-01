@@ -173,6 +173,23 @@ crate::native::inputs::fields! {
 
 pub const ENABLE_RACE_ATTEMPTS: usize = 3;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    InstalledManifest {
+        name,
+    }
+    Manifest {
+        update_url,
+    }
+    Outcome {
+        ok,
+    }
+    Spec {
+        description => "",
+        url => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

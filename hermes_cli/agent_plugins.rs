@@ -295,6 +295,22 @@ crate::native::patterns::compiled!(
     r#"\A(?:^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$)\z"#
 );
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        description => "",
+        name,
+        version => "",
+    }
+    Raw {
+        app,
+        args => [],
+        cwd || "",
+        liveness,
+        requires,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

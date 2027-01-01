@@ -36,6 +36,26 @@ struct Table {
 pub struct OptionalEnvVars(Mutex<Table>);
 
 impl OptionalEnvVars {
+    /// Resolve deferred provider declarations before merging platform metadata.
+    /// Never replace an existing core field, even on a differently cased match.
+    pub fn register_platforms(&self, manifests: &[(&str, &Value)]) -> Result<usize, String> {
+        self.ready()?;
+        let incoming = super::config::manifest_env_info(manifests);
+        let mut table = self.0.lock().map_err(|_| "env table unavailable")?;
+        let mut names: std::collections::BTreeSet<_> = table
+            .entries
+            .keys()
+            .map(|k| k.to_ascii_uppercase())
+            .collect();
+        let before = names.len();
+        for (key, field) in incoming {
+            if names.insert(key.clone()) {
+                table.entries.insert(key, field);
+            }
+        }
+        Ok(names.len() - before)
+    }
+
     pub fn arm(
         &self,
         fill: impl Fn(&OptionalEnvVars) -> Result<Entries, String> + Send + Sync + 'static,

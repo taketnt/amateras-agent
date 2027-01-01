@@ -457,3 +457,11 @@ crate::native::inputs::fields! {
 pub const OPTIMIZE_CHUNK_ATTEMPTS: usize = 3;
 pub const VACUUM_TICK_S: f64 = 1.0;
 pub const HOLDER_SCAN_INTERVAL_S: f64 = 2.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        fts_rebuild_high_water,
+        fts_rebuild_progress || 0,
+    }
+}

@@ -521,3 +521,15 @@ crate::native::inputs::fields! {
 
 pub const HTTP_REJECTION_BODY_CHARS: usize = 300;
 pub const EXC_TRAVERSAL_MAX_NODES: usize = 10_000;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        fields,
+        kind,
+        name,
+        path,
+        value,
+        value_from || "static",
+    }
+}

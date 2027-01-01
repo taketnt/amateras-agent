@@ -240,3 +240,12 @@ fn relay_resume_respects_configuration_and_superseding_input() {
     assert!(superseded(false, false, 6.));
     std::fs::remove_dir_all(home).unwrap();
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        resume_claim_ts,
+        resume_interruption,
+        resume_session_id,
+    }
+}

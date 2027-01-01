@@ -807,3 +807,10 @@ crate::native::inputs::fields! {
         context_length,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        role,
+    }
+}

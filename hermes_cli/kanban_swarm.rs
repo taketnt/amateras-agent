@@ -328,6 +328,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        synthesizer_id,
+        verifier_id,
+        worker_ids => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

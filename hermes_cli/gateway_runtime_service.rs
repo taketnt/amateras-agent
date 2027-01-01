@@ -315,6 +315,15 @@ pub fn start_existing_gateway_service(
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Props {
+        active_state ["ActiveState"],
+        load_state ["LoadState"],
+        unit_file_state ["UnitFileState"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

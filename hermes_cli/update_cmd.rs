@@ -228,6 +228,14 @@ crate::native::inputs::fields! {
 
 pub const NETWORK_GIT_TIMEOUT_SECONDS: usize = 300;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CompletionRequest {
+        expected_sha,
+        windows_resume,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

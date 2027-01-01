@@ -85,3 +85,11 @@ crate::native::inputs::fields! {
 pub const FORK_MAX_ITERATIONS: usize = 3;
 pub const PER_MESSAGE_CHAR_CAP: usize = 2000;
 pub const TRANSCRIPT_CHAR_BUDGET: usize = 24000;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        role,
+        tool_calls,
+    }
+}

@@ -144,3 +144,13 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    DataBlock {
+        web => [],
+    }
+    ResponseData {
+        data,
+    }
+}

@@ -480,3 +480,10 @@ crate::native::inputs::fields! {
         pricing,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        route_ttl_ceilings,
+    }
+}

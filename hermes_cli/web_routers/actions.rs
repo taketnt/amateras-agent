@@ -46,3 +46,26 @@ crate::native::inputs::fields! {
 pub const ACTION_LOG_TAIL_MAX_BYTES: usize = 256 * 1024;
 pub const ACTION_LOG_TAIL_INITIAL_CHUNK_BYTES: usize = 8 * 1024;
 pub const ACTION_LOG_TAIL_MAX_CHUNK_BYTES: usize = 64 * 1024;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ActionReceiptSummary {
+        action_id,
+        finished_at,
+        outcome,
+    }
+    QueriedReceipt {
+        action_id,
+    }
+    Receipt {
+        fleet,
+        followups,
+        outcome,
+        post_update || {},
+        pre_update || {},
+        user_action,
+    }
+    Stamp {
+        update_mechanism ["updateMechanism"],
+    }
+}

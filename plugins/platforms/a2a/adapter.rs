@@ -262,3 +262,35 @@ crate::native::inputs::fields! {
 
 pub const DEFAULT_PORT: usize = 9900;
 pub const MAX_BODY: usize = 1_048_576;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        a2a || {},
+        push_notification_config ["pushNotificationConfig"] || {},
+    }
+    Params {
+        config || {},
+        config_id ["configId"] || "",
+        configuration || {},
+        context_id ["contextId"] || "",
+        include_artifacts ["includeArtifacts"] => false,
+        page_size ["pageSize"] || 50,
+        push_notification_config ["pushNotificationConfig"],
+        state || "",
+        status,
+    }
+    Rec {
+        reply => "",
+    }
+    Receipt {
+        outcome,
+        result || {},
+    }
+    Route {
+        error,
+    }
+    Terminal {
+        status => {},
+    }
+}

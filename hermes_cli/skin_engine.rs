@@ -887,6 +887,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        skin => "default",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

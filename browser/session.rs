@@ -104,3 +104,21 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 pub const BROWSER_ORPHAN_REAP_INTERVAL: usize = 300;
 pub const MAX_INACTIVITY_CLEANUP_FAILURES: usize = 3;
 pub const STALE_ENDPOINT_RETRIES: usize = 2;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        cdp_url,
+        features || {},
+        shared_profile,
+    }
+    Features {
+        lightpanda,
+        sandbox,
+    }
+    SessionInfo {
+        cdp_url,
+        features || {},
+        session_name => "",
+    }
+}

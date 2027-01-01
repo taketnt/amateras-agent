@@ -223,3 +223,10 @@ crate::native::inputs::fields! {
 
 pub const ARGS_CHARS: usize = 300;
 pub const MAX_CALLS: usize = 8;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        tool_calls,
+    }
+}

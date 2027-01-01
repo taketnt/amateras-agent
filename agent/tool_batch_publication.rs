@@ -265,3 +265,10 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ToolMessage {
+        name,
+    }
+}

@@ -93,3 +93,11 @@ crate::native::failure::named! {
 pub const TURN_SETTLE_SECONDS: f64 = 45.0;
 pub const STOP_TAIL_RESERVE_SECONDS: f64 = 10.0;
 pub const INBOUND_STOP_SECONDS: f64 = 10.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Descriptor {
+        drain_reason,
+        parked_profiles || {},
+    }
+}

@@ -364,3 +364,11 @@ crate::native::inputs::fields! {
 }
 
 pub const RESUME_WAIT_SECS: f64 = 1.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        ambiguous,
+        delivered_prefix,
+    }
+}

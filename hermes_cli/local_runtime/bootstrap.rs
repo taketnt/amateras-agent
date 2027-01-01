@@ -443,6 +443,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        backend => "auto",
+        enabled,
+        models_max => 4,
+        port => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

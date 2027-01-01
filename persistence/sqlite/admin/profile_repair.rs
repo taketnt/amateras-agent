@@ -582,3 +582,11 @@ crate::native::inputs::fields! {
         tool_names || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        entry,
+        route,
+    }
+}

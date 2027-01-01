@@ -106,3 +106,17 @@ pub fn extract(host: &mut impl WebHost, items: &[Value], char_limit: Option<i64>
 }
 
 pub const DEFAULT_EXTRACT_TIMEOUT_S: f64 = 120.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        source_url ["sourceURL"],
+    }
+    PolicyBlock {
+        message || "Blocked by website policy",
+    }
+    Value {
+        href,
+        url,
+    }
+}

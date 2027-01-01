@@ -175,6 +175,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        approvals,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -88,3 +88,10 @@ impl<'a> DeadTargetRegistry<'a> {
         )? == 1)
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        permanent,
+    }
+}

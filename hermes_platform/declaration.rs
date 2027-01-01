@@ -285,6 +285,21 @@ crate::native::patterns::compiled!(ENDPOINT_PATH_PATTERN, r#"\A(?:/[A-Za-z0-9._~
 
 crate::native::patterns::compiled!(KEY_NAME_PATTERN, r#"\A(?:[A-Za-z0-9_.-]+)\z"#);
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        app => false,
+        file => "",
+        gpu,
+        kind,
+        liveness,
+        location,
+        min_version,
+        presence,
+        version,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

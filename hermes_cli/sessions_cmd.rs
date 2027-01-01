@@ -551,6 +551,28 @@ crate::native::inputs::fields! {
 
 pub const NEVER_ACTIVE_DEFAULT_DAYS: f64 = 30.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        phase,
+        total => 0,
+    }
+    RawData {
+        segments,
+    }
+    Report {
+        backup_path,
+        best_effort,
+        complete,
+        error,
+        recoverable,
+        repaired,
+        strategy,
+        verification => {},
+        verified,
+    }
+}
+
 #[cfg(test)]
 mod cli_tests {
     use super::*;

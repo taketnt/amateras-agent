@@ -456,6 +456,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        error,
+        message_id,
+        ok,
+        origin,
+        receipt => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -101,3 +101,20 @@ crate::native::inputs::fields! {
 pub const STATUS_ACTIVE_SESSIONS_TIMEOUT: f64 = 0.75;
 pub const STATUS_ACTIVE_SESSIONS_TTL: f64 = 10.0;
 pub const GATEWAY_HEALTH_ROUTE_TIMEOUT: f64 = 1.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Runtime {
+        exit_reason,
+        gateway_state,
+        platforms || {},
+        updated_at,
+    }
+    TerminalCfg {
+        backend || "local",
+    }
+    Value {
+        state,
+        status || "",
+    }
+}

@@ -401,3 +401,10 @@ pub const OSV_UNPINNED_SOFT_TTL_S: f64 = 3600.0;
 pub const OSV_UNPINNED_HARD_TTL_S: f64 = 21600.0;
 pub const OSV_MALWARE_TTL_S: f64 = 86400.0;
 pub const OSV_ERROR_NEGATIVE_TTL_S: f64 = 60.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        url || "",
+    }
+}

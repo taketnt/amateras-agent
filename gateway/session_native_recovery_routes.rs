@@ -80,3 +80,11 @@ pub async fn recover_after_late_connection<
     }
     result
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Envelope {
+        provenance => {},
+        route,
+    }
+}

@@ -445,6 +445,14 @@ pub const FFMPEG_TIMEOUT: f64 = 120.0;
 pub const AUDIO_CONTEXT_TOKENS_PER_SECOND: usize = 10;
 pub const CACHE_SIZE: usize = 256;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ModelCfg {
+        default_field ["default"] || "",
+        provider || "",
+    }
+}
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

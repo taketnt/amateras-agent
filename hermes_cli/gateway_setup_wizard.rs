@@ -179,6 +179,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Platform {
+        catalog_platform ["_catalog_platform"],
+        install_hint,
+        registry_entry ["_registry_entry"],
+        setup_instructions,
+        vars,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::gateway_setup_service::Backend;

@@ -195,3 +195,19 @@ crate::hermes_cli::config::readers! {
         runtime_footer,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        platforms || {},
+    }
+    Raw {
+        deferred,
+        failed,
+        linked,
+    }
+    Section {
+        enabled,
+        fields,
+    }
+}

@@ -226,3 +226,14 @@ crate::native::inputs::fields! {
         tool_names || "null",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        compression || {},
+    }
+    Runtime {
+        base_url || "",
+        provider || "",
+    }
+}

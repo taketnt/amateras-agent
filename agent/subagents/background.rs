@@ -232,3 +232,20 @@ pub const STALE_CHECK_INTERVAL: f64 = 30.0;
 pub const STALE_IDLE_SECONDS: f64 = 450.0;
 pub const STALE_IN_TOOL_SECONDS: f64 = 1200.0;
 pub const OUTCOME_ROW_LIMIT: usize = 512;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    EventRecord {
+        completed_at,
+        dispatched_at,
+        is_batch,
+        stall_in_tool ["_stall_in_tool"],
+        stall_quiet_seconds ["_stall_quiet_seconds"],
+        stall_threshold_seconds ["_stall_threshold_seconds"],
+    }
+    Evt {
+        delegation_id || "",
+        task_failure_notice,
+        type_field ["type"],
+    }
+}

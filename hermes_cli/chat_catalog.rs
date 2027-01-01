@@ -140,6 +140,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Capabilities {
+        tags,
+        type_field ["type"] || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

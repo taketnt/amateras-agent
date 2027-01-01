@@ -274,3 +274,24 @@ crate::native::inputs::fields! {
         pending_steer || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Context {
+        board,
+        profile,
+    }
+    Display {
+        persist_user_display_metadata || {},
+    }
+    Frame {
+        home,
+        policy || {},
+        route,
+        scope || {},
+    }
+    Policy {
+        model,
+        provider,
+    }
+}

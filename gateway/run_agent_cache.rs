@@ -303,3 +303,21 @@ crate::native::inputs::fields! {
         override_field ["override"] || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Override {
+        api_mode,
+        base_url,
+        model,
+        provider,
+        request_overrides,
+    }
+    Runtime {
+        api_mode => "",
+        capabilities || {},
+        provider => "",
+        request_overrides || {},
+        requested_provider => "",
+    }
+}

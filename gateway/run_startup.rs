@@ -85,3 +85,13 @@ crate::native::inputs::fields! {
         stopping,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        content,
+        role,
+        timestamp,
+        tool_calls,
+    }
+}

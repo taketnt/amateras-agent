@@ -409,6 +409,19 @@ crate::native::patterns::compiled!(
 pub const MIN_CONTEXT: usize = 64_000;
 pub const MIN_TRIGGER_RATIO: f64 = 0.85;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        abort_on_summary_failure => false,
+        enabled => true,
+        max_attempts,
+        protect_first_n,
+        protect_last_n,
+        threshold,
+        threshold_tokens,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

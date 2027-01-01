@@ -306,6 +306,22 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        toolsets,
+    }
+    LiveView {
+        content,
+    }
+    Receipt {
+        rewound_count || 0,
+    }
+    Target {
+        row_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

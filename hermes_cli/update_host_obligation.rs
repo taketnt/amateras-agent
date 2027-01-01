@@ -263,6 +263,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        expected_sha,
+        inventory,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

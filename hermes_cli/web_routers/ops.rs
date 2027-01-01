@@ -133,3 +133,18 @@ crate::hermes_cli::config::readers! {
 pub fn matches_form_true(value: &str) -> bool {
     matches!(value, "1" | "true" | "on" | "yes")
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Route {
+        created_at,
+        deliver => "log",
+        deliver_only,
+        description => "",
+        enabled => true,
+        events || [],
+        prompt => "",
+        script => "",
+        skills || [],
+    }
+}

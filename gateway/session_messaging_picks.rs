@@ -183,3 +183,16 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        status,
+    }
+    Override {
+        api_mode,
+        base_url,
+        model,
+        provider,
+    }
+}

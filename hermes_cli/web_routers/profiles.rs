@@ -177,3 +177,14 @@ crate::native::inputs::fields! {
 pub const SIDEBAR_CACHE_TTL_SECONDS: f64 = 5.0;
 pub const SIDEBAR_CACHE_MAX_ENTRIES: usize = 32;
 pub const SIDEBAR_PROFILE_CACHE_MAX_ENTRIES: usize = 512;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        is_auto ["isAuto"],
+        last_active ["lastActive"] || 0,
+        preview_sessions ["previewSessions"] || [],
+        repos || [],
+        session_count ["sessionCount"] || 0,
+    }
+}

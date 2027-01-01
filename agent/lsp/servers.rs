@@ -854,3 +854,10 @@ pub fn lookup_npm_arch(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        language_id || "",
+    }
+}

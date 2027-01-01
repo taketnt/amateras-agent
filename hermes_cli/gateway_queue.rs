@@ -248,6 +248,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        outcome,
+        sequence || 0,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

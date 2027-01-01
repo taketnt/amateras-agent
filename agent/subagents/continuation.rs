@@ -52,3 +52,13 @@ crate::native::inputs::fields! {
         state,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Spec {
+        context,
+        endpoint,
+        model,
+        toolsets || null,
+    }
+}

@@ -311,3 +311,22 @@ crate::native::inputs::fields! {
         todos,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Frame {
+        result,
+        type_field ["type"],
+    }
+    Raw {
+        ambiguous,
+        delivered_message_ids,
+        delivered_prefix,
+        is_error,
+        preview,
+        tool_call_id || "",
+        tool_name || "tool",
+        type_field ["type"],
+        undelivered_chunks,
+    }
+}

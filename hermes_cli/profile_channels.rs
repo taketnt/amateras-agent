@@ -203,6 +203,14 @@ crate::native::patterns::compiled!(
     r#"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*="#
 );
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        gateway,
+        platforms,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

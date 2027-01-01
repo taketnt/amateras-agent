@@ -265,6 +265,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        effort,
+        enabled,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

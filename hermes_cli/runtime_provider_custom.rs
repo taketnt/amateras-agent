@@ -203,6 +203,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        local_runtime || {},
+    }
+    CustomProvider {
+        api_mode,
+        base_url => "",
+        extra_body,
+        model,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

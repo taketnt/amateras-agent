@@ -294,3 +294,28 @@ crate::native::inputs::fields! {
         ok,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        settled_by,
+        targets,
+    }
+    LockEntry {
+        metadata || {},
+        source,
+    }
+    Meta {
+        description || "",
+        identifier,
+        name,
+        source,
+    }
+    Outcome {
+        activation || {},
+        already_installed,
+        enabled => true,
+        missing_env,
+        upstream_repo,
+    }
+}

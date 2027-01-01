@@ -255,3 +255,15 @@ crate::native::inputs::fields! {
         system_prompt,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        gateway || {},
+        platforms || {},
+    }
+    Spec {
+        append,
+        replace,
+    }
+}

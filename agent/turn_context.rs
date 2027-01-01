@@ -349,3 +349,17 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        role,
+    }
+    LiveView {
+        content,
+    }
+    PendingCliMessage {
+        content,
+        db_persisted ["_db_persisted"],
+    }
+}

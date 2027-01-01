@@ -488,6 +488,17 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        created_at,
+        hash ["_hash"] || "",
+        workdir || "",
+        workdir_parent_dev,
+        workdir_parent_ino,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::pruning::tests::{MockGit, Tmp};

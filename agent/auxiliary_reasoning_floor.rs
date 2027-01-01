@@ -95,3 +95,10 @@ crate::native::inputs::fields! {
         model || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Caps {
+        mandatory,
+    }
+}

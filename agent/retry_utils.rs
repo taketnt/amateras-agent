@@ -528,6 +528,13 @@ crate::native::inputs::fields! {
 pub const ZAI_CODING_OVERLOAD_SHORT_ATTEMPTS: usize = 3;
 pub const MAX_RESET_HORIZON_SECONDS: f64 = 14.0 * 86400.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Envelope {
+        error,
+    }
+}
+
 #[cfg(test)]
 mod provider_timing_tests {
     use super::*;

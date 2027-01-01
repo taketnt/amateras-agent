@@ -154,6 +154,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    OldReceipt {
+        update_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

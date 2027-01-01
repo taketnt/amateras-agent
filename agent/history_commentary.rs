@@ -202,3 +202,11 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        interim_assistant_messages,
+        show_commentary,
+    }
+}

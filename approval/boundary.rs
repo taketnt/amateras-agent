@@ -223,3 +223,16 @@ pub fn lookup_network_policy(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        docker_extra_args || [],
+    }
+    Fields {
+        destination,
+        dst,
+        target,
+        type_field ["type"],
+    }
+}

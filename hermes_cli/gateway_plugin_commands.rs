@@ -258,6 +258,14 @@ crate::native::inputs::fields! {
 
 pub const CHOICE_POLL_S: f64 = 0.1;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Frame {
+        method,
+        params,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

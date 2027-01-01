@@ -593,6 +593,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        tool_progress_overrides,
+    }
+    Manifest {
+        name,
+    }
+    Raw {
+        verify_on_stop,
+    }
+    Section {
+        cache_ttl,
+    }
+    Slot {
+        model || "",
+        provider || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

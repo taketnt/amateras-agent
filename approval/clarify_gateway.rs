@@ -332,3 +332,11 @@ crate::hermes_cli::config::readers! {
         agent_clarify_timeout ["agent", "clarify_timeout"] => 90,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        agent || {},
+        clarify || {},
+    }
+}

@@ -591,3 +591,12 @@ crate::native::inputs::fields! {
 }
 
 pub const BY_SESSION_CAP: usize = 512;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        at || 0,
+        cause,
+        confidence,
+    }
+}

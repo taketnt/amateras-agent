@@ -155,3 +155,22 @@ crate::native::inputs::fields! {
         goal,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ModelCfg {
+        provider || "",
+    }
+    Route {
+        fallback_providers,
+        instructions,
+        label,
+        profile,
+        reasoning_effort,
+        service_tier,
+        toolsets,
+    }
+    Schema {
+        enum_field ["enum"],
+    }
+}

@@ -82,3 +82,10 @@ pub fn browser_backend_name<'a>(
 pub fn matches_unregistered_choices(value: &str) -> bool {
     matches!(value, "local" | "camofox")
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        cloud_provider,
+    }
+}

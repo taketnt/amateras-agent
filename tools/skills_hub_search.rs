@@ -73,3 +73,13 @@ crate::native::inputs::fields! {
 }
 
 pub const INDEX_MISS_FALLBACK_BUDGET: f64 = 8.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        at,
+        etag,
+        sha256,
+        url,
+    }
+}

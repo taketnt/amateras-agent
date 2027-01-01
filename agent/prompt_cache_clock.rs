@@ -564,3 +564,13 @@ crate::native::inputs::fields! {
         cache_control,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    MoaRoute {
+        api_mode || "",
+        base_url || "",
+        model,
+        provider,
+    }
+}

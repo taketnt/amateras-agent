@@ -335,3 +335,12 @@ crate::native::inputs::fields! {
 }
 
 pub const ORPHAN_ADOPTION_MAX_GAP_S: f64 = 900.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    SessionRow {
+        last_active,
+        last_read_at,
+        started_at,
+    }
+}

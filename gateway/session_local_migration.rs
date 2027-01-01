@@ -231,3 +231,17 @@ crate::native::inputs::fields! {
         selection_profile,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ModelCfg {
+        default_field ["default"] || "",
+    }
+    Route {
+        api_mode,
+        base_url => "",
+    }
+    Runtime {
+        provider,
+    }
+}

@@ -225,6 +225,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        cost_threshold_usd,
+    }
+}
+
 #[cfg(test)]
 mod empty_guard_tests {
     use super::*;

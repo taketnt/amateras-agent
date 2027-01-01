@@ -444,6 +444,36 @@ pub const CANON_ARGS_CACHE_MAX: usize = 4096;
 pub const CANON_ARGS_CACHE_MAX_BYTES: usize = 32 * 1024 * 1024;
 pub const FAILED_TURN_ERROR_MAX_CHARS: usize = 2000;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CodexResult {
+        api_calls || 0,
+    }
+    Context {
+        display_message,
+        usage_window,
+    }
+    Last {
+        content,
+        role,
+    }
+    Meta {
+        api_call_count => 0,
+        failed => false,
+        interrupted => false,
+        task_id,
+        turn_exit_reason,
+        turn_id,
+    }
+    SessionRow {
+        system_prompt,
+        tool_names,
+    }
+    SystemMessage {
+        content,
+    }
+}
+
 #[cfg(test)]
 mod continuation_loop_tests {
     use super::*;

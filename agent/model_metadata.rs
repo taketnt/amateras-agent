@@ -647,6 +647,13 @@ pub const CODEX_EXTENDED_CONTEXT_CAP: usize = 900_000;
 pub const CHARS_PER_TOKEN: usize = 4;
 pub const TOOLS_TOKENS_CACHE_MAX: usize = 256;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        moa || {},
+    }
+}
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

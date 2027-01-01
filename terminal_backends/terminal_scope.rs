@@ -219,3 +219,10 @@ pub fn load_profile_terminal_scope(
 crate::native::failure::named! {
     TerminalPolicyUnavailable: ["Exception"],
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        terminal,
+    }
+}

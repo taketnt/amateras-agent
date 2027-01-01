@@ -163,3 +163,10 @@ crate::hermes_cli::config::readers! {
         tool_progress_overrides,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        platforms,
+    }
+}

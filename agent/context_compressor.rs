@@ -304,6 +304,13 @@ pub const MAX_TAIL_MESSAGE_FLOOR: usize = 8;
 pub const SMALL_CTX_WINDOW_LIMIT: usize = 512_000;
 pub const SMALL_CTX_THRESHOLD_PERCENT: f64 = 0.75;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Route {
+        deterministic,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

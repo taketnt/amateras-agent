@@ -151,6 +151,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ModelCfg {
+        default_field ["default"] || "",
+        openai_runtime || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

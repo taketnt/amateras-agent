@@ -116,3 +116,15 @@ crate::native::failure::named! {
 }
 
 pub const CACHE_TTL_SECONDS: f64 = 30.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Policy {
+        enabled,
+        rules => [],
+    }
+    Rule {
+        pattern => "",
+        source => "config",
+    }
+}

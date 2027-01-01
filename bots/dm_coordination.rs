@@ -124,3 +124,14 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        receipt_status,
+        status,
+    }
+    Parsed {
+        error,
+    }
+}

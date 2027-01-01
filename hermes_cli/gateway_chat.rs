@@ -235,6 +235,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        program_resume => true,
+    }
+    Policy {
+        toolsets,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

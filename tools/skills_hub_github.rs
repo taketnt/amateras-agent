@@ -62,3 +62,15 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    RepoData {
+        default_branch => "main",
+    }
+    TreeData {
+        sha,
+        tree => [],
+        truncated,
+    }
+}

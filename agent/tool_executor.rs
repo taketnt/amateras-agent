@@ -504,3 +504,14 @@ pub const DEFAULT_CONCURRENT_TOOL_TIMEOUT_S: f64 = 420.0;
 pub const START_ORDER_GATE_TIMEOUT_S: f64 = 120.0;
 pub const TOOL_ACTIVITY_HEARTBEAT_INTERVAL_S: f64 = 30.0;
 pub const SEQUENTIAL_INTERRUPT_POLL_SECONDS: f64 = 1.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    FunctionResult {
+        content,
+        text_summary,
+    }
+    ToolMessage {
+        tool_output_risk ["_tool_output_risk"],
+    }
+}

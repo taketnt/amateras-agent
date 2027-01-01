@@ -40,6 +40,25 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    InstallRecord {
+        allow_removed,
+        pinned,
+        revision,
+        source,
+    }
+    Manifest {
+        name,
+    }
+    Rec {
+        revision,
+    }
+    UpdatedManifest {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

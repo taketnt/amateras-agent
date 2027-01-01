@@ -170,3 +170,13 @@ crate::native::inputs::fields! {
         transcript_mark,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        error,
+        failed,
+        interrupted,
+        silenced,
+    }
+}

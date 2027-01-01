@@ -112,6 +112,22 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Display {
+        bell_on_complete => false,
+        bell_on_prompt => false,
+        personality || "none",
+        show_reasoning => true,
+        user_message_preview => {},
+    }
+    Terminal {
+        cwd => ".",
+        vercel_image,
+        vercel_runtime,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

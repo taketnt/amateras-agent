@@ -55,3 +55,12 @@ pub fn with_reply_context(message: &Value, reply: &Value) -> Value {
 
 pub const MAX_EXCERPT: usize = 2000;
 pub const MAX_MESSAGE_ID: usize = 256;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        excerpt,
+        message_id,
+        row_id,
+    }
+}

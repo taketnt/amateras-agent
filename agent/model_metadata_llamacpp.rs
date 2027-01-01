@@ -148,3 +148,11 @@ crate::native::inputs::fields! {
         value,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Props {
+        default_generation_settings,
+        model_alias,
+    }
+}

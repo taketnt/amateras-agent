@@ -157,6 +157,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    CodexStatus {
+        base_url,
+        logged_in,
+    }
+    ModelCfg {
+        base_url || "",
+        provider || "",
+    }
+    Slot {
+        model,
+        provider,
+    }
+    VertexCfg {
+        project_id || "",
+        region || "global",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

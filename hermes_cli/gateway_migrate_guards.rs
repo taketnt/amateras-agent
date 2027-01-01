@@ -72,6 +72,13 @@ pub fn masked_default_unit(units: &[PathBuf]) -> Option<&PathBuf> {
         .find(|p| p.is_symlink() && p.canonicalize().is_ok_and(|v| v == Path::new("/dev/null")))
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    GatewaySection {
+        auto_multiplex_migration,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -81,3 +81,13 @@ fn stale_pid_requires_evidence_of_a_different_instance() {
         ProcessState::Absent
     }));
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    LockRecord {
+        start_time,
+    }
+    PidRecord {
+        start_time,
+    }
+}

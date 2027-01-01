@@ -567,3 +567,14 @@ pub fn lookup_probe_failed_reasons(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        vercel_runtime || "",
+    }
+    Overrides {
+        env_type,
+        ssh_host,
+    }
+}

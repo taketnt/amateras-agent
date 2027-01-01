@@ -690,3 +690,11 @@ crate::native::inputs::fields! {
 
 pub const TOOL_COMPLETED_PREVIEW_MAX_CHARS: usize = 500;
 pub const RUN_STREAM_WRITE_TIMEOUT: f64 = 5.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    AgentOverrides {
+        requested_model,
+        requested_provider,
+    }
+}

@@ -887,6 +887,29 @@ crate::native::inputs::fields! {
 
 pub const LIVE_SEND_CONFIRM_TIMEOUT_SECS: usize = 60;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        error,
+        notification_category => "result",
+        reason || "not completed",
+    }
+    SendRawResponse {
+        requested_thread_id,
+        thread_fallback,
+    }
+    SendResult {
+        error,
+        filtered || "unknown",
+        retryable,
+    }
+    Target {
+        chat_id => "",
+        platform => "",
+        thread_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{

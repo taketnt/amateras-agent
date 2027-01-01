@@ -228,6 +228,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Unit {
+        current_tool || "",
+        delegation_id,
+        elapsed_s,
+        external,
+        goal || "",
+        job_id,
+        kind || "work",
+        model || "",
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -373,3 +373,21 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        cwd,
+        cwd_source,
+    }
+    Override {
+        effort,
+        enabled,
+    }
+    Profile {
+        agent,
+    }
+    Section {
+        enabled => false,
+    }
+}

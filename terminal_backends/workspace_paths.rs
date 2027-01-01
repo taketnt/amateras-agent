@@ -213,3 +213,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 pub const ORDERED_ENV_CLASS_NAME_HINTS: &[&str] = &["local", "ssh", "docker", "modal", "daytona"];
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Overrides {
+        cwd,
+    }
+}

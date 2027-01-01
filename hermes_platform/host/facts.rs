@@ -275,6 +275,13 @@ pub fn lookup_windows_build_arch(key: &str) -> Option<&'static str> {
 
 pub const GPU_SCAN_LIMIT: usize = 16;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        vendor_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

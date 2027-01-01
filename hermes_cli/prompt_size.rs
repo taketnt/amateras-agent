@@ -174,3 +174,13 @@ crate::native::inputs::fields! {
 }
 
 pub const SKILLS_TABLE_LIMIT: usize = 20;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        agent || {},
+    }
+    ModelCfg {
+        model || "",
+    }
+}

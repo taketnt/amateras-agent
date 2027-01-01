@@ -55,3 +55,10 @@ pub fn effort_for_model(options: &Value, model: &str) -> Option<String> {
 }
 
 pub const PROBE_TTL_S: usize = 60;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Caps {
+        supports_reasoning,
+    }
+}

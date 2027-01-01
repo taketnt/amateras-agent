@@ -950,6 +950,54 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        provider || "configured provider",
+    }
+    Evt {
+        api_calls,
+        completed_at,
+        completion_reason || "exited",
+        context,
+        delegation_id => "unknown",
+        dispatched_at,
+        earlier_output_lost,
+        edit_path,
+        edit_revision,
+        elapsed || 0,
+        error,
+        event_id,
+        git_state_hint,
+        goal => "",
+        goals || [],
+        handoff_note,
+        hide_transcript_paths,
+        hook_event || "an event",
+        is_batch,
+        last_known_status,
+        message => "",
+        model,
+        n_tasks,
+        omitted || 0,
+        output_cut,
+        owner_task_id,
+        sibling_failed ["_sibling_failed"],
+        sibling_resumes ["_sibling_resumes"],
+        stalled_after_quiet_seconds,
+        status || "completed",
+        summary,
+        suppressed => 0,
+        task_failure_notice,
+        task_id || "",
+        task_transcripts || {},
+        toolsets,
+        transcript_tails || {},
+        wake_limit || 0,
+        wake_number || 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

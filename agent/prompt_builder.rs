@@ -636,3 +636,12 @@ pub const CONTEXT_FILE_DYNAMIC_CEILING: usize = 500_000;
 pub const SKILLS_PROMPT_CACHE_MAX: usize = 32;
 pub const BOOT_HEADER_LIMIT: usize = 512;
 pub const BOOT_FILE_LIMIT: usize = 64 * 1024;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        description || "",
+        frontmatter || {},
+        name || "",
+    }
+}

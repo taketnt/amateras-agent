@@ -105,3 +105,14 @@ pub const MAX_TIMEOUT_S: usize = 1800;
 pub const STDERR_CAP_CHARS: usize = 4000;
 pub const POST_KILL_DRAIN_S: f64 = 10.0;
 pub const OWN_DURING_CALL_S: f64 = 0.5;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    BrowserCfg {
+        cloud_provider || "",
+    }
+    Features {
+        lightpanda,
+        real_profile,
+    }
+}

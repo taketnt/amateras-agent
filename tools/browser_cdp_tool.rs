@@ -117,3 +117,10 @@ crate::native::inputs::fields! {
         url || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        base64_encoded ["base64Encoded"],
+    }
+}

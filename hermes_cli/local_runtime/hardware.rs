@@ -413,6 +413,17 @@ pub const POOL_RAM_FRACTION: f64 = 0.75;
 pub const POOL_NEGATIVE_TTL_S: f64 = 60.0;
 pub const GPU_QUERY_TTL_S: f64 = 4.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        mem_free ["MemFree"],
+        mem_total ["MemTotal"],
+    }
+    Section {
+        backend || "auto",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

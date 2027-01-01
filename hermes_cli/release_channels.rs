@@ -239,6 +239,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        packages,
+        receiver_protocol ["receiverProtocol"],
+        request,
+    }
+    Value {
+        app_id ["appId"],
+        build_id ["buildId"],
+        cli_name ["cliName"],
+        display_name ["displayName"],
+        msix_app_id_with_org ["msixAppIdWithOrg"],
+        schema,
+        sequence,
+        sha256,
+        windows_executable_name ["windowsExecutableName"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

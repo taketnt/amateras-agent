@@ -111,3 +111,16 @@ crate::native::inputs::fields! {
         interrupted,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    DeliveryResult {
+        failed,
+        final_response => "",
+        response_previewed,
+    }
+    UserConfig {
+        agent || {},
+        platform_toolsets || {},
+    }
+}

@@ -265,6 +265,16 @@ pub const LEDGER_LOCK_TIMEOUT_S: f64 = 2.0;
 pub const SUPERVISOR_RESTART_MIN_UPTIME_S: f64 = 5.0;
 pub const SUPERVISOR_IDLE_EXIT_S: f64 = 30.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Detail {
+        host || "",
+        isolated,
+        port,
+        profile || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

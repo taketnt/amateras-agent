@@ -161,6 +161,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Report {
+        error || "",
+        reply || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -76,3 +76,16 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Receipt {
+        entry,
+        lineage,
+        request_id || "",
+        result,
+    }
+    Value {
+        result,
+    }
+}

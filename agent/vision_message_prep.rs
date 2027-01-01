@@ -268,6 +268,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ImageData {
+        url => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

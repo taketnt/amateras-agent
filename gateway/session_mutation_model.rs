@@ -151,3 +151,22 @@ crate::native::inputs::fields! {
         target,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        custom_providers,
+        providers,
+    }
+    Profile {
+        model,
+    }
+    Raw {
+        model,
+    }
+    Runtime {
+        api_mode,
+        base_url || "",
+        provider || "",
+    }
+}

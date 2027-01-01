@@ -177,3 +177,12 @@ crate::native::inputs::fields! {
 }
 
 pub const DM_STALE_SECONDS: usize = 24 * 60 * 60;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        error,
+        notify_on_complete,
+        status,
+    }
+}

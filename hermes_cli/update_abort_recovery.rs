@@ -126,6 +126,22 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Detail {
+        create_time,
+        systemd_scope,
+        systemd_unit,
+    }
+    RecoveryResult {
+        covered,
+        failed,
+        relaunch_attempted,
+        serve_units,
+        verified,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

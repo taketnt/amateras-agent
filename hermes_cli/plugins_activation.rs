@@ -89,3 +89,11 @@ crate::native::inputs::fields! {
         platforms_restarted,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        error || "no reason given",
+        reloaded,
+    }
+}

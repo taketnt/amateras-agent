@@ -103,3 +103,15 @@ crate::native::inputs::fields! {
         result => {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ExceptionDetails {
+        exception || {},
+        text || "JavaScript exception",
+    }
+    ResultPayload {
+        exception_details ["exceptionDetails"],
+        result => {},
+    }
+}

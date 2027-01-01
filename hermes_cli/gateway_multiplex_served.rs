@@ -151,6 +151,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        multiplex,
+        served_profiles,
+    }
+    Runtime {
+        platforms,
+        served_profiles || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

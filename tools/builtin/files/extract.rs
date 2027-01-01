@@ -294,3 +294,10 @@ pub const MAX_OUTPUT_CHARS: usize = 20_000;
 pub const SQLITE_PREVIEW_ROWS: usize = 5;
 pub const SQLITE_MAX_TABLES: usize = 200;
 pub const SQLITE_CELL_CHARS: usize = 80;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        hosted_ocr,
+    }
+}

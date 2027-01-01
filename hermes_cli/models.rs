@@ -184,6 +184,22 @@ pub const PROVIDER_MODELS_FALLBACK_TTL: usize = 60;
 pub const PROBE_NEG_TTL: f64 = 60.0;
 pub const DEEPINFRA_CATALOG_NEG_TTL: f64 = 60.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        fallback,
+    }
+    LiveItem {
+        pricing,
+    }
+    Runtime {
+        base_url || "",
+    }
+    Section {
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

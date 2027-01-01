@@ -119,3 +119,10 @@ crate::native::inputs::fields! {
         temperature,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ProviderData {
+        reasoning_details,
+    }
+}

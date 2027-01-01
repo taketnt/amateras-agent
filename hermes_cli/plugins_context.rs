@@ -303,6 +303,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        endonym,
+        rtl => false,
+    }
+    Spec {
+        required,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

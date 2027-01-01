@@ -280,3 +280,10 @@ crate::hermes_cli::config::readers! {
         supports_parallel_tool_calls => false,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Context {
+        exception,
+    }
+}

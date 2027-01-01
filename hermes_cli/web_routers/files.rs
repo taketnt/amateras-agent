@@ -210,3 +210,11 @@ pub const FS_TEXT_PREVIEW_MAX_BYTES: usize = 8 * 1024 * 1024;
 pub const FS_TEXT_WRITE_MAX_BYTES: usize = 8 * 1024 * 1024;
 pub const MEDIA_PROXY_TIMEOUT_S: f64 = 20.0;
 pub const MEDIA_PROXY_MAX_REDIRECTS: usize = 3;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Terminal {
+        backend || "local",
+        cwd,
+    }
+}

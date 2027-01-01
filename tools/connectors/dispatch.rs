@@ -232,6 +232,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        account,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

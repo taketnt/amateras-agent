@@ -130,6 +130,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Section {
+        backend || "auto",
+        enabled,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

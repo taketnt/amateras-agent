@@ -705,3 +705,17 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    OrigRow {
+        role,
+    }
+    Source {
+        timestamp,
+    }
+    Target {
+        content,
+        timestamp,
+    }
+}

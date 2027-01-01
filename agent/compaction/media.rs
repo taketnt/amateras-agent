@@ -557,3 +557,12 @@ pub const AGGRESSIVE_413_TOTAL_IMAGE_BUDGET: usize = 1536 * 1024;
 pub const PAYLOAD_LIMIT_MIN_BYTES: usize = 64 * 1024;
 pub const PAYLOAD_LIMIT_MAX_BYTES: usize = 512 * 1024 * 1024;
 pub const SHRUNK_IMAGE_CACHE_MAX: usize = 32;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Source {
+        data,
+        media_type || "image/jpeg",
+        type_field ["type"],
+    }
+}

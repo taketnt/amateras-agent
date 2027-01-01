@@ -98,6 +98,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        skills || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

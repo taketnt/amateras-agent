@@ -270,6 +270,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ModelCfg {
+        base_url || "",
+        name || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

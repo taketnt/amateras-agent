@@ -401,3 +401,10 @@ crate::native::inputs::fields! {
 pub const AIOHTTP_MAX_REDIRECTS: usize = 10;
 pub const MIN_MEDIA_UPLOAD_RATE: usize = 128 * 1024;
 pub const MEDIA_UPLOAD_DEADLINE_MAX: f64 = 3600.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        ambiguous,
+    }
+}

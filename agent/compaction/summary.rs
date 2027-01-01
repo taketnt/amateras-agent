@@ -917,6 +917,14 @@ pub const FALLBACK_PREVIOUS_SUMMARY_MAX_CHARS: usize = 3_000;
 pub const LANGUAGE_REFERENCE_CHARS: usize = 400;
 pub const SALVAGE_SUMMARY_MAX_CHARS: usize = 8_000;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    AuxRoute {
+        model,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

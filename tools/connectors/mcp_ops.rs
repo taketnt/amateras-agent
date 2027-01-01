@@ -196,3 +196,17 @@ crate::native::inputs::fields! {
         tools,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Current {
+        enabled => true,
+    }
+    Existing {
+        args,
+        command,
+        cwd,
+        env,
+        url,
+    }
+}

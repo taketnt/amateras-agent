@@ -171,6 +171,35 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        custom_providers || [],
+    }
+    CfgModel {
+        base_url || "",
+        name => "",
+        provider || "",
+    }
+    Existing {
+        discovered_model_catalog__ ["__discovered_model_catalog__"],
+    }
+    ExtStatus {
+        configured,
+        logged_in,
+    }
+    LocalRow {
+        slug || "",
+    }
+    ModelCfg {
+        base_url || "",
+        provider || "",
+    }
+    Value {
+        model || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -220,3 +220,10 @@ crate::native::inputs::fields! {
         model,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        category,
+    }
+}

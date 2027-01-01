@@ -82,3 +82,23 @@ pub const DEFAULT_MAX_TOOL_CALLS: usize = 50;
 pub const MAX_STDOUT_BYTES: usize = 50_000;
 pub const MAX_STDERR_BYTES: usize = 10_000;
 pub const MAX_SPILLED_STDOUT_BYTES: usize = 5_000_000;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    KernelResult {
+        error,
+        in_flight || {},
+        status => "error",
+        stderr => "",
+        stdout => "",
+        tool_calls_made => 0,
+        tool_errors,
+        traceback => "",
+    }
+    Overrides {
+        cwd,
+    }
+    ScriptResult {
+        output => "",
+    }
+}

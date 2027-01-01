@@ -82,6 +82,13 @@ pub fn build_auxiliary_task_entry(
     }))
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        plugin,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -472,3 +472,20 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 
 pub const MAX_UNIX_PATH: usize = 100;
 pub const UPDATE_PAUSE_HANDLER_WAIT_SECONDS: f64 = 5.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Params {
+        portal => false,
+        restart_wait => "refuse",
+        scope => "profile",
+        via,
+    }
+    Runtime {
+        active_agents => 0,
+        exit_reason,
+        gateway_state,
+        platforms,
+        updated_at,
+    }
+}

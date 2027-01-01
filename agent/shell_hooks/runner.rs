@@ -119,6 +119,13 @@ impl Invocation<'_> {
 }
 pub const STDERR_LOG_LIMIT: usize = 400;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        action,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1016,6 +1016,81 @@ pub const EMPTY_HEAL_MAX_SESSIONS: usize = 1024;
 pub const DEGENERATE_FINAL_MAX_CHARS: usize = 24;
 pub const TRAILING_CONTINUE_INTENT_MAX_CHARS: usize = 400;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Context {
+        message || "",
+    }
+    Detail {
+        content,
+        summary,
+        text,
+        thinking,
+    }
+    EffModel {
+        default_field ["default"] || "",
+        model,
+    }
+}
+
+/// Local conversion of an existing provider response. Never feed the
+/// extracted fields into the displayed answer or diagnostic log.
+pub fn extract_reasoning(message: &Value) -> Option<String> {
+    use crate::session_rules::turns::flatten_message_text;
+    let mut parts = Vec::new();
+    let mut seen = HashSet::new();
+    for key in ["reasoning", "reasoning_content"] {
+        let part = flatten_message_text(&message[key], "");
+        if !part.is_empty() && seen.insert(part.clone()) {
+            parts.push(part)
+        }
+    }
+    for detail in message["reasoning_details"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|v| v.is_object())
+    {
+        let d = runtime_inputs::Detail(detail);
+        if let Some(value) = [d.summary(), d.thinking(), d.content(), d.text()]
+            .into_iter()
+            .find(|v| crate::native::json_truthy(v))
+        {
+            let part = flatten_message_text(value, "");
+            if !part.is_empty() && seen.insert(part.clone()) {
+                parts.push(part)
+            }
+        }
+    }
+    if parts.is_empty() {
+        let content = &message["content"];
+        if content.is_array() {
+            let text = super::reasoning_carriers::typed_block_reasoning(content, true);
+            return (!text.is_empty()).then_some(text);
+        }
+        let raw = content.as_str()?;
+        let lower = raw.to_ascii_lowercase();
+        for (open, close) in super::think_scrubber::THINK_OPEN_TAGS
+            .iter()
+            .zip(super::think_scrubber::THINK_CLOSE_TAGS)
+        {
+            let mut from = 0;
+            while let Some(offset) = lower[from..].find(open) {
+                let start = from + offset + open.len();
+                let Some(width) = lower[start..].find(close) else {
+                    break;
+                };
+                let part = raw[start..start + width].trim();
+                if !part.is_empty() && seen.insert(part.to_owned()) {
+                    parts.push(part.to_owned())
+                }
+                from = start + width + close.len();
+            }
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join("\n\n"))
+}
+
 #[cfg(test)]
 mod repair_tests {
     use super::*;

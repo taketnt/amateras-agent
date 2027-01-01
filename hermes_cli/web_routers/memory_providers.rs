@@ -55,3 +55,13 @@ crate::native::inputs::fields! {
         shell,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Field {
+        maximum,
+        minimum,
+        options => [],
+        url => "",
+    }
+}

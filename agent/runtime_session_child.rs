@@ -98,3 +98,12 @@ pub fn reserve_child_store<H: ChildOwner>(
         finished: false,
     })
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        model,
+        model_config || {},
+        system_prompt,
+    }
+}

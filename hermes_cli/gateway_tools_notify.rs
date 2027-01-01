@@ -323,6 +323,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Frame {
+        params,
+    }
+    Receipt {
+        execution_generation,
+        outcome,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

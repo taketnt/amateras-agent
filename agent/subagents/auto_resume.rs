@@ -139,3 +139,10 @@ crate::native::inputs::fields! {
         task_transcripts || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Last {
+        summary,
+    }
+}

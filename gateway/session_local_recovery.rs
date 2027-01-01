@@ -481,3 +481,14 @@ crate::native::inputs::fields! {
         origin,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        platform,
+    }
+    Receipt {
+        entry,
+        route,
+    }
+}

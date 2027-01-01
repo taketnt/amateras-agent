@@ -204,6 +204,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        description || "",
+        description_auto,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -56,3 +56,10 @@ pub fn rewind_in_transaction(
     if tx.execute("UPDATE sessions SET revision=revision+1,rewind_count=rewind_count+1,phase=?1,todos=?2,updated_at=CAST(strftime('%s','now') AS INTEGER) WHERE id=?3 AND revision=?4 AND archived=0 AND row_count=?5",params![if start==0{"new"}else{"complete"},todos,sid,revision,rows.len()])?!=1{return Err(InvalidQuery);}
     Ok(ids[start..].to_vec())
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    TargetRow {
+        role,
+    }
+}

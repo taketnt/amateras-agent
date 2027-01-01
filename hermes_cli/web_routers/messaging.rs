@@ -152,3 +152,25 @@ crate::native::inputs::fields! {
 }
 
 pub const WHATSAPP_ONBOARDING_TTL_SECONDS: usize = 600;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        applied,
+        error,
+        pending,
+        platforms || {},
+        reasons || {},
+    }
+    Config {
+        platforms || {},
+    }
+    RuntimePlatform {
+        error_code,
+        error_message,
+        ingress_url,
+        mirrored_from,
+        state,
+        updated_at,
+    }
+}

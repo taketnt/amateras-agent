@@ -125,3 +125,13 @@ crate::native::inputs::fields! {
         reasoning_details,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Detail {
+        type_field ["type"],
+    }
+    Last {
+        type_field ["type"],
+    }
+}

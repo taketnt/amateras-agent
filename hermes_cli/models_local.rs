@@ -309,6 +309,27 @@ pub const OLLAMA_LOCAL_PROBE_FAILURE_TTL: usize = 30;
 pub const OLLAMA_LOCAL_CACHE_MAX_ENTRIES: usize = 256;
 pub const OLLAMA_CLOUD_CACHE_TTL: usize = 3600;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Caps {
+        reasoning,
+    }
+    Cfg {
+        url || "",
+    }
+    Raw {
+        capabilities,
+        type_field ["type"] || "",
+    }
+    ResponsePayload {
+        load_config,
+    }
+    TargetEntry {
+        loaded_instances,
+        max_context_length,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

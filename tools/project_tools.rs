@@ -55,3 +55,11 @@ crate::native::inputs::fields! {
         path,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Overrides {
+        cwd,
+        host_workspace,
+    }
+}

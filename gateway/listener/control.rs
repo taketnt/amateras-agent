@@ -53,3 +53,11 @@ crate::native::inputs::fields! {
         listener_pid,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Descriptor {
+        instance_id,
+        state,
+    }
+}

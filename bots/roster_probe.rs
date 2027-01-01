@@ -249,3 +249,13 @@ crate::native::inputs::fields! {
         ui_meta,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Cfg {
+        platform_toolsets || {},
+    }
+    SkillsCfg {
+        disabled || [],
+    }
+}

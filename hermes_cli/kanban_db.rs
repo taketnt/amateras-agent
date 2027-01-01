@@ -507,6 +507,13 @@ pub const RECLAIM_DEFER_GRACE_SECONDS: usize = 120;
 pub const DEFAULT_CRASH_GRACE_SECONDS: usize = 30;
 pub const KANBAN_RATE_LIMIT_EXIT_CODE: usize = 75;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ClaimedPayload {
+        source_status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

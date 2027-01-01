@@ -273,3 +273,12 @@ crate::native::inputs::fields! {
 
 pub const BARRIER_RETRY_S: f64 = 5.0;
 pub const BARRIER_RETRY_MAX_S: f64 = 60.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Evt {
+        delegation_id,
+        no_transport ["_no_transport"],
+        type_field ["type"],
+    }
+}

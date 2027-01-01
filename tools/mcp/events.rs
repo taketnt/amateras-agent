@@ -361,3 +361,14 @@ pub const DEFAULT_TTL_MS: usize = 24 * 3600 * 1000;
 pub const REFRESH_AT_FRACTION: f64 = 0.8;
 pub const MAX_LIST_PAGES: usize = 20;
 pub const MAX_INSTRUCTIONS_CHARS: usize = 2000;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Existing {
+        enabled => true,
+    }
+    Route {
+        enabled => true,
+        mcp_event,
+    }
+}

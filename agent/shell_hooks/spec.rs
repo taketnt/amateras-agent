@@ -228,6 +228,16 @@ crate::native::records::labels! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Raw {
+        async_rewake ["asyncRewake"] => false,
+        command,
+        fail_closed ["failClosed"] => false,
+        matcher,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

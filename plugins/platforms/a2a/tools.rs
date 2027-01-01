@@ -311,3 +311,14 @@ crate::native::inputs::fields! {
 
 pub const DEFAULT_TIMEOUT: usize = 120;
 pub const ORCHESTRATE_MAX_WORKERS: usize = 6;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Caps {
+        push_notifications ["pushNotifications"],
+        streaming,
+    }
+    Cfg {
+        platforms || {},
+    }
+}

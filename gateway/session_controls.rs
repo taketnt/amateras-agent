@@ -355,3 +355,13 @@ crate::native::inputs::fields! {
         title || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Frame {
+        id,
+    }
+    Policy {
+        source,
+    }
+}

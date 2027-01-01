@@ -141,3 +141,14 @@ pub fn delegation_display_metadata(event: &Value, warnings: bool) -> Value {
 }
 
 pub const RECEIPT_CHARS: usize = 200;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Evt {
+        delegation_id || "",
+        duration_seconds,
+        results,
+        task_failure_notice,
+        total_duration_seconds,
+    }
+}

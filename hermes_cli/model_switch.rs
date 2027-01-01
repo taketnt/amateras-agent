@@ -420,6 +420,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    AliasRuntime {
+        base_url => "",
+    }
+    ModelSection {
+        provider => "",
+    }
+    Value {
+        base_url => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

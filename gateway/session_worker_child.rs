@@ -78,3 +78,10 @@ crate::hermes_cli::config::readers! {
         delegation,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        delegation || {},
+    }
+}

@@ -143,6 +143,17 @@ impl Adapters<'_> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        error,
+        ok,
+        result,
+        structured_content ["structuredContent"],
+        truncated,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

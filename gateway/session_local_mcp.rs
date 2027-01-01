@@ -142,3 +142,11 @@ crate::native::inputs::fields! {
 }
 
 pub const RELIST_TIMEOUT: usize = 5;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Spec {
+        env => [],
+        type_field ["type"] => "stdio",
+    }
+}

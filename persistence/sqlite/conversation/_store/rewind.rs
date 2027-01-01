@@ -132,3 +132,21 @@ crate::native::inputs::fields! {
         rewound_count => 0,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    DurableMessage {
+        display_kind,
+        role,
+        row_id ["_row_id"],
+    }
+    LiveView {
+        content,
+    }
+    StoredView {
+        content,
+    }
+    Target {
+        row_id ["_row_id"],
+    }
+}

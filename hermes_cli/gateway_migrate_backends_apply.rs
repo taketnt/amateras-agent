@@ -252,6 +252,25 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Manifest {
+        old_backend || {},
+    }
+    Rec {
+        pid,
+        scope,
+        start_time,
+        supervisor,
+        unit,
+        was_loaded,
+    }
+    Unit {
+        active,
+        enabled,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

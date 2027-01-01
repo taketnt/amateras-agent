@@ -135,6 +135,14 @@ crate::native::inputs::fields! {
 
 pub const TAG_PROBE_ATTEMPTS: usize = 3;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Fields {
+        content,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

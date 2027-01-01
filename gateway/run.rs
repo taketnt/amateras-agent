@@ -489,3 +489,50 @@ pub const EXECUTOR_QUIESCE_TIMEOUT: f64 = 2.0;
 pub const RECONNECT_BACKOFF_CAP: u32 = 300;
 pub const CRON_SHUTDOWN_DRAIN_TIMEOUT: f64 = 65.0;
 pub const HOUSEKEEPING_SHUTDOWN_DRAIN_TIMEOUT: f64 = 35.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Context {
+        exception,
+        future,
+        task,
+    }
+    CurrentResult {
+        history_offset,
+    }
+    Display {
+        platforms,
+    }
+    Evt {
+        command => "unknown",
+        message => "",
+        output => "",
+        suppressed => 0,
+        type_field ["type"] => "completion",
+    }
+    FallbackEntry {
+        model || "default",
+        provider || "unknown",
+    }
+    FollowupResult {
+        history_offset,
+    }
+    ModelCfg {
+        base_url || null,
+    }
+    Route {
+        provider,
+        runtime_resolved ["_runtime_resolved"],
+    }
+    Runtime {
+        api_mode,
+        args || [],
+        base_url,
+        command,
+        provider,
+        requested_provider,
+    }
+    SessionRow {
+        system_prompt,
+    }
+}

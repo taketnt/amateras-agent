@@ -184,3 +184,11 @@ impl<A> AgentCache<A> {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    TurnRoute {
+        request_overrides,
+        service_tier,
+    }
+}

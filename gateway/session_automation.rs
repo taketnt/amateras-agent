@@ -75,3 +75,24 @@ crate::native::inputs::fields! {
 
 pub const DISPLAY_TEXT_LIMIT: usize = 2000;
 pub const MAX_RESET_ANCESTORS: usize = 64;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Descriptor {
+        display_kind,
+        display_text,
+        heartbeat,
+        identities,
+        identity,
+        route,
+    }
+    Envelope {
+        source || {},
+    }
+    Evt {
+        omitted || 0,
+        output || "",
+        replaces ["_replaces"],
+        type_field ["type"],
+    }
+}

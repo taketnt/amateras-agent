@@ -391,6 +391,30 @@ crate::native::inputs::fields! {
 pub const INTERRUPT_SETTLE_SECONDS: f64 = 10.0;
 pub const POLL: f64 = 0.1;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        identifier || "",
+    }
+    Frame {
+        method,
+    }
+    Receipt {
+        execution_generation,
+        outcome,
+        result || {},
+        steer_evidence,
+        usage || {},
+    }
+    Stats {
+        api_calls,
+        usage,
+    }
+    TurnRoute {
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

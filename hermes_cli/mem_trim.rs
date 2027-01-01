@@ -178,6 +178,13 @@ pub const DEFAULT_COOLDOWN_SECONDS: f64 = 60.0;
 pub const DEFAULT_LOG_EVERY_N: usize = 1;
 pub const DEFAULT_INFO_LOG_MIN_DELTA_MB: f64 = 0.0;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Context {
+        memory_trim,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

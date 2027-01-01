@@ -280,3 +280,29 @@ crate::native::inputs::fields! {
         subscription_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Descriptor {
+        capabilities => [],
+        profile_id,
+        session_create => {},
+    }
+    Flags {
+        ignore_user_config,
+        safe_mode,
+    }
+    Frame {
+        params => {},
+    }
+    Receipt {
+        admission_id,
+        cancelled_input_ids,
+        outcome,
+        status,
+        terminal_input_ids,
+    }
+    Terminal {
+        outcome,
+    }
+}

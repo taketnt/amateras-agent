@@ -225,3 +225,11 @@ crate::native::inputs::fields! {
 }
 
 pub const PREPARE_WAIT_SECONDS: f64 = 30.0;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        settled_by,
+        targets,
+    }
+}

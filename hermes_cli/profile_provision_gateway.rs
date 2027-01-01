@@ -114,6 +114,13 @@ crate::native::failure::named! {
     GatewayCreateError: ["RuntimeError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Answer {
+        receipt,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

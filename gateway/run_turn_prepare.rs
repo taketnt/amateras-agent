@@ -364,3 +364,26 @@ crate::native::inputs::fields! {
         request_overrides || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        gateway_runtime || {},
+    }
+    FallbackEntry {
+        model || "default",
+        provider || "unknown",
+    }
+    GatewayRuntime {
+        provider,
+    }
+    Override {
+        model,
+    }
+    OverrideRuntime {
+        provider,
+    }
+    Runtime {
+        provider,
+    }
+}

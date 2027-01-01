@@ -43,3 +43,36 @@ pub const ORDERED_FLAT_PRESET_KEYS: &[&str] = &[
 pub fn matches_aggregator_slot_fields(value: &str) -> bool {
     matches!(value, "provider" | "model" | "reasoning_effort")
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        effort,
+        enabled,
+    }
+    Raw {
+        active_preset || "",
+        aggregator,
+        aggregator_temperature,
+        default_preset || "",
+        degraded_reference_policy || "loud",
+        enabled,
+        fanout,
+        moa,
+        presets,
+        privacy_filter,
+        reference_models,
+        reference_temperature,
+        reference_timeout,
+    }
+    Slot {
+        enabled,
+        model || "",
+        provider || "",
+        reasoning_effort,
+    }
+    Value {
+        mode || "",
+        n,
+    }
+}

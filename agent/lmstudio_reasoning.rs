@@ -35,3 +35,10 @@ crate::hermes_cli::config::readers! {
         effort,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ReasoningConfig {
+        effort || "",
+    }
+}

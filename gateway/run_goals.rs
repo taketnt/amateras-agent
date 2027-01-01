@@ -355,3 +355,10 @@ crate::native::inputs::fields! {
         final_response || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Route {
+        profile,
+    }
+}

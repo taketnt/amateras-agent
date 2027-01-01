@@ -221,3 +221,11 @@ crate::native::inputs::fields! {
         summary,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    EventRecord {
+        goal || "",
+        stall_quiet_seconds ["_stall_quiet_seconds"] || 0,
+    }
+}

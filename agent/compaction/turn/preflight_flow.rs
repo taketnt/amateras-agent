@@ -590,3 +590,12 @@ crate::native::inputs::fields! {
 }
 
 pub const NOVEL_MIN_FRACTION: f64 = 0.05;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Value {
+        content_returned,
+        dedup,
+        guardrail_refusal,
+    }
+}

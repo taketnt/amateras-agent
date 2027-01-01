@@ -237,3 +237,16 @@ crate::native::inputs::fields! {
 
 pub const MAX_WATCHED_SCOPES: usize = 32;
 pub const MAX_STACKED_SKILLS: usize = 5;
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Parsed {
+        description,
+    }
+    SkillInfo {
+        skill_identifier,
+    }
+    SkillsBlock {
+        auto_load,
+    }
+}

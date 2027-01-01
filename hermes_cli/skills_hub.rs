@@ -280,6 +280,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    BundleMeta {
+        awaiting_name,
+        url,
+    }
+    Existing {
+        install_path,
+    }
+    HubEntry {
+        source => "hub",
+        trust_level => "community",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -149,3 +149,12 @@ crate::native::inputs::fields! {
         slug || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    ModelEntry {
+        id,
+        model,
+        name,
+    }
+}

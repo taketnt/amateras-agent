@@ -226,6 +226,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Meta {
+        async_field ["async"],
+        sig,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

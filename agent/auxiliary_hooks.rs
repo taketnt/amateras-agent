@@ -318,3 +318,10 @@ crate::native::inputs::fields! {
         message,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Context {
+        provider,
+    }
+}

@@ -228,3 +228,11 @@ crate::hermes_cli::config::readers! {
         access_token,
     }
 }
+
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Config {
+        channel_id || "",
+        chat_id || "",
+    }
+}

@@ -333,6 +333,16 @@ pub const MAX_RETRIES: usize = 1;
 pub const MAX_RETRY_AFTER_SECONDS: f64 = 10.0;
 pub const MAX_LOGGED_REASON_CHARS: usize = 300;
 
+crate::native::inputs::fields! {
+    @module runtime_inputs;
+    Envelope {
+        code,
+    }
+    Schema {
+        connector => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

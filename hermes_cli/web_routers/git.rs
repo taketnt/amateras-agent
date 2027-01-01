@@ -98,3 +98,62 @@ pub const ROUTER: &[Route] = &[
 ];
 
 pub const GITHUB_PR_MAX_CONCURRENT: usize = 4;
+
+use crate::hermes_cli::{
+    web_deps::{Host, Invocation},
+    web_git::{Changes, Inventory},
+    web_routers::chat_workspaces::{permits, workspace_path},
+};
+use serde_json::{json, Value};
+use std::path::Path;
+
+/// The host grants read access to the whole repository's metadata,
+/// including paths of its linked worktrees. Rebuild when that grant or
+/// the current checkout changes.
+pub struct GitDashboard<'a> {
+    pub profile: &'a str,
+    pub home: &'a Path,
+    pub root: &'a Path,
+    pub inventory: &'a Inventory,
+    pub changes: Option<&'a Changes>,
+}
+impl Host for GitDashboard<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        permits(call, self.profile)
+            && self.root.is_absolute()
+            && self.root.parent().is_some()
+            && matches!(
+                call.request.route.operation,
+                "git_worktrees_route"
+                    | "git_branches_route"
+                    | "git_base_branches_route"
+                    | "git_status_route"
+                    | "git_review_list_route"
+            )
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Result<Value, u16> {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let args = call.arguments()?;
+        let path = workspace_path(args["path"].as_str().ok_or(422u16)?, self.home)?;
+        if path != self.root {
+            return Err(403);
+        }
+        match call.request.route.operation {
+            "git_worktrees_route" => Ok(json!({"worktrees":self.inventory.worktrees})),
+            "git_branches_route" => Ok(json!({"branches":self.inventory.branches})),
+            "git_base_branches_route" => Ok(json!({"branches":self.inventory.bases})),
+            "git_status_route" => Ok(self.changes.map_or(Value::Null, |v| v.status.clone())),
+            "git_review_list_route" => {
+                if args["scope"] != "uncommitted" {
+                    return Err(400);
+                }
+                Ok(self
+                    .changes
+                    .map_or_else(|| json!({"files":[],"base":null}), |v| v.review.clone()))
+            }
+            _ => Err(403),
+        }
+    }
+}

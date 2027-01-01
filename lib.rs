@@ -2522,6 +2522,7 @@ pub mod hermes_cli {
     pub mod url_utils;
     pub mod version_info;
     pub mod web_deps;
+    pub mod web_git;
     pub mod web_models;
     pub mod web_read_coalescing;
     pub mod web_server;

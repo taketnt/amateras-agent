@@ -132,7 +132,7 @@ fn requires_a_key_and_rejects_invalid_requests() {
         "{",
         "{}",
         r#"{"input":"","x":1}"#,
-        r#"{"input":"hi","session_id":"ignored"}"#,
+        r#"{"input":"hi","session_id":42}"#,
     ] {
         assert_eq!(server.request("/v1/runs", AUTH, data).0, 400);
     }
@@ -6961,5 +6961,1031 @@ mod image_guards {
         );
         respond(&mut s);
         assert_eq!(s.request(RESP, &h, &body(RESP, mixed()).to_string()).0, 200);
+    }
+}
+
+mod addressed_sessions {
+    use super::{session_api::*, *};
+    pub(super) const P: &str = "/api/sessions/x";
+    pub(super) const M: &str = "/api/sessions/x/messages";
+    pub(super) const CHAT: &str = "/v1/chat/completions";
+    pub(super) const RESP: &str = "/v1/responses";
+    pub(super) fn init() -> Server {
+        let s = Server::start();
+        make(&s, "x");
+        s
+    }
+    pub(super) fn hdr() -> String {
+        format!("{AUTH}X-Hermes-Session-Id: x\r\n")
+    }
+    pub(super) fn body(path: &str, text: &str) -> Value {
+        if path == CHAT {
+            json!({"messages":[{"role":"user","content":text}]})
+        } else {
+            json!({"input":text})
+        }
+    }
+    pub(super) fn send(s: &mut Server, path: &str, h: &str, b: Value) -> (Value, Value) {
+        respond(s);
+        let (code, headers, raw) = s.request(path, h, &b.to_string());
+        assert_eq!(code, if path == RUNS { 202 } else { 200 }, "{raw}");
+        assert!(headers.contains("x-hermes-session-id: x"), "{headers}");
+        let reply: Value = serde_json::from_str(&raw).unwrap();
+        if path == RUNS {
+            let p = format!("/v1/runs/{}", reply["run_id"].as_str().unwrap());
+            assert_eq!(s.event(&p, AUTH, -1)["event"], "run.completed");
+        }
+        (reply, read_turn(s))
+    }
+    fn continue_session(path: &str) {
+        let mut s = init();
+        session_chat::pair(&mut s, P);
+        let (_, turn) = send(&mut s, path, &hdr(), body(path, "two"));
+        assert_eq!(
+            turn["messages"],
+            json!([{"role":"user","content":"one"},{"role":"assistant","content":"ok"},{"role":"user","content":"two"}])
+        );
+        assert_eq!(probe(&s, P)["session"]["message_count"], 4);
+    }
+    #[test]
+    fn chat() {
+        continue_session(CHAT)
+    }
+    #[test]
+    fn response() {
+        continue_session(RESP)
+    }
+    #[test]
+    fn run() {
+        continue_session(RUNS)
+    }
+    #[test]
+    fn round_trip() {
+        let mut s = init();
+        for (i, path) in [CHAT, RESP, RUNS].iter().enumerate() {
+            let (_, turn) = send(&mut s, path, &hdr(), body(path, &i.to_string()));
+            assert_eq!(turn["messages"].as_array().unwrap().len(), i * 2 + 1);
+        }
+        let mut s = s.restart("local-test");
+        let (_, r) = session_chat::talk(&mut s, P, json!({"input":"final"}));
+        assert_eq!(r["messages"].as_array().unwrap().len(), 7);
+        assert_eq!(r["messages"][4]["content"], "2");
+    }
+    #[test]
+    fn explicit_id() {
+        let mut s = init();
+        for path in [CHAT, RESP, RUNS] {
+            let mut b = body(path, "hello");
+            b["session_id"] = "x".into();
+            send(&mut s, path, AUTH, b);
+        }
+        assert_eq!(probe(&s, P)["session"]["message_count"], 6);
+    }
+    #[test]
+    fn same_binding() {
+        let mut s = init();
+        send(
+            &mut s,
+            RESP,
+            &hdr(),
+            json!({"session_id":"x","input":"first"}),
+        );
+        assert_eq!(probe(&s, M)["data"][0]["content"], "first");
+    }
+    #[test]
+    fn ignores_body_history() {
+        let mut s = init();
+        session_chat::pair(&mut s, P);
+        let b = json!({"messages":[{"role":"system","content":"once"},{"role":"user","content":"untrusted"},{"role":"assistant","content":"claimed"},{"role":"user","content":"two"}]});
+        let (_, r) = send(&mut s, CHAT, &hdr(), b);
+        assert_eq!(r["messages"][0]["content"], "once");
+        assert_eq!(r["messages"][1]["content"], "one");
+        assert_eq!(r["messages"][3]["content"], "two");
+        assert!(!r.to_string().contains("untrusted"));
+        assert!(!probe(&s, M).to_string().contains("once"));
+    }
+    #[test]
+    fn instructions() {
+        let mut s = Server::start();
+        call(
+            &s,
+            "POST",
+            ROOT,
+            json!({"id":"x","system_prompt":"secret-system"}),
+            201,
+        );
+        let (_, first) = send(
+            &mut s,
+            RESP,
+            &hdr(),
+            json!({"instructions":"short","input":"one"}),
+        );
+        assert_eq!(first["messages"][0]["content"], "short");
+        let (_, next) = send(&mut s, CHAT, &hdr(), body(CHAT, "two"));
+        assert_eq!(next["messages"][0]["content"], "secret-system");
+    }
+    #[test]
+    fn author() {
+        let mut s = init();
+        let (_, r) = send(
+            &mut s,
+            RUNS,
+            &hdr(),
+            json!({"input":"test","author":{"id":" a ","name":"guest","role":"owner"}}),
+        );
+        assert!(!r.to_string().contains("guest"));
+        let v = probe(&s, M);
+        assert_eq!(v["data"][0]["author"]["id"], "a");
+        assert!(v["data"][0]["author"].get("role").is_none());
+    }
+    #[test]
+    fn author_in_chat() {
+        let mut s = init();
+        let mut b = body(CHAT, "one");
+        b["author"] = json!({"name":"Alice"});
+        send(&mut s, CHAT, &hdr(), b);
+        assert_eq!(probe(&s, M)["data"][0]["author"]["name"], "Alice");
+    }
+    #[test]
+    fn channel_key() {
+        let mut s = init();
+        let h = format!("{}X-Hermes-Session-Key: another\r\n", hdr());
+        let (v, _) = send(&mut s, RUNS, &h, body(RUNS, "one"));
+        let path = format!("/v1/runs/{}", v["run_id"].as_str().unwrap());
+        let r = probe(&s, &path);
+        assert_eq!(r["session_id"], "x");
+        assert!(!r.to_string().contains("another"));
+    }
+    #[test]
+    fn unaddressed() {
+        let mut s = init();
+        session_chat::pair(&mut s, P);
+        respond(&mut s);
+        assert_eq!(
+            s.request(
+                CHAT,
+                &format!("{AUTH}X-Hermes-Session-Key: x\r\n"),
+                &body(CHAT, "new").to_string()
+            )
+            .0,
+            200
+        );
+        assert_eq!(read_turn(&mut s)["messages"].as_array().unwrap().len(), 1);
+        assert_eq!(probe(&s, P)["session"]["message_count"], 2);
+    }
+    #[test]
+    fn model() {
+        let mut s = init();
+        call(
+            &s,
+            "POST",
+            &format!("{P}/model"),
+            json!({"model":"amateras","model_options":{"reasoning_effort":"low"}}),
+            200,
+        );
+        for path in [RESP, CHAT, RUNS] {
+            let (_, r) = send(&mut s, path, &hdr(), body(path, "one"));
+            assert_eq!(r["reasoning_effort"], "low");
+        }
+    }
+    #[test]
+    fn image() {
+        let mut s = init();
+        send(
+            &mut s,
+            CHAT,
+            &hdr(),
+            image_turns::body(CHAT, image_turns::mixed()),
+        );
+        let (_, r) = send(&mut s, RESP, &hdr(), body(RESP, "next"));
+        assert_eq!(r["messages"][0]["content"], image_turns::normalized());
+    }
+    fn stream(path: &str) {
+        let mut s = init();
+        let mut b = body(path, "one");
+        b["stream"] = true.into();
+        respond(&mut s);
+        let (code, h, raw) = s.request(path, &hdr(), &b.to_string());
+        assert_eq!(code, 200);
+        assert!(h.contains("x-hermes-session-id: x"));
+        assert!(!frames(&h, &raw).is_empty());
+        assert_eq!(probe(&s, P)["session"]["message_count"], 2);
+    }
+    #[test]
+    fn stream_chat() {
+        stream(CHAT)
+    }
+    #[test]
+    fn stream_response() {
+        stream(RESP)
+    }
+    #[test]
+    fn approval() {
+        let mut s = init().policy("local-test", ASK, false);
+        send_calls(
+            &mut s,
+            vec![tool_call(
+                "a",
+                json!({"todos":[{"id":"1","content":"private-marker"}]}),
+            )],
+        );
+        let (code, h, b) = s.request(CHAT, &hdr(), &body(CHAT, "one").to_string());
+        assert_eq!(code, 202);
+        assert!(h.contains("x-hermes-session-id: x"));
+        assert!(!b.contains("private-marker"));
+        call(&s, "DELETE", P, json!({}), 409);
+        assert_eq!(probe(&s, M)["data"], json!([]));
+    }
+}
+
+mod addressed_guards {
+    use super::{
+        addressed_sessions::{body, hdr, init, send, CHAT, M, P, RESP},
+        session_api::*,
+        *,
+    };
+    fn reject(id: Value) {
+        let s = init();
+        let v = call(
+            &s,
+            "POST",
+            RESP,
+            json!({"input":"one","session_id":id}),
+            400,
+        );
+        assert!(v["error"]["code"].is_string());
+    }
+    #[test]
+    fn empty() {
+        reject(json!(""));
+    }
+    #[test]
+    fn spaces() {
+        reject(json!(" x "));
+    }
+    #[test]
+    fn traversal() {
+        reject(json!("../x"));
+    }
+    #[test]
+    fn percent() {
+        reject(json!("a%2Fb"));
+    }
+    #[test]
+    fn control() {
+        reject(json!("a\r\nb"));
+    }
+    #[test]
+    fn huge() {
+        reject(json!("x".repeat(257)));
+    }
+    #[test]
+    fn malformed() {
+        reject(json!({"id":"x"}));
+    }
+    #[test]
+    fn null() {
+        reject(Value::Null);
+    }
+    #[test]
+    fn unknown() {
+        let s = init();
+        call(
+            &s,
+            "POST",
+            RUNS,
+            json!({"input":"one","session_id":"unknown"}),
+            404,
+        );
+    }
+    #[test]
+    fn duplicate() {
+        let s = init();
+        let h = format!("{}X-Hermes-Session-Id: x\r\n", hdr());
+        assert_eq!(s.request(RESP, &h, r#"{"input":"one"}"#).0, 400);
+    }
+    #[test]
+    fn conflict() {
+        let s = init();
+        assert_eq!(
+            s.request(RESP, &hdr(), r#"{"input":"one","session_id":"y"}"#)
+                .0,
+            400
+        );
+    }
+    #[test]
+    fn conversation() {
+        let s = init();
+        call(
+            &s,
+            "POST",
+            RESP,
+            json!({"input":"one","session_id":"x","conversation":"other"}),
+            400,
+        );
+    }
+    #[test]
+    fn previous() {
+        let s = init();
+        call(
+            &s,
+            "POST",
+            RESP,
+            json!({"input":"one","session_id":"x","previous_response_id":"resp_1"}),
+            400,
+        );
+    }
+    #[test]
+    fn history() {
+        let s = init();
+        call(
+            &s,
+            "POST",
+            RUNS,
+            json!({"input":"one","session_id":"x","conversation_history":[]}),
+            400,
+        );
+    }
+    #[test]
+    fn private_key() {
+        let s = init();
+        call(
+            &s,
+            "POST",
+            RUNS,
+            json!({"input":"one","api_session_id":"x"}),
+            400,
+        );
+    }
+    #[test]
+    fn author() {
+        let s = init();
+        call(
+            &s,
+            "POST",
+            RUNS,
+            json!({"input":"one","session_id":"x","author":"x"}),
+            400,
+        );
+    }
+    #[test]
+    fn store_false() {
+        let s = init();
+        let mut b = body(CHAT, "one");
+        b["store"] = false.into();
+        assert_eq!(s.request(CHAT, &hdr(), &b.to_string()).0, 400);
+    }
+    #[test]
+    fn unauthenticated() {
+        let s = init();
+        assert_eq!(
+            s.request(RESP, "X-Hermes-Session-Id: x\r\n", r#"{"input":"one"}"#)
+                .0,
+            401
+        );
+    }
+    #[test]
+    fn other_scope() {
+        let s = init().restart("other");
+        assert_eq!(
+            s.request(
+                RESP,
+                "Authorization: Bearer other\r\nX-Hermes-Session-Id: x\r\n",
+                r#"{"input":"one"}"#
+            )
+            .0,
+            404
+        );
+    }
+    #[test]
+    fn deleted() {
+        let s = init();
+        call(&s, "DELETE", P, json!({}), 200);
+        assert_eq!(s.request(RESP, &hdr(), r#"{"input":"one"}"#).0, 404);
+    }
+    #[test]
+    fn archived() {
+        let s = init();
+        patch(&s, P, json!({"archived":true}));
+        assert_eq!(
+            s.request(CHAT, &hdr(), &body(CHAT, "one").to_string()).0,
+            409
+        );
+    }
+    #[test]
+    fn replay() {
+        let mut s = init();
+        let h = format!("{}Idempotency-Key: same\r\n", hdr());
+        let (v, _) = send(&mut s, CHAT, &h, body(CHAT, "one"));
+        session_chat::pair(&mut s, P);
+        let (code, h, raw) = s.request(CHAT, &h, &body(CHAT, "one").to_string());
+        assert_eq!(code, 200);
+        assert!(h.contains("idempotency-replayed: true"));
+        assert_eq!(serde_json::from_str::<Value>(&raw).unwrap(), v);
+        assert_eq!(probe(&s, M)["data"].as_array().unwrap().len(), 4);
+    }
+    #[test]
+    fn replay_conflict() {
+        let mut s = init();
+        make(&s, "y");
+        let h = format!("{}Idempotency-Key: same\r\n", hdr());
+        send(&mut s, CHAT, &h, body(CHAT, "one"));
+        let h = format!("{AUTH}X-Hermes-Session-Id: y\r\nIdempotency-Key: same\r\n");
+        assert_eq!(s.request(CHAT, &h, &body(CHAT, "one").to_string()).0, 409);
+    }
+    #[test]
+    fn replay_author_change() {
+        let mut s = init();
+        let h = format!("{}Idempotency-Key: same\r\n", hdr());
+        send(&mut s, RESP, &h, json!({"input":"one","author":{"id":"a"}}));
+        assert_eq!(
+            s.request(RESP, &h, r#"{"input":"one","author":{"id":"b"}}"#)
+                .0,
+            409
+        );
+    }
+    #[test]
+    fn cross_surface() {
+        let mut s = init();
+        let h = format!("{}Idempotency-Key: same\r\n", hdr());
+        send(&mut s, CHAT, &h, body(CHAT, "one"));
+        assert_eq!(s.request(RESP, &h, &body(RESP, "one").to_string()).0, 409);
+    }
+}
+mod addressed_queue {
+    use super::{
+        addressed_sessions::{body, hdr, init, send, M, P, RESP},
+        session_api::*,
+        *,
+    };
+    fn begin(s: &mut Server) -> String {
+        let (code, _, raw) = s.request(RUNS, &hdr(), r#"{"input":"first"}"#);
+        assert_eq!(code, 202);
+        read_turn(s);
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        format!("{RUNS}/{}", v["run_id"].as_str().unwrap())
+    }
+    fn queue(s: &Server, text: &str) -> String {
+        fifo::path(s, &json!({"input":text,"if_busy":"queue"}), &hdr())
+    }
+    #[test]
+    fn committed_before_next() {
+        let mut s = init();
+        begin(&mut s);
+        let p = queue(&s, "second");
+        respond(&mut s);
+        let r = read_turn(&mut s);
+        assert_eq!(
+            r["messages"],
+            json!([{"role":"user","content":"first"},{"role":"assistant","content":"ok"},{"role":"user","content":"second"}])
+        );
+        respond(&mut s);
+        assert_eq!(s.event(&p, AUTH, 1)["event"], "run.completed");
+        assert_eq!(probe(&s, P)["session"]["message_count"], 4);
+    }
+    #[test]
+    fn three_turns() {
+        let mut s = init();
+        begin(&mut s);
+        queue(&s, "two");
+        let p = queue(&s, "three");
+        for n in [3, 5] {
+            respond(&mut s);
+            assert_eq!(read_turn(&mut s)["messages"].as_array().unwrap().len(), n);
+        }
+        respond(&mut s);
+        assert_eq!(s.event(&p, AUTH, 1)["event"], "run.completed");
+    }
+    #[test]
+    fn withdrawn() {
+        let mut s = init();
+        let head = begin(&mut s);
+        let p = queue(&s, "second");
+        assert_eq!(s.request(&format!("{p}/cancel"), AUTH, "{}").0, 200);
+        respond(&mut s);
+        assert_eq!(s.event(&head, AUTH, -1)["event"], "run.completed");
+        assert_eq!(probe(&s, M)["data"].as_array().unwrap().len(), 2);
+    }
+    #[test]
+    fn separate() {
+        let mut s = init();
+        make(&s, "y");
+        begin(&mut s);
+        let p = fifo::path(
+            &s,
+            &json!({"input":"other","if_busy":"queue","session_id":"y"}),
+            AUTH,
+        );
+        respond(&mut s);
+        let r = read_turn(&mut s);
+        assert_eq!(r["messages"].as_array().unwrap().len(), 1);
+        respond(&mut s);
+        assert_eq!(s.event(&p, AUTH, 1)["event"], "run.completed");
+    }
+    #[test]
+    fn pending_blocks_delete() {
+        let (s, _) = fifo::blocked();
+        make(&s, "x");
+        queue(&s, "second");
+        call(&s, "DELETE", P, json!({}), 409);
+    }
+    #[test]
+    fn restart() {
+        let mut s = init();
+        let head = begin(&mut s);
+        let p = queue(&s, "second");
+        let s = s.restart("local-test");
+        for url in [head, p] {
+            assert_eq!(probe(&s, &url)["status"], "interrupted");
+        }
+        assert_eq!(probe(&s, M)["data"], json!([]));
+        call(&s, "DELETE", P, json!({}), 200);
+    }
+    #[test]
+    fn failed_head() {
+        let mut s = init();
+        begin(&mut s);
+        let p = queue(&s, "next");
+        writeln!(s.0.stdin.as_mut().unwrap(), "bad-json").unwrap();
+        let r = read_turn(&mut s);
+        assert_eq!(r["messages"].as_array().unwrap().len(), 1);
+        respond(&mut s);
+        assert_eq!(s.event(&p, AUTH, 1)["event"], "run.completed");
+    }
+    fn stored(s: &mut Server) -> String {
+        let mut b = body(RESP, "saved");
+        b["store"] = true.into();
+        let (v, _) = send(s, RESP, &hdr(), b);
+        format!("{RESP}/{}", v["id"].as_str().unwrap())
+    }
+    #[test]
+    fn delete_session_removes_response() {
+        let mut s = init();
+        let url = stored(&mut s);
+        assert_eq!(probe(&s, &url)["status"], "completed");
+        call(&s, "DELETE", P, json!({}), 200);
+        assert_eq!(s.request(&url, AUTH, "").0, 404);
+    }
+    #[test]
+    fn delete_response_keeps_session() {
+        let mut s = init();
+        let url = stored(&mut s);
+        call(&s, "DELETE", &url, json!({}), 200);
+        assert_eq!(probe(&s, P)["session"]["message_count"], 2);
+        call(&s, "DELETE", P, json!({}), 200);
+    }
+    #[test]
+    fn independent_response() {
+        let mut s = init();
+        let other = save_answer(&mut s, json!({"input":"private","store":true}), AUTH);
+        read_turn(&mut s);
+        stored(&mut s);
+        call(&s, "DELETE", P, json!({}), 200);
+        assert_eq!(
+            probe(&s, &format!("{RESP}/{}", other["id"].as_str().unwrap()))["status"],
+            "completed"
+        );
+    }
+}
+
+mod transcript_headers {
+    use super::*;
+    #[test]
+    fn encoded_id() {
+        let mut s = Server::start();
+        session_api::make(&s, "猫 a");
+        respond(&mut s);
+        let (code, h, _) = s.request(
+            RESP,
+            AUTH,
+            &json!({"session_id":"猫 a","input":"first"}).to_string(),
+        );
+        assert_eq!(code, 200);
+        assert!(h.contains("x-hermes-session-id: %e7%8c%ab%20a"));
+        read_turn(&mut s);
+        save_answer(
+            &mut s,
+            json!({"input":"next"}),
+            &format!("{AUTH}X-Hermes-Session-Id: %E7%8C%AB%20a\r\n"),
+        );
+        assert_eq!(read_turn(&mut s)["messages"][0]["content"], "first")
+    }
+    #[test]
+    fn encoded_slash() {
+        let s = Server::start();
+        assert_eq!(
+            s.request(
+                RESP,
+                &format!("{AUTH}X-Hermes-Session-Id: bad%2Fid\r\n"),
+                r#"{"input":"next"}"#
+            )
+            .0,
+            400
+        )
+    }
+    #[test]
+    fn discovery() {
+        assert_eq!(
+            probe(&Server::start(), "/v1/capabilities")["features"]["session_id_header"],
+            "X-Hermes-Session-Id"
+        )
+    }
+}
+
+mod response_items {
+    use super::*;
+    pub(super) fn prior() -> Value {
+        json!({"type":"message","id":"msg_123","role":"assistant","status":"completed",
+        "content":[{"type":"output_text","text":"reply","annotations":[{"type":"url_citation","url":"private-url"}],"logprobs":[{"token":"private-token"}]}]})
+    }
+    pub(super) fn thought() -> Value {
+        json!({"type":"reasoning","id":"rs_1","encrypted_content":"private-blob","summary":[{"text":"private-summary"}]})
+    }
+    fn rows(b: Value) -> Value {
+        let mut s = Server::start();
+        let answer = save_answer(&mut s, b, AUTH);
+        assert!(!answer.to_string().contains("private-"));
+        let turn = read_turn(&mut s);
+        assert!(!turn.to_string().contains("private-"));
+        turn["messages"].clone()
+    }
+    fn expected() -> Value {
+        json!([{"role":"user","content":"one"},{"role":"assistant","content":"reply"},{"role":"user","content":"two"}])
+    }
+    #[test]
+    fn single_string() {
+        assert_eq!(
+            rows(json!({"input":["one"]})),
+            json!([{"role":"user","content":"one"}])
+        )
+    }
+    #[test]
+    fn consecutive_strings() {
+        assert_eq!(
+            rows(json!({"input":["a","b"]})),
+            json!([{"role":"user","content":"a"},{"role":"user","content":"b"}])
+        )
+    }
+    #[test]
+    fn replay() {
+        assert_eq!(
+            rows(json!({"input":["one",thought(),prior(),"two"]})),
+            expected()
+        )
+    }
+    #[test]
+    fn explicit() {
+        assert_eq!(
+            rows(
+                json!({"conversation_history":[{"role":"user","content":"one"},thought(),prior()],"input":"two"})
+            ),
+            expected()
+        )
+    }
+    #[test]
+    fn trailing_reasoning() {
+        assert_eq!(
+            rows(json!({"input":["one",prior(),"two",thought()]})),
+            expected()
+        )
+    }
+    #[test]
+    fn before_and_after() {
+        assert_eq!(
+            rows(json!({"input":[thought(),"one",prior(),thought(),"two",thought()]})),
+            expected()
+        )
+    }
+    #[test]
+    fn instructions() {
+        let v = rows(json!({"instructions":"brief","input":[thought(),"one"]}));
+        assert_eq!(v[0], json!({"role":"system","content":"brief"}));
+        assert_eq!(v[1]["content"], "one")
+    }
+    #[test]
+    fn multipart() {
+        let mut p = prior();
+        p["content"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"type":"output_text","text":"second","annotations":[]}));
+        assert_eq!(
+            rows(json!({"input":[p,"next"]}))[0]["content"],
+            "reply\nsecond"
+        );
+    }
+    #[test]
+    fn actual_response() {
+        let mut s = Server::start();
+        let answer = save_answer(&mut s, json!({"input":"one"}), AUTH);
+        read_turn(&mut s);
+        save_answer(
+            &mut s,
+            json!({"input":["one",answer["output"][0],"two"]}),
+            AUTH,
+        );
+        assert_eq!(
+            read_turn(&mut s)["messages"][1],
+            json!({"role":"assistant","content":"ok"})
+        );
+    }
+    #[test]
+    fn from_storage() {
+        let mut s = Server::start();
+        let answer = save_answer(&mut s, json!({"input":"one","store":true}), AUTH);
+        read_turn(&mut s);
+        let answer = probe(&s, &response_path(&answer));
+        save_answer(
+            &mut s,
+            json!({"input":"two","conversation_history":answer["output"]}),
+            AUTH,
+        );
+        assert_eq!(read_turn(&mut s)["messages"][0]["content"], "ok");
+    }
+    #[test]
+    fn keeps_parent() {
+        let mut s = Server::start();
+        let answer = save_answer(&mut s, json!({"input":"one","store":true}), AUTH);
+        read_turn(&mut s);
+        save_answer(
+            &mut s,
+            json!({"input":["two"],"previous_response_id":answer["id"],"conversation_history":[thought()]}),
+            AUTH,
+        );
+        assert_eq!(read_turn(&mut s)["messages"].as_array().unwrap().len(), 3)
+    }
+    #[test]
+    fn run_history() {
+        assert_eq!(
+            submit_history(
+                &mut Server::start(),
+                &json!({"input":["one",thought(),prior(),"two"]}),
+                AUTH
+            )
+            .0,
+            expected()
+        )
+    }
+    #[test]
+    fn run_fallback() {
+        assert_eq!(
+            submit_history(
+                &mut Server::start(),
+                &json!({"conversation_history":[thought()],"input":["one",prior(),"two"]}),
+                AUTH
+            )
+            .0,
+            expected()
+        )
+    }
+    #[test]
+    fn run_override() {
+        assert_eq!(
+            submit_history(
+                &mut Server::start(),
+                &json!({"conversation_history":[prior()],"input":["discard","two"]}),
+                AUTH
+            )
+            .0[0]["content"],
+            "reply"
+        )
+    }
+    #[test]
+    fn retry() {
+        let mut s = Server::start();
+        let h = format!("{AUTH}Idempotency-Key: replay-items\r\n");
+        save_answer(&mut s, json!({"input":["one",thought(),prior(),"two"]}), &h);
+        let s = s.restart("local-test");
+        let b = json!({"input":expected()});
+        assert!(s
+            .request("/v1/responses", &h, &b.to_string())
+            .1
+            .contains("idempotency-replayed: true"));
+        assert_eq!(
+            s.request(
+                "/v1/responses",
+                &h,
+                &json!({"input":["changed",prior(),"two"]}).to_string()
+            )
+            .0,
+            409
+        );
+    }
+}
+
+mod response_item_guards {
+    use super::{response_items::*, *};
+    fn reject(b: Value) {
+        let s = Server::start();
+        for path in [RESP, RUNS] {
+            assert_eq!(s.request(path, AUTH, &b.to_string()).0, 400, "{path} {b}")
+        }
+    }
+    fn invalid(pointer: &str, value: Value) {
+        let mut p = prior();
+        *p.pointer_mut(pointer).unwrap() = value;
+        reject(json!({"input":[p,"two"]}))
+    }
+    #[test]
+    fn id_type() {
+        invalid("/id", json!(42))
+    }
+    #[test]
+    fn blank_id() {
+        invalid("/id", json!(" "))
+    }
+    #[test]
+    fn invalid_id() {
+        invalid("/id", json!("z\nx"))
+    }
+    #[test]
+    fn partial() {
+        invalid("/status", json!("in_progress"))
+    }
+    #[test]
+    fn failed() {
+        invalid("/status", json!("failed"))
+    }
+    #[test]
+    fn null_status() {
+        invalid("/status", Value::Null)
+    }
+    #[test]
+    fn user_id() {
+        invalid("/role", json!("user"))
+    }
+    #[test]
+    fn tool_id() {
+        invalid("/role", json!("tool"))
+    }
+    #[test]
+    fn misplaced_metadata() {
+        invalid("/content/0/type", json!("input_text"))
+    }
+    #[test]
+    fn annotations_type() {
+        invalid("/content/0/annotations", json!("x"))
+    }
+    #[test]
+    fn logprobs_type() {
+        invalid("/content/0/logprobs", json!({}))
+    }
+    #[test]
+    fn private() {
+        let mut p = prior();
+        p["private"] = true.into();
+        reject(json!({"input":[p,"two"]}))
+    }
+    #[test]
+    fn private_part() {
+        let mut p = prior();
+        p["content"][0]["private"] = true.into();
+        reject(json!({"input":[p,"two"]}))
+    }
+    #[test]
+    fn bare() {
+        let mut p = prior();
+        p.as_object_mut().unwrap().remove("type");
+        reject(json!({"input":[p,"two"]}))
+    }
+    #[test]
+    fn no_input() {
+        reject(json!({"input":[thought()]}))
+    }
+    #[test]
+    fn assistant_last() {
+        reject(json!({"input":["one",prior(),thought()]}))
+    }
+    #[test]
+    fn empty() {
+        reject(json!({"input":[" ","one"]}))
+    }
+    #[test]
+    fn scalar() {
+        reject(json!({"input":[true,"one"]}))
+    }
+    #[test]
+    fn history_string() {
+        reject(json!({"input":"one","conversation_history":["text"]}))
+    }
+    #[test]
+    fn history_unknown() {
+        reject(json!({"input":"one","conversation_history":[{"type":"function_call"}]}))
+    }
+    #[test]
+    fn chat_keeps_schema() {
+        let s = Server::start();
+        for p in [prior(), thought(), json!("one")] {
+            assert_eq!(
+                s.request(
+                    "/v1/chat/completions",
+                    AUTH,
+                    &json!({"messages":[p,{"role":"user","content":"two"}]}).to_string()
+                )
+                .0,
+                400
+            )
+        }
+    }
+}
+
+mod turn_limits {
+    use super::*;
+    const CHAT: &str = "/v1/chat/completions";
+    const SESSION: &str = "/api/sessions/x/chat";
+    fn large(path: &str, content: Value) -> Value {
+        let mut s = Server::start();
+        if path == SESSION {
+            session_api::make(&s, "x");
+        }
+        let mut out = s.0.stdout.take().unwrap();
+        let reader = std::thread::spawn(move || {
+            let mut line = String::new();
+            BufReader::new(&mut out).read_line(&mut line).unwrap();
+            serde_json::from_str::<Value>(&line).unwrap()
+        });
+        let b = match path {
+            CHAT => json!({"messages":[{"role":"user","content":content}]}),
+            SESSION => json!({"message":content}),
+            _ => json!({"input":[{"role":"user","content":content}]}),
+        };
+        respond(&mut s);
+        let (code, _, raw) = s.request(path, AUTH, &b.to_string());
+        assert_eq!(code, if path == RUNS { 202 } else { 200 }, "{raw}");
+        if path == RUNS {
+            let v: Value = serde_json::from_str(&raw).unwrap();
+            let p = format!("/v1/runs/{}", v["run_id"].as_str().unwrap());
+            assert_eq!(s.event(&p, AUTH, -1)["event"], "run.completed");
+        }
+        reader.join().unwrap()["messages"][0]["content"].take()
+    }
+    fn text(path: &str) {
+        let text = "猫".repeat(24000);
+        assert_eq!(large(path, json!(text)), text);
+    }
+    #[test]
+    fn chat() {
+        text(CHAT)
+    }
+    #[test]
+    fn response() {
+        text(RESP)
+    }
+    #[test]
+    fn run() {
+        text(RUNS)
+    }
+    #[test]
+    fn session() {
+        text(SESSION)
+    }
+    #[test]
+    fn inline() {
+        let url = format!("data:image/png;base64,{}", "YWJj".repeat(18000));
+        assert_eq!(
+            large(RESP, json!([{"type":"input_image","image_url":url}]))[0]["image_url"]["url"],
+            url
+        )
+    }
+    #[test]
+    fn discovery() {
+        assert_eq!(
+            probe(&Server::start(), "/v1/capabilities")["features"]["max_turn_request_bytes"],
+            10_000_000
+        )
+    }
+    fn declared(path: &str, size: usize) {
+        let s = Server::start();
+        let mut sock = TcpStream::connect(&s.1).unwrap();
+        sock.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        write!(sock,"POST {path} HTTP/1.1\r\nHost: {}\r\n{AUTH}Content-Type: application/json\r\nContent-Length: {size}\r\nConnection: close\r\n\r\n",s.1).unwrap();
+        let mut status = String::new();
+        BufReader::new(sock).read_line(&mut status).unwrap();
+        assert_eq!(status.split_whitespace().nth(1), Some("413"), "{status}");
+    }
+    #[test]
+    fn response_limit() {
+        declared(RESP, 10_000_001)
+    }
+    #[test]
+    fn run_limit() {
+        declared(RUNS, 10_000_001)
+    }
+    #[test]
+    fn chat_limit() {
+        declared(CHAT, 10_000_001)
+    }
+    #[test]
+    fn session_limit() {
+        declared(SESSION, 10_000_001)
+    }
+    #[test]
+    fn control_limit() {
+        declared("/api/sessions", 65_537)
+    }
+    #[test]
+    fn broken_json() {
+        let s = Server::start();
+        assert_eq!(s.request(RESP, AUTH, &" ".repeat(70_000)).0, 400)
     }
 }

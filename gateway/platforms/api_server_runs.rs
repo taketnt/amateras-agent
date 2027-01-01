@@ -714,6 +714,7 @@ struct Work {
     input: Value,
     options: Value,
     history: Vec<Value>,
+    refresh_session: Option<String>,
     save: Option<super::api_server_openai_routes::CompletionRequest>,
     gate: Gate,
 }
@@ -832,14 +833,39 @@ impl Dispatcher {
     fn drain(queue: Arc<Mutex<Self>>, mut work: Work, store: Arc<Store>) {
         loop {
             let finished = work.run.clone();
-            work.run.execute(
-                work.input,
-                work.options,
-                work.history,
-                work.save,
-                store.clone(),
-                work.gate,
-            );
+            // A preceding queued turn may have committed a new pair since
+            // admission. Read only after the head has fully settled.
+            let refreshed = work
+                .refresh_session
+                .take()
+                .map(|id| store.chat_history(&id, &work.history))
+                .transpose();
+            if let Ok(history) = refreshed {
+                if let Some(history) = history {
+                    work.history = history;
+                }
+                work.run.execute(
+                    work.input,
+                    work.options,
+                    work.history,
+                    work.save,
+                    store.clone(),
+                    work.gate,
+                );
+            } else {
+                let mut live = finished.state.lock().unwrap();
+                let state = &mut live.data;
+                state["updated_at"] = now().into();
+                state["status"] = "failed".into();
+                state["completed"] = false.into();
+                state["last_event"] = "run.failed".into();
+                state["error"] = "Session history unavailable".into();
+                if store.update_status(state, None).is_err() {
+                    state["status"] = "interrupted".into();
+                    state["last_event"] = "run.interrupted".into();
+                }
+                finished.changed.notify_all();
+            }
             // The provider reader may outlive the cancelled agent. The next
             // job remains withdrawable until that reply is fully discarded.
             Stdio::wait_for_input_release();
@@ -888,6 +914,72 @@ impl Dispatcher {
             }
             work = next;
         }
+    }
+}
+
+// This binding is independent from the gateway channel key. A client
+// addresses a transcript explicitly, never through an untrusted metadata field.
+#[derive(Default)]
+pub(super) struct TranscriptBinding {
+    id: Option<String>,
+    author: Option<Value>,
+}
+impl TranscriptBinding {
+    pub(super) fn parse(
+        body: &mut Value,
+        header: Option<&str>,
+        chat: bool,
+    ) -> Result<Self, Failure> {
+        let invalid = (400, "invalid_session_id");
+        let fields = body.as_object_mut().ok_or((400, "invalid_request"))?;
+        let declared = fields.remove("session_id");
+        let explicit = declared
+            .as_ref()
+            .map(|v| v.as_str().ok_or(invalid))
+            .transpose()?;
+        let decoded = header
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(super::api_server_store::chat_id)
+            .transpose()?;
+        let header = decoded.as_deref();
+        if explicit.zip(header).is_some_and(|(a, b)| a != b) {
+            return Err((400, "session_id_conflict"));
+        }
+        let id = explicit.or(header);
+        if let Some(s) = id {
+            super::api_server_store::check_id(s)?;
+            if fields.contains_key("previous_response_id")
+                || fields.contains_key("conversation")
+                || fields.contains_key("conversation_history")
+            {
+                return Err((400, "conflicting_session_history"));
+            }
+            if chat && fields.get("store").is_some_and(|v| v == false) {
+                return Err((400, "conflicting_storage_policy"));
+            }
+        }
+        let author = match fields.remove("author") {
+            None | Some(Value::Null) => None,
+            Some(v) if v.is_object() => crate::agent::turn_author::parse_turn_author(&v),
+            _ => return Err((400, "invalid_author")),
+        };
+        Ok(Self {
+            id: id.map(str::to_owned),
+            author,
+        })
+    }
+    fn apply(&self, body: &mut Value, surface: &str) {
+        if let Some(id) = &self.id {
+            body["api_session_id"] = id.as_str().into();
+            body["surface"] = surface.into();
+        }
+        if let Some(author) = &self.author {
+            body["turn"]["author"] = author.clone();
+        }
+    }
+    pub(super) fn id(&self) -> Option<&str> {
+        self.id.as_deref()
     }
 }
 
@@ -988,12 +1080,14 @@ impl Runs {
 
     pub fn admit(
         &mut self,
-        body: Value,
+        mut body: Value,
         headers: &super::api_server::AdmissionHeaders,
         actor: &Actor,
+        binding: &TranscriptBinding,
     ) -> Result<(Value, bool), Failure> {
         let request = super::api_server_openai_routes::CompletionRequest::parse_run(&body)
             .map_err(|reason| (400, reason))?;
+        binding.apply(&mut body, "runs");
         self.admit_turn(body, &request, headers, actor)
     }
 
@@ -1036,8 +1130,11 @@ impl Runs {
         request: &super::api_server_openai_routes::CompletionRequest,
         headers: &super::api_server::AdmissionHeaders,
         actor: &Actor,
+        binding: &TranscriptBinding,
     ) -> Result<(Value, bool), Failure> {
-        self.admit_turn(json!({"input":request.input}), request, headers, actor)
+        let mut body = json!({"input":request.input});
+        binding.apply(&mut body, if request.chat { "chat" } else { "responses" });
+        self.admit_turn(body, request, headers, actor)
     }
 
     pub(super) fn local_toolsets(&self) -> Value {
@@ -1128,7 +1225,20 @@ impl Runs {
 
         let sid = body["api_session_id"].as_str();
         let mut history = if let Some(id) = sid {
-            self.store.chat_history(id, &request.history)?
+            // For an addressed transcript the durable conversation is
+            // authoritative. A per-request system instruction can override it.
+            let system = request
+                .history
+                .first()
+                .filter(|m| m["role"] == "system")
+                .map(std::slice::from_ref)
+                .unwrap_or_default();
+            let rows = self.store.chat_history(id, system)?;
+            if busy {
+                system.to_vec()
+            } else {
+                rows
+            }
         } else {
             request.history.clone()
         };
@@ -1318,6 +1428,7 @@ impl Runs {
         let work = Work {
             run: run.clone(),
             input: request.input.clone(),
+            refresh_session: sid.filter(|_| busy).map(str::to_owned),
             options,
             history,
             save,

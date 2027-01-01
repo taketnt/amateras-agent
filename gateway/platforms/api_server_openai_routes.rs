@@ -777,9 +777,21 @@ fn validate_local_messages(
 ) -> Result<(), &'static str> {
     let invalid = "unsupported_request";
     for turn in rows {
+        // Responses clients can feed output items back verbatim. Only the
+        // role and normalized content survive the conversion to model history.
+        if (implicit_user && turn.is_string()) || (!system && turn["type"] == "reasoning") {
+            continue;
+        }
+        let output = !system && turn["type"] == "message" && turn["role"] == "assistant";
         if turn.as_object().is_none_or(|obj| {
-            obj.keys()
-                .any(|key| !matches!(key.as_str(), "role" | "content" | "type"))
+            obj.iter().any(|(key, v)| match key.as_str() {
+                "role" | "content" | "type" => false,
+                "id" if output => v
+                    .as_str()
+                    .is_none_or(|s| s.trim().is_empty() || s.chars().any(char::is_control)),
+                "status" if output => v != "completed",
+                _ => true,
+            })
         }) || turn.get("type").is_some_and(|t| t != "message")
         {
             return Err(invalid);
@@ -809,9 +821,15 @@ fn validate_local_messages(
                 .as_str()
                 .is_some_and(super::api_server::matches_text_part_types)
                 || !part["text"].is_string()
-                || part
-                    .as_object()
-                    .is_none_or(|obj| obj.keys().any(|k| !matches!(k.as_str(), "type" | "text")))
+                || part.as_object().is_none_or(|obj| {
+                    obj.iter().any(|(k, v)| match k.as_str() {
+                        "type" | "text" => false,
+                        "annotations" | "logprobs" if output && part["type"] == "output_text" => {
+                            !v.is_array()
+                        }
+                        _ => true,
+                    })
+                })
             {
                 return Err(invalid);
             }
@@ -1044,7 +1062,7 @@ impl CompletionRequest {
             .remove("previous_response_id");
         // Runs use earlier input rows only when neither history source wins.
         // Responses instead append earlier rows to the selected history.
-        let explicit_history = body["conversation_history"]
+        let explicit_history = context["conversation_history"]
             .as_array()
             .is_some_and(|v| !v.is_empty());
         let messages = if run && (explicit_history || previous.is_some()) {

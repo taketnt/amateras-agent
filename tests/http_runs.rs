@@ -56,11 +56,19 @@ impl Server {
         )
     }
     fn request(&self, path: &str, headers: &str, data: &str) -> (u16, String, String) {
+        self.method(
+            if data.is_empty() { "GET" } else { "POST" },
+            path,
+            headers,
+            data,
+        )
+    }
+    fn method(&self, method: &str, path: &str, headers: &str, data: &str) -> (u16, String, String) {
         let mut socket = TcpStream::connect(&self.1).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
-        let method = if data.is_empty() { "GET" } else { "POST" };
+
         write!(socket,"{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n{headers}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{data}",self.1,data.len()).unwrap();
         let mut response = String::new();
         socket.read_to_string(&mut response).unwrap();
@@ -445,7 +453,8 @@ fn request_reject_invalid_turn_before_admission() {
     let s = Server::start();
     for b in [
         json!({"input":"x","stream":"sometimes"}),
-        json!({"input":"x","store":true}),
+        json!({"input":"x","store":"true"}),
+        json!({"input":"x","previous_response_id":""}),
         json!({"input":[{"role":"assistant","content":"x"}]}),
         json!({"input":[{"content":[{"type":"input_image","image_url":"https://unused.invalid"}]}]}),
         json!({"input":[{"content":"x"},{"content":"y"}]}),
@@ -1093,4 +1102,129 @@ fn completion_flushes_headers_before_provider_reply() {
         assert!(final_chunk.contains("accepted"), "{final_chunk}");
         assert_eq!(event_chunk(&mut reader), "");
     }
+}
+
+const RESP: &str = "/v1/responses";
+fn save_answer(s: &mut Server, body: Value, headers: &str) -> Value {
+    respond(s);
+    let (code, _, data) = s.request(RESP, headers, &body.to_string());
+    assert_eq!(code, 200, "{data}");
+    serde_json::from_str(&data).unwrap()
+}
+fn response_path(env: &Value) -> String {
+    format!("{RESP}/{}", env["id"].as_str().unwrap())
+}
+#[test]
+fn stored_response_lifetime() {
+    let mut s = Server::start();
+    let answer = save_answer(&mut s, json!({"input":"private-prompt","store":true}), AUTH);
+    assert_eq!(answer["store"], true);
+    let path = response_path(&answer);
+    let s = s.restart("local-test");
+    assert_eq!(s.request(&path, "", "").0, 401);
+    assert_eq!(s.method("DELETE", &path, "", "").0, 401);
+    let (code, _, data) = s.request(&path, AUTH, "");
+    assert_eq!(code, 200);
+    assert!(!data.contains("private-prompt"));
+    assert_eq!(serde_json::from_str::<Value>(&data).unwrap(), answer);
+    let (code, _, data) = s.method("DELETE", &path, AUTH, "");
+    assert_eq!(code, 200);
+    assert_eq!(
+        serde_json::from_str::<Value>(&data).unwrap(),
+        json!({"id":answer["id"],"deleted":true,"object":"response"})
+    );
+    assert_eq!(s.method("DELETE", &path, AUTH, "").0, 404);
+    assert_eq!(s.restart("local-test").request(&path, AUTH, "").0, 404);
+}
+#[test]
+fn stored_response_scope() {
+    let mut s = Server::start();
+    let env = save_answer(&mut s, json!({"input":"private","store":true}), AUTH);
+    let path = response_path(&env);
+    let s = s.restart("second-token");
+    let other = "Authorization: Bearer second-token\r\n";
+    assert_eq!(s.request(&path, other, "").0, 404);
+    assert_eq!(s.method("DELETE", &path, other, "").0, 404);
+    assert_eq!(
+        s.request(
+            RESP,
+            other,
+            &json!({"previous_response_id":env["id"],"input":"more"}).to_string()
+        )
+        .0,
+        404
+    );
+    assert_eq!(s.restart("local-test").request(&path, AUTH, "").0, 200);
+}
+#[test]
+fn stored_response_requires_opt_in() {
+    let mut s = Server::start();
+    for body in [json!({"input":"a"}), json!({"input":"b","store":false})] {
+        let env = save_answer(&mut s, body, AUTH);
+        assert_eq!(env["store"], false);
+        assert_eq!(s.request(&response_path(&env), AUTH, "").0, 404);
+    }
+}
+#[test]
+fn response_chain_continues_after_restart() {
+    let mut s = Server::start();
+    let a = save_answer(
+        &mut s,
+        json!({"instructions":"private","input":"first","store":true}),
+        AUTH,
+    );
+    let mut s = s.restart("local-test");
+    let b = save_answer(
+        &mut s,
+        json!({"previous_response_id":a["id"],"instructions":"new","input":"second","store":true}),
+        AUTH,
+    );
+    let turn = read_turn(&mut s);
+    let messages = turn["messages"].as_array().unwrap();
+    assert_eq!(
+        messages
+            .iter()
+            .map(|m| m["content"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["new", "first", "ok", "second"]
+    );
+    save_answer(
+        &mut s,
+        json!({"previous_response_id":b["id"],"input":"third"}),
+        AUTH,
+    );
+    let turn = read_turn(&mut s);
+    assert_eq!(turn["messages"].as_array().unwrap().len(), 5);
+    assert_eq!(turn["messages"][0]["content"], "first");
+}
+#[test]
+fn response_chain_replay_after_delete() {
+    let mut s = Server::start();
+    let a = save_answer(&mut s, json!({"input":"first","store":true}), AUTH);
+    let headers = format!("{AUTH}Idempotency-Key: child\r\n");
+    let mut body = json!({"previous_response_id":a["id"],"input":"next","store":true});
+    let b = save_answer(&mut s, body.clone(), &headers);
+    for env in [&a, &b] {
+        assert_eq!(s.method("DELETE", &response_path(env), AUTH, "").0, 200);
+    }
+    assert_eq!(s.request(RESP, AUTH, &body.to_string()).0, 404);
+    let (code, h, _) = s.request(RESP, &headers, &body.to_string());
+    assert_eq!(code, 200);
+    assert!(h.contains("idempotency-replayed: true"));
+    assert_eq!(s.request(&response_path(&b), AUTH, "").0, 404);
+    body["store"] = false.into();
+    assert_eq!(s.request(RESP, &headers, &body.to_string()).0, 409);
+    body["store"] = true.into();
+    body["previous_response_id"] = json!("another");
+    assert_eq!(s.request(RESP, &headers, &body.to_string()).0, 409);
+}
+#[test]
+fn response_chain_explicit_history_wins() {
+    let mut s = Server::start();
+    save_answer(
+        &mut s,
+        json!({"previous_response_id":"missing","conversation_history":[{"role":"assistant","content":"answer"}],"input":"next"}),
+        AUTH,
+    );
+    assert_eq!(read_turn(&mut s)["messages"][0]["content"], "answer");
 }

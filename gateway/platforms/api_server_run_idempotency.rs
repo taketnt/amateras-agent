@@ -85,6 +85,11 @@ impl Store {
         } else if app != 0x414D5255 || version != 1 {
             return Err(rusqlite::Error::InvalidQuery);
         }
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS stored_responses(
+            scope TEXT NOT NULL, id TEXT NOT NULL, envelope TEXT NOT NULL,
+            transcript TEXT NOT NULL, PRIMARY KEY(scope,id));",
+        )?;
         {
             let mut q =
                 tx.prepare("SELECT run_id,status_json FROM run_idempotency WHERE active=1")?;
@@ -147,13 +152,50 @@ impl Store {
         )?;
         Ok(())
     }
-    pub fn update_status(&self, state: &Value) -> rusqlite::Result<()> {
+    pub fn response(&self, id: &str, history: bool) -> rusqlite::Result<Option<Value>> {
         let db = self.db.lock().unwrap();
+        db.query_row(
+            "SELECT CASE WHEN ?3 THEN transcript ELSE envelope END FROM stored_responses WHERE scope=?1 AND id=?2",
+            params![self.scope,id,history], |row| decode(&row.get::<_,String>(0)?)
+        ).optional()
+    }
+    pub fn delete_response(&self, id: &str) -> rusqlite::Result<bool> {
+        Ok(self.db.lock().unwrap().execute(
+            "DELETE FROM stored_responses WHERE scope=?1 AND id=?2",
+            params![self.scope, id],
+        )? == 1)
+    }
+    pub fn update_status(
+        &self,
+        state: &Value,
+        saved: Option<(Value, Vec<Value>)>,
+    ) -> rusqlite::Result<()> {
+        let mut conn = self.db.lock().unwrap();
+        let db = conn.transaction()?;
         let changed=db.execute("UPDATE run_idempotency SET status_json=?1,active=0 WHERE scope=?2 AND run_id=?3 AND active=1",
             params![state.to_string(),self.scope,state["run_id"].as_str()])?;
         if changed != 1 {
             return Err(rusqlite::Error::QueryReturnedNoRows);
         }
-        Ok(())
+        if let Some((env, history)) = saved {
+            db.execute(
+                "INSERT INTO stored_responses(scope,id,envelope,transcript) VALUES(?1,?2,?3,?4)",
+                params![
+                    self.scope,
+                    env["id"].as_str(),
+                    env.to_string(),
+                    Value::Array(history).to_string()
+                ],
+            )?;
+            db.execute(
+                "DELETE FROM stored_responses WHERE scope=?1 AND rowid NOT IN (
+                SELECT rowid FROM stored_responses WHERE scope=?1 ORDER BY rowid DESC LIMIT ?2)",
+                params![
+                    self.scope,
+                    super::api_server_response_store::MAX_STORED_RESPONSES as i64
+                ],
+            )?;
+        }
+        db.commit()
     }
 }

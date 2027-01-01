@@ -375,6 +375,15 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
     if !authenticated(req, secret) {
         return Err((401, "invalid_api_key"));
     }
+    if let Some(id) = req.url().strip_prefix("/v1/responses/") {
+        let delete = req.method() == &Method::Delete;
+        if delete || req.method() == &Method::Get {
+            return Ok(json_reply(
+                200,
+                runs.lock().unwrap().stored_response(id, delete)?,
+            ));
+        }
+    }
     if req.method() == &Method::Post {
         match req.url() {
             "/v1/chat/completions" => return completion(req, runs, true),

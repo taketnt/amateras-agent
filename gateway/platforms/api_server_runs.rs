@@ -432,7 +432,14 @@ impl Run {
         )
     }
 
-    fn execute(&self, body: Value, history: Vec<Value>, store: Arc<Store>, gate: Gate) {
+    fn execute(
+        &self,
+        body: Value,
+        history: Vec<Value>,
+        save: Option<super::api_server_openai_routes::CompletionRequest>,
+        store: Arc<Store>,
+        gate: Gate,
+    ) {
         let mut agent = Agent {
             approvals: gate,
             interrupts: self.interrupts.clone(),
@@ -469,7 +476,18 @@ impl Run {
             .as_object_mut()
             .unwrap()
             .extend(fields.as_object().unwrap().clone());
-        if store.update_status(state).is_err() {
+        let saved = save.and_then(|mut request| {
+            let envelope = request.snapshot(state).ok()?;
+            request.history.retain(|row| row["role"] != "system");
+            request
+                .history
+                .push(json!({"role":"user","content":request.input}));
+            request
+                .history
+                .push(json!({"role":"assistant","content":state["output"]}));
+            Some((envelope, request.history))
+        });
+        if store.update_status(state, saved).is_err() {
             state["status"] = "interrupted".into();
             state["error"] = "Result storage failed".into();
             state["completed"] = false.into();
@@ -522,7 +540,23 @@ impl Runs {
         key: Option<String>,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
-        self.admit_turn(body, Vec::new(), None, key, actor)
+        self.admit_turn(body, None, key, actor)
+    }
+
+    pub fn stored_response(&self, id: &str, delete: bool) -> Result<Value, Failure> {
+        let missing = (404, "response_not_found");
+        if delete {
+            return self
+                .store
+                .delete_response(id)
+                .map_err(|_| STORAGE)?
+                .then(|| json!({"id":id,"object":"response","deleted":true}))
+                .ok_or(missing);
+        }
+        self.store
+            .response(id, false)
+            .map_err(|_| STORAGE)?
+            .ok_or(missing)
     }
 
     pub fn admit_completion(
@@ -531,20 +565,13 @@ impl Runs {
         key: Option<String>,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
-        self.admit_turn(
-            json!({"input":request.input}),
-            request.history.clone(),
-            request.context_id.as_deref(),
-            key,
-            actor,
-        )
+        self.admit_turn(json!({"input":request.input}), Some(request), key, actor)
     }
 
     fn admit_turn(
         &mut self,
         body: Value,
-        history: Vec<Value>,
-        context_id: Option<&str>,
+        request: Option<&super::api_server_openai_routes::CompletionRequest>,
         key: Option<String>,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
@@ -557,7 +584,7 @@ impl Runs {
             return Err((400, "invalid_request"));
         }
         let mut identity = json!({"body":body,"gateway_session_key":""});
-        if let Some(id) = context_id {
+        if let Some(id) = request.and_then(|r| r.context_id.as_deref()) {
             identity["context_id"] = json!(id);
         }
         let fp = format!("{:x}", Sha256::digest(identity.to_string().as_bytes()));
@@ -585,6 +612,40 @@ impl Runs {
         }) {
             return Err((429, "run_busy"));
         }
+        let mut history = request.map(|r| r.history.clone()).unwrap_or_default();
+        if let Some(r) = request {
+            if let Some(parent) = &r.previous {
+                let prior = self
+                    .store
+                    .response(parent, true)
+                    .map_err(|_| STORAGE)?
+                    .ok_or((404, "previous_response_not_found"))?;
+                let system = history
+                    .first()
+                    .is_some_and(|m| m["role"] == "system")
+                    .then(|| history.remove(0));
+                history.splice(0..0, prior.as_array().ok_or(STORAGE)?.iter().cloned());
+                if r.truncate {
+                    super::api_server::auto_truncate_response_history(
+                        &mut history,
+                        super::api_server::RESPONSES_AUTO_TRUNCATION_HISTORY_LIMIT,
+                    );
+                }
+                if let Some(row) = system {
+                    history.insert(0, row);
+                }
+            }
+            if history.len() > 4096
+                || serde_json::to_vec(&history).map_err(|_| STORAGE)?.len() > 4 * 1024 * 1024
+            {
+                return Err((413, "history_too_large"));
+            }
+        }
+        let save = request.filter(|r| r.store).map(|r| {
+            let mut copy = r.clone();
+            copy.history = history.clone();
+            copy
+        });
         let timestamp = now();
         let id = self.store.new_id().map_err(|_| STORAGE)?;
         let state = json!({"run_id":id,"object":"hermes.run","status":"running","created_at":timestamp,"updated_at":timestamp});
@@ -618,14 +679,14 @@ impl Runs {
         let store = self.store.clone();
         self.current = Some(run.clone());
         if std::thread::Builder::new()
-            .spawn(move || worker.execute(body, history, store, gate))
+            .spawn(move || worker.execute(body, history, save, store, gate))
             .is_err()
         {
             let mut live = run.state.lock().unwrap();
             let state = &mut live.data;
             state["status"] = "failed".into();
             state["error"] = "Worker unavailable".into();
-            self.store.update_status(state).map_err(|_| STORAGE)?;
+            self.store.update_status(state, None).map_err(|_| STORAGE)?;
             return Err((503, "worker_unavailable"));
         }
         Ok((accepted_response(&id, "started", false).0, false))

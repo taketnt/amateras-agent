@@ -2734,7 +2734,7 @@ mod fifo {
         let (code, _, raw) = s.request(RUNS, h, &body.to_string());
         assert_eq!(code, 202, "{raw}");
         let v: Value = serde_json::from_str(&raw).unwrap();
-        assert_eq!(v["status"], "queued");
+        assert_eq!(v["status"], "started");
         assert_eq!(v["delivery"], "queued");
         format!("{RUNS}/{}", v["run_id"].as_str().unwrap())
     }
@@ -3157,5 +3157,601 @@ mod interrupt_delivery {
         respond(&mut s);
         assert_eq!(read_turn(&mut s)["messages"][0]["content"], "next");
         respond(&mut s);
+    }
+}
+
+mod shared_turn {
+    use super::{busy_interrupt::*, *};
+    pub(super) fn attach(s: &Server, h: &str, text: &str) -> String {
+        submit(s, h, json!({"input":text,"if_busy":"steer"}), "steered")
+    }
+    fn follow(s: &mut Server) -> String {
+        send_calls(s, vec![tool_call("a", json!({}))]);
+        let turn = read_turn(s);
+        turn["messages"].as_array().unwrap().last().unwrap()["content"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+    #[test]
+    fn consumed() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let p = attach(&s, SESSION, "attached text");
+        assert_ne!(head, p);
+        assert_eq!(probe(&s, &p)["status"], "running");
+        assert!(follow(&mut s).contains("attached text"));
+        respond(&mut s);
+        let done = s.event(&p, AUTH, 0);
+        assert_eq!(done["event"], "run.completed");
+        assert_eq!(done["steer_evidence"], "consumed");
+        assert!(done.get("output").is_none());
+        assert_eq!(probe(&s, &head)["output"], "ok");
+    }
+    #[test]
+    fn consumed_after_restart() {
+        let mut s = Server::start();
+        begin(&mut s, SESSION);
+        let h = format!("{SESSION}Idempotency-Key: attached\r\n");
+        let p = attach(&s, &h, "private-message");
+        follow(&mut s);
+        respond(&mut s);
+        assert_eq!(s.event(&p, AUTH, 0)["event"], "run.completed");
+        let s = s.restart("local-test");
+        assert_eq!(attach(&s, &h, "private-message"), p);
+        let v = probe(&s, &p);
+        assert_eq!(v["steer_evidence"], "consumed");
+        assert!(!v.to_string().contains("private-message"));
+    }
+    #[test]
+    fn ordered_once() {
+        let mut s = Server::start();
+        begin(&mut s, SESSION);
+        let h = format!("{SESSION}Idempotency-Key: once\r\n");
+        let p = attach(&s, &h, "first-addition");
+        assert_eq!(attach(&s, &h, "first-addition"), p);
+        let p2 = attach(&s, SESSION, "next-addition");
+        let text = follow(&mut s);
+        assert_eq!(text.matches("first-addition").count(), 1);
+        assert!(text.contains("first-addition\nnext-addition"));
+        respond(&mut s);
+        for path in [p, p2] {
+            assert_eq!(s.event(&path, AUTH, 0)["steer_evidence"], "consumed");
+        }
+    }
+    #[test]
+    fn no_dispatch() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let p = attach(&s, SESSION, "private-note");
+        respond(&mut s);
+        let outcome = s.event(&p, AUTH, 0);
+        assert_eq!(outcome["event"], "run.cancelled");
+        assert_ne!(outcome["steer_evidence"], "consumed");
+        assert!(!probe(&s, &head).to_string().contains("private-note"));
+    }
+    #[test]
+    fn interrupted_after_dispatch() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let p = attach(&s, SESSION, "additional");
+        follow(&mut s);
+        assert_eq!(s.request(&format!("{head}/stop"), AUTH, "{}").0, 200);
+        let outcome = s.event(&p, AUTH, 0);
+        assert_eq!(outcome["steer_evidence"], "needs_confirmation");
+        assert_eq!(outcome["event"], "run.cancelled");
+    }
+    #[test]
+    fn crash_has_unknown_evidence() {
+        let mut s = Server::start();
+        begin(&mut s, SESSION);
+        let p = attach(&s, SESSION, "extra");
+        let s = s.restart("local-test");
+        let v = probe(&s, &p);
+        assert_eq!(v["status"], "interrupted");
+        assert_eq!(v["steer_evidence"], "unknown");
+    }
+    #[test]
+    fn sse_no_private_text() {
+        let mut s = Server::start();
+        begin(&mut s, SESSION);
+        let p = attach(&s, SESSION, "private-note");
+        let mut events = events_socket(&s, &p);
+        let start = event_chunk(&mut events);
+        assert!(start.contains("run.steered") && !start.contains("private-note"));
+        follow(&mut s);
+        respond(&mut s);
+        let done = event_chunk(&mut events);
+        assert!(done.contains("consumed") && !done.contains("private-note"));
+    }
+}
+
+mod steer_policy {
+    use super::{busy_interrupt::*, shared_turn::attach, *};
+    fn fallback(extra: Value) {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let mut body = json!({"input":"other","if_busy":"steer"});
+        body.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let p = submit(&s, SESSION, body, "queued");
+        assert_eq!(probe(&s, &p)["status"], "queued");
+        assert_eq!(probe(&s, &head)["status"], "running");
+    }
+    #[test]
+    fn different_options() {
+        fallback(json!({"model_options":{"reasoning_effort":"low"}}));
+    }
+    #[test]
+    fn separate_instructions() {
+        fallback(json!({"instructions":"only me"}));
+    }
+    #[test]
+    fn private_history() {
+        fallback(json!({"conversation_history":[{"role":"assistant","content":"before"}]}));
+    }
+    #[test]
+    fn structured_turn() {
+        fallback(json!({"input":[{"role":"user","content":"separate"}]}));
+    }
+    #[test]
+    fn oversized() {
+        let mut s = Server::start();
+        begin(&mut s, SESSION);
+        attach(&s, SESSION, &"a".repeat(40000));
+        submit(
+            &s,
+            SESSION,
+            json!({"input":"b".repeat(30000),"if_busy":"steer"}),
+            "queued",
+        );
+    }
+    #[test]
+    fn different_session() {
+        let mut s = Server::start();
+        begin(&mut s, SESSION);
+        submit(
+            &s,
+            &format!("{AUTH}X-Hermes-Session-Key: another\r\n"),
+            json!({"input":"note","if_busy":"steer"}),
+            "queued",
+        );
+    }
+    #[test]
+    fn linked_controls() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let p = attach(&s, SESSION, "a");
+        for action in ["stop", "steer", "cancel"] {
+            assert_eq!(
+                s.request(&format!("{p}/{action}"), AUTH, r#"{"input":"b"}"#)
+                    .0,
+                409
+            );
+        }
+        assert_eq!(probe(&s, &head)["status"], "running");
+    }
+    #[test]
+    fn no_session() {
+        let (s, _) = fifo::blocked();
+        submit(
+            &s,
+            AUTH,
+            json!({"input":"note","if_busy":"steer"}),
+            "queued",
+        );
+    }
+    #[test]
+    fn approval_wait() {
+        let mut s = Server::start().policy("local-test", ASK, false);
+        let head = s.submit(SESSION, 1);
+        let approval = s.event(&head, AUTH, -1);
+        submit(
+            &s,
+            SESSION,
+            json!({"input":"note","if_busy":"steer"}),
+            "queued",
+        );
+        assert_eq!(s.answer(&head, AUTH, &approval, "deny"), 200);
+    }
+    #[test]
+    fn discover() {
+        let s = Server::start();
+        assert_eq!(
+            probe(&s, "/v1/capabilities")["features"]["run_if_busy"],
+            true
+        );
+    }
+}
+mod steering_receipt {
+    use super::{busy_interrupt::*, shared_turn::attach, *};
+    #[test]
+    fn follower_retry_conflict() {
+        let mut s = Server::start();
+        begin(&mut s, SESSION);
+        let h = format!("{SESSION}Idempotency-Key: same-key\r\n");
+        attach(&s, &h, "before");
+        assert_eq!(
+            s.request(RUNS, &h, r#"{"input":"changed","if_busy":"steer"}"#)
+                .0,
+            409
+        );
+    }
+    #[test]
+    fn original_steer_is_independent() {
+        let mut s = Server::start();
+        let p = begin(&mut s, SESSION);
+        let child = attach(&s, SESSION, "submitted-private");
+        assert_eq!(
+            s.request(&format!("{p}/steer"), AUTH, r#"{"input":"original"}"#)
+                .0,
+            200
+        );
+        respond(&mut s);
+        assert_eq!(s.event(&child, AUTH, 0)["event"], "run.cancelled");
+        assert_eq!(probe(&s, &p)["pending_steer"], "original");
+    }
+    #[test]
+    fn failed_group_commit() {
+        let mut s = Server::start();
+        s.0.kill().unwrap();
+        s.0.wait().unwrap();
+        {
+            let db = rusqlite::Connection::open(s.2.join("runs_idempotency.db")).unwrap();
+            db.execute_batch("CREATE TRIGGER reject_member BEFORE UPDATE ON run_idempotency WHEN NEW.status_json LIKE '%steer_evidence%' BEGIN SELECT RAISE(ABORT,'test'); END;").unwrap();
+        }
+        let mut s = Server::launch(std::mem::take(&mut s.2), "local-test");
+        let p = begin(&mut s, SESSION);
+        let child = attach(&s, SESSION, "note");
+        respond(&mut s);
+        assert_eq!(s.event(&child, AUTH, 0)["event"], "run.interrupted");
+        let parent = probe(&s, &p);
+        assert_eq!(parent["status"], "interrupted");
+        assert!(parent.get("output").is_none());
+        s.0.kill().unwrap();
+        s.0.wait().unwrap();
+        let db = rusqlite::Connection::open(s.2.join("runs_idempotency.db")).unwrap();
+        let active: i64 = db
+            .query_row(
+                "SELECT count(*) FROM run_idempotency WHERE active=1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(active, 2);
+    }
+    #[test]
+    fn receipt_shares_no_answer() {
+        let mut s = Server::start();
+        begin(&mut s, SESSION);
+        let child = attach(&s, SESSION, "follow-up");
+        send_calls(&mut s, vec![tool_call("a", json!({}))]);
+        read_turn(&mut s);
+        writeln!(
+            s.0.stdin.as_mut().unwrap(),
+            "{}",
+            json!({"role":"assistant","content":"answer-private"})
+        )
+        .unwrap();
+        let outcome = s.event(&child, AUTH, 0);
+        assert_eq!(outcome["event"], "run.completed");
+        assert!(outcome["timestamp"].is_number());
+        assert!(!probe(&s, &child).to_string().contains("answer-private"));
+    }
+}
+
+mod retention {
+    use super::*;
+    const H: &str = "Authorization: Bearer local-test\r\nIdempotency-Key: sample\r\n";
+    const BODY: &str = r#"{"input":"test"}"#;
+    fn alter(mut s: Server, f: impl FnOnce(&rusqlite::Connection)) -> Server {
+        s.0.kill().unwrap();
+        s.0.wait().unwrap();
+        {
+            let db = rusqlite::Connection::open(s.2.join("runs_idempotency.db")).unwrap();
+            f(&db);
+        }
+        Server::launch(std::mem::take(&mut s.2), "local-test")
+    }
+    fn aged(kind: &str, stamp: Value) -> (Server, String) {
+        let mut s = Server::start();
+        let (_, id) = submit_history(&mut s, &json!({"input":"test"}), H);
+        let s = alter(s, |db| {
+            db.execute(
+                "UPDATE run_idempotency SET status_json=?1 WHERE run_id=?2",
+                rusqlite::params![
+                    json!({"run_id":id,"status":kind,"updated_at":stamp}).to_string(),
+                    id
+                ],
+            )
+            .unwrap();
+        });
+        (s, id)
+    }
+    #[test]
+    fn advertised() {
+        let s = Server::start();
+        let v = probe(&s, "/v1/capabilities");
+        assert_eq!(
+            v["features"]["runs_idempotency"]["retention_seconds"],
+            86400
+        );
+    }
+    #[test]
+    fn stale_key_reusable() {
+        let (s, id) = aged("completed", json!(1));
+        let (code, h, raw) = s.request(RUNS, H, BODY);
+        assert_eq!(code, 202);
+        assert!(!h.contains("idempotency-replayed") && !raw.contains(&id));
+        assert_eq!(s.request(&format!("{RUNS}/{id}"), AUTH, "").0, 404);
+    }
+    #[test]
+    fn stale_conflict_reusable() {
+        let (s, _) = aged("failed", json!(1));
+        assert_eq!(s.request(RUNS, H, r#"{"input":"new"}"#).0, 202);
+    }
+    #[test]
+    fn interrupted_expires() {
+        let (s, id) = aged("interrupted", json!(1.5));
+        assert_eq!(s.request(&format!("{RUNS}/{id}"), AUTH, "").0, 404);
+    }
+    #[test]
+    fn canceled_expires() {
+        let (s, id) = aged("cancelled", json!(1));
+        assert_eq!(s.request(&format!("{RUNS}/{id}"), AUTH, "").0, 404);
+    }
+    #[test]
+    fn unknown_status_is_preserved() {
+        let (s, id) = aged("unknown", json!(1));
+        assert!(s.request(RUNS, H, BODY).2.contains(&id));
+    }
+    #[test]
+    fn absent_clock_is_preserved() {
+        let (s, id) = aged("completed", Value::Null);
+        assert!(s.request(RUNS, H, BODY).2.contains(&id));
+    }
+    #[test]
+    fn bad_clock_is_preserved() {
+        let (s, id) = aged("completed", json!("1"));
+        assert!(s.request(RUNS, H, BODY).2.contains(&id));
+    }
+    #[test]
+    fn future_clock_is_preserved() {
+        let (s, id) = aged("completed", json!(9999999999.0));
+        assert!(s.request(RUNS, H, BODY).2.contains(&id));
+    }
+    #[test]
+    fn recovery_restarts_retention() {
+        let s = Server::start();
+        let (code, _, raw) = s.request(RUNS, H, BODY);
+        assert_eq!(code, 202);
+        let id = serde_json::from_str::<Value>(&raw).unwrap()["run_id"].clone();
+        let s = alter(s, |db| {
+            db.execute(
+                "UPDATE run_idempotency SET status_json=?1",
+                [json!({"run_id":id,"status":"running","updated_at":1}).to_string()],
+            )
+            .unwrap();
+        });
+        let (_, h, raw) = s.request(RUNS, H, BODY);
+        assert!(h.contains("idempotency-replayed: true"));
+        assert!(raw.contains("interrupted"));
+    }
+    #[test]
+    fn stored_response_remains() {
+        let mut s = Server::start();
+        respond(&mut s);
+        let (code, _, raw) = s.request("/v1/responses", H, r#"{"input":"question","store":true}"#);
+        assert_eq!(code, 200);
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        let s = alter(s, |db| {
+            let raw: String = db
+                .query_row("SELECT status_json FROM run_idempotency", [], |row| {
+                    row.get(0)
+                })
+                .unwrap();
+            let mut state: Value = serde_json::from_str(&raw).unwrap();
+            state["updated_at"] = 1.into();
+            db.execute(
+                "UPDATE run_idempotency SET status_json=?1",
+                [state.to_string()],
+            )
+            .unwrap();
+        });
+        assert_eq!(s.request(RUNS, H, BODY).0, 202);
+        assert_eq!(
+            probe(&s, &format!("/v1/responses/{}", v["id"].as_str().unwrap()))["status"],
+            "completed"
+        );
+    }
+
+    #[test]
+    fn fresh_conflict_is_still_rejected() {
+        let mut s = Server::start();
+        submit_history(&mut s, &json!({"input":"test"}), H);
+        let s = s.restart("local-test");
+        assert_eq!(s.request(RUNS, H, r#"{"input":"another"}"#).0, 409);
+    }
+    #[test]
+    fn cleanup_respects_ownership() {
+        let (s, id) = aged("completed", json!(1));
+        let mut s = s.restart("other");
+        respond(&mut s);
+        assert_eq!(
+            s.request(
+                "/v1/responses",
+                "Authorization: Bearer other\r\nIdempotency-Key: sample\r\n",
+                BODY
+            )
+            .0,
+            200
+        );
+        let s = alter(s, |db| {
+            let found: i64 = db
+                .query_row(
+                    "SELECT count(*) FROM run_idempotency WHERE run_id=?1",
+                    [id],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(found, 1);
+        });
+        assert_eq!(s.request(RUNS, H, BODY).0, 202);
+    }
+    #[test]
+    fn bad_snapshot_does_not_release_key() {
+        let mut s = Server::start();
+        submit_history(&mut s, &json!({"input":"test"}), H);
+        let s = alter(s, |db| {
+            db.execute("UPDATE run_idempotency SET status_json='{'", [])
+                .unwrap();
+        });
+        assert_eq!(s.request(RUNS, H, BODY).0, 503);
+    }
+    #[test]
+    fn unkeyed_submission_prunes_retired_records() {
+        let (mut s, id) = aged("completed", json!(1));
+        submit_history(&mut s, &json!({"input":"new"}), AUTH);
+        let _s = alter(s, |db| {
+            let found: i64 = db
+                .query_row(
+                    "SELECT count(*) FROM run_idempotency WHERE run_id=?1",
+                    [id],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(found, 0);
+        });
+    }
+    #[test]
+    fn existing_rows_get_an_index() {
+        let mut s = Server::start();
+        let (_, id) = submit_history(&mut s, &json!({"input":"test"}), H);
+        let s = alter(s, |db| {
+            db.execute_batch("DROP INDEX terminal_by_time;").unwrap();
+        });
+        assert!(s.request(RUNS, H, BODY).2.contains(&id));
+        let _s = alter(s, |db| {
+            let found: i64 = db
+                .query_row(
+                    "SELECT count(*) FROM sqlite_master WHERE name='terminal_by_time'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(found, 1);
+        });
+    }
+}
+
+mod recent_streams {
+    use super::*;
+    fn replay(s: &Server, path: &str, extra: &str) -> String {
+        let (code, _, stream) = s.request(
+            &format!("{path}/events"),
+            &format!("{AUTH}{SSE}{extra}"),
+            "",
+        );
+        assert_eq!(code, 200);
+        stream
+    }
+    fn completed(s: &mut Server) -> String {
+        let head = steer_path(s);
+        read_turn(s);
+        assert_eq!(
+            s.request(&format!("{head}/steer"), AUTH, r#"{"input":"private"}"#)
+                .0,
+            200
+        );
+        respond(s);
+        assert_eq!(s.event(&head, AUTH, 0)["event"], "run.completed");
+        head
+    }
+    #[test]
+    fn completed_replay() {
+        let mut s = Server::start();
+        let p = completed(&mut s);
+        let next = steer_path(&s);
+        let stream = replay(&s, &p, "");
+        assert!(stream.contains("run.steered") && stream.contains("run.completed"));
+        assert!(!stream.contains("replay.truncated"));
+        assert!(!stream.contains(next.rsplit('/').next().unwrap()));
+    }
+    #[test]
+    fn resume() {
+        let mut s = Server::start();
+        let p = completed(&mut s);
+        completed(&mut s);
+        let stream = replay(&s, &p, "Last-Event-ID: 0\r\n");
+        assert!(!stream.contains("run.steered"));
+        assert!(stream.contains("run.completed"));
+    }
+    #[test]
+    fn withdrawal_replay() {
+        let (s, _) = fifo::blocked();
+        let p = fifo::queue(&s, "do-not-echo");
+        assert_eq!(s.request(&format!("{p}/cancel"), AUTH, "{}").0, 200);
+        let stream = replay(&s, &p, "");
+        assert!(stream.contains("run.queued") && stream.contains("run.cancelled"));
+        assert!(!stream.contains("do-not-echo"));
+    }
+    #[test]
+    fn fifo_handoff() {
+        let (mut s, _) = fifo::blocked();
+        let p = fifo::queue(&s, "next");
+        fifo::queue(&s, "tail");
+        respond(&mut s);
+        read_turn(&mut s);
+        respond(&mut s);
+        read_turn(&mut s);
+        let stream = replay(&s, &p, "");
+        let queued = stream.find("run.queued").unwrap();
+        let started = stream.find("run.started").unwrap();
+        let done = stream.find("run.completed").unwrap();
+        assert!(queued < started && started < done);
+    }
+    #[test]
+    fn new_owner_has_no_access() {
+        let mut s = Server::start();
+        let p = completed(&mut s);
+        completed(&mut s);
+        let s = s.restart("other");
+        assert_eq!(
+            s.request(
+                &format!("{p}/events"),
+                &format!("Authorization: Bearer other\r\n{SSE}"),
+                ""
+            )
+            .0,
+            404
+        );
+    }
+    #[test]
+    fn linked_turn_replay() {
+        let mut s = Server::start();
+        busy_interrupt::begin(&mut s, busy_interrupt::SESSION);
+        let p = shared_turn::attach(&s, busy_interrupt::SESSION, "private");
+        respond(&mut s);
+        assert_eq!(s.event(&p, AUTH, 0)["event"], "run.cancelled");
+        steer_path(&s);
+        let stream = replay(&s, &p, "");
+        assert!(stream.contains("run.steered") && stream.contains("run.cancelled"));
+        assert!(!stream.contains("private"));
+    }
+    #[test]
+    fn bounded_count() {
+        let (s, _) = fifo::blocked();
+        let mut ids = Vec::new();
+        for _ in 0..33 {
+            let p = fifo::queue(&s, "a");
+            assert_eq!(s.request(&format!("{p}/cancel"), AUTH, "{}").0, 200);
+            ids.push(p);
+        }
+        let old = replay(&s, &ids[0], "");
+        assert!(old.contains("replay.truncated") && old.contains("run.cancelled"));
+        assert!(!old.contains("run.queued"));
+        assert!(replay(&s, &ids[1], "").contains("run.queued"));
+        assert_eq!(probe(&s, &ids[0])["reason"], "withdrawn");
     }
 }

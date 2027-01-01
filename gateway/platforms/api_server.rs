@@ -490,6 +490,7 @@ fn capabilities() -> Value {
         "run_events_sse",
         "run_stop",
         "run_cancel",
+        "run_if_busy",
         "run_steer",
         "run_approval_response",
         "approval_events",
@@ -500,7 +501,6 @@ fn capabilities() -> Value {
     }
     for name in [
         "run_unknown_resolution",
-        "run_if_busy",
         "session_resources",
         "session_chat",
         "session_chat_streaming",
@@ -518,8 +518,7 @@ fn capabilities() -> Value {
         features[name] = json!(false);
     }
     features["session_key_header"] = SESSION_KEY_HEADER.into();
-    features["runs_idempotency"] =
-        json!({"supported":true,"durable":true,"retention_seconds":null});
+    features["runs_idempotency"] = json!({"supported":true,"durable":true,"retention_seconds":super::api_server_run_idempotency::RETENTION_SECONDS});
     json!({
         "object":"hermes.api_server.capabilities","platform":"amateras-agent","model":MODEL_ID,
         "auth":{"type":"bearer","required":true},

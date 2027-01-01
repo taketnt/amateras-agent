@@ -616,3 +616,85 @@ fn history_projection_summary_order() {
     auto_truncate_response_history(&mut rows, 1);
     assert_eq!(rows[0]["content"], "one");
 }
+
+fn await_cancel(s: &Server, p: &str, after: i64) {
+    let mut event = s.event(p, AUTH, after);
+    if event["event"] == "run.stopping" {
+        event = s.event(p, AUTH, event["seq"].as_i64().unwrap());
+    }
+    assert_eq!(event["event"], "run.cancelled");
+    assert_eq!(event["interrupted"], true);
+    assert_eq!(event["completed"], false);
+    assert!(event["output"].is_null());
+}
+
+#[test]
+fn stop_run_withdraws_approval_and_rejects_late_answers() {
+    let mut s = Server::start().policy("local-test", ASK, false);
+    let p = s.submit(AUTH, 2);
+    let a = s.event(&p, AUTH, -1);
+    assert_eq!(a["event"], "approval.request");
+    let stop = format!("{p}/stop");
+    assert_eq!(s.request(&stop, "", "{}").0, 401);
+    let (code, _, reply) = s.request(&stop, AUTH, "{}");
+    assert_eq!(code, 200);
+    assert_eq!(
+        serde_json::from_str::<Value>(&reply).unwrap()["status"],
+        "stopping"
+    );
+    assert_eq!(s.answer(&p, AUTH, &a, "session"), 409);
+    await_cancel(&s, &p, 0);
+    assert!(!s.request(&p, AUTH, "").2.contains("approval"));
+}
+
+#[test]
+fn stop_run_survives_restart_and_replay() {
+    let s = Server::start();
+    let headers = format!("{AUTH}Idempotency-Key: stop-test\r\n");
+    let data = r#"{"input":"wait"}"#;
+    let v: Value = serde_json::from_str(&s.request("/v1/runs", &headers, data).2).unwrap();
+    let p = format!("/v1/runs/{}", v["run_id"].as_str().unwrap());
+    let stop = format!("{p}/stop");
+    assert_eq!(s.request(&stop, AUTH, "{}").0, 200);
+    await_cancel(&s, &p, -1);
+    let s = s.restart("local-test");
+    let again = s.request(&stop, AUTH, "{}");
+    assert_eq!(again.0, 200);
+    assert!(again.2.contains("cancelled"));
+    let replay = s.request("/v1/runs", &headers, data);
+    assert!(replay.1.contains("idempotency-replayed: true"));
+    assert!(replay.2.contains("cancelled"));
+    assert_eq!(
+        s.restart("other")
+            .request(&stop, "Authorization: Bearer other\r\n", "{}")
+            .0,
+        404
+    );
+}
+
+#[test]
+fn cancel_run_checks_auth_and_route() {
+    let s = Server::start();
+    for suffix in ["cancel", "stop"] {
+        let p = format!("/v1/runs/missing/{suffix}");
+        assert_eq!(s.request(&p, "", "{}").0, 401);
+        assert_eq!(s.request(&p, AUTH, "{}").0, 404);
+        assert_eq!(s.request(&format!("{p}/extra"), AUTH, "{}").0, 404);
+    }
+}
+
+#[test]
+fn cancel_run_cannot_withdraw_started_or_finished_turn() {
+    let mut s = Server::start().policy("local-test", ASK, false);
+    let p = s.submit(AUTH, 1);
+    let a = s.event(&p, AUTH, -1);
+    let cancel = format!("{p}/cancel");
+    let conflict = s.request(&cancel, AUTH, "{}");
+    assert_eq!(conflict.0, 409);
+    assert!(conflict.2.contains("run_not_cancellable"));
+    assert_eq!(s.answer(&p, AUTH, &a, "deny"), 200);
+    assert_eq!(s.event(&p, AUTH, 0)["event"], "run.completed");
+    assert_eq!(s.request(&cancel, AUTH, "{}").0, 409);
+    let before = s.request(&p, AUTH, "").2;
+    assert_eq!(s.request(&format!("{p}/stop"), AUTH, "{}").2, before);
+}

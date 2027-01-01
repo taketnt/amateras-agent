@@ -155,7 +155,7 @@ impl std::io::Read for CompletionBody {
                 return Ok(n);
             }
             let state = self.run.wait_for_change(std::time::Duration::from_secs(10));
-            let data = if state["status"] == "running" {
+            let data = if matches!(state["status"].as_str(), Some("running" | "stopping")) {
                 super::api_server_openai_routes::SSE_KEEPALIVE.to_owned()
             } else {
                 self.finished = true;
@@ -216,7 +216,7 @@ fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply
                 200,
                 options.snapshot(&state).map_err(|_| (500, "invalid_run"))?,
             ),
-            Some("waiting_for_approval" | "running") => json_reply(
+            Some("waiting_for_approval" | "running" | "stopping") => json_reply(
                 202,
                 json!({"run_id":id,"status":state["status"],"poll":format!("/v1/runs/{id}")}),
             ),
@@ -262,14 +262,20 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
         return Ok(reply);
     }
     if req.method() == &Method::Post {
-        let id = req
+        let (id, action) = req
             .url()
             .strip_prefix("/v1/runs/")
-            .and_then(|s| s.strip_suffix("/approval"))
-            .filter(|id| !id.is_empty() && !id.contains('/'))
+            .and_then(|s| s.split_once('/'))
+            .filter(|(id, a)| !id.is_empty() && matches!(*a, "approval" | "stop" | "cancel"))
             .ok_or((404, "not_found"))?;
         let run = runs.lock().unwrap().find(id)?;
-        return Ok(json_reply(200, run.respond(&read_json(req)?, &actor)?));
+        let result = match action {
+            "stop" => run.stop(),
+            // Local admissions start immediately. There is no queued run to withdraw.
+            "cancel" => return Err((409, "run_not_cancellable")),
+            _ => run.respond(&read_json(req)?, &actor)?,
+        };
+        return Ok(json_reply(200, result));
     }
     if req.method() != &Method::Get {
         return Err((404, "not_found"));

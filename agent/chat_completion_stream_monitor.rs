@@ -11,6 +11,20 @@ pub enum MonitorEvent {
     Abandon(u64),
     Interrupted,
 }
+/// Use a monotonic clock shared across turns of a single agent.
+#[derive(Default)]
+pub(crate) struct ProbeWindow(Option<std::time::Instant>);
+impl ProbeWindow {
+    pub(crate) fn reserve(&mut self, now: std::time::Instant) -> bool {
+        if self.0.is_some_and(|last| {
+            now.saturating_duration_since(last) < std::time::Duration::from_secs(60)
+        }) {
+            return false;
+        }
+        self.0 = Some(now);
+        true
+    }
+}
 pub struct StreamingWaitMonitor {
     pub model: String,
     pub stale: f64,
@@ -240,6 +254,16 @@ crate::native::records::snapshot! {
 #[cfg(test)]
 mod stream_wait_tests {
     use super::*;
+    #[test]
+    fn probe_limits_monotonic_window() {
+        use std::time::{Duration, Instant};
+        let mut w = super::ProbeWindow::default();
+        let start = Instant::now();
+        assert!(w.reserve(start));
+        assert!(!w.reserve(start + Duration::from_millis(59999)));
+        assert!(w.reserve(start + Duration::from_secs(60)));
+        assert!(!w.reserve(start));
+    }
     #[test]
     fn progress_does_not_reset_lifetime() {
         let mut monitor = StreamingWaitMonitor::new("test".into(), 5., 10., 0.);

@@ -2262,6 +2262,7 @@ pub mod hermes_cli {
     pub mod heartbeat;
     pub mod home_data_layout;
     pub mod home_layout;
+    pub mod import_record;
     pub mod init_command;
     pub mod inline_http_middleware;
     pub mod input_sanitize;

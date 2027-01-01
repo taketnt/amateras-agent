@@ -132,6 +132,16 @@ fn parse_body(
     content_type: Option<&str>,
 ) -> Result<Option<Value>, u16> {
     let route = request.route;
+    if route.router == "transfer" && route.method == "POST" {
+        if bytes.is_empty() {
+            return Ok(Some(json!({})));
+        }
+        let body: Value = serde_json::from_slice(bytes).map_err(|_| 400u16)?;
+        if !body.is_object() {
+            return Err(400);
+        }
+        return Ok(Some(body));
+    }
     if bytes.is_empty() {
         return if route.required { Err(422) } else { Ok(None) };
     }

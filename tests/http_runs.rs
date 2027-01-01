@@ -2969,3 +2969,193 @@ fn queued_poll_cursor_survives_restart() {
     let s = s.restart("local-test");
     assert_eq!(s.event(&p, AUTH, 0)["event"], "run.interrupted");
 }
+
+mod busy_interrupt {
+    use super::*;
+    pub(super) const SESSION: &str =
+        "Authorization: Bearer local-test\r\nX-Hermes-Session-Key: work\r\n";
+    pub(super) fn begin(s: &mut Server, headers: &str) -> String {
+        let (code, _, raw) = s.request(RUNS, headers, r#"{"input":"head"}"#);
+        assert_eq!(code, 202, "{raw}");
+        let value: Value = serde_json::from_str(&raw).unwrap();
+        read_turn(s);
+        format!("{RUNS}/{}", value["run_id"].as_str().unwrap())
+    }
+    pub(super) fn submit(s: &Server, h: &str, body: Value, delivery: &str) -> String {
+        let (code, _, raw) = s.request(RUNS, h, &body.to_string());
+        assert_eq!(code, 202, "{raw}");
+        let result: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(result["delivery"], delivery);
+        format!("{RUNS}/{}", result["run_id"].as_str().unwrap())
+    }
+    pub(super) fn replace(s: &Server, h: &str, delivery: &str) -> String {
+        submit(
+            s,
+            h,
+            json!({"input":"replacement","if_busy":"interrupt"}),
+            delivery,
+        )
+    }
+    #[test]
+    fn idle() {
+        let s = Server::start();
+        let p = replace(&s, SESSION, "started");
+        assert_eq!(probe(&s, &p)["status"], "running");
+    }
+    #[test]
+    fn no_implicit_session() {
+        let (s, p) = fifo::blocked();
+        replace(&s, AUTH, "queued");
+        assert_eq!(probe(&s, &p)["status"], "running");
+    }
+    #[test]
+    fn unrelated_session() {
+        let mut s = Server::start();
+        let p = begin(&mut s, SESSION);
+        replace(
+            &s,
+            &format!("{AUTH}X-Hermes-Session-Key: other\r\n"),
+            "queued",
+        );
+        assert_eq!(probe(&s, &p)["status"], "running");
+    }
+    #[test]
+    fn session_is_private() {
+        let mut s = Server::start();
+        let h = format!("{AUTH}X-Hermes-Session-Key: private-name\r\n");
+        let p = begin(&mut s, &h);
+        let next = replace(&s, &h, "interrupted");
+        for path in [p, next] {
+            assert!(!probe(&s, &path).to_string().contains("private-name"));
+        }
+    }
+    #[test]
+    fn restart_replay() {
+        let mut s = Server::start();
+        begin(&mut s, SESSION);
+        let h = format!("{SESSION}Idempotency-Key: replace-once\r\n");
+        let next = replace(&s, &h, "interrupted");
+        let mut s = s.restart("local-test");
+        let another = begin(&mut s, SESSION);
+        assert_eq!(replace(&s, &h, "interrupted"), next);
+        assert_eq!(probe(&s, &another)["status"], "running");
+    }
+}
+
+mod interrupt_delivery {
+    use super::{busy_interrupt::*, *};
+    fn settle(s: &Server, p: &str) {
+        let event = s.event(p, AUTH, -1);
+        if event["event"] == "run.stopping" {
+            assert_eq!(
+                s.event(p, AUTH, event["seq"].as_i64().unwrap())["event"],
+                "run.cancelled"
+            );
+        } else {
+            assert_eq!(event["event"], "run.cancelled");
+        }
+    }
+    #[test]
+    fn late_reply_is_discarded() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let p = replace(&s, SESSION, "interrupted");
+        settle(&s, &head);
+        assert_eq!(probe(&s, &p)["status"], "queued");
+        writeln!(
+            s.0.stdin.as_mut().unwrap(),
+            "{}",
+            json!({"role":"assistant","content":"discard-me"})
+        )
+        .unwrap();
+        assert_eq!(read_turn(&mut s)["messages"][0]["content"], "replacement");
+        respond(&mut s);
+        let done = s.event(&p, AUTH, -1);
+        assert_eq!(done["output"], "ok");
+        assert!(!done.to_string().contains("discard-me"));
+    }
+    #[test]
+    fn cancel_while_reader_drains() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let p = replace(&s, SESSION, "interrupted");
+        settle(&s, &head);
+        assert_eq!(s.request(&format!("{p}/cancel"), AUTH, "{}").0, 200);
+        assert_eq!(probe(&s, &p)["reason"], "withdrawn");
+        let new = fifo::queue(&s, "replacement-2");
+        respond(&mut s);
+        assert_eq!(read_turn(&mut s)["messages"][0]["content"], "replacement-2");
+        respond(&mut s);
+        assert_eq!(s.event(&new, AUTH, -1)["output"], "ok");
+    }
+    #[test]
+    fn approval_is_released() {
+        let mut s = Server::start().policy("local-test", ASK, false);
+        let p = s.submit(SESSION, 1);
+        let a = s.event(&p, AUTH, -1);
+        let next = replace(&s, SESSION, "interrupted");
+        assert_eq!(s.answer(&p, AUTH, &a, "deny"), 409);
+        assert_eq!(s.event(&next, AUTH, -1)["event"], "run.completed");
+        assert_eq!(probe(&s, &p)["status"], "cancelled");
+    }
+    #[test]
+    fn failed_admission_keeps_head() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let b = json!({"input":"n","if_busy":"interrupt","previous_response_id":"missing"});
+        assert_eq!(s.request(RUNS, SESSION, &b.to_string()).0, 404);
+        assert_eq!(probe(&s, &head)["status"], "running");
+    }
+    #[test]
+    fn queue_limit_keeps_head() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        for _ in 0..8 {
+            fifo::queue(&s, "a");
+        }
+        assert_eq!(
+            s.request(RUNS, SESSION, r#"{"input":"b","if_busy":"interrupt"}"#)
+                .0,
+            429
+        );
+        assert_eq!(probe(&s, &head)["status"], "running");
+    }
+    #[test]
+    fn prior_waiter_has_priority() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        fifo::queue(&s, "first");
+        replace(&s, SESSION, "interrupted");
+        settle(&s, &head);
+        for m in ["first", "replacement"] {
+            respond(&mut s);
+            assert_eq!(read_turn(&mut s)["messages"][0]["content"], m);
+        }
+        respond(&mut s);
+    }
+    #[test]
+    fn retry_does_not_stop_replacement() {
+        let mut s = Server::start();
+        let head = begin(&mut s, SESSION);
+        let h = format!("{SESSION}Idempotency-Key: only-once\r\n");
+        let p = replace(&s, &h, "interrupted");
+        settle(&s, &head);
+        respond(&mut s);
+        read_turn(&mut s);
+        assert_eq!(replace(&s, &h, "interrupted"), p);
+        assert_eq!(probe(&s, &p)["status"], "running");
+        respond(&mut s);
+    }
+    #[test]
+    fn normal_stop_drains_input() {
+        let (mut s, head) = fifo::blocked();
+        let next = fifo::queue(&s, "next");
+        assert_eq!(s.request(&format!("{head}/stop"), AUTH, "{}").0, 200);
+        settle(&s, &head);
+        assert_eq!(probe(&s, &next)["status"], "queued");
+        assert_eq!(s.request(RUNS, AUTH, r#"{"input":"busy"}"#).0, 429);
+        respond(&mut s);
+        assert_eq!(read_turn(&mut s)["messages"][0]["content"], "next");
+        respond(&mut s);
+    }
+}

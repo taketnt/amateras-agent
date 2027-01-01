@@ -554,6 +554,25 @@ fn invoke(
 
 // stdin is a single ordered stream. Never write another request while a
 // cancelled reader still owns the old response, even across Agent instances.
+// A cancelled stream reader still owns its outstanding reply. The gateway
+// waits off the queue lock so callers can withdraw a waiting turn.
+static INPUT_BUSY: AtomicBool = AtomicBool::new(false);
+static RELEASE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static RELEASED: std::sync::Condvar = std::sync::Condvar::new();
+impl Stdio {
+    pub(crate) fn input_pending() -> bool {
+        INPUT_BUSY.load(Ordering::Acquire)
+    }
+    pub(crate) fn wait_for_input_release() {
+        let guard = RELEASE_LOCK.lock().unwrap();
+        drop(
+            RELEASED
+                .wait_while(guard, |_| Self::input_pending())
+                .unwrap(),
+        );
+    }
+}
+
 struct InputLease(&'static AtomicBool);
 impl InputLease {
     fn acquire(flag: &'static AtomicBool) -> Result<Self, String> {
@@ -564,7 +583,9 @@ impl InputLease {
 }
 impl Drop for InputLease {
     fn drop(&mut self) {
+        let _guard = RELEASE_LOCK.lock().unwrap();
         self.0.store(false, Ordering::Release);
+        RELEASED.notify_all();
     }
 }
 
@@ -580,7 +601,6 @@ fn send(
     use crate::agent::chat_completion_helpers::{
         interruptible_streaming_api_call, local_stream_deadlines,
     };
-    static BUSY: AtomicBool = AtomicBool::new(false);
     // A credential-free stdio replay can run without any home. An explicit
     // but invalid location must never silently disable pause enforcement.
     let user_key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
@@ -588,7 +608,7 @@ fn send(
         crate::agent::estop::Boundary::new(crate::amateras_constants::get_amateras_home()?, None)
             .check()?;
     }
-    let lease = InputLease::acquire(&BUSY)?;
+    let lease = InputLease::acquire(&INPUT_BUSY)?;
     let provider = options["provider"].as_str().unwrap_or_default();
     let overrides = &options["config"];
     let model = options["model"]

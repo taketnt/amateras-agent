@@ -222,6 +222,7 @@ pub(super) struct Run {
     state: Mutex<Live>,
     changed: Condvar,
     interrupts: Arc<crate::agent::interrupt_control::InterruptControl>,
+    session: Option<String>,
 }
 
 const WAIT: Duration = Duration::from_secs(120);
@@ -238,6 +239,7 @@ impl Run {
             }),
             changed: Condvar::new(),
             interrupts: Arc::default(),
+            session: None,
         }
     }
     pub fn snapshot(&self) -> Value {
@@ -398,7 +400,9 @@ impl Run {
     }
 
     pub fn stop(&self) -> Value {
-        let mut live = self.state.lock().unwrap();
+        self.stop_locked(&mut self.state.lock().unwrap())
+    }
+    fn stop_locked(&self, live: &mut Live) -> Value {
         match live.data["status"].as_str() {
             Some("waiting_for_approval") => {
                 Self::resume(&mut live.data);
@@ -632,7 +636,8 @@ struct Dispatcher {
 }
 impl Dispatcher {
     fn busy(&self) -> bool {
-        !self.waiting.is_empty()
+        Stdio::input_pending()
+            || !self.waiting.is_empty()
             || self
                 .current
                 .as_ref()
@@ -656,6 +661,9 @@ impl Dispatcher {
                 store.clone(),
                 work.gate,
             );
+            // The provider reader may outlive the cancelled agent. The next
+            // job remains withdrawable until that reply is fully discarded.
+            Stdio::wait_for_input_release();
             let mut q = queue.lock().unwrap();
             // A new admission may have replaced a terminal head before we
             // reacquired the lock. Only its own worker can drain that queue.
@@ -819,11 +827,12 @@ impl Runs {
         headers: &super::api_server::AdmissionHeaders,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
-        let queue_requested = match super::api_server_run_busy::parse_if_busy(&body) {
-            Ok(None) => false,
-            Ok(Some("queue")) => true,
-            _ => return Err((400, "invalid_if_busy")),
-        };
+        let policy = super::api_server_run_busy::parse_if_busy(&body)
+            .map_err(|_| (400, "invalid_if_busy"))?;
+        if policy == Some("steer") {
+            return Err((400, "invalid_if_busy"));
+        }
+        let queue_requested = policy.is_some();
         let key = &headers.idempotency;
         let mut identity = json!({"body":body,"gateway_session_key":headers.session});
         if let Some(id) = request.context_id.as_deref() {
@@ -860,7 +869,7 @@ impl Runs {
         if queue.waiting.len() >= MAX_WAITING {
             return Err((429, "run_queue_full"));
         }
-        let delivery = if busy { "queued" } else { "started" };
+
         let mut history = request.history.clone();
         // Resolve the head only for a new admission. Replaying a completed
         // request must never move an active conversation backwards.
@@ -906,11 +915,37 @@ impl Runs {
         });
         let timestamp = now();
         let id = self.store.new_id().map_err(|_| STORAGE)?;
+        // Only an explicit named run in the same session may interrupt
+        // the current head. Hold its lock through durable admission so
+        // failed requests and retries can never stop unrelated work.
+        let session = (!request.chat && !request.responses && !headers.session.is_empty())
+            .then(|| headers.session.clone());
+        let target = queue.current.clone().filter(|head| {
+            busy && policy == Some("interrupt") && session.is_some() && session == head.session
+        });
+        let mut locked = target
+            .as_ref()
+            .map(|head| head.state.lock().unwrap())
+            .filter(|live| {
+                matches!(
+                    live.data["status"].as_str(),
+                    Some("running" | "waiting_for_approval")
+                )
+            });
+        let delivery = if locked.is_some() {
+            "interrupted"
+        } else if busy {
+            "queued"
+        } else {
+            "started"
+        };
         let mut state = json!({"run_id":id,"object":"hermes.run","status":if busy{"queued"}else{"running"},"created_at":timestamp,"updated_at":timestamp});
         if queue_requested {
             state["delivery"] = delivery.into();
         }
-        let run = Arc::new(Run::new(state.clone()));
+        let mut local = Run::new(state.clone());
+        local.session = session;
+        let run = Arc::new(local);
         run.state.lock().unwrap().responses = request.local_stream(&state);
         if busy {
             run.state
@@ -954,6 +989,10 @@ impl Runs {
             )
             .map_err(|_| STORAGE)?;
 
+        if let (Some(head), Some(live)) = (&target, locked.as_mut()) {
+            head.stop_locked(live);
+        }
+        drop(locked);
         let work = Work {
             run: run.clone(),
             input: request.input.clone(),
@@ -980,7 +1019,7 @@ impl Runs {
                 return Err((503, "worker_unavailable"));
             }
         }
-        let mut accepted = accepted_response(&id, delivery, false).0;
+        let mut accepted = accepted_response(&id, if busy { "queued" } else { "started" }, false).0;
         if queue_requested {
             accepted["delivery"] = delivery.into();
         }

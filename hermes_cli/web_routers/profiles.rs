@@ -314,3 +314,445 @@ crate::native::inputs::normalized! {
         display_name_strip ["display_name"] trim false true => "",
     }
 }
+
+use crate::hermes_cli::{
+    dashboard_auth::base::Source,
+    web_deps::{Host, Invocation},
+    web_server_sessions::{History, Response, Storage},
+};
+use rusqlite::Connection;
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// Profile selection is limited to stores already opened by the host.
+/// A missing database, known corruption and a transient failure have
+/// different effects on the sidebar's retry UI.
+#[derive(Clone, Copy)]
+pub enum ProfileStore<'a> {
+    Open(&'a Connection),
+    Empty,
+    Corrupt,
+    Unavailable,
+}
+pub struct ProfileSessions<'a> {
+    pub profiles: BTreeMap<String, ProfileStore<'a>>,
+    pub now: f64,
+}
+fn selector(op: &str) -> Option<&'static str> {
+    match op {
+        "get_profiles_sessions" => Some("profile"),
+        "get_profiles_sessions_sidebar" => Some("recents_profile"),
+        _ => None,
+    }
+}
+fn folded(text: &str) -> String {
+    text.to_lowercase()
+        .replace('\u{307}', "")
+        .replace('ı', "i")
+        .replace('ß', "ss")
+        .replace('ς', "σ")
+}
+fn recent(row: &Value, key: &str) -> f64 {
+    row[key]
+        .as_f64()
+        .or_else(|| row["started_at"].as_f64())
+        .unwrap_or_default()
+}
+fn sort(rows: &mut [Value], key: &str) {
+    rows.sort_by(|a, b| recent(b, key).total_cmp(&recent(a, key)))
+}
+fn window(rows: Vec<Value>, offset: usize, limit: usize) -> Vec<Value> {
+    rows.into_iter()
+        .skip(offset)
+        .enumerate()
+        .filter_map(|(i, row)| (i < limit || row["pinned"] == true).then_some(row))
+        .collect()
+}
+fn excluded(args: &Value, key: &str, row: &Value) -> bool {
+    args[key]
+        .as_str()
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .any(|s| !s.is_empty() && row["source"] == s)
+}
+fn cap(args: &Value, key: &str, default: i64) -> usize {
+    args[key].as_i64().unwrap_or(default).clamp(1, 500) as usize
+}
+
+#[derive(Default)]
+struct Report {
+    errors: Vec<Value>,
+    storage: BTreeMap<String, &'static str>,
+    failed: BTreeMap<String, Value>,
+    totals: BTreeMap<String, usize>,
+    usage: BTreeMap<String, Value>,
+    truncated: BTreeMap<String, bool>,
+    sessions: Vec<Value>,
+    pins: Vec<Value>,
+    cron: Vec<Value>,
+    messaging: Vec<Value>,
+    successes: usize,
+}
+impl Report {
+    fn fail(&mut self, name: &str) {
+        let error = "session store unavailable";
+        self.errors.push(json!({"profile":name,"error":error}));
+        self.failed.insert(
+            name.into(),
+            json!({"failed":true,"retry":true,"error":error}),
+        );
+    }
+    fn append(&mut self, name: &str, mut page: ProfilePage, args: &Value, sidebar: bool) {
+        self.successes += 1;
+        if !sidebar {
+            self.totals.insert(name.to_string(), page.total);
+            self.sessions.append(&mut page.sessions);
+            self.pins.append(&mut page.pins);
+            return;
+        }
+        let mut cron = vec![];
+        let mut messaging = vec![];
+        let mut recents = vec![];
+        for row in page.sessions {
+            if row["source"] == "cron" {
+                cron.push(row.clone())
+            }
+            if !excluded(args, "messaging_exclude", &row) {
+                messaging.push(row.clone())
+            }
+            if !excluded(args, "recents_exclude", &row) {
+                recents.push(row)
+            }
+        }
+        let size = cap(args, "recents_limit", 20);
+        self.truncated.insert(name.into(), recents.len() >= size);
+        self.usage.insert(
+            name.into(),
+            json!({"sessions":recents.len(),"tokens":page.tokens,"cost_usd":page.cost}),
+        );
+        self.sessions.extend(window(recents, 0, size));
+        self.cron
+            .extend(window(cron, 0, cap(args, "cron_limit", 50)));
+        self.messaging
+            .extend(window(messaging, 0, cap(args, "messaging_limit", 100)));
+    }
+    fn list(mut self, args: &Value, search: &str) -> Value {
+        let key = if args["order"] == "created" {
+            "started_at"
+        } else {
+            "last_active"
+        };
+        let offset = args["offset"].as_u64().unwrap_or_default() as usize;
+        let limit = args["limit"].as_u64().unwrap_or(20) as usize;
+        sort(&mut self.sessions, key);
+        let mut rows = window(self.sessions, offset, limit);
+        sort(&mut self.pins, key);
+        rows.extend(self.pins);
+        let mut result = json!({"sessions":rows,"total":self.totals.values().sum::<usize>(),
+            "profile_totals":self.totals,"errors":self.errors,"storage":self.storage,"limit":limit,"offset":offset});
+        if !search.is_empty() {
+            result["search"] = search.into()
+        }
+        result
+    }
+    fn sidebar(self, args: &Value) -> Value {
+        let mut result = json!({"errors":self.errors,"storage":self.storage});
+        let failed = self.successes == 0 && !self.failed.is_empty();
+        if !failed && !self.failed.is_empty() {
+            result["profiles_failed"] = json!(self.failed)
+        }
+        for (key, mut rows, limit) in [
+            ("recents", self.sessions, cap(args, "recents_limit", 20)),
+            ("cron", self.cron, cap(args, "cron_limit", 50)),
+            (
+                "messaging",
+                self.messaging,
+                cap(args, "messaging_limit", 100),
+            ),
+        ] {
+            let total = rows.len();
+            let mut part = if failed {
+                json!({"failed":true,"retry":true,"errors":self.errors})
+            } else {
+                sort(&mut rows, "last_active");
+                json!({"sessions":window(rows,0,limit)})
+            };
+            if key == "recents" {
+                part["profiles_usage"] = json!(self.usage);
+                part["profiles_truncated"] = json!(self.truncated);
+            }
+            if key == "messaging" {
+                part["total"] = total.into()
+            }
+            if !failed && !self.failed.is_empty() {
+                part["profiles_failed"] = json!(self.failed);
+                part["errors"] = json!(self.errors);
+            }
+            result[key] = part;
+        }
+        result
+    }
+}
+
+#[derive(Default)]
+struct ProfilePage {
+    sessions: Vec<Value>,
+    pins: Vec<Value>,
+    tokens: u64,
+    cost: f64,
+    total: usize,
+}
+
+// A cleanup candidate must not be returned if its family could include a
+// pinned record. This is a read-only filter and never authorizes deletion.
+fn pinned_families(db: &Connection) -> Result<HashSet<String>, u16> {
+    let mut links: HashMap<String, Vec<String>> = HashMap::new();
+    let mut stack = vec![];
+    let mut stmt = db
+        .prepare(
+            "SELECT id,parent_session_id,pinned,CASE WHEN json_valid(model_config)
+        THEN json_extract(model_config,'$._delegate_from') END FROM sessions",
+        )
+        .available()?;
+    let mut rows = stmt.query([]).available()?;
+    while let Some(row) = rows.next().available()? {
+        let id: String = row.get(0).available()?;
+        if row
+            .get::<_, Option<bool>>(2)
+            .available()?
+            .unwrap_or_default()
+        {
+            stack.push(id.clone())
+        }
+        for index in [1, 3] {
+            if let Some(parent) = row
+                .get::<_, Option<String>>(index)
+                .available()?
+                .filter(|s| !s.is_empty())
+            {
+                links.entry(parent.clone()).or_default().push(id.clone());
+                links.entry(id.clone()).or_default().push(parent);
+            }
+        }
+    }
+    let mut seen = HashSet::new();
+    while let Some(id) = stack.pop() {
+        if seen.insert(id.clone()) {
+            stack.extend(links.remove(&id).unwrap_or_default())
+        }
+    }
+    Ok(seen)
+}
+
+fn usage(db: &Connection, name: &str) -> Result<(u64, f64), u16> {
+    let mut stmt = db
+        .prepare("SELECT name FROM pragma_table_info('sessions')")
+        .available()?;
+    let names = stmt
+        .query_map([], |r| r.get::<_, String>(0))
+        .available()?
+        .collect::<rusqlite::Result<HashSet<_>>>()
+        .available()?;
+    let column = |k: &str| {
+        if names.contains(k) {
+            format!("coalesce({k},0)")
+        } else {
+            "0".into()
+        }
+    };
+    let cost = if names.contains("actual_cost_usd") {
+        format!("coalesce(actual_cost_usd,{})", column("estimated_cost_usd"))
+    } else {
+        column("estimated_cost_usd")
+    };
+    let sql = format!(
+        "SELECT coalesce(sum({}+{}),0),coalesce(sum({cost}),0) FROM sessions WHERE
+        (profile_name IS NULL OR profile_name=?1) AND hidden=0 AND archived IN (0,1)",
+        column("input_tokens"),
+        column("output_tokens")
+    );
+    db.query_row(&sql, [name], |r| Ok((r.get(0)?, r.get(1)?)))
+        .available()
+}
+
+impl ProfileSessions<'_> {
+    fn page(
+        &self,
+        db: &Connection,
+        name: &str,
+        args: &Value,
+        sidebar: bool,
+        search: &str,
+    ) -> Result<ProfilePage, u16> {
+        let tx = db.unchecked_transaction().available()?;
+        let history = History {
+            db: &tx,
+            profile: name,
+            now: self.now,
+        };
+        let mut query = if sidebar {
+            json!({"order":"recent","min_messages":1,"archived":"exclude"})
+        } else {
+            args.clone()
+        };
+        let before = args["active_before"].as_f64();
+        let max = args["max_messages"].as_u64();
+        let omit = args["exclude_pinned"] == true;
+        let backfill = query["archived"] == "only"
+            && search.is_empty()
+            && before.is_none()
+            && max.is_none()
+            && !omit;
+        if backfill {
+            query["archived"] = "include".into()
+        }
+        let pinned = if omit {
+            pinned_families(&tx)?
+        } else {
+            HashSet::new()
+        };
+        let mut page = ProfilePage::default();
+        if sidebar {
+            (page.tokens, page.cost) = usage(&tx, name)?
+        }
+        let key = if query["order"] == "created" {
+            "started_at"
+        } else {
+            "last_active"
+        };
+        for mut row in history.collection_rows(&query)? {
+            if backfill && row["archived"] != true {
+                if row["pinned"] == true {
+                    history.decorate(&mut row, args["full"] == true)?;
+                    page.pins.push(row)
+                }
+                continue;
+            }
+            if !search.is_empty() {
+                history.decorate(&mut row, false)?
+            }
+            if !search.is_empty()
+                && !["id", "preview", "title"]
+                    .iter()
+                    .any(|k| row[*k].as_str().is_some_and(|s| folded(s).contains(search)))
+            {
+                continue;
+            }
+            if before.is_some_and(|t| {
+                let a = recent(&row, "last_active");
+                a <= 0. || a >= t
+            }) || max.is_some_and(|m| row["message_count"].as_u64().unwrap_or_default() > m)
+                || row["id"].as_str().is_some_and(|id| pinned.contains(id))
+            {
+                continue;
+            }
+            page.sessions.push(row)
+        }
+        sort(&mut page.sessions, key);
+        page.total = page.sessions.len();
+        // A global window never needs a non-pinned row past the same
+        // prefix of a profile. Fetch prompts only for candidates.
+        if !sidebar {
+            let limit = args["limit"].as_u64().unwrap_or(20) as usize;
+            let offset = args["offset"].as_u64().unwrap_or_default() as usize;
+            page.sessions = window(page.sessions, 0, offset.saturating_add(limit));
+        }
+        let mut counts = [0usize; 3];
+        for row in &mut page.sessions {
+            if sidebar {
+                let mut show = row["pinned"] == true;
+                for (i, (selected, limit)) in [
+                    (
+                        !excluded(args, "recents_exclude", row),
+                        cap(args, "recents_limit", 20),
+                    ),
+                    (row["source"] == "cron", cap(args, "cron_limit", 50)),
+                    (
+                        !excluded(args, "messaging_exclude", row),
+                        cap(args, "messaging_limit", 100),
+                    ),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    if selected {
+                        show |= counts[i] < limit;
+                        counts[i] += 1
+                    }
+                }
+                if !show {
+                    continue;
+                }
+            }
+            if search.is_empty() || args["full"] == true {
+                history.decorate(row, args["full"] == true)?
+            }
+        }
+        tx.commit().available()?;
+        Ok(page)
+    }
+}
+impl Host for ProfileSessions<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        let Some(key) = selector(call.request.route.operation) else {
+            return false;
+        };
+        call.request.route.method == "GET"
+            && call.principal.is_some_and(|p| {
+                p.valid()
+                    && matches!(p.source, Source::Session | Source::Bearer | Source::Native)
+                    && p.profile.as_deref().is_none_or(|own| {
+                        own != "all" && call.request.query.get(key).is_some_and(|s| s == own)
+                    })
+            })
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Response {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        if !self.now.is_finite() {
+            return Err(503);
+        }
+        let key = selector(call.request.route.operation).ok_or(403u16)?;
+        let sidebar = key == "recents_profile";
+        let args = call.arguments()?;
+        if !sidebar
+            && (!matches!(args["order"].as_str(), Some("recent" | "created"))
+                || !matches!(
+                    args["archived"].as_str(),
+                    Some("include" | "exclude" | "only")
+                ))
+        {
+            return Err(400);
+        }
+        let target = args[key]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("all");
+        let search = folded(args["search"].as_str().unwrap_or_default().trim());
+        let mut report = Report::default();
+        for (name, store) in &self.profiles {
+            if target != "all" && target != name {
+                continue;
+            }
+            match store {
+                ProfileStore::Empty => report.append(name, ProfilePage::default(), &args, sidebar),
+                ProfileStore::Unavailable => report.fail(name),
+                ProfileStore::Corrupt => {
+                    report.storage.insert(name.clone(), "corrupt");
+                }
+                ProfileStore::Open(db) => match self.page(db, name, &args, sidebar, &search) {
+                    Ok(page) => report.append(name, page, &args, sidebar),
+                    Err(_) => report.fail(name),
+                },
+            }
+        }
+        Ok(if sidebar {
+            report.sidebar(&args)
+        } else {
+            report.list(&args, &search)
+        })
+    }
+}

@@ -860,7 +860,34 @@ pub struct CompletionRequest {
     pub chat: bool,
     pub include_usage: bool,
 }
+pub(super) fn failed_response(state: &Value) -> Value {
+    let id = format!("resp_{}", state["run_id"].as_str().unwrap_or_default());
+    let mut env = response_envelope(
+        &id,
+        LOCAL_MODEL,
+        state["created_at"].as_f64().unwrap_or_default() as u64,
+        "failed",
+        &[],
+        &state["usage"],
+    );
+    let code = if state["status"] == "waiting_for_approval" {
+        "approval_required"
+    } else {
+        "run_error"
+    };
+    env["error"] = json!({"type":"server_error","code":code,"message":"Run did not complete","run_id":state["run_id"]});
+    env["store"] = true.into();
+    env
+}
+
 impl CompletionRequest {
+    pub(super) fn initial_response(&self, state: &Value) -> Result<Value, &'static str> {
+        let (id, created) = self.identity(state)?;
+        let mut env =
+            response_envelope(&id, LOCAL_MODEL, created, "in_progress", &[], &Value::Null);
+        env["store"] = self.store.into();
+        Ok(env)
+    }
     pub fn parse(body: &Value, chat: bool) -> Result<Self, &'static str> {
         Self::parse_local(body, chat, false)
     }
@@ -1097,8 +1124,7 @@ impl CompletionRequest {
                 None,
             ));
         }
-        let mut env = response_envelope(&id, "amateras", created, "in_progress", &[], &Value::Null);
-        env["store"] = self.store.into();
+        let env = self.initial_response(state)?;
         sse_frame(&json!({"type":"response.created","response":env,"sequence_number":0}))
     }
     /// Emit only the committed answer. Drafts can be invalidated by approval, a retry, or a failed write.
@@ -1115,18 +1141,14 @@ impl CompletionRequest {
             return Err("run not terminal");
         }
         if state["status"] != "completed" {
-            let code = if state["status"] == "waiting_for_approval" {
-                "approval_required"
-            } else {
-                "run_error"
-            };
-            let error = json!({"type":"server_error","code":code,"message":"Run did not complete","run_id":state["run_id"]});
+            let mut env = failed_response(state);
             if self.chat {
-                return Ok(format!("data: {}\n\n{SSE_DONE}", json!({"error":error})));
+                return Ok(format!(
+                    "data: {}\n\n{SSE_DONE}",
+                    json!({"error":env["error"]})
+                ));
             }
-            let mut env =
-                response_envelope(&id, "amateras", created, "failed", &[], &state["usage"]);
-            env["error"] = error;
+            env["store"] = self.store.into();
             return sse_frame(
                 &json!({"type":"response.failed","sequence_number":emitted+1,"response":env}),
             );

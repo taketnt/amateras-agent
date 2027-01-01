@@ -2107,7 +2107,7 @@ fn channel_headers_discovery_and_unkeyed_request() {
 
 mod response_lifecycle {
     use super::*;
-    fn open(s: &Server, body: &str, headers: &str) -> BufReader<TcpStream> {
+    pub(super) fn open(s: &Server, body: &str, headers: &str) -> BufReader<TcpStream> {
         let mut client = TcpStream::connect(&s.1).unwrap();
         client
             .set_read_timeout(Some(Duration::from_secs(5)))
@@ -2123,7 +2123,7 @@ mod response_lifecycle {
         }
         r
     }
-    fn next(r: &mut BufReader<TcpStream>, seq: usize, kind: &str) -> Value {
+    pub(super) fn next(r: &mut BufReader<TcpStream>, seq: usize, kind: &str) -> Value {
         let wire = event_chunk(r);
         assert!(wire.starts_with(&format!("event: {kind}\n")), "{wire}");
         assert!(!wire.contains("private-marker"));
@@ -2291,5 +2291,109 @@ mod response_projection {
         let v = s.finish(&json!({"failed":true})).unwrap();
         assert_eq!(v["status"], "failed");
         assert_eq!(s.events(), response_frames(&v).unwrap());
+    }
+}
+
+mod pending_responses {
+    use super::*;
+    fn begin(s: &Server, store: bool) -> (BufReader<TcpStream>, Value) {
+        let body = json!({"input":"private-question","store":store,"stream":true});
+        let mut r = super::response_lifecycle::open(s, &body.to_string(), AUTH);
+        let env =
+            super::response_lifecycle::next(&mut r, 0, "response.created")["response"].clone();
+        assert_eq!(env["store"], store);
+        (r, env)
+    }
+    fn get(s: &Server, env: &Value) -> Value {
+        let (code, _, data) = s.request(&response_path(env), AUTH, "");
+        assert_eq!(code, 200, "{data}");
+        assert!(!data.contains("private-question"));
+        serde_json::from_str(&data).unwrap()
+    }
+    fn finish(s: &mut Server, r: &mut BufReader<TcpStream>) -> Value {
+        respond(s);
+        let out = event_chunk(r);
+        frames("text/event-stream", &out).last().unwrap()["response"].clone()
+    }
+    #[test]
+    fn created_already_resolves() {
+        let mut s = Server::start();
+        let (mut r, env) = begin(&s, true);
+        assert_eq!(get(&s, &env), env);
+        assert_eq!(s.request(&response_path(&env), "", "").0, 401);
+        let final_value = finish(&mut s, &mut r);
+        assert_eq!(final_value["status"], "completed");
+        assert_eq!(get(&s, &env), final_value);
+    }
+    #[test]
+    fn ephemeral_is_never_retrievable() {
+        let mut s = Server::start();
+        let (mut r, env) = begin(&s, false);
+        let p = response_path(&env);
+        assert_eq!(s.request(&p, AUTH, "").0, 404);
+        assert_eq!(s.method("DELETE", &p, AUTH, "").0, 404);
+        assert_eq!(finish(&mut s, &mut r)["store"], false);
+        assert_eq!(s.request(&p, AUTH, "").0, 404);
+    }
+    #[test]
+    fn delete_during_execution_is_final() {
+        let mut s = Server::start();
+        let (mut r, env) = begin(&s, true);
+        let p = response_path(&env);
+        assert_eq!(s.method("DELETE", &p, AUTH, "").0, 200);
+        assert_eq!(s.request(&p, AUTH, "").0, 404);
+        assert_eq!(finish(&mut s, &mut r)["status"], "completed");
+        assert_eq!(s.restart("local-test").request(&p, AUTH, "").0, 404);
+    }
+    #[test]
+    fn crash_is_terminal_and_cannot_be_continued() {
+        let s = Server::start();
+        let (_r, env) = begin(&s, true);
+        let s = s.restart("local-test");
+        let v = get(&s, &env);
+        assert_eq!(v["status"], "failed");
+        assert_eq!(v["error"]["code"], "run_error");
+        assert_eq!(v["output"], json!([]));
+        let body = json!({"input":"more","previous_response_id":v["id"]});
+        assert_eq!(s.request(RESP, AUTH, &body.to_string()).0, 404);
+    }
+    #[test]
+    fn restart_with_new_token_keeps_old_scope() {
+        let s = Server::start();
+        let (_r, env) = begin(&s, true);
+        let s = s.restart("second-token");
+        let auth = "Authorization: Bearer second-token\r\n";
+        assert_eq!(s.request(&response_path(&env), auth, "").0, 404);
+        assert_eq!(get(&s.restart("local-test"), &env)["status"], "failed");
+    }
+    #[test]
+    fn deleted_on_restart_stays_absent() {
+        let s = Server::start();
+        let (_r, env) = begin(&s, true);
+        let path = response_path(&env);
+        assert_eq!(s.method("DELETE", &path, AUTH, "").0, 200);
+        assert_eq!(s.restart("local-test").request(&path, AUTH, "").0, 404);
+    }
+    #[test]
+    fn progress_is_metadata_only() {
+        let mut s = Server::start();
+        let (mut r, env) = begin(&s, true);
+        send_calls(
+            &mut s,
+            vec![tool_call(
+                "aa",
+                json!({"todos":[{"id":"1","content":"private-marker"}]}),
+            )],
+        );
+        for _ in 0..4 {
+            event_chunk(&mut r);
+        }
+        let partial = get(&s, &env);
+        assert_eq!(partial["status"], "in_progress");
+        assert!(!partial.to_string().contains("private-marker"));
+        assert_eq!(partial["output"].as_array().unwrap().len(), 2);
+        let done = finish(&mut s, &mut r);
+        assert_eq!(done["output"][0], partial["output"][0]);
+        assert_eq!(get(&s, &env), done);
     }
 }

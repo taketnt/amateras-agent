@@ -143,6 +143,35 @@ fn invalid_completion() -> Failure {
     rpc_error(&json!({"message":"invalid_gateway_result"}))
 }
 
+/// Presentation fields from the gateway's redacted client configuration.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct DisplaySettings {
+    pub timestamps: Option<bool>,
+    pub paste_lines: Option<usize>,
+    pub paste_chars: Option<usize>,
+}
+
+impl DisplaySettings {
+    fn parse(result: &Value) -> Result<Self, Failure> {
+        fn limit(value: &Value) -> Option<usize> {
+            if let Some(text) = value.as_str() {
+                return text.trim().parse().ok();
+            }
+            let n = value.as_f64()?;
+            (n >= 0.0 && n < usize::MAX as f64).then(|| n.round() as usize)
+        }
+        let config = &result["config"];
+        if !config.is_object() {
+            return Err(rpc_error(&json!({"message":"invalid_gateway_result"})));
+        }
+        Ok(Self {
+            timestamps: config["display"]["timestamps"].as_bool(),
+            paste_lines: limit(&config["paste_collapse_threshold"]),
+            paste_chars: limit(&config["paste_collapse_char_threshold"]),
+        })
+    }
+}
+
 pub struct GatewayClient<T> {
     pub transport: T,
     sequence: u64,
@@ -189,6 +218,16 @@ impl<T: Transport> GatewayClient<T> {
             reply_surface_supported: false,
             observe_computer_supported: false,
         }
+    }
+
+    /// Fetch only for the named session. Never retry at profile scope.
+    pub fn display_settings(&mut self, session: &str) -> Result<DisplaySettings, Failure> {
+        let params = json!({"key":"full", "session_id":session});
+        if !display_read("config.get", &params) {
+            return Err(Failure::NotSent);
+        }
+        let response = self.call_checked("config.get", params, Some(5))?;
+        DisplaySettings::parse(&response)
     }
 
     fn project_query<R: Spec>(&mut self, method: &str, p: Value) -> Result<Checked<R>, Failure> {
@@ -724,6 +763,56 @@ fn project_read(method: &str, p: &Value) -> bool {
     }
 }
 
+fn display_read(method: &str, p: &Value) -> bool {
+    method == "config.get"
+        && p.as_object().is_some_and(|fields| fields.len() == 2)
+        && p["key"] == "full"
+        && p["session_id"].as_str().is_some_and(|s| {
+            !s.trim().is_empty() && s.len() <= 512 && !s.chars().any(char::is_control)
+        })
+}
+
+#[test]
+fn display_read_requires_exact_session_and_read_method() {
+    let request = json!({"session_id":"s","key":"full"});
+    assert!(display_read("config.get", &request));
+    assert!(!display_read("config.set", &request));
+    for invalid in [
+        json!({"key":"full"}),
+        json!({"key":"full","session_id":" "}),
+        json!({"key":"full","session_id":"s\n"}),
+        json!({"key":"full","session_id":"s".repeat(513)}),
+        json!({"key":"full","session_id":"s","profile":"other"}),
+        json!({"key":"full","session_id":"s","cwd":"other"}),
+        json!({"key":"other","session_id":"s"}),
+    ] {
+        assert!(!display_read("config.get", &invalid));
+    }
+}
+
+#[test]
+fn display_settings_extract_only_typed_presentation_fields() {
+    let response = json!({"config":{
+        "display":{"timestamps":false}, "paste_collapse_threshold":"0",
+        "paste_collapse_char_threshold":10.6, "unrelated":"ignored"
+    }});
+    assert_eq!(
+        DisplaySettings::parse(&response).unwrap(),
+        DisplaySettings {
+            timestamps: Some(false),
+            paste_lines: Some(0),
+            paste_chars: Some(11)
+        }
+    );
+    let invalid = json!({"config":{"display":{"timestamps":"yes"},
+        "paste_collapse_threshold":-1,"paste_collapse_char_threshold":"bad"}});
+    assert_eq!(
+        DisplaySettings::parse(&invalid).unwrap(),
+        DisplaySettings::default()
+    );
+    assert!(DisplaySettings::parse(&json!({"config":null})).is_err());
+}
+
 fn preference_request(method: &str, p: &Value) -> bool {
     if !matches!(method, "config.get" | "config.set") {
         return false;
@@ -774,6 +863,7 @@ impl Transport for Socket {
             return false;
         }
         if COMMAND_METHODS.contains(&method)
+            || display_read(method, params)
             || preference_request(method, params)
             || project_read(method, params)
         {

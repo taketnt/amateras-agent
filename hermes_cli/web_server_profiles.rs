@@ -122,3 +122,60 @@ pub fn merge_auxiliary(mut models: Vec<Value>, aux: &[Value]) -> (Vec<Value>, Ve
     }
     (models, tasks)
 }
+
+/// Refresh installed badges from the profile lock without exposing local paths or credentials.
+pub fn installed_hub_identifiers(lock: &Value) -> Value {
+    let mut out = serde_json::Map::new();
+    let mut aliases = Vec::new();
+    if let Some(rows) = lock["installed"].as_object() {
+        for (folder, item) in rows {
+            let Some(key) = item["identifier"].as_str().filter(|s| !s.trim().is_empty()) else {
+                continue;
+            };
+            let public = serde_json::json!({"name":item["name"].as_str().unwrap_or(folder),
+ "trust_level":item["trust_level"].as_str(),"scan_verdict":item["scan_verdict"].as_str()});
+            if item["source"] == "clawhub" {
+                let slug = match key.split_once('/') {
+                    Some((prefix, slug)) if prefix == "clawhub" || prefix.starts_with('@') => slug,
+                    Some(_) => "",
+                    None => key,
+                };
+                if !slug.is_empty()
+                    && slug
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+                {
+                    aliases.push((format!("clawhub/{slug}"), public.clone()));
+                }
+            }
+            out.insert(key.to_owned(), public);
+        }
+    }
+    for (key, row) in aliases {
+        out.entry(key).or_insert(row);
+    }
+    Value::Object(out)
+}
+
+/// Local action log key. The digest distinguishes profiles and identifiers sharing a slug.
+pub fn hub_action_name(verb: &str, key: &str, profile: &str) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    if !matches!(verb, "install" | "uninstall") {
+        return None;
+    }
+    let mut slug = key
+        .to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    slug.truncate(48);
+    if slug.is_empty() {
+        slug = "skill".into()
+    }
+    let digest = format!(
+        "{:x}",
+        Sha256::digest(format!("{}:{key}", profile.trim().to_lowercase()))
+    );
+    Some(format!("skills-{verb}-{slug}-{}", &digest[..8]))
+}

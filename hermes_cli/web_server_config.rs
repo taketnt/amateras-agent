@@ -719,3 +719,320 @@ pub fn assign_model(profile: &ModelProfile<'_>, body: &Value) -> Result<Value, u
     }
     Ok(reply)
 }
+use super::{
+    config::is_secret_config_key, config_store::merge_user_config, web_models::valid_unset,
+};
+
+/// Host grants exact leaf paths, never a prefix. Dotted personality names
+/// stay one segment. Route changes belong to the model assignment API.
+pub trait ConfigPolicy {
+    fn writable(&self, path: &[&str], value: &Value) -> bool;
+    fn locked(&self, _path: &[&str]) -> bool {
+        false
+    }
+    fn options(&self, _field: &str) -> Vec<String> {
+        vec![]
+    }
+    fn approvals_changed(&self) {}
+    fn egress_status(&self) -> Result<String, u16> {
+        Err(503)
+    }
+}
+fn sensitive(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase().replace(['-', '_'], "");
+    is_secret_config_key(name)
+        || matches!(
+            lower.as_str(),
+            "apikey"
+                | "auth"
+                | "authorization"
+                | "accesstoken"
+                | "refreshtoken"
+                | "privatekey"
+                | "clientsecret"
+                | "headers"
+                | "extraheaders"
+                | "credentials"
+                | "env"
+                | "environment"
+                | "cookies"
+                | "cookie"
+                | "password"
+                | "secret"
+                | "token"
+        )
+}
+fn visible(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .filter(|(key, _)| !key.starts_with('_'))
+                .map(|(key, v)| {
+                    let view = if sensitive(key) && !v.is_null() && v != "" {
+                        json!("«redacted:***»")
+                    } else {
+                        visible(v)
+                    };
+                    (key.clone(), view)
+                })
+                .collect(),
+        ),
+        Value::Array(rows) => Value::Array(rows.iter().map(visible).collect()),
+        Value::String(s)
+            if s.contains("://")
+                && s.split_once("://")
+                    .is_some_and(|(_, rest)| rest.contains(['@', '?', '#'])) =>
+        {
+            json!("«redacted:***»")
+        }
+        _ => value.clone(),
+    }
+}
+
+pub fn config_for_web(raw: &Value, defaults: Option<&Value>) -> Result<Value, u16> {
+    if !raw.is_object() {
+        return Err(503);
+    }
+    let mut out = if let Some(d) = defaults {
+        merge_user_config(d, raw.clone())
+    } else {
+        raw.clone()
+    };
+    let model = &out["model"];
+    let length = model["context_length"].as_u64().unwrap_or(0);
+    if model.is_object() {
+        out["model"] = json!(model
+            .get("default")
+            .or_else(|| model.get("name"))
+            .and_then(Value::as_str)
+            .unwrap_or_default())
+    }
+    out["model_context_length"] = json!(length);
+    Ok(visible(&out))
+}
+
+pub fn schema_for_profile(policy: &dyn ConfigPolicy) -> Value {
+    let mut result = default_schema();
+    for name in [
+        "terminal.backend",
+        "memory.provider",
+        "context.engine",
+        "voice.provider",
+        "stt.provider",
+        "tts.provider",
+    ] {
+        let choices = policy.options(name);
+        if choices.is_empty() {
+            continue;
+        }
+        let f = section(&mut result["fields"], name);
+        let mut ids = f["options"].as_array().cloned().unwrap_or_default();
+        for choice in choices {
+            let id = choice.trim();
+            if !id.is_empty() && !id.chars().any(char::is_control) && !ids.iter().any(|v| v == id) {
+                ids.push(json!(id))
+            }
+        }
+        if !ids.is_empty() {
+            f["options"] = json!(ids);
+            f["type"] = json!("select");
+            if f.get("category").is_none() {
+                f["category"] = json!(name.split('.').next().unwrap_or_default())
+            }
+        }
+    }
+    result
+}
+
+fn require_edit(policy: &dyn ConfigPolicy, path: &[&str], value: &Value) -> Result<(), u16> {
+    if (1..=path.len()).any(|i| policy.locked(&path[..i])) {
+        return Err(409);
+    }
+    if !policy.writable(path, value) {
+        return Err(403);
+    }
+    Ok(())
+}
+fn remove_personality(
+    next: &mut Value,
+    path: &Value,
+    policy: &dyn ConfigPolicy,
+) -> Result<(), u16> {
+    if !valid_unset(path) {
+        return Err(422);
+    }
+    let parts: Vec<_> = path
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    require_edit(policy, &parts, &Value::Null)?;
+    let (key, parents) = parts.split_last().unwrap();
+    let mut node = next;
+    for part in parents {
+        let Some(child) = node.get_mut(*part) else {
+            return Ok(());
+        };
+        node = child
+    }
+    if let Some(map) = node.as_object_mut() {
+        map.remove(*key);
+    }
+    Ok(())
+}
+
+fn context_override(next: &mut Value, value: &Value, policy: &dyn ConfigPolicy) -> Result<(), u16> {
+    let length = value
+        .as_u64()
+        .or_else(|| value.as_str()?.trim().parse().ok())
+        .ok_or(400u16)?;
+    if next["model"]["context_length"].as_u64().unwrap_or(0) == length {
+        return Ok(());
+    }
+    require_edit(policy, &["model", "context_length"], &json!(length))?;
+    if !next["model"].is_object() {
+        let name = next["model"].as_str().unwrap_or_default().to_owned();
+        next["model"] = json!({"default":name})
+    }
+    if length == 0 {
+        next["model"]
+            .as_object_mut()
+            .unwrap()
+            .remove("context_length");
+    } else {
+        next["model"]["context_length"] = json!(length)
+    }
+    Ok(())
+}
+
+fn patch_fields<'a>(
+    node: &mut Value,
+    patch: &'a Value,
+    shown: &Value,
+    defaults: &Value,
+    path: &mut Vec<&'a str>,
+    policy: &dyn ConfigPolicy,
+    preserve_language: bool,
+) -> Result<(), u16> {
+    for (key, value) in patch.as_object().ok_or(422u16)? {
+        path.push(key);
+        let language = path.as_slice() == ["display", "language"] && preserve_language;
+        if path.len() == 1 && key == "_model_meta" {
+            path.pop();
+            continue;
+        }
+        if shown.get(key) == Some(value)
+            && !language
+            && !(preserve_language && path.as_slice() == ["display"])
+        {
+            path.pop();
+            continue;
+        }
+        if key.starts_with('_')
+            || key.trim().is_empty()
+            || key.chars().any(char::is_control)
+            || sensitive(key)
+        {
+            return Err(403);
+        }
+        if path.as_slice() == ["model_context_length"] {
+            context_override(node, value, policy)?;
+        } else if path.len() == 1
+            && matches!(
+                key.as_str(),
+                "model"
+                    | "providers"
+                    | "custom_providers"
+                    | "auxiliary"
+                    | "delegation"
+                    | "fallback_providers"
+                    | "fallback_model"
+            )
+        {
+            return Err(409);
+        } else if value.is_object() {
+            if node
+                .get(key)
+                .is_some_and(|v| !v.is_object() && !v.is_null())
+            {
+                return Err(400);
+            }
+            let mut child = node
+                .get(key)
+                .cloned()
+                .filter(Value::is_object)
+                .unwrap_or_else(|| json!({}));
+            patch_fields(
+                &mut child,
+                value,
+                &shown[key],
+                &defaults[key],
+                path,
+                policy,
+                preserve_language,
+            )?;
+            if node[key].is_object() || child.as_object().is_some_and(|m| !m.is_empty()) {
+                node[key] = child
+            }
+        } else {
+            if node[key].is_object()
+                || (node[key].is_array() && visible(&node[key]) != node[key])
+                || value.is_array()
+                    && value
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|v| v.is_array() || v.is_object())
+            {
+                return Err(400);
+            }
+            if value.as_str().is_some_and(is_preview)
+                || value
+                    .as_array()
+                    .is_some_and(|a| a.iter().filter_map(Value::as_str).any(is_preview))
+                || visible(value) != *value
+            {
+                return Err(400);
+            }
+            require_edit(policy, path, value)?;
+            if !language && defaults.get(key) == Some(value) {
+                node.as_object_mut().ok_or(503u16)?.remove(key);
+            } else {
+                node[key] = value.clone()
+            }
+        }
+        path.pop();
+    }
+    Ok(())
+}
+
+/// Prepare the entire replacement before attempting a single compare-and-swap.
+pub fn merge_web_config(
+    raw: &Value,
+    defaults: &Value,
+    body: &Value,
+    policy: &dyn ConfigPolicy,
+    preserve_language: bool,
+) -> Result<Value, u16> {
+    if !raw.is_object() {
+        return Err(503);
+    }
+    let mut next = raw.clone();
+    if let Some(paths) = body.get("unset") {
+        for path in paths.as_array().ok_or(422u16)? {
+            remove_personality(&mut next, path, policy)?
+        }
+    }
+    let shown = config_for_web(&next, Some(defaults))?;
+    patch_fields(
+        &mut next,
+        &body["config"],
+        &shown,
+        defaults,
+        &mut vec![],
+        policy,
+        preserve_language,
+    )?;
+    Ok(next)
+}

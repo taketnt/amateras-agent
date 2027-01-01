@@ -91,9 +91,6 @@ impl App {
         if route.pattern == "/api/config/defaults" {
             return Ok(super::config_defaults::default_config());
         }
-        if route.pattern == "/api/config/schema" && !matched.query.contains_key("profile") {
-            return Ok(super::web_server_config::default_schema());
-        }
         if route.pattern == "/api/health" {
             return Ok(
                 json!({"ok":true,"version":env!("CARGO_PKG_VERSION"),"displayVersion":env!("CARGO_PKG_VERSION"),"commit":self.commit,"auth_required":true}),
@@ -110,6 +107,10 @@ impl App {
             content_type: req.content_type,
         };
         if !host.authorize(&call) {
+            // Hosts without discovery still serve the built-in, profile-free schema.
+            if route.pattern == "/api/config/schema" && !matched.query.contains_key("profile") {
+                return Ok(super::web_server_config::default_schema());
+            }
             return Err(403);
         }
         let mut response = host.invoke(call).map_err(|status| {

@@ -694,6 +694,37 @@ fn validate_local_messages(
     Ok(())
 }
 
+/// The local executor runs one call at a time. Match completion only to a
+/// start already emitted on this connection, including after backlog eviction.
+#[derive(Default)]
+pub(super) struct ChatToolProgress {
+    active: Option<(String, String)>,
+}
+impl ChatToolProgress {
+    pub(super) fn frame(&mut self, event: &Value) -> Option<String> {
+        let tool = event["tool"].as_str().filter(|v| !v.starts_with('_'))?;
+        let id = event["tool_call_id"].as_str().filter(|id| !id.is_empty())?;
+        let data = match event["event"].as_str()? {
+            "tool.started" => {
+                self.active = Some((tool.to_owned(), id.to_owned()));
+                let emoji = if tool == "todo_list" { "📋" } else { "⚡" };
+                json!({"tool":tool,"emoji":emoji,"label":tool,"toolCallId":id,"status":"running"})
+            }
+            "tool.completed"
+                if self
+                    .active
+                    .as_ref()
+                    .is_some_and(|(name, call)| name == tool && call == id) =>
+            {
+                self.active = None;
+                json!({"tool":tool,"toolCallId":id,"status":"completed"})
+            }
+            _ => return None,
+        };
+        Some(format!("event: hermes.tool.progress\ndata: {data}\n\n"))
+    }
+}
+
 /// One local turn. Both wire formats share the same durable run and key binding.
 #[derive(Clone)]
 pub struct CompletionRequest {

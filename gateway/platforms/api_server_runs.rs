@@ -147,6 +147,12 @@ impl Live {
     }
 }
 
+pub(super) enum ChatUpdate {
+    Tool(Value),
+    Settled(Value),
+    KeepAlive,
+}
+
 pub(super) enum StreamItem {
     Event(Value),
     KeepAlive,
@@ -232,6 +238,34 @@ impl Run {
         self.state.lock().unwrap().data.clone()
     }
 
+    /// A chat stream only exposes tool boundaries. Text and status changes
+    /// remain provisional until the durable result is available.
+    pub(super) fn chat_update(&self, cursor: &mut i64, timeout: Duration) -> ChatUpdate {
+        let (live, _) = self
+            .changed
+            .wait_timeout_while(self.state.lock().unwrap(), timeout, |live| {
+                while let Some(event) = live.events.after(*cursor) {
+                    if matches!(
+                        event["event"].as_str(),
+                        Some("tool.started" | "tool.completed")
+                    ) {
+                        return false;
+                    }
+                    *cursor = event["seq"].as_i64().expect("numbered run event");
+                }
+                matches!(live.data["status"].as_str(), Some("running" | "stopping"))
+            })
+            .unwrap();
+        if let Some(frame) = live.events.after(*cursor) {
+            *cursor = frame["seq"].as_i64().expect("numbered run event");
+            return ChatUpdate::Tool(frame.clone());
+        }
+        if matches!(live.data["status"].as_str(), Some("running" | "stopping")) {
+            ChatUpdate::KeepAlive
+        } else {
+            ChatUpdate::Settled(live.data.clone())
+        }
+    }
     pub fn wait_for_result(&self) -> Value {
         self.wait_for_change(Duration::from_secs(30))
     }

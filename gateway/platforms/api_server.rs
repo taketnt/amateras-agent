@@ -247,6 +247,8 @@ impl std::io::Read for RunEvents {
 }
 
 struct CompletionBody {
+    cursor: i64,
+    progress: Option<super::api_server_openai_routes::ChatToolProgress>,
     _slot: WaitSlot,
     run: Arc<super::api_server_runs::Run>,
     options: super::api_server_openai_routes::CompletionRequest,
@@ -263,7 +265,29 @@ impl std::io::Read for CompletionBody {
             if n != 0 || self.finished {
                 return Ok(n);
             }
-            let state = self.run.wait_for_change(std::time::Duration::from_secs(10));
+            let timeout = std::time::Duration::from_secs(10);
+            let state = if let Some(progress) = self.progress.as_mut() {
+                use super::api_server_runs::ChatUpdate;
+                match self.run.chat_update(&mut self.cursor, timeout) {
+                    ChatUpdate::Tool(event) => {
+                        if let Some(wire) = progress.frame(&event) {
+                            self.pending = Cursor::new(wire.into_bytes());
+                        }
+                        continue;
+                    }
+                    ChatUpdate::KeepAlive => {
+                        self.pending = Cursor::new(
+                            super::api_server_openai_routes::SSE_KEEPALIVE
+                                .as_bytes()
+                                .to_vec(),
+                        );
+                        continue;
+                    }
+                    ChatUpdate::Settled(state) => state,
+                }
+            } else {
+                self.run.wait_for_change(timeout)
+            };
             let data = if matches!(state["status"].as_str(), Some("running" | "stopping")) {
                 super::api_server_openai_routes::SSE_KEEPALIVE.to_owned()
             } else {
@@ -296,7 +320,20 @@ fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply
         let start = options
             .initial_frames(&run.snapshot())
             .map_err(|_| (500, "invalid_run"))?;
+        // Replays describe a committed answer, not a new tool invocation.
+        let progress = chat
+            && !replayed
+            && std::env::var("AMATERAS_API_SERVER_TOOL_PROGRESS_EVENTS")
+                .map(|value| {
+                    super::api_server_request_options::coerce_request_bool(
+                        &Value::String(value),
+                        true,
+                    )
+                })
+                .unwrap_or(true);
         let reader = CompletionBody {
+            cursor: -1,
+            progress: progress.then(Default::default),
             _slot: slot,
             run,
             options,

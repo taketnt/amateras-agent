@@ -439,3 +439,98 @@ impl Host for SkillLibrary<'_> {
         }
     }
 }
+
+use crate::tools::skill_manager_tool::{save_document, EditorTarget, SkillDocument};
+/// Editor capability is separate from toggling and locking installed skills.
+pub struct SkillEditor<'a> {
+    pub library: SkillLibrary<'a>,
+    pub description_limit: usize,
+}
+impl SkillProfile<'_> {
+    fn write_document(&self, body: &Value, create: bool, limit: usize) -> Response {
+        let name = body["name"]
+            .as_str()
+            .filter(|s| valid_identifier(s))
+            .ok_or(400u16)?;
+        let text = body["content"].as_str().ok_or(422u16)?;
+        let doc = SkillDocument::parse(text)?;
+        let result = self.gate.save(|_| {
+            let inventory = self.inventory()?;
+            let target = if create {
+                None
+            } else {
+                Some(inventory.find(name, body["path"].as_str(), true)?)
+            };
+            let local = self.roots.local.as_path();
+            let root = self.roots.create.as_deref().unwrap_or(local);
+            let dir = target.map(Skill::directory);
+            let change_name = target.is_none_or(|e| e.name != doc.declared);
+            if change_name
+                && (self.availability.revoked.contains(&doc.declared)
+                    || self.revoked.contains_key(&doc.declared))
+            {
+                return Err(409);
+            }
+            if inventory.entries.iter().any(|e| {
+                let collision = create && matches_name(e, name)
+                    || change_name && matches_name(e, &doc.declared);
+                collision && dir.as_ref() != Some(&e.directory())
+            }) {
+                return Err(400);
+            }
+            let destination = if let Some(d) = dir.as_ref() {
+                if !d.starts_with(local) && !d.starts_with(root) {
+                    return Err(403);
+                }
+                EditorTarget::Edit(d)
+            } else {
+                if self.revoked.contains_key(name) || self.availability.revoked.contains(name) {
+                    return Err(409);
+                }
+                EditorTarget::Create {
+                    root,
+                    category: body["category"].as_str(),
+                    local,
+                }
+            };
+            if let Some((service, plugins)) = self.provider {
+                crate::hermes_cli::skill_catalog::provenance::refuse(
+                    Path::new(service.home),
+                    dir.as_slice(),
+                    create.then_some(name),
+                    plugins,
+                )
+                .map_err(|_| 409u16)?;
+            }
+            save_document(destination, name, text, limit)
+        })??;
+        self.settings.invalidate();
+        Ok(result)
+    }
+}
+impl Host for SkillEditor<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        let route = call.request.route;
+        self.library.authorize(call)
+            || self.library.writable
+                && self.library.owner(call).is_ok()
+                && matches!(
+                    (route.method, route.operation),
+                    ("POST", "create_skill") | ("PUT", "update_skill_content")
+                )
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Response {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        if self.library.authorize(&call) {
+            return self.library.invoke(call);
+        }
+        call.arguments()?;
+        self.library.profile(&call)?.write_document(
+            call.json.ok_or(422u16)?,
+            call.request.route.operation == "create_skill",
+            self.description_limit,
+        )
+    }
+}

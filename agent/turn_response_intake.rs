@@ -47,9 +47,34 @@ pub fn coerce_content_text(raw: &Value) -> String {
 }
 /// Preserve tool objects and the native response metadata. Only normalize visible text.
 pub fn normalize_model_response(mut msg: Value) -> Value {
-    if msg["role"] == "assistant" && (msg["content"].is_array() || msg["content"].is_object()) {
-        let text = coerce_content_text(&msg["content"]);
-        msg["content"] = text.into();
+    use super::reasoning_carriers::{
+        field, has_signed_content, is_google_thought_delta, replay_message_parts,
+        typed_block_reasoning,
+    };
+    if msg["role"] != "assistant" {
+        return msg;
+    }
+    let thought = is_google_thought_delta(&msg);
+    if thought || has_signed_content(&msg["content"]) {
+        msg["reasoning_promotion_veto"] = true.into();
+    }
+    if thought {
+        if msg["content"].is_object() {
+            msg["content"] = super::reasoning_carriers::flatten(&msg["content"]).into();
+        }
+        replay_message_parts(&mut msg);
+    }
+    if msg["content"].is_array() || msg["content"].is_object() {
+        if ["reasoning", "reasoning_content"]
+            .iter()
+            .all(|k| !crate::native::json_truthy(field(&msg, k)))
+        {
+            let typed = typed_block_reasoning(&msg["content"], false);
+            if !typed.is_empty() {
+                msg["reasoning"] = typed.into();
+            }
+        }
+        msg["content"] = coerce_content_text(&msg["content"]).into();
     }
     msg
 }

@@ -319,7 +319,19 @@ impl ProviderTransport for ChatCompletionsTransport {
             "end_turn" | "" => "stop",
             v => v,
         };
-        let mut content = m["content"].as_str().map(str::to_string);
+        use crate::agent::reasoning_carriers::{field, refusal_replacement};
+        let replacement = refusal_replacement(m);
+        let mut row = m.clone();
+        row["role"] = "assistant".into();
+        if let Some(refusal) = replacement {
+            row["content"] = refusal.into();
+            if finish == "stop" {
+                finish = "content_filter";
+            }
+        } else {
+            row = crate::agent::turn_response_intake::normalize_model_response(row);
+        }
+        let content = row["content"].as_str().map(str::to_string);
         let mut data = json!({});
         for k in [
             "refusal",
@@ -328,18 +340,9 @@ impl ProviderTransport for ChatCompletionsTransport {
             "extra_content",
             "thinking",
         ] {
-            if !m[k].is_null() {
-                data[k] = m[k].clone();
-            }
-        }
-        if let Some(s) = m["refusal"].as_str().filter(|s| {
-            !s.trim().is_empty()
-                && calls.is_empty()
-                && content.as_deref().is_none_or(|v| v.trim().is_empty())
-        }) {
-            content = Some(s.into());
-            if finish == "stop" {
-                finish = "content_filter";
+            let value = field(&row, k);
+            if !value.is_null() {
+                data[k] = value.clone();
             }
         }
         let usage = r["usage"].is_object().then(|| {
@@ -362,10 +365,11 @@ impl ProviderTransport for ChatCompletionsTransport {
             usage,
             reasoning: ["reasoning", "reasoning_content", "thinking"]
                 .iter()
-                .find_map(|k| m[*k].as_str().filter(|s| !s.is_empty()))
+                .find_map(|k| field(&row, k).as_str().filter(|s| !s.is_empty()))
                 .map(str::to_string),
             provider_data: data,
-            reasoning_promotion_veto: m["extra_content"]["google"]["thought"] == true,
+            reasoning_promotion_veto: row["reasoning_promotion_veto"] == true
+                || crate::agent::reasoning_carriers::is_google_thought_delta(m),
         })
     }
 }

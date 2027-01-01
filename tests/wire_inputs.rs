@@ -377,3 +377,205 @@ mod scalar_checks {
         assert!(out[0]["content"].as_str().unwrap().contains("second"));
     }
 }
+
+mod multipart_reply {
+    use super::*;
+    use amateras_agent::agent::{
+        chat_completion_helpers::stream_final_text,
+        reasoning_carriers::replay_message_parts,
+        transports::{base::ProviderTransport, chat_completions::ChatCompletionsTransport},
+        turn_response_check::{assistant_choice, TurnReply},
+        turn_response_intake::normalize_model_response,
+    };
+    fn envelope(row: &Value) -> Value {
+        json!({"choices":[{"message":row,"finish_reason":"stop"}]})
+    }
+    #[test]
+    fn stored_and_replayed_lines_match() {
+        let mut m = json!({"role":"assistant","content":["one",{"type":"reasoning","text":"why"},{"type":"text","text":"two"},{"type":"thinking","thinking":["w","hy"]},{"type":"text","text":null}]});
+        let orig = m.clone();
+        let (body, reason) = replay_message_parts(&mut m);
+        assert_eq!(m, orig);
+        assert_eq!(body, "one\ntwo");
+        assert_eq!(reason, "why");
+        assert_eq!(stream_final_text(&envelope(&m)), body);
+        let n = normalize_model_response(m);
+        assert_eq!(n["content"], body);
+        assert_eq!(n["reasoning"], reason);
+        assert_eq!(normalize_model_response(n.clone()), n);
+    }
+    #[test]
+    fn transport_keeps_unsigned_thinking_separate() {
+        let r=ChatCompletionsTransport.normalize_response(&envelope(&json!({"content":[{"type":"thinking","thinking":"work"},{"type":"text","text":"result"}]}))).unwrap();
+        assert_eq!(r.content.as_deref(), Some("result"));
+        assert_eq!(r.reasoning.as_deref(), Some("work"));
+        assert!(!r.reasoning_promotion_veto);
+    }
+    #[test]
+    fn signed_blocks_veto_plain_fallback() {
+        for signed in [
+            json!({"type":"redacted_thinking","data":"opaque"}),
+            json!({"type":"thinking","signature":"opaque","thinking":"private"}),
+        ] {
+            let mut m = json!({"role":"assistant","content":[{"type":"thinking","text":"first"},signed,"result"]});
+            assert_eq!(
+                replay_message_parts(&mut m),
+                ("result".into(), String::new())
+            );
+            let r = ChatCompletionsTransport
+                .normalize_response(&envelope(&m))
+                .unwrap();
+            assert!(r.reasoning_promotion_veto);
+            assert!(r.reasoning.is_none());
+            assert_eq!(
+                normalize_model_response(m)["reasoning_promotion_veto"],
+                true
+            );
+        }
+    }
+    #[test]
+    fn explicit_reasoning_wins_over_mirrored_blocks() {
+        let m = json!({"role":"assistant","model_extra":{"reasoning_content":"original"},"content":[{"type":"reasoning","text":"copy"},"done"]});
+        let r = ChatCompletionsTransport
+            .normalize_response(&envelope(&m))
+            .unwrap();
+        assert_eq!(r.reasoning.as_deref(), Some("original"));
+        assert_eq!(r.provider_data["reasoning_content"], "original");
+        assert!(normalize_model_response(m)["reasoning"].is_null());
+    }
+    #[test]
+    fn thought_marker_survives_replay() {
+        let m = json!({"role":"assistant","model_extra":{"extra_content":{"google":{"thought":true,"thought_signature":"keep"}}},"reasoning":"prefix","content":["one","two"]});
+        let r = ChatCompletionsTransport
+            .normalize_response(&envelope(&m))
+            .unwrap();
+        assert!(r.content.is_none());
+        assert_eq!(r.reasoning.as_deref(), Some("prefixone\ntwo"));
+        assert!(r.reasoning_promotion_veto);
+        assert_eq!(
+            r.provider_data["extra_content"]["google"]["thought_signature"],
+            "keep"
+        );
+        let n = normalize_model_response(m);
+        assert!(n["content"].is_null());
+        assert_eq!(normalize_model_response(n.clone()), n);
+    }
+    #[test]
+    fn objects_are_not_replayed_as_json() {
+        let mut m = json!({"content":{"text":"object","signature":"private"}});
+        assert_eq!(replay_message_parts(&mut m), (String::new(), String::new()));
+    }
+    #[test]
+    fn structured_refusal_supersedes_lists_and_nameless_calls() {
+        let mut m = json!({"role":"assistant","content":[{"type":"thinking","text":"private"},"discard"],"model_extra":{"refusal":"declined"},"tool_calls":[{"function":{"arguments":"{}"}}]});
+        let wire = envelope(&m);
+        assert_eq!(replay_message_parts(&mut m), (String::new(), String::new()));
+        assert_eq!(stream_final_text(&wire), "");
+        let n = ChatCompletionsTransport.normalize_response(&wire).unwrap();
+        assert_eq!(n.content.as_deref(), Some("declined"));
+        assert_eq!(n.finish_reason, "content_filter");
+        assert!(n.reasoning.is_none());
+        assert_eq!(
+            assistant_choice(wire.clone()).unwrap()["finish_reason"],
+            "content_filter"
+        );
+        assert!(TurnReply::from_response(wire, &json!({}), &json!({})).is_err());
+    }
+    #[test]
+    fn valid_call_or_prose_prevents_refusal_replacement() {
+        for mut m in [
+            json!({"content":"body","refusal":"ignore"}),
+            json!({"content":["body"],"refusal":"ignore","tool_calls":[{"function":{"name":"report"}}]}),
+        ] {
+            assert_eq!(replay_message_parts(&mut m).0, "body");
+            let n = ChatCompletionsTransport
+                .normalize_response(&envelope(&m))
+                .unwrap();
+            assert_eq!(n.content.as_deref(), Some("body"));
+            assert_eq!(n.finish_reason, "stop");
+        }
+    }
+}
+
+mod multipart_stream {
+    use super::*;
+    use amateras_agent::agent::chat_completion_helpers::{stream_final_text, ChatStream};
+    fn stream(deltas: Vec<Value>) -> Value {
+        let mut s = ChatStream::default();
+        for d in deltas {
+            s.feed(&json!({"choices":[{"delta":d}]}));
+        }
+        s.feed(&json!({"choices":[{"delta":{},"finish_reason":"stop"}]}));
+        s.finish().unwrap()["choices"][0]["message"].clone()
+    }
+    #[test]
+    fn hidden_types_never_render() {
+        for kind in [
+            "reasoning.text",
+            " reasoning.summary ",
+            "SUMMARY_TEXT",
+            "Reasoning_summary",
+            "thinking",
+            "reasoning",
+            "redacted_thinking",
+        ] {
+            let d = json!({"content":[{"type":kind,"text":"hidden"},{"text":"ok"}]});
+            assert_eq!(stream_final_text(&d), "ok");
+            assert_eq!(stream(vec![d])["content"], "ok");
+        }
+    }
+    #[test]
+    fn fragmented_thought_remains_hidden_after_finish() {
+        let row = stream(vec![
+            json!({"extra_content":{"thought":true},"content":"hidden"}),
+            json!({"content":["a",{"text":"b"}]}),
+        ]);
+        assert_eq!(row["reasoning_content"], "hidden");
+        assert_eq!(row["content"], "ab");
+        assert_eq!(row["reasoning_promotion_veto"], true);
+    }
+    #[test]
+    fn no_signature_downgrade() {
+        let row = stream(vec![
+            json!({"content":[{"type":"thinking","thinking":"secret","signature":"signed"}]}),
+            json!({"content":"ok"}),
+        ]);
+        assert!(row["reasoning_content"].is_null());
+        assert_eq!(row["content"], "ok");
+        assert_eq!(row["reasoning_promotion_veto"], true);
+    }
+    #[test]
+    fn thought_does_not_overwrite_explicit_reasoning() {
+        let row = stream(vec![
+            json!({"reasoning_content":"one","content":"two","provider_data":{"extra_content":{"google":{"thought":true}}}}),
+        ]);
+        assert_eq!(row["reasoning_content"], "onetwo");
+        assert!(row["content"].is_null());
+    }
+    #[test]
+    fn typed_reasoning_stream() {
+        let row = stream(vec![
+            json!({"content":[{"type":"thinking","thinking":["one","two"]},"visible"]}),
+        ]);
+        assert_eq!(row["reasoning_content"], "onetwo");
+        assert_eq!(row["content"], "visible");
+    }
+    #[test]
+    fn structured_thought_is_not_a_text_delta() {
+        let d = json!({"content":{"type":"reasoning.text","text":"private"}});
+        assert_eq!(stream_final_text(&d), "");
+        assert_eq!(stream(vec![d, json!({"content":"ok"})])["content"], "ok");
+    }
+    #[test]
+    fn missing_choice_text_does_not_resurrect_stale_body() {
+        for m in [
+            json!({"tool_calls":[]}),
+            json!({"extra_content":{"google":{"thought":true}},"content":"hidden"}),
+        ] {
+            assert_eq!(
+                stream_final_text(&json!({"choices":[{"message":m}],"content":"stale"})),
+                ""
+            );
+        }
+    }
+}

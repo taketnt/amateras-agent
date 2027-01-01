@@ -2106,6 +2106,7 @@ pub mod hermes_cli {
     pub mod config_version_stamp;
     pub mod config_worker_save;
     pub mod context_switch_guard;
+    pub mod credential_lifecycle;
     pub mod credential_presence;
     pub mod cron;
     pub mod data_cleanup;

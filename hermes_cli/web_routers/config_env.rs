@@ -987,3 +987,246 @@ impl Host for Configurations<'_> {
         }
     }
 }
+use crate::hermes_cli::credential_lifecycle::{permitted_name, Change, Credentials};
+use std::{
+    collections::VecDeque,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+#[derive(Default)]
+pub struct EnvironmentCatalog {
+    pub declared: serde_json::Map<String, Value>,
+    pub providers: Vec<Value>,
+    pub channels: BTreeSet<String>,
+}
+impl EnvironmentCatalog {
+    pub fn builtin(providers: Vec<Value>, channels: BTreeSet<String>) -> Result<Self, u16> {
+        Ok(Self {
+            declared: crate::hermes_cli::config_defaults::optional_env_vars()
+                .copy()
+                .map_err(|_| 503u16)?,
+            providers,
+            channels,
+        })
+    }
+    fn provider_fields(&self) -> BTreeMap<String, Value> {
+        let mut fields: BTreeMap<String, Value> = BTreeMap::new();
+        for d in &self.providers {
+            let slug = field(d, "slug");
+            if field(d, "tab") != "keys" || slug.is_empty() {
+                continue;
+            }
+            let label = field(d, "label");
+            let card = |description: &str, password: bool, advanced: bool| json!({"provider":slug,"provider_label":label,"category":"provider","description":description,"is_password":password,"advanced":advanced,"url":null});
+            for (index, k) in d["api_key_env_vars"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                let Some(key) = k.as_str().filter(|s| permitted_name(s)) else {
+                    continue;
+                };
+                if self
+                    .declared
+                    .get(key)
+                    .is_some_and(|v| !matches!(field(v, "category"), "" | "provider"))
+                {
+                    continue;
+                }
+                let mut info = card(field(d, "description"), true, false);
+                info["url"] = d["signup_url"].clone();
+                info["provider_primary"] = json!(index == 0);
+                let profile = |v: &Value| json!({"provider":v["provider"],"provider_label":v["provider_label"],"description":v["description"],"url":v["url"],"primary":v["provider_primary"]==true});
+                if let Some(old) = fields.get_mut(key) {
+                    if old["provider"] == slug {
+                        continue;
+                    }
+                    if !old["provider_profiles"].is_array() {
+                        old["provider_profiles"] = json!([profile(old)])
+                    }
+                    let profiles = old["provider_profiles"].as_array_mut().unwrap();
+                    if profiles.iter().all(|p| p["provider"] != slug) {
+                        profiles.push(profile(&info))
+                    }
+                } else {
+                    fields.insert(key.into(), info);
+                }
+            }
+            let base = field(d, "base_url_env_var");
+            if permitted_name(base) {
+                fields
+                    .entry(base.into())
+                    .or_insert_with(|| card(&format!("{label} base URL override"), false, true));
+            }
+            let names: &[&str] = match field(d, "auth_type") {
+                "aws_sdk" => &["AWS_REGION", "AWS_PROFILE"],
+                "vertex" => &["VERTEX_CREDENTIALS_PATH"],
+                _ => &[],
+            };
+            for name in names {
+                fields
+                    .entry((*name).into())
+                    .or_insert_with(|| card(&format!("{label} ({name})"), false, true));
+            }
+        }
+        fields
+    }
+    pub fn owners(&self, key: &str) -> Vec<String> {
+        self.providers
+            .iter()
+            .filter(|d| {
+                d["api_key_env_vars"]
+                    .as_array()
+                    .is_some_and(|names| names.iter().any(|n| n == key))
+            })
+            .map(|d| field(d, "slug").to_owned())
+            .filter(|s| !s.is_empty())
+            .collect()
+    }
+    pub fn list(&self, state: &Credentials) -> Value {
+        let catalog = self.provider_fields();
+        let mut rows = json!({});
+        for name in self
+            .declared
+            .keys()
+            .chain(catalog.keys())
+            .chain(state.variables.keys())
+        {
+            if rows.get(name).is_some() || !permitted_name(name) {
+                continue;
+            }
+            let custom = !self.declared.contains_key(name) && !catalog.contains_key(name);
+            let managed = self.channels.contains(name);
+            if custom && managed {
+                continue;
+            }
+            let info = self.declared.get(name).unwrap_or(&Value::Null);
+            let cat = catalog.get(name).unwrap_or(&Value::Null);
+            let fallback = |k: &str| {
+                let v = field(info, k);
+                if v.is_empty() {
+                    field(cat, k)
+                } else {
+                    v
+                }
+            };
+            let value = state.variables.get(name).map(String::as_str).unwrap_or("");
+            rows[name] = json!({"is_set":!value.is_empty(),"redacted_value":credential_preview(value),
+ "category":if custom{"custom"}else{fallback("category")},"description":fallback("description"),
+ "url":info.get("url").filter(|u|!u.is_null()).unwrap_or(&cat["url"]),
+ "is_password":custom||info["password"].as_bool().unwrap_or(cat["is_password"]==true),
+ "tools":info["tools"].as_array().cloned().unwrap_or_default(),
+ "advanced":info["advanced"].as_bool().unwrap_or(cat["advanced"]==true),
+ "channel_managed":managed,"provider":field(cat,"provider"),"provider_label":field(cat,"provider_label"),
+ "provider_profiles":cat["provider_profiles"].as_array().cloned().unwrap_or_default(),
+ "provider_primary":cat["provider_primary"]==true,"custom":custom});
+        }
+        rows
+    }
+}
+
+#[derive(Default)]
+pub struct RevealWindow(Mutex<VecDeque<Instant>>);
+impl RevealWindow {
+    pub fn admit(&self, now: Instant) -> Result<(), u16> {
+        let mut q = self.0.lock().map_err(|_| 503u16)?;
+        while q
+            .front()
+            .is_some_and(|t| now.saturating_duration_since(*t) >= Duration::from_secs(30))
+        {
+            q.pop_front();
+        }
+        if q.len() >= 5 {
+            return Err(429);
+        }
+        q.push_back(now);
+        Ok(())
+    }
+}
+
+pub trait EnvironmentStore {
+    fn read(&self) -> Result<Credentials, u16>;
+    fn writable(&self, key: &str) -> bool;
+    /// Commit the settings, keys, pool and suppression changes together.
+    /// Refresh the listed providers from local sources on successful updates.
+    fn commit(&self, previous: &Credentials, change: &Change, setup: bool) -> Result<(), u16>;
+    /// Record only the variable name. By default disclosure is unavailable.
+    fn audit_reveal(&self, _key: &str) -> Result<(), u16> {
+        Err(403)
+    }
+}
+pub struct EnvironmentProfile<'a> {
+    pub store: &'a dyn EnvironmentStore,
+    pub catalog: &'a EnvironmentCatalog,
+}
+pub struct Environments<'a> {
+    pub profiles: BTreeMap<String, EnvironmentProfile<'a>>,
+    pub default_profile: &'a str,
+    pub writable: bool,
+    pub reveals: Option<&'a RevealWindow>,
+}
+impl Host for Environments<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        settings_owner(call, self.default_profile).is_ok()
+            && match (call.request.route.method, call.request.route.operation) {
+                ("GET", "get_env_vars") => call.principal.is_some_and(|p| p.local_owner),
+                ("PUT", "set_env_var") | ("DELETE", "remove_env_var") => {
+                    self.writable && call.principal.is_some_and(|p| p.local_owner)
+                }
+                ("POST", "reveal_env_var") => {
+                    self.reveals.is_some()
+                        && call.principal.is_some_and(|p| {
+                            p.local_owner
+                                && matches!(
+                                    p.source,
+                                    crate::hermes_cli::dashboard_auth::base::Source::Session
+                                )
+                        })
+                }
+                _ => false,
+            }
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Reply {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let p = self
+            .profiles
+            .get(settings_owner(&call, self.default_profile)?)
+            .ok_or(404u16)?;
+        let op = call.request.route.operation;
+        if op == "get_env_vars" {
+            return Ok(p.catalog.list(&p.store.read()?));
+        }
+        let body = call.json.ok_or(422u16)?;
+        let key = body["key"].as_str().ok_or(422u16)?;
+        if !permitted_name(key) {
+            return Err(400);
+        }
+        if op == "reveal_env_var" {
+            self.reveals.ok_or(403u16)?.admit(Instant::now())?;
+            let state = p.store.read()?;
+            let v = state.variables.get(key).ok_or(404u16)?;
+            p.store.audit_reveal(key)?;
+            return Ok(json!({"key":key,"value":v}));
+        }
+        if !p.store.writable(key) {
+            return Err(409);
+        }
+        let value = if op == "set_env_var" {
+            Some(body["value"].as_str().ok_or(422u16)?)
+        } else {
+            None
+        };
+        let before = p.store.read()?;
+        let change = before.prepare(key, value, &p.catalog.owners(key))?;
+        p.store.commit(
+            &before,
+            &change,
+            value.is_some() && body["provider_setup"] == true,
+        )?;
+        Ok(change.response)
+    }
+}

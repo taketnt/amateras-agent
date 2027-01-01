@@ -593,3 +593,107 @@ impl ResetRuntime for SQLiteSessionRuntimeRepository {
         })
     }
 }
+
+fn pick_state(db: &Connection, s: PickScope<'_>) -> RuntimeResult<PickState> {
+    fence(db, s.epoch)?;
+    let snapshot = picks::local_snapshot(db, s.sid, false)?;
+    let receipt = &snapshot["receipt"];
+    if receipt["profile_id"] != s.profile
+        || receipt["principal_id"] != s.principal
+        || receipt["session_id"] != s.sid
+    {
+        return Err(refuse("permission_denied"));
+    }
+    if !receipt["policy"].is_object() {
+        return Err(refuse("storage_unavailable"));
+    }
+    let (revision, generation) = session(db, s.sid)?;
+    Ok(PickState {
+        revision,
+        generation,
+        policy: receipt["policy"].clone(),
+        pending: picks::deferred_pick(db, s.sid)?,
+    })
+}
+impl DeferredRuntime for SQLiteSessionRuntimeRepository {
+    fn pick_state(&self, s: PickScope<'_>) -> RuntimeResult<PickState> {
+        self.ownership.assert_profile_owner()?;
+        self.read(|db| pick_state(db, s))
+    }
+    fn queue_busy(
+        &self,
+        s: PickScope<'_>,
+        revision: i64,
+        generation: i64,
+        p: &DeferredPick,
+    ) -> RuntimeResult<Object> {
+        self.ownership.assert_profile_owner()?;
+        self.access(|db| {
+            write(db, |tx| {
+                let current = pick_state(tx, s)?;
+                if p.principal_id != s.principal {
+                    return Err(refuse("permission_denied"));
+                }
+                let (key, digest) = mutation_receipt_key(
+                    s.principal,
+                    s.sid,
+                    &p.request_id,
+                    p.operation.as_str(),
+                    &p.payload,
+                    Some(revision),
+                    Some(generation),
+                );
+                if let Some(v) = replay_mutation_receipt(tx, &key, &digest)? {
+                    return object(&v);
+                }
+                if current.revision != revision {
+                    return Err(refuse("revision_conflict"));
+                }
+                if current.generation != generation {
+                    return Err(refuse("stale_generation"));
+                }
+                match picks::local_snapshot(tx, s.sid, true) {
+                    Err(e) if e.refusal_reason() == Some("session_busy") => {}
+                    Err(e) => return Err(e),
+                    Ok(_) => return Err(refuse("revision_conflict")),
+                }
+                picks::defer_pick(tx, s.epoch, &key, &digest, s.sid, p)
+            })
+        })
+    }
+    fn settle_pick(
+        &self,
+        s: PickScope<'_>,
+        state: &PickState,
+        remainder: Option<&Object>,
+    ) -> RuntimeResult<()> {
+        self.ownership.assert_profile_owner()?;
+        self.access(|db| {
+            write(db, |tx| {
+                let cur = pick_state(tx, s)?;
+                let raw = &state
+                    .pending
+                    .as_ref()
+                    .ok_or_else(|| refuse("invalid_params"))?
+                    .stored;
+                if cur.revision != state.revision
+                    || cur.generation != state.generation
+                    || cur.policy != state.policy
+                    || cur.pending.as_ref().map(|v| &v.stored) != Some(raw)
+                {
+                    return Err(refuse("revision_conflict"));
+                }
+                picks::local_snapshot(tx, s.sid, true)?;
+                if let Some(rest) = remainder {
+                    picks::replace_deferred_pick(tx, s.sid, raw, rest)?;
+                } else {
+                    picks::forget_deferred_pick(tx, s.sid, raw)?;
+                    if picks::deferred_pick(tx, s.sid)?.is_some() {
+                        return Err(refuse("revision_conflict"));
+                    }
+                }
+                Ok(())
+            })
+        })
+    }
+}

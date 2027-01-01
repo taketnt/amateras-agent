@@ -1147,3 +1147,56 @@ impl<H: Handler + crate::gateway::session_mutations::HistoryOwner> Handler for W
         )
     }
 }
+
+/// Opt into local session reset while retaining the host's other methods.
+pub struct WithReset<'a, H, R> {
+    pub host: &'a mut H,
+    pub runtime: &'a R,
+    pub profile: &'a str,
+    pub epoch: i64,
+}
+impl<
+        R: crate::persistence::authority::runtime::ResetRuntime,
+        H: Handler + crate::gateway::session_mutations::ResetOwner,
+    > Handler for WithReset<'_, H, R>
+{
+    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
+        self.host.owns(a, s)
+    }
+    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
+        self.host.owner(a, s)
+    }
+    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
+        self.host.accepts(a, m)
+    }
+    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        self.host.clarifications(a)
+    }
+    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
+        self.host.next_outgoing(a)
+    }
+    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.host.profile_preference(a, m, p)
+    }
+    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
+        self.host.activity(a, p)
+    }
+    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
+        self.host.answer(a, answer)
+    }
+    fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        if m != "session.mutate" || p["operation"] != "reset" {
+            return self.host.call(a, m, p);
+        }
+        let sid = a.session(p, "session:control")?;
+        self.host.owner(a, sid)?;
+        crate::gateway::session_mutations::reset_session(
+            self.runtime,
+            self.epoch,
+            self.profile,
+            a,
+            p,
+            self.host,
+        )
+    }
+}

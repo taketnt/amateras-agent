@@ -200,7 +200,7 @@ pub fn local_ids(db: &Connection, boot: bool) -> BindingResult<Vec<SessionId>> {
         .map_err(sql)?;
     rows.collect::<rusqlite::Result<_>>().map_err(sql)
 }
-fn routed(db: &Connection, b: &SessionBinding) -> BindingResult<Value> {
+pub(super) fn routed(db: &Connection, b: &SessionBinding) -> BindingResult<Value> {
     let raw: String = db
         .query_row(
             "SELECT entry_json FROM gateway_routing WHERE scope='' AND session_key=?",
@@ -257,52 +257,81 @@ pub fn publish(
     }
     routed(tx, old)?;
     validate_local_lineage(tx, &encoded(new)).map_err(refusal)?;
-    tx.execute(
-        "UPDATE gateway_routing SET entry_json=?,updated_at=? WHERE scope='' AND session_key=?",
-        params![json!(new.entry).to_string(), now_epoch(), new.route],
-    )
-    .map_err(sql)?;
-    tx.execute(
-        "UPDATE state_meta SET value=? WHERE key=?",
-        params![
-            encoded(new).to_string(),
-            format!("{POLICY_PREFIX}{}", old.session_id.0)
-        ],
-    )
-    .map_err(sql)?;
+    let key = format!("{POLICY_PREFIX}{}", old.session_id.0);
+    let raw = meta(tx, &key)?.ok_or_else(|| refusal("chain_moved"))?;
+    // Unknown fields (including the user's explicit policy picks) belong to
+    // the logical conversation and must survive a physical target change.
+    let mut saved = decode(&raw)?;
+    let updated = encoded(new);
+    for (field, value) in updated
+        .as_object()
+        .ok_or_else(|| refusal("storage_unavailable"))?
+    {
+        saved[field] = value.clone();
+    }
+    if tx.execute("UPDATE gateway_routing SET entry_json=?,updated_at=? WHERE scope='' AND session_key=? AND json_extract(entry_json,'$.session_id')=?",
+        params![json!(new.entry).to_string(),now_epoch(),new.route,old.current_target().0]).map_err(sql)?!=1
+        || tx.execute("UPDATE state_meta SET value=? WHERE key=? AND value=?",params![saved.to_string(),key,raw]).map_err(sql)?!=1{
+        return Err(refusal("chain_moved"))
+    }
     Ok(())
 }
 pub fn reset_target(tx: &Transaction<'_>, parent: &str, entry: &Object) -> BindingResult<()> {
+    use crate::session_rules::surfaces::created_surface;
     let owner = local_lineage_owner(tx, parent).map_err(sql)?;
     let old = receipt(tx, &owner)?;
-    if validate_local_lineage(tx, &encoded(&old)).map_err(refusal)? != parent
-        || !idle(tx, &owner)?
-        || !idle(tx, parent)?
-    {
+    if validate_local_lineage(tx, &encoded(&old)).map_err(refusal)? != parent {
         return Err(refusal("admission_conflict"));
     }
-    let child = text(&json!(entry), "session_id")?.to_owned();
+    let input = json!(entry);
+    let child = text(&input, "session_id")?.to_owned();
+    if input["session_key"] != old.route || child == parent || child == owner {
+        return Err(refusal("admission_conflict"));
+    }
     if meta(tx, &format!("{RETIRED_PREFIX}{child}"))?.is_some() {
         return Err(refusal("not_found"));
     }
+    let (prior,created,route):(Option<String>,Option<String>,String)=tx.query_row(
+        "SELECT source,created_source,session_key FROM sessions WHERE id=? AND chat_id=? AND user_id=?
+         AND session_key=? AND coalesce(end_reason,'')<>'compression'",
+        params![parent,owner,old.principal_id,old.route],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))
+        .optional().map_err(sql)?.ok_or_else(||refusal("admission_conflict"))?;
+    super::_runtime_guards::require_target_advanceable(tx, &[owner.clone(), parent.into()])?;
+    let policy = json!(old.policy);
+    let source = text(&policy, "source")?;
+    let surface = created_surface(created.as_deref()).or_else(|| created_surface(Some(source)));
     let now = now_epoch();
-    let count=tx.execute(r#"INSERT INTO sessions(id,revision,phase,row_count,todos,source,created_source,user_id,session_key,chat_id,chat_type,
-        model,cwd,profile_name,origin_json,started_at,parent_session_id,model_config)
-        SELECT ?,0,'new',0,'{"revision":0,"todos":[]}',source,created_source,user_id,session_key,chat_id,chat_type,model,cwd,profile_name,
-        origin_json,?,id,? FROM sessions WHERE id=?"#,params![child,now,json!({"_reset_from":parent}).to_string(),parent]).map_err(sql)?;
+    // Carry route identity and tool pins. Titles, projects, usage, prompts,
+    // todos and transcript rows belong to the conversation that just ended.
+    let count=tx.execute(r#"INSERT INTO sessions(
+        id,revision,phase,row_count,todos,source,created_source,user_id,session_key,chat_id,chat_type,
+        model,cwd,profile_name,origin_json,started_at,parent_session_id,model_config,
+        tool_names,thread_id,display_name,git_branch,git_repo_root)
+        SELECT ?,0,'new',0,'{"revision":0,"todos":[]}',?,?,user_id,session_key,chat_id,chat_type,
+        ?,coalesce(nullif(?,''),cwd),profile_name,origin_json,?,id,?,
+        tool_names,thread_id,display_name,git_branch,git_repo_root FROM sessions WHERE id=?"#,
+        params![child,source,surface,policy["model"].as_str(),policy["cwd"].as_str(),now,
+        json!({"_reset_from":parent}).to_string(),parent]).map_err(sql)?;
     if count != 1 {
         return Err(refusal("not_found"));
     }
-    tx.execute(
-        "UPDATE sessions SET ended_at=?,end_reason='session_reset' WHERE id=?",
-        params![now, parent],
-    )
-    .map_err(sql)?;
-    tx.execute(
-        "UPDATE sessions SET runtime_generation=runtime_generation+1 WHERE id=?",
-        [owner],
-    )
-    .map_err(sql)?;
+    if tx.execute("UPDATE sessions SET ended_at=?,end_reason='session_reset' WHERE id=?",params![now,parent]).map_err(sql)?!=1
+      || tx.execute("UPDATE sessions SET runtime_generation=runtime_generation+1,runtime_revision=runtime_revision+1 WHERE id=?",[&owner]).map_err(sql)?!=1{
+        return Err(refusal("chain_moved"))
+    }
+    if let Some(source) = prior.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if tx
+            .execute(
+                "INSERT INTO conversation_generations(source,session_key,generation) VALUES(?,?,1)
+            ON CONFLICT(source,session_key) DO UPDATE SET generation=generation+1",
+                params![source, route.trim()],
+            )
+            .map_err(sql)?
+            != 1
+        {
+            return Err(refusal("chain_moved"));
+        }
+    }
     let mut next = old.clone();
     next.entry = entry.clone();
     next.lineage.push(SessionId(child));

@@ -57,6 +57,9 @@ pub fn ensure_store_schema(db: &Connection) -> Result<()> {
         }
     }
     db.execute_batch("
+        CREATE TABLE IF NOT EXISTS conversation_generations(
+            source TEXT NOT NULL,session_key TEXT NOT NULL,generation INTEGER NOT NULL,
+            PRIMARY KEY(source,session_key));
         CREATE TABLE IF NOT EXISTS system_prompts(hash TEXT PRIMARY KEY,prompt TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS compression_locks(session_id TEXT PRIMARY KEY,holder TEXT NOT NULL,
             acquired_at REAL NOT NULL,expires_at REAL NOT NULL);
@@ -66,6 +69,18 @@ pub fn ensure_store_schema(db: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_sessions_parent_session ON sessions(parent_session_id);
         CREATE INDEX IF NOT EXISTS idx_sessions_prompt_hash ON sessions(system_prompt_hash);
         CREATE INDEX IF NOT EXISTS idx_sessions_tool_names ON sessions(tool_names);")
+}
+
+/// Keep the peer's generation after its transcript is pruned.
+pub fn conversation_generation(db: &Connection, source: &str, route: &str) -> Result<i64> {
+    Ok(db
+        .query_row(
+            "SELECT generation FROM conversation_generations WHERE source=? AND session_key=?",
+            [source.trim(), route.trim()],
+            |row| row.get(0),
+        )
+        .optional()?
+        .unwrap_or_default())
 }
 
 fn columns(db: &Connection, table: &str) -> Result<HashSet<String>> {

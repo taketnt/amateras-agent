@@ -12,18 +12,37 @@ pub fn descendant_range(id: &str) -> (String, String) {
     (format!("{id}/child:"), format!("{id}/child;"))
 }
 pub fn runtime_lineage(db: &Connection, sid: &str) -> WorkerResult<Vec<String>> {
-    let sql = "WITH RECURSIVE links(parent,child) AS (
-        SELECT p.id,c.id FROM sessions c JOIN sessions p ON c.parent_session_id=p.id
-        WHERE p.end_reason='compression' AND coalesce(c.source,'')!='tool'
+    // Admission-only stores do not install the conversation metadata columns.
+    family(
+        db,
+        sid,
+        sid,
+        "p.end_reason='compression' AND coalesce(c.source,'')!='tool'
         AND json_extract(c.model_config,'$._branched_from') IS NULL
         AND json_extract(c.model_config,'$._delegate_from') IS NULL
-        AND json_extract(c.model_config,'$._reset_from') IS NULL
-    ), family(id) AS (SELECT ?1 UNION SELECT child FROM links JOIN family ON family.id=parent
+        AND json_extract(c.model_config,'$._reset_from') IS NULL",
+    )
+}
+
+/// A previous reset can separate the active transcript from its owner.
+/// Use both as seeds, excluding independent forks and subagent sessions.
+pub(crate) fn reset_lineage(db: &Connection, owner: &str, tip: &str) -> WorkerResult<Vec<String>> {
+    use crate::persistence::sqlite::conversation::_store::sql_common::CONTINUATION_EDGE;
+    family(db, owner, tip, CONTINUATION_EDGE)
+}
+
+fn family(db: &Connection, sid: &str, tip: &str, edge: &str) -> WorkerResult<Vec<String>> {
+    let sql = format!(
+        "WITH RECURSIVE links(parent,child) AS (
+        SELECT p.id,c.id FROM sessions c JOIN sessions p ON c.parent_session_id=p.id
+        WHERE {edge}
+    ), family(id) AS (SELECT ?1 UNION SELECT ?2 UNION SELECT child FROM links JOIN family ON family.id=parent
         UNION SELECT parent FROM links JOIN family ON family.id=child)
-    SELECT id FROM family ORDER BY id LIMIT 1025";
-    let mut stmt = db.prepare(sql)?;
+    SELECT id FROM family ORDER BY id LIMIT 1025"
+    );
+    let mut stmt = db.prepare(&sql)?;
     let ids = stmt
-        .query_map([sid], |r| r.get::<_, String>(0))?
+        .query_map([sid, tip], |r| r.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     if ids.len() > 1024 {
         return Err(refuse("storage_unavailable"));

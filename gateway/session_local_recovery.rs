@@ -279,6 +279,76 @@ pub struct LocalRoutes {
     pub pending_policy: HashSet<String>,
 }
 impl LocalRoutes {
+    /// A reset installs the complete new entry. Reusing a live entry here
+    /// would leak counters and other transient state into the next chat.
+    pub fn publish_reset(
+        &mut self,
+        binding: &SessionBinding,
+        generation: i64,
+    ) -> SessionResult<()> {
+        let sid = &binding.session_id.0;
+        let target = binding.current_target();
+        let mut entry = Value::Object(binding.entry.clone());
+        if generation <= 0
+            || entry["session_key"] != binding.route
+            || entry["is_fresh_reset"] != true
+            || binding.lineage.last() != Some(&target)
+            || binding.lineage.len() < 2
+        {
+            return Err(conflict());
+        }
+        let source = &entry["origin"];
+        if source["platform"] != "local"
+            || source["chat_id"] != *sid
+            || source["user_id"] != binding.principal_id
+        {
+            return Err(storage());
+        }
+        let mut live = self.live.get(sid).cloned().unwrap_or_else(|| json!({}));
+        if !live.is_object()
+            || live["history_mount"] == true
+            || self.pending_policy.contains(sid)
+            || live.get("route").is_some_and(|r| r != &binding.route)
+            || live["execution_generation"]
+                .as_i64()
+                .is_some_and(|g| g > generation)
+        {
+            return Err(conflict());
+        }
+        if let Some(old) = self.entries.get(&binding.route) {
+            let current = old["session_id"].as_str().ok_or_else(storage)?;
+            if !binding.lineage.iter().any(|id| id.0 == current) {
+                return Err(conflict());
+            }
+            if current == target.0 && live["execution_generation"] == generation {
+                // An exact retry can arrive after the first new turn.
+                return Ok(());
+            }
+        }
+        if let Some(origin) = live.get("source") {
+            if ["platform", "chat_id", "user_id"]
+                .iter()
+                .any(|k| origin[*k] != source[*k])
+            {
+                return Err(conflict());
+            }
+            entry["origin"] = origin.clone();
+        } else {
+            live["source"] = source.clone()
+        }
+        live["route"] = json!(binding.route);
+        live["history_mount"] = json!(false);
+        live["execution_generation"] = json!(generation);
+        live["compression_count"] = json!(0);
+        self.entries.insert(binding.route.clone(), entry);
+        self.live.insert(sid.clone(), live);
+        self.policies
+            .entry(sid.clone())
+            .or_insert_with(|| Value::Object(binding.policy.clone()));
+        let revision = self.revision.entry(sid.clone()).or_default();
+        *revision = revision.saturating_add(1);
+        Ok(())
+    }
     pub fn publish_local_session(
         &mut self,
         prepared: Prepared,

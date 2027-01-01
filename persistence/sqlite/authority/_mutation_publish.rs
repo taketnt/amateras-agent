@@ -26,8 +26,15 @@ fn fresh(tx: &Transaction<'_>) -> RuntimeResult<(String, String)> {
 }
 
 pub fn reset_in_transaction(tx: &Transaction<'_>, sid: &str) -> RuntimeResult<Value> {
-    let snap = local_snapshot(tx, sid, true)?;
+    let snap = local_snapshot(tx, sid, false)?;
     let parent = snap["target"].as_str().ok_or_else(|| refuse("not_found"))?;
+    // Orphan retirement and target publication must roll back together.
+    use crate::persistence::sqlite::workers::_runtime_workers::{
+        discard_orphan_workers_on_reset, reset_lineage,
+    };
+    let family = reset_lineage(tx, sid, parent).map_err(|_| refuse("storage_unavailable"))?;
+    discard_orphan_workers_on_reset(tx, &family).map_err(|_| refuse("storage_unavailable"))?;
+    super::_runtime_guards::require_target_advanceable(tx, &family)?;
     let (child, now) = fresh(tx)?;
     let previous = &snap["receipt"]["entry"];
     let mut entry =
@@ -40,6 +47,9 @@ pub fn reset_in_transaction(tx: &Transaction<'_>, sid: &str) -> RuntimeResult<Va
         "display_name",
     ] {
         entry[key] = previous[key].clone();
+    }
+    if entry["session_key"].is_null() {
+        entry["session_key"] = snap["receipt"]["route"].clone()
     }
     _local::reset_target(
         tx,

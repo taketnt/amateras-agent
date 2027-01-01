@@ -417,3 +417,28 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         })
     }
 }
+
+impl ResetRuntime for SQLiteSessionRuntimeRepository {
+    fn reset_binding(
+        &self,
+        epoch: i64,
+        profile: &str,
+        principal: &str,
+        sid: &str,
+    ) -> RuntimeResult<(i64, crate::persistence::authority::bindings::SessionBinding)> {
+        self.ownership.assert_profile_owner()?;
+        self.read(|db| {
+            fence(db, epoch)?;
+            let snapshot = picks::local_snapshot(db, sid, false)?;
+            let binding = super::_local::receipt(db, sid)?;
+            if binding.profile_id != profile || binding.principal_id != principal {
+                return Err(refuse("permission_denied"));
+            }
+            if snapshot["target"] != binding.current_target().0 {
+                return Err(refuse("chain_moved"));
+            }
+            super::_local::routed(db, &binding)?;
+            Ok((session(db, sid)?.1, binding))
+        })
+    }
+}

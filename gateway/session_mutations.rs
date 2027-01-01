@@ -505,3 +505,109 @@ pub fn history_session(
     }
     Ok(Value::Object(result.result))
 }
+
+use super::session_local_recovery::LocalRoutes;
+use crate::{
+    agent::compaction::{
+        context_accounting::UsageStore,
+        prepared_compaction::{forget_saved, PreparedCompaction},
+    },
+    persistence::authority::runtime::ResetRuntime,
+};
+
+/// The host serializes publication with admission for this session. Boundary
+/// callbacks must be idempotent: a retry can repair an interrupted projection.
+pub trait ResetOwner {
+    fn authorize_reset(&self, actor: &AuthorityConnection, sid: &str) -> ControlResult<()>;
+    fn reset_committed(&mut self, sid: &str, result: &Value);
+    fn prepared_summary(&self, route: &str) -> Option<&PreparedCompaction>;
+    fn summary_store(&mut self, sid: &str) -> ControlResult<&dyn UsageStore>;
+    fn end_cached_session(&mut self, route: &str) -> ControlResult<()>;
+    fn reset_routes(&mut self) -> ControlResult<&mut LocalRoutes>;
+    fn publish_cold_cache(&mut self, sid: &str);
+}
+
+fn reset_error(err: PersistenceError) -> AuthorityRefusal {
+    match err {
+        PersistenceError::AuthorityRefusal(e) => e,
+        _ => AuthorityRefusal::new("storage_unavailable"),
+    }
+}
+
+pub fn reset_session(
+    store: &impl ResetRuntime,
+    epoch: i64,
+    profile: &str,
+    actor: &AuthorityConnection,
+    params: &Value,
+    host: &mut impl ResetOwner,
+) -> ControlResult {
+    let sid = actor.session(params, "session:read")?;
+    actor.session(params, "session:control")?;
+    if actor.profile() != profile {
+        return Err(denied());
+    }
+    if params["operation"] != "reset" {
+        return Err(invalid());
+    }
+    let control = Control {
+        profile,
+        subject: actor.subject(),
+        capabilities: &["session:control"],
+    };
+    let outcome = mutate_session(
+        store,
+        epoch,
+        &control,
+        profile,
+        sid,
+        params,
+        |s, _| {
+            host.authorize_reset(actor, s)?;
+            let (_, binding) = store.reset_binding(epoch, profile, actor.subject(), s)?;
+            let origin = binding
+                .entry
+                .get("origin")
+                .ok_or_else(|| refuse("storage_unavailable"))?;
+            if origin["platform"] != "local"
+                || origin["chat_id"] != s
+                || origin["user_id"] != actor.subject()
+            {
+                return Err(refuse("permission_denied"));
+            }
+            Ok(())
+        },
+        |_| false,
+        |_, _, _| Err("invalid_params"),
+        |_, _| {},
+    )
+    .map_err(reset_error)?;
+    let MutationResponse::Committed(result) = outcome else {
+        return Err(invalid());
+    };
+    let reply = Value::Object(result.result);
+    if !result.replayed {
+        host.reset_committed(sid, &reply)
+    }
+    // Never evict a newer agent on delivery of a delayed receipt.
+    let (generation, binding) = store
+        .reset_binding(epoch, profile, actor.subject(), sid)
+        .map_err(reset_error)?;
+    if reply["execution_generation"] != generation
+        || reply["target_session_id"] != binding.current_target().0
+    {
+        return Ok(reply);
+    }
+    let previous = text(&reply["previous_target_session_id"])?;
+    if let Some(prepared) = host.prepared_summary(&binding.route) {
+        prepared.discard("user_reset")
+    }
+    for id in std::iter::once(previous).chain((previous != sid).then_some(sid)) {
+        forget_saved(host.summary_store(id)?, id)
+            .map_err(|_| AuthorityRefusal::new("storage_unavailable"))?;
+    }
+    host.end_cached_session(&binding.route)?;
+    host.reset_routes()?.publish_reset(&binding, generation)?;
+    host.publish_cold_cache(sid);
+    Ok(reply)
+}

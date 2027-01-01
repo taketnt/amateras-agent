@@ -285,3 +285,73 @@ pub fn field_visible(
     }
     Ok(true)
 }
+
+pub fn normalize_provider(name: &str) -> &str {
+    if crate::agent::memory_provider::is_core_memory_provider(name) {
+        ""
+    } else {
+        name.trim()
+    }
+}
+#[derive(Default)]
+pub struct ProviderInfo {
+    pub description: String,
+    pub available: bool,
+    pub parked: bool,
+    pub setup: Value,
+    pub schema: Value,
+    pub data: Value,
+    pub env: BTreeMap<String, String>,
+}
+impl ProviderInfo {
+    pub fn configured(&self) -> Result<bool, u16> {
+        let fields = normalize_schema(&self.schema);
+        for f in &fields {
+            if f["required"] != true || !field_visible(f, &self.data, &self.env, &fields)? {
+                continue;
+            }
+            if f["kind"] == "secret" {
+                let key = f["key"].as_str().ok_or(400u16)?;
+                let present = f["_env_key"]
+                    .as_str()
+                    .and_then(|k| self.env.get(k))
+                    .is_some_and(|s| !s.is_empty());
+                if !present && self.data[key].as_str().is_none_or(str::is_empty) {
+                    return Ok(false);
+                }
+            } else {
+                let value = field_value(f, &self.data, &self.env)?;
+                if value.is_null() || value == "" {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+    pub fn status(&self, configured: bool) -> &'static str {
+        if self.parked || self.setup["dependencies_installed"] == false {
+            "unavailable"
+        } else if !configured || (!self.available && !normalize_schema(&self.schema).is_empty()) {
+            "needs_config"
+        } else if self.available {
+            "ready"
+        } else {
+            "unavailable"
+        }
+    }
+    pub fn ready(&self) -> bool {
+        self.status(self.configured().unwrap_or(false)) == "ready"
+    }
+}
+pub fn discover_statuses(active: &str, providers: &BTreeMap<String, ProviderInfo>) -> Vec<Value> {
+    let mut discovered = BTreeMap::new();
+    for (name, p) in providers {
+        let configured = p.configured().unwrap_or(false);
+        discovered.insert(name.as_str(),json!({"name":name,"description":p.description,"available":p.available,"configured":configured,"status":p.status(configured),"setup":p.setup}));
+    }
+    let selected = normalize_provider(active);
+    if !selected.is_empty() {
+        discovered.entry(selected).or_insert_with(||json!({"name":selected,"description":"Configured provider was not found.","available":false,"configured":false,"status":"missing","setup":{}}));
+    }
+    discovered.into_values().collect()
+}

@@ -139,6 +139,9 @@ pub fn parse_responses_input(raw: &Value, allow_audio: bool) -> Result<Vec<Value
     Ok(out)
 }
 pub fn parse_conversation_history(raw: &Value) -> Result<Vec<Value>, Value> {
+    parse_history(raw, false)
+}
+fn parse_history(raw: &Value, audio: bool) -> Result<Vec<Value>, Value> {
     let entries = raw
         .as_array()
         .ok_or_else(|| invalid("conversation_history", "Expected an array of messages."))?;
@@ -153,7 +156,7 @@ pub fn parse_conversation_history(raw: &Value) -> Result<Vec<Value>, Value> {
                 "Expected role and content.",
             ));
         }
-        let content = normalize_multimodal_content(&m["content"], false)
+        let content = normalize_multimodal_content(&m["content"], audio && m["role"] == "user")
             .map_err(|e| invalid(&format!("conversation_history[{i}].content"), e))?;
         out.push(json!({"role":m["role"],"content":content}));
     }
@@ -810,6 +813,13 @@ fn validate_local_messages(
             if part.is_string() {
                 continue;
             }
+            if part["type"] == "input_audio"
+                && turn["role"] != "assistant"
+                && turn["role"] != "system"
+            {
+                super::api_server_media_parts::validate_local_audio(part)?;
+                continue;
+            }
             if matches!(part["type"].as_str(), Some("image_url" | "input_image"))
                 && turn["role"] != "assistant"
                 && turn["role"] != "system"
@@ -915,10 +925,10 @@ impl CompletionRequest {
         Ok(env)
     }
     pub fn parse(body: &Value, chat: bool) -> Result<Self, &'static str> {
-        Self::parse_local(body, chat, false)
+        Self::parse_local(body, chat, false, false)
     }
 
-    pub(super) fn parse_run(body: &Value) -> Result<Self, &'static str> {
+    pub(super) fn parse_run(body: &Value, audio: bool) -> Result<Self, &'static str> {
         let invalid = "invalid_request";
         if body.as_object().ok_or(invalid)?.keys().any(|k| {
             !matches!(
@@ -933,10 +943,15 @@ impl CompletionRequest {
         }) {
             return Err(invalid);
         }
-        Self::parse_local(body, false, true).map_err(|_| invalid)
+        Self::parse_local(body, false, true, audio).map_err(|_| invalid)
     }
 
-    fn parse_local(body: &Value, chat: bool, run: bool) -> Result<Self, &'static str> {
+    pub(super) fn parse_local(
+        body: &Value,
+        chat: bool,
+        run: bool,
+        audio: bool,
+    ) -> Result<Self, &'static str> {
         let invalid = "unsupported_request";
         let field = if chat { "messages" } else { "input" };
         let mut stream = false;
@@ -983,7 +998,7 @@ impl CompletionRequest {
         let rows = if chat {
             let messages = raw.as_array().ok_or(invalid)?;
             validate_local_messages(messages, false, true)?;
-            let (system, rows) = parse_chat_messages(messages, false).map_err(|_| invalid)?;
+            let (system, rows) = parse_chat_messages(messages, audio).map_err(|_| invalid)?;
             context["instructions"] = json!(system);
             rows
         } else {
@@ -993,13 +1008,12 @@ impl CompletionRequest {
             if let Some(items) = body["conversation_history"].as_array() {
                 validate_local_messages(items, false, false)?;
                 context["conversation_history"] = Value::Array(
-                    parse_conversation_history(&body["conversation_history"])
-                        .map_err(|_| invalid)?,
+                    parse_history(&body["conversation_history"], audio).map_err(|_| invalid)?,
                 );
             }
             context["instructions"] = body["instructions"].clone();
             context["truncation"] = body["truncation"].clone();
-            parse_responses_input(raw, false).map_err(|_| invalid)?
+            parse_responses_input(raw, audio).map_err(|_| invalid)?
         };
         if rows
             .iter()

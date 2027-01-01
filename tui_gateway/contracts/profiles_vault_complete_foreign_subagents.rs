@@ -13,6 +13,28 @@ pub struct ProfileCanonicalSession {
 // Wire definitions for the supported gateway operations.
 pub mod wire {
     wire_type!(
+        CompletePathParams,
+        Object(
+            &[
+                optional("word", &Union(&[Text, Null])),
+                optional("cwd", &Union(&[Text, Null])),
+                optional("profile", &Union(&[Text, Null])),
+                optional("session_id", &Union(&[Text, Null]))
+            ],
+            false
+        )
+    );
+    wire_type!(
+        CompletionItemsResult,
+        Object(
+            &[optional(
+                "items",
+                &List(&Named(&CompletionItem::MODEL), usize::MAX)
+            )],
+            false
+        )
+    );
+    wire_type!(
         CompleteSlashParams,
         Object(
             &[

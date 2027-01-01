@@ -638,6 +638,9 @@ impl BrowserOrigins {
 fn capabilities(settings: &ListenerSettings) -> Value {
     let mut endpoints = json!({});
     for (name, method, path) in [
+        ("session_search", "GET", "/api/sessions/search"),
+        ("usage_analytics", "GET", "/api/analytics/usage"),
+        ("models_analytics", "GET", "/api/analytics/models"),
         ("ui_preferences", "GET", "/api/ui-preferences"),
         ("ui_preferences_update", "PATCH", "/api/ui-preferences"),
         ("health", "GET", "/health"),
@@ -724,6 +727,8 @@ fn capabilities(settings: &ListenerSettings) -> Value {
     ] {
         features[name] = json!(false);
     }
+    features["session_search"] = true.into();
+    features["analytics"] = true.into();
     features["ui_preferences"] = true.into();
     features["cors"] = (!settings.origins.0.is_empty()).into();
     features["inline_audio_input"] = settings.audio.into();
@@ -1152,6 +1157,46 @@ fn route(
         {
             return session_chat(req, runs, &encoded, stream, settings.audio);
         }
+    }
+    if path == "/api/sessions/search" && req.method() == &Method::Get {
+        use crate::hermes_cli::{
+            web_deps::Invocation, web_routers::sessions::SearchQuery, web_server,
+        };
+        let matched = web_server::resolve("GET", req.url(), "")
+            .map_err(|status| (status, "invalid_search"))?;
+        // Preserve the pre-existing resource URL of a session named "search".
+        if matched.query.contains_key("q") {
+            let call = Invocation {
+                request: &matched,
+                principal: None,
+                json: None,
+                raw: &[],
+                content_type: None,
+            };
+            let q = SearchQuery::parse(&call, "default")
+                .map_err(|status| (status, "invalid_search"))?;
+            let store = runs.lock().unwrap().store.clone();
+            return Ok(json_reply(200, store.search_sessions(&q)?));
+        }
+    }
+    if matches!(path, "/api/analytics/usage" | "/api/analytics/models") {
+        use crate::hermes_cli::{web_deps::Invocation, web_routers::analytics, web_server};
+        if req.method() != &Method::Get {
+            return Err((405, "method_not_allowed"));
+        }
+        let matched = web_server::resolve("GET", req.url(), "")
+            .map_err(|status| (status, "invalid_analytics_query"))?;
+        let call = Invocation {
+            request: &matched,
+            principal: None,
+            json: None,
+            raw: &[],
+            content_type: None,
+        };
+        let (days, models) = analytics::options(&call, "default")
+            .map_err(|status| (status, "invalid_analytics_query"))?;
+        let store = runs.lock().unwrap().store.clone();
+        return Ok(json_reply(200, store.analytics(days, models)?));
     }
     if path == "/api/ui-preferences" {
         use crate::hermes_cli::web_routers::ui_preferences::Preferences;

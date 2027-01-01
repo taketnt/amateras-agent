@@ -5,6 +5,12 @@ use super::{
     canonical_sessions::{Create, Submit},
     canonical_stored_reads::Transcript,
 };
+impl Request for super::profiles_vault_complete_foreign_subagents::CompleteSlash<'_> {
+    const METHOD: &'static str = "complete.slash";
+}
+impl Request for super::profiles_vault_complete_foreign_subagents::CompletePath<'_> {
+    const METHOD: &'static str = "complete.path";
+}
 impl Request for Create<'_> {
     const METHOD: &'static str = "session.create";
 }

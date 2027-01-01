@@ -711,3 +711,36 @@ pub mod wire {
         )
     );
 }
+
+/// Session-bound composer requests. Do not send a host working directory
+/// alongside the token: the owner selects the session workspace.
+#[derive(serde::Serialize)]
+pub struct CompletePath<'a> {
+    pub session_id: &'a str,
+    pub word: &'a str,
+}
+#[derive(serde::Serialize)]
+pub struct CompleteSlash<'a> {
+    pub session_id: &'a str,
+    pub text: &'a str,
+}
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct CompletionItem {
+    pub text: String,
+    #[serde(default)]
+    pub display: String,
+    #[serde(default)]
+    pub meta: String,
+    pub kind: Option<String>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct CompletionItemsResult {
+    #[serde(default)]
+    pub items: Vec<CompletionItem>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct CompleteSlashResult {
+    #[serde(default)]
+    pub items: Vec<CompletionItem>,
+    pub replace_from: Option<usize>,
+}

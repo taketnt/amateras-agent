@@ -1115,6 +1115,26 @@ Web ホストで `ToolDashboard` にプロファイルごとの設定、ツー�
 
 検索を許可したホストでは `GET /api/local-models/search?q=検索語` と `GET /api/local-models/search/files?repo=所有者/名前` を使えます。後者は分割ファイルをまとめ、合計サイズとメモリに収まるかの目安を返します。検索結果を取得してもモデル本体の転送は始まりません。
 
+### ローカルモデルを準備して切り替える
+
+ローカルの所有者に書き込みを許可したホストでは、次の操作を使えます。パスの先頭は `/api/local-models/` です。
+
+| 操作 | 要求 | 動作 |
+| --- | --- | --- |
+| エンジン導入 | `POST runtime/install` | `backend` に `auto` または利用する方式を指定します。 |
+| カタログからの取得 | `POST download` | `model_id` にファミリー名を指定すると機器に合う版を選びます。特定の版のIDも指定できます。 |
+| 検索結果からの取得 | `POST download-browsed` | 許可された `repo` と `paths` を指定します。分割GGUFは同じディレクトリの全パートを番号順に送ります。 |
+| 手元のファイルの登録 | `POST sideload` | ホストで選択を許可したGGUFの絶対パスを `path` に指定します。 |
+| 初期設定 | `POST quickstart` | `model_id` を省略すると推奨候補を使います。必要な導入と取得をまとめて計画し、概算バイト数を返します。 |
+| 既定モデルの変更 | `POST activate` | 配置済みの版の `model_id` を指定します。 |
+| メモリの解放 | `POST eject` | `model_id` で指定したモデルだけを解放します。 |
+| サーバーの操作 | `POST server` | `action` に `start` または `stop` を指定します。 |
+| 配置の解除 | `DELETE models/{model_id}` | 指定したモデルの分割ファイルと、他の配置済みモデルが使わない補助ファイルを削除対象にします。 |
+
+取得済みの場合は `already_downloaded` が真になり、取得用の `job_id` は空になります。初期設定では取得済みでもサーバーの起動や既定モデルの変更があるためジョブを作ります。初期設定が一時停止中の場合も、同じホストに登録した別プロファイルからの重複開始は409になります。
+
+実際の転送、ファイルの操作、サーバーの制御、設定の保存にはホストによる `LocalControl` の実装が必要です。ホストはエンジン導入後、重みの転送前に `JobWorker::after_install` を呼び、機器情報を更新した計画を使います。検索先と手元のファイルの登録は既定で拒否します。
+
 ### 会話を検索して利用状況を確認する
 
 Gateway では認証済みのリクエストで、同じ認証キーに属する保存済み会話を参照できます。
@@ -2105,7 +2125,7 @@ printf '%s\n' 'permissions: write-all' | amateras check-write .github/workflows/
 | [hermes_cli/web_routers/git](hermes_cli/web_routers/git.rs) | [hermes_cli/web_routers/git.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/git.py) | 1.0.6 | 一部対応 | `/api/git/status` など22操作の経路と入力条件。処理はホスト側。API仕様の操作分類と7項目の既定値。上限値・既定値1件。認可済みリポジトリのブランチ、比較元、worktree、変更状況、未コミットのレビュー一覧。登録したリポジトリに限定した差分・コミット文案用情報・リビジョン参照。プロファイルごとのGitHub PRプレビューとエラー応答。プロファイルとリポジトリを照合してGitレビュー、PRプレビュー、ログイン状態とPR一覧をまとめて提供 |
 | [hermes_cli/web_routers/import_ops](hermes_cli/web_routers/import_ops.rs) | [hermes_cli/web_routers/import_ops.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/import_ops.py) | 1.0.6 | 一部対応 | プロファイル別の操作IDと古い取り消しの拒否。上限値・既定値1件。添字で読む項目の欠落を検出（Response） |
 | [hermes_cli/web_routers/linear](hermes_cli/web_routers/linear.rs) | [hermes_cli/web_routers/linear.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/linear.py) | 1.0.6 | 一部対応 | `/api/linear/issue`の経路と入力条件。処理はホスト側。API仕様の操作分類と2項目の既定値。上限値・既定値1件 |
-| [hermes_cli/web_routers/local_models](hermes_cli/web_routers/local_models.rs) | [hermes_cli/web_routers/local_models.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/local_models.py) | 1.0.6 | 一部対応 | `/api/local-models/status` など18操作の経路と入力条件。処理はホスト側。API仕様の操作分類と1項目の既定値。設定の読み取り（local_runtime、local_runtime_enabled）。`DOWNLOAD_PHASES` など2件の照合・参照。上限値・既定値2件。設定・実行データの読み取り（Config、ModelSection、Section）。添字で読む項目の欠落を検出（Endpoint、Job、Out、Owed、Query、Row）。キー、要素、部分文字列の有無（Running）、代替項目の優先順（ModelSection）。任意項目の読み取りと既定値（Data、Job、Running）、項目の取り出し・既定値の挿入（Config、Job、Out、Running）。項目の設定（Job、Out、Owed、Row）。文字列の正規化（ModelSection）。ローカルモデルの進捗、直近8秒の転送速度と残り時間、履歴、協調的な一時停止と同じジョブの再開。実行環境と機器の状態、分割モデルの完全性、実際のコンテキスト長、機器に応じた候補と推奨理由、許可されたGGUF検索 |
+| [hermes_cli/web_routers/local_models](hermes_cli/web_routers/local_models.rs) | [hermes_cli/web_routers/local_models.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/local_models.py) | 1.0.6 | 一部対応 | `/api/local-models/status` など18操作の経路と入力条件。処理はホスト側。API仕様の操作分類と1項目の既定値。設定の読み取り（local_runtime、local_runtime_enabled）。`DOWNLOAD_PHASES` など2件の照合・参照。上限値・既定値2件。設定・実行データの読み取り（Config、ModelSection、Section）。添字で読む項目の欠落を検出（Endpoint、Job、Out、Owed、Query、Row）。キー、要素、部分文字列の有無（Running）、代替項目の優先順（ModelSection）。任意項目の読み取りと既定値（Data、Job、Running）、項目の取り出し・既定値の挿入（Config、Job、Out、Running）。項目の設定（Job、Out、Owed、Row）。文字列の正規化（ModelSection）。ローカルモデルの進捗、直近8秒の転送速度と残り時間、履歴、協調的な一時停止と同じジョブの再開。実行環境と機器の状態、分割モデルの完全性、実際のコンテキスト長、機器に応じた候補と推奨理由、許可されたGGUF検索。エンジンの導入、モデルの取得計画と初期設定、再選定、既定の変更、解放、登録、削除の受付。転送とファイル操作、設定反映はホストが担当 |
 | [hermes_cli/web_routers/mcp](hermes_cli/web_routers/mcp.rs) | [hermes_cli/web_routers/mcp.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/mcp.py) | 1.0.6 | 一部対応 | `/api/mcp/servers` など15操作の経路と入力条件。処理はホスト側。API仕様の操作分類と1項目の既定値。設定の読み取り（url、headers、auth ほか）。添字で読む項目の欠落を検出（Result）。任意項目の読み取りと既定値（Cfg、Result、ServerConfig）。項目の設定（Payload、Snapshot）。値の比較と真偽の判定（Cfg、Result）。サーバー一覧と追加・削除・一括置換、プラグインを含む有効化とツール選択、接続確認、サインアウト、旧カタログの応答 |
 | [hermes_cli/web_routers/memory_pending](hermes_cli/web_routers/memory_pending.rs) | [hermes_cli/web_routers/memory_pending.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/memory_pending.py) | 1.0.6 | 一部対応 | `/api/memory/pending` など3操作の経路と入力条件。処理はホスト側。API仕様の操作分類と入力定義。`wire_inputs` で `Payload` の4項目を参照。設定・実行データの読み取り（Rec）。添字で読む項目の欠落を検出（Rec、Result）。任意項目の読み取りと既定値（Result）。値の比較と真偽の判定（Result）。承認待ちの一覧、個別と選択範囲の承認・破棄、部分失敗と削除時の警告 |
 | [hermes_cli/web_routers/memory_providers](hermes_cli/web_routers/memory_providers.rs) | [hermes_cli/web_routers/memory_providers.py](https://github.com/NousResearch/hermes-agent/blob/572e0ff0d9e29b3c32c543b599c3516c99f78899/hermes_cli/web_routers/memory_providers.py) | 1.0.6 | 一部対応 | `/api/memory/providers/{name}/config` など3操作の経路と入力条件。処理はホスト側。API仕様の操作分類と入力定義。設定の読み取り（memory、provider）。`MEMORY_PROVIDER_NAME_PATTERN` のパターン照合。`wire_inputs` で `Kwargs` の1項目を参照。設定・実行データの読み取り（Field）。添字で読む項目の欠落を検出（Field、Opt、Result、Row、Setup）。任意項目の読み取りと既定値（Config、Dep、Field、MemoryConfig、Stored）。項目の設定（Entry、MemoryConfig）。ネイティブ設定と宣言型設定の表示、入力検証、鍵の保存前確認、有効化とセットアップ要求 |

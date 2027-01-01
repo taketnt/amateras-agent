@@ -400,6 +400,14 @@ impl LocalJobs {
             return Err(400);
         }
         let mut reg = self.lock()?;
+        if spec.kind == "quickstart"
+            && reg
+                .rows
+                .values()
+                .any(|j| j.spec.kind == "quickstart" && !j.state.settled())
+        {
+            return Err(409);
+        }
         // Avoid reusing an ID when two profiles start their first job.
         use std::sync::atomic::{AtomicU64, Ordering};
         static LAST: AtomicU64 = AtomicU64::new(0);
@@ -969,6 +977,645 @@ impl Host for ModelViews<'_> {
             Ok(
                 json!({"files":files.into_iter().map(|g|json!({"label":g.label,"paths":g.paths,"total_bytes":g.total_bytes,"fit":g.fit})).collect::<Vec<_>>()}),
             )
+        }
+    }
+}
+use crate::hermes_cli::local_runtime::{binaries::BACKEND_PACKAGES, catalog::AssetFile};
+
+fn valid_segment(s: &str) -> bool {
+    !matches!(s, "" | "." | "..")
+        && s.trim() == s
+        && !s.chars().any(|c| {
+            c.is_control() || matches!(c, '/' | '\\' | ':' | '?' | '#' | '%' | '*' | '[' | ']')
+        })
+}
+fn repository(s: &str) -> bool {
+    let mut parts = s.split('/');
+    let Some(owner) = parts.next() else {
+        return false;
+    };
+    let Some(repo) = parts.next() else {
+        return false;
+    };
+    parts.next().is_none()
+        && !owner.eq_ignore_ascii_case("NousResearch")
+        && [owner, repo].iter().all(|part| {
+            valid_segment(part)
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadFile {
+    pub repo: String,
+    pub revision: String,
+    pub path: String,
+    pub local_name: String,
+    pub size_bytes: u64,
+    pub asset: bool,
+    pub optional: bool,
+}
+impl DownloadFile {
+    fn checked(self) -> Result<Self, u16> {
+        if !repository(&self.repo)
+            || !self.path.split('/').all(valid_segment)
+            || !valid_segment(&self.local_name)
+            || !valid_segment(&self.revision)
+            || !self
+                .revision
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        {
+            return Err(422);
+        }
+        Ok(self)
+    }
+    fn from_asset(
+        entry: &CatalogEntry,
+        file: &AssetFile,
+        asset: bool,
+        optional: bool,
+    ) -> Result<Self, u16> {
+        Self {
+            repo: file.repo.as_ref().unwrap_or(&entry.repo).clone(),
+            revision: file.revision.clone(),
+            path: file.path.clone(),
+            local_name: file.local_name().into(),
+            size_bytes: file.size_bytes,
+            asset,
+            optional,
+        }
+        .checked()
+    }
+}
+
+pub fn catalog_files(e: &CatalogEntry, v: &QuantVariant) -> Result<Vec<DownloadFile>, u16> {
+    if v.files.is_empty() {
+        return Err(409);
+    }
+    let mut files = vec![];
+    for file in &v.files {
+        files.push(DownloadFile::from_asset(e, file, false, false)?)
+    }
+    for (maybe, optional) in [(&e.mmproj, false), (&e.draft, true), (&e.mtp_head, false)] {
+        if let Some(file) = maybe {
+            files.push(DownloadFile::from_asset(e, file, true, optional)?)
+        }
+    }
+    let mut seen = BTreeSet::new();
+    if files
+        .iter()
+        .any(|f| !seen.insert((f.asset, f.local_name.to_lowercase())))
+    {
+        return Err(409);
+    }
+    Ok(files)
+}
+
+/// Compare the complete selection to the ordered split names. This is
+/// purely a path check; it cannot open any client-supplied path.
+pub fn browsed_files(repo: &str, paths: &[Value]) -> Result<(String, Vec<DownloadFile>), u16> {
+    let mut files = vec![];
+    for item in paths {
+        let path = item.as_str().ok_or(422u16)?;
+        if !path.to_ascii_lowercase().ends_with(".gguf") {
+            continue;
+        }
+        let name = path.rsplit('/').next().ok_or(422u16)?;
+        if name.eq_ignore_ascii_case(".gguf") {
+            return Err(422);
+        }
+        files.push(
+            DownloadFile {
+                repo: repo.into(),
+                path: path.into(),
+                local_name: name.into(),
+                size_bytes: 0,
+                revision: "main".into(),
+                asset: false,
+                optional: false,
+            }
+            .checked()?,
+        )
+    }
+    let first = files.first().ok_or(422u16)?;
+    let stem = Path::new(&first.local_name)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| valid_segment(s))
+        .ok_or(422u16)?;
+    let id = model_id_from_stem(stem);
+    if !valid_segment(id) {
+        return Err(422);
+    }
+    let normalized = format!("{stem}.gguf");
+    if let Some(parts) = split_parts(Path::new(&normalized)).map_err(|_| 422u16)? {
+        let parent = Path::new(&first.path).parent();
+        if parts.len() != files.len()
+            || parts.iter().zip(&files).any(|(part, file)| {
+                part != Path::new(&file.local_name) || Path::new(&file.path).parent() != parent
+            })
+        {
+            return Err(422);
+        }
+    } else if files.len() != 1 {
+        return Err(422);
+    }
+    Ok((id.to_owned(), files))
+}
+
+impl<'a> CatalogView<'a> {
+    pub fn target(
+        &self,
+        id: &str,
+        exact: bool,
+    ) -> Result<(&'a CatalogEntry, &'a QuantVariant), u16> {
+        if !valid_segment(id) {
+            return Err(400);
+        }
+        if let Some(e) = self.entries.iter().find(|e| e.id == id) {
+            if needs_engine(self.tag, &e.min_engine) {
+                return Err(409);
+            }
+            return Ok((e, select_variant(e, self.budget).ok_or(409u16)?.variant));
+        }
+        if exact {
+            for e in self.entries {
+                if let Some(v) = e.variants.iter().find(|v| v.model_id() == id) {
+                    // An explicit download can precede the engine upgrade.
+                    return Ok((e, v));
+                }
+            }
+        }
+        Err(404)
+    }
+    pub fn quickstart(
+        &self,
+        requested: Option<&str>,
+    ) -> Result<(&'a CatalogEntry, &'a QuantVariant), u16> {
+        if let Some(id) = requested.filter(|id| !id.is_empty()) {
+            return self.target(id, false);
+        }
+        let (id, _) = self.recommendation().ok_or(409u16)?;
+        self.target(&id, false)
+    }
+    pub fn deletion(&self, id: &str) -> Result<Removal, u16> {
+        if !valid_segment(id) {
+            return Err(400);
+        }
+        let models = self
+            .inventory
+            .files
+            .iter()
+            .filter(|name| {
+                valid_segment(name)
+                    && name
+                        .strip_suffix(".gguf")
+                        .is_some_and(|stem| model_id_from_stem(stem) == id)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        if models.is_empty() {
+            return Err(404);
+        }
+        let known = self
+            .entries
+            .iter()
+            .find(|e| e.variants.iter().any(|v| v.model_id() == id));
+        let mut assets = BTreeSet::new();
+        if let Some(entry) = known {
+            for file in entry
+                .mmproj
+                .iter()
+                .chain(&entry.draft)
+                .chain(&entry.mtp_head)
+            {
+                let name = file.local_name();
+                if !valid_segment(name) || !self.inventory.assets.contains(name) {
+                    continue;
+                }
+                let shared = self.entries.iter().any(|e| {
+                    e.variants
+                        .iter()
+                        .any(|v| v.model_id() != id && self.inventory.staged.contains(v.model_id()))
+                        && e.mmproj
+                            .iter()
+                            .chain(&e.draft)
+                            .chain(&e.mtp_head)
+                            .any(|f| f.local_name() == name)
+                });
+                if !shared {
+                    assets.insert(name.to_owned());
+                }
+            }
+        }
+        Ok(Removal {
+            model_id: id.into(),
+            models,
+            assets,
+            forget_sideload: known.is_none(),
+        })
+    }
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct Removal {
+    pub model_id: String,
+    pub models: Vec<String>,
+    pub assets: BTreeSet<String>,
+    pub forget_sideload: bool,
+}
+
+/// Actions that need a host capability. No executable, URL, destination
+/// directory or shell fragment is accepted from a dashboard request.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LocalPlan {
+    Runtime {
+        backend: String,
+        tag: String,
+    },
+    Download {
+        model: String,
+        files: Vec<DownloadFile>,
+        browsed: bool,
+    },
+    Setup {
+        requested: Option<String>,
+        backend: String,
+        model: String,
+        install: bool,
+        files: Vec<DownloadFile>,
+    },
+    Activate {
+        model: String,
+    },
+}
+
+pub struct SideloadResult {
+    pub present: bool,
+    pub companions: BTreeSet<String>,
+}
+pub trait LocalControl: JobQueue {
+    fn managed(&self) -> bool;
+    fn catalog(&self) -> Result<CatalogView<'_>, u16>;
+    fn runtime(&self, requested: Option<&str>) -> Result<(String, String, bool), u16>;
+    /// Bind this plan to the worker ID before returning. Recheck authorization
+    /// and the stop generation before starting a server or changing defaults.
+    fn enqueue(&self, worker: JobWorker, plan: LocalPlan) -> Result<(), u16>;
+    fn server(&self, enabled: bool) -> Result<(), u16>;
+    fn eject(&self, id: &str) -> Result<(), u16>;
+    /// Revalidate the inventory before deleting files and clearing the model's
+    /// growth override. Never unlink external sideload companion files.
+    fn remove(&self, removal: Removal) -> Result<(), u16>;
+    /// Only host-approved, user-selected files can cross this boundary.
+    fn sideload(&self, _source: &Path) -> Result<SideloadResult, u16> {
+        Err(403)
+    }
+    fn allow_repository(&self, _repo: &str) -> bool {
+        false
+    }
+}
+
+fn queue_plan(p: &dyn LocalControl, spec: JobSpec, plan: LocalPlan, mut reply: Value) -> Reply {
+    let worker = p.jobs().start(spec)?;
+    reply["job_id"] = json!(worker.id());
+    p.enqueue(worker, plan)?;
+    Ok(reply)
+}
+fn ready(model: &str) -> Reply {
+    Ok(json!({"job_id":null,"already_downloaded":true,"model_id":model}))
+}
+fn runtime_target(
+    p: &dyn LocalControl,
+    request: Option<&str>,
+) -> Result<(String, String, bool), u16> {
+    let known = |s: &str| BACKEND_PACKAGES.iter().any(|(key, _)| *key == s);
+    if request.is_some_and(|s| s != "auto" && !known(s)) {
+        return Err(400);
+    }
+    let result = p.runtime(request)?;
+    if !known(&result.0)
+        || request.is_some_and(|s| s != "auto" && s != result.0)
+        || !valid_segment(&result.1)
+    {
+        return Err(409);
+    }
+    Ok(result)
+}
+fn has_file(inventory: &Inventory, f: &DownloadFile) -> bool {
+    if f.asset {
+        inventory.assets.contains(&f.local_name)
+    } else {
+        inventory.files.contains(&f.local_name)
+    }
+}
+fn setup_plan(p: &dyn LocalControl, id: Option<&str>) -> Result<(JobSpec, LocalPlan, Value), u16> {
+    let catalog = p.catalog()?;
+    let (e, v) = catalog.quickstart(id)?;
+    let (backend, _, installed) = runtime_target(p, None)?;
+    let mut files = catalog_files(e, v)?;
+    if files.iter().all(|f| has_file(catalog.inventory, f)) {
+        files.clear()
+    }
+    let total = files
+        .iter()
+        .try_fold(0u64, |bytes, f| bytes.checked_add(f.size_bytes))
+        .ok_or(409u16)?;
+    let response = json!({"model_id":e.id,"display_name":e.display_name,"needs_runtime":!installed,"needs_download":!files.is_empty(),"download_bytes":total});
+    let spec = JobSpec {
+        kind: "quickstart".into(),
+        target: e.display_name.clone(),
+        model_id: Some(e.id.clone()),
+        resumable: true,
+    };
+    Ok((
+        spec,
+        LocalPlan::Setup {
+            requested: id.map(str::to_owned),
+            backend,
+            model: v.model_id().into(),
+            install: !installed,
+            files,
+        },
+        response,
+    ))
+}
+
+impl LocalActions<'_> {
+    fn prepare_setup(&self, p: &dyn LocalControl, id: Option<&str>) -> Reply {
+        let (spec, plan, mut response) = setup_plan(p, id)?;
+        // Profiles share one engine. Keep host callbacks outside the critical section.
+        let registries = self
+            .profiles
+            .values()
+            .map(|control| control.jobs())
+            .collect::<Vec<_>>();
+        let selected = p.jobs();
+        let worker = {
+            static ADMISSION: Mutex<()> = Mutex::new(());
+            let _guard = ADMISSION.lock().map_err(|_| 503u16)?;
+            for registry in registries {
+                if registry
+                    .lock()?
+                    .rows
+                    .values()
+                    .any(|j| j.spec.kind == "quickstart" && !j.state.settled())
+                {
+                    return Err(409);
+                }
+            }
+            selected.start(spec)?
+        };
+        response["job_id"] = json!(worker.id());
+        p.enqueue(worker, plan)?;
+        Ok(response)
+    }
+}
+
+impl JobWorker {
+    /// The installed runtime can report a different device budget. Re-select
+    /// before transferring weights and keep the same job and pause handle.
+    pub fn after_install(&self, p: &dyn LocalControl, plan: &LocalPlan) -> Result<LocalPlan, u16> {
+        let LocalPlan::Setup {
+            requested,
+            install: true,
+            ..
+        } = plan
+        else {
+            return Err(409);
+        };
+        if !Arc::ptr_eq(&self.jobs.0, &p.jobs().0) || p.managed() {
+            return Err(403);
+        }
+        let (spec, next, _) = setup_plan(p, requested.as_deref())?;
+        if !matches!(next, LocalPlan::Setup { install: false, .. }) {
+            return Err(409);
+        }
+        let mut changed = false;
+        self.update(|job| {
+            if job.spec.kind != "quickstart"
+                || !matches!(
+                    job.phase.as_str(),
+                    "starting" | "installing-runtime" | "downloading-runtime"
+                )
+            {
+                return;
+            }
+            job.spec = spec;
+            job.phase = if matches!(&next,LocalPlan::Setup{files,..}if files.is_empty()) {
+                "starting-server"
+            } else {
+                "downloading"
+            }
+            .into();
+            job.detail.clear();
+            job.done = 0;
+            job.total = None;
+            job.ranges = None;
+            job.samples = RateWindow::default();
+            job.rate = None;
+            changed = true;
+        })
+        .map_err(|stop| {
+            if stop == WorkerStop::Unavailable {
+                503u16
+            } else {
+                409u16
+            }
+        })?;
+        if !changed {
+            return Err(409);
+        }
+        Ok(next)
+    }
+}
+fn prepare_download(p: &dyn LocalControl, id: &str) -> Reply {
+    let catalog = p.catalog()?;
+    let (entry, v) = catalog.target(id, true)?;
+    let files = catalog_files(entry, v)?;
+    if files.iter().all(|f| has_file(catalog.inventory, f)) {
+        return ready(v.model_id());
+    }
+    let spec = JobSpec {
+        kind: "model-download".into(),
+        target: format!("{} ({})", entry.display_name, v.quant),
+        model_id: Some(entry.id.clone()),
+        resumable: true,
+    };
+    queue_plan(
+        p,
+        spec,
+        LocalPlan::Download {
+            model: v.model_id().into(),
+            files,
+            browsed: false,
+        },
+        json!({"model_id":v.model_id()}),
+    )
+}
+
+fn prepare_browsed(p: &dyn LocalControl, body: &Value) -> Reply {
+    let repo = body["repo"].as_str().ok_or(422u16)?;
+    let (id, files) = browsed_files(repo, body["paths"].as_array().ok_or(422u16)?)?;
+    if !p.allow_repository(repo) {
+        return Err(403);
+    }
+    if p.catalog()?.inventory.staged.contains(&id) {
+        return ready(&id);
+    }
+    let spec = JobSpec {
+        kind: "model-download".into(),
+        target: format!("{id} (from {repo})"),
+        model_id: Some(id.clone()),
+        resumable: true,
+    };
+    queue_plan(
+        p,
+        spec,
+        LocalPlan::Download {
+            model: id.clone(),
+            files,
+            browsed: true,
+        },
+        json!({"model_id":id}),
+    )
+}
+
+fn sideload_request(p: &dyn LocalControl, body: &Value) -> Reply {
+    let raw = body["path"].as_str().ok_or(422u16)?;
+    let source = Path::new(raw);
+    if !source.is_absolute()
+        || raw.chars().any(char::is_control)
+        || raw.split('/').any(|part| matches!(part, "." | ".."))
+        || !source
+            .extension()
+            .is_some_and(|s| s.eq_ignore_ascii_case("gguf"))
+    {
+        return Err(422);
+    }
+    let stem = source
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| valid_segment(s))
+        .ok_or(422u16)?;
+    let saved = p.sideload(source)?;
+    if saved.present {
+        return Ok(json!({"ok":true,"model_id":stem,"already_present":true}));
+    }
+    let companions = saved
+        .companions
+        .into_iter()
+        .filter(|s| matches!(s.as_str(), "mmproj" | "mtp_head"))
+        .collect::<Vec<_>>();
+    Ok(json!({"ok":true,"model_id":stem,"companions":companions}))
+}
+pub struct LocalActions<'a> {
+    pub profiles: BTreeMap<String, &'a dyn LocalControl>,
+    pub default_profile: &'a str,
+    pub writable: bool,
+}
+impl Host for LocalActions<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        self.writable
+            && settings_owner(call, self.default_profile).is_ok()
+            && call.principal.is_some_and(|p| p.local_owner)
+            && match call.request.route.method {
+                "POST" => matches!(
+                    call.request.route.operation,
+                    "local_models_runtime_install"
+                        | "local_models_download"
+                        | "local_models_quickstart"
+                        | "local_models_server"
+                        | "local_models_eject"
+                        | "local_models_activate"
+                        | "local_models_download_browsed"
+                        | "local_models_sideload"
+                ),
+                "DELETE" => call.request.route.operation == "local_models_delete",
+                _ => false,
+            }
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Reply {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let args = call.arguments()?;
+        let p = *self
+            .profiles
+            .get(settings_owner(&call, self.default_profile)?)
+            .ok_or(404u16)?;
+        let op = call.request.route.operation;
+        if op != "local_models_eject" && p.managed() {
+            return Err(409);
+        }
+        if op == "local_models_delete" {
+            let id = args["model_id"].as_str().ok_or(422u16)?;
+            p.remove(p.catalog()?.deletion(id)?)?;
+            return Ok(json!({"ok":true}));
+        }
+        let body = call.json.ok_or(422u16)?;
+        if !body.is_object() {
+            return Err(422);
+        }
+        let model = body["model_id"].as_str();
+        if op == "local_models_quickstart" && !body["model_id"].is_null() && model.is_none() {
+            return Err(422);
+        }
+        if op == "local_models_runtime_install"
+            && !body["backend"].is_null()
+            && !body["backend"].is_string()
+        {
+            return Err(422);
+        }
+        match op {
+            "local_models_runtime_install" => {
+                let (backend, tag, _) = runtime_target(p, body["backend"].as_str())?;
+                let spec = JobSpec {
+                    kind: "runtime-install".into(),
+                    target: format!("llama.cpp {tag} ({backend})"),
+                    model_id: None,
+                    resumable: true,
+                };
+                let reply = json!({"tag":tag,"backend":backend});
+                queue_plan(p, spec, LocalPlan::Runtime { backend, tag }, reply)
+            }
+            "local_models_server" => {
+                let action = body["action"]
+                    .as_str()
+                    .ok_or(422u16)?
+                    .trim()
+                    .to_ascii_lowercase();
+                match action.as_str() {
+                    "start" => p.server(true)?,
+                    "stop" => p.server(false)?,
+                    _ => return Err(400),
+                }
+                Ok(json!({"ok":true,"action":action}))
+            }
+            "local_models_eject" => {
+                let id = model.filter(|s| valid_segment(s)).ok_or(400u16)?;
+                p.eject(id)?;
+                Ok(json!({"ok":true}))
+            }
+            "local_models_activate" => {
+                let id = model.filter(|s| valid_segment(s)).ok_or(400u16)?;
+                if !p.catalog()?.inventory.staged.contains(id) {
+                    return Err(404);
+                }
+                let spec = JobSpec {
+                    kind: "model-activate".into(),
+                    target: id.into(),
+                    model_id: Some(id.into()),
+                    resumable: false,
+                };
+                queue_plan(p, spec, LocalPlan::Activate { model: id.into() }, json!({}))
+            }
+            "local_models_download" => prepare_download(p, model.ok_or(422u16)?),
+            "local_models_quickstart" => self.prepare_setup(p, model),
+            "local_models_download_browsed" => prepare_browsed(p, body),
+            "local_models_sideload" => sideload_request(p, body),
+            _ => Err(403),
         }
     }
 }

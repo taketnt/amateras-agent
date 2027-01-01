@@ -217,3 +217,211 @@ crate::native::inputs::fields! {
         finish_reason,
     }
 }
+
+use super::user_provenance::{MERGED_TURN_PREFIX, MERGED_TURN_SPANS};
+use crate::native::json_truthy;
+use serde_json::json;
+
+/// Preserve occurrence positions when a provider has reused a call id.
+pub fn pack_tool_call_uids(calls: &[Value], uids: &[Option<&str>]) -> Value {
+    let mut groups: HashMap<&str, Vec<Option<&str>>> = HashMap::new();
+    for (call, uid) in calls.iter().zip(uids) {
+        let id = coalesce_tool_call_id(call);
+        if !id.is_empty() {
+            groups
+                .entry(id)
+                .or_default()
+                .push(uid.filter(|u| !u.is_empty()));
+        }
+    }
+    let mut out = json!({});
+    for (id, slots) in groups {
+        if slots.iter().any(Option::is_some) {
+            out[id] = if slots.len() == 1 {
+                json!(slots[0])
+            } else {
+                json!(slots)
+            };
+        }
+    }
+    out
+}
+
+pub(super) fn set_batch(row: &mut Value, calls: Vec<Value>, uids: Value) {
+    let map = row.as_object_mut().unwrap();
+    for k in [
+        "tool_calls",
+        TOOL_CALL_UIDS,
+        "_db_persisted",
+        "_db_row_snapshot",
+    ] {
+        map.remove(k);
+    }
+    if !calls.is_empty() {
+        row["tool_calls"] = calls.into();
+        if json_truthy(&uids) {
+            row[TOOL_CALL_UIDS] = uids;
+        }
+    }
+}
+
+pub(super) fn interim(row: &Value) -> bool {
+    row["finish_reason"] == "incomplete"
+        || json_truthy(&row["codex_reasoning_items"])
+        || json_truthy(&row["codex_message_items"])
+}
+
+fn changed(row: &mut Value) {
+    let m = row.as_object_mut().unwrap();
+    for k in ["api_content", "_db_persisted", "_db_row_snapshot"] {
+        m.remove(k);
+    }
+}
+
+fn merge_assistant(prev: &mut Value, mut next: Value) -> bool {
+    if interim(prev) || interim(&next) {
+        return false;
+    }
+    if prev["finish_reason"]
+        .as_str()
+        .is_some_and(super::recovery::matches_provisional_finish_reasons)
+    {
+        *prev = next;
+        return true;
+    }
+    // Retain separate media turns rather than discarding a structured payload.
+    if [&*prev, &next].iter().any(|r| {
+        (!r["content"].is_null() && !r["content"].is_string())
+            || (!r["tool_calls"].is_null() && !r["tool_calls"].is_array())
+    }) {
+        return false;
+    }
+    let left = prev["tool_calls"].as_array().map_or(&[][..], Vec::as_slice);
+    let right = next["tool_calls"].as_array().map_or(&[][..], Vec::as_slice);
+    if !right.is_empty() || (left.is_empty() && prev.get("tool_calls").is_some()) {
+        let mut ids = ordered_tool_call_uids(left, &prev[TOOL_CALL_UIDS]);
+        ids.extend(ordered_tool_call_uids(right, &next[TOOL_CALL_UIDS]));
+        let calls = left.iter().chain(right).cloned().collect::<Vec<_>>();
+        let packed = pack_tool_call_uids(&calls, &ids);
+        set_batch(prev, calls, packed);
+    }
+    if let Some(b) = next["content"].as_str() {
+        let text = if let Some(a) = prev["content"].as_str() {
+            [a.trim(), b.trim()]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
+        } else {
+            b.to_string()
+        };
+        if prev["content"] != text {
+            prev["content"] = text.into();
+            changed(prev);
+        }
+    }
+    if !json_truthy(&prev["reasoning_content"]) && json_truthy(&next["reasoning_content"]) {
+        prev["reasoning_content"] = next["reasoning_content"].take();
+        let m = prev.as_object_mut().unwrap();
+        m.remove("_db_persisted");
+        m.remove("_db_row_snapshot");
+    }
+    true
+}
+
+fn merge_user(prev: &mut Value, next: &Value) -> bool {
+    use crate::agent::compaction::row_kinds::{is_summary_carrier, runtime_text};
+    let (Some(a), Some(b)) = (prev["content"].as_str(), next["content"].as_str()) else {
+        return false;
+    };
+    if a.starts_with("\0json:")
+        || b.starts_with("\0json:")
+        || is_summary_carrier(prev)
+        || is_summary_carrier(next)
+        || prev["display_kind"] == STEER_DISPLAY_KIND
+        || next["display_kind"] == STEER_DISPLAY_KIND
+        || json_truthy(&prev["observed"]) != json_truthy(&next["observed"])
+        || !super::user_provenance::can_fold_user_sources(prev, next, runtime_text)
+    {
+        return false;
+    }
+    let mut layout = Vec::new();
+    for (row, text) in [(&*prev, a), (next, b)] {
+        if !text.is_empty() {
+            if let Value::Array(parts) = super::turn_spans::constituents(row, text) {
+                layout.extend(parts)
+            }
+        }
+    }
+    let text = [a, b]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let stale = text != a || prev.get("api_content").is_some();
+    if !a.is_empty() {
+        let prefix = a.to_owned();
+        prev[MERGED_TURN_PREFIX] = prefix.into();
+    }
+    if layout.iter().any(|part| !part[0].is_null()) {
+        prev[MERGED_TURN_SPANS] = layout.into();
+    } else {
+        prev.as_object_mut().unwrap().remove(MERGED_TURN_SPANS);
+    }
+    if (prev["_db_persisted"] == true || json_truthy(&prev["_merged_durable_rows"]))
+        && next["_db_persisted"] == true
+    {
+        prev["_merged_durable_rows"] = prev["_merged_durable_rows"]
+            .as_u64()
+            .unwrap_or(1)
+            .saturating_add(1)
+            .into();
+    } else {
+        prev.as_object_mut().unwrap().remove("_merged_durable_rows");
+    }
+    prev["content"] = text.into();
+    if stale {
+        changed(prev);
+    }
+    super::user_provenance::reconcile_merged_display_identity(prev, next, "_db_persisted");
+    true
+}
+
+/// Build a replay copy. Never replace the receipts used for recovery decisions
+/// or persist projected effects as evidence that a tool actually ran.
+/// Set store_read only for a snapshot loaded entirely from durable history.
+pub fn repair_message_sequence(messages: &[Value], store_read: bool) -> Vec<Value> {
+    let mut collapsed: Vec<(Value, bool)> = Vec::with_capacity(messages.len());
+    for mut row in messages.iter().cloned() {
+        if let Some(value) = row["content"]
+            .as_str()
+            .and_then(|s| s.strip_prefix("\0json:"))
+            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+        {
+            row["content"] = value;
+        }
+        let durable = store_read || row["_db_persisted"] == true;
+        if let Some((prev, stamp)) = collapsed
+            .last_mut()
+            .filter(|(r, _)| r["role"] == "assistant" && row["role"] == "assistant")
+        {
+            if *stamp == durable && merge_assistant(prev, row.clone()) {
+                continue;
+            }
+        }
+        collapsed.push((row, durable))
+    }
+    let mut out: Vec<Value> = Vec::new();
+    for row in super::tool_result_order::repair_runs(collapsed, store_read) {
+        if let Some(prev) = out
+            .last_mut()
+            .filter(|r| r["role"] == "user" && row["role"] == "user")
+        {
+            if merge_user(prev, &row) {
+                continue;
+            }
+        }
+        out.push(row)
+    }
+    out
+}

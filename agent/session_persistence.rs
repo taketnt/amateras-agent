@@ -216,7 +216,12 @@ impl Session {
         if self.store.phase != "results" || !v.eligible() {
             return Err(format!("resume refused: {}", v.reason));
         }
-        let history = self.agent.model_history()?;
+        // Only after the original durable receipts have passed the continuation
+        // checks can we repair the projection for an answer-only request.
+        let history = crate::session_rules::turns::repair_message_sequence(
+            &self.agent.model_history()?,
+            true,
+        );
         let turn = SessionTurn::begin(provider, &self.diagnostic_key);
         self.store.flush(&self.agent, "following")?;
         let started = std::time::Instant::now();

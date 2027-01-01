@@ -577,6 +577,10 @@ impl Run {
         let result = agent.turn(&input, &mut provider, 12);
         let mut fields = match result {
             Ok(answer) => terminal_run_status(&json!({"final_response":answer})),
+            Err(_) if Stdio::peer_closed() => {
+                json!({"status":"interrupted","completed":false,"interrupted":true,
+                "partial":false,"last_event":"run.interrupted","error":"The provider connection closed before the run settled."})
+            }
             Err(e) if e == "turn interrupted" => terminal_run_status(&json!({"interrupted":true})),
             Err(e) => {
                 let mut failure = terminal_run_status(
@@ -815,6 +819,27 @@ impl Dispatcher {
             {
                 return;
             }
+            if Stdio::peer_closed() {
+                // Never promote an unclaimed turn once its provider has gone.
+                // Preserve the next sequence after run.queued for live readers
+                // and durable replay. A failed commit leaves recovery to startup.
+                while let Some(waiter) = q.waiting.pop_front() {
+                    let mut live = waiter.run.state.lock().unwrap();
+                    let state = &mut live.data;
+                    state["status"] = "interrupted".into();
+                    state["interrupted"] = true.into();
+                    state["completed"] = false.into();
+                    state["last_event"] = "run.interrupted".into();
+                    state["updated_at"] = now().into();
+                    state["error"] = "The provider connection closed before dispatch.".into();
+                    if store.update_status(state, None).is_err() {
+                        state["error"] = "Result storage failed".into();
+                    }
+                    q.recent.remember(&live, now());
+                    waiter.run.changed.notify_all();
+                }
+                return;
+            }
             let Some(next) = q.waiting.pop_front() else {
                 return;
             };
@@ -1046,6 +1071,10 @@ impl Runs {
             }
         }
         let mut queue = self.queue.lock().unwrap();
+        // Completed idempotent requests are still readable after disconnect.
+        if Stdio::peer_closed() {
+            return Err((503, "provider_disconnected"));
+        }
         let busy = queue.busy();
         if busy && !queue_requested {
             return Err((429, "run_busy"));

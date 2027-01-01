@@ -756,3 +756,270 @@ impl Host for ProfileSessions<'_> {
         })
     }
 }
+
+use crate::{
+    hermes_cli::projects_db, persistence::sqlite::conversation::_store::messages::visit_pr_outputs,
+    tui_gateway::project_tree,
+};
+
+/// The caller grants a map of stores. Only the matching project's
+/// project_agents rows are visible, even when projects.db is shared.
+pub struct ProfileProjects<'a> {
+    pub sessions: ProfileSessions<'a>,
+    pub projects: Option<&'a Connection>,
+}
+
+fn array_at(row: &mut Value, key: &str) -> Vec<Value> {
+    match row[key].take() {
+        Value::Array(values) => values,
+        _ => vec![],
+    }
+}
+fn count_field(row: &Value, key: &str) -> u64 {
+    row[key].as_u64().unwrap_or_default()
+}
+fn add_count(row: &mut Value, other: &Value, key: &str) {
+    row[key] = count_field(row, key)
+        .saturating_add(count_field(other, key))
+        .into()
+}
+
+fn merge_children(existing: &mut Value, other: &mut Value, key: &str) {
+    let mut children = array_at(existing, key);
+    let mut positions: HashMap<_, _> = children
+        .iter()
+        .enumerate()
+        .filter_map(|(i, r)| Some((r["id"].as_str()?.to_owned(), i)))
+        .collect();
+    for mut item in array_at(other, key) {
+        let Some(name) = item["id"].as_str() else {
+            continue;
+        };
+        if let Some(&i) = positions.get(name) {
+            let child = &mut children[i];
+            add_count(child, &item, "sessionCount");
+            if key == "repos" {
+                merge_children(child, &mut item, "groups")
+            } else {
+                let mut sessions = array_at(child, "sessions");
+                sessions.extend(array_at(&mut item, "sessions"));
+                child["sessions"] = sessions.into();
+            }
+        } else {
+            positions.insert(name.to_owned(), children.len());
+            children.push(item)
+        }
+    }
+    existing[key] = children.into()
+}
+fn merge_project(target: &mut Value, mut other: Value, limit: usize) {
+    // User-chosen names, icons and colors take precedence over a label
+    // inferred from the checkout's basename.
+    if target["isAuto"] == true && other["isAuto"] != true {
+        std::mem::swap(target, &mut other)
+    }
+    merge_children(target, &mut other, "repos");
+    for key in ["totalTokens", "sessionCount"] {
+        add_count(target, &other, key)
+    }
+    target["totalCostUsd"] =
+        (recent(target, "totalCostUsd") + recent(&other, "totalCostUsd")).into();
+    target["lastActive"] = recent(target, "lastActive")
+        .max(recent(&other, "lastActive"))
+        .into();
+    let mut previews = array_at(target, "previewSessions");
+    previews.extend(array_at(&mut other, "previewSessions"));
+    sort(&mut previews, "last_active");
+    previews.truncate(limit);
+    target["previewSessions"] = previews.into();
+}
+#[derive(Default)]
+struct ProjectIndex {
+    projects: Vec<Value>,
+    by_folder: HashMap<String, usize>,
+    scoped: Vec<Value>,
+    errors: Vec<Value>,
+}
+impl ProjectIndex {
+    fn include(&mut self, mut tree: Value, limit: usize) {
+        self.scoped
+            .extend(array_at(&mut tree, "scoped_session_ids"));
+        for mut project in array_at(&mut tree, "projects") {
+            let Some(path) = project["path"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .or_else(|| project["id"].as_str())
+            else {
+                continue;
+            };
+            let key = project_tree::path_key(path);
+            project["mergeKey"] = key.clone().into();
+            if let Some(&index) = self.by_folder.get(&key) {
+                merge_project(&mut self.projects[index], project, limit)
+            } else {
+                self.by_folder.insert(key, self.projects.len());
+                self.projects.push(project)
+            }
+        }
+    }
+    fn finish(mut self) -> Value {
+        sort(&mut self.projects, "lastActive");
+        json!({"projects":self.projects,"active_id":null,"scoped_session_ids":self.scoped,"errors":self.errors})
+    }
+}
+
+fn announcement(content: &str) -> Option<Value> {
+    let envelope: Value = serde_json::from_str(content).ok()?;
+    let url = envelope["output"].as_str()?.trim();
+    let number: u64 = PR_URL_PATTERN
+        .captures(url)?
+        .get(1)?
+        .as_str()
+        .parse()
+        .ok()?;
+    Some(json!({"url":url,"number":number}))
+}
+fn requested_ids(body: &Value) -> Result<Vec<String>, u16> {
+    crate::hermes_cli::web_models::validate("SessionPrScanBody", body).map_err(|_| 422u16)?;
+    let mut seen = HashSet::new();
+    Ok(body["ids"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|s| !s.is_empty() && seen.insert(*s))
+        .take(2000)
+        .map(str::to_owned)
+        .collect())
+}
+
+impl ProfileProjects<'_> {
+    fn one_tree(
+        &self,
+        profile: &str,
+        store: ProfileStore<'_>,
+        limit: usize,
+        session_limit: usize,
+    ) -> Response {
+        let projects = if let Some(db) = self.projects {
+            let tx = db.unchecked_transaction().available()?;
+            let rows = projects_db::list_for(&tx, profile, false).available()?;
+            tx.commit().available()?;
+            rows
+        } else {
+            vec![]
+        };
+        let db = match store {
+            ProfileStore::Open(db) => db,
+            ProfileStore::Empty => {
+                return project_tree::web_tree(&projects, vec![], limit, session_limit)
+                    .map_err(|_| 503)
+            }
+            _ => return Err(503),
+        };
+        let tx = db.unchecked_transaction().available()?;
+        let history = History {
+            db: &tx,
+            profile,
+            now: self.sessions.now,
+        };
+        let rows = history.collection_rows(&json!({"order":"recent","archived":"exclude"}))?;
+        let mut tree =
+            project_tree::web_tree(&projects, rows, limit, session_limit).map_err(|_| 503u16)?;
+        // Load preview text only for rows that are actually returned.
+        for project in tree["projects"].as_array_mut().ok_or(503u16)? {
+            for preview in project["previewSessions"].as_array_mut().ok_or(503u16)? {
+                history.decorate(preview, false)?
+            }
+        }
+        tx.commit().available()?;
+        Ok(tree)
+    }
+    fn selected<'a>(
+        &'a self,
+        target: &'a str,
+    ) -> impl Iterator<Item = (&'a String, &'a ProfileStore<'a>)> {
+        self.sessions
+            .profiles
+            .iter()
+            .filter(move |(name, _)| target == "all" || target == name.as_str())
+    }
+    fn trees(&self, target: &str, args: &Value) -> Value {
+        let limit = args["preview_limit"].as_i64().unwrap_or(3).clamp(0, 200) as usize;
+        let session_limit = args["session_limit"]
+            .as_i64()
+            .unwrap_or(2000)
+            .clamp(0, 10000) as usize;
+        let mut result = ProjectIndex::default();
+        for (name, store) in self.selected(target) {
+            match self.one_tree(name, *store, limit, session_limit) {
+                Ok(tree) => result.include(tree, limit),
+                Err(_) => result
+                    .errors
+                    .push(json!({"profile":name,"error":"project tree unavailable"})),
+            }
+        }
+        result.finish()
+    }
+    fn links(&self, target: &str, body: &Value) -> Response {
+        let ids = requested_ids(body)?;
+        let mut found = BTreeMap::new();
+        if !ids.is_empty() {
+            for (name, store) in self.selected(target) {
+                let ProfileStore::Open(db) = store else {
+                    continue;
+                };
+                // Keep failed profile reads from publishing partial results.
+                let mut local = BTreeMap::new();
+                if visit_pr_outputs(db, name, &ids, |id, content| {
+                    if let Some(value) = announcement(content) {
+                        local.insert(id.to_string(), value);
+                    }
+                })
+                .is_ok()
+                {
+                    found.extend(local);
+                }
+            }
+        }
+        Ok(json!({"pull_requests":found,"scanned":ids}))
+    }
+}
+impl Host for ProfileProjects<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        let route = call.request.route;
+        if selector(route.operation).is_some() {
+            return self.sessions.authorize(call);
+        }
+        matches!(
+            (route.method, route.operation),
+            ("GET", "get_profiles_projects_tree")
+                | ("POST", "post_profiles_sessions_pull_requests")
+        ) && call.principal.is_some_and(|p| {
+            p.valid()
+                && matches!(p.source, Source::Session | Source::Native | Source::Bearer)
+                && p.profile.as_deref().is_none_or(|own| {
+                    own != "all" && call.request.query.get("profile").is_some_and(|s| s == own)
+                })
+        })
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Response {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        if !self.sessions.now.is_finite() {
+            return Err(503);
+        }
+        let args = call.arguments()?;
+        let target = args["profile"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("all");
+        match call.request.route.operation {
+            "get_profiles_projects_tree" => Ok(self.trees(target, &args)),
+            "post_profiles_sessions_pull_requests" => self.links(target, call.json.ok_or(422u16)?),
+            _ => self.sessions.invoke(call),
+        }
+    }
+}

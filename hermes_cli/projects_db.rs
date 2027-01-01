@@ -479,7 +479,7 @@ pub fn lookup_for(home: &Path, owner: Option<&str>, key: &str) -> Result<Option<
     db.execute_batch("PRAGMA trusted_schema=OFF;BEGIN")?;
     by_key(&db, &who, key)
 }
-fn list_for(db: &Connection, who: &str, archived: bool) -> Result<Vec<Value>> {
+pub(crate) fn list_for(db: &Connection, who: &str, archived: bool) -> Result<Vec<Value>> {
     let mut q = db.prepare(
         "SELECT p.id FROM projects p JOIN project_agents a ON p.id=a.project_id
         WHERE a.profile=? AND (? OR p.archived=0) ORDER BY p.created_at,p.rowid",

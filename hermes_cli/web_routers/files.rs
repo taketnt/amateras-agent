@@ -1,5 +1,15 @@
 use crate::hermes_cli::web_server::{Kind, Param, Route};
 pub const ROUTER: &[Route] = &[
+    Route::new("POST", "/api/chat/image-upload", "upload_chat_image")
+        .router("files")
+        .surface("browser_files")
+        .body("ChatImageUpload", true)
+        .params(&[Param::new("profile", Kind::Str, false)]),
+    Route::new("POST", "/api/chat/media-upload", "upload_chat_media")
+        .router("files")
+        .surface("browser_files")
+        .body("ChatImageUpload", true)
+        .params(&[Param::new("profile", Kind::Str, false)]),
     Route::new("GET", "/api/media", "get_media")
         .router("files")
         .params(&[Param::new("path", Kind::Str, true)]),

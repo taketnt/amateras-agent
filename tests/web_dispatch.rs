@@ -88,7 +88,7 @@ fn route_roundtrip() {
             }
         }
     }
-    assert_eq!(seen.len(), 392);
+    assert_eq!(seen.len(), 394);
 }
 #[test]
 fn registration_precedence() {
@@ -196,7 +196,7 @@ fn example(shape: &str) -> Value {
 }
 #[test]
 fn json_contracts() {
-    assert_eq!(MODELS.len(), 119);
+    assert_eq!(MODELS.len(), 120);
     for &(name, strict, fields) in MODELS {
         let valid = example(name);
         assert_eq!(web_models::validate(name, &valid), Ok(()), "{name}");
@@ -406,7 +406,7 @@ fn guard_every_method_and_role() {
             }
         }
     }
-    assert_eq!(count, 392 * 8 * 2 * 2 * 2)
+    assert_eq!(count, 394 * 8 * 2 * 2 * 2)
 }
 #[test]
 fn guard_origin_and_prefix() {

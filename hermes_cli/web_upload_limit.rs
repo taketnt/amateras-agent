@@ -224,3 +224,164 @@ mod tests {
         }
     }
 }
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct BrowserFile<'a> {
+    pub filename: String,
+    pub mime: &'a str,
+    pub bytes: &'a [u8],
+}
+fn parameters(header: &str) -> Result<(&str, std::collections::BTreeMap<String, String>), u16> {
+    if header.chars().any(|c| c.is_control() && c != '\t') {
+        return Err(400);
+    }
+    let (main, mut tail) = header.split_once(';').unwrap_or((header, ""));
+    let mut fields = std::collections::BTreeMap::new();
+    while !tail.trim().is_empty() {
+        let (field, raw) = tail.split_once('=').ok_or(400u16)?;
+        let key = field.trim().to_ascii_lowercase();
+        if key.is_empty()
+            || !key
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_*".contains(&b))
+        {
+            return Err(400);
+        }
+        let raw = raw.trim_start();
+        let value = if let Some(quoted) = raw.strip_prefix('"') {
+            let mut value = String::new();
+            let mut escaped = false;
+            let mut end = None;
+            for (i, c) in quoted.char_indices() {
+                if escaped {
+                    if !matches!(c, '"' | '\\') {
+                        value.push('\\')
+                    }
+                    value.push(c);
+                    escaped = false
+                } else if c == '\\' {
+                    escaped = true
+                } else if c == '"' {
+                    end = Some(i + 1);
+                    break;
+                } else {
+                    value.push(c)
+                }
+            }
+            let rest = quoted[end.ok_or(400u16)?..].trim_start();
+            tail = if rest.is_empty() {
+                ""
+            } else {
+                rest.strip_prefix(';').ok_or(400u16)?
+            };
+            value
+        } else {
+            let (value, rest) = raw.split_once(';').unwrap_or((raw, ""));
+            tail = rest;
+            if value.trim().contains(['"', ' ', '\t']) {
+                return Err(400);
+            }
+            value.trim().to_owned()
+        };
+        if fields.insert(key, value).is_some() {
+            return Err(400);
+        }
+    }
+    Ok((main.trim(), fields))
+}
+/// Borrow a single file from the request already bounded by the HTTP
+/// adapter. There is no second copy or framework-created spool file.
+pub fn browser_file<'a>(
+    content_type: &str,
+    body: &'a [u8],
+    max: usize,
+) -> Result<BrowserFile<'a>, u16> {
+    if body.len() > max.saturating_add(FRAMING) || content_type.len() > 8192 {
+        return Err(413);
+    }
+    let (mime, params) = parameters(content_type)?;
+    if !mime.eq_ignore_ascii_case("multipart/form-data") {
+        return Err(415);
+    }
+    let boundary = params.get("boundary").ok_or(400u16)?;
+    if !(1..=70).contains(&boundary.len())
+        || boundary.ends_with(' ')
+        || !boundary
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"'()+_,-./:=? ".contains(&b))
+    {
+        return Err(400);
+    }
+    let prefix = format!("--{boundary}\r\n");
+    let rest = body.strip_prefix(prefix.as_bytes()).ok_or(400u16)?;
+    let split = rest[..rest.len().min(16384)]
+        .windows(4)
+        .position(|s| s == b"\r\n\r\n")
+        .ok_or(400u16)?;
+    let headers = std::str::from_utf8(&rest[..split]).map_err(|_| 400u16)?;
+    let mut disposition = None;
+    let mut declared = None;
+    for line in headers.split("\r\n") {
+        let (key, value) = line.split_once(':').ok_or(400u16)?;
+        if key.is_empty()
+            || !key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            || value.chars().any(|c| c.is_control() && c != '\t')
+        {
+            return Err(400);
+        }
+        match key.to_ascii_lowercase().as_str() {
+            "content-disposition" if disposition.is_none() => disposition = Some(value.trim()),
+            "content-type" if declared.is_none() => declared = Some(value.trim()),
+            "content-disposition" | "content-type" | "content-transfer-encoding" => {
+                return Err(400)
+            }
+            _ => {}
+        }
+    }
+    let (kind, mut fields) = parameters(disposition.ok_or(400u16)?)?;
+    if !kind.eq_ignore_ascii_case("form-data")
+        || fields.get("name").map(String::as_str) != Some("file")
+    {
+        return Err(400);
+    }
+    let filename = fields.remove("filename").ok_or(400u16)?;
+    let mime = declared
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim();
+    let mime = if mime.is_empty() {
+        "application/octet-stream"
+    } else {
+        mime
+    };
+    let payload = &rest[split + 4..];
+    let end = format!("\r\n--{boundary}--");
+    let bytes = payload
+        .strip_suffix(b"\r\n")
+        .unwrap_or(payload)
+        .strip_suffix(end.as_bytes())
+        .ok_or(400u16)?;
+    let marker = format!("\r\n--{boundary}");
+    // A second delimiter would indicate another field, file or epilogue.
+    for (i, b) in bytes.iter().enumerate() {
+        if *b == b'\r'
+            && bytes[i..]
+                .strip_prefix(marker.as_bytes())
+                .is_some_and(|rest| {
+                    rest.starts_with(b"\r\n") || rest.starts_with(b"--") || rest.is_empty()
+                })
+        {
+            return Err(400);
+        }
+    }
+    if bytes.len() > max {
+        return Err(413);
+    }
+    Ok(BrowserFile {
+        filename,
+        mime,
+        bytes,
+    })
+}

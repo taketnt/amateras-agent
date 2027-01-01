@@ -2455,6 +2455,7 @@ pub mod hermes_cli {
     pub mod sqlite_runtime;
     pub mod sqlite_safe_read;
     pub mod sqlite_util;
+    pub mod staged_uploads;
     pub mod stale_modules;
     pub mod status;
     pub mod status_auth;
@@ -2938,6 +2939,7 @@ pub mod tui_gateway {
     pub mod methods_tools;
     pub mod project_tree;
     pub mod project_tree_paging;
+    pub mod prompt_attachments;
     pub mod rpc_dispatch;
     pub mod server;
     pub mod server_requests;

@@ -335,6 +335,10 @@ impl Route {
             };
             op["requestBody"] =
                 json!({"required":self.required,"content":{(mime):{"schema":body}}});
+            if self.body == "ChatImageUpload" {
+                op["requestBody"]["content"]["multipart/form-data"] =
+                    json!({"schema":self.multipart_schema()});
+            }
         }
         op
     }

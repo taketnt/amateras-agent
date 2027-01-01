@@ -146,6 +146,8 @@ crate::native::patterns::compiled!(
     r#"(?i)^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$"#
 );
 
+pub const MAX_POSITION_DIGITS: usize = 19;
+
 #[cfg(test)]
 mod tests {
     use super::*;

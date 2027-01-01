@@ -529,6 +529,8 @@ crate::native::failure::named! {
     DotenvNotUtf8: ["OSError", "Exception"],
 }
 
+pub const STALE_RETRIES: usize = 3;
+
 #[cfg(test)]
 mod tests {
     use super::*;

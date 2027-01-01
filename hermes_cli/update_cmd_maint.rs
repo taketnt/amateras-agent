@@ -213,6 +213,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const COPY_ASIDE_TIMEOUT_S: usize = 1800;
+
 #[cfg(test)]
 mod tests {
     use super::*;

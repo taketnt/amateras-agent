@@ -186,6 +186,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const SERVED_WAIT_SECONDS: f64 = 90.0;
+pub const COMPENSATOR_WAIT_SECONDS: f64 = 30.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

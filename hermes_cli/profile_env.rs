@@ -143,6 +143,9 @@ pub fn load_env_file(path: &Path, for_overwrite_check: bool) -> Env {
     values
 }
 
+pub const ENV_FILE_CACHE_MAX: usize = 64;
+pub const ENV_FILE_GENERATION: usize = 0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

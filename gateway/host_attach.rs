@@ -210,3 +210,5 @@ crate::native::inputs::fields! {
         profile_id,
     }
 }
+
+pub const CHANNEL_POLL_S: f64 = 0.25;

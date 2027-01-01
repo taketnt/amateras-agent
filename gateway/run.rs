@@ -382,13 +382,27 @@ pub fn matches_transient_network_error_class_names(value: &str) -> bool {
 }
 
 /// Consecutive failures back off across turns and transcript rotations.
+/// A non-positive threshold disables escalation without stopping retries.
+pub fn reconnect_attention_after_secs(config: &Value) -> f64 {
+    let raw = config_inputs::AgentCfg(&config["agent"]).reconnect_attention_after();
+    raw.as_f64()
+        .or_else(|| raw.as_str()?.trim().parse().ok())
+        .filter(|n| n.is_finite())
+        .unwrap_or_else(|| {
+            crate::hermes_cli::config_defaults::default_config()["agent"]
+                ["reconnect_attention_after"]
+                .as_f64()
+                .expect("agent reconnect threshold")
+        })
+}
+
 pub fn hygiene_cooldown_for_failure(streak: u64, base: f64) -> f64 {
     let multiplier = match streak {
         0 | 1 => 1.,
         2 => 3.,
         _ => 9.,
     };
-    (base * multiplier).min(3600.)
+    (base * multiplier).min(HYGIENE_COOLDOWN_MAX_SECONDS)
 }
 pub const HYGIENE_TURNHOLD_RETRY_SECONDS: f64 = 60.;
 
@@ -458,3 +472,20 @@ crate::native::inputs::fields! {
         start_time,
     }
 }
+
+pub const AGENT_CACHE_MAX_SIZE: usize = 128;
+pub const AGENT_CACHE_IDLE_TTL_SECS: f64 = 3600.0;
+pub const PLATFORM_CONNECT_TIMEOUT_SECS_DEFAULT: f64 = 30.0;
+pub const TELEGRAM_CONNECT_TIMEOUT_SECS_DEFAULT: f64 = 180.0;
+pub const TELEGRAM_INITIAL_CONNECT_TIMEOUT_SECS_DEFAULT: f64 = 45.0;
+pub const ADAPTER_DISCONNECT_TIMEOUT_SECS_DEFAULT: f64 = 5.0;
+pub const STALL_NOTIFY_SEND_TIMEOUT_SECONDS: f64 = 15.0;
+pub const GATEWAY_PROXY_SSE_BUFFER_MAX_CHARS: usize = 16 * 1024 * 1024;
+pub const HYGIENE_COOLDOWN_MAX_SECONDS: f64 = 3600.0;
+pub const AUTO_CONTINUE_FRESHNESS_SECS_DEFAULT: usize = 60 * 60;
+pub const STARTUP_RESTORE_DRAIN_TIMEOUT_SECS_DEFAULT: f64 = 30.0;
+pub const STARTUP_WARMUP_TIMEOUT_SECS_DEFAULT: f64 = 20.0;
+pub const EXECUTOR_QUIESCE_TIMEOUT: f64 = 2.0;
+pub const RECONNECT_BACKOFF_CAP: u32 = 300;
+pub const CRON_SHUTDOWN_DRAIN_TIMEOUT: f64 = 65.0;
+pub const HOUSEKEEPING_SHUTDOWN_DRAIN_TIMEOUT: f64 = 35.0;

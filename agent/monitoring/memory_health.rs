@@ -87,3 +87,5 @@ crate::native::inputs::fields! {
         boot_id,
     }
 }
+
+pub const STATUS_TTL_S: f64 = 1.0;

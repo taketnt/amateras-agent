@@ -154,3 +154,6 @@ crate::native::inputs::fields! {
         diff,
     }
 }
+
+pub const MIN_TOOLLESS_SECONDS: f64 = 2.0;
+pub const MAX_SEGMENTS: usize = 4;

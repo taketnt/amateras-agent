@@ -46,6 +46,8 @@ pub fn quiet_when_idle(stock_server: bool) -> Option<IdleServer> {
     (stock_server && !cfg!(windows)).then(IdleServer::default)
 }
 
+pub const TICK_S: f64 = 1.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

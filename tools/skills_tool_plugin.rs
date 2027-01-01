@@ -37,3 +37,6 @@ pub const ORDERED_INJECTION_PATTERNS: &[&str] = &[
 ];
 
 pub const ORDERED_SUPPORT_DIRS: &[&str] = &["references", "templates", "assets", "scripts"];
+
+pub const MAX_NAME_LENGTH: usize = 64;
+pub const MAX_DESCRIPTION_LENGTH: usize = 1024;

@@ -256,6 +256,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const CHOICE_POLL_S: f64 = 0.1;
+
 #[cfg(test)]
 mod tests {
     use super::*;

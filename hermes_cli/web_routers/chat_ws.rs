@@ -20,3 +20,7 @@ crate::native::inputs::fields! {
         type_field ["type"] || "",
     }
 }
+
+pub const CONSOLE_COMMAND_TIMEOUT_SECONDS: f64 = 60.0;
+pub const CONSOLE_UNWIND_TIMEOUT_SECONDS: f64 = 10.0;
+pub const CONSOLE_OUTPUT_LIMIT: usize = 50000;

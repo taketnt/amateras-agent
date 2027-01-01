@@ -192,3 +192,5 @@ pub fn substitution_depth(command: &str) -> Scan<usize> {
 crate::native::failure::named! {
     ParserBudgetExceeded: ["Exception"],
 }
+
+pub const MAX_RECORDED_SCANS: usize = 256;

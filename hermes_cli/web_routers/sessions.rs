@@ -228,3 +228,5 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+pub const SESSION_IMPORT_MAX_BYTES: usize = 25 * 1024 * 1024;

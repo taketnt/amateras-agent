@@ -89,3 +89,7 @@ impl<T> Runtime<T> {
 crate::native::failure::named! {
     ProfileOwnershipRetained: ["RuntimeError", "Exception"],
 }
+
+pub const TURN_SETTLE_SECONDS: f64 = 45.0;
+pub const STOP_TAIL_RESERVE_SECONDS: f64 = 10.0;
+pub const INBOUND_STOP_SECONDS: f64 = 10.0;

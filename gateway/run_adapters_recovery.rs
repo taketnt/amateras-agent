@@ -92,7 +92,7 @@ pub fn is_token_contention(code: &str) -> bool {
         .ends_with("_polling_conflict")
 }
 pub fn reconnect_backoff(attempt: u32) -> f64 {
-    (30u32 << attempt.saturating_sub(1).min(4)).min(300) as f64
+    (30u32 << attempt.saturating_sub(1).min(4)).min(super::run::RECONNECT_BACKOFF_CAP) as f64
 }
 #[derive(Clone)]
 pub struct Retry {
@@ -128,6 +128,15 @@ impl RecoveryQueue {
             r.paused = paused
         }
     }
+    /// Re-evaluate the currently bound profile on each inspection.
+    pub fn needing_attention(&self, now: f64, config: &serde_json::Value) -> Vec<AdapterKey> {
+        let threshold = super::run::reconnect_attention_after_secs(config);
+        self.entries
+            .iter()
+            .filter(|(_, r)| r.needs_attention(now, threshold))
+            .map(|(k, _)| k.clone())
+            .collect()
+    }
     pub fn due(&self, now: f64) -> Vec<AdapterKey> {
         self.entries
             .iter()
@@ -137,7 +146,7 @@ impl RecoveryQueue {
     }
     pub fn discount_suspended_wait(&mut self, waited_from: f64, planned: f64, now: f64) {
         let overrun = now - waited_from - planned;
-        if !overrun.is_finite() || planned < 0.0 || overrun <= 60.0 {
+        if !overrun.is_finite() || planned < 0.0 || overrun <= RECONNECT_SUSPEND_GAP_SECS {
             return;
         }
         for retry in self
@@ -167,7 +176,7 @@ impl RecoveryQueue {
             plugin_rearms: 0,
         });
         if code == "adapter_unavailable" {
-            if entry.plugin_rearms >= 3 {
+            if entry.plugin_rearms >= MAX_PLUGIN_LOAD_REARMS {
                 return Err("adapter_unavailable");
             }
             entry.plugin_rearms += 1;
@@ -175,7 +184,7 @@ impl RecoveryQueue {
         entry.attempts = entry.attempts.saturating_add(1);
         let delay = if is_token_contention(code) {
             let (count, last) = self.strikes.entry(key.clone()).or_insert((0, now));
-            if now - *last > 1800.0 {
+            if now - *last > TOKEN_CONTENTION_EPISODE_SECS {
                 *count = 0
             }
             *last = now;
@@ -213,3 +222,7 @@ crate::native::inputs::fields! {
         queued_at,
     }
 }
+
+pub const MAX_PLUGIN_LOAD_REARMS: u8 = 3;
+pub const TOKEN_CONTENTION_EPISODE_SECS: f64 = 1800.0;
+pub const RECONNECT_SUSPEND_GAP_SECS: f64 = 60.0;

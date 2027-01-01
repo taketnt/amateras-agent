@@ -145,3 +145,6 @@ crate::native::inputs::fields! {
         reason,
     }
 }
+
+pub const OOM_WINDOW_S: f64 = 900.0;
+pub const STATE_DB_INTEGRITY_DEADLINE_S: f64 = 1800.0;

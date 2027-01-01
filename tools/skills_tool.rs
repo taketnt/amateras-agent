@@ -230,3 +230,10 @@ crate::native::inputs::fields! {
         bare_name,
     }
 }
+
+pub const SKILLS_CACHE_TTL_SECONDS: f64 = 30.0;
+pub const SIGNATURE_MAX_DEPTH: usize = 6;
+pub const PARSE_MEMO_MAX: usize = 4096;
+pub const NAME_STAT_CACHE_MAX: usize = 4096;
+pub const NAME_BLOCK_MAX_CHARS: usize = 64 * 1024;
+pub const NAME_STAT_TTL_S: f64 = 300.0;

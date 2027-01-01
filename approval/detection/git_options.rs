@@ -91,3 +91,5 @@ pub fn join_escaped_word_chars(command: &str) -> String {
     }
     out
 }
+
+pub const GIT_SUBST_DEPTH: usize = 4;

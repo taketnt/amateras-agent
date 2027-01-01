@@ -47,3 +47,5 @@ pub fn read_streaming_error_body(
     abort();
     String::from_utf8_lossy(&out).into_owned()
 }
+
+pub const DEFAULT_ERROR_BODY_TIMEOUT_S: f64 = 10.0;

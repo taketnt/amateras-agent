@@ -111,3 +111,6 @@ impl WebhookCoalescer {
 }
 
 crate::native::patterns::compiled!(PLACEHOLDER_PATTERN, r#"\{[a-zA-Z0-9_.]+\}"#);
+
+pub const DEFAULT_WINDOW_SECONDS: f64 = 30.0;
+pub const DEFAULT_MAX_WAIT_SECONDS: f64 = 300.0;

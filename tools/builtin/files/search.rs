@@ -690,6 +690,11 @@ crate::native::patterns::compiled!(
     r#"\A(?:^([A-Za-z]:)?[^\s:][^\n]*?[:\-]\d|^[^\s:][^\s]*$)"#
 );
 
+pub const FILENAME_SEARCH_WAIT_SECONDS: f64 = 0.05;
+pub const STDERR_RETAIN_BYTES: usize = 64 * 1024;
+pub const PREVIEW_CHARS: usize = 500;
+pub const MATCH_WINDOW_ROWS: usize = 20;
+
 #[cfg(test)]
 mod tests {
     use super::*;

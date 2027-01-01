@@ -352,3 +352,5 @@ crate::hermes_cli::config::readers! {
         transport => "http",
     }
 }
+
+pub const HYDRATE_RETRY_INTERVAL_SEC: f64 = 30.0;

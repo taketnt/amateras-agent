@@ -373,3 +373,5 @@ crate::native::inputs::fields! {
         text,
     }
 }
+
+pub const SWEEP_INTERVAL_S: usize = 3600;

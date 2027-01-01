@@ -216,3 +216,5 @@ crate::native::inputs::fields! {
         suppress_notification => false,
     }
 }
+
+pub const MAX_PRINCIPAL_CHARS: usize = 128;

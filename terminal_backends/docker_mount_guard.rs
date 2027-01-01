@@ -180,3 +180,5 @@ crate::native::inputs::fields! {
         type_field ["Type"],
     }
 }
+
+pub const MAX_PROFILES: usize = 1000;

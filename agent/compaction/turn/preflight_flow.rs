@@ -588,3 +588,5 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+pub const NOVEL_MIN_FRACTION: f64 = 0.05;

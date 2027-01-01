@@ -192,3 +192,6 @@ crate::native::inputs::fields! {
         interval => 10.0,
     }
 }
+
+pub const EXECUTE_WAIT_BOUND_GRACE_S: f64 = 2.0;
+pub const FETCH_TIMEOUT_SECONDS: usize = 300;

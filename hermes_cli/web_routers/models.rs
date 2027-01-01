@@ -84,3 +84,5 @@ crate::native::inputs::fields! {
         providers => [],
     }
 }
+
+pub const MODEL_INFO_PROBE_BUDGET_S: f64 = 5.0;

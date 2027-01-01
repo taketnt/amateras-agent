@@ -9,3 +9,5 @@ pub const ROUTER: &[Route] =
                 Param::new("profile", Kind::Str, false),
             ]),
     ];
+
+pub const LINEAR_ISSUE_MAX_CONCURRENT: usize = 4;

@@ -114,3 +114,5 @@ crate::hermes_cli::config::readers! {
 crate::native::failure::named! {
     WebsitePolicyError: ["Exception"],
 }
+
+pub const CACHE_TTL_SECONDS: f64 = 30.0;

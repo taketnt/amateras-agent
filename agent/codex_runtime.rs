@@ -300,3 +300,5 @@ crate::native::inputs::fields! {
         text || "",
     }
 }
+
+pub const DEFAULT_STREAM_DRAIN_TIMEOUT: f64 = 2.0;

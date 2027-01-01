@@ -60,3 +60,5 @@ crate::native::inputs::fields! {
         logged_in,
     }
 }
+
+pub const PORT_CLAIM_TIMEOUT_SECONDS: f64 = 10.0;

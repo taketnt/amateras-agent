@@ -227,6 +227,14 @@ impl StatusReporter {
     }
 }
 
+pub const INTERVAL_S: f64 = 120.0;
+pub const INTERVAL_MIN_S: f64 = 60.0;
+pub const INTERVAL_MAX_S: f64 = 600.0;
+pub const QUICK_RETRY_S: f64 = 5.0;
+pub const RETRY_AFTER_MAX_S: f64 = 600.0;
+pub const GOODBYE_QUIET_S: f64 = 60.0;
+pub const TICK_S: f64 = 1.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

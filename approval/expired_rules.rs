@@ -283,3 +283,6 @@ crate::native::inputs::fields! {
         rule_proposal,
     }
 }
+
+pub const TTL_S: usize = 30 * 60;
+pub const SAVE_WAIT_S: f64 = 10.0;

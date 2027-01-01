@@ -60,8 +60,8 @@ impl Drop for TurnRegistration {
     }
 }
 
-const HEAL_WINDOW: Duration = Duration::from_secs(600);
-const HEAL_CAPACITY: usize = 1024;
+const HEAL_WINDOW: Duration = Duration::from_secs(EMPTY_HEAL_WINDOW_S as u64);
+const HEAL_CAPACITY: usize = EMPTY_HEAL_MAX_SESSIONS;
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct HealStats {
@@ -101,7 +101,7 @@ pub fn heal_escalation_threshold(config: &Value) -> i64 {
         .or_else(|| v.as_str()?.trim().parse().ok())
         .or_else(|| v.as_bool().map(i64::from))
         .or_else(|| v.as_f64().map(|n| n as i64))
-        .unwrap_or(3)
+        .unwrap_or(EMPTY_HEAL_ESCALATE_AFTER)
 }
 
 fn session_key(id: &str) -> &str {
@@ -1010,6 +1010,12 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const EMPTY_HEAL_ESCALATE_AFTER: i64 = 3;
+pub const EMPTY_HEAL_WINDOW_S: f64 = 600.0;
+pub const EMPTY_HEAL_MAX_SESSIONS: usize = 1024;
+pub const DEGENERATE_FINAL_MAX_CHARS: usize = 24;
+pub const TRAILING_CONTINUE_INTENT_MAX_CHARS: usize = 400;
+
 #[cfg(test)]
 mod repair_tests {
     use super::*;
@@ -1716,7 +1722,13 @@ pub fn intent_ack_continuation_mode(mode: &Value, model: &str, api_mode: &str) -
 /// A short announcement of further work, excluding requests for user input.
 pub fn trailing_continue_intent(text: &str) -> bool {
     let text = text.trim();
-    if text.is_empty() || text.chars().take(401).count() > 400 {
+    if text.is_empty()
+        || text
+            .chars()
+            .take(TRAILING_CONTINUE_INTENT_MAX_CHARS + 1)
+            .count()
+            > TRAILING_CONTINUE_INTENT_MAX_CHARS
+    {
         return false;
     }
     let plain = wording::unquoted(&text.to_lowercase());
@@ -1737,7 +1749,7 @@ pub fn tool_results_this_turn(messages: &[Value]) -> usize {
 pub fn looks_like_degenerate_final(text: &str, user: &Value) -> bool {
     let text = text.trim();
     if text.is_empty()
-        || text.chars().take(25).count() > 24
+        || text.chars().take(DEGENERATE_FINAL_MAX_CHARS + 1).count() > DEGENERATE_FINAL_MAX_CHARS
         || text.ends_with(['.', '!', '?', '。', '！', '？'])
     {
         return false;
@@ -1835,18 +1847,23 @@ impl ContinuationPolicy {
         if len > 1200 && !promoted {
             return e;
         }
-        if self.stall_guards && enabled && len <= 24 && tool_results_this_turn(messages) > 0 {
+        if self.stall_guards
+            && enabled
+            && len <= DEGENERATE_FINAL_MAX_CHARS
+            && tool_results_this_turn(messages) > 0
+        {
             e.degenerate_after_tools = looks_like_degenerate_final(text, user);
         }
         let plan = stall && promoted && wording::promoted_plan(text);
         if len > 1200 && !plan {
             return e;
         }
-        if !enabled && !plan && len > 400 {
+        if !enabled && !plan && len > TRAILING_CONTINUE_INTENT_MAX_CHARS {
             return e;
         }
         let plain = wording::unquoted(&text.to_lowercase());
-        let trailing = stall && len <= 400 && wording::trailing(&plain);
+        let trailing =
+            stall && len <= TRAILING_CONTINUE_INTENT_MAX_CHARS && wording::trailing(&plain);
         if !trailing && !plan && !e.degenerate_after_tools && !enabled {
             return e;
         }

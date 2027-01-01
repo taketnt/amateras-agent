@@ -268,3 +268,8 @@ crate::native::inputs::fields! {
         host_path,
     }
 }
+
+pub const SYNC_INTERVAL_SECONDS: f64 = 5.0;
+pub const SYNC_BACK_MAX_RETRIES: usize = 3;
+pub const SYNC_BACK_MAX_BYTES: usize = 2 * 1024 * 1024 * 1024;
+pub const SYNC_BACK_STALE_SECONDS: usize = 30 * 60;

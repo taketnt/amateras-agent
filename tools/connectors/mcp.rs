@@ -223,3 +223,5 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+pub const PREPARE_WAIT_SECONDS: f64 = 30.0;

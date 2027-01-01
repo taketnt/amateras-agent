@@ -301,3 +301,6 @@ crate::native::inputs::fields! {
         scope,
     }
 }
+
+pub const CURSOR_MAX_CHARS: usize = 1024;
+pub const QUERY_MAX_CHARS: usize = 200;

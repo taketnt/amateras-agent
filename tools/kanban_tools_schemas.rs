@@ -695,3 +695,6 @@ pub(super) static SOURCE: super::schemas::Source = {
         ],
     )
 };
+
+pub const KANBAN_LIST_DEFAULT_LIMIT: usize = 50;
+pub const KANBAN_LIST_MAX_LIMIT: usize = 200;

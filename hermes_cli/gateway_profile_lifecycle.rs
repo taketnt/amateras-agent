@@ -151,6 +151,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const SETTLE_SECONDS: f64 = 30.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

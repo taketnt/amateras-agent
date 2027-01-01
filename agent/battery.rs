@@ -111,3 +111,5 @@ crate::native::records::snapshot! {
         plugged => null,
     }
 }
+
+pub const CACHE_TTL_SECONDS: f64 = 8.0;

@@ -885,6 +885,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const LIVE_SEND_CONFIRM_TIMEOUT_SECS: usize = 60;
+
 #[cfg(test)]
 mod tests {
     use super::super::{

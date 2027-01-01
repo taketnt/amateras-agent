@@ -99,3 +99,5 @@ fn unspecified_running_is_ready_but_drain_always_refuses() {
         Ok(None)
     );
 }
+
+pub const POLL_SECONDS: f64 = 0.1;

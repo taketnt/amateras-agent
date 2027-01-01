@@ -206,3 +206,5 @@ crate::native::inputs::fields! {
         summary || "",
     }
 }
+
+pub const DENIAL_TALLY_MAX_SESSIONS: usize = 256;

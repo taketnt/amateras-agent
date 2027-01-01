@@ -84,3 +84,5 @@ crate::native::inputs::fields! {
         validator => "unknown",
     }
 }
+
+pub const SCAN_TIMEOUT_SECONDS: usize = 120;

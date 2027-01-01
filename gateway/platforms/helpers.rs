@@ -397,3 +397,7 @@ crate::native::inputs::fields! {
         timeout,
     }
 }
+
+pub const AIOHTTP_MAX_REDIRECTS: usize = 10;
+pub const MIN_MEDIA_UPLOAD_RATE: usize = 128 * 1024;
+pub const MEDIA_UPLOAD_DEADLINE_MAX: f64 = 3600.0;

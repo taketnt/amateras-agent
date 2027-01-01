@@ -226,6 +226,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const NETWORK_GIT_TIMEOUT_SECONDS: usize = 300;
+
 #[cfg(test)]
 mod tests {
     use super::*;

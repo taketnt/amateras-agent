@@ -1895,6 +1895,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const CURSOR_MAX_CHARS: usize = 512;
+
 #[cfg(test)]
 mod tests {
     #[test]

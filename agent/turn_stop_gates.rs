@@ -142,3 +142,5 @@ crate::native::records::snapshot! {
         pending_verification_response_previewed,
     }
 }
+
+pub const MAX_LSP_TURN_END_NOTES: usize = 3;

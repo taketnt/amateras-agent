@@ -99,3 +99,7 @@ crate::native::inputs::fields! {
         start_time,
     }
 }
+
+pub const READY_TIMEOUT_S: f64 = 10.0;
+pub const POLL_INTERVAL_S: f64 = 0.1;
+pub const STDERR_TAIL_LIMIT: usize = 2000;

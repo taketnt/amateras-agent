@@ -60,3 +60,5 @@ crate::hermes_cli::config::readers! {
         toolsets,
     }
 }
+
+pub const MAX_SHAPE_DEPTH: usize = 2;

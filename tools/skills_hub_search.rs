@@ -71,3 +71,5 @@ crate::native::inputs::fields! {
         skills,
     }
 }
+
+pub const INDEX_MISS_FALLBACK_BUDGET: f64 = 8.0;

@@ -61,3 +61,5 @@ impl PtyQueryResponder {
         std::mem::take(&mut self.pending)
     }
 }
+
+pub const MAX_MODE_DIGITS: usize = 10;

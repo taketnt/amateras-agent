@@ -64,3 +64,5 @@ crate::native::inputs::fields! {
         trust_level,
     }
 }
+
+pub const INLINE_SHELL_MAX_OUTPUT: usize = 4000;

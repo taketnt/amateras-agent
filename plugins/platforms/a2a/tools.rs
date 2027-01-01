@@ -308,3 +308,6 @@ crate::native::inputs::fields! {
         status => {},
     }
 }
+
+pub const DEFAULT_TIMEOUT: usize = 120;
+pub const ORCHESTRATE_MAX_WORKERS: usize = 6;

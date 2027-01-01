@@ -624,3 +624,15 @@ crate::native::inputs::fields! {
         version,
     }
 }
+
+pub const CONTEXT_FILE_READ_TIMEOUT_SECS: f64 = 5.0;
+pub const CLEAN_CONTEXT_DIGESTS_MAX: usize = 128;
+pub const MAX_CACHEABLE_CONTEXT_CHARS: usize = 256 * 1024;
+pub const CONTEXT_FILE_MAX_CHARS: usize = 20_000;
+pub const CONTEXT_TRUNCATE_HEAD_RATIO: f64 = 0.7;
+pub const CONTEXT_TRUNCATE_TAIL_RATIO: f64 = 0.2;
+pub const CONTEXT_FILE_WINDOW_FRACTION: f64 = 0.06;
+pub const CONTEXT_FILE_DYNAMIC_CEILING: usize = 500_000;
+pub const SKILLS_PROMPT_CACHE_MAX: usize = 32;
+pub const BOOT_HEADER_LIMIT: usize = 512;
+pub const BOOT_FILE_LIMIT: usize = 64 * 1024;

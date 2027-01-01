@@ -109,3 +109,5 @@ crate::native::inputs::fields! {
         extra_body || {},
     }
 }
+
+pub const DEFAULT_WINDOW_SECONDS: usize = 60;

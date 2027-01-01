@@ -288,3 +288,6 @@ crate::native::inputs::fields! {
         submission_ids,
     }
 }
+
+pub const TITLE_PREVIEW_LIMIT: usize = 1000;
+pub const START_USER_TEXT_LIMIT: usize = 65_536;

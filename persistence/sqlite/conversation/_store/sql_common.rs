@@ -213,3 +213,5 @@ pub fn sql_session_last_active(alias: &str) -> String {
         FROM messages m WHERE m.session_id={a}.id AND json_valid(m.body))
         WHERE typeof(v) IN ('integer','real') AND v BETWEEN 0 AND 4200000000),{a}.started_at)")
 }
+
+pub const PREVIEW_SCAFFOLD_WINDOW: usize = 400;

@@ -464,3 +464,13 @@ crate::native::inputs::fields! {
         repaired,
     }
 }
+
+pub const REPAIR_LOCK_TIMEOUT_SECONDS: f64 = 120.0;
+pub const REPAIR_LOCK_POLL_SECONDS: f64 = 0.1;
+pub const REPAIR_SNAPSHOT_MIN_THROUGHPUT_BYTES_PER_SECOND: usize = 10 * 1024 * 1024;
+pub const MAX_MALFORMED_BACKUPS: usize = 3;
+pub const FINGERPRINT_SAMPLE_BYTES: usize = 65536;
+pub const REPAIR_BACKUP_MIN_FREE_BYTES: usize = 256 * 1024 * 1024;
+pub const REPAIR_BACKUP_FREE_FRACTION: f64 = 0.02;
+pub const INTEGRITY_CHECK_LEASE_S: f64 = 900.0;
+pub const INTEGRITY_CHECK_LEASE_RENEW_S: f64 = 60.0;

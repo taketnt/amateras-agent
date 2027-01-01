@@ -157,6 +157,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const TIMEOUT: usize = 30;
+pub const WINDOWS_REPLACE_TRIES: usize = 10;
+
 #[cfg(test)]
 mod tests {
     use super::*;

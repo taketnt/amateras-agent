@@ -107,6 +107,13 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const AUTO_FOCUS_MAX_TURNS: usize = 3;
+pub const AUTO_FOCUS_TURN_MAX_CHARS: usize = 260;
+pub const AUTO_FOCUS_MAX_CHARS: usize = 700;
+pub const ACTIVE_TASK_MAX_CHARS: usize = 1400;
+pub const MAX_TAIL_MESSAGE_FLOOR: usize = 8;
+pub const DANGEROUS_CONFIRMATION_EXPIRY_SECONDS: f64 = 60.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

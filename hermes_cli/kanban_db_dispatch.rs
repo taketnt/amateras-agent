@@ -207,6 +207,17 @@ crate::native::records::snapshot! {
     }
 }
 
+pub const DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS: usize = 300;
+pub const TERMINAL_WORKER_REAP_GRACE_SECONDS: usize = 120;
+pub const RECENT_WORKER_EXIT_TTL_SECONDS: usize = 600;
+pub const RECENT_WORKER_EXITS_MAX: usize = 4096;
+pub const STALE_HEARTBEAT_GAP_SECONDS: usize = 3600;
+pub const PROTOCOL_VIOLATION_FAILURE_LIMIT: usize = 3;
+pub const PROTOCOL_VIOLATION_SCAN_LIMIT: usize = 50;
+pub const MEMORY_GUARD_MB_PER_WORKER: usize = 512;
+pub const DERIVED_MAX_IN_PROGRESS_FLOOR: usize = 2;
+pub const DERIVED_MAX_IN_PROGRESS_CEILING: usize = 8;
+
 #[cfg(test)]
 mod tests {
     use super::*;

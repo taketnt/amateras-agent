@@ -140,3 +140,5 @@ impl FallbackCooldown {
                         || self.is_entitlement_rejected(&p.provider, &p.model, normalized)))
     }
 }
+
+pub const FALLBACK_EXHAUSTED_COOLDOWN_S: f64 = 5.0;

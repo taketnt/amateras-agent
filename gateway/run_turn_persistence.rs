@@ -154,3 +154,5 @@ crate::native::inputs::fields! {
         message_id,
     }
 }
+
+pub const ENDED_SETUP_WRITE_WAIT_S: f64 = 5.0;

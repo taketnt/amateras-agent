@@ -27,3 +27,5 @@ pub fn collect_disk_status(home: &Path, sample: impl FnOnce(&Path) -> Option<Dis
     let total = u.total >> 20;
     json!({"free_mb":free,"total_mb":total,"pressure":classify_disk_pressure(Some(free),Some(total)),"used_percent":(u.used as f64/u.total as f64*1000.0).round_ties_even()/10.0})
 }
+
+pub const BYTES_PER_MB: usize = 1024 * 1024;

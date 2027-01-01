@@ -315,6 +315,13 @@ pub fn preflight_state_db(home: &Path) -> io::Result<Value> {
     Ok(json!({"path":path,"bytes":bytes}))
 }
 
+pub const ROLLBACK_STEP_SECONDS: f64 = 0.1;
+pub const ROLLBACK_BUSY_SLEEP_SECONDS: f64 = 0.01;
+pub const ROLLBACK_MAX_RESTARTS: usize = 20;
+pub const ROLLBACK_LOCK_HOLD_SECONDS: f64 = 0.25;
+pub const ABANDONED_STAGING_SECONDS: usize = 2 * 3600;
+pub const QUICK_CHECK_MAX_BYTES: usize = 2 << 30;
+
 #[cfg(test)]
 mod tests {
     use super::*;

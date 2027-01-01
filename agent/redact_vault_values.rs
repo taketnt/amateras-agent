@@ -21,3 +21,5 @@ impl Vault {
         values
     }
 }
+
+pub const VAULT_REDACTION_MAX_PER_PROFILE: usize = 64;

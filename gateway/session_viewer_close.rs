@@ -216,3 +216,5 @@ impl ViewerCloses<'_> {
 pub fn matches_reset_reasons(value: &str) -> bool {
     matches!(value, "new_session")
 }
+
+pub const DRAIN_POLL_S: f64 = 0.5;

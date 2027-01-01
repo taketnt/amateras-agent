@@ -110,6 +110,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const DRAIN_SECONDS: usize = 5;
+
 #[cfg(test)]
 mod tests {
     use super::*;

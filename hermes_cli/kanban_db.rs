@@ -502,6 +502,11 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const DEFAULT_CLAIM_HEARTBEAT_MAX_STALE_SECONDS: usize = 60 * 60;
+pub const RECLAIM_DEFER_GRACE_SECONDS: usize = 120;
+pub const DEFAULT_CRASH_GRACE_SECONDS: usize = 30;
+pub const KANBAN_RATE_LIMIT_EXIT_CODE: usize = 75;
+
 #[cfg(test)]
 mod tests {
     use super::*;

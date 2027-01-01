@@ -231,3 +231,7 @@ crate::native::inputs::fields! {
         start_ticks,
     }
 }
+
+pub const FTS_REBUILD_LOCK_TIMEOUT_SECONDS: f64 = 120.0;
+pub const FTS_REBUILD_LOCK_POLL_SECONDS: f64 = 0.1;
+pub const LOCK_BREAK_REACQUIRE_SECONDS: f64 = 5.0;

@@ -294,6 +294,8 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("PATH", InputType::Text, None)]
 };
 
+pub const LAUNCHD_SUPERVISION_VERIFY_TIMEOUT: f64 = 20.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

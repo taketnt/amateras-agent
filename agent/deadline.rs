@@ -257,3 +257,6 @@ pub fn kill_process_tree<P: ProcessTree>(ops: &P, root: &P::Handle, signal: Opti
     }
     result.unwrap_or_else(|e| resume_unwind(e))
 }
+
+pub const LOOP_BLOCKED_DUMP_GRACE_S: f64 = 5.0;
+pub const BOUNDED_SYNC_WAIT_SLICE_S: f64 = 0.2;

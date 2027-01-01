@@ -404,3 +404,5 @@ crate::native::records::labels! {
         UnsafeNoReplay => "unsafe_no_replay",
     }
 }
+
+pub const TRUST_GATE_ARGUMENTS_MAX_CHARS: usize = 1_200;

@@ -81,3 +81,5 @@ pub fn run_auto_archive(path: &Path, idle_days: u32) -> Value {
     })();
     result.unwrap_or_else(|e| json!({"skipped":false,"archived":0,"error":e}))
 }
+
+pub const AUTO_VACUUM_MIN_FREELIST_RATIO: f64 = 0.25;

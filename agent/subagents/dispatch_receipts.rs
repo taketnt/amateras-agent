@@ -238,3 +238,6 @@ crate::native::inputs::fields! {
         state,
     }
 }
+
+pub const CONCURRENT_WAIT_S: f64 = 10.0;
+pub const RETENTION_S: usize = 7 * 24 * 3600;

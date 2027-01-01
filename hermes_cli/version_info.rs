@@ -183,6 +183,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MAX_NEWER_RELEASE_CHECKS: usize = 3;
+
 #[cfg(test)]
 mod tests {
     use super::*;

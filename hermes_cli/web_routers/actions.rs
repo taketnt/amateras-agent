@@ -42,3 +42,7 @@ crate::native::inputs::fields! {
         suppress_notification => false,
     }
 }
+
+pub const ACTION_LOG_TAIL_MAX_BYTES: usize = 256 * 1024;
+pub const ACTION_LOG_TAIL_INITIAL_CHUNK_BYTES: usize = 8 * 1024;
+pub const ACTION_LOG_TAIL_MAX_CHUNK_BYTES: usize = 64 * 1024;

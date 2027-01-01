@@ -134,3 +134,9 @@ crate::native::patterns::compiled!(
     LAUNCHD_EXIT_TIMEOUT_PATTERN,
     r#"(?m)^\s*exit timeout\s*=\s*(\d+)\s*$"#
 );
+
+pub const DEFAULT_GATEWAY_POST_INTERRUPT_GRACE_TIMEOUT: f64 = 5.0;
+pub const CRON_DRAIN_CLEANUP_RESERVE_S: f64 = 10.0;
+pub const SYSTEMD_STOP_HEADROOM_S: f64 = 30.0;
+pub const SYSTEMD_TIMEOUT_STOP_SEC_FLOOR: f64 = 60.0;
+pub const LAUNCHD_GUI_EXIT_TIMEOUT_CLAMP_S: usize = 60;

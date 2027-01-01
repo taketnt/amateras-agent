@@ -133,3 +133,6 @@ impl Drop for Running<'_> {
         }
     }
 }
+
+pub const GRACEFUL_SPAWN_WAIT_S: f64 = 0.5;
+pub const HARD_KILL_BUDGET_S: f64 = 0.5;

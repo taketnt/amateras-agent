@@ -294,6 +294,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const SUMMARY_MAX_CHARS: usize = 2000;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -524,3 +524,5 @@ pub fn matches_schedule_edit_own(value: &str) -> bool {
             | "platform.matrix.approval.typed_hint_once"
     )
 }
+
+pub const EA_MIN_PREVIEW: usize = 120;

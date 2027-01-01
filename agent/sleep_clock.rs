@@ -41,6 +41,8 @@ impl SleepWatch {
         }
     }
 }
+pub const SLEEP_THRESHOLD_S: f64 = 5.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -123,3 +123,5 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+pub const POLL_SECONDS: f64 = 0.5;

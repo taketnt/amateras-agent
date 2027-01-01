@@ -223,6 +223,8 @@ crate::native::records::snapshot! {
     }
 }
 
+pub const DEFAULT_MIN_FREE_GB: usize = 2;
+
 #[cfg(test)]
 mod tests {
     use super::*;

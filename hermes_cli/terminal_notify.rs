@@ -191,6 +191,10 @@ crate::native::patterns::compiled!(OSC7577_CONTROLS_PATTERN, r#"[\x00-\x1f\x7f-\
 
 crate::native::patterns::compiled!(OSC7577_WIN_DRIVE_PATTERN, r#"\A(?:[A-Za-z]:[\\/])"#);
 
+pub const PROGRAM_MESSAGE_LIMIT: usize = 2048;
+pub const OSC7577_MAX_BYTES: usize = 2048;
+pub const OSC7577_MAX_ARGV: usize = 64;
+
 #[cfg(test)]
 mod tests {
     use super::*;

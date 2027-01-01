@@ -124,3 +124,8 @@ crate::native::inputs::fields! {
         user_data_dir,
     }
 }
+
+pub const MIN_FIRST_LAUNCH_TIMEOUT_S: usize = 120;
+pub const UNRESPONSIVE_WAIT_S: usize = 10;
+pub const POLL_INTERVAL_S: f64 = 0.1;
+pub const STDERR_TAIL_CHARS: usize = 1500;

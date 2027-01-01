@@ -945,3 +945,6 @@ crate::native::inputs::fields! {
         thread || {},
     }
 }
+
+pub const GOOGLE_ID_TOKEN_CERTS_TTL_SECONDS: usize = 300;
+pub const RATE_LIMIT_WARN_THRESHOLD: usize = 5;

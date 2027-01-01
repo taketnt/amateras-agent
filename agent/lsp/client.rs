@@ -215,3 +215,12 @@ crate::native::inputs::fields! {
         related_documents ["relatedDocuments"],
     }
 }
+
+pub const STREAM_LIMIT: usize = 16 * 1024 * 1024;
+pub const INITIALIZE_TIMEOUT: f64 = 45.0;
+pub const DIAGNOSTICS_REQUEST_TIMEOUT: f64 = 3.0;
+pub const SHUTDOWN_GRACE: f64 = 1.0;
+pub const MAX_CONTENT_MODIFIED_RETRIES: usize = 3;
+pub const RETRY_BASE_DELAY: f64 = 0.5;
+pub const STDERR_TAIL_LINES: usize = 30;
+pub const MAX_TRACKED_FILES: usize = 64;

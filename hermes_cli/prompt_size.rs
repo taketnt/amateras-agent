@@ -172,3 +172,5 @@ crate::native::inputs::fields! {
         name => "",
     }
 }
+
+pub const SKILLS_TABLE_LIMIT: usize = 20;

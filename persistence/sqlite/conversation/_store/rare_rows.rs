@@ -107,3 +107,5 @@ pub fn backfill_rare_rows(db: &mut Connection, budget: Duration) -> Result<i64> 
     }
     covered_from(db)
 }
+
+pub const BACKFILL_STEP_S: f64 = 5.0;

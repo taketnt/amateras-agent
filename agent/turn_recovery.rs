@@ -843,6 +843,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const LONG_CONTEXT_TIER_CAP: usize = 200000;
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

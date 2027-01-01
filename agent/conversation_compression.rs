@@ -292,3 +292,5 @@ impl CompressionProgress {
  }
     }
 }
+
+pub const SPLIT_FAILURE_COOLDOWN_SECONDS: usize = 60;

@@ -204,3 +204,7 @@ crate::native::inputs::fields! {
         username,
     }
 }
+
+pub const WRAPPER_READ_LIMIT: usize = 8192;
+pub const SKILL_COUNT_TTL_SECONDS: f64 = 600.0;
+pub const SKILL_COUNT_RECHECK_SECONDS: f64 = 60.0;

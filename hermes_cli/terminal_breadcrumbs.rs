@@ -172,6 +172,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const STALE_AFTER_SECONDS: usize = 30 * 24 * 60 * 60;
+
 #[cfg(test)]
 mod tests {
     use super::*;

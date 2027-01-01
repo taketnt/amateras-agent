@@ -177,3 +177,6 @@ impl Watchers {
         }
     }
 }
+
+pub const SESSION_STORE_PRUNE_INTERVAL: f64 = 3600.0;
+pub const CACHE_EXPIRY_CONCURRENCY: usize = 3;

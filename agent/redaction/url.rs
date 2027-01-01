@@ -140,3 +140,6 @@ fn percent_layers() {
     assert!(!url_carries_secret("https://host/doc", &[], &[]));
     assert!(slug_body("sk-news-report.html", None));
 }
+
+pub const MIN_HELD_CHARS: usize = 8;
+pub const HELD_WINDOW: usize = 12;

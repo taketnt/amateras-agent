@@ -86,3 +86,5 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+pub const DEFAULT_LEGACY_CHARS_PER_TOKEN: f64 = 13.5;

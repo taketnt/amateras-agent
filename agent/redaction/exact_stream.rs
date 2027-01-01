@@ -159,3 +159,6 @@ fn overlap_and_split() {
     assert_eq!(split.feed("abc").unwrap(), "");
     assert!(split.flush().is_err());
 }
+
+pub const PREFIX_PROBE_CHARS: usize = 16;
+pub const MAX_PROBE_MISSES: usize = 32;

@@ -339,3 +339,5 @@ crate::native::inputs::fields! {
         model_config,
     }
 }
+
+pub const AUTO_CONTINUE_FRESHNESS_SECS_DEFAULT: usize = 60 * 60;

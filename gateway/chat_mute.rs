@@ -132,3 +132,5 @@ crate::native::inputs::fields! {
         intervals,
     }
 }
+
+pub const CLOSED_RETENTION_S: f64 = 600.0;

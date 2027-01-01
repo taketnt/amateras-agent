@@ -391,3 +391,13 @@ crate::native::inputs::fields! {
         vulns => [],
     }
 }
+
+pub const OSV_TIMEOUT: f64 = 3.0;
+pub const OSV_CACHE_MAX_ENTRIES: usize = 256;
+pub const OSV_DISK_CACHE_VERSION: usize = 2;
+pub const OSV_PINNED_SOFT_TTL_S: f64 = 86400.0;
+pub const OSV_PINNED_HARD_TTL_S: f64 = 172800.0;
+pub const OSV_UNPINNED_SOFT_TTL_S: f64 = 3600.0;
+pub const OSV_UNPINNED_HARD_TTL_S: f64 = 21600.0;
+pub const OSV_MALWARE_TTL_S: f64 = 86400.0;
+pub const OSV_ERROR_NEGATIVE_TTL_S: f64 = 60.0;

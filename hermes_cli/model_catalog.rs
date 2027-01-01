@@ -155,6 +155,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const DEFAULT_FETCH_TIMEOUT: f64 = 8.0;
+pub const FETCH_RETRY_DELAY_SECONDS: f64 = 300.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -220,3 +220,5 @@ crate::native::inputs::fields! {
         reason,
     }
 }
+
+pub const DELIVERY_SWEEP_WAIT_SECONDS: f64 = 5.0;

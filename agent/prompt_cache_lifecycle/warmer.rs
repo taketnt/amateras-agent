@@ -192,3 +192,5 @@ crate::native::inputs::fields! {
         tools || [],
     }
 }
+
+pub const MISSED_ROUTES_MAX: usize = 1000;

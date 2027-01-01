@@ -45,3 +45,5 @@ crate::hermes_cli::config::readers! {
         replay_coalesce_deltas,
     }
 }
+
+pub const ORPHAN_EXIT_CEILING_S: f64 = 10.0;

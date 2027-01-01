@@ -687,3 +687,6 @@ crate::native::inputs::fields! {
         updated_at => 0,
     }
 }
+
+pub const TOOL_COMPLETED_PREVIEW_MAX_CHARS: usize = 500;
+pub const RUN_STREAM_WRITE_TIMEOUT: f64 = 5.0;

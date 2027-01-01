@@ -88,3 +88,6 @@ crate::native::inputs::fields! {
         refused,
     }
 }
+
+pub const LOG_TAIL_LINES: usize = 40;
+pub const SCAN_TTL_SECONDS: f64 = 300.0;

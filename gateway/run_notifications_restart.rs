@@ -105,3 +105,5 @@ crate::native::inputs::fields! {
         thread_id,
     }
 }
+
+pub const RESTART_NOTICE_TTL_SECONDS: usize = 30 * 60;

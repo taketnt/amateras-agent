@@ -307,3 +307,5 @@ crate::native::inputs::fields! {
         yolo,
     }
 }
+
+pub const MAX_PROMPT_METADATA_CHARS: usize = 240;

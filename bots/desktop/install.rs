@@ -99,3 +99,5 @@ pub fn install_packages<G>(
 crate::native::failure::named! {
     InstallBusy: ["RuntimeError", "Exception"],
 }
+
+pub const TERM_GRACE_SECONDS: f64 = 5.0;

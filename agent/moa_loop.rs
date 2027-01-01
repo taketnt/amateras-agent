@@ -125,3 +125,11 @@ crate::native::inputs::fields! {
         type_field ["type"] => "text",
     }
 }
+
+pub const RUNTIME_CACHE_TTL_SECONDS: f64 = 300.0;
+pub const MAX_REFERENCE_WORKERS: usize = 8;
+pub const REFERENCE_TOOL_RESULT_BUDGET: usize = 4000;
+pub const REFERENCE_DEFAULT_OUTPUT_RESERVE: usize = 8192;
+pub const REFERENCE_TRIM_SAFETY_FRACTION: f64 = 0.10;
+pub const REFERENCE_POLL_INTERVAL_S: f64 = 5.0;
+pub const REFERENCE_INTERRUPT_SETTLE_S: f64 = 0.05;

@@ -184,6 +184,9 @@ pub fn startup_failure_report(
     format!("The gateway exited with status {status} before it could serve.\n{body}")
 }
 
+pub const TAIL_LINES: usize = 15;
+pub const TAIL_BYTES: usize = 64 * 1024;
+
 #[cfg(test)]
 mod tests {
     use super::*;

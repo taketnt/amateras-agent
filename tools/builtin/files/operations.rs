@@ -293,3 +293,5 @@ crate::native::inputs::fields! {
         stdin_error,
     }
 }
+
+pub const RAW_READ_MAX_BYTES: usize = 50 * 1024 * 1024;

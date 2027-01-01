@@ -86,3 +86,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 crate::native::failure::named! {
     RestartSafeScopeUnavailable: ["RuntimeError", "Exception"],
 }
+
+pub const SYSTEMD_SCOPE_PROBE_TTL_SECONDS: f64 = 60.0;
+pub const DEFAULT_WORKER_MEMORY_MAX_BYTES: usize = 1024 * 1024 * 1024;
+pub const HOST_MEMORY_RESERVE_BYTES: usize = 2 * 1024 * 1024 * 1024;

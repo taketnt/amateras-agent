@@ -111,3 +111,5 @@ impl LogReader {
         })
     }
 }
+
+pub const TAIL_SECONDS: f64 = 0.2;

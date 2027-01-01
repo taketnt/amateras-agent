@@ -249,6 +249,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const NATIVE_SCHEMA_TTL_SECONDS: f64 = 300.0;
+pub const NATIVE_SCHEMA_MAX_ENTRIES: usize = 512;
+
 #[cfg(test)]
 mod tests {
     use super::*;

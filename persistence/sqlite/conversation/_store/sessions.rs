@@ -333,3 +333,5 @@ crate::native::inputs::fields! {
         source || "",
     }
 }
+
+pub const ORPHAN_ADOPTION_MAX_GAP_S: f64 = 900.0;

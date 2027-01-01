@@ -209,6 +209,14 @@ crate::native::failure::named! {
     PreferencesBusy: ["RuntimeError", "Exception"],
 }
 
+pub const MAX_KEY_CHARS: usize = 256;
+pub const MAX_VALUE_CHARS: usize = 256 * 1024;
+pub const MAX_KEYS: usize = 512;
+pub const MAX_TOTAL_CHARS: usize = 2 * 1024 * 1024;
+pub const LOCK_WAIT_S: f64 = 3.0;
+pub const LOCK_STALE_S: f64 = 10.0;
+pub const LOCK_POLL_S: f64 = 0.02;
+
 #[cfg(test)]
 mod tests {
     use super::*;

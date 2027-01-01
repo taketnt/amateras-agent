@@ -380,6 +380,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const WAIT_NOTICE_AFTER_S: f64 = 2.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

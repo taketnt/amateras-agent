@@ -72,3 +72,5 @@ pub fn redact_settled(
 
 pub const ORDERED_UNANCHORED_LITERALS: &[&str] =
     &["eyJ", "LS0tLS1CRUdJTi", "AGE-SECRET-KEY-1", "mfa."];
+
+pub const LABEL_MAX: usize = 256;

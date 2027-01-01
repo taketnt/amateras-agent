@@ -39,3 +39,5 @@ crate::hermes_cli::config::readers! {
         plugins_stream_reasoning_deltas ["plugins", "stream_reasoning_deltas"] => false,
     }
 }
+
+pub const QUEUE_SIZE: usize = 1024;

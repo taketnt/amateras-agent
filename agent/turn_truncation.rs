@@ -472,6 +472,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MIN_CONTINUATION_HEADROOM: usize = 512;
+
 #[cfg(test)]
 mod length_recovery_tests {
     use super::*;

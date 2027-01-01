@@ -265,3 +265,5 @@ crate::native::inputs::fields! {
         health_path => "/health",
     }
 }
+
+pub const DEFAULT_PORT: usize = 8646;

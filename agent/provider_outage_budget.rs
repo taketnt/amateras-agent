@@ -323,6 +323,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const OUTAGE_DEADLINE_S: f64 = 3600.0;
+pub const DEADLINE_MARGIN_S: f64 = 1.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

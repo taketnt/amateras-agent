@@ -112,3 +112,7 @@ crate::native::inputs::fields! {
         settings,
     }
 }
+
+pub const LOAD_TIMEOUT_SECS: f64 = 10.0;
+pub const MAX_LOAD_TIMEOUT_SECS: f64 = 600.0;
+pub const MAX_ABANDONED_LOADERS: usize = 8;

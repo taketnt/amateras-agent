@@ -50,3 +50,6 @@ crate::native::patterns::compiled!(
     BARE_REDIRECTION_PATTERN,
     r#"\A(?:^[0-9]*(?:<<<|<<-?|<>|>>|>\||<|>)$)"#
 );
+
+pub const TIMEOUT_SLACK_S: usize = 30;
+pub const FALLBACK_TIMEOUT_S: usize = 120;

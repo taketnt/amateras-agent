@@ -634,6 +634,19 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MODEL_CACHE_TTL: usize = 3600;
+pub const ENDPOINT_MODEL_CACHE_TTL: usize = 300;
+pub const ENDPOINT_PROBE_TTL_SECONDS: f64 = 3600.0;
+pub const ENDPOINT_PROBE_FAILURE_TTL_SECONDS: f64 = 300.0;
+pub const ENDPOINT_BLACKHOLE_TTL_SECONDS: f64 = 30.0;
+pub const LOCAL_PROBE_DISK_TTL_SECONDS: f64 = 300.0;
+pub const MINIMUM_CONTEXT_LENGTH: usize = 64_000;
+pub const LOCAL_CTX_PROBE_TTL_SECONDS: f64 = 30.0;
+pub const BEDROCK_PROBE_FAILURE_TTL_SECONDS: f64 = 300.0;
+pub const CODEX_EXTENDED_CONTEXT_CAP: usize = 900_000;
+pub const CHARS_PER_TOKEN: usize = 4;
+pub const TOOLS_TOKENS_CACHE_MAX: usize = 256;
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

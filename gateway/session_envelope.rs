@@ -366,3 +366,5 @@ crate::native::inputs::fields! {
         whatsapp_native_type,
     }
 }
+
+pub const WHATSAPP_NATIVE_MAX_BYTES: usize = 16 * 1024;

@@ -435,3 +435,6 @@ pub fn collect_state_db_stats(path: &Path) -> Value {
 crate::native::failure::named! {
     RetiredGenerationCaptureError: ["RuntimeError", "Exception"],
 }
+
+pub const HEADER_PROBE_LOCK_TIMEOUT: f64 = 0.1;
+pub const CAPTURE_CHUNK_BYTES: usize = 8 * 1024 * 1024;

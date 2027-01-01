@@ -469,3 +469,6 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("XDG_RUNTIME_DIR", InputType::Text, None)]
 };
+
+pub const MAX_UNIX_PATH: usize = 100;
+pub const UPDATE_PAUSE_HANDLER_WAIT_SECONDS: f64 = 5.0;

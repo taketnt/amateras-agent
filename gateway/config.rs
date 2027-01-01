@@ -57,7 +57,7 @@ pub fn coerce_systemd_watchdog_seconds(v: &Value) -> u32 {
         return 0;
     }
     integer(v)
-        .filter(|s| (1..=2147483647).contains(s))
+        .filter(|s| (1..=SYSTEMD_WATCHDOG_MAX_SECONDS).contains(s))
         .unwrap_or(0) as u32
 }
 pub struct StreamingConfig {
@@ -89,10 +89,15 @@ impl StreamingConfig {
         Self {
             enabled,
             transport,
-            edit_interval: number(&v["edit_interval"], 0.8, 0.0, f64::MAX),
+            edit_interval: number(
+                &v["edit_interval"],
+                DEFAULT_STREAMING_EDIT_INTERVAL,
+                0.0,
+                f64::MAX,
+            ),
             buffer_threshold: integer(&v["buffer_threshold"])
                 .and_then(|n| usize::try_from(n).ok())
-                .unwrap_or(24),
+                .unwrap_or(DEFAULT_STREAMING_BUFFER_THRESHOLD),
             cursor: v["cursor"].as_str().unwrap_or(" ▉").into(),
             fresh_final_after_seconds: number(&v["fresh_final_after_seconds"], 0.0, 0.0, f64::MAX),
         }
@@ -411,3 +416,7 @@ crate::native::inputs::fields! {
         transport,
     }
 }
+
+pub const SYSTEMD_WATCHDOG_MAX_SECONDS: i64 = 2_147_483_647;
+pub const DEFAULT_STREAMING_EDIT_INTERVAL: f64 = 0.8;
+pub const DEFAULT_STREAMING_BUFFER_THRESHOLD: usize = 24;

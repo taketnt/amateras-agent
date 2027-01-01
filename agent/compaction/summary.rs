@@ -911,6 +911,12 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const SUMMARY_FAILURE_COOLDOWN_SECONDS: usize = 600;
+pub const FALLBACK_SUMMARY_MAX_CHARS: usize = 8_000;
+pub const FALLBACK_PREVIOUS_SUMMARY_MAX_CHARS: usize = 3_000;
+pub const LANGUAGE_REFERENCE_CHARS: usize = 400;
+pub const SALVAGE_SUMMARY_MAX_CHARS: usize = 8_000;
+
 #[cfg(test)]
 mod tests {
     use super::*;

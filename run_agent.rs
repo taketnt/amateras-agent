@@ -250,3 +250,5 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+pub const MAX_TOOL_WORKERS: usize = 8;

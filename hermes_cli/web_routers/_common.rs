@@ -73,3 +73,5 @@ pub fn bind(
 }
 
 crate::native::patterns::compiled!(LEGACY_MASK_PATTERN, r#"\A(?:.{4}\.\.\..{4})\z"#);
+
+pub const CORRUPT_STORE_WARN_INTERVAL_S: f64 = 300.0;

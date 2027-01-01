@@ -193,6 +193,13 @@ crate::native::records::snapshot! {
     }
 }
 
+pub const INIT_LOCK_TIMEOUT_SECONDS: f64 = 10.0;
+pub const INIT_LOCK_POLL_SECONDS: f64 = 0.05;
+pub const WAL_CHECKPOINT_INTERVAL_SECONDS: f64 = 300.0;
+pub const BUSY_MAX_RETRIES: usize = 5;
+pub const BUSY_RETRY_MIN_S: f64 = 0.020;
+pub const BUSY_RETRY_MAX_S: f64 = 0.150;
+
 #[cfg(test)]
 mod tests {
     use super::*;

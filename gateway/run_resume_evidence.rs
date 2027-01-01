@@ -220,3 +220,6 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+pub const ARGS_CHARS: usize = 300;
+pub const MAX_CALLS: usize = 8;

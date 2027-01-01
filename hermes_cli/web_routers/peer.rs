@@ -103,3 +103,5 @@ crate::native::inputs::fields! {
         title || "",
     }
 }
+
+pub const MAX_BODY_BYTES: usize = 10_000_000;

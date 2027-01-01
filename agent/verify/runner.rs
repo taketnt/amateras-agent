@@ -111,6 +111,10 @@ crate::native::records::snapshot! {
     }
 }
 
+pub const DEFAULT_PHASE_TIMEOUT: f64 = 600.0;
+pub const DEFAULT_READY_TIMEOUT: f64 = 60.0;
+pub const TAIL_CHARS: usize = 2000;
+
 #[cfg(test)]
 mod tests {
     use super::*;

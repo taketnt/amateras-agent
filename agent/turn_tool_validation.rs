@@ -341,6 +341,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MAX_MALFORMED_ARGS_RECOVERIES: usize = 2;
+
 #[cfg(test)]
 mod validation_batch_tests {
     use super::*;

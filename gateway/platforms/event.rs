@@ -269,3 +269,5 @@ crate::native::patterns::compiled!(
     ATTACHMENT_REF_PATTERN,
     r#"(?i)^(?:@(?:image|file|url):[^\n]+\n?)+"#
 );
+
+pub const MAX_FILENAME_CHARS: usize = 255;

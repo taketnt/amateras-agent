@@ -330,6 +330,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MARKER_TTL_SECONDS: usize = 24 * 3600;
+
 #[cfg(test)]
 mod tests {
     use super::*;

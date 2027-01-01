@@ -149,3 +149,6 @@ pub fn matches_shell_carrier_names(value: &str) -> bool {
         "eval" | "sh" | "bash" | "zsh" | "ksh" | "dash" | "source" | "."
     )
 }
+
+pub const MAX_SUBSTITUTION_DEPTH: usize = 32;
+pub const MAX_EVAL_NESTING: usize = 8;

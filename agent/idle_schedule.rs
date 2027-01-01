@@ -13,3 +13,5 @@ crate::native::inputs::fields! {
         last_run_at,
     }
 }
+
+pub const CLAIM_STALE_SECONDS: f64 = 3600.0;

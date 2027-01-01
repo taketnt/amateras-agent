@@ -639,3 +639,7 @@ crate::native::inputs::fields! {
         prompt,
     }
 }
+
+pub const PROJECT_ROOT_MAX_DEPTH: usize = 64;
+pub const SKILL_PROMPT_DESC_LIMIT: usize = 60;
+pub const SKILL_PROMPT_DESC_LIMIT_MAX: usize = 1024;

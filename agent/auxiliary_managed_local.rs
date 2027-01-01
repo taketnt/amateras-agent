@@ -46,3 +46,5 @@ impl ManagedLocal {
         parse_endpoint(base_url).is_some_and(|p| p.netloc == self.managed_local_netloc())
     }
 }
+
+pub const MANAGED_LOCAL_STATE_TTL_S: f64 = 15.0;

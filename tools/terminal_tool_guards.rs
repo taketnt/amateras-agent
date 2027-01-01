@@ -178,3 +178,5 @@ crate::native::inputs::fields! {
         output => "",
     }
 }
+
+pub const MAX_EXCUSABLE_SEGMENTS: usize = 2000;

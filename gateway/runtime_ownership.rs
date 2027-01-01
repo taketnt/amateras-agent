@@ -231,3 +231,6 @@ crate::native::inputs::fields! {
         purpose,
     }
 }
+
+pub const PROBE_RETRY_BACKOFF_S: f64 = 0.015;
+pub const TRANSIENT_HOLDER_POLL_S: f64 = 0.1;

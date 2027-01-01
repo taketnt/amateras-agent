@@ -290,6 +290,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const PROBE_TIMEOUT: usize = 30;
+
 #[cfg(test)]
 mod tests {
     use super::*;

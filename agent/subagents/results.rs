@@ -292,3 +292,6 @@ crate::native::inputs::fields! {
         messages,
     }
 }
+
+pub const SUMMARY_HEADROOM_FRACTION: f64 = 0.5;
+pub const MIN_SUMMARY_CHARS: usize = 2000;

@@ -95,3 +95,5 @@ impl AdaptiveTier {
         true
     }
 }
+
+pub const UPGRADED_MAX: usize = 1000;

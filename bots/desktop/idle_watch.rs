@@ -25,6 +25,8 @@ pub fn own_launcher(arg: &str, created: impl FnOnce(u32) -> Option<f64>) -> Opti
         born: created(pid).filter(|t| t.is_finite()).unwrap_or(-1.),
     })
 }
+pub const MIN_DELAY_S: f64 = 30.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

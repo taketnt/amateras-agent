@@ -630,3 +630,14 @@ crate::native::inputs::fields! {
         task_id || "",
     }
 }
+
+pub const WATCH_MIN_INTERVAL_SECONDS: usize = 15;
+pub const WATCH_STRIKE_LIMIT: usize = 3;
+pub const WATCH_LIFETIME_MAX_HITS: usize = 8;
+pub const HEARTBEAT_MIN_SECONDS: usize = 60;
+pub const HEARTBEAT_TICK_SECONDS: usize = 5;
+pub const FINAL_DRAIN_MAX_CHARS: usize = 1 << 20;
+pub const READER_FINAL_DRAIN_WAIT_SECONDS: f64 = 1.0;
+pub const WATCH_GLOBAL_MAX_PER_WINDOW: usize = 15;
+pub const WATCH_GLOBAL_WINDOW_SECONDS: usize = 10;
+pub const WATCH_GLOBAL_COOLDOWN_SECONDS: usize = 30;

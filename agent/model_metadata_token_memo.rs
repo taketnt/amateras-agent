@@ -175,3 +175,6 @@ impl TokenMemo {
         stale.len()
     }
 }
+
+pub const LEAF_OVERHEAD_BYTES: usize = 120;
+pub const ACTIVE_WINDOW_S: f64 = 60.0;

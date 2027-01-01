@@ -99,6 +99,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const HEADLESS_PROBE_TIMEOUT_S: f64 = 5.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

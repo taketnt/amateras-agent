@@ -403,3 +403,5 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+pub const SAVE_BATCH: usize = 5_000;

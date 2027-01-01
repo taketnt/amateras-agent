@@ -328,3 +328,6 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+pub const ANTHROPIC_DEFAULT_OUTPUT_LIMIT: usize = 128_000;
+pub const POST_STOP_EOF_DRAIN_SECONDS: f64 = 0.05;

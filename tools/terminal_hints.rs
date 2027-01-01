@@ -162,3 +162,5 @@ crate::native::patterns::compiled!(
     WRAPPER_CD_FAILURE_PATTERN,
     r#"\A(?:(?:[A-Za-z]:)?[^:\n]*: (?:[^:\n]+ \d+ ?: )?cd: (.+): ([^:\n]+))\z"#
 );
+
+pub const SCAN_CHARS: usize = 4000;

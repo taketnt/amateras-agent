@@ -246,6 +246,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const TAG_REFRESH_TIMEOUT_SECONDS: usize = 30;
+pub const HISTORY_FETCH_TIMEOUT_SECONDS: usize = 900;
+
 #[cfg(test)]
 mod tests {
     use super::*;

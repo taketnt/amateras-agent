@@ -99,6 +99,8 @@ impl ReplyOwner {
     }
 }
 
+pub const DM_REPLACE_TTL: f64 = 120.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

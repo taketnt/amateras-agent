@@ -120,6 +120,8 @@ pub fn matches_network_fs_fstypes(value: &str) -> bool {
     )
 }
 
+pub const WAL_SIZE_LIMIT_BYTES: usize = 64 * 1024 * 1024;
+
 #[cfg(test)]
 mod tests {
     use super::*;

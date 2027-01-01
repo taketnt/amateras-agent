@@ -106,3 +106,7 @@ crate::native::records::labels! {
         BackgroundReview => "background_review",
     }
 }
+
+pub const MEMORY_CONTEXT_MAX_CHARS: usize = 6_000;
+pub const MEMORY_CONTEXT_HEAD_CHARS: usize = 4_000;
+pub const MEMORY_CONTEXT_TAIL_CHARS: usize = 1_500;

@@ -913,3 +913,8 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+pub const STALL_GUARD_MAX_CYCLE_PERIOD: usize = 4;
+pub const RESULT_STUB_ARGS_PREVIEW_CHARS: usize = 120;
+pub const DEFAULT_MAX_WEB_SEARCHES_PER_TURN: usize = 50;
+pub const DEFAULT_MAX_SUBAGENTS_PER_TURN: usize = 50;

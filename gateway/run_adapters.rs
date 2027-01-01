@@ -13,14 +13,37 @@ pub fn supervised_backoff(attempt: u32) -> u32 {
 fn timeout(env: &PublicEnv, key: &str, default: f64) -> f64 {
     env.get(key)
         .and_then(|s| s.trim().parse::<f64>().ok())
-        .filter(|n| n.is_finite() && *n > 0.0)
+        .filter(|n| n.is_finite())
+        .map(|n| n.max(0.0))
         .unwrap_or(default)
 }
 pub fn adapter_disconnect_timeout_secs(env: &PublicEnv) -> f64 {
-    timeout(env, "AMATERAS_GATEWAY_ADAPTER_DISCONNECT_TIMEOUT", 5.0)
+    timeout(
+        env,
+        "AMATERAS_GATEWAY_ADAPTER_DISCONNECT_TIMEOUT",
+        super::run::ADAPTER_DISCONNECT_TIMEOUT_SECS_DEFAULT,
+    )
 }
 pub fn platform_connect_timeout_secs(env: &PublicEnv) -> f64 {
-    timeout(env, "AMATERAS_GATEWAY_PLATFORM_CONNECT_TIMEOUT", 30.0)
+    connect_timeout_for(env, "", false)
+}
+
+/// Cold start must not spend the entire Telegram reconnect budget.
+pub fn connect_timeout_for(env: &PublicEnv, platform: &str, initial: bool) -> f64 {
+    use super::run::{
+        PLATFORM_CONNECT_TIMEOUT_SECS_DEFAULT, TELEGRAM_CONNECT_TIMEOUT_SECS_DEFAULT,
+        TELEGRAM_INITIAL_CONNECT_TIMEOUT_SECS_DEFAULT,
+    };
+    let default = match (platform, initial) {
+        ("telegram", true) => TELEGRAM_INITIAL_CONNECT_TIMEOUT_SECS_DEFAULT,
+        ("telegram", false) => TELEGRAM_CONNECT_TIMEOUT_SECS_DEFAULT,
+        _ => PLATFORM_CONNECT_TIMEOUT_SECS_DEFAULT,
+    };
+    timeout(env, "AMATERAS_GATEWAY_PLATFORM_CONNECT_TIMEOUT", default)
+}
+
+pub fn boot_step_timeout(env: &PublicEnv, platform: &str) -> f64 {
+    connect_timeout_for(env, platform, true) + SYSTEMD_BOOT_STEP_MARGIN_SECS
 }
 #[derive(Clone, PartialEq, Eq)]
 pub struct Ticket {
@@ -136,7 +159,7 @@ impl AdapterLifecycle {
             .generation
             .checked_add(1)
             .ok_or("generation exhausted")?;
-        let deadline = now + platform_connect_timeout_secs(env);
+        let deadline = now + connect_timeout_for(env, key.platform(), !reconnect);
         if !deadline.is_finite() {
             return Err("invalid deadline");
         }
@@ -218,3 +241,5 @@ crate::native::inputs::fields! {
         predecessor,
     }
 }
+
+pub const SYSTEMD_BOOT_STEP_MARGIN_SECS: f64 = 30.0;

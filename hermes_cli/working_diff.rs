@@ -155,6 +155,9 @@ fn collect(
     result
 }
 
+pub const GIT_TIMEOUT: usize = 15;
+pub const MAX_UNTRACKED_FILES: usize = 50;
+
 #[cfg(test)]
 mod tests {
     use super::*;

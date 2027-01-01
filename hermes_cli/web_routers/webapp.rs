@@ -34,3 +34,7 @@ crate::native::inputs::fields! {
         ticket,
     }
 }
+
+pub const WINDOW_TICKET_TTL_SECONDS: usize = 30;
+pub const LAUNCH_TICKET_TTL_SECONDS: usize = 60;
+pub const MAX_WINDOW_TICKETS: usize = 128;

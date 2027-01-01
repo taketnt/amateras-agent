@@ -286,3 +286,6 @@ crate::native::inputs::fields! {
         submission_ids,
     }
 }
+
+pub const FULL_DISK_RETRY_S: f64 = 2.0;
+pub const FULL_DISK_RETRY_MAX_S: f64 = 30.0;

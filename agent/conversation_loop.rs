@@ -439,6 +439,11 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MIN_CONTINUATION_OVERLAP: usize = 32;
+pub const CANON_ARGS_CACHE_MAX: usize = 4096;
+pub const CANON_ARGS_CACHE_MAX_BYTES: usize = 32 * 1024 * 1024;
+pub const FAILED_TURN_ERROR_MAX_CHARS: usize = 2000;
+
 #[cfg(test)]
 mod continuation_loop_tests {
     use super::*;

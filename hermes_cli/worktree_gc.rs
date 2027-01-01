@@ -174,6 +174,8 @@ pub fn matches_protected_branches(value: &str) -> bool {
 
 crate::native::patterns::compiled!(KANBAN_PATTERN, r#"^t_[0-9a-f]+$"#);
 
+pub const MAX_CHERRY_AHEAD: usize = 50;
+
 #[cfg(test)]
 mod tests {
     use super::*;

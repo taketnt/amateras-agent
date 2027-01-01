@@ -164,6 +164,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const EMFILE_BACKOFF_MAX_SECONDS: usize = 15 * 60;
+
 #[cfg(test)]
 mod tests {
     use super::*;

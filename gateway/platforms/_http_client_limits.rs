@@ -29,3 +29,6 @@ pub fn platform_httpx_limits() -> HttpLimits {
     }
     limits
 }
+
+pub const DEFAULT_KEEPALIVE_EXPIRY_S: f64 = 2.0;
+pub const DEFAULT_MAX_KEEPALIVE: usize = 10;

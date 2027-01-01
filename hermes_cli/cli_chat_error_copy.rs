@@ -152,6 +152,8 @@ pub fn lookup_reason_keys(key: &str) -> Option<&'static str> {
     }
 }
 
+pub const SUMMARY_LIMIT: usize = 120;
+
 #[cfg(test)]
 mod tests {
     use super::*;

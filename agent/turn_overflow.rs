@@ -333,3 +333,6 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+pub const UNEXPLAINED_REJECTION_FRACTION: f64 = 0.5;
+pub const MAX_413_IMAGE_SHRINK_ATTEMPTS: usize = 2;

@@ -175,3 +175,5 @@ crate::native::inputs::fields! {
         target_state,
     }
 }
+
+pub const DM_STALE_SECONDS: usize = 24 * 60 * 60;

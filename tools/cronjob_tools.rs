@@ -217,3 +217,6 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+pub const CRON_RUN_HEARTBEAT_INTERVAL: f64 = 10.0;
+pub const CRON_RUN_HEARTBEAT_CEILING: f64 = 6.0 * 3600.0;

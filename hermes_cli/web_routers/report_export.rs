@@ -16,3 +16,5 @@ pub const ROUTER: &[Route] = &[
         .body("ReportExportBody", true)
         .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+pub const TIMEOUT_SECONDS: usize = 300;

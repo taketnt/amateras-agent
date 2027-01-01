@@ -177,6 +177,12 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const UPDATE_CHECK_CACHE_SECONDS: usize = 24 * 3600;
+pub const UPDATE_CHECK_FAILURE_CACHE_SECONDS: usize = 3600;
+pub const RUNTIME_LOOKUP_SECONDS: f64 = 8.0;
+pub const GUARD_BUDGET_SECONDS: f64 = 5.0;
+pub const MIN_PROBE_SECONDS: f64 = 0.25;
+
 #[cfg(test)]
 mod tests {
     use super::*;

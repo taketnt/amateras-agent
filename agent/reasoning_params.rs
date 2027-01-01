@@ -53,3 +53,5 @@ pub fn effort_for_model(options: &Value, model: &str) -> Option<String> {
         })
         .map(str::to_owned)
 }
+
+pub const PROBE_TTL_S: usize = 60;

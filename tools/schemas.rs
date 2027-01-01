@@ -474,3 +474,5 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None)]
 };
+
+pub const TOOL_DEFS_CACHE_MAX: usize = 8;

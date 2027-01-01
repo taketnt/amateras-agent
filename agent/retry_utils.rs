@@ -525,6 +525,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const ZAI_CODING_OVERLOAD_SHORT_ATTEMPTS: usize = 3;
+pub const MAX_RESET_HORIZON_SECONDS: f64 = 14.0 * 86400.0;
+
 #[cfg(test)]
 mod provider_timing_tests {
     use super::*;

@@ -730,3 +730,11 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+pub const DEFAULT_PORT: usize = 8642;
+pub const BIND_ATTEMPTS: usize = 5;
+pub const MAX_REQUEST_BYTES: usize = 10_000_000;
+pub const CHAT_COMPLETIONS_SSE_KEEPALIVE_SECONDS: f64 = 10.0;
+pub const API_SERVER_HEARTBEAT_SECONDS: f64 = 30.0;
+pub const API_SERVER_LATENCY_SAMPLE_LIMIT: usize = 512;
+pub const MEDIA_DATA_URL_MAX_BYTES: usize = 5 * 1024 * 1024;

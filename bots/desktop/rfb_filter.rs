@@ -76,6 +76,8 @@ impl<F: FnMut() -> bool> RfbClientFilter<F> {
         Ok(out)
     }
 }
+pub const SET_DESKTOP_SIZE: usize = 251;
+
 #[cfg(test)]
 mod tests {
     use super::*;

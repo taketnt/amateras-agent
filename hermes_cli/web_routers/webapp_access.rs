@@ -22,3 +22,6 @@ pub const ROUTER: &[Route] = &[
     .surface("web_access")
     .params(&[Param::new("profile", Kind::Str, false)]),
 ];
+
+pub const CHANGE_POLL_SECONDS: f64 = 0.05;
+pub const RESTART_FOLLOW_SECONDS: f64 = 90.0;

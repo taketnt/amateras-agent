@@ -362,3 +362,5 @@ crate::native::inputs::fields! {
         thread_id,
     }
 }
+
+pub const RESUME_WAIT_SECS: f64 = 1.0;

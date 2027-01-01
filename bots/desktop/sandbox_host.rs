@@ -91,6 +91,8 @@ pub fn matches_published_keys(value: &str) -> bool {
 
 crate::native::patterns::compiled!(X_DISPLAY_PATTERN, r#"\A(?::[0-9]+(\.[0-9]+)?)\z"#);
 
+pub const REPORTED_DROPS_MAX: usize = 64;
+
 #[cfg(test)]
 mod tests {
     use super::*;

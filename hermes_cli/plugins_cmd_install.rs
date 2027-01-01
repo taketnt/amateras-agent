@@ -171,6 +171,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const ENABLE_RACE_ATTEMPTS: usize = 3;
+
 #[cfg(test)]
 mod tests {
     use super::*;

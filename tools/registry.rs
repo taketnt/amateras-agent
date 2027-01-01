@@ -518,3 +518,11 @@ crate::native::inputs::fields! {
         multimodal ["_multimodal"],
     }
 }
+
+pub const MAX_TOOL_ERROR_CHARS: usize = 2048;
+pub const MAX_LOGGED_ERROR_CHARS: usize = 8192;
+pub const CHECK_FN_TTL_SECONDS: f64 = 30.0;
+pub const CHECK_FN_FAILURE_GRACE_SECONDS: f64 = 60.0;
+pub const CHECK_FN_GRACE_REUSE_SECONDS: f64 = 5.0;
+pub const CHECK_FN_CACHE_MAX: usize = 512;
+pub const CHECK_FN_PROBE_TIMEOUT_SECONDS: f64 = 10.0;

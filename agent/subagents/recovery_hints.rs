@@ -59,3 +59,5 @@ pub fn git_state_hint(
         cwd.display()
     ))
 }
+
+pub const GIT_TIMEOUT_S: usize = 5;

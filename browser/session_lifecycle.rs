@@ -107,3 +107,7 @@ crate::native::inputs::fields! {
         owner_task_id,
     }
 }
+
+pub const MAX_SHARED_BROWSER_TABS: usize = 20;
+pub const SHARED_TAB_IDLE_TIMEOUT_S: f64 = 1800.0;
+pub const TAB_CDP_TIMEOUT_S: f64 = 3.0;

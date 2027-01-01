@@ -234,3 +234,6 @@ crate::native::inputs::fields! {
         tier,
     }
 }
+
+pub const MAX_WATCHED_SCOPES: usize = 32;
+pub const MAX_STACKED_SKILLS: usize = 5;

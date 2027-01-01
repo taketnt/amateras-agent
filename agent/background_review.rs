@@ -96,3 +96,12 @@ crate::native::inputs::fields! {
         enabled,
     }
 }
+
+pub const BACKGROUND_REVIEW_CANCEL_TIMEOUT_SECONDS: f64 = 2.0;
+pub const BACKGROUND_WORK_WAIT_SECONDS: f64 = 120.0;
+pub const BACKGROUND_WORK_POLL_SECONDS: f64 = 0.1;
+pub const REVIEW_MAX_ITERATIONS: usize = 16;
+pub const REVIEW_MAX_INPUT_TOKENS_CAP: usize = 600_000;
+pub const REVIEW_INPUT_CONTEXT_FRACTION: f64 = 0.75;
+pub const REVIEW_MAX_INPUT_TOKENS_FALLBACK: usize = 120_000;
+pub const FROZEN_TOOL_SNAPSHOT_GENERATION: usize = 2_147_483_647;

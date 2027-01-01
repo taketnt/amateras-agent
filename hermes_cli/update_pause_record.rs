@@ -315,6 +315,11 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const MUTEX_WAIT_S: f64 = 10.0;
+pub const MAX_MOVE_TARGETS: usize = 16;
+pub const RELAUNCH_RETRY_BASE_S: f64 = 60.0;
+pub const RELAUNCH_RETRY_MAX_S: f64 = 3600.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

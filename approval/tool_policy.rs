@@ -141,3 +141,5 @@ crate::native::inputs::fields! {
         message,
     }
 }
+
+pub const DISPLAY_ARGS_CHARS: usize = 600;

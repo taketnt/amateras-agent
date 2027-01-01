@@ -433,3 +433,5 @@ crate::native::inputs::fields! {
         thread_id ["threadId"],
     }
 }
+
+pub const STDERR_TAIL_LINES: usize = 12;

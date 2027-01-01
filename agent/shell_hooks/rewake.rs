@@ -271,3 +271,5 @@ impl Drop for Runs {
         self.stop_all(true);
     }
 }
+
+pub const STOP_GRACE_SECONDS: f64 = 2.0;

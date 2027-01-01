@@ -33,3 +33,5 @@ pub fn matches_relay_headers(value: &str) -> bool {
 pub fn matches_loopback_hosts(value: &str) -> bool {
     matches!(value, "127.0.0.1" | "::1" | "localhost" | "testclient")
 }
+
+pub const DESKTOP_ATTACHMENT_WS_MAX_BYTES: usize = 384 * 1024 * 1024;

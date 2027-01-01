@@ -323,3 +323,5 @@ crate::native::records::snapshot! {
 }
 
 pub const ORDERED_SHELL_EXECUTABLES: &[&str] = &["bash", "dash", "ksh", "sh", "zsh"];
+
+pub const MAX_RECURSION: usize = 4;

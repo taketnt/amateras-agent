@@ -259,3 +259,6 @@ crate::native::inputs::fields! {
         tenant || "",
     }
 }
+
+pub const DEFAULT_PORT: usize = 9900;
+pub const MAX_BODY: usize = 1_048_576;

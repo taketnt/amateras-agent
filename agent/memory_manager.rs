@@ -497,3 +497,15 @@ crate::native::inputs::fields! {
         unchanged_operations,
     }
 }
+
+pub const SYNC_DRAIN_TIMEOUT_S: f64 = 5.0;
+pub const REDACTION_WAIT_S: f64 = 30.0;
+pub const SCRUB_SLICE_S: f64 = 0.001;
+pub const SCRUB_HEAD_START_S: f64 = 0.5;
+pub const CATCH_UP_CAP_S: f64 = 2.0;
+pub const EXTERNAL_PREFETCH_TIMEOUT_S: f64 = 8.0;
+pub const BACKGROUND_CALL_STALL_S: f64 = 30.0;
+pub const MAX_STUCK_CALLS: usize = 4;
+pub const PROBE_INTERVAL_S: f64 = 60.0;
+pub const RECALL_SPILL_CHARS: usize = 10_000;
+pub const MAX_INFLIGHT_CALLS: usize = 16;

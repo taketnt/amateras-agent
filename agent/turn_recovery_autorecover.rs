@@ -259,3 +259,12 @@ pub fn lookup_stop_hints(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+pub const LADDER_BASE_DELAY_S: f64 = 15.0;
+pub const LADDER_CAP_S: f64 = 60.0;
+pub const RETRY_AFTER_CAP_S: f64 = 120.0;
+pub const DEFAULT_OFFLINE_WAIT_MINUTES: f64 = 360.0;
+pub const PROBE_TIMEOUT_S: f64 = 2.0;
+pub const PROBE_SHARE_S: f64 = 1.0;
+pub const RECONNECT_SPACING_S: f64 = 0.5;
+pub const RECONNECT_STAGGER_CAP_S: f64 = 10.0;

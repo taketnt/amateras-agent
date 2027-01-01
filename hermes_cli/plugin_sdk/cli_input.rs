@@ -116,6 +116,9 @@ pub fn open_browser(
 ) -> bool {
     !remote && graphical && is_web_page(url) && approved_open(url).unwrap_or(false)
 }
+pub const POLL_SECS: f64 = 0.1;
+pub const CHUNK_BYTES: usize = 65536;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -98,3 +98,5 @@ impl BoundedOutputCollector {
         )
     }
 }
+
+pub const SPILL_MAX_AGE_S: usize = 7 * 86400;

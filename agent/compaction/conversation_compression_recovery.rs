@@ -271,6 +271,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const LEASED_PARENT_POLL_SECONDS: f64 = 0.05;
+
 #[cfg(test)]
 mod tests {
     use super::super::conversation_compression_lease::Lifecycle;

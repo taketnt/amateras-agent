@@ -72,3 +72,6 @@ crate::native::inputs::fields! {
         text || "",
     }
 }
+
+pub const DISPLAY_TEXT_LIMIT: usize = 2000;
+pub const MAX_RESET_ANCESTORS: usize = 64;

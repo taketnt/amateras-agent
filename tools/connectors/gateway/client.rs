@@ -323,6 +323,16 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const DEFAULT_TIMEOUT_SECONDS: f64 = 30.0;
+pub const EXECUTE_TIMEOUT_SECONDS: f64 = 60.0;
+pub const SEARCH_TIMEOUT_SECONDS: f64 = 30.0;
+pub const SCHEMAS_TIMEOUT_SECONDS: f64 = 10.0;
+pub const STORAGE_TIMEOUT_SECONDS: f64 = 60.0;
+pub const STORAGE_CHUNK_BYTES: usize = 64 * 1024;
+pub const MAX_RETRIES: usize = 1;
+pub const MAX_RETRY_AFTER_SECONDS: f64 = 10.0;
+pub const MAX_LOGGED_REASON_CHARS: usize = 300;
+
 #[cfg(test)]
 mod tests {
     use super::*;

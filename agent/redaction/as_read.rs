@@ -78,3 +78,6 @@ fn registered_values_are_hidden_after_ansi_normalization() {
 }
 
 pub const ORDERED_KEY_BLOCK_CUES: &[&str] = &["PRIVATE KEY", "Private-Lines:"];
+
+pub const ALWAYS_WHOLE_CHARS: usize = 20_000;
+pub const MAX_COLUMN: usize = 1_000;

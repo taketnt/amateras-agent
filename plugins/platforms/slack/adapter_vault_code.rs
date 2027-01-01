@@ -274,3 +274,6 @@ impl SlackVaultCode {
         accepted
     }
 }
+
+pub const HINT_LIMIT: usize = 300;
+pub const MODAL_TITLE_LIMIT: usize = 24;

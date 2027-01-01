@@ -225,3 +225,10 @@ crate::native::inputs::fields! {
         toolsets,
     }
 }
+
+pub const ORPHAN_SWEEP_INTERVAL_S: f64 = 30.0;
+pub const NOTHING_OWED_MAX_AGE_S: f64 = 600.0;
+pub const STALE_CHECK_INTERVAL: f64 = 30.0;
+pub const STALE_IDLE_SECONDS: f64 = 450.0;
+pub const STALE_IN_TOOL_SECONDS: f64 = 1200.0;
+pub const OUTCOME_ROW_LIMIT: usize = 512;

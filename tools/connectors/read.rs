@@ -132,3 +132,5 @@ crate::native::inputs::fields! {
         notice,
     }
 }
+
+pub const MCP_TIMEOUT_SECONDS: f64 = 60.0;

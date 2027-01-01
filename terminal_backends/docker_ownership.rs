@@ -119,3 +119,5 @@ crate::native::inputs::fields! {
         mounts ["Mounts"] || [],
     }
 }
+
+pub const CHOWN_TIMEOUT_S: usize = 10;

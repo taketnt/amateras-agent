@@ -224,3 +224,10 @@ crate::native::inputs::fields! {
         cooldown_persist_failed ["_cooldown_persist_failed"] => false,
     }
 }
+
+pub const CHARS_PER_TOKEN: usize = 4;
+pub const FALLBACK_TURN_MAX_CHARS: usize = 700;
+pub const LEAN_TAIL_DEMOTE_MIN_CHARS: usize = 1_500;
+pub const TAIL_MAX_THRESHOLD_FRACTION: f64 = 0.50;
+pub const MARGINAL_HEADROOM_FRACTION: f64 = 0.10;
+pub const LARGE_INPUT_FRACTION: f64 = 0.25;

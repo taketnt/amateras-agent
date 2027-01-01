@@ -169,3 +169,5 @@ crate::native::inputs::fields! {
         settled_silence_turn,
     }
 }
+
+pub const MAX_CHECKED: usize = 10_000;

@@ -325,6 +325,9 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const POLL_S: f64 = 0.2;
+pub const PAUSE_WAIT_S: f64 = 15.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

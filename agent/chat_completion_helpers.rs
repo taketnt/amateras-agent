@@ -1078,6 +1078,10 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const STREAM_5XX_PROBE_WINDOW_S: f64 = 60.0;
+pub const INTERRUPTED_WAIT_STALE_SECONDS: f64 = 30.0;
+pub const DIRECT_API_ACTIVITY_HEARTBEAT_SECONDS: f64 = 15.0;
+
 #[cfg(test)]
 mod chat_recovery_tests {
     use super::*;

@@ -102,3 +102,6 @@ crate::native::inputs::fields! {
         protocol,
     }
 }
+
+pub const MAX_HOME_CHARS: usize = 4096;
+pub const MAX_ID_CHARS: usize = 128;

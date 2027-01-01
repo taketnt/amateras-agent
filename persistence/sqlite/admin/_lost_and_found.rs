@@ -215,3 +215,6 @@ pub fn matches_title_sources(value: &str) -> bool {
 crate::native::patterns::compiled!(SESSION_KEY_PATTERN, r#"^agent:[^:]+:"#);
 
 crate::native::patterns::compiled!(TOKEN_PATTERN, r#"^[a-z][a-z0-9_.:-]*$"#);
+
+pub const SQLITE_HEADER_LENGTH: usize = 100;
+pub const SAMPLE_CAP: usize = 512;

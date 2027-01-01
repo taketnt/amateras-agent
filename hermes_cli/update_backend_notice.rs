@@ -238,6 +238,8 @@ pub fn print_old_backend_notice(
     }
 }
 
+pub const SCAN_TIMEOUT_SECONDS: f64 = 5.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;

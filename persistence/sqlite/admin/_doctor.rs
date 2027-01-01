@@ -243,3 +243,5 @@ impl AdminFile {
         Ok((old, changed))
     }
 }
+
+pub const WRITE_PROBE_SNAPSHOT_MAX_BYTES: usize = 1 << 30;

@@ -200,6 +200,8 @@ crate::native::inputs::fields! {
     }
 }
 
+pub const SPREAD_TICK_SLACK_SECONDS: usize = 60;
+
 #[cfg(test)]
 mod tests {
     use super::*;

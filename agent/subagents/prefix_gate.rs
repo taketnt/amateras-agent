@@ -101,3 +101,5 @@ impl PrefixCacheGate {
         }
     }
 }
+
+pub const POLL_S: f64 = 0.05;

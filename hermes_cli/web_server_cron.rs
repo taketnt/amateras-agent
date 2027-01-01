@@ -40,3 +40,5 @@ crate::native::inputs::fields! {
         port || 0,
     }
 }
+
+pub const FIRE_HANDOFF_TIMEOUT_SECONDS: f64 = 10.0;

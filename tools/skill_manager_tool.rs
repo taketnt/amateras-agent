@@ -244,3 +244,8 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+pub const MAX_NAME_LENGTH: usize = 64;
+pub const MAX_DESCRIPTION_LENGTH: usize = 1024;
+pub const MAX_SKILL_CONTENT_CHARS: usize = 100_000;
+pub const MAX_SKILL_FILE_BYTES: usize = 1_048_576;

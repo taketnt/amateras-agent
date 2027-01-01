@@ -381,3 +381,5 @@ pub fn emit_stream_drop(
         "status":format!("⚠️ {provider} stream {kind} ({class}) after {elapsed:.1}s — attempt {attempt}/{max_attempts} dropped, reconnecting"),
         "activity":format!("stream retry {attempt}/{max_attempts} after {class}")})
 }
+
+pub const PARKED_MAX: usize = 512;

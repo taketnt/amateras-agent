@@ -356,3 +356,7 @@ pub fn matches_literal_heredoc_readers(value: &str) -> bool {
 pub fn matches_multi_call_words(value: &str) -> bool {
     matches!(value, "busybox" | "toybox")
 }
+
+pub const MAX_CARRIER_DEPTH: usize = 3;
+pub const MAX_RM_OPERANDS: usize = 64;
+pub const MAX_HEADER_CONTINUATIONS: usize = 8;

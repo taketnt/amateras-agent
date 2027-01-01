@@ -299,3 +299,6 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+pub const DEFAULT_PORT: usize = 8644;
+pub const RATE_WINDOW_SECONDS: f64 = 60.0;

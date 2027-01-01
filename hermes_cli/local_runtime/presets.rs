@@ -488,6 +488,8 @@ crate::native::records::snapshot! {
     }
 }
 
+pub const DRAFT_CONTEXT_BYTES: usize = 512 << 20;
+
 #[cfg(test)]
 mod tests {
     use super::*;

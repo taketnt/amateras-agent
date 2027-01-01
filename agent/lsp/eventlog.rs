@@ -45,3 +45,5 @@ pub fn short_path(path: &Path) -> String {
         .display()
         .to_string()
 }
+
+pub const ANNOUNCE_CAP: usize = 512;

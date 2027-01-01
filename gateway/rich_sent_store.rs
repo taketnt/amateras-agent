@@ -111,3 +111,6 @@ impl<'a> RichSentStore<'a> {
             .collect())
     }
 }
+
+pub const MAX_ENTRIES: usize = 1000;
+pub const MAX_TEXT_CHARS: usize = 2000;

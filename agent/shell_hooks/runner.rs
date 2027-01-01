@@ -117,6 +117,8 @@ impl Invocation<'_> {
         Ok(evaluate_result(s, &output))
     }
 }
+pub const STDERR_LOG_LIMIT: usize = 400;
+
 #[cfg(test)]
 mod tests {
     use super::*;

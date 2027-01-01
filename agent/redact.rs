@@ -296,3 +296,5 @@ pub fn matches_file_read_commands(value: &str) -> bool {
             | "gc"
     )
 }
+
+pub const REDACT_WALK_MAX_DEPTH: usize = 320;

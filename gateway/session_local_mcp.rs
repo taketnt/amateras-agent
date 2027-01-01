@@ -140,3 +140,5 @@ crate::native::inputs::fields! {
         tools_changed,
     }
 }
+
+pub const RELIST_TIMEOUT: usize = 5;

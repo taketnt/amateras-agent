@@ -193,3 +193,6 @@ impl ReloadState {
         result
     }
 }
+
+pub const SETUP_WAIT_SECONDS: usize = 30;
+pub const IMPORT_WAIT_SECONDS: f64 = 10.0;

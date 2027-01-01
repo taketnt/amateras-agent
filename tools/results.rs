@@ -984,3 +984,13 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+pub const PER_RESULT_WINDOW_FRACTION: f64 = 0.15;
+pub const PER_TURN_WINDOW_FRACTION: f64 = 0.30;
+pub const MIN_RESULT_SIZE_CHARS: usize = 8_000;
+pub const MIN_TURN_BUDGET_CHARS: usize = 16_000;
+pub const HEAD_RATIO: f64 = 0.4;
+pub const LINK_HEAD_BYTES: usize = 16_384;
+pub const SPILLOVER_MAX_AGE_HOURS: usize = 24;
+pub const MAX_RESULT_FILENAME_STEM: usize = 120;
+pub const PREVIEW_TAIL_CHARS: usize = 400;

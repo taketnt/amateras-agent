@@ -126,3 +126,8 @@ crate::native::inputs::fields! {
         tool_count,
     }
 }
+
+pub const INVENTORY_CACHE_MAX: usize = 32;
+pub const FRESH_INVENTORY_TTL_S: f64 = 30.0;
+pub const RECONNECT_INVENTORY_TTL_S: f64 = 300.0;
+pub const ANSWER_WITHOUT_INVENTORY_AFTER_S: f64 = 0.2;

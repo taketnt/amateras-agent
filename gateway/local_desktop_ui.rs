@@ -159,3 +159,14 @@ crate::native::inputs::fields! {
         settled_at,
     }
 }
+
+pub const TERMINAL_READ_TIMEOUT_S: usize = 30;
+pub const PREVIEW_READ_TIMEOUT_S: usize = 45;
+pub const WINDOW_READ_TIMEOUT_S: usize = 30;
+pub const PREVIEW_ACTION_TIMEOUT_S: usize = 45;
+pub const PREVIEW_ACTION_PROBE_TIMEOUT_S: usize = 10;
+pub const PREVIEW_ACTION_REPROBE_COOLDOWN_S: usize = 30;
+pub const THEME_TIMEOUT_S: usize = 15;
+pub const THEME_PICK_TIMEOUT_S: usize = 300;
+pub const TOUR_TIMEOUT_S: usize = 45;
+pub const TOUR_PROBE_TIMEOUT_S: usize = 10;

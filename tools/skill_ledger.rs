@@ -48,3 +48,6 @@ crate::native::inputs::fields! {
         skill,
     }
 }
+
+pub const DEFAULT_LEDGER_MAX_BYTES: usize = 5 * 1024 * 1024;
+pub const BLOB_GC_GRACE_SECS: usize = 3600;

@@ -231,3 +231,88 @@ crate::native::inputs::checks! {
         silenced_is_true ["silenced"] eq => true,
     }
 }
+
+pub fn captured_resolution(
+    row: &AdmissionRecord,
+    capture: Value,
+    filter: &impl Fn(&str) -> String,
+) -> ResultRow<crate::persistence::authority::admissions::CapturedResult> {
+    use crate::persistence::authority::admissions::{CapturedOutcome, CapturedResult};
+    let (outcome, result) = prepare_result(row, "", Settlement::Completed, Some(capture), filter)?;
+    let outcome = match outcome {
+        Settlement::Completed => CapturedOutcome::Completed,
+        Settlement::Interrupted => CapturedOutcome::Interrupted,
+        Settlement::Failed | Settlement::Rejected => CapturedOutcome::Failed,
+    };
+    Ok(CapturedResult { outcome, result })
+}
+
+/// Prefer committed data to a snapshot of the result shown during a
+/// storage failure. Neither the capture envelope nor its private keys leave.
+pub fn attach_result(
+    receipt: &mut Value,
+    saved: Option<Value>,
+    shown: Option<Value>,
+) -> ResultRow<()> {
+    if receipt["status"] != "terminal" {
+        return Ok(());
+    }
+    let Some(full) = saved.or(shown) else {
+        return Ok(());
+    };
+    let bad = || AuthorityRefusal::new("storage_unavailable");
+    let result = full.get("result").ok_or_else(bad)?;
+    let usage = match full.get("usage") {
+        None | Some(Value::Null) => json!({}),
+        Some(v) if v.is_object() => v.clone(),
+        _ => return Err(bad().into()),
+    };
+    receipt["result"] = result.clone();
+    receipt["usage"] = usage;
+    Ok(())
+}
+
+/// Visibility of a completion frame on the owner's event stream. Match
+/// both fences before allowing a live snapshot to affect the stored view.
+pub struct ReceiptPublication {
+    pub epoch: i64,
+    pub generation: i64,
+    /// None while the completion is being published.
+    pub shown: Option<Settlement>,
+}
+impl ReceiptPublication {
+    pub fn project(&self, receipt: &mut Value) -> bool {
+        if self.epoch < 1
+            || self.generation < 1
+            || receipt["authority_epoch"] != self.epoch
+            || receipt["execution_generation"] != self.generation
+            || receipt["status"] == "queued"
+        {
+            return false;
+        }
+        match &self.shown {
+            None => {
+                receipt["status"] = json!("started");
+                receipt["outcome"] = Value::Null;
+                if let Some(obj) = receipt.as_object_mut() {
+                    for field in ["steer_evidence", "result", "usage"] {
+                        obj.remove(field);
+                    }
+                }
+                false
+            }
+            Some(outcome) => {
+                if receipt["status"] != "terminal" {
+                    receipt["status"] = json!("terminal");
+                    receipt["outcome"] = json!(match outcome {
+                        Settlement::Completed => "completed",
+                        Settlement::Interrupted => "interrupted",
+                        Settlement::Failed => "failed",
+                        Settlement::Rejected => "rejected",
+                    });
+                }
+                true
+            }
+        }
+    }
+}

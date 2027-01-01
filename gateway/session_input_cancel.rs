@@ -205,3 +205,160 @@ crate::native::inputs::checks! {
         generation_is_not_null ["generation"] ne => null,
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CancelTarget {
+    Input(String),
+    Admission(String),
+    Batch {
+        inputs: Vec<String>,
+        admissions: Vec<String>,
+    },
+}
+impl CancelTarget {
+    pub fn parse(p: &Value) -> SessionResult<Self> {
+        use super::session_controls::{fields, text};
+        fields(
+            p,
+            &[
+                "session_id",
+                "input_id",
+                "admission_id",
+                "input_ids",
+                "admission_ids",
+            ],
+        )?;
+        text(&p["session_id"])?;
+        let single = |key: &str| {
+            if p[key].is_null() {
+                Ok(None)
+            } else {
+                text(&p[key]).map(|s| Some(s.to_owned()))
+            }
+        };
+        let list = |key: &str| -> SessionResult<Vec<String>> {
+            if p[key].is_null() {
+                return Ok(vec![]);
+            }
+            let mut seen = HashSet::new();
+            p[key]
+                .as_array()
+                .ok_or_else(invalid)?
+                .iter()
+                .filter(|v| seen.insert(v.as_str()))
+                .map(|v| text(v).map(str::to_owned))
+                .collect()
+        };
+        let input = single("input_id")?;
+        let admission = single("admission_id")?;
+        if !p["input_ids"].is_null() || !p["admission_ids"].is_null() {
+            if input.is_some() || admission.is_some() {
+                return Err(invalid());
+            }
+            let inputs = list("input_ids")?;
+            let admissions = list("admission_ids")?;
+            if inputs.is_empty() && admissions.is_empty() {
+                return Err(invalid());
+            }
+            return Ok(Self::Batch { inputs, admissions });
+        }
+        match (input, admission) {
+            (Some(i), None) => Ok(Self::Input(i)),
+            (None, Some(a)) => Ok(Self::Admission(a)),
+            _ => Err(invalid()),
+        }
+    }
+}
+
+impl CancelledInputs {
+    pub fn matches(&self, profile: &str, sid: &str, epoch: u64) -> bool {
+        self.target.profile_id == profile && self.target.session_id == sid && self.epoch == epoch
+    }
+    fn wire(&self) -> Value {
+        json!({"admission_id":"","ref":{"session_id":self.target.session_id,"profile_id":self.target.profile_id},
+         "sequence":0,"status":"terminal","outcome":"cancelled","authority_epoch":self.epoch,"execution_generation":null})
+    }
+    pub fn before_submit(&self, subject: &str, p: &Value) -> Option<Value> {
+        if p["session_id"] != self.target.session_id {
+            return None;
+        }
+        let id = p["submission_id"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .or_else(|| p["input_id"].as_str())?;
+        self.tombstones
+            .iter()
+            .any(|(s, i)| s == subject && i == id)
+            .then(|| self.wire())
+    }
+
+    /// The owner serializes this with submission. A lost race against a
+    /// claim may stop only the generation read back from durable storage.
+    pub fn cancel_target(
+        &mut self,
+        repo: &impl AdmissionRepository,
+        actor: &SessionActor,
+        target: CancelTarget,
+        mut interrupt: impl FnMut(&SessionRef, u64, i64) -> SessionResult<()>,
+    ) -> SessionResult<Value> {
+        use super::session_queued_controls::queue_receipt;
+        actor.require(&self.target, "session:control")?;
+        let epoch = i64::try_from(self.epoch)
+            .ok()
+            .filter(|e| *e > 0)
+            .ok_or_else(invalid)?;
+        let id = match target {
+            CancelTarget::Input(input) => {
+                match self.resolve_or_tombstone_input(repo, actor, &input)? {
+                    Ok(id) => id,
+                    Err(_) => return Ok(self.wire()),
+                }
+            }
+            CancelTarget::Admission(id) => id,
+            CancelTarget::Batch { inputs, admissions } => {
+                // Check explicit targets before recording any missing input.
+                for id in &admissions {
+                    if let Some(row) = repo.get(id).map_err(stored)? {
+                        self.check(actor, &row)?
+                    }
+                }
+                return self.cancel_batch(repo, actor, &inputs, &admissions, interrupt);
+            }
+        };
+        let fetch = || {
+            let r = repo
+                .get(&id)
+                .map_err(stored)?
+                .ok_or_else(|| AuthorityRefusal::new("not_found"))?;
+            self.check(actor, &r)?;
+            Ok::<_, AuthorityRefusal>(r)
+        };
+        let stale = || AuthorityRefusal::new("stale_generation");
+        let mut row = fetch()?;
+        for _ in 0..2 {
+            if row.status == StoredStatus::Started {
+                let generation = row
+                    .generation
+                    .filter(|v| *v > 0 && row.owner_epoch == Some(epoch))
+                    .ok_or_else(stale)?;
+                if let Err(e) = interrupt(&self.target, self.epoch, generation) {
+                    if e.reason != "stale_generation" {
+                        return Err(e);
+                    }
+                }
+                return queue_receipt(&fetch()?, &actor.profile_id, epoch);
+            }
+            match repo.cancel(epoch, &id) {
+                Ok(done) => return queue_receipt(&done, &actor.profile_id, epoch),
+                Err(e)
+                    if row.status == StoredStatus::Queued
+                        && e.refusal_reason() == Some("stale_generation") =>
+                {
+                    row = fetch()?
+                }
+                Err(e) => return Err(stored(e)),
+            }
+        }
+        Err(stale())
+    }
+}

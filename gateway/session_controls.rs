@@ -25,7 +25,14 @@ pub(crate) fn fields(params: &Value, allowed: &[&str]) -> ControlResult<()> {
         Err(invalid())
     }
 }
+struct AdmittedSelection {
+    session: String,
+    request: String,
+    references: Vec<Value>,
+}
+
 pub struct AuthorityConnection {
+    selections: std::collections::VecDeque<AdmittedSelection>,
     subject: String,
     profile: String,
     capabilities: HashSet<String>,
@@ -83,6 +90,7 @@ impl AuthorityConnection {
             draining: false,
             subscriptions: HashMap::new(),
             staged_images: HashMap::new(),
+            selections: Default::default(),
         })
     }
     pub fn subject(&self) -> &str {
@@ -139,6 +147,7 @@ impl AuthorityConnection {
         Ok(sid)
     }
     pub fn detach(&mut self, sid: &str) -> Option<u64> {
+        self.selections.retain(|s| s.session != sid);
         self.staged_images.remove(sid);
         self.subscriptions.remove(sid)
     }
@@ -153,7 +162,8 @@ impl AuthorityConnection {
     pub fn stage_image(&mut self, sid: &str, reference: Value) -> ControlResult<()> {
         self.session(&json!({"session_id":sid}), "session:submit")?;
         let entries = self.staged_images.entry(sid.into()).or_default();
-        if entries.len() >= 10 || !reference.is_object() {
+        if entries.len() >= super::session_ingress_media::ATTACHMENT_LIMIT || !reference.is_object()
+        {
             return Err(invalid());
         }
         entries.push(reference);
@@ -165,6 +175,92 @@ impl AuthorityConnection {
             .map(Vec::as_slice)
             .unwrap_or_default()
     }
+    /// Removing a repeated image drops every matching preview. Each clip has
+    /// its own remove button even when several share a content address.
+    pub fn unstage(&mut self, params: &Value) -> ControlResult {
+        fields(params, &["session_id", "profile", "path"])?;
+        let sid = self.session(params, "session:submit")?;
+        let path = text(&params["path"])?;
+        let mut detached = false;
+        let mut count = 0;
+        if let Some(items) = self.staged_images.get_mut(sid) {
+            items.retain(|item| {
+                let image = item["mime"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("image/"));
+                if item["path"] == path && (image || !detached) {
+                    detached = true;
+                    return false;
+                }
+                if image {
+                    count += 1;
+                }
+                true
+            });
+            if items.is_empty() {
+                self.staged_images.remove(sid);
+            }
+        }
+        Ok(json!({"detached":detached,"count":count}))
+    }
+
+    /// The callback must return success only after validating the admission
+    /// receipt. Borrowing the connection exclusively keeps selection and
+    /// consumption atomic with respect to other messages on this transport.
+    pub fn submit_with_media(
+        &mut self,
+        p: &Value,
+        explicit_client: bool,
+        submit: impl FnOnce(&Self, &Value) -> ControlResult,
+    ) -> ControlResult {
+        let sid = self.session(p, "session:submit")?;
+        let id = p["submission_id"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .or_else(|| p["input_id"].as_str())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(invalid)?;
+        if p.get("attachments").is_some() {
+            let receipt = submit(self, p)?;
+            if receipt["voice_stopped"] != true {
+                self.admitted(sid);
+            }
+            return Ok(receipt);
+        }
+        if explicit_client {
+            return submit(self, p);
+        }
+        let prior = self
+            .selections
+            .iter()
+            .find(|s| s.session == sid && s.request == id);
+        let refs = prior
+            .map(|s| s.references.as_slice())
+            .unwrap_or_else(|| self.staged(sid));
+        let mut payload;
+        let params = if refs.is_empty() {
+            p
+        } else {
+            payload = p.clone();
+            payload["attachments"] = Value::Array(refs.to_vec());
+            &payload
+        };
+        let receipt = submit(self, params)?;
+        if prior.is_none() && receipt["voice_stopped"] != true {
+            // Even an empty choice must survive a retry after another upload.
+            let references = self.staged_images.remove(sid).unwrap_or_default();
+            self.selections.push_back(AdmittedSelection {
+                session: sid.into(),
+                request: id.into(),
+                references,
+            });
+            if self.selections.len() > 64 {
+                self.selections.pop_front();
+            }
+        }
+        Ok(receipt)
+    }
+
     pub fn admitted(&mut self, sid: &str) {
         self.staged_images.remove(sid);
     }
@@ -172,6 +268,7 @@ impl AuthorityConnection {
         self.closed = true;
         self.subscriptions.clear();
         self.staged_images.clear();
+        self.selections.clear();
         self.capabilities.clear();
     }
     pub fn dispatch(

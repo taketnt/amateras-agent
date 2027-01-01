@@ -125,7 +125,7 @@ pub(crate) fn publish(target: &Path, data: &[u8]) -> SessionResult<()> {
     }
     Ok(())
 }
-fn read_staged(path: &Path, dir: &Path, limit: u64) -> SessionResult<Vec<u8>> {
+pub(crate) fn read_staged(path: &Path, dir: &Path, limit: u64) -> SessionResult<Vec<u8>> {
     if path.parent() != Some(dir) {
         return Err(invalid());
     }

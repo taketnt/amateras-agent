@@ -119,9 +119,14 @@ impl Transport {
                 return error(id, 4001, "permission_denied");
             }
         }
+        let explicit = self.explicit_media();
+        let media = p["session_id"].as_str().and_then(|sid| self.media.get(sid));
         let result = match method {
             "ping" => Ok(json!({"pong":true})),
-            "runtime.describe" => Ok(self.description.clone()),
+            "runtime.describe" => {
+                self.described = true;
+                Ok(self.description.clone())
+            }
             "client.hello" => {
                 let mut params = p.clone();
                 params["replay_budget_bytes"] = json!(p["replay_budget_bytes"]
@@ -153,6 +158,7 @@ impl Transport {
                 let detached = self.subscriptions.detach(sid, sub);
                 if detached {
                     self.actor.detach(sid);
+                    self.media.remove(sid);
                     self.requests.cancel(sid);
                 }
                 json!({"session_id":sid,"subscription_id":sub,"detached":detached})
@@ -166,6 +172,34 @@ impl Transport {
                 self.actor
                     .authorize(cap, p)
                     .and_then(|()| host.profile_preference(&self.actor, method, p))
+            }
+            "image.attach" | "media.attach" | "image.attach_bytes" | "media.attach_bytes"
+            | "image.detach"
+                if media.is_some() =>
+            {
+                media
+                    .ok_or_else(denied)
+                    .and_then(|m| m.attach(&mut self.actor, method, p, explicit))
+            }
+            "prompt.submit" if media.is_some() => {
+                let mut malformed = false;
+                let receipt = self.actor.submit_with_media(p, explicit, |actor, params| {
+                    let prepared = media.ok_or_else(denied)?.prepare(actor, params)?;
+                    let value = host.call(actor, method, &prepared)?;
+                    if spec.check_output(&value).is_err()
+                        || (value["voice_stopped"] != true
+                            && (value["ref"]["session_id"] != p["session_id"]
+                                || value["ref"]["profile_id"] != actor.profile()))
+                    {
+                        malformed = true;
+                        return Err(invalid());
+                    }
+                    Ok(value)
+                });
+                if malformed {
+                    return error(id, -32603, "invalid_result");
+                }
+                receipt
             }
             _ if (spec.kind == Kind::Canonical
                 || session_group_controls::method_spec(method).is_some())

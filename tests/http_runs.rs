@@ -2569,3 +2569,162 @@ mod picker_catalog {
         assert!(!p.to_string().contains("secret"));
     }
 }
+
+mod turn_options {
+    use super::*;
+    const RESP: &str = "/v1/responses";
+    const CHAT: &str = "/v1/chat/completions";
+    fn send(s: &mut Server, options: Value) -> Value {
+        respond(s);
+        let (code, _, raw) = s.request(
+            RESP,
+            AUTH,
+            &json!({"input":"hello","model_options":options}).to_string(),
+        );
+        assert_eq!(code, 200, "{raw}");
+        read_turn(s)
+    }
+    #[test]
+    fn nested_effort() {
+        let turn = send(
+            &mut Server::start(),
+            json!({"reasoning":{"effort":" HIGH "}}),
+        );
+        assert_eq!(turn["reasoning_effort"], "high");
+        assert!(turn.get("model_options").is_none());
+    }
+    #[test]
+    fn legacy_override() {
+        let turn = send(
+            &mut Server::start(),
+            json!({"reasoning":{"effort":"medium"},"reasoning_effort":"low"}),
+        );
+        assert_eq!(turn["reasoning_effort"], "low");
+    }
+    #[test]
+    fn disabled_wins() {
+        let turn = send(
+            &mut Server::start(),
+            json!({"reasoning":{"enabled":false},"reasoning_effort":"high"}),
+        );
+        assert_eq!(turn["reasoning_effort"], "none");
+    }
+    #[test]
+    fn chat_effort() {
+        let mut s = Server::start();
+        respond(&mut s);
+        let body = json!({"messages":[{"role":"user","content":"hello"}],"model_options":{"reasoning_effort":"minimal"}});
+        assert_eq!(s.request(CHAT, AUTH, &body.to_string()).0, 200);
+        assert_eq!(read_turn(&mut s)["reasoning_effort"], "minimal");
+    }
+    #[test]
+    fn run_effort() {
+        let mut s = Server::start();
+        let body = json!({"input":"hello","model_options":{"reasoning_effort":"xhigh"}});
+        assert_eq!(s.request(RUNS, AUTH, &body.to_string()).0, 202);
+        let turn = read_turn(&mut s);
+        respond(&mut s);
+        assert_eq!(turn["reasoning_effort"], "xhigh");
+    }
+    #[test]
+    fn host_only_fast() {
+        let mut s = Server::start();
+        for option in [
+            json!({"fast":"on"}),
+            json!({"service_tier":"priority"}),
+            json!({"service_tier":"ultrafast"}),
+        ] {
+            let turn = send(&mut s, option);
+            assert!(turn.get("service_tier").is_none());
+            assert!(turn.get("fast").is_none());
+        }
+    }
+    #[test]
+    fn isolated_turns() {
+        let mut s = Server::start();
+        std::fs::write(
+            s.2.join("config.yaml"),
+            "agent:\n  reasoning_effort: high\n",
+        )
+        .unwrap();
+        assert_eq!(
+            send(&mut s, json!({"reasoning_effort":"none"}))["reasoning_effort"],
+            "none"
+        );
+        assert_eq!(send(&mut s, json!({}))["reasoning_effort"], "high");
+    }
+    #[test]
+    fn normalized_retry() {
+        let mut s = Server::start();
+        let headers = format!("{AUTH}Idempotency-Key: retries\r\n");
+        let mut body = json!({"input":"a","model_options":{"reasoning_effort":"High"}});
+        respond(&mut s);
+        assert_eq!(s.request(RESP, &headers, &body.to_string()).0, 200);
+        body["model_options"] = json!({"reasoning":{"enabled":true,"effort":"high"}});
+        assert!(s
+            .request(RESP, &headers, &body.to_string())
+            .1
+            .contains("idempotency-replayed: true"));
+        body["model_options"] = json!({"reasoning":{"enabled":false}});
+        assert_eq!(s.request(RESP, &headers, &body.to_string()).0, 409);
+        body.as_object_mut().unwrap().remove("model_options");
+        assert_eq!(s.request(RESP, &headers, &body.to_string()).0, 409);
+    }
+}
+mod invalid_turn_options {
+    use super::*;
+    fn reject(options: Value) {
+        let s = Server::start();
+        for path in [RUNS, "/v1/responses", "/v1/chat/completions"] {
+            let mut body = if path.contains("chat") {
+                json!({"messages":[{"role":"user","content":"a"}]})
+            } else {
+                json!({"input":"a"})
+            };
+            body["model_options"] = options.clone();
+            let (code, _, raw) = s.request(path, AUTH, &body.to_string());
+            assert_eq!(code, 400, "{path} {raw}");
+            assert!(!raw.contains("secret"));
+        }
+    }
+    #[test]
+    fn no_credentials() {
+        reject(json!({"api_key":"secret"}));
+    }
+    #[test]
+    fn no_transport() {
+        reject(json!({"base_url":"https://secret"}));
+    }
+    #[test]
+    fn no_capability_injection() {
+        reject(json!({"profile":{"supports_fast_mode":true},"fast":true}));
+    }
+    #[test]
+    fn no_model_override() {
+        reject(json!({"model":"secret"}));
+    }
+    #[test]
+    fn no_nested_extras() {
+        reject(json!({"reasoning":{"enabled":true,"token":"secret"}}));
+    }
+    #[test]
+    fn no_ambiguous_flags() {
+        reject(json!({"reasoning":{"enabled":"true"}}));
+    }
+    #[test]
+    fn reject_unknown_effort() {
+        reject(json!({"reasoning_effort":"secret"}));
+    }
+    #[test]
+    fn reject_bad_tier() {
+        reject(json!({"service_tier":{}}));
+    }
+    #[test]
+    fn reject_bad_fast() {
+        reject(json!({"fast":"secret"}));
+    }
+    #[test]
+    fn require_object() {
+        reject(json!(["secret"]));
+    }
+}

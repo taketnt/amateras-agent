@@ -190,3 +190,68 @@ crate::native::inputs::assign! {
         set_requested_provider ["requested_provider"],
     }
 }
+
+/// Accept only per-turn controls. Model selection, capabilities, credentials
+/// and transport policy are owned by the gateway host.
+pub(super) fn local_turn_options(body: &Value) -> Result<Value, &'static str> {
+    let invalid = "unsupported_request";
+    let Some(options) = body.get("model_options") else {
+        return Ok(Value::Null);
+    };
+    let mut out = json!({});
+    for (name, value) in options.as_object().ok_or(invalid)? {
+        match name.as_str() {
+            "reasoning" => {
+                for (key, setting) in value.as_object().ok_or(invalid)? {
+                    match key.as_str() {
+                        "enabled" if setting.is_boolean() => {}
+                        "effort" if valid_effort(setting) => {}
+                        _ => return Err(invalid),
+                    }
+                }
+            }
+            "reasoning_effort" if valid_effort(value) => {}
+            "fast" if request_flag(value).is_some() => {}
+            "service_tier"
+                if value.is_null()
+                    || value.as_str().is_some_and(|s| {
+                        crate::agent::fast_mode::parse_exact_service_tier(s).is_ok()
+                    }) => {}
+            _ => return Err(invalid),
+        }
+    }
+    if let Some(config) = request_reasoning_config(options) {
+        out["reasoning_config"] = config;
+    }
+    if let Some(tier) = request_service_tier(options) {
+        let name =
+            crate::agent::fast_mode::parse_exact_service_tier(tier.as_str().unwrap_or_default())
+                .map_err(|_| invalid)?;
+        out["service_tier"] = if name.is_empty() {
+            Value::Null
+        } else {
+            json!(name)
+        };
+    }
+    if out.as_object().is_some_and(|m| m.is_empty()) {
+        Ok(Value::Null)
+    } else {
+        Ok(out)
+    }
+}
+fn valid_effort(v: &Value) -> bool {
+    clean_request_string(v).is_some_and(|s| {
+        matches!(
+            s.to_ascii_lowercase().as_str(),
+            "none"
+                | "minimal"
+                | "low"
+                | "medium"
+                | "high"
+                | "xhigh"
+                | "max"
+                | "ultra"
+                | "persistent"
+        )
+    })
+}

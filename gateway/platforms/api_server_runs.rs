@@ -524,6 +524,7 @@ impl Run {
     fn execute(
         self: Arc<Self>,
         input: String,
+        options: Value,
         history: Vec<Value>,
         save: Option<super::api_server_openai_routes::CompletionRequest>,
         store: Arc<Store>,
@@ -536,7 +537,8 @@ impl Run {
             history,
             ..Agent::default()
         };
-        let mut provider = Stdio::with_stream_events(|event| self.publish_progress(event));
+        let mut provider =
+            Stdio::with_request_options(options, |event| self.publish_progress(event));
         let result = agent.turn(&input, &mut provider, 12);
         let mut fields = match result {
             Ok(answer) => terminal_run_status(&json!({"final_response":answer})),
@@ -829,11 +831,12 @@ impl Runs {
             .map_err(|_| STORAGE)?;
 
         let input = request.input.clone();
+        let options = request.options.clone();
         let worker = run.clone();
         let store = self.store.clone();
         self.current = Some(run.clone());
         if std::thread::Builder::new()
-            .spawn(move || worker.execute(input, history, save, store, gate))
+            .spawn(move || worker.execute(input, options, history, save, store, gate))
             .is_err()
         {
             let mut live = run.state.lock().unwrap();

@@ -192,6 +192,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Error {
+        base || "",
+        developer_detail || "",
+        message || "",
+        module,
+        retry_hint || "",
+        type_field ["type"] || "",
+    }
+    Reply {
+        result,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

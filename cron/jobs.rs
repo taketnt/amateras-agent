@@ -3046,6 +3046,38 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        jobs => [],
+    }
+    Item {
+        id,
+    }
+    Job {
+        enabled => true,
+        failure_streak || 0,
+        fire_claim,
+        grace_minutes,
+        last_error,
+        last_run_at,
+        last_status,
+        manual_run_at,
+        model,
+        name,
+        next_run_at,
+        paused_at,
+        prompt,
+        run_claim,
+        schedule_display,
+        script,
+        skill,
+        skills,
+        state,
+        timezone,
+    }
+}
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

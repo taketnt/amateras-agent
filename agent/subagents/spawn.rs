@@ -140,3 +140,10 @@ impl Dispatch<'_> {
         })
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        turn_exit_reason,
+    }
+}

@@ -118,6 +118,21 @@ pub fn lookup_provider_marker_sections(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        badge => "",
+        env_vars => [],
+        post_setup,
+        tag => "",
+        web_tier,
+    }
+    Row {
+        env_vars,
+        web_backend,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

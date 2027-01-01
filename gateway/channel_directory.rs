@@ -308,3 +308,19 @@ crate::native::inputs::fields! {
         response_metadata || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        id,
+        name => "",
+    }
+    Resp {
+        channel => {},
+        ok,
+    }
+    Session {
+        chat_type => "dm",
+        origin || {},
+    }
+}

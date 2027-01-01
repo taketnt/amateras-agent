@@ -303,6 +303,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Error {
+        code || "",
+        family,
+        status,
+    }
+    Item {
+        connector => "",
+    }
+    Result {
+        account,
+        connectors,
+        error,
+    }
+    Row {
+        connector => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

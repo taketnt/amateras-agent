@@ -92,3 +92,11 @@ crate::native::inputs::fields! {
         path => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        base_commit => "",
+        repo_root => "",
+    }
+}

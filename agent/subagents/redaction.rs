@@ -107,3 +107,10 @@ pub fn redact_child_result(v: &Value, schema: Option<&Value>, scrub: &Scrub<'_>)
 pub fn redact_completion_event(v: &Value, scrub: &Scrub<'_>) -> Value {
     walk(v, scrub, 0, None)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        summary,
+    }
+}

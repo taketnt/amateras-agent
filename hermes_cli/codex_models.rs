@@ -171,6 +171,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        context_window,
+        max_context_window,
+        priority,
+        slug,
+        visibility,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

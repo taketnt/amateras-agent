@@ -261,3 +261,10 @@ impl FileSyncManager {
         Ok(count)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        host_path,
+    }
+}

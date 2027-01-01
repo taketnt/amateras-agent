@@ -218,6 +218,13 @@ pub fn refusal_status(r: &Value, manifest: Option<&Value>) -> Option<Value> {
     )
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

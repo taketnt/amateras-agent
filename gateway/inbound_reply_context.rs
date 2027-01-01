@@ -184,3 +184,11 @@ pub fn reply_pointer(
     };
     format!("[Replying to{who}: \"{text}\"]")
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        profile,
+        routing_metadata || {},
+    }
+}

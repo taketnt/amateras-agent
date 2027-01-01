@@ -216,6 +216,14 @@ pub fn clear_profile_run_elsewhere(
     Ok(true)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        plugin,
+        since,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

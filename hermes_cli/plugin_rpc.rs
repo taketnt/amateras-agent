@@ -202,6 +202,15 @@ impl<'a> PluginRpc<'a> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+        ok,
+        value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

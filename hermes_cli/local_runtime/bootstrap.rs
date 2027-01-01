@@ -436,6 +436,13 @@ impl<H: BootHost> Drop for LocalRuntime<H> {
         let _ = self.shutdown_local_runtime();
     }
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

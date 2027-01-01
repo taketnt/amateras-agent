@@ -33,6 +33,13 @@ pub fn cmd_update(host: &mut dyn PluginHost, args: &Value) -> Result<Value, &'st
     update_one(host, args, None)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        update_url || null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

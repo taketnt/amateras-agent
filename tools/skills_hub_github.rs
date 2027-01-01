@@ -45,3 +45,20 @@ pub fn lookup_github_tap_providers(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        groupings,
+    }
+    Entry {
+        mode,
+        path => "",
+        type_field ["type"],
+    }
+    Item {
+        mode,
+        path => "",
+        type_field ["type"],
+    }
+}

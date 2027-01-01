@@ -253,6 +253,17 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        id,
+        model || "",
+    }
+    Model {
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

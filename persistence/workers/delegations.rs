@@ -431,6 +431,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Task {
+        task_indexes,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

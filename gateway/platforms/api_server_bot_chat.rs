@@ -212,3 +212,10 @@ crate::native::inputs::fields! {
         title || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        admission_id,
+    }
+}

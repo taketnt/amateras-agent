@@ -165,3 +165,11 @@ crate::native::inputs::fields! {
         payload,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        previous_target_session_id,
+        target_session_id,
+    }
+}

@@ -254,3 +254,21 @@ pub fn recover_from_checkpoint(
     }
     Ok(out)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        command => "unknown",
+        host_start_time,
+        output_log,
+        owner_task_id => "",
+        pid,
+        pid_scope => "host",
+        session_id,
+        systemd_unit => "",
+        task_id => "",
+    }
+    Item {
+        session_id,
+    }
+}

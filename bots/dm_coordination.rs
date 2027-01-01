@@ -111,3 +111,16 @@ pub fn cancel_own_delivery<A: CancelAuthority>(
 }
 
 crate::native::patterns::compiled!(HEX_ID_PATTERN, r#"\A(?:[0-9a-f]{32,64})\z"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        output => "text",
+    }
+    Record {
+        admission_id,
+    }
+    Result {
+        status,
+    }
+}

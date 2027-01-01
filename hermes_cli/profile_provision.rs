@@ -270,6 +270,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        message_parts,
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -239,6 +239,13 @@ fn run_at(args: &Value, home: &Path, now: i64) -> Output {
     dispatch(&mut store, args, now, Some(&path))
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        user_name || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

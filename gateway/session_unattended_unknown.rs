@@ -140,3 +140,11 @@ crate::native::inputs::fields! {
         native_text_v1 || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        payload || {},
+        request_id || "",
+    }
+}

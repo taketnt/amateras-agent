@@ -153,6 +153,15 @@ pub fn update_note<G: Lease>(
     )
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        host || "",
+        port || 22,
+        user || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -281,6 +281,24 @@ pub fn cancel(host: &mut impl Host, record: &mut Record) -> Result<Vec<Outcome>,
     Ok(outcomes)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        idle_exit,
+        paused,
+        pid,
+        sessions_only,
+        started,
+    }
+    Record {
+        argv,
+        pid,
+    }
+    Result {
+        fence,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

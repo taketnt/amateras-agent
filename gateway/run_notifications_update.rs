@@ -256,3 +256,15 @@ impl Watch {
         })
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        chat_type,
+        message_id,
+        profile || "",
+        thread_id,
+        timestamp || "",
+        transport_profile || "",
+    }
+}

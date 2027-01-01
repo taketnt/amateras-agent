@@ -452,6 +452,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Session {
+        archived,
+        created_at,
+        cwd,
+        ended_at,
+        id,
+        last_active,
+        lineage_session_ids,
+        model,
+        provider,
+        segments,
+        session_id || "unknown-session",
+        source,
+        started_at,
+        tool_call_count || 0,
+        updated_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

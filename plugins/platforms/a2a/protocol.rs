@@ -480,3 +480,24 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         Input::new("A2A_RATE_LIMIT", InputType::Integer, None),
     ]
 };
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        context_id,
+        input_id,
+    }
+    Part {
+        data,
+        file,
+        mime_type ["mimeType"] || "",
+        name || "",
+        raw,
+        text,
+        url,
+    }
+    Result {
+        message,
+        task,
+    }
+}

@@ -1004,6 +1004,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Node {
+        nullable,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

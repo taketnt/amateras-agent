@@ -103,3 +103,10 @@ pub fn subagent_transcript(
         Ok(page)
     })
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        agent,
+    }
+}

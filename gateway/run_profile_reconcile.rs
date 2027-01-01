@@ -199,3 +199,10 @@ crate::native::inputs::fields! {
         old || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        unreadable || {},
+    }
+}

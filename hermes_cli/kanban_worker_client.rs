@@ -359,6 +359,14 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     ]
 };
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        exit_code => 1,
+        last_output,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

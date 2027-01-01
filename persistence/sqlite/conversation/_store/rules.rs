@@ -35,3 +35,10 @@ crate::native::inputs::fields! {
         display_metadata,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        type_field ["type"],
+    }
+}

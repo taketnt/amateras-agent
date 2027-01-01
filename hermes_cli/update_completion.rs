@@ -110,6 +110,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        receipt,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

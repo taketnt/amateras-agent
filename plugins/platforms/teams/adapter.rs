@@ -846,3 +846,17 @@ crate::native::inputs::fields! {
         expires_in => 3600,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        cmd => "",
+        desc => "",
+        prompt_id => "",
+        request_id,
+    }
+    Result {
+        body,
+        status => 200,
+    }
+}

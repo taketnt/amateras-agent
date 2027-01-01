@@ -444,6 +444,18 @@ impl<'a> PostedMessage<'a> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        type_field ["type"],
+    }
+    Result {
+        error,
+        message_id,
+        ok,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

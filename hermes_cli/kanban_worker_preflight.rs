@@ -291,6 +291,14 @@ crate::native::failure::named! {
     ProfileConfigUnavailable: ["RuntimeError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        base_url,
+        model || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -112,3 +112,16 @@ crate::native::inputs::fields! {
         profile,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        enabled => false,
+        isolate_listener => false,
+        public_url,
+    }
+    Data {
+        ct,
+        pid,
+    }
+}

@@ -545,3 +545,13 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        media || [],
+    }
+    Result {
+        final_response || "",
+    }
+}

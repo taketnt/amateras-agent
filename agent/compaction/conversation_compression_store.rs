@@ -321,6 +321,16 @@ impl CompactionState {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        message_uid,
+    }
+    Snapshot {
+        last_summary_error ["_last_summary_error"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

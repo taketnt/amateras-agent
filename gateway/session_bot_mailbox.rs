@@ -231,3 +231,11 @@ impl RefreshIndex {
         false
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        admission_id,
+        notification_category => "result",
+    }
+}

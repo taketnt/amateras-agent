@@ -179,6 +179,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        handoff_pending,
+        pid,
+        process_started_at,
+        purpose,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

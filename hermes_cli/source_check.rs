@@ -161,6 +161,22 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        commit || {},
+        sha,
+    }
+    Result {
+        channel,
+        target_sha ["targetSha"],
+        update_available ["updateAvailable"],
+    }
+    Status {
+        error,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

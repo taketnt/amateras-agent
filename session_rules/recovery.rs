@@ -379,6 +379,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        db_persisted ["_db_persisted"],
+        name,
+        role,
+        tool_call_id,
+        tool_name,
+    }
+}
+
 #[cfg(test)]
 mod wire_ownership_tests {
     use super::*;

@@ -235,3 +235,23 @@ pub const ORDERED_PRIVATE_RECORD_KEYS: &[&str] = &[
     "owner_profile_home",
     "start_claimed",
 ];
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        accepting_steer => false,
+        agent,
+        ancestor_owner_session_ids,
+        delegation_id,
+        goal,
+        model,
+        owner_agent_session_id || "",
+        owner_session_id,
+        owner_session_record,
+        owner_transport,
+        start_claimed,
+        started_at,
+        status,
+        subagent_id,
+    }
+}

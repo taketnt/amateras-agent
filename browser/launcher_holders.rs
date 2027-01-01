@@ -88,3 +88,11 @@ pub fn successor(
     }
     Release::Keep
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        ns,
+        pid,
+    }
+}

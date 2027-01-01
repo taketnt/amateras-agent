@@ -135,3 +135,13 @@ crate::native::inputs::fields! {
         window => 5,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        function,
+    }
+    Entry {
+        tool_calls,
+    }
+}

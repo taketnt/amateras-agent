@@ -361,6 +361,14 @@ pub fn matches_shell_interpreters(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        args,
+        env,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

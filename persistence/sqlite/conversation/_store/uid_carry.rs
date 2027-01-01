@@ -249,3 +249,10 @@ crate::native::inputs::fields! {
         tool_name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        row_id ["_row_id"],
+    }
+}

@@ -14,3 +14,20 @@ pub fn candidate_identifiers(id: &str) -> Vec<String> {
         .map(|prefix| format!("{repo}/{prefix}{path}"))
         .collect()
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        skills => [],
+    }
+    Entry {
+        type_field ["type"],
+    }
+    Item {
+        id,
+        installs,
+        name,
+        skill_id ["skillId"],
+        source,
+    }
+}

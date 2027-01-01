@@ -189,3 +189,15 @@ crate::native::inputs::fields! {
         summary,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        error,
+        exit_reason,
+    }
+    Task {
+        index,
+        status,
+    }
+}

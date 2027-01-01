@@ -460,3 +460,12 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+        failure_reason || "",
+        final_response,
+    }
+}

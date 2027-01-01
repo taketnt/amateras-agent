@@ -107,3 +107,13 @@ fn retry_delay_caps_at_one_week() {
     assert!(!in_backoff(&r, 100.0 + 604800.0));
     assert!(!in_backoff(&json!({"state":"done"}), 0.0));
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        at || 0,
+        error,
+        failures || 1,
+        state,
+    }
+}

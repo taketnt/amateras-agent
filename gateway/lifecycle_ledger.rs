@@ -137,3 +137,11 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_HOME", InputType::Text, None)]
 };
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        ok,
+        reason,
+    }
+}

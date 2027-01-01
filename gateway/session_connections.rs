@@ -223,3 +223,10 @@ crate::native::inputs::fields! {
         result,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Snapshot {
+        settled_at,
+    }
+}

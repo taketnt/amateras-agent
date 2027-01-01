@@ -38,3 +38,17 @@ pub fn continue_subagent(
     .ok_or("unverified child lineage")?;
     registry.resume(key, tip, request.message, gate)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        reason,
+    }
+    Record {
+        endpoint,
+        goal,
+        route_request,
+        session_id,
+        state,
+    }
+}

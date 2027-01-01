@@ -254,3 +254,10 @@ pub fn lookup_image_suffix_mime(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        type_field ["type"],
+    }
+}

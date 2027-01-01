@@ -452,3 +452,12 @@ crate::native::inputs::fields! {
         result || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        fingerprint,
+        ttl_ms,
+        written_at,
+    }
+}

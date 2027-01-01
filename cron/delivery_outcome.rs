@@ -317,6 +317,24 @@ pub fn record_delivery_result<H: DeliveryIncidents>(
     }
     Ok(())
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        bot_chat_delivery_receipts ["_bot_chat_delivery_receipts"],
+        canonical_completions || [],
+        deliver || "local",
+        failure_deliver || "",
+        failure_incident_id ["_failure_incident_id"],
+        last_status,
+        name,
+        notification_all_targets_suppressed ["_notification_all_targets_suppressed"],
+    }
+    Row {
+        delivery_outcome,
+        error,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

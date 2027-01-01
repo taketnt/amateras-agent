@@ -161,6 +161,13 @@ crate::native::patterns::compiled!(
     r#"\[Image attached(?: at)?: ([^\n]+)\]"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        models,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

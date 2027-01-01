@@ -118,3 +118,13 @@ pub fn list_sender_deliveries(
     });
     Ok(rows)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        admission_id || "",
+        error,
+        message,
+        retry_admission_id,
+    }
+}

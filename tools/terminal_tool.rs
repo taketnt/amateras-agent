@@ -241,3 +241,16 @@ crate::native::inputs::fields! {
         workdir,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        error,
+        notify_on_complete,
+    }
+    Result {
+        cwd_fallback,
+        pid,
+        yielded_session_id,
+    }
+}

@@ -258,6 +258,18 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        session_id,
+        started_at,
+        surface || "unknown",
+    }
+    State {
+        reason,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

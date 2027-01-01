@@ -239,3 +239,11 @@ crate::native::inputs::fields! {
         text,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        payload || {},
+        status,
+    }
+}

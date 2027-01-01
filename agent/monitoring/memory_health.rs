@@ -80,3 +80,10 @@ pub fn build_memory_health_metrics(base: &Value, status: &Value) -> Vec<GatewayM
     })
     .collect()
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Status {
+        boot_id,
+    }
+}

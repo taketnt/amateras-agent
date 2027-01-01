@@ -117,6 +117,17 @@ pub fn parse_response(event: &str, stdout: &str) -> Option<Value> {
         .filter(|s| !s.trim().is_empty())
         .map(|s| json!({"context":s}))
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        action,
+        context,
+        decision || "",
+        message,
+        reason,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

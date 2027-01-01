@@ -99,3 +99,10 @@ impl CronRunRetention {
             || !cron_reply_is_undelivered(&row["content"], explainer)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        text => "",
+    }
+}

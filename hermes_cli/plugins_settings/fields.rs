@@ -171,6 +171,16 @@ pub fn lookup_field_types(key: &str) -> Option<&'static str> {
 
 crate::native::patterns::compiled!(ENV_NAME_CLEAN_PATTERN, r#"[^A-Z0-9]+"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        config_schema,
+    }
+    Entry {
+        settings,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

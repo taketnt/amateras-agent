@@ -53,3 +53,10 @@ pub fn normalize_model_response(mut msg: Value) -> Value {
     }
     msg
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        text => "",
+    }
+}

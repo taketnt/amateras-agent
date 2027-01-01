@@ -48,3 +48,14 @@ crate::native::records::snapshot! {
         hub_paths: std::collections::BTreeSet<String> => [],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        hash,
+        paths,
+    }
+    Result {
+        optional_provenance_backfilled,
+    }
+}

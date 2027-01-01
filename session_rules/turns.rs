@@ -194,3 +194,26 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        text,
+        type_field ["type"],
+    }
+    Call {
+        id,
+    }
+    Item {
+        text,
+    }
+    Part {
+        detail,
+        image_url,
+        type_field ["type"],
+    }
+    Row {
+        display_metadata,
+        finish_reason,
+    }
+}

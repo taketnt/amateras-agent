@@ -104,6 +104,15 @@ pub fn collect_backends(own_home: &Path, running: &[Value], installed: &[Value])
     items
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        environment_variables ["EnvironmentVariables"],
+        label ["Label"] || "",
+        program_arguments ["ProgramArguments"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

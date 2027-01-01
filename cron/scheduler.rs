@@ -1403,6 +1403,53 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        model || "",
+        provider || "",
+    }
+    Job {
+        base_url,
+        deliver,
+        enabled => true,
+        enabled_toolsets,
+        failure_streak || 0,
+        fire_claim,
+        last_delivery_queued,
+        manual_run_at,
+        manual_run_prompt,
+        model,
+        model_unreachable ["_model_unreachable"],
+        name,
+        no_agent,
+        notification_all_targets_suppressed ["_notification_all_targets_suppressed"],
+        preflight_alerted,
+        prompt,
+        provider,
+        quota_hold_seconds ["_quota_hold_seconds"],
+        reasoning_effort,
+        repeat || {},
+        run_claim,
+        schedule_display => "N/A",
+        scheduled_instant ["_scheduled_instant"],
+        script,
+        session_storage_busy ["_session_storage_busy"],
+        workdir || "",
+    }
+    Result {
+        completed,
+        failed,
+        messages => [],
+        model || "",
+        response_silent,
+        turn_exit_reason || "",
+    }
+    Row {
+        claimed_at,
+    }
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

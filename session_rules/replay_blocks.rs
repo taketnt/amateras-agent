@@ -121,3 +121,12 @@ pub fn carry_into_codex_items(items: &[Value], prefix: &str, suffix: &str) -> Op
     }
     Some(out)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        content || [],
+        role,
+        type_field ["type"],
+    }
+}

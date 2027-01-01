@@ -627,3 +627,15 @@ crate::native::patterns::compiled!(LAST_WHITESPACE_PATTERN, r#"\s\S*\z"#);
 crate::native::patterns::compiled!(CLIP_TRAIL_PATTERN, r#"[\s.,;:\-\x{2013}\x{2014}(/]+$"#);
 
 crate::native::patterns::compiled!(NAMESPACE_PATTERN, r#"^[a-zA-Z0-9_-]+$"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        load_name,
+    }
+    Item {
+        default_field ["default"],
+        description => "",
+        prompt,
+    }
+}

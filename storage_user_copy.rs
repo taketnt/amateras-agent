@@ -66,6 +66,14 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        cause,
+        reason,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

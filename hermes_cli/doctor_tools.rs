@@ -163,6 +163,15 @@ pub fn matches_builtin_terminal_backends(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        missing_vars,
+        name,
+        tools || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

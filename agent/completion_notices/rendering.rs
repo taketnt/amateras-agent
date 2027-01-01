@@ -932,6 +932,24 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        exit_reason,
+        truncated,
+    }
+    Info {
+        delegation_id,
+        goal || "",
+    }
+    Result {
+        error,
+        goal => "",
+        status,
+        task_index => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

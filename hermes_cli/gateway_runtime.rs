@@ -433,6 +433,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        start_time,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -242,6 +242,31 @@ crate::native::failure::named! {
     PauseRefused: ["RuntimeError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        argv,
+        ct,
+        home,
+        isolated_owner ["_isolated_owner"],
+        kind,
+        label,
+        pause_adopted ["_pause_adopted"],
+        pause_owned ["_pause_owned"] => true,
+        pid,
+        profile,
+        scope,
+        unit,
+    }
+    Job {
+        home,
+    }
+    Record {
+        kind,
+        start_time,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -95,3 +95,21 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        creative_controls || [],
+        max_reference_images || 0,
+        max_source_images || 0,
+        modalities,
+        source_image_role,
+        supports_upscale,
+    }
+    Result {
+        error,
+        fallback_eligible,
+        images => [],
+        success,
+    }
+}

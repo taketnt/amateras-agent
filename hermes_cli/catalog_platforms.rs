@@ -167,6 +167,13 @@ impl Recovery {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

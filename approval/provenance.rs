@@ -136,3 +136,10 @@ pub fn lookup_scope_phrases(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        rule => "",
+    }
+}

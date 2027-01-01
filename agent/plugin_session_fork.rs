@@ -248,3 +248,10 @@ pub fn tool_calls_after(
     }
     actions
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        failed,
+    }
+}

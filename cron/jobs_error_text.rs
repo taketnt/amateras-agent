@@ -38,6 +38,14 @@ pub fn scrub_retained_stamps(job: &mut Value) {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        last_failure,
+        last_fire_error,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

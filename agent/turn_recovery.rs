@@ -835,6 +835,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+        interrupted,
+    }
+}
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

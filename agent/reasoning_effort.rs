@@ -543,6 +543,13 @@ crate::native::patterns::compiled!(
     r#"\bsupported levels?\s*:\s*([\w ,-]+)"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        models,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

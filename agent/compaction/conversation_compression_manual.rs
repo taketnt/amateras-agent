@@ -241,6 +241,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        absorbed_row_ids ["_absorbed_row_ids"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

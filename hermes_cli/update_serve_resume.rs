@@ -93,6 +93,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        host,
+        pid => 0,
+        port,
+        profile,
+        purpose,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -82,3 +82,14 @@ pub fn extend_installed_rows(
         row["provider"] = provider;
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        actions => [],
+        managed_state => "unavailable",
+    }
+    Row {
+        path,
+    }
+}

@@ -105,3 +105,13 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        content_sha256,
+        fetched_at => 0,
+        final_url,
+        title => "",
+    }
+}

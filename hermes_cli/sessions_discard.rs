@@ -189,6 +189,17 @@ pub fn cmd_discard<R: AdmissionRepository, H: AuthorityHost>(
         }
     }
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        status,
+    }
+    Snapshot {
+        pending => [],
+        session_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

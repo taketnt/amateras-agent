@@ -134,3 +134,11 @@ crate::native::inputs::fields! {
         operation => "model",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        reason,
+        status,
+    }
+}

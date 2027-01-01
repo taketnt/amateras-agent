@@ -188,6 +188,15 @@ pub fn scoped_fallback_chain(
     (!rows.is_empty()).then_some(rows)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        base_url,
+        model || "",
+        provider || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -213,3 +213,10 @@ crate::native::inputs::fields! {
         args,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        goal_resume,
+    }
+}

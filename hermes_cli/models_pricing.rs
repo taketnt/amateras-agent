@@ -121,6 +121,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        cost,
+    }
+    Item {
+        id,
+        is_free ["isFree"],
+        metadata || {},
+        name,
+        pricing,
+    }
+    State {
+        inference_base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

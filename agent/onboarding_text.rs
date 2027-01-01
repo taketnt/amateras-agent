@@ -297,3 +297,10 @@ fn locales() {
     );
     assert_eq!(greeting(Some("unknown")), GREETING);
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        waiting || {},
+    }
+}

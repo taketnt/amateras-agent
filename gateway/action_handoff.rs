@@ -90,3 +90,13 @@ impl RestartRecord {
         exit_code != 0 && self.action == child
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        action,
+        spawned_at,
+        spawner,
+        successor,
+    }
+}

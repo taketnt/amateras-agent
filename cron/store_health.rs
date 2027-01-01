@@ -310,6 +310,14 @@ pub fn probe_store(dir: &Path) -> io::Result<()> {
     result
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        id,
+        next_run_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -164,6 +164,14 @@ pub fn resolve_breadcrumb_session(
     )
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        session_id || "",
+        ts,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

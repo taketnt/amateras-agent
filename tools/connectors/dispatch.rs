@@ -219,6 +219,19 @@ impl Dispatch<'_> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        account,
+        data_use,
+        error,
+        untrusted,
+    }
+    Error {
+        code,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

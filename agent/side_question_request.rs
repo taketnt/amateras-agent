@@ -79,3 +79,10 @@ crate::native::inputs::fields! {
         tools,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Tool {
+        type_field ["type"],
+    }
+}

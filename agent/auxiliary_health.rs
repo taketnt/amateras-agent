@@ -94,3 +94,10 @@ pub fn fallback_candidate_quarantine_ttl(reason: &str) -> Option<Duration> {
     )
     .then_some(Duration::from_secs(60))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        base_url || "",
+    }
+}

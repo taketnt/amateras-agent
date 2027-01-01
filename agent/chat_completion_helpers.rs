@@ -34,7 +34,13 @@ fn chars(v: &Value, cost: usize) -> usize {
                     .iter()
                     .any(|&k| map.contains_key(k)) =>
             {
-                cost * 4 + v["text"].as_str().unwrap_or_default().chars().count()
+                cost * 4
+                    + result_inputs::Part(v)
+                        .text()
+                        .as_str()
+                        .unwrap_or_default()
+                        .chars()
+                        .count()
             }
             Some("video_url") => cost * 4 * 32,
             _ => map
@@ -1059,6 +1065,16 @@ crate::native::inputs::fields! {
         error_description,
         message,
         type_field ["type"],
+    }
+}
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        text,
+    }
+    Result {
+        partial_tool_names || [],
     }
 }
 

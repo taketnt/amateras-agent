@@ -225,6 +225,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        api_url,
+        is_user_defined,
+        models,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

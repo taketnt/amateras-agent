@@ -325,3 +325,12 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        active,
+        compacted,
+        role,
+    }
+}

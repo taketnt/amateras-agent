@@ -344,6 +344,50 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        captured_at || 0.0,
+        provider || "",
+    }
+    Info {
+        context_length,
+        model,
+        provider,
+        reasoning_effort,
+    }
+    Part {
+        text || "",
+        type_field ["type"],
+    }
+    Reply {
+        answers || {},
+        outcome,
+    }
+    Resp {
+        providers,
+    }
+    Result {
+        delivered,
+        execution_generation,
+        model,
+        provider,
+        status,
+        summary,
+    }
+    Row {
+        execution_generation,
+        status,
+    }
+    Snapshot {
+        pending,
+        pending_connection,
+        prompts || [],
+        revision,
+        todos,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

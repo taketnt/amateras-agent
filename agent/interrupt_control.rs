@@ -563,3 +563,10 @@ pub fn cancellation_metadata(reason: Option<&str>, started: bool) -> Value {
     json!({"error_type":error,"error_message":format!("Tool execution {what}. {why}"),
         "cancellation":{"issuer":issuer.as_deref().unwrap_or("user"),"phase":if started{"in_flight"}else{"not_started"}}})
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        display_metadata || {},
+    }
+}

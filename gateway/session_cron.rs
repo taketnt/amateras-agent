@@ -253,3 +253,15 @@ pub const ORDERED_RUN_JOB_FLAGS: &[&str] = &[
     "_session_storage_busy",
     "_quota_hold_seconds",
 ];
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        name,
+        no_agent,
+        workdir,
+    }
+    Row {
+        outcome || "unknown_execution",
+    }
+}

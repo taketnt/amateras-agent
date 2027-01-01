@@ -202,3 +202,21 @@ crate::native::records::snapshot! {
 crate::native::failure::named! {
     PluginToolOverrideError: ["PermissionError", "OSError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        busy_policy,
+        description => "",
+        frontmatter => {},
+    }
+    Result {
+        action,
+        approved,
+        args,
+        decision || "",
+        error_context,
+        message,
+        reason,
+    }
+}

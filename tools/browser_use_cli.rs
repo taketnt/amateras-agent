@@ -88,3 +88,13 @@ crate::native::inputs::fields! {
         session => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Session {
+        fallback_from_cloud,
+        fallback_reason,
+        features || {},
+        shared_profile,
+    }
+}

@@ -147,3 +147,11 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::patterns::compiled!(PARAM_NAME_PATTERN, r#"^[a-z][a-z0-9_]{0,63}$"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Task {
+        context,
+        goal,
+    }
+}

@@ -76,3 +76,13 @@ crate::native::inputs::fields! {
         timestamp,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        display_metadata,
+        role,
+        row_id ["_row_id"],
+        text,
+    }
+}

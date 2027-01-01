@@ -165,6 +165,16 @@ pub fn retire_expired_oneshot(
     })
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        catch_up,
+        grace_minutes,
+        id,
+        schedule || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::jobs_time::utc_iso;

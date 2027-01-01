@@ -76,3 +76,16 @@ fn tool_registration_is_deferred_and_deduplicated() {
     assert_eq!(row["deferred"]["tools"], json!(["search"]));
     assert_eq!(row["activated_now"], json!({}));
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        name,
+    }
+    Result {
+        activation || {},
+        backend_error,
+        gateway_reloaded,
+        platforms_restarted,
+    }
+}

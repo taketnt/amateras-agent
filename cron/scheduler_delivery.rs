@@ -863,6 +863,28 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        type_field ["type"] || "",
+    }
+    Job {
+        attach_to_session,
+        bot_chat_delivery_receipts ["_bot_chat_delivery_receipts"] => {},
+        deliver => "local",
+        failure_deliver,
+        name,
+        origin,
+        run_session_id ["_run_session_id"],
+        wrap_response,
+    }
+    Result {
+        delivery,
+        error,
+        warnings,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{

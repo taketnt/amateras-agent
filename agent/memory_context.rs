@@ -195,3 +195,10 @@ pub fn build_memory_context_block(raw: &str) -> String {
 }
 
 crate::native::patterns::compiled!(RECALL_BULLET_PATTERN, r#"\A(?:[-*+]\s+\S)"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        display_metadata,
+    }
+}

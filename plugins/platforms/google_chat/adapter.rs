@@ -932,3 +932,16 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        display_name ["displayName"],
+        space_type ["spaceType"],
+        type_field ["type"] || "",
+    }
+    Resp {
+        name,
+        thread || {},
+    }
+}

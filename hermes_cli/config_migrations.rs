@@ -580,6 +580,19 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        api => "",
+        base_url => "",
+        name => "",
+        url => "",
+    }
+    Results {
+        failed_step,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

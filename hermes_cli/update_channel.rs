@@ -354,6 +354,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        channel,
+        path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -141,3 +141,24 @@ pub fn lookup_chat_type_prefix(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        active_turn_started_at,
+        auto_thread_created => false,
+        chat_type => "dm",
+        display_name,
+        guild_id,
+        last_resume_marked_at,
+        memory_flushed => false,
+        metadata || {},
+        model_override,
+        origin,
+        platform,
+        prompt_pin,
+        shared_session => false,
+        transport_profile,
+        yolo,
+    }
+}

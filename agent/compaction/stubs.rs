@@ -626,3 +626,25 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        status,
+        user_response,
+    }
+    Job {
+        execution_error,
+        execution_skipped,
+        execution_success,
+    }
+    Result {
+        total_count,
+        total_count_is_lower_bound,
+        truncated,
+    }
+    Row {
+        content,
+        role,
+    }
+}

@@ -94,6 +94,14 @@ impl<H: ActionHost> PlatformActions<'_, H> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+        ok,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

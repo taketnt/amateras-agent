@@ -103,6 +103,13 @@ pub fn inspect_plugin_source(
     Ok(result)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

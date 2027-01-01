@@ -207,6 +207,27 @@ pub fn matches_fresh_restart_supervisors(value: &str) -> bool {
     matches!(value, "systemd" | "launchd" | "service" | "s6")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        code_sha,
+        profile,
+        state,
+        supervisor,
+    }
+    Record {
+        active_agents,
+        active_work,
+        pid,
+    }
+    Row {
+        code_sha,
+        profile,
+        served_profiles || [],
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -247,3 +247,15 @@ crate::hermes_cli::config::readers! {
         push_notification_config_url ["pushNotificationConfig", "url"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        failed,
+        final_response || "",
+    }
+    Row {
+        slug || "",
+        tenant || "",
+    }
+}

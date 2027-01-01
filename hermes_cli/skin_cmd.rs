@@ -164,6 +164,13 @@ pub fn run(words: &[&str]) -> Result<String, (i32, String)> {
 
 crate::native::patterns::compiled!(HEX_PATTERN, r#"^#[0-9a-fA-F]{6}$"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        colors,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -95,6 +95,17 @@ pub fn turn_exit_code_with(
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        completed,
+        failed,
+        failure_reason,
+        interrupted,
+        partial,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

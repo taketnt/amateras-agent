@@ -183,3 +183,16 @@ pub fn lookup_approval_verbs(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        connected,
+        disabled,
+        error,
+        name || "",
+        status,
+        tool_count || 0,
+        tools,
+    }
+}

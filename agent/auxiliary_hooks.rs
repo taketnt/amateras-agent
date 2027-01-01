@@ -310,3 +310,11 @@ crate::native::inputs::fields! {
         choices,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Choice {
+        finish_reason,
+        message,
+    }
+}

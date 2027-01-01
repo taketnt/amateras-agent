@@ -80,3 +80,16 @@ crate::native::inputs::fields! {
         blocks,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        elements || [],
+        fields || [],
+        text,
+        type_field ["type"],
+    }
+    Entry {
+        message,
+    }
+}

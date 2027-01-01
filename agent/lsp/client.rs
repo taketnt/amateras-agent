@@ -204,3 +204,14 @@ crate::native::inputs::fields! {
         version,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        section,
+    }
+    Result {
+        capabilities || {},
+        related_documents ["relatedDocuments"],
+    }
+}

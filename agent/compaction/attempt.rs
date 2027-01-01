@@ -210,3 +210,17 @@ crate::native::inputs::fields! {
         tool_name || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        text,
+        type_field ["type"],
+    }
+    Row {
+        error,
+    }
+    Snapshot {
+        cooldown_persist_failed ["_cooldown_persist_failed"] => false,
+    }
+}

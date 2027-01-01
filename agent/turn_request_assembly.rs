@@ -147,3 +147,10 @@ pub fn assemble_with_media(
         total_chars: approx_tokens.saturating_mul(4),
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        role,
+    }
+}

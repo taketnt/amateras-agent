@@ -196,6 +196,16 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        fire_claim,
+        id || "",
+        interpreter,
+        monitor_state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

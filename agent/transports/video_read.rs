@@ -346,3 +346,15 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        format || {},
+        streams,
+    }
+    Part {
+        text,
+        type_field ["type"],
+    }
+}

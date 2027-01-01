@@ -262,6 +262,15 @@ impl PluginBackends<'_> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        available,
+        reason || "",
+        summary || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -148,3 +148,15 @@ crate::native::inputs::fields! {
         text,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        history,
+        media,
+    }
+    Part {
+        image_url || {},
+        type_field ["type"],
+    }
+}

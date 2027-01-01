@@ -216,3 +216,10 @@ impl Drop for RecordingProcess {
         self.terminate(true);
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        status,
+    }
+}

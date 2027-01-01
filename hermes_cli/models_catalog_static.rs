@@ -223,6 +223,13 @@ pub fn lookup_openrouter_descriptions(key: &str) -> Option<&'static str> {
 
 pub const ORDERED_XAI_CURATED_EXTRAS: &[&str] = &["grok-4.6", "grok-4.5", "grok-composer-2.5-fast"];
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        xai,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

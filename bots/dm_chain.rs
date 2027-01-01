@@ -68,3 +68,10 @@ pub fn send_gated(
     }
     fan_out(acks)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        url || "",
+    }
+}

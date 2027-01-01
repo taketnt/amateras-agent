@@ -598,6 +598,42 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Content {
+        content,
+        multimodal ["_multimodal"],
+    }
+    Data {
+        capabilities,
+        context_lengths || {},
+        models,
+        parameters => "",
+    }
+    Entry {
+        context_length,
+    }
+    Item {
+        context_window,
+        max_context_window,
+        slug,
+    }
+    Model {
+        canonical_slug => "",
+        context_length => 128000,
+        loaded_instances => [],
+        pricing => {},
+        top_provider => {},
+    }
+    Part {
+        type_field ["type"],
+    }
+    Tool {
+        function,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

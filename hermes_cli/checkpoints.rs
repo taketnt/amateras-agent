@@ -382,6 +382,15 @@ pub fn run(words: &[&str]) -> Output {
     execute(&Maintenance::new(&base, &git), &args, now, confirm)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        legacy_archives => [],
+        pre_v2_projects => [],
+        projects => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

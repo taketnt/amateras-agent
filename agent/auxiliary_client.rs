@@ -380,6 +380,31 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        type_field ["type"],
+    }
+    Data {
+        active_provider,
+        choices,
+        error,
+        id => "",
+        model => "",
+        object => "chat.completion",
+        providers => {},
+        usage,
+    }
+    Entry {
+        api_mode,
+        timeout,
+        transport || "",
+    }
+    Tool {
+        function || {},
+    }
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

@@ -78,3 +78,11 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        issuer_kind ["_issuer_kind"] || "",
+        type_field ["type"],
+    }
+}

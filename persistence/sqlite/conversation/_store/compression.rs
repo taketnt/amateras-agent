@@ -664,3 +664,19 @@ impl CompressionStore<'_> {
         Ok(handoff.len())
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        parent_session_id,
+        source,
+    }
+    Session {
+        source,
+    }
+    Snapshot {
+        cooldown_until,
+        error,
+        session_exists => false,
+    }
+}

@@ -97,3 +97,12 @@ fn pending_list_shows_numbers_and_schedule() {
         format_pending(&[serde_json::json!({"title":"Daily","job_spec":{"schedule":"8am"}})]);
     assert!(rendered.contains("1. Daily  [8am]"));
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        job_spec => {},
+        name => "automation",
+        schedule_display,
+    }
+}

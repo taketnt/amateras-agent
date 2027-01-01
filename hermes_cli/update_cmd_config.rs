@@ -194,6 +194,13 @@ pub fn restore_snapshot_safety_nets(
     .collect()
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Results {
+        failed_step,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

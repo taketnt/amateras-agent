@@ -154,6 +154,13 @@ pub fn run(
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        enabled,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

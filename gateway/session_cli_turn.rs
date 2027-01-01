@@ -266,3 +266,14 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        final_response || "",
+        session_id,
+    }
+    Tool {
+        function,
+    }
+}

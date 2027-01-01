@@ -272,3 +272,10 @@ crate::native::inputs::fields! {
         command,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        data => [],
+    }
+}

@@ -39,6 +39,13 @@ pub fn host_owes_no_gateway_restart(
         .all(|r| runtime_outside_gateway_evidence(r, &mut defer_manual))
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        gateway_state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

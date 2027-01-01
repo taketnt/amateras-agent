@@ -422,6 +422,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        text,
+        type_field ["type"],
+    }
+    Result {
+        completed,
+        compression_deferred,
+        compression_exhausted,
+        current_turn_user_idx,
+        error || "",
+        failure_reason,
+        messages,
+    }
+}
+
 #[cfg(test)]
 mod continuation_loop_tests {
     use super::*;

@@ -90,3 +90,12 @@ pub fn describe(r: &Value) -> String {
         parts.join(", ")
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        completed,
+        failed,
+        interrupted,
+    }
+}

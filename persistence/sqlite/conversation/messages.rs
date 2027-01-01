@@ -75,3 +75,34 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        absorbed_message_uids,
+        active,
+        api_content,
+        canonical_row ["_canonical_row"],
+        codex_message_items,
+        codex_reasoning_items,
+        compacted,
+        compressed_summary ["_compressed_summary"],
+        content,
+        content_bytes,
+        content_chars,
+        content_truncated,
+        display_kind,
+        display_metadata,
+        effect_disposition,
+        finish_reason,
+        message_uid,
+        observed,
+        platform_message_id,
+        reasoning,
+        reasoning_content,
+        reasoning_details,
+        tool_call_id,
+        tool_calls,
+        tool_name,
+    }
+}

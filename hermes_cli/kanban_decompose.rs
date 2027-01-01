@@ -423,6 +423,16 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        assignee,
+        body,
+        parents || [],
+        title,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -125,3 +125,11 @@ crate::native::inputs::fields! {
         tasks,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Function {
+        description || "",
+        name,
+    }
+}

@@ -94,6 +94,13 @@ pub fn checkout_move<T>(
     result
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Step {
+        whole,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -589,6 +589,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        phase,
+    }
+    Result {
+        applied,
+        connected,
+        error,
+        newly_connected,
+        picked || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Event::*, *};

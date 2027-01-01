@@ -289,3 +289,29 @@ impl<'a> Resumable<'a> {
 pub fn matches_finished(value: &str) -> bool {
     matches!(value, "resumable" | "completed" | "stopped" | "superseded")
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        error,
+        exit_reason,
+        failure_resets_at,
+        status,
+        usage_limit,
+        worktree,
+    }
+    Record {
+        auto_first_stopped_at,
+        auto_promised,
+        cwd,
+        owner_pid,
+        owner_started_at,
+        owners,
+        pin_paths,
+        repo_baselines || {},
+        start_cwd,
+        state,
+        stop_cause,
+        worktrees_at_start,
+    }
+}

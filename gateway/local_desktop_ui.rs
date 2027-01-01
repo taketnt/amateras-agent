@@ -148,3 +148,14 @@ impl LocalBridge {
         self.active = false;
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        picked,
+        said,
+    }
+    Snapshot {
+        settled_at,
+    }
+}

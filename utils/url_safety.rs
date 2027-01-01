@@ -464,6 +464,16 @@ pub fn matches_trusted_private_ip_hosts(value: &str) -> bool {
     matches!(value, "multimedia.nt.qq.com.cn")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        fake_ip_ranges,
+    }
+    State {
+        pool ["_pool"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

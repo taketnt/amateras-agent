@@ -207,3 +207,11 @@ crate::native::inputs::fields! {
         model_id ["modelId"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        role,
+        type_field ["type"],
+    }
+}

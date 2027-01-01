@@ -82,6 +82,15 @@ pub fn tool_availability_warning_lines(
     lines
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        env_vars,
+        name || "",
+        tools,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

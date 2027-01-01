@@ -199,6 +199,13 @@ impl Content {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        plugin_name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

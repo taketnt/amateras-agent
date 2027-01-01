@@ -266,3 +266,23 @@ crate::native::records::snapshot! {
         bot_replies_expect_reply => false,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        bot_replies_expect_reply,
+        cooldown_seconds,
+        enabled,
+        max_events,
+        max_hops,
+        window_seconds,
+    }
+    Result {
+        completed,
+        failed,
+        failure_reason,
+        failure_resets_at,
+        failure_retryable,
+        interrupted,
+    }
+}

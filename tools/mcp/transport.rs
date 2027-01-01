@@ -376,3 +376,18 @@ crate::native::inputs::fields! {
         results,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        entries => {},
+        version,
+    }
+    Entry {
+        expiry,
+        result,
+    }
+    Result {
+        vulns => [],
+    }
+}

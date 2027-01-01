@@ -108,3 +108,10 @@ fn disabled_chat_stays_disabled() {
         ""
     );
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        facts || {},
+    }
+}

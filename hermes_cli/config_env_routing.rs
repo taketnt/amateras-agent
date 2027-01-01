@@ -193,6 +193,13 @@ crate::native::patterns::compiled!(ENV_SHAPE_PATTERN, r#"^[A-Z][A-Z0-9_]*$"#);
 
 crate::native::patterns::compiled!(NUMBERED_SIBLING_PATTERN, r#"_\d+$"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

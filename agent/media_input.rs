@@ -417,6 +417,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Content {
+        content,
+        multimodal ["_multimodal"],
+    }
+    Data {
+        format || {},
+        streams,
+    }
+    Part {
+        audio_url,
+        file_id || "",
+        image_url,
+        input_audio,
+        text || "",
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

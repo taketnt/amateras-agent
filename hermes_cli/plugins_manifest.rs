@@ -255,6 +255,31 @@ crate::native::patterns::compiled!(
 
 crate::native::patterns::compiled!(VERSION_SEGMENT_PATTERN, r#"^\d+"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        api_version,
+        capabilities,
+        description => "",
+        emits || [],
+        homepage || "",
+        hooks => [],
+        kind => "standalone",
+        listens || [],
+        manifest_version => 1,
+        optional_env,
+        provides_locales,
+        provides_middleware => [],
+        provides_model_providers,
+        provides_tools => [],
+        requires_env,
+    }
+    Item {
+        endonym,
+        version_range,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

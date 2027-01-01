@@ -66,3 +66,22 @@ pub fn matches_handoff_shared_chat_types(value: &str) -> bool {
         "group" | "channel" | "forum" | "room" | "supergroup" | "thread"
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        type_field ["type"] || "",
+    }
+    Row {
+        adopted,
+        handoff_platform || "",
+        last_error || "send_path_degraded",
+        needs_marker,
+        thread_id,
+        title,
+    }
+    Status {
+        running,
+        stopping,
+    }
+}

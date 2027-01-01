@@ -711,6 +711,14 @@ pub fn lookup_guard_time_cols(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        assignee,
+        source,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

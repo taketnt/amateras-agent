@@ -291,3 +291,15 @@ impl RouteStore {
         .then_some(true)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        attempts => 0,
+        hit_gaps,
+        longest_hit || 0.0,
+        miss_gaps,
+        samples => 0,
+        write_on_hit => 0,
+    }
+}

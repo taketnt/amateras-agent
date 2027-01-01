@@ -1074,3 +1074,14 @@ crate::native::inputs::fields! {
         error => {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        image_url,
+    }
+    Result {
+        error_context,
+        reason,
+    }
+}

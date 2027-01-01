@@ -129,3 +129,10 @@ impl<P: ProviderBase + ?Sized> ProviderRegistry<P> {
         self.bump(None);
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        provider,
+    }
+}

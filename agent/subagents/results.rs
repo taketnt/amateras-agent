@@ -273,3 +273,22 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        duration_seconds || 0,
+        status,
+        task_index,
+        tool_trace,
+    }
+    Item {
+        input_summary,
+        status || "unknown",
+        text,
+        tool || "unknown",
+    }
+    Result {
+        messages,
+    }
+}

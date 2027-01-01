@@ -225,3 +225,10 @@ pub fn matches_state_db_names(value: &str) -> bool {
 pub fn matches_python_short_options_with_operands(value: &str) -> bool {
     matches!(value, "Q" | "W" | "X")
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        open_files,
+    }
+}

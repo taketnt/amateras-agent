@@ -584,6 +584,20 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     )]
 };
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        last_delivery_queued,
+        no_agent,
+        notification_all_targets_suppressed ["_notification_all_targets_suppressed"],
+        scheduled_instant ["_scheduled_instant"],
+    }
+    Result {
+        error,
+        value,
+    }
+}
+
 #[cfg(test)]
 mod local_host_tests {
     use super::*;

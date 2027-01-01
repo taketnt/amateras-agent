@@ -124,3 +124,10 @@ pub fn stage_user_content(
     }
     Ok((texts.join("\n"), files))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        type_field ["type"],
+    }
+}

@@ -38,3 +38,25 @@ crate::native::inputs::fields! {
         result,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        port,
+    }
+    Record {
+        callback,
+        client_id,
+        own_client,
+        portal,
+    }
+    Result {
+        name,
+        pid,
+        start_time,
+    }
+    Status {
+        free_tier,
+        logged_in,
+    }
+}

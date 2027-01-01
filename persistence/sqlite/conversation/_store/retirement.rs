@@ -69,3 +69,10 @@ pub const ORDERED_RECEIPT_SESSION_PATHS: &[&str] = &[
     "$.result.target_session_id",
     "$.result.previous_target_session_id",
 ];
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        session_id,
+    }
+}

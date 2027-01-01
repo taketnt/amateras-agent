@@ -309,6 +309,22 @@ pub fn model_flow_local(
     Ok(Some(name.to_owned()))
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        job_id,
+    }
+    Row {
+        downloaded,
+        fit_summary => "",
+        recommended,
+    }
+    Status {
+        active_model_id,
+        update_available,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

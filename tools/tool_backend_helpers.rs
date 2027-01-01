@@ -4,6 +4,13 @@ pub fn matches_valid_modal_modes(value: &str) -> bool {
     matches!(value, "auto" | "direct" | "managed")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        base_url || "",
+    }
+}
+
 #[cfg(test)]
 use serde_json::json;
 use serde_json::Value;

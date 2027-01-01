@@ -437,3 +437,18 @@ pub fn matches_non_schema_list_keys(value: &str) -> bool {
         "required" | "enum" | "examples" | "dependentRequired"
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        type_field ["type"],
+    }
+    Node {
+        enum_field ["enum"],
+        properties,
+    }
+    Tool {
+        function,
+        parameters,
+    }
+}

@@ -194,6 +194,15 @@ pub fn validate_legacy_row(
     Ok(())
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        profile_name,
+        source,
+        user_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

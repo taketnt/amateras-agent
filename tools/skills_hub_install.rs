@@ -49,3 +49,14 @@ pub fn lookup_source_id_aliases(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        content_hash => "",
+        identifier => "",
+        install_path => "",
+        metadata || {},
+        source => "",
+    }
+}

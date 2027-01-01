@@ -167,6 +167,17 @@ pub fn configure_tui_attachment(
     Ok(())
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        session_id,
+    }
+    Reply {
+        attach_proof || "",
+        websocket_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

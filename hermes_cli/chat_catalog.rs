@@ -128,6 +128,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        architecture,
+        capabilities,
+        id,
+        metadata,
+        tags,
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

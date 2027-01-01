@@ -210,3 +210,13 @@ crate::native::records::snapshot! {
         value: String,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        extra,
+    }
+    Data {
+        gateway,
+    }
+}

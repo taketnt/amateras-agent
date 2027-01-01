@@ -274,3 +274,12 @@ crate::hermes_cli::config::readers! {
         approvers,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        allow_permanent,
+        request_id,
+        rule_proposal,
+    }
+}

@@ -484,6 +484,40 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        attempts || 0,
+        blocker_seq,
+        blocker_since || 0,
+        blocker_verify_pending,
+        command || "",
+        contract,
+        criteria_initialized,
+        done,
+        evidence || {},
+        frozen,
+        gates || [],
+        goal => "",
+        last_exit_code,
+        last_output_tail || "",
+        last_reason,
+        last_verdict,
+        max_retries,
+        max_turns,
+        paused_reason,
+        reason || "",
+        resumed_at || 0,
+        status => "active",
+        subgoals || [],
+        timeout_seconds,
+        verdict,
+        waiting_on_pid,
+        waiting_on_session,
+        waiting_reason,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

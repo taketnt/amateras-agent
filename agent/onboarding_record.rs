@@ -321,6 +321,13 @@ pub fn observe_tool_result(
     }
     result.clone()
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        run_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

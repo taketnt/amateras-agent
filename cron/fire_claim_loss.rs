@@ -70,6 +70,16 @@ pub fn record_discarded_result(
     }
     Ok(())
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        fire_claim,
+    }
+    Record {
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

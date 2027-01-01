@@ -112,3 +112,23 @@ crate::hermes_cli::config::readers! {
         trust,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        text,
+    }
+    Data {
+        content => [],
+        is_error ["isError"],
+    }
+    Error {
+        details,
+    }
+    Result {
+        data,
+        error,
+        files,
+        notice,
+    }
+}

@@ -201,6 +201,14 @@ pub fn refuse_while_sessions_live(
     Decision::Refused(lines)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        active_agents,
+        active_work,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

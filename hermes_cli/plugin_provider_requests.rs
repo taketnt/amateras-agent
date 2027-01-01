@@ -60,6 +60,13 @@ crate::native::failure::named! {
     ProviderNotSignedIn: ["RuntimeError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        portal_base_url || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

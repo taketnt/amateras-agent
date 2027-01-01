@@ -903,3 +903,13 @@ crate::native::records::snapshot! {
         args_hash,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        exit_code,
+        loop_caps,
+        message,
+        success,
+    }
+}

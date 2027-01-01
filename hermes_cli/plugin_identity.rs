@@ -220,6 +220,13 @@ crate::native::patterns::compiled!(
 
 crate::native::patterns::compiled!(WORKING_FILE_PATTERN, r#"\A(?:\.publish-[a-z0-9_]{8})\z"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

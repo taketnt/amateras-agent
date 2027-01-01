@@ -121,3 +121,12 @@ impl ProducerTurns {
         self.close_producer_turn(h, id, Outcome::Failure)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+        failed,
+        interrupted,
+    }
+}

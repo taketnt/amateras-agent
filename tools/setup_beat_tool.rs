@@ -96,3 +96,16 @@ crate::native::inputs::fields! {
         value,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        facts || {},
+        sessionless,
+    }
+    Reply {
+        answer,
+        said,
+        wrote_instead,
+    }
+}

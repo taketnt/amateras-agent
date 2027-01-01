@@ -484,3 +484,16 @@ crate::native::inputs::fields! {
         require_checkpoint,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        patched_entries_after || {},
+        patched_entry_after,
+        patched_entry_before,
+        staged,
+        success,
+        unchanged,
+        unchanged_operations,
+    }
+}

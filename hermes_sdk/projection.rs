@@ -321,3 +321,11 @@ pub fn project(kind: &'static str, data: &Value, schema: &[Field]) -> Result<Eve
     }
     Ok(out)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        event,
+        ingress_variant => "unknown",
+    }
+}

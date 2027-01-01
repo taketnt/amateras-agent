@@ -273,3 +273,11 @@ crate::native::inputs::fields! {
         workdir,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        path,
+        subagent_id,
+    }
+}

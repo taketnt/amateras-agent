@@ -222,6 +222,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        pid,
+        profiles,
+        role,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

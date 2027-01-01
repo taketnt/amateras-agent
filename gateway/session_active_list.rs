@@ -85,3 +85,15 @@ crate::native::inputs::fields! {
         current_session_id || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        ended_at,
+        message_count || 0,
+        model || "",
+        source,
+        started_at || 0,
+        title || "",
+    }
+}

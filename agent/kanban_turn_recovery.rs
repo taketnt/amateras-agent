@@ -33,3 +33,16 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 pub fn matches_off_values(value: &str) -> bool {
     matches!(value, "0" | "false" | "no" | "off")
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+        failed,
+        failure_reason || "",
+        failure_retryable,
+        final_response || "",
+        interrupted,
+        turn_exit_reason || "",
+    }
+}

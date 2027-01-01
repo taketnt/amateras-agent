@@ -204,6 +204,26 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        provider || "",
+    }
+    Entry {
+        api,
+        base_url,
+        name || "",
+        url || "",
+    }
+    Record {
+        channel,
+        path,
+    }
+    Results {
+        failed_step,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

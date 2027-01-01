@@ -12,6 +12,50 @@ use super::{
 };
 use serde_json::{json, Value};
 use std::{collections::HashSet, io, path::Path, time::Duration};
+/// A retry-exhaustion error can also appear in the answer slot.
+pub fn is_gateway_hidden_reasoning_incomplete_turn(result: &Value) -> bool {
+    use crate::native::json_truthy;
+    let r = result_inputs::AgentResult(result);
+    if json_truthy(r.failed()) || json_truthy(r.interrupted()) || !json_truthy(r.partial()) {
+        return false;
+    }
+    let Some(error) = result["error"].as_str().map(str::trim) else {
+        return false;
+    };
+    let text = r.final_response().as_str().map(str::trim);
+    error
+        .to_ascii_lowercase()
+        .contains("remained incomplete after")
+        && text.is_some_and(|s| s.is_empty() || s == error)
+}
+
+/// Failed, interrupted and partial turns must retain the recovery marker.
+pub fn should_clear_resume_pending_after_turn(result: &Value) -> bool {
+    use crate::native::json_truthy;
+    let r = result_inputs::AgentResult(result);
+    result.is_object()
+        && r.completed() != false
+        && ![r.interrupted(), r.failed(), r.partial(), &result["error"]]
+            .into_iter()
+            .any(json_truthy)
+}
+
+/// Keep the first unpersisted row across a chain of follow-ups.
+pub fn preserve_queued_followup_history_offset(current: &Value, mut followup: Value) -> Value {
+    if let (Some(offset), Some(obj)) =
+        (current["history_offset"].as_i64(), followup.as_object_mut())
+    {
+        if obj
+            .get("history_offset")
+            .and_then(Value::as_i64)
+            .is_none_or(|next| next > offset)
+        {
+            obj.insert("history_offset".into(), offset.into());
+        }
+    }
+    followup
+}
+
 /// Per-profile housekeeping parameters. The host owns the store and clock.
 #[derive(Debug, PartialEq)]
 pub struct RetentionPlan {
@@ -382,5 +426,35 @@ crate::native::inputs::fields! {
         observed,
         role,
         timestamp,
+    }
+}
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    AgentResult {
+        api_calls => 0,
+        completed,
+        failed,
+        failure_reason || "",
+        final_response || "",
+        interrupted,
+        partial,
+    }
+    Data {
+        custom_providers,
+        model => {},
+    }
+    Entry {
+        api_content,
+    }
+    Info {
+        queued_at,
+    }
+    Part {
+        text => "",
+        type_field ["type"],
+    }
+    Record {
+        start_time,
     }
 }

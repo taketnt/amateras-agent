@@ -117,3 +117,11 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        text || "",
+        type_field ["type"] => "text",
+    }
+}

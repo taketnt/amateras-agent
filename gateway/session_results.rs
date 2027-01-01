@@ -163,3 +163,10 @@ crate::native::patterns::compiled!(
     INLINE_MEDIA_PATTERN,
     r#"\A(?:data:[\w.+-]+/[\w.+-]+;base64,[A-Za-z0-9+/=\s]*)\z"#
 );
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        transcript_mark,
+    }
+}

@@ -236,3 +236,17 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        text => "",
+        type_field ["type"],
+    }
+    Data {
+        revision => 1,
+    }
+    Item {
+        type_field ["type"],
+    }
+}

@@ -339,3 +339,20 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        cursor,
+        events || [],
+        id,
+        next_cursor ["nextCursor"],
+        refresh_before ["refreshBefore"],
+    }
+    State {
+        cursor,
+        granted_at,
+        refresh_before,
+        url,
+    }
+}

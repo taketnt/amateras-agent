@@ -147,6 +147,16 @@ crate::native::patterns::compiled!(
     r#"(\S+) \(ignore_errors=(yes|no)\)"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        environment_variables ["EnvironmentVariables"],
+    }
+    Entry {
+        writer_pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

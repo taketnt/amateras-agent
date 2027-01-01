@@ -285,6 +285,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        suggestions,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

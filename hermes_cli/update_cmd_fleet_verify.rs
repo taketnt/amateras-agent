@@ -272,6 +272,16 @@ pub fn verify_fleet_after_update(
         "settled_units":proven,"stale_survivor_pids":survivors,"follow_up":follow_up})
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        code_sha,
+        pid,
+        profile,
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

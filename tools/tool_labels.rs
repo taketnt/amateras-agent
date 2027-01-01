@@ -203,3 +203,11 @@ crate::native::inputs::fields! {
         connector_alias,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        arguments,
+        name,
+    }
+}

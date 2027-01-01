@@ -38,6 +38,23 @@ pub fn force_stop_gateways(
     Ok(pause)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        ct,
+        domain,
+        home,
+        kind,
+        label,
+        scope,
+    }
+    Record {
+        host_start_time,
+        pid,
+        systemd_unit,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::update_cmd_posix_pause::State;

@@ -224,3 +224,10 @@ pub fn exclusive_maintenance<T>(
 crate::native::failure::named! {
     OwnershipConflict: ["RuntimeError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        purpose,
+    }
+}

@@ -617,3 +617,16 @@ pub const ORDERED_WATCHER_ROUTE_KEYS: &[&str] = &[
     "message_id",
     "private_to",
 ];
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        command || "",
+        cwd_fallback || {},
+        exit_code,
+        output => "",
+        returncode,
+        session_id || "",
+        task_id || "",
+    }
+}

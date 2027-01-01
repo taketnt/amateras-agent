@@ -33,3 +33,14 @@ impl Usage {
         true
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        installed || {},
+    }
+    Record {
+        agent_created,
+        created_by,
+    }
+}

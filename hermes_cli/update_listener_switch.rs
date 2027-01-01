@@ -174,6 +174,24 @@ pub fn matches_regular_git_modes(value: &str) -> bool {
     matches!(value, "100644" | "100755")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        argv,
+        ct,
+        home,
+        listener_instance_id ["_listener_instance_id"],
+        listener_pid ["_listener_pid"],
+        pid,
+        profile,
+    }
+    Result {
+        instance_id,
+        listener_pid,
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

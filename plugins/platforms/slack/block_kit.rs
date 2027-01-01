@@ -618,3 +618,15 @@ crate::native::patterns::compiled!(
     SLACK_MENTION_PATTERN,
     r#"<(@[A-Z0-9]+|#[A-Z0-9]+|!subteam\^[A-Z0-9]+|!(?:here|channel|everyone))(?:\|[^>]*)?>"#
 );
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        accessory,
+        column_settings,
+        fields,
+        rows,
+        text,
+        type_field ["type"],
+    }
+}

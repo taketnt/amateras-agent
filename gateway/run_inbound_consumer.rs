@@ -69,3 +69,11 @@ pub fn run_post_admission_hook(
         Err(error) => Err(error),
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        action,
+        reply,
+    }
+}

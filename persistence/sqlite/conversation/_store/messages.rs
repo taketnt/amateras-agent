@@ -394,3 +394,12 @@ crate::native::inputs::fields! {
         tool_name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Session {
+        model_config,
+        parent_session_id,
+        source,
+    }
+}

@@ -144,6 +144,19 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Status {
+        base_url,
+        command,
+        error || "",
+        hint,
+        logged_in,
+        plan,
+        resolved_command,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

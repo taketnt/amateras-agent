@@ -731,6 +731,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Status {
+        auto_decompose,
+        decomposer_explicit,
+        main_model_visible,
+        specifier_explicit,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

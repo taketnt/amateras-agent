@@ -213,6 +213,13 @@ pub fn lookup_skip_hints(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Snapshot {
+        session_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

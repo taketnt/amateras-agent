@@ -133,3 +133,11 @@ crate::native::records::snapshot! {
 crate::native::failure::named! {
     ToolPolicyUnavailable: ["Exception"],
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        approved,
+        message,
+    }
+}

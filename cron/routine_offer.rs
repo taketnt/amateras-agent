@@ -315,6 +315,33 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        function || {},
+    }
+    Function {
+        arguments,
+        name,
+    }
+    Job {
+        prompt || "",
+        schedule_display,
+    }
+    Reply {
+        error || "",
+        proposed,
+    }
+    Result {
+        completed,
+        failed,
+        final_response,
+        interrupted,
+        messages || [],
+        pending_steer,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

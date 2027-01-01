@@ -166,3 +166,12 @@ crate::native::patterns::compiled!(
 );
 
 crate::native::patterns::compiled!(LOCAL_TARGET_PATTERN, r#"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        reason,
+        refused,
+        target_state,
+    }
+}

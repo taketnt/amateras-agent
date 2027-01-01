@@ -281,3 +281,15 @@ pub fn matches_image_extensions(value: &str) -> bool {
         ".png" | ".jpg" | ".jpeg" | ".gif" | ".webp" | ".bmp" | ".ico"
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        encoding => "utf-16",
+    }
+    Result {
+        output => "",
+        returncode => 0,
+        stdin_error,
+    }
+}

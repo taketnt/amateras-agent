@@ -148,3 +148,10 @@ pub fn compress_context_via_codex_app_server<'a, H: CodexHost>(
     host.emit_done();
     Ok(output)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        remaining_seconds || 0.0,
+    }
+}

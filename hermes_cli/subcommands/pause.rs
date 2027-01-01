@@ -34,3 +34,10 @@ const SPEC: &str = r###"[
 ]"###;
 
 super::_shared::define_commands!(SPEC);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        reason,
+    }
+}

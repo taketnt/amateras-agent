@@ -189,6 +189,17 @@ pub fn record_catch_up_occurrence(cron_dir: &Path) -> io::Result<()> {
     result
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        grace_minutes,
+        jitter_seconds,
+        manual_run_at,
+        next_run_at,
+        pending_slot,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

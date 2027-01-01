@@ -342,6 +342,13 @@ crate::native::patterns::compiled!(
     r#"\A(?:https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pull/([1-9][0-9]*))\z"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Status {
+        target_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

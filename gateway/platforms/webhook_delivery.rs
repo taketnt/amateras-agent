@@ -196,3 +196,10 @@ crate::native::inputs::fields! {
         repo,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        profile,
+    }
+}

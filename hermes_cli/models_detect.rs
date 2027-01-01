@@ -163,6 +163,14 @@ impl Catalogs {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Status {
+        configured,
+        logged_in,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

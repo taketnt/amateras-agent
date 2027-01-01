@@ -322,3 +322,22 @@ crate::native::inputs::fields! {
         choice,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        allow_permanent => true,
+        allow_session => true,
+        boundary,
+        command => "",
+        description => "",
+        effect,
+        file_diff,
+        jobs,
+        kind,
+        optional,
+        runs_on,
+        smart_denied => false,
+        why,
+    }
+}

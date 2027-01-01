@@ -158,3 +158,16 @@ pub fn sanitize_moonshot_tools(tools: &mut [Value]) {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Node {
+        enum_field ["enum"],
+        properties,
+        required,
+        type_field ["type"],
+    }
+    Tool {
+        function,
+    }
+}

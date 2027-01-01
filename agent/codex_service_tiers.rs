@@ -247,6 +247,24 @@ pub fn matches_persistent_route_providers(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        additional_speed_tiers,
+        api_mode,
+        available_access_programs,
+        base_url,
+        model_messages,
+        service_tiers,
+        slug,
+        supported_reasoning_levels,
+    }
+    Item {
+        effort,
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

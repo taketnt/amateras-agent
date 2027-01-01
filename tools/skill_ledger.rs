@@ -32,3 +32,19 @@ crate::native::patterns::compiled!(
 );
 
 crate::native::patterns::compiled!(ARCHIVE_TS_SUFFIX_PATTERN, r#"^(.+)-\d{14}$"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        action,
+        after || [],
+        before || [],
+        evidence || {},
+    }
+    Row {
+        action,
+        after || [],
+        before || [],
+        skill,
+    }
+}

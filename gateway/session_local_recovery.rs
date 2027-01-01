@@ -474,3 +474,10 @@ pub fn local_history<M: MessageRepository>(
     }
     Err(conflict())
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        origin,
+    }
+}

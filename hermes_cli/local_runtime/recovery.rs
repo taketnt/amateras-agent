@@ -253,6 +253,14 @@ pub fn stop_recorded_orphan(host: &mut impl RecoveryHost) -> bool {
     }
     host.stop_verified_tree(&p, 5)
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        owner_start_time,
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

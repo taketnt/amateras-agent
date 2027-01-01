@@ -404,6 +404,22 @@ pub fn lookup_value_flags(key: &str) -> Option<&'static str> {
 
 pub const ORDERED_OPAQUE_MODEL_PREFIXES: &[&str] = &["ri.language-model-service..language-model."];
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        api,
+        api_mode,
+        model => "",
+        models_discovered,
+        transport,
+        url,
+    }
+    Item {
+        id,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

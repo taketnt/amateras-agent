@@ -111,3 +111,16 @@ crate::native::patterns::compiled!(
     THROWAWAY_DIR_PATTERN,
     r#"^[0-9a-f]{16}-(\d+)(?:-(\d+))?(-n[0-9a-f]{12})?$"#
 );
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        devtools,
+        ephemeral,
+        owner_pid,
+        owner_start_time,
+        pid,
+        start_time,
+        user_data_dir,
+    }
+}

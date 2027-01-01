@@ -214,6 +214,17 @@ pub fn install_catalog_platform(
     json!({"ok":true,"plugin_name":name,"platforms":platforms,"warnings":warnings,"already_installed":already})
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        activation || {},
+        error || "",
+        ok,
+        plugin_name,
+        warnings || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

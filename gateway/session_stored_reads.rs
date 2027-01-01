@@ -334,3 +334,16 @@ crate::native::inputs::fields! {
         subagent_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        id,
+    }
+    Row {
+        role,
+        tool_call_id,
+        tool_call_uid ["_tool_call_uid"],
+        tool_calls,
+    }
+}

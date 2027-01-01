@@ -147,6 +147,14 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        providers,
+        version,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

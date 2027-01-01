@@ -171,3 +171,12 @@ pub fn trim_result(
     }
     result
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+        raw_content => "",
+        url => "",
+    }
+}

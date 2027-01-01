@@ -225,3 +225,22 @@ pub fn fence_note(records: &[Value]) -> String {
         .join(", ");
     format!(" These calls may already have taken effect: {names}. Check their effects with a read. Report BLOCKED if uncertain.")
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        function || {},
+    }
+    Data {
+        ops,
+    }
+    Entry {
+        arguments,
+        name || "",
+    }
+    Record {
+        ops => [],
+        owner,
+        session_id,
+    }
+}

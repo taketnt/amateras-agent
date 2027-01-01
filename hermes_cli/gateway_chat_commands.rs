@@ -239,6 +239,36 @@ pub fn run_command<T: Transport>(
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        cwd,
+        launch_request || {},
+    }
+    Reply {
+        display,
+        notice,
+        output,
+        type_field ["type"],
+    }
+    Result {
+        estimated_cost_usd,
+        model,
+        rewound_count,
+        status,
+        target_message || {},
+        title,
+    }
+    Row {
+        archived,
+        display_kind,
+        row_id,
+    }
+    Snapshot {
+        messages => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

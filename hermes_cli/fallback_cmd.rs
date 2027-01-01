@@ -147,6 +147,15 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        base_url,
+        model,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

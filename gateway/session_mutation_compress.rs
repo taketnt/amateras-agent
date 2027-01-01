@@ -218,3 +218,11 @@ crate::native::inputs::fields! {
         preview => false,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        system_prompt || "",
+        tool_names || "null",
+    }
+}

@@ -188,6 +188,13 @@ pub const ORDERED_MALFORMED_DB_MARKERS: &[&str] = &[
     "database disk image is malformed",
 ];
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        reason => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

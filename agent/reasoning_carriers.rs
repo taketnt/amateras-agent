@@ -438,6 +438,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        text || "",
+        thinking,
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod wire_tests {
     use super::*;

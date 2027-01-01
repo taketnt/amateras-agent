@@ -103,3 +103,17 @@ crate::native::inputs::fields! {
         tool_calls || [],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Function {
+        arguments,
+        name,
+    }
+    Record {
+        message || "",
+    }
+    Result {
+        interrupt_message,
+    }
+}

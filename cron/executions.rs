@@ -489,6 +489,14 @@ impl Ledger {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        process_started_at,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

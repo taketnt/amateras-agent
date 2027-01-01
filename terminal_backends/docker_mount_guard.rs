@@ -170,3 +170,13 @@ pub fn cwd_bind_refusal(raw: &str, requested: &[MountEntry]) -> Option<&'static 
     }
     None
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        destination ["Destination"],
+        rw ["RW"],
+        source ["Source"] || "",
+        type_field ["Type"],
+    }
+}

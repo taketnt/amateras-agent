@@ -473,3 +473,14 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        has_messages ["_has_messages"],
+        id,
+        last_activity_at,
+        message_count || 0,
+        started_at,
+    }
+}

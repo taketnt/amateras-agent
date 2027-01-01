@@ -599,3 +599,24 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        content,
+        source,
+        text,
+        type_field ["type"],
+    }
+    Content {
+        content || [],
+        multimodal ["_multimodal"],
+        text_summary,
+    }
+    Part {
+        citations,
+        image_url => {},
+        text => "",
+        type_field ["type"],
+    }
+}

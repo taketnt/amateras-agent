@@ -510,6 +510,40 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        base_url,
+    }
+    Job {
+        attach_to_session,
+        base_url,
+        context_from || [],
+        deliver => "local",
+        enabled => true,
+        last_delivery_error,
+        last_delivery_unverified,
+        last_error,
+        last_fire_error,
+        last_run_at,
+        last_status,
+        monitor_script,
+        monitor_url,
+        name,
+        next_run_at,
+        no_agent,
+        origin,
+        paused_at,
+        paused_reason,
+        prompt || "",
+        provider,
+        repeat || {},
+        schedule_display,
+        skill,
+        skills,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -89,3 +89,53 @@ pub fn approve_candidate(
     }
     gate.approve(key, Action::ResumeCandidate)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        auto_resume,
+        unstarted_auto,
+        waiting_to_resume,
+    }
+    Record {
+        auto_attempts || 0,
+        auto_claim,
+        auto_first_stopped_at,
+        auto_gave_up,
+        auto_note,
+        auto_off,
+        auto_promised,
+        endpoint,
+        expired,
+        next_attempt_at,
+        outcome || "unknown",
+        owner_pid,
+        owner_started_at,
+        owners,
+        pin_paths,
+        pinned,
+        resume_mode,
+        state,
+        stop_cause,
+        stopped_at,
+        task_index,
+        unit_id,
+    }
+    Row {
+        auto_claim,
+        dispatched_at,
+        origin_session || "",
+        origin_session_id || "",
+        origin_ui_session_id || "",
+        owner_pid,
+        result || {},
+        state,
+        task || {},
+    }
+    Task {
+        goal || "",
+        goals || [],
+        task_indexes,
+        task_transcripts || {},
+    }
+}

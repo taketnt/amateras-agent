@@ -112,3 +112,11 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        api_url,
+        is_user_defined,
+    }
+}

@@ -51,3 +51,17 @@ pub fn matches_remote_env_backends(value: &str) -> bool {
 }
 
 crate::native::patterns::compiled!(ENV_VAR_NAME_PATTERN, r#"^[A-Za-z_][A-Za-z0-9_]*$"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        env_var || "",
+        help,
+        name,
+        optional,
+        prompt,
+        provider_url,
+        required_for,
+        url,
+    }
+}

@@ -243,6 +243,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Reply {
+        message,
+        name,
+        notice,
+        portable_mcp_servers,
+    }
+    Row {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -276,3 +276,27 @@ crate::native::inputs::fields! {
         total_tokens ["totalTokens"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        aggregated_output ["aggregatedOutput"] || "",
+        arguments || {},
+        changes || [],
+        command || "",
+        content_items ["contentItems"] || [],
+        cwd || "",
+        duration_ms ["durationMs"],
+        error,
+        exit_code ["exitCode"],
+        id || "",
+        name,
+        output,
+        query || "",
+        result,
+        server || "mcp",
+        status || "unknown",
+        success => true,
+        text || "",
+    }
+}

@@ -219,6 +219,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        delivery,
+        destination,
+        destination_head ["destinationHead"],
+        head,
+        last_head ["lastHead"],
+        minimum_version ["minimumVersion"],
+        name,
+        next_sequence ["nextSequence"],
+        policy,
+        receiver,
+        receiver_protocol ["receiverProtocol"],
+        repository,
+        revision,
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -352,3 +352,14 @@ crate::native::inputs::fields! {
         task_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        disbanded_at,
+    }
+    Status {
+        running,
+        stopping,
+    }
+}

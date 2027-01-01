@@ -245,3 +245,10 @@ pub fn card_spec_to_cards_v2(spec: &Value) -> Result<Value, String> {
     }
     Ok(json!({"cardId":field(spec,"card_id","amateras-card"),"card":card}))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        selected => false,
+    }
+}

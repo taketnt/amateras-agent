@@ -413,3 +413,24 @@ crate::native::inputs::fields! {
         model,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        content,
+        id,
+        output_text,
+        role,
+        type_field ["type"],
+    }
+    Part {
+        image_url,
+        input_text,
+        metadata,
+        output_text,
+        text,
+    }
+    Row {
+        role,
+    }
+}

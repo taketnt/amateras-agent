@@ -1445,6 +1445,14 @@ crate::native::patterns::compiled!(
     r#"[\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{2069}\x{feff}\x{fffc}\x{fff9}-\x{fffb}]"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        cwd || "",
+        git_repo_root || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

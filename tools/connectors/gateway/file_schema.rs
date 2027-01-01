@@ -133,6 +133,19 @@ pub fn model_schema(n: &Value) -> Value {
         _ => n.clone(),
     }
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Node {
+        additional_properties ["additionalProperties"],
+        description || "",
+        file_constraints || {},
+        file_uploadable,
+        items,
+        prefix_items ["prefixItems"],
+        properties || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

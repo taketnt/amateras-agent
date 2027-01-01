@@ -295,3 +295,11 @@ crate::hermes_cli::config::readers! {
         memory_provider ["memory", "provider"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Snapshot {
+        had_override,
+        override_field ["override"] || {},
+    }
+}

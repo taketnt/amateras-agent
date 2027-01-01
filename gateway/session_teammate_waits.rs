@@ -139,3 +139,12 @@ pub fn bot_delivery_list(
     });
     Ok(json!({"sender":sender,"deliveries":rows}))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        admission_id || "",
+        retry_admission_id,
+        session_id || "",
+    }
+}

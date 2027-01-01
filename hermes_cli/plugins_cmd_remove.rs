@@ -68,6 +68,13 @@ pub fn cmd_remove(host: &mut dyn PluginHost, args: &Value) -> Result<Value, &'st
     publish(host, args, &plan)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        cleared_memory_provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

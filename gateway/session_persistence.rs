@@ -216,3 +216,14 @@ pub fn persist_entry_candidate(
         return Ok(true);
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        origin,
+        session_id,
+    }
+    Entry {
+        session_id,
+    }
+}

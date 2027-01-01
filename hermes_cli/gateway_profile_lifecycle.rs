@@ -143,6 +143,14 @@ pub fn profile_lifecycle(
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        kind,
+        start_time,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

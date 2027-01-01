@@ -105,6 +105,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        id || "",
+        kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -235,6 +235,33 @@ fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply
     }
     Ok(reply)
 }
+/// Only text and nested text parts can enter the model as guidance.
+pub(super) fn normalize_chat_content(input: &Value, depth: u8) -> String {
+    if depth > 10 {
+        return String::new();
+    }
+    match input {
+        Value::String(s) => s.clone(),
+        Value::Array(parts) => parts
+            .iter()
+            .filter_map(|p| {
+                if p.is_object() {
+                    let item = result_inputs::Item(p);
+                    let kind = item.type_field().as_str()?.trim().to_ascii_lowercase();
+                    if !matches_text_part_types(&kind) {
+                        return None;
+                    }
+                    return item.text().as_str().map(str::to_owned);
+                }
+                Some(normalize_chat_content(p, depth + 1))
+            })
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
+}
+
 fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, Failure> {
     if !authenticated(req, secret) {
         return Err((401, "invalid_api_key"));
@@ -266,11 +293,14 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
             .url()
             .strip_prefix("/v1/runs/")
             .and_then(|s| s.split_once('/'))
-            .filter(|(id, a)| !id.is_empty() && matches!(*a, "approval" | "stop" | "cancel"))
+            .filter(|(id, a)| {
+                !id.is_empty() && matches!(*a, "approval" | "stop" | "cancel" | "steer")
+            })
             .ok_or((404, "not_found"))?;
         let run = runs.lock().unwrap().find(id)?;
         let result = match action {
             "stop" => run.stop(),
+            "steer" => run.steer(&read_json(req)?)?,
             // Local admissions start immediately. There is no queued run to withdraw.
             "cancel" => return Err((409, "run_not_cancellable")),
             _ => run.respond(&read_json(req)?, &actor)?,
@@ -510,5 +540,31 @@ crate::native::inputs::fields! {
     Usage {
         runtime || {},
         total_tokens || 0,
+    }
+}
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        text => "",
+        type_field ["type"] || "",
+    }
+    Record {
+        error,
+        reason,
+        reply || "",
+    }
+    Result {
+        final_response => "",
+        runtime || {},
+        session_id,
+    }
+    Session {
+        model,
+        model_config,
+        system_prompt,
+    }
+    Status {
+        status,
     }
 }

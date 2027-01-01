@@ -178,6 +178,16 @@ pub fn live_notice(activation: &Value) -> String {
     lines.join("\n") + "]"
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        bare_name,
+        description || "",
+        error,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

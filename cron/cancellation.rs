@@ -322,6 +322,14 @@ pub fn cancel_run(
         json!({"success":true,"cancelled":true,"execution_id":r.id,"status":r.status,"pid":r.pid,"detail":"Cancel requested; the run stops at its next cancel check."}),
     )
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        pid,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

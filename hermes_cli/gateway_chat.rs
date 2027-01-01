@@ -223,6 +223,18 @@ pub fn run_gateway_chat<T: Transport>(
     GatewayChatView::new(&snapshot, finite)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        content,
+        display_metadata,
+        role,
+    }
+    Snapshot {
+        messages => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -173,6 +173,18 @@ pub fn matches_self_hosted_providers(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        api_url,
+        base_url,
+        featured_models,
+        models,
+        slug,
+        total_models,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

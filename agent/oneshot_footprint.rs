@@ -27,3 +27,10 @@ pub fn oneshot_tool_schemas(tools: &[Value]) -> Vec<Value> {
     }
     out
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Tool {
+        function || {},
+    }
+}

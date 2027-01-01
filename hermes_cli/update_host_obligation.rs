@@ -252,6 +252,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        expected_sha || "",
+        found,
+        inventory,
+        owners,
+        restarted,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

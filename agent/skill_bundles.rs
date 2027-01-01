@@ -299,6 +299,19 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_BUNDLES_DIR", InputType::Text, None)]
 };
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        description || "",
+        instruction || "",
+        name,
+        skills || [],
+    }
+    Info {
+        instruction || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

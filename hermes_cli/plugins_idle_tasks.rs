@@ -285,6 +285,15 @@ impl<L> IdleTaskFence<L> {
 
 crate::native::patterns::compiled!(NAME_PATTERN, r#"^[a-z0-9][a-z0-9_-]{0,63}$"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        interval_hours,
+        last_run_at,
+        plugin,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

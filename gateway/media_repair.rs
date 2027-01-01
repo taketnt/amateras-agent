@@ -193,3 +193,20 @@ crate::native::inputs::fields! {
         tool_name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        call_id,
+        function || {},
+        id,
+        name || "",
+    }
+    Content {
+        meta,
+    }
+    Function {
+        arguments,
+        name,
+    }
+}

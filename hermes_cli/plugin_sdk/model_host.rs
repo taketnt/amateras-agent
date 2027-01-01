@@ -209,3 +209,10 @@ impl ModelHost for ProfileModelHost<'_> {
         process_env(keep, Some(self.manifest), self.public_runtime)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        settings,
+    }
+}

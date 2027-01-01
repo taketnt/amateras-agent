@@ -1039,3 +1039,10 @@ crate::native::inputs::fields! {
         prompt_tokens,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        version,
+    }
+}

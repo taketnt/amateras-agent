@@ -116,3 +116,22 @@ pub fn catalog_sessions(rows: &[Value], owners: &Owners, cwd: Option<&str>) -> V
     });
     rows
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        updated_at,
+    }
+    Row {
+        cwd,
+        last_active,
+        lineage_root_id ["_lineage_root_id"],
+        message_count || 0,
+        model || "",
+        model_config,
+        preview,
+        started_at,
+        title,
+        updated_at,
+    }
+}

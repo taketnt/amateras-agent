@@ -456,6 +456,19 @@ crate::native::patterns::compiled!(
     r#"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        annotations,
+        description || "",
+        name || "",
+    }
+    Res {
+        ok,
+        tools || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

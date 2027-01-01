@@ -54,6 +54,13 @@ pub fn launchd_bundled_env_xml(pairs: &[(&str, String)]) -> String {
         .collect()
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        environment_variables ["EnvironmentVariables"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

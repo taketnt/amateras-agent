@@ -125,6 +125,14 @@ crate::native::patterns::compiled!(
 
 crate::native::patterns::compiled!(SHA_PATTERN, r#"\A(?:[0-9a-f]{40})\z"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        commit,
+        tag,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

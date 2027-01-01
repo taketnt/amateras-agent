@@ -516,6 +516,39 @@ pub fn matches_held_store_actions(value: &str) -> bool {
     matches!(value, "optimize" | "optimize-storage" | "prune")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        id,
+        messages || [],
+    }
+    Function {
+        name,
+    }
+    Info {
+        copied_rows || 0,
+        elapsed => 0,
+        estimated_bytes => 0,
+        indexed => 0,
+        paced,
+        percent => 0,
+        phase,
+        size_bytes => 0,
+        source_rows,
+        table_count => 0,
+        table_index => 0,
+    }
+    Item {
+        function,
+    }
+    Result {
+        ok,
+        reason => "unknown",
+        vacuum_skipped,
+        vacuumed,
+    }
+}
+
 #[cfg(test)]
 mod cli_tests {
     use super::*;

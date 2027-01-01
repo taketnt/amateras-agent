@@ -30,3 +30,14 @@ pub const ORDERED_FULL_LOGS: &[&str] = &["agent", "gateway", "gui", "desktop", "
 pub const ORDERED_REPORT_LOGS: &[&str] = &[
     "agent", "errors", "gateway", "gui", "desktop", "update", "handoff",
 ];
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        expire_at => 0,
+        url => "",
+    }
+    Res {
+        id,
+    }
+}

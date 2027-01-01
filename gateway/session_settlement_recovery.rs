@@ -279,3 +279,10 @@ pub fn settle_with_retry(
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        submission_ids,
+    }
+}

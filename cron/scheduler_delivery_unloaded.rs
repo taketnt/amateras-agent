@@ -81,6 +81,13 @@ pub fn moved_platform_ref(
         (chat.into(), (!thread.is_empty()).then(|| thread.into())),
     )
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        home_channel,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

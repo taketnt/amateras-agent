@@ -416,3 +416,12 @@ crate::hermes_cli::config::readers! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        analysis => "",
+        source_unavailable,
+        success,
+    }
+}

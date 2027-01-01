@@ -125,6 +125,14 @@ pub fn run_doctor(input: DoctorInput, probes: Option<&dyn ProbeHost>) -> Outcome
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Status {
+        error,
+        logged_in,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

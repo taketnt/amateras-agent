@@ -81,3 +81,19 @@ pub fn from_tsserver(item: &Value) -> Option<Value> {
     }
     Some(diag)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        category || "error",
+        code,
+        end_location ["endLocation"],
+        message || "",
+        source || "typescript",
+        start_location ["startLocation"],
+    }
+    Reply {
+        body,
+        success => true,
+    }
+}

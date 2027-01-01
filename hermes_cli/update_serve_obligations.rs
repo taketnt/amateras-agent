@@ -150,6 +150,18 @@ pub fn pending_reminders(home: &Path, host: &impl ProcessIdentity) -> std::io::R
     Ok(pending)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        detail,
+        kind,
+        pid => "unknown",
+        profile => "unknown",
+        restart,
+        supervisor,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

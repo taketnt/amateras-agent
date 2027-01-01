@@ -337,3 +337,15 @@ crate::native::inputs::fields! {
         row_id ["_row_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        messages,
+        turn_exit_reason,
+    }
+    Row {
+        content,
+        role,
+    }
+}

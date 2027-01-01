@@ -104,3 +104,11 @@ crate::native::failure::named! {
     PluginLoadTimeout: ["Exception"],
     PluginHomeMoved: ["RuntimeError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        config,
+        settings,
+    }
+}

@@ -1042,3 +1042,33 @@ crate::native::inputs::fields! {
         scope,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Details {
+        skills || [],
+        toolsets || [],
+    }
+    Entry {
+        index_line_bytes,
+        skill_md_bytes,
+    }
+    Record {
+        attempt_id,
+        aux_model || null,
+        aux_provider || null,
+        commit_status,
+        failure_class,
+        has_focus_topic,
+        history_rewritten,
+        method,
+        overflow_reason,
+        route,
+        session_id,
+        split_status,
+        trigger_source,
+    }
+    Tool {
+        function,
+    }
+}

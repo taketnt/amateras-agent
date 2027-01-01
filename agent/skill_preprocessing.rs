@@ -56,3 +56,11 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::patterns::compiled!(INLINE_SHELL_PATTERN, r#"!`([^`\n]+)`"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        install_path || "",
+        trust_level,
+    }
+}

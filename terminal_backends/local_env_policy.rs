@@ -206,3 +206,17 @@ crate::native::inputs::fields! {
         category,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        source,
+    }
+    Model {
+        api,
+    }
+    Node {
+        mcp_servers,
+        model,
+    }
+}

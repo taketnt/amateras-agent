@@ -146,6 +146,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        current_turn_user_idx,
+        result,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

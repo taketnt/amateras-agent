@@ -75,6 +75,14 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        gateway_state,
+        multiplex_standalone_reason,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

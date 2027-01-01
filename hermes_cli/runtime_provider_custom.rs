@@ -181,6 +181,28 @@ pub fn matches_llamacpp_aliases(value: &str) -> bool {
     matches!(value, "llamacpp" | "llama.cpp" | "llama-cpp")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        api,
+        api_mode,
+        capabilities,
+        default_model => "",
+        extra_body,
+        model => "",
+        models,
+        transport,
+        url,
+    }
+    Item {
+        id,
+        name,
+    }
+    Result {
+        request_overrides || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

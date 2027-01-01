@@ -120,6 +120,16 @@ pub fn lookup_transport_to_api_mode(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        api => "",
+        base_url => "",
+        transport => "openai_chat",
+        url => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

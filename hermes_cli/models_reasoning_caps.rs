@@ -84,6 +84,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        caps,
+        ts || 0,
+    }
+    Item {
+        architecture,
+        id || "",
+        reasoning,
+        supported_parameters,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

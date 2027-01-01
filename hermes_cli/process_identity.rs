@@ -249,6 +249,18 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        boot_id,
+        create_time,
+        pid,
+        purpose,
+        spawner_create,
+        spawner_pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -457,3 +457,10 @@ crate::native::patterns::compiled!(
     INTEGRITY_MISSING_INDEX_PATTERN,
     r#"missing from index (\S+)"#
 );
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        repaired,
+    }
+}

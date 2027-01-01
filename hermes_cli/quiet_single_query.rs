@@ -154,6 +154,13 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     &[Input::new("AMATERAS_KANBAN_TASK", InputType::Text, None)]
 };
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

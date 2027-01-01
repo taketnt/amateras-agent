@@ -396,3 +396,10 @@ impl RoutingRepository for SQLiteRoutingRepository {
         })
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        session_id,
+    }
+}

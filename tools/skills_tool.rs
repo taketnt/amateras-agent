@@ -223,3 +223,10 @@ crate::native::inputs::fields! {
         name => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        bare_name,
+    }
+}

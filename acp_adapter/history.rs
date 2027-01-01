@@ -156,3 +156,19 @@ crate::native::inputs::fields! {
         tool_call_id || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        notice,
+    }
+    Function {
+        arguments,
+        name,
+    }
+    Item {
+        content,
+        text,
+        type_field ["type"],
+    }
+}

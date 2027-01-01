@@ -283,6 +283,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        role,
+        row_id ["_row_id"],
+        tool_calls,
+    }
+}
+
 #[cfg(test)]
 mod session_diagnostic_tests {
     use super::*;

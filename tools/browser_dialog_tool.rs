@@ -56,3 +56,12 @@ crate::native::inputs::fields! {
         prompt_text,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        dialog => {},
+        error => "unknown error",
+        ok,
+    }
+}

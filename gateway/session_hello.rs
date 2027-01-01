@@ -150,3 +150,10 @@ crate::native::inputs::fields! {
         id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        open_requests || [],
+    }
+}

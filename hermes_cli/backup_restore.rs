@@ -199,6 +199,13 @@ pub fn restore_quick_snapshot(host: &impl RestoreHost, home: &Path, id: &str) ->
     host.publish_verified(home, &entries)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        jobs => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

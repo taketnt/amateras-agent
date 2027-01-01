@@ -103,6 +103,14 @@ pub fn update_install_record(
 
 crate::native::patterns::compiled!(EXACT_COMMIT_PATTERN, r#"\A(?:^[0-9a-fA-F]{40}$)\z"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        pinned,
+        revision,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

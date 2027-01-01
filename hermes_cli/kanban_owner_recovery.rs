@@ -310,6 +310,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        claim_lock,
+        exit_code,
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

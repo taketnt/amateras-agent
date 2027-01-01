@@ -267,3 +267,19 @@ crate::native::inputs::fields! {
         target => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        enabled,
+    }
+    Record {
+        pid,
+    }
+    Result {
+        error,
+        message_id,
+        success,
+        thread_id,
+    }
+}

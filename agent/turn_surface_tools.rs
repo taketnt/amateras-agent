@@ -68,3 +68,10 @@ impl TurnSurfaceTools {
             .collect()
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Tool {
+        function || {},
+    }
+}

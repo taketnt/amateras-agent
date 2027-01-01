@@ -286,3 +286,24 @@ crate::native::patterns::compiled!(SLACK_WORKSPACE_ID_PATTERN, r#"^[TE][A-Z0-9]{
 crate::native::patterns::compiled!(SLACK_CHAT_ID_PATTERN, r#"^[CDG][A-Z0-9]{2,}$"#);
 
 crate::native::patterns::compiled!(SLACK_THREAD_TS_PATTERN, r#"^\d+\.\d+$"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        active_turn_started_at,
+        auto_thread_created => false,
+        chat_type => "dm",
+        display_name,
+        guild_id,
+        last_resume_marked_at,
+        memory_flushed => false,
+        metadata || {},
+        model_override,
+        origin,
+        platform,
+        prompt_pin,
+        shared_session => false,
+        transport_profile,
+        yolo,
+    }
+}

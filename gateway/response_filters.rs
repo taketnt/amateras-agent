@@ -294,3 +294,15 @@ crate::native::inputs::fields! {
         display_text,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    AgentResult {
+        completed,
+        failed,
+        turn_exit_reason,
+    }
+    Result {
+        tools_may_have_run,
+    }
+}

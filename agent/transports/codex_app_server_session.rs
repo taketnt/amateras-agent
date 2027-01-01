@@ -409,3 +409,27 @@ crate::native::inputs::fields! {
         turn_id ["turnId"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Error {
+        codex_error_info ["codexErrorInfo"],
+        message,
+    }
+    Item {
+        changes || [],
+        content || "",
+        id || "",
+        image,
+        image_url,
+        path,
+        text,
+        type_field ["type"],
+        url,
+    }
+    Result {
+        session_id ["sessionId"],
+        thread || {},
+        thread_id ["threadId"],
+    }
+}

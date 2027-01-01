@@ -398,6 +398,13 @@ crate::native::patterns::compiled!(SHORT_C_CLUSTER_PATTERN, r#"^-[A-Za-z]+c$"#);
 
 crate::native::patterns::compiled!(PAIR_PATTERN, r#"\A(?:[A-Za-z_][A-Za-z0-9_]*=)"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Status {
+        health,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

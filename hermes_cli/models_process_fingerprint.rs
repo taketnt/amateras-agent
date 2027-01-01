@@ -157,6 +157,15 @@ pub fn drop_outdated_catalog_memo<E>(
     entry.is_object() && entry["fp"] != fingerprint && invalidate(provider).is_ok()
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        config,
+        fp,
+        settings,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

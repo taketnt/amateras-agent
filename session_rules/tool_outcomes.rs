@@ -155,3 +155,11 @@ crate::native::inputs::fields! {
         effect_disposition,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        text,
+        type_field ["type"],
+    }
+}

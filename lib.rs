@@ -1005,6 +1005,9 @@ pub mod tools {
         pub mod mcp_oauth;
         pub mod mcp_ops;
         pub mod operation;
+        pub mod portal {
+            pub mod policy;
+        }
         pub mod read;
         pub mod run;
         pub mod search;
@@ -2940,6 +2943,7 @@ pub mod tui_gateway {
     pub mod methods_complete_helpers;
     pub mod methods_config;
     pub mod methods_config_set;
+    pub mod methods_connectors_account;
     pub mod methods_plugin_catalog;
     pub mod methods_projects;
     pub mod methods_prompt;

@@ -30,6 +30,16 @@ pub trait Handler {
     fn downstream_mut(&mut self) -> Option<&mut dyn Handler> {
         None
     }
+    fn connector_account(
+        &mut self,
+        a: &AuthorityConnection,
+        method: &str,
+        params: &Value,
+    ) -> super::methods_connectors_account::Reply {
+        self.downstream_mut()
+            .ok_or(super::methods_connectors_account::Failure::Unmounted)?
+            .connector_account(a, method, params)
+    }
     fn mcp_request(
         &mut self,
         a: &AuthorityConnection,

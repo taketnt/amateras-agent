@@ -162,6 +162,18 @@ impl Transport {
         if let Err(e) = self.actor.authorize("session:read", p) {
             return error(id, 4001, &e.reason);
         }
+        if let Some(cap) = super::methods_connectors_account::capability(method) {
+            if let Err(e) = self.actor.authorize(cap, p) {
+                return error(id, 4001, &e.reason);
+            }
+            return match host.connector_account(&self.actor, method, p) {
+                Ok(value) => checked(spec, id, value),
+                Err(failure) => {
+                    let (code, reason) = failure.public();
+                    error(id, code, reason)
+                }
+            };
+        }
         if let Some(cap) = super::mcp_rpc_helpers::capability(method) {
             if let Err(e) = self.actor.authorize(cap, p) {
                 return error(id, 4001, &e.reason);

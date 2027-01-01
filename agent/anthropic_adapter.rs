@@ -348,3 +348,24 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Block {
+        name ["name"],
+    }
+    ErrLower {
+        invokemodelwithresponsestream ["invokemodelwithresponsestream"],
+        stream ["stream"],
+    }
+    Kwargs {
+        default_query ["default_query"],
+        http_client ["http_client"],
+    }
+    Normalized {
+        api_version ["api-version"],
+    }
+    Tool {
+        name ["name"],
+    }
+}

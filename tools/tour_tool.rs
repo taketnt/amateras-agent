@@ -132,3 +132,10 @@ crate::native::inputs::fields! {
         title,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Step {
+        selector_or_title_or_text ["selector", "title", "text"],
+    }
+}

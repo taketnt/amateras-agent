@@ -303,3 +303,17 @@ crate::native::inputs::required! {
         output,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Body {
+        code ["code"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Session {
+        id_or_session_id ["id", "session_id"],
+    }
+}

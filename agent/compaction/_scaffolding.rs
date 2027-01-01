@@ -206,6 +206,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Part {
+        text_or_content ["text", "content"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

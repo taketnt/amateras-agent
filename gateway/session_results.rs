@@ -198,3 +198,17 @@ crate::native::inputs::required! {
         result,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Captured {
+        result ["result"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Value {
+        failed_or_error ["failed", "error"],
+    }
+}

@@ -702,6 +702,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    ExistsProbe {
+        exists ["exists"],
+        not_found ["not_found"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

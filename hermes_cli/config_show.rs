@@ -134,6 +134,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Terminal {
+        vercel_runtime_or_vercel_image ["vercel_runtime", "vercel_image"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

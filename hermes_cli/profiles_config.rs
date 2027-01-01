@@ -79,6 +79,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    UpdateCfg {
+        installs ["installs"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

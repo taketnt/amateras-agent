@@ -111,3 +111,10 @@ crate::native::inputs::fields! {
 }
 
 pub const DEFAULT_WINDOW_SECONDS: usize = 60;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Overrides {
+        speed ["speed"],
+    }
+}

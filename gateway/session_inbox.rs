@@ -125,3 +125,10 @@ crate::native::inputs::required! {
         cwd,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Marker {
+        job_name_or_job_id ["job_name", "job_id"],
+    }
+}

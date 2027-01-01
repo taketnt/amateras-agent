@@ -425,3 +425,19 @@ crate::native::inputs::required! {
         credits,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Managed {
+        trust ["trust"],
+    }
+    Native {
+        trust ["trust"],
+    }
+    Portable {
+        trust ["trust"],
+    }
+    Value {
+        credits ["credits"],
+    }
+}

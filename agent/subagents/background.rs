@@ -292,3 +292,17 @@ crate::native::inputs::required! {
         task_indexes,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Result {
+        stall_grace_seconds ["stall_grace_seconds"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Task {
+        task_indexes_or_goals ["task_indexes", "goals"],
+    }
+}

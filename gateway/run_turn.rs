@@ -135,3 +135,17 @@ crate::native::inputs::required! {
         final_response,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    AgentResult {
+        queued_terminal_notification_category ["queued_terminal_notification_category"],
+        queued_terminal_reply_private ["queued_terminal_reply_private"],
+    }
+    Captured {
+        result ["result"],
+    }
+    Merged {
+        queued_terminal_inbound_id ["queued_terminal_inbound_id"],
+    }
+}

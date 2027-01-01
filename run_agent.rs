@@ -272,3 +272,24 @@ crate::native::inputs::required! {
         messages,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Base {
+        ollama ["ollama"],
+        ollama_com ["ollama.com"],
+    }
+    Data {
+        todos ["todos"],
+    }
+    ModelLower {
+        glm ["glm"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Msg {
+        reasoning_content_or_reasoning ["reasoning_content", "reasoning"],
+    }
+}

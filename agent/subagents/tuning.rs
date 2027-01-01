@@ -47,3 +47,10 @@ pub fn task_service_tier(word: &str, base: &Value, offers: &Value) -> Result<Val
         json!({"request_overrides":pin_child_service_tier(base,&fast),"service_tier":(tier!="normal").then_some(tier),"task_tier_overrides":fast}),
     )
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Creds {
+        provider_or_base_url ["provider", "base_url"],
+    }
+}

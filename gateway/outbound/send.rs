@@ -301,3 +301,21 @@ crate::native::inputs::required! {
         error,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    DotenvState {
+        present ["present"],
+    }
+    Result {
+        error ["error"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        error_or_warnings ["error", "warnings"],
+        success_or_error ["success", "error"],
+    }
+}

@@ -331,6 +331,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Vendor {
+        nvidia ["nvidia"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

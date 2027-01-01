@@ -189,3 +189,10 @@ crate::native::inputs::required! {
         path,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Params {
+        content_base64_or_data ["content_base64", "data"],
+    }
+}

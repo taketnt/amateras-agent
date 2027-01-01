@@ -80,3 +80,11 @@ crate::native::inputs::required! {
         prompt,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        help_or_provider_url_or_url ["help", "provider_url", "url"],
+        name_or_env_var ["name", "env_var"],
+    }
+}

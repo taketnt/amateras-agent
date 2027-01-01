@@ -341,3 +341,10 @@ crate::native::inputs::fields! {
 }
 
 pub const AUTO_CONTINUE_FRESHNESS_SECS_DEFAULT: usize = 60 * 60;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Config {
+        reset_from ["_reset_from"],
+    }
+}

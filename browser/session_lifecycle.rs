@@ -140,3 +140,10 @@ crate::native::inputs::required! {
         launcher_key,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Msg {
+        error ["error"],
+    }
+}

@@ -370,3 +370,13 @@ crate::native::inputs::required! {
         user,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ChInfo {
+        name_or_name_normalized ["name", "name_normalized"],
+    }
+    Origin {
+        chat_name_or_user_name ["chat_name", "user_name"],
+    }
+}

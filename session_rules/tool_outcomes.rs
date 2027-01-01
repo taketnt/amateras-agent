@@ -178,3 +178,10 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Envelope {
+        text_field ["text_field"],
+    }
+}

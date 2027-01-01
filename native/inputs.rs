@@ -77,3 +77,54 @@ macro_rules! required {
     };
 }
 pub(crate) use required;
+
+/// The operand determines whether membership checks an object key, an array
+/// element or a substring. Non-containers have no membership operation.
+pub fn contains_literal(container: &serde_json::Value, key: &str) -> Option<bool> {
+    use serde_json::Value;
+    match container {
+        Value::Object(map) => Some(map.contains_key(key)),
+        Value::Array(items) => Some(items.iter().any(|item| item == key)),
+        Value::String(text) => Some(text.contains(key)),
+        _ => None,
+    }
+}
+
+/// Ordered alternatives preserve the final value even if it is false or empty.
+pub fn first_available<'a>(obj: &'a serde_json::Value, keys: &[&str]) -> &'a serde_json::Value {
+    let mut last = &serde_json::Value::Null;
+    for key in keys {
+        last = obj.get(*key).unwrap_or(&serde_json::Value::Null);
+        if crate::native::json_truthy(last) {
+            break;
+        }
+    }
+    last
+}
+
+macro_rules! selectors {
+    (@module $module:ident; $($scope:ident { $($method:ident [$($key:literal),+],)+ })+) => {
+        pub mod $module {
+            $(
+                #[derive(Clone,Copy)]
+                pub struct $scope<'a>(pub &'a ::serde_json::Value);
+                impl<'a> $scope<'a> {
+                    $(
+                        $crate::native::inputs::selectors!(@method $module $method $($key),+);
+                    )+
+                }
+            )+
+        }
+    };
+    (@method membership $method:ident $key:literal)=>{
+        pub fn $method(self)->::std::option::Option<bool>{
+            $crate::native::inputs::contains_literal(self.0,$key)
+        }
+    };
+    (@method alternatives $method:ident $($key:literal),+)=>{
+        pub fn $method(self)->&'a ::serde_json::Value{
+            $crate::native::inputs::first_available(self.0,&[$($key),+])
+        }
+    };
+}
+pub(crate) use selectors;

@@ -128,6 +128,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Data {
+        action_or_decision ["action", "decision"],
+        message_or_reason ["message", "reason"],
+    }
+    Kwargs {
+        session_id_or_parent_session_id ["session_id", "parent_session_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

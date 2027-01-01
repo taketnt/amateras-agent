@@ -239,3 +239,10 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Enabled {
+        no_mcp ["no_mcp"],
+    }
+}

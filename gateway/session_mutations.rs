@@ -198,3 +198,19 @@ crate::native::inputs::required! {
         target_session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        request_id ["request_id"],
+    }
+    Payload {
+        project_membership ["project_membership"],
+    }
+    Prepared {
+        snapshot ["snapshot"],
+    }
+    Result {
+        effort ["effort"],
+    }
+}

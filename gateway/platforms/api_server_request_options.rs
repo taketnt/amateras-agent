@@ -153,3 +153,11 @@ crate::native::inputs::fields! {
         service_tier,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ModelOptions {
+        fast ["fast"],
+        service_tier ["service_tier"],
+    }
+}

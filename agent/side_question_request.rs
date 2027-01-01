@@ -92,3 +92,13 @@ crate::native::inputs::required! {
         function,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ApiKwargs {
+        web_search_options ["web_search_options"],
+    }
+    ExtraBody {
+        web_search_options ["web_search_options"],
+    }
+}

@@ -185,6 +185,13 @@ crate::native::inputs::fields! {
 
 pub const MAX_NEWER_RELEASE_CHECKS: usize = 3;
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        commit ["commit"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

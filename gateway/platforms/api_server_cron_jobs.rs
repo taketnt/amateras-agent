@@ -95,3 +95,11 @@ crate::native::inputs::required! {
         prompt,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Sanitized {
+        name ["name"],
+        prompt ["prompt"],
+    }
+}

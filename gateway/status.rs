@@ -151,3 +151,13 @@ crate::native::inputs::required! {
         platforms,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Cmdline {
+        gateway ["gateway"],
+    }
+    Filtered {
+        gateway ["gateway"],
+    }
+}

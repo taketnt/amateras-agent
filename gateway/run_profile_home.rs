@@ -56,3 +56,10 @@ pub fn completion_event_scope_or_refuse<T, R>(
         resolve_profile_home_for_source(owners, active, identity, profile, None, retiring).ok()?;
     Some(run(&home, owners.for_home(&home)?))
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Evt {
+        session_key_or_session_id ["session_key", "session_id"],
+    }
+}

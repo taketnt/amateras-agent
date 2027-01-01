@@ -161,6 +161,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Args {
+        session ["session"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

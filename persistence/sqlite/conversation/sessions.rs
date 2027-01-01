@@ -676,3 +676,13 @@ crate::native::inputs::required! {
         title,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Config {
+        fork_after_row_id ["_fork_after_row_id"],
+    }
+    Row {
+        unread ["unread"],
+    }
+}

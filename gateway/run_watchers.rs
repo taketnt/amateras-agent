@@ -180,3 +180,11 @@ impl Watchers {
 
 pub const SESSION_STORE_PRUNE_INTERVAL: f64 = 3600.0;
 pub const CACHE_EXPIRY_CONCURRENCY: usize = 3;
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Activity {
+        last_activity_desc_or_last_activity_description ["last_activity_desc", "last_activity_description"],
+        provenance_or_last_activity_provenance ["provenance", "last_activity_provenance"],
+    }
+}

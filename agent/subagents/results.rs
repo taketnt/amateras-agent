@@ -318,3 +318,10 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        schema_valid ["schema_valid"],
+    }
+}

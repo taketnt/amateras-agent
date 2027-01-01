@@ -155,3 +155,29 @@ crate::native::inputs::required! {
         cron_execution_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Normalized {
+        base_url ["base_url"],
+        context_from ["context_from"],
+        deliver ["deliver"],
+        enabled_toolsets ["enabled_toolsets"],
+        failure_deliver ["failure_deliver"],
+    }
+    Updates {
+        context_from ["context_from"],
+        skill ["skill"],
+        skills ["skills"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Job {
+        id_or_job_id ["id", "job_id"],
+    }
+    Session {
+        ended_at_or_last_active ["ended_at", "last_active"],
+    }
+}

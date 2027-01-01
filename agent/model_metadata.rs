@@ -654,6 +654,29 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Inferred {
+        ollama ["ollama"],
+    }
+    Key {
+        context_length ["context_length"],
+    }
+    Line {
+        num_ctx ["num_ctx"],
+    }
+    Lower {
+        moonshot ["moonshot"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Model {
+        key_or_id ["key", "id"],
+    }
+}
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

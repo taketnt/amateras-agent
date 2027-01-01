@@ -252,6 +252,15 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Parts {
+        ensurepip ["ensurepip"],
+        install ["install"],
+        pip ["pip"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

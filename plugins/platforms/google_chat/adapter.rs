@@ -987,3 +987,32 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    CeType {
+        created ["created"],
+        widget ["widget"],
+    }
+    Envelope {
+        event_type ["event_type"],
+        sender_email ["sender_email"],
+    }
+    Text {
+        connection ["connection"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Info {
+        spacetype_or_type ["spaceType", "type"],
+    }
+    Msg {
+        argumenttext_or_text ["argumentText", "text"],
+    }
+    Space {
+        displayname_or_name ["displayName", "name"],
+        type_or_spacetype ["type", "spaceType"],
+    }
+}

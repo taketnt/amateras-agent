@@ -829,3 +829,10 @@ crate::native::inputs::required! {
         messages,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Session {
+        last_active ["last_active"],
+    }
+}

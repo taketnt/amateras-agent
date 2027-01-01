@@ -246,6 +246,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Value {
+        error ["error"],
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

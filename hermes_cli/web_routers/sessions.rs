@@ -264,3 +264,13 @@ crate::native::inputs::required! {
         turn_started_at,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Encoded {
+        sa ["_sa"],
+    }
+    Row {
+        last_active ["last_active"],
+    }
+}

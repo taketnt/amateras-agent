@@ -297,3 +297,17 @@ crate::native::inputs::required! {
         session_key,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Kwargs {
+        result ["result"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Kwargs {
+        session_id_or_parent_session_id ["session_id", "parent_session_id"],
+    }
+}

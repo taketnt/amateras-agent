@@ -156,3 +156,10 @@ crate::native::inputs::required! {
         description,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Op {
+        content_or_new_text ["content", "new_text"],
+    }
+}

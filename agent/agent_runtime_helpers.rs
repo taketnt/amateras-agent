@@ -1134,6 +1134,49 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    ClientKwargs {
+        http_client ["http_client"],
+    }
+    Context {
+        message ["message"],
+        reset_at ["reset_at"],
+    }
+    ModelLower {
+        claude ["claude"],
+        moonshot ["moonshot"],
+        qwen ["qwen"],
+    }
+    Msg {
+        tool_calls ["tool_calls"],
+    }
+    Payload {
+        reset_at ["reset_at"],
+        resets_at ["resets_at"],
+    }
+    Rt {
+        runtime_capabilities ["runtime_capabilities"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Content {
+        text_or_content ["text", "content"],
+    }
+    Detail {
+        summary_or_thinking_or_content_or_text ["summary", "thinking", "content", "text"],
+    }
+    EffModel {
+        model_or_default ["model", "default"],
+    }
+    Payload {
+        code_or_type_or_error ["code", "type", "error"],
+        message_or_error_description ["message", "error_description"],
+    }
+}
+
 #[cfg(test)]
 mod repair_tests {
     use super::*;

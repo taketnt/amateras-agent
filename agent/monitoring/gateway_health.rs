@@ -365,3 +365,19 @@ crate::native::inputs::fields! {
         restart_requested,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Text {
+        sigint ["sigint"],
+        signal ["signal"],
+        sigterm ["sigterm"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Pdata {
+        error_code_or_error_message ["error_code", "error_message"],
+    }
+}

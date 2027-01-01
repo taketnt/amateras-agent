@@ -328,3 +328,14 @@ crate::native::inputs::required! {
         yolo,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        yolo_toggle ["yolo_toggle"],
+    }
+    Enabled {
+        discord ["discord"],
+        discord_admin ["discord_admin"],
+    }
+}

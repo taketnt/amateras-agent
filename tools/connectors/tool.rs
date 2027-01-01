@@ -154,3 +154,17 @@ crate::native::inputs::required! {
         unknown,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Parsed {
+        error ["error"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Row {
+        connector_or_name ["connector", "name"],
+    }
+}

@@ -236,3 +236,10 @@ crate::native::inputs::required! {
         message,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Lower {
+        grok ["grok"],
+    }
+}

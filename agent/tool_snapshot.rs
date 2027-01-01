@@ -524,3 +524,20 @@ crate::native::inputs::required! {
         owner,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Enabled {
+        context_engine ["context_engine"],
+    }
+    NameSet {
+        memory ["memory"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Identity {
+        sha_or_version ["sha", "version"],
+    }
+}

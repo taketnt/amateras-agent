@@ -127,6 +127,23 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Msg {
+        tool_calls ["tool_calls"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Call {
+        id_or_call_id ["id", "call_id"],
+    }
+    Message {
+        tool_calls_or_finish_reason ["tool_calls", "finish_reason"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

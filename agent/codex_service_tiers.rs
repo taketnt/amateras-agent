@@ -289,6 +289,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Levels {
+        persistent ["persistent"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -125,3 +125,13 @@ crate::native::inputs::required! {
         session_key,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Columns {
+        session_id ["session_id"],
+    }
+    Have {
+        profile_name ["profile_name"],
+    }
+}

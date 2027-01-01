@@ -199,6 +199,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Response {
+        pausing_or_already_stopping ["pausing", "already_stopping"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

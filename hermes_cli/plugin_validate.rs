@@ -338,6 +338,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        error ["error"],
+    }
+    Returns {
+        plugin_registration ["PluginRegistration"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

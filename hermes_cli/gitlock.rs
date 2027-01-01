@@ -256,6 +256,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Local {
+        maintenance_commit_graph_enabled ["maintenance.commit-graph.enabled"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -435,3 +435,10 @@ crate::native::inputs::required! {
         patch,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Present {
+        turn_exit_reason ["turn_exit_reason"],
+    }
+}

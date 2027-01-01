@@ -178,6 +178,24 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Available {
+        web ["web"],
+    }
+    UpdatedAvailable {
+        kanban ["kanban"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Item {
+        missing_vars_or_env_vars ["missing_vars", "env_vars"],
+        missing_vars_or_env_vars_or_name ["missing_vars", "env_vars", "name"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

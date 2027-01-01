@@ -61,3 +61,10 @@ crate::native::inputs::required! {
         worker_pid,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        error_or_final_response ["error", "final_response"],
+    }
+}

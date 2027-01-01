@@ -465,6 +465,17 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Message {
+        platform_message_id_or_event_id ["platform_message_id", "event_id"],
+        tool_name_or_name ["tool_name", "name"],
+    }
+    Session {
+        id_or_session_id ["id", "session_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

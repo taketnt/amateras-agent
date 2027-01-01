@@ -160,3 +160,10 @@ crate::native::inputs::required! {
         window,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Msg {
+        row_id ["_row_id"],
+    }
+}

@@ -245,3 +245,10 @@ crate::native::inputs::fields! {
         unmanaged_idle_exit_seconds,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Status {
+        current_tasks_or_leased_rooms ["current_tasks", "leased_rooms"],
+    }
+}

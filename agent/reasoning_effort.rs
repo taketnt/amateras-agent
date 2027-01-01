@@ -550,6 +550,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Bare {
+        gpt_5_6 ["gpt-5.6"],
+    }
+    Declared {
+        none ["none"],
+    }
+    Supported {
+        max ["max"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

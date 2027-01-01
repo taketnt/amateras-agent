@@ -332,3 +332,20 @@ crate::native::inputs::required! {
         params,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Resp {
+        error ["error"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Args {
+        agent_or_agent_name_or_name ["agent", "agent_name", "name"],
+        context_id_or_contextid ["context_id", "contextId"],
+        message_or_task ["message", "task"],
+        message_or_text_or_task ["message", "text", "task"],
+    }
+}

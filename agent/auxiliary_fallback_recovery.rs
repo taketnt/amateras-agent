@@ -195,3 +195,10 @@ crate::native::inputs::fields! {
         base_url || "",
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Kwargs {
+        max_tokens_or_max_completion_tokens ["max_tokens", "max_completion_tokens"],
+    }
+}

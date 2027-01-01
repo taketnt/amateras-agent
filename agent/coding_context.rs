@@ -360,6 +360,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    ValidToolNames {
+        todo_list ["todo_list"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

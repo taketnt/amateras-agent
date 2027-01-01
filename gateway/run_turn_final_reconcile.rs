@@ -189,3 +189,10 @@ crate::native::inputs::required! {
         already_sent,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        metadata ["metadata"],
+    }
+}

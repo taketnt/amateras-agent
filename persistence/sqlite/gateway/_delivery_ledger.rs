@@ -367,3 +367,11 @@ impl DeliveryObligationVerbs {
             .collect())
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Columns {
+        adapter_profile ["adapter_profile"],
+        routing_metadata ["routing_metadata"],
+    }
+}

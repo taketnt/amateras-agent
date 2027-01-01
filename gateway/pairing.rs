@@ -341,3 +341,11 @@ crate::native::inputs::required! {
         user_name,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        hash ["hash"],
+        salt ["salt"],
+    }
+}

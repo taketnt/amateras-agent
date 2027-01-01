@@ -44,3 +44,10 @@ crate::native::inputs::required! {
         repo,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Files {
+        skill_md ["SKILL.md"],
+    }
+}

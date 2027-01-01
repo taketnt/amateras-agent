@@ -332,3 +332,28 @@ crate::native::inputs::required! {
         followup,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    AppServerEfforts {
+        persistent ["persistent"],
+        ultra ["ultra"],
+    }
+    EventType {
+        delta ["delta"],
+        function_call ["function_call"],
+    }
+    ExtraBody {
+        prompt_cache_retention ["prompt_cache_retention"],
+    }
+    Sanitized {
+        prompt_cache_retention ["prompt_cache_retention"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Params {
+        delta_or_text ["delta", "text"],
+    }
+}

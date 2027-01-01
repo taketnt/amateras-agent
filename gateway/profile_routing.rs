@@ -174,3 +174,10 @@ crate::native::inputs::fields! {
         user_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        user_id ["user_id"],
+    }
+}

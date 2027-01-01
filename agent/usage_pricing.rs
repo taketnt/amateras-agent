@@ -275,3 +275,10 @@ pub fn matches_google_provider_names(value: &str) -> bool {
             | "vertex-ai"
     )
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Rejected {
+        request ["request"],
+    }
+}

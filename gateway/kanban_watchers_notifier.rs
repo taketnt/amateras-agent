@@ -439,3 +439,10 @@ crate::native::inputs::required! {
         thread_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Metadata {
+        scope_id_or_guild_id ["scope_id", "guild_id"],
+    }
+}

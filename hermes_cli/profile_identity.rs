@@ -107,3 +107,10 @@ crate::native::inputs::required! {
         migrated,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Answer {
+        error_or_message_or_detail ["error", "message", "detail"],
+    }
+}

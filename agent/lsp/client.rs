@@ -240,3 +240,10 @@ crate::native::inputs::required! {
         uri,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Msg {
+        error ["error"],
+    }
+}

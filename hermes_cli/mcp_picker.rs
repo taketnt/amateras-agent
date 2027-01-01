@@ -489,6 +489,25 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Raw {
+        config ["config"],
+        connect ["connect"],
+        error ["error"],
+        fail ["fail"],
+        lazy ["lazy"],
+        park ["park"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Cfg {
+        url_or_command ["url", "command"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

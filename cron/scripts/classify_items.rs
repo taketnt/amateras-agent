@@ -136,6 +136,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Item {
+        title_or_subject_or_summary ["title", "subject", "summary"],
+        url_or_link ["url", "link"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

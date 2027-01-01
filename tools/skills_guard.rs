@@ -172,3 +172,11 @@ crate::native::inputs::required! {
         marker,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Sev {
+        critical ["critical"],
+        high ["high"],
+    }
+}

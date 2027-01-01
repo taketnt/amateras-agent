@@ -47,3 +47,12 @@ pub const ORDERED_FTS5_SHADOW_SUFFIXES: &[&str] = &["content", "data", "docsize"
 pub const ORDERED_FTS_TRIGRAM_EXCLUDED_SOURCES: &[&str] = &["cron", "subagent"];
 
 pub const FTS_TOOL_CONTENT_PREFIX_CHARS: usize = 8_192;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Stored {
+        messages_fts ["messages_fts"],
+        messages_fts_src ["messages_fts_src"],
+        tool_name ["tool_name"],
+    }
+}

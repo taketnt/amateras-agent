@@ -177,3 +177,10 @@ crate::native::inputs::required! {
         said,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        picker ["picker"],
+    }
+}

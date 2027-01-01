@@ -471,3 +471,13 @@ crate::native::inputs::required! {
         items,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Branch {
+        const_field ["const"],
+    }
+    Value {
+        null ["null"],
+    }
+}

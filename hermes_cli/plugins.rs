@@ -238,3 +238,22 @@ crate::native::inputs::required! {
         error_context,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Blob {
+        toolset_default_platforms ["toolset_default_platforms"],
+    }
+    Result {
+        action ["action"],
+        decision ["decision"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        action_or_decision ["action", "decision"],
+        message_or_reason ["message", "reason"],
+    }
+}

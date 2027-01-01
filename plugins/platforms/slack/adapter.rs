@@ -606,3 +606,47 @@ crate::native::inputs::required! {
         channel_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ErrStr {
+        rate_limited ["rate_limited"],
+        ratelimited ["ratelimited"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Ch {
+        name_or_name_normalized ["name", "name_normalized"],
+    }
+    Event {
+        app_context_or_context ["app_context", "context"],
+        bot_id_or_bot_profile_or_subtype ["bot_id", "bot_profile", "subtype"],
+        channel_id_or_channel ["channel_id", "channel"],
+        channel_or_channel_id ["channel", "channel_id"],
+        context_or_app_context ["context", "app_context"],
+        team_or_team_id ["team", "team_id"],
+        user_or_user_id ["user", "user_id"],
+    }
+    First {
+        thread_ts_or_ts ["thread_ts", "ts"],
+    }
+    Md {
+        thread_id_or_thread_ts ["thread_id", "thread_ts"],
+        user_id_or_sender_id ["user_id", "sender_id"],
+    }
+    Metadata {
+        thread_id_or_thread_ts ["thread_id", "thread_ts"],
+    }
+    Payload {
+        team_id_or_team ["team_id", "team"],
+    }
+    Result {
+        message_ts_or_ts ["message_ts", "ts"],
+        ts_or_message_ts ["ts", "message_ts"],
+    }
+    Task {
+        id_or_task_id ["id", "task_id"],
+    }
+}

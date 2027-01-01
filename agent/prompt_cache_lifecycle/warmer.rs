@@ -194,3 +194,10 @@ crate::native::inputs::fields! {
 }
 
 pub const MISSED_ROUTES_MAX: usize = 1000;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ApiKwargs {
+        moa_prepared_request ["_moa_prepared_request"],
+    }
+}

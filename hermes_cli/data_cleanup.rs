@@ -192,6 +192,13 @@ pub fn remove_data(
     host.remove_verified(&lease, plan)
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Doc {
+        config_version ["_config_version"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

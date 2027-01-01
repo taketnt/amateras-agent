@@ -373,3 +373,16 @@ crate::native::inputs::required! {
         error,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Cfg {
+        url ["url"],
+    }
+    Config {
+        url ["url"],
+    }
+    ParkReason {
+        permanent ["permanent"],
+    }
+}

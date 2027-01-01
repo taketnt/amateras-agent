@@ -161,3 +161,66 @@ fn direct_gateway_fields_keep_empty_values() {
         assert!(Record(&data).run_id().is_err());
     }
 }
+
+#[test]
+fn aliases_preserve_final_false_and_original_keys() {
+    use amateras_agent::agent::chat_completion_helpers::alternatives::Payload;
+    let p =
+        json!({"code":0,"error_code":"","type":false,"error_description":"next","error":"last"});
+    assert_eq!(Payload(&p).code_or_error_code_or_type(), false);
+    assert!(std::ptr::eq(
+        Payload(&p).message_or_error_description_or_error(),
+        &p["error_description"]
+    ));
+    assert_eq!(Payload(&p).code_or_error_code(), "");
+}
+#[test]
+fn aliases_gateway_recovery() {
+    use amateras_agent::gateway::run::should_clear_resume_pending_after_turn as clear;
+    assert!(clear(
+        &json!({"completed":true,"failed":false,"partial":null,"error":""})
+    ));
+    for field in ["interrupted", "failed", "partial", "error"] {
+        assert!(!clear(&json!({(field):"stop"})));
+    }
+}
+#[test]
+fn aliases_model_default() {
+    use amateras_agent::hermes_cli::config::split_model_config_default as split;
+    for (input, m, p) in [
+        (json!(" demo "), "demo", ""),
+        (
+            json!({"model":"","default":"other","provider":" p "}),
+            "other",
+            "p",
+        ),
+        (json!({"model":"m","default":"alt"}), "m", ""),
+        (Value::Null, "", ""),
+    ] {
+        assert_eq!(split(&input), (String::from(m), String::from(p)));
+    }
+}
+#[test]
+fn membership_presence_is_independent_of_value() {
+    use amateras_agent::hermes_cli::config::{membership::Config, normalize_max_turns_config};
+    let body = json!({"agent":{"max_turns":null},"max_turns":9,"fallback_model":false});
+    assert_eq!(Config(&body).fallback_model(), Some(true));
+    assert_eq!(Config(&json!({})).max_turns(), Some(false));
+    assert_eq!(
+        normalize_max_turns_config(body)["agent"]["max_turns"],
+        Value::Null
+    );
+}
+#[test]
+fn membership_container_types() {
+    use amateras_agent::gateway::run::membership::Msg;
+    for (obj, found) in [
+        (json!({"tool_calls":null}), Some(true)),
+        (json!(["tool_calls"]), Some(true)),
+        (json!(["tool_calls_and_more"]), Some(false)),
+        (json!("tool_calls_and_more"), Some(true)),
+        (Value::Null, None),
+    ] {
+        assert_eq!(Msg(&obj).tool_calls(), found);
+    }
+}

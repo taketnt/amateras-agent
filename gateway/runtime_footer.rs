@@ -222,3 +222,10 @@ crate::native::inputs::required! {
         fields,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Section {
+        enabled ["enabled"],
+    }
+}

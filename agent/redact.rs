@@ -298,3 +298,11 @@ pub fn matches_file_read_commands(value: &str) -> bool {
 }
 
 pub const REDACT_WALK_MAX_DEPTH: usize = 320;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Text {
+        ey_j ["eyJ"],
+        ls0t_ls1_crud_jti ["LS0tLS1CRUdJTi"],
+    }
+}

@@ -180,3 +180,11 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_EXCUSABLE_SEGMENTS: usize = 2000;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Rest {
+        foreach ["foreach"],
+        logs ["logs"],
+    }
+}

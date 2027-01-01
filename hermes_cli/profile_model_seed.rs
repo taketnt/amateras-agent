@@ -270,6 +270,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Seed {
+        custom_providers ["custom_providers"],
+        providers ["providers"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

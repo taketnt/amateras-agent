@@ -352,6 +352,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Row {
+        automation_or_input_id ["automation", "input_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

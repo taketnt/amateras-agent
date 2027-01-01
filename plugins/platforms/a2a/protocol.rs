@@ -542,3 +542,18 @@ crate::native::inputs::required! {
         file_with_uri ["fileWithUri"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        owner ["owner"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Part {
+        filename_or_name ["filename", "name"],
+        mediatype_or_mimetype ["mediaType", "mimeType"],
+    }
+}

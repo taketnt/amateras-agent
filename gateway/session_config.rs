@@ -255,3 +255,13 @@ crate::native::inputs::required! {
         display,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        cwd ["cwd"],
+    }
+    Result {
+        display ["display"],
+    }
+}

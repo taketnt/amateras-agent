@@ -325,6 +325,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Row {
+        row_id ["_row_id"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Msg {
+        platform_message_id_or_message_id ["platform_message_id", "message_id"],
+    }
+}
+
 #[cfg(test)]
 mod session_diagnostic_tests {
     use super::*;

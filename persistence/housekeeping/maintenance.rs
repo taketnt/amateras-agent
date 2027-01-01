@@ -996,6 +996,16 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Fields {
+        end_reason ["end_reason"],
+        message_count ["message_count"],
+        parent_session_id ["parent_session_id"],
+        source ["source"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

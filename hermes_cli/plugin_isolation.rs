@@ -139,6 +139,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Host {
+        launcher ["launcher"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

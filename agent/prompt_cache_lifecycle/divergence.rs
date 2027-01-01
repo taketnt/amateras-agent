@@ -229,3 +229,20 @@ crate::native::inputs::required! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Value {
+        type_field ["type"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ApiKwargs {
+        model_or_modelid ["model", "modelId"],
+    }
+    Item {
+        role_or_type ["role", "type"],
+    }
+}

@@ -37,3 +37,10 @@ crate::native::inputs::required! {
         restart_pid,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Record {
+        restart_pid ["restart_pid"],
+    }
+}

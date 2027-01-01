@@ -279,3 +279,11 @@ crate::native::inputs::required! {
         timeout,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Args {
+        code ["code"],
+        command ["command"],
+    }
+}

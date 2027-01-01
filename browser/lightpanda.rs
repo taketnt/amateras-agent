@@ -103,3 +103,10 @@ crate::native::inputs::fields! {
 pub const READY_TIMEOUT_S: f64 = 10.0;
 pub const POLL_INTERVAL_S: f64 = 0.1;
 pub const STDERR_TAIL_LIMIT: usize = 2000;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Cmdline {
+        serve ["serve"],
+    }
+}

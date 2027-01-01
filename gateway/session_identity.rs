@@ -128,3 +128,10 @@ pub fn restore_identity(
 crate::native::failure::named! {
     IdentityUnresolved: ["RuntimeError", "Exception"],
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Identity {
+        capabilities ["capabilities"],
+    }
+}

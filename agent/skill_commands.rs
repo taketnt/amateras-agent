@@ -273,3 +273,10 @@ crate::native::inputs::required! {
         skill_dir,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    LoadedSkill {
+        raw_content_or_content ["raw_content", "content"],
+    }
+}

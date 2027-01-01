@@ -241,6 +241,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Answer {
+        uninspectable ["uninspectable"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

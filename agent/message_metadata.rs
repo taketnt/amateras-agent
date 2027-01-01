@@ -133,6 +133,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ToolRow {
+        tool_name_or_name ["tool_name", "name"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

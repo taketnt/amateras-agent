@@ -234,3 +234,10 @@ crate::native::inputs::required! {
         orphan_end_grace_s,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Sessions {
+        orphan_end_grace_s ["orphan_end_grace_s"],
+    }
+}

@@ -184,6 +184,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        store_pause ["store_pause"],
+    }
+}
+
 #[cfg(test)]
 mod identify_tests {
     use super::*;

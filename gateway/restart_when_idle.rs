@@ -295,3 +295,14 @@ crate::native::inputs::required! {
         session_key,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Evt {
+        delegation_id_or_session_id ["delegation_id", "session_id"],
+        parent_session_id_or_session_key ["parent_session_id", "session_key"],
+    }
+    Record {
+        parent_session_id_or_session_key ["parent_session_id", "session_key"],
+    }
+}

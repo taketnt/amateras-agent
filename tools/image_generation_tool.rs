@@ -161,3 +161,25 @@ crate::native::inputs::required! {
         image,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Img {
+        url ["url"],
+    }
+    Kwargs {
+        image_url ["image_url"],
+        reference_image_urls ["reference_image_urls"],
+    }
+    Result {
+        image ["image"],
+        images ["images"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Sources {
+        image_url_or_reference_image_urls ["image_url", "reference_image_urls"],
+    }
+}

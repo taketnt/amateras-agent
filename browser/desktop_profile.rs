@@ -71,3 +71,10 @@ pub fn dock_exec_line(exe: &Path, state: &Path) -> Option<String> {
     }
     Some(line)
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Exe {
+        headless_shell ["headless_shell"],
+    }
+}

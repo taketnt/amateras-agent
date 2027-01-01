@@ -328,6 +328,18 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Kwargs {
+        parent_agent ["parent_agent"],
+    }
+    Parsed {
+        error ["error"],
+        result ["result"],
+        structured_content ["structuredContent"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

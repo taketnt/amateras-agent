@@ -511,3 +511,10 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Receipt {
+        legacy_session_id ["legacy_session_id"],
+    }
+}

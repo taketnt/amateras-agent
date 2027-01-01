@@ -453,6 +453,30 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Lower {
+        django ["django"],
+        fastapi ["fastapi"],
+        flask ["flask"],
+        uvicorn ["uvicorn"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Raw {
+        bootstrap_or_installcommands ["bootstrap", "installCommands"],
+        build_or_buildcommands ["build", "buildCommands"],
+        kind_or_appkind ["kind", "appKind"],
+        name_or_applabel ["name", "appLabel"],
+        port_or_startport ["port", "startPort"],
+        readinesspath_or_readiness_path ["readinessPath", "readiness_path"],
+        start_or_startcommand ["start", "startCommand"],
+        test_or_testcommands ["test", "testCommands"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

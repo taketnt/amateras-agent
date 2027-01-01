@@ -316,3 +316,11 @@ crate::native::inputs::required! {
         title,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        display_metadata ["display_metadata"],
+        source ["source"],
+    }
+}

@@ -630,6 +630,43 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Existing {
+        model ["model"],
+    }
+    Moa {
+        reference_models ["reference_models"],
+    }
+    Offered {
+        connections ["connections"],
+    }
+    PluginsCfg {
+        enabled ["enabled"],
+    }
+    Raw {
+        bot_chat_delivery_timeout_seconds ["bot_chat_delivery_timeout_seconds"],
+        multiplex_profile_allowlist ["multiplex_profile_allowlist"],
+        ttl_minutes ["ttl_minutes"],
+    }
+    RawDeleg {
+        max_async_children ["max_async_children"],
+    }
+    Results {
+        failed_step ["failed_step"],
+    }
+    Sub {
+        write_mode ["write_mode"],
+    }
+    Target {
+        tool_progress ["tool_progress"],
+    }
+    Toolsets {
+        bfl ["bfl"],
+        connections ["connections"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

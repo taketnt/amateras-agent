@@ -231,3 +231,17 @@ pub const LEAN_TAIL_DEMOTE_MIN_CHARS: usize = 1_500;
 pub const TAIL_MAX_THRESHOLD_FRACTION: f64 = 0.50;
 pub const MARGINAL_HEADROOM_FRACTION: f64 = 0.10;
 pub const LARGE_INPUT_FRACTION: f64 = 0.25;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Snapshot {
+        summary_failure_cooldown_until ["_summary_failure_cooldown_until"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Msg {
+        reasoning_or_reasoning_content ["reasoning", "reasoning_content"],
+    }
+}

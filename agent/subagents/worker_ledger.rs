@@ -163,3 +163,10 @@ crate::native::inputs::required! {
         task,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Receipt {
+        refused ["refused"],
+    }
+}

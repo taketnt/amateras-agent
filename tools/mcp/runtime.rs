@@ -287,3 +287,10 @@ crate::native::inputs::fields! {
         exception,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ParkReason {
+        permanent ["permanent"],
+    }
+}

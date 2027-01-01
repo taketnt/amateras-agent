@@ -241,3 +241,10 @@ crate::native::inputs::required! {
         user_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Body {
+        id_or_session_id ["id", "session_id"],
+    }
+}

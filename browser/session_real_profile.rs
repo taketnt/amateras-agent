@@ -47,6 +47,13 @@ pub const MIN_SURVIVING_COOKIE_SHARE: f64 = 0.1;
 pub const CHROME_EPOCH_OFFSET_S: u64 = 11644473600;
 pub const JAR_QUERY_TIMEOUT_S: f64 = 10.0;
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Msg {
+        error ["error"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

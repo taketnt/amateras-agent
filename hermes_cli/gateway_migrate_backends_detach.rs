@@ -240,6 +240,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Manifest {
+        finished_at_or_started_at ["finished_at", "started_at"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -184,3 +184,12 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_CONFIGS: usize = 16;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Tool {
+        basedpyright ["basedpyright"],
+        pyright ["pyright"],
+        ty ["ty"],
+    }
+}

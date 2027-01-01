@@ -469,6 +469,17 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Obj {
+        issidechain_or_ismeta ["isSidechain", "isMeta"],
+    }
+    Payload {
+        name_or_tool ["name", "tool"],
+        session_id_or_id ["session_id", "id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

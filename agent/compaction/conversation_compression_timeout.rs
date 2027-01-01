@@ -264,3 +264,10 @@ crate::native::inputs::required! {
         label,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        api_mode_or_transport ["api_mode", "transport"],
+    }
+}

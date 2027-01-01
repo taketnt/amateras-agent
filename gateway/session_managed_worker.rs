@@ -300,3 +300,12 @@ crate::native::inputs::required! {
         yolo,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Turn {
+        automation_kind ["automation_kind"],
+        display_v1 ["display_v1"],
+        surface_v1 ["surface_v1"],
+    }
+}

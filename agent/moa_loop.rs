@@ -175,3 +175,13 @@ crate::native::inputs::required! {
         messages,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Pending {
+        aggregator_input_messages ["aggregator_input_messages"],
+    }
+    Runtime {
+        cache_disabled ["_cache_disabled"],
+    }
+}

@@ -215,3 +215,10 @@ crate::native::inputs::required! {
         start,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        cwd_fallback ["cwd_fallback"],
+    }
+}

@@ -894,6 +894,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        name ["name"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

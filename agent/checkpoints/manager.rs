@@ -332,6 +332,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Meta {
+        workdir ["workdir"],
+    }
+    Ts {
+        t ["T"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -202,6 +202,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Activation {
+        name_or_key ["name", "key"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

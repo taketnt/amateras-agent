@@ -3138,6 +3138,31 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Rep {
+        completed ["completed"],
+    }
+    Schedule {
+        t ["T"],
+    }
+    Updates {
+        jitter_seconds ["jitter_seconds"],
+        model ["model"],
+        pinned ["pinned"],
+        repeat ["repeat"],
+        schedule ["schedule"],
+        timezone ["timezone"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Job {
+        name_or_id ["name", "id"],
+    }
+}
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

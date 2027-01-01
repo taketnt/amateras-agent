@@ -154,6 +154,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Item {
+        id ["id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -183,3 +183,10 @@ crate::native::inputs::required! {
         is_bot,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Provenance {
+        relay ["relay"],
+    }
+}

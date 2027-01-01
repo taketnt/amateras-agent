@@ -872,3 +872,11 @@ crate::native::inputs::fields! {
         id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Content {
+        downloadurl_or_download_url ["downloadUrl", "download_url"],
+        filetype_or_file_type ["fileType", "file_type"],
+    }
+}

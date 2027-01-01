@@ -479,6 +479,19 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Message {
+        created_at_or_timestamp ["created_at", "timestamp"],
+        name_or_tool_name ["name", "tool_name"],
+    }
+    Session {
+        id_or_session_id ["id", "session_id"],
+        last_active_or_updated_at ["last_active", "updated_at"],
+        started_at_or_created_at ["started_at", "created_at"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

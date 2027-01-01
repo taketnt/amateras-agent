@@ -220,6 +220,19 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Block {
+        enabled ["enabled"],
+    }
+    Gateway {
+        platforms ["platforms"],
+    }
+    Raw {
+        platforms ["platforms"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

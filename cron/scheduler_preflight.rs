@@ -203,6 +203,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Payload {
+        setup_needed_or_readiness_status ["setup_needed", "readiness_status"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

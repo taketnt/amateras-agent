@@ -1013,6 +1013,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        truncated_or_exit_reason ["truncated", "exit_reason"],
+    }
+    Evt {
+        owner_task_id_or_task_id ["owner_task_id", "task_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

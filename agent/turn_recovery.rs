@@ -869,6 +869,17 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Message {
+        reasoning_details ["reasoning_details"],
+    }
+    Text {
+        dimension ["dimension"],
+        image ["image"],
+    }
+}
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

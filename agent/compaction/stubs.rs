@@ -662,3 +662,21 @@ crate::native::inputs::required! {
         content,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        status ["status"],
+        user_response ["user_response"],
+    }
+    Payload {
+        user_response ["user_response"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    First {
+        url_or_href ["url", "href"],
+    }
+}

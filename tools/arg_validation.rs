@@ -240,3 +240,10 @@ crate::native::inputs::required! {
         properties,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Unknown {
+        arguments ["arguments"],
+    }
+}

@@ -166,6 +166,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Window {
+        intersection_observer ["IntersectionObserver"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Msg {
+        reasoning_or_reasoning_content ["reasoning", "reasoning_content"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -83,3 +83,10 @@ crate::native::inputs::fields! {
         url,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        skills ["skills"],
+    }
+}

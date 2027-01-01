@@ -132,3 +132,10 @@ crate::native::inputs::required! {
         reasoning_details,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Response {
+        output ["output"],
+    }
+}

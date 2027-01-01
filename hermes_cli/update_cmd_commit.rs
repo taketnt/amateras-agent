@@ -250,6 +250,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Declared {
+        update_startup_files ["update-startup-files"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

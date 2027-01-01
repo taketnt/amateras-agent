@@ -480,3 +480,20 @@ crate::native::inputs::required! {
         image_url,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        written_at ["written_at"],
+    }
+    Node {
+        type_field ["type"],
+    }
+    Normalized {
+        properties ["properties"],
+    }
+    Repaired {
+        properties ["properties"],
+        required ["required"],
+    }
+}

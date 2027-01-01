@@ -134,3 +134,21 @@ crate::native::inputs::required! {
         value,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Msg {
+        error ["error"],
+        id ["id"],
+    }
+    ResultObj {
+        value ["value"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ResultObj {
+        description_or_unserializablevalue ["description", "unserializableValue"],
+    }
+}

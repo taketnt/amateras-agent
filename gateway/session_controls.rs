@@ -406,3 +406,31 @@ crate::native::inputs::required! {
         result,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Identity {
+        capabilities ["capabilities"],
+    }
+    Params {
+        attachments ["attachments"],
+        include ["include"],
+        latest ["latest"],
+        scope ["scope"],
+        skills ["skills"],
+        title ["title"],
+    }
+    Row {
+        row_id ["row_id"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Params {
+        submission_id_or_input_id ["submission_id", "input_id"],
+    }
+    Row {
+        hidden_or_archived ["hidden", "archived"],
+    }
+}

@@ -172,6 +172,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Browser {
+        backend ["backend"],
+        extension_control ["extension_control"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

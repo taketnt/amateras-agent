@@ -61,3 +61,11 @@ crate::native::inputs::required! {
         mode,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Values {
+        accent ["accent"],
+        mode ["mode"],
+    }
+}

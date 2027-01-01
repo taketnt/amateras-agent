@@ -322,3 +322,10 @@ crate::native::inputs::required! {
         reply_to,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Error {
+        disk ["disk"],
+    }
+}

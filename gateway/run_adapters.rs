@@ -258,3 +258,10 @@ crate::native::inputs::required! {
         next_retry,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Info {
+        paused_or_deferred_install ["paused", "deferred_install"],
+    }
+}

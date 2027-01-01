@@ -215,3 +215,10 @@ crate::native::inputs::required! {
         toolset,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ModelCfg {
+        default_or_model ["default", "model"],
+    }
+}

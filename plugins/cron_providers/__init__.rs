@@ -136,3 +136,11 @@ pub fn load_cron_scheduler<S: CronScheduler>(
     }
     factory(&provider)
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Source {
+        cron_scheduler ["CronScheduler"],
+        register_cron_scheduler ["register_cron_scheduler"],
+    }
+}

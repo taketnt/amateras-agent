@@ -434,3 +434,19 @@ crate::native::inputs::required! {
         user_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Envelope {
+        media ["media"],
+    }
+    Payload {
+        native_text_v1 ["native_text_v1"],
+    }
+    Prior {
+        user_name ["user_name"],
+    }
+    Retained {
+        native_text_v1 ["native_text_v1"],
+    }
+}

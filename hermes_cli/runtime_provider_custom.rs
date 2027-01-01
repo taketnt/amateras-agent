@@ -230,6 +230,21 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    CustomProvider {
+        provider_key_or_name ["provider_key", "name"],
+    }
+    Entry {
+        api_mode_or_transport ["api_mode", "transport"],
+        api_or_url_or_base_url ["api", "url", "base_url"],
+        provider_key_or_name ["provider_key", "name"],
+    }
+    Item {
+        id_or_name ["id", "name"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

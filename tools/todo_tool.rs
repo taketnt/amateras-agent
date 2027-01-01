@@ -247,3 +247,13 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    RawArgs {
+        todo ["todo"],
+    }
+    Statuses {
+        in_progress ["in_progress"],
+    }
+}

@@ -496,3 +496,16 @@ crate::native::inputs::required! {
         pricing,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Item {
+        cache_control ["cache_control"],
+    }
+    Msg {
+        cache_control ["cache_control"],
+    }
+    Part {
+        cache_control ["cache_control"],
+    }
+}

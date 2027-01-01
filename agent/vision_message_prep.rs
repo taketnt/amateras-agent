@@ -275,6 +275,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Host {
+        dashscope ["dashscope"],
+        minimax ["minimax"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

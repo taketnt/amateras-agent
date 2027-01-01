@@ -197,3 +197,22 @@ crate::native::inputs::required! {
         mcp_servers,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Config {
+        agent ["agent"],
+    }
+    Live {
+        mcp_servers ["mcp_servers"],
+    }
+    Picked {
+        reasoning ["reasoning"],
+        workspace ["workspace"],
+    }
+    Request {
+        max_turns ["max_turns"],
+        reasoning ["reasoning"],
+        toolsets ["toolsets"],
+    }
+}

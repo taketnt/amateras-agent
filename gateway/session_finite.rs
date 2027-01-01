@@ -156,3 +156,11 @@ crate::native::inputs::required! {
         payload,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        finite ["finite"],
+        unattended ["unattended"],
+    }
+}

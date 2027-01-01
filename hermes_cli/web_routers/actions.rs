@@ -94,3 +94,10 @@ crate::native::inputs::required! {
         waiting_for_idle,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Response {
+        action_id ["action_id"],
+    }
+}

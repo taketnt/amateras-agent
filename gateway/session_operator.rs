@@ -102,3 +102,10 @@ crate::native::inputs::required! {
         request_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        local_operator_v1 ["local_operator_v1"],
+    }
+}

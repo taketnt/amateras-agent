@@ -185,3 +185,13 @@ crate::native::inputs::required! {
         runtime,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        failed_or_error ["failed", "error"],
+    }
+    Settings {
+        route_or_requested_runtime ["route", "requested_runtime"],
+    }
+}

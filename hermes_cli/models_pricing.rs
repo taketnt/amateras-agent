@@ -166,6 +166,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    OrigEntry {
+        prompt_or_completion ["prompt", "completion"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

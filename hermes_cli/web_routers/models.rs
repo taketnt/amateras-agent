@@ -108,3 +108,10 @@ crate::native::inputs::required! {
         moa,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ExistingMoa {
+        privacy_filter ["privacy_filter"],
+    }
+}

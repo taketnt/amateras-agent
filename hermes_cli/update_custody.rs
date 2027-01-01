@@ -118,6 +118,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Kwargs {
+        preexec_fn ["preexec_fn"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

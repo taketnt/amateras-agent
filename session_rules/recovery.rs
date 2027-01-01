@@ -460,6 +460,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Aliased {
+        call_id ["call_id"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Row {
+        tool_name_or_name ["tool_name", "name"],
+    }
+}
+
 #[cfg(test)]
 mod wire_ownership_tests {
     use super::*;

@@ -148,3 +148,10 @@ crate::native::inputs::fields! {
         session_id || "",
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Record {
+        retry_admission_id_or_admission_id ["retry_admission_id", "admission_id"],
+    }
+}

@@ -415,3 +415,24 @@ crate::native::inputs::required! {
         minimum,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Choice {
+        const_field ["const"],
+    }
+    Choices {
+        allow_once ["allow_once"],
+    }
+    Spec {
+        maximum ["maximum"],
+        minimum ["minimum"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Spec {
+        oneof_or_anyof ["oneOf", "anyOf"],
+    }
+}

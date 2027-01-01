@@ -108,3 +108,10 @@ crate::native::inputs::required! {
         blocks,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    FileObj {
+        name_or_title_or_id ["name", "title", "id"],
+    }
+}

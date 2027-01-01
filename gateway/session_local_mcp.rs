@@ -183,3 +183,16 @@ crate::native::inputs::required! {
         url,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        names ["names"],
+    }
+    Gated {
+        snapshot ["snapshot"],
+    }
+    Payload {
+        mcp_servers ["mcp_servers"],
+    }
+}

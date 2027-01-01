@@ -447,6 +447,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Item {
+        alias ["alias"],
+        to ["to"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

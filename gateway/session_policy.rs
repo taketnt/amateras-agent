@@ -412,3 +412,41 @@ crate::native::inputs::required! {
         service_tier,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Current {
+        workspace_key ["workspace_key"],
+    }
+    Explicit {
+        desktop_ui ["desktop_ui"],
+    }
+    Params {
+        base_url ["base_url"],
+        client ["client"],
+        client_env ["client_env"],
+        cwd ["cwd"],
+        max_turns ["max_turns"],
+        model ["model"],
+        project_id ["project_id"],
+        provider ["provider"],
+        reasoning ["reasoning"],
+        row_cwd ["row_cwd"],
+        run_budget ["run_budget"],
+        service_tier ["service_tier"],
+        skills ["skills"],
+        toolsets ["toolsets"],
+    }
+    Request {
+        reasoning ["reasoning"],
+        service_tier ["service_tier"],
+        toolsets ["toolsets"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Block {
+        default_or_model ["default", "model"],
+    }
+}

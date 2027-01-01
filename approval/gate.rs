@@ -222,3 +222,13 @@ crate::native::inputs::required! {
         command_allowlist,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Effective {
+        command_allowlist ["command_allowlist"],
+    }
+    Fmt {
+        reason ["reason"],
+    }
+}

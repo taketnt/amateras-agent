@@ -1009,3 +1009,21 @@ crate::native::inputs::required! {
         total_count,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        bytes_written ["bytes_written"],
+    }
+    Payload {
+        exit_code ["exit_code"],
+        result ["result"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Error {
+        message_or_code ["message", "code"],
+    }
+}

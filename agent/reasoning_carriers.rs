@@ -455,6 +455,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Block {
+        thinking_or_text ["thinking", "text"],
+    }
+}
+
 #[cfg(test)]
 mod wire_tests {
     use super::*;

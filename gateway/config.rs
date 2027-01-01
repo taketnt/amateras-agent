@@ -431,3 +431,11 @@ crate::native::inputs::required! {
         idle_compact_after_seconds,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        enabled ["enabled"],
+        sessions_dir ["sessions_dir"],
+    }
+}

@@ -826,3 +826,30 @@ crate::native::inputs::required! {
         model_options,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Body {
+        archived ["archived"],
+        title ["title"],
+        unread ["unread"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Body {
+        id_or_session_id ["id", "session_id"],
+        message_or_input ["message", "input"],
+        model_or_model_id ["model", "model_id"],
+        provider_or_provider_id ["provider", "provider_id"],
+        system_message_or_instructions ["system_message", "instructions"],
+    }
+    Payload {
+        model_or_model_id_or_effective_model ["model", "model_id", "effective_model"],
+        provider_or_provider_id_or_effective_provider ["provider", "provider_id", "effective_provider"],
+    }
+    Requested {
+        model_or_provider ["model", "provider"],
+    }
+}

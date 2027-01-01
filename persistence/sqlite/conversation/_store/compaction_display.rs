@@ -373,3 +373,10 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Row {
+        absorbed_message_uids ["absorbed_message_uids"],
+    }
+}

@@ -323,6 +323,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Identity {
+        listener_pid ["listener_pid"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Active {
+        posix_units_or_unmapped ["posix_units", "unmapped"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

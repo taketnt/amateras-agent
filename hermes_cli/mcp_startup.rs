@@ -392,6 +392,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Names {
+        all ["all"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        connected_or_status ["connected", "status"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

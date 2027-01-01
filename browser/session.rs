@@ -133,3 +133,10 @@ crate::native::inputs::required! {
         real_profile_choice,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    SessionInfo {
+        real_profile_choice ["real_profile_choice"],
+    }
+}

@@ -255,6 +255,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    GatewayRestart {
+        incomplete_or_phase_error ["incomplete", "phase_error"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

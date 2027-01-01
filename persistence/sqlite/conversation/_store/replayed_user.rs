@@ -141,3 +141,13 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Msg {
+        content_or_tool_calls ["content", "tool_calls"],
+    }
+    Prev {
+        content_or_tool_calls ["content", "tool_calls"],
+    }
+}

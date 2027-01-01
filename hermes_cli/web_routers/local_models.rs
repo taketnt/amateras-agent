@@ -171,3 +171,17 @@ crate::native::inputs::required! {
         start_window_label,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Running {
+        resume ["resume"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ModelSection {
+        default_or_name ["default", "name"],
+    }
+}

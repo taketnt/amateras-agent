@@ -126,3 +126,10 @@ crate::native::inputs::required! {
         target_session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Turn {
+        media ["media"],
+    }
+}

@@ -127,3 +127,11 @@ crate::native::inputs::required! {
         data,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        content_sha256 ["content_sha256"],
+        final_url ["final_url"],
+    }
+}

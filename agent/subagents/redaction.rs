@@ -114,3 +114,10 @@ crate::native::inputs::fields! {
         summary,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Result {
+        schema_valid ["schema_valid"],
+    }
+}

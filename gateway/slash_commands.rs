@@ -287,3 +287,21 @@ crate::native::inputs::required! {
         thread_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Args {
+        all ["all"],
+    }
+    Choices {
+        always ["always"],
+        session ["session"],
+    }
+    Every {
+        default_field ["default"],
+    }
+    Words {
+        local ["local"],
+        upload ["upload"],
+    }
+}

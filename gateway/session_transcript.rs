@@ -176,3 +176,10 @@ crate::native::inputs::required! {
         timestamp,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Message {
+        platform_message_id_or_message_id ["platform_message_id", "message_id"],
+    }
+}

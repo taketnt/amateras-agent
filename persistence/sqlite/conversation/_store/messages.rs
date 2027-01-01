@@ -476,3 +476,10 @@ crate::native::inputs::required! {
         tool_calls,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Msg {
+        platform_message_id_or_message_id ["platform_message_id", "message_id"],
+    }
+}

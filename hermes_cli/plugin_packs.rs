@@ -237,6 +237,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Item {
+        name_or_repo ["name", "repo"],
+        ref_or_version ["ref", "version"],
+        repo_or_source ["repo", "source"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -177,3 +177,10 @@ crate::native::inputs::required! {
         yolo,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        yolo_toggle ["yolo_toggle"],
+    }
+}

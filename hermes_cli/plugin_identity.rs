@@ -235,6 +235,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Shared {
+        dirs ["dirs"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

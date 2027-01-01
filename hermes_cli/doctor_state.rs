@@ -231,6 +231,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Stats {
+        fts_rebuild_pending_or_fts_teardown_pending ["fts_rebuild_pending", "fts_teardown_pending"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -92,6 +92,13 @@ pub fn restart_watcher_env(home: &Path, approved: &Variables) -> Result<Variable
     Ok(env)
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Argv {
+        gateway ["gateway"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

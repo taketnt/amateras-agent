@@ -311,3 +311,10 @@ crate::native::inputs::required! {
         title_preview,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Committed {
+        title_preview_or_reply_to ["title_preview", "reply_to"],
+    }
+}

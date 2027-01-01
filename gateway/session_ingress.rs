@@ -369,3 +369,14 @@ crate::native::inputs::required! {
         payload,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Captured {
+        session_usage ["session_usage"],
+    }
+    Payload {
+        kanban_card_v1 ["kanban_card_v1"],
+        native_text_v1 ["native_text_v1"],
+    }
+}

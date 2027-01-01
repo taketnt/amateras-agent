@@ -100,6 +100,17 @@ crate::native::inputs::fields! {
 
 pub const REASONING_CAPS_DISK_TTL_SECONDS: usize = 24 * 3600;
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Caps {
+        supports_reasoning ["supports_reasoning"],
+        supports_video ["supports_video"],
+    }
+    Params {
+        reasoning ["reasoning"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

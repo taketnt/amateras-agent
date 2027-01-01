@@ -10,3 +10,10 @@ pub fn chat_start_failure_message(reason: &str, full: bool) -> &'static str {
         "The terminal process could not be launched."
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Text {
+        node_js ["Node.js"],
+    }
+}

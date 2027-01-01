@@ -131,3 +131,10 @@ crate::native::inputs::required! {
         url,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Value {
+        url_or_href ["url", "href"],
+    }
+}

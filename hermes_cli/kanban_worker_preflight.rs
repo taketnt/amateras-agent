@@ -305,6 +305,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Held {
+        default_or_model ["default", "model"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

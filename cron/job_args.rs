@@ -559,6 +559,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Job {
+        monitor_script_or_monitor_url ["monitor_script", "monitor_url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

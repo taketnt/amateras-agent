@@ -924,3 +924,17 @@ crate::native::inputs::required! {
         non_interactive_hard_stop_enabled,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        error ["error"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Data {
+        error_or_message ["error", "message"],
+    }
+}

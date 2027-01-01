@@ -204,3 +204,11 @@ crate::native::inputs::required! {
         prompt_cache_warm_until,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Stats {
+        input_tokens_or_prompt_tokens ["input_tokens", "prompt_tokens"],
+        output_tokens_or_completion_tokens ["output_tokens", "completion_tokens"],
+    }
+}

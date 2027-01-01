@@ -254,3 +254,10 @@ crate::native::inputs::fields! {
         skipped,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        metadata ["metadata"],
+    }
+}

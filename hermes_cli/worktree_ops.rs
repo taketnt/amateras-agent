@@ -263,6 +263,13 @@ pub const REPACK_TIMEOUT: usize = 1800;
 pub const REPACK_MIN_INTERVAL: usize = 6 * 3600;
 pub const WORKTREE_MERGE_CACHE_MAX: usize = 1000;
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Names {
+        origin ["origin"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

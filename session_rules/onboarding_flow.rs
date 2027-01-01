@@ -634,6 +634,23 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Answer {
+        connected ["connected"],
+    }
+    Result {
+        connected ["connected"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        applied_or_picked ["applied", "picked"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Event::*, *};

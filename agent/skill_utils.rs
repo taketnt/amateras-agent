@@ -655,3 +655,10 @@ crate::native::inputs::required! {
         key,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Files {
+        skill_md ["SKILL.md"],
+    }
+}

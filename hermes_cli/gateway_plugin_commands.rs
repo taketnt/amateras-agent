@@ -282,6 +282,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Frame {
+        id ["id"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Reply {
+        notice_or_output ["notice", "output"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

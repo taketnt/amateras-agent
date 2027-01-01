@@ -43,3 +43,10 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Runtime {
+        base_url_or_provider ["base_url", "provider"],
+    }
+}

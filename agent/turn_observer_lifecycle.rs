@@ -141,3 +141,10 @@ crate::native::inputs::fields! {
         turn_exit_reason,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        turn_exit_reason_or_failure_reason ["turn_exit_reason", "failure_reason"],
+    }
+}

@@ -260,3 +260,10 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Current {
+        owner ["owner"],
+    }
+}

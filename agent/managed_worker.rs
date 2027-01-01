@@ -437,6 +437,21 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Frame {
+        attachments_v1 ["attachments_v1"],
+        detach_v1 ["detach_v1"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        interrupted_or_failed ["interrupted", "failed"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

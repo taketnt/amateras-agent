@@ -328,6 +328,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Old {
+        mode ["mode"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Rec {
+        was_active_or_was_loaded ["was_active", "was_loaded"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

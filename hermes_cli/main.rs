@@ -256,6 +256,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Ps {
+        python3_xx ["python3.xx"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

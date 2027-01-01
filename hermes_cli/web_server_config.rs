@@ -140,3 +140,17 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Config {
+        model_context_length ["model_context_length"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        base_url_or_url_or_api ["base_url", "url", "api"],
+    }
+}

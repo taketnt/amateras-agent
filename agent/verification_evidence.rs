@@ -299,6 +299,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Lowered {
+        check ["check"],
+        test ["test"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

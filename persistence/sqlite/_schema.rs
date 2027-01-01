@@ -195,3 +195,24 @@ pub const FTS_HOLDER_FUTILE_SECONDS: f64 = 1800.0;
 pub const FTS_STALE_RETRY_SECONDS: f64 = 60.0;
 pub const FTS_STALE_RETRY_MAX_SECONDS: f64 = 3600.0;
 pub const MESSAGE_UID_BACKFILL_BUDGET_S: f64 = 1.0;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Err {
+        fts5 ["fts5"],
+    }
+    OrphanRepaired {
+        messages_fts ["messages_fts"],
+        messages_fts_trigram ["messages_fts_trigram"],
+    }
+    PkCols {
+        task ["task"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        expiry_finalized_or_memory_flushed ["expiry_finalized", "memory_flushed"],
+    }
+}

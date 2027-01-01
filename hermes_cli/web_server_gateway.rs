@@ -49,3 +49,10 @@ crate::native::inputs::required! {
         multiplex_standalone_reason,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    State {
+        listener_base ["listener_base"],
+    }
+}

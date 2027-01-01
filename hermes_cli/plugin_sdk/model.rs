@@ -287,6 +287,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Request {
+        messages ["messages"],
+    }
+    View {
+        messages ["messages"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

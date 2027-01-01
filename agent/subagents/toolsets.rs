@@ -108,3 +108,13 @@ crate::native::inputs::required! {
         tools,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ChildToolsets {
+        delegation ["delegation"],
+    }
+    ToolList {
+        delegation ["delegation"],
+    }
+}

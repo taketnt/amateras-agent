@@ -389,3 +389,10 @@ crate::native::inputs::required! {
         owner_epoch,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        delivery ["delivery"],
+    }
+}

@@ -258,3 +258,11 @@ crate::native::inputs::required! {
         sessions,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        away ["away"],
+        can_alert ["can_alert"],
+    }
+}

@@ -99,3 +99,17 @@ crate::native::inputs::fields! {
         target || "memory",
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Args {
+        target ["target"],
+    }
+    Enabled {
+        no_mcp ["no_mcp"],
+    }
+    Names {
+        drive_preview ["drive_preview"],
+        tool_call ["tool_call"],
+    }
+}

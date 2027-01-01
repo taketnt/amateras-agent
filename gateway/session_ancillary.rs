@@ -467,3 +467,14 @@ crate::native::inputs::required! {
         function,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        rev ["rev"],
+    }
+    Prompt {
+        approval_kind ["approval_kind"],
+        jobs ["jobs"],
+    }
+}

@@ -110,3 +110,16 @@ crate::native::inputs::fields! {
         extra_body,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Kwargs {
+        max_completion_tokens ["max_completion_tokens"],
+    }
+    Node {
+        cache_control ["cache_control"],
+    }
+    Thinking {
+        budget_tokens ["budget_tokens"],
+    }
+}

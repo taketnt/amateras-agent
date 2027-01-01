@@ -74,3 +74,17 @@ crate::native::inputs::required! {
         text,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Part {
+        text ["text"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    InterimMsg {
+        reasoning_or_codex_reasoning_items ["reasoning", "codex_reasoning_items"],
+    }
+}

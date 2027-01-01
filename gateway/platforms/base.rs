@@ -694,3 +694,10 @@ crate::native::inputs::fields! {
         partial_overflow,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        skills_or_skill ["skills", "skill"],
+    }
+}

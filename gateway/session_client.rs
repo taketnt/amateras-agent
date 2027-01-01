@@ -63,3 +63,12 @@ crate::native::inputs::required! {
         version,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Value {
+        kind ["kind"],
+        name ["name"],
+        version ["version"],
+    }
+}

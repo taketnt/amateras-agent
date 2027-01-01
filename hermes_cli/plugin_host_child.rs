@@ -232,6 +232,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        load ["load"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

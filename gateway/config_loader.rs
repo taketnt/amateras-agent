@@ -250,3 +250,17 @@ crate::native::inputs::required! {
         require_mention,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    PlatBlock {
+        enabled ["enabled"],
+    }
+    PlatformCfg {
+        channel_overrides ["channel_overrides"],
+        enabled ["enabled"],
+    }
+    SignalCfg {
+        require_mention ["require_mention"],
+    }
+}

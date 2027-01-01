@@ -305,3 +305,20 @@ crate::native::inputs::required! {
         warnings,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    MessageColumns {
+        timestamp ["timestamp"],
+    }
+    SessionColumns {
+        started_at ["started_at"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    TableReport {
+        available_or_rows ["available", "rows"],
+    }
+}

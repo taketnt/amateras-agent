@@ -139,6 +139,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    CfgModel {
+        default_or_model ["default", "model"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

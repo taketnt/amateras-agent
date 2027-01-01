@@ -613,3 +613,11 @@ crate::native::inputs::required! {
         tool_names,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Tables {
+        session_admissions ["session_admissions"],
+        worker_executions ["worker_executions"],
+    }
+}

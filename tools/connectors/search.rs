@@ -191,3 +191,17 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Hits {
+        known_connectors_or_knownconnectors ["known_connectors", "knownConnectors"],
+    }
+    Row {
+        display_name_or_displayname ["display_name", "displayName"],
+    }
+    Schema {
+        display_name_or_displayname ["display_name", "displayName"],
+        search_hint_or_searchhint ["search_hint", "searchHint"],
+    }
+}

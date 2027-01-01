@@ -300,6 +300,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Manifest {
+        receiver_protocol ["receiverProtocol"],
+    }
+    Request {
+        controller_commit ["controllerCommit"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -86,3 +86,10 @@ crate::native::inputs::required! {
         provider,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    RawMoa {
+        presets ["presets"],
+    }
+}

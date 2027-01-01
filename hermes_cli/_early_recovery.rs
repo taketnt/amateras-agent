@@ -430,6 +430,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Fields {
+        index_lock ["index_lock"],
+        ref_field ["ref"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

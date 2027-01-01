@@ -406,6 +406,24 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Job {
+        summary_or_name ["summary", "name"],
+    }
+    Payload {
+        text_or_content ["text", "content"],
+        text_or_delta_or_content ["text", "delta", "content"],
+        tool_name_or_name ["tool_name", "name"],
+    }
+    Prompt {
+        description_or_question ["description", "question"],
+    }
+    Terminal {
+        text_or_content ["text", "content"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

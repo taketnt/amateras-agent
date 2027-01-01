@@ -375,6 +375,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        display_version ["DisplayVersion"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Info {
+        cfbundleshortversionstring_or_cfbundleversion ["CFBundleShortVersionString", "CFBundleVersion"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

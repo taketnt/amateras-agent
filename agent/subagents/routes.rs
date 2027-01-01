@@ -187,3 +187,13 @@ crate::native::inputs::required! {
         service_tier,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ModelCfg {
+        default_or_model ["default", "model"],
+    }
+    Route {
+        profile_or_fallback_providers ["profile", "fallback_providers"],
+    }
+}

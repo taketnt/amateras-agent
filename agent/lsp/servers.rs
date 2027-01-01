@@ -870,3 +870,10 @@ crate::native::inputs::required! {
         powershell,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Cfg {
+        extensions ["extensions"],
+    }
+}

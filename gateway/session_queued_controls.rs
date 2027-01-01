@@ -262,3 +262,15 @@ crate::native::inputs::required! {
         target_session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Await {
+        replace ["replace"],
+        send_next ["send_next"],
+        steer ["steer"],
+    }
+    RequestParams {
+        clarify_batch ["clarify_batch"],
+    }
+}

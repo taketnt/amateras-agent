@@ -575,3 +575,277 @@ mod preview_delivery {
         assert_eq!(h.0, ["final ***"]);
     }
 }
+
+mod delivery_fixture {
+    use super::*;
+    pub use amateras_agent::gateway::{
+        stream_consumer::{GatewayStreamConsumer, StreamConsumerConfig},
+        stream_consumer_transport::{Action, Delivery, Frame, Mode, StreamHost},
+    };
+    use std::collections::VecDeque;
+    pub struct Host {
+        pub replies: VecDeque<Value>,
+        pub frames: Vec<(Action, String, Value)>,
+    }
+    impl StreamHost for Host {
+        fn dispatch(&mut self, f: Frame<'_>) -> Value {
+            self.frames.push((f.action, f.content.into(), f.metadata));
+            self.replies
+                .pop_front()
+                .unwrap_or_else(|| json!({"success":true,"message_id":self.frames.len()+20}))
+        }
+        fn redact(&self, s: &str) -> String {
+            s.into()
+        }
+    }
+    pub fn partial(text: &str) -> Value {
+        json!({"success":false,"message_id":1,"raw_response":{"partial_overflow":true,"delivered_prefix":text,"delivered_message_ids":["1","2"],"last_message_id":2}})
+    }
+    pub fn setup(replies: Vec<Value>, cfg: StreamConsumerConfig) -> (GatewayStreamConsumer, Host) {
+        let mut c = GatewayStreamConsumer::new(cfg);
+        c.transport.reply_to = Some("initial".into());
+        c.transport.metadata = json!({"topic":"x"});
+        (
+            c,
+            Host {
+                replies: replies.into(),
+                frames: vec![],
+            },
+        )
+    }
+}
+mod prefix_receipts {
+    use super::{delivery_fixture::*, *};
+    #[test]
+    fn confirmed_mid_word_failure_only_sends_remaining_bytes() {
+        let (mut c, mut h) = setup(vec![partial("日本語の途")], Default::default());
+        assert_eq!(
+            c.finish(&mut h, Some("日本語の途中です"), 0.),
+            Delivery::Sent
+        );
+        assert_eq!(h.frames.len(), 2);
+        assert_eq!(h.frames[1].1, "中です");
+        assert_eq!(h.frames[0].2["reply_to_message_id"], "initial");
+        assert!(h.frames[1].2["reply_to_message_id"].is_null());
+        assert_eq!(h.frames[1].2["topic"], "x");
+        assert_eq!(c.transport.ceiling.opened(), 3);
+        assert!(c.has_durably_delivered_text("日本語の途中です", &h));
+        assert_eq!(c.finish(&mut h, None, 3.), Delivery::Sent);
+        assert_eq!(h.frames.len(), 2);
+    }
+    #[test]
+    fn fully_confirmed_frame_has_no_suffix() {
+        let (mut c, mut h) = setup(vec![partial("answered")], Default::default());
+        assert_eq!(c.finish(&mut h, Some("answered"), 0.), Delivery::Sent);
+        assert_eq!(h.frames.len(), 1);
+        assert_eq!(c.transport.ceiling.opened(), 2);
+    }
+    #[test]
+    fn never_guess_an_invalid_prefix() {
+        for head in ["", " ", "wrong", "answer plus more"] {
+            let (mut c, mut h) = setup(vec![partial(head)], Default::default());
+            assert_eq!(c.finish(&mut h, Some("answer"), 0.), Delivery::Uncertain);
+            assert_eq!(c.resume(&mut h, 1.), Delivery::Uncertain);
+            assert_eq!(h.frames.len(), 1);
+            assert!(!c.final_response_sent());
+        }
+    }
+    #[test]
+    fn ambiguity_and_decline_take_precedence() {
+        for (key, status) in [
+            ("delivery_uncertain", Delivery::Uncertain),
+            ("ambiguous", Delivery::Uncertain),
+            ("egress_declined", Delivery::Declined),
+        ] {
+            let mut r = partial("start");
+            r["raw_response"][key] = true.into();
+            let (mut c, mut h) = setup(vec![r], Default::default());
+            assert_eq!(c.finish(&mut h, Some("start end"), 0.), status);
+            assert_eq!(c.finish(&mut h, None, 1.), status);
+            assert_eq!(h.frames.len(), 1);
+        }
+    }
+    #[test]
+    fn timeout_requires_explicit_receipt() {
+        for certain in [false, true] {
+            let mut r = partial("start");
+            r["error"] = "timeout".into();
+            if certain {
+                r["raw_response"]["delivery_uncertain"] = false.into();
+            }
+            let (mut c, mut h) = setup(vec![r], Default::default());
+            assert_eq!(
+                c.finish(&mut h, Some("start end"), 0.),
+                if certain {
+                    Delivery::Sent
+                } else {
+                    Delivery::Uncertain
+                }
+            );
+            assert_eq!(h.frames.len(), if certain { 2 } else { 1 });
+        }
+    }
+    #[test]
+    fn repeated_partial_sends_yield_with_tail_queued() {
+        let (mut c, mut h) = setup(vec![partial("a"), partial("b")], Default::default());
+        assert_eq!(c.finish(&mut h, Some("abcd"), 0.), Delivery::Buffered);
+        assert!(!c.final_response_sent());
+        assert_eq!(h.frames.len(), 2);
+        assert_eq!(h.frames[1].1, "bcd");
+        assert_eq!(c.resume(&mut h, 2.), Delivery::Sent);
+        assert_eq!(h.frames[2].1, "cd");
+        assert!(c.final_response_sent());
+    }
+    #[test]
+    fn receipt_without_ids_counts_one() {
+        let (mut c, mut h) = setup(
+            vec![json!({"raw_response":{"partial_overflow":true,"delivered_prefix":"head"}})],
+            Default::default(),
+        );
+        assert_eq!(c.finish(&mut h, Some("head tail"), 0.), Delivery::Sent);
+        assert_eq!(c.transport.ceiling.opened(), 2);
+    }
+}
+
+mod tail_delivery {
+    use super::{delivery_fixture::*, *};
+    #[test]
+    fn preview_receipt_keeps_last_id_and_adopts_only_confirmed_head() {
+        for mode in [Mode::Edit, Mode::Native] {
+            let (mut c, mut h) = setup(
+                vec![partial("start of a wo")],
+                StreamConsumerConfig {
+                    mode,
+                    ..Default::default()
+                },
+            );
+            c.on_delta("start of a word ");
+            assert_eq!(c.flush(&mut h, 0., true), Delivery::Buffered);
+            assert_eq!(c.transport.message_id.as_deref(), Some("2"));
+            assert_eq!(c.transport.mode, Mode::Buffered);
+            c.on_delta("and more");
+            assert_eq!(c.finish(&mut h, None, 2.), Delivery::Sent);
+            assert_eq!(h.frames[1].1, "rd and more");
+            assert!(h.frames[1].2["reply_to_message_id"].is_null());
+        }
+    }
+    #[test]
+    fn replacement_answer_is_threaded_once() {
+        let (mut c, mut h) = setup(vec![partial("first")], Default::default());
+        c.on_delta("first draft ");
+        c.flush(&mut h, 0., true);
+        assert_eq!(c.finish(&mut h, Some("replacement"), 1.), Delivery::Sent);
+        assert_eq!(h.frames[1].1, "replacement");
+        assert_eq!(h.frames[1].2["reply_to_message_id"], "initial");
+    }
+    #[test]
+    fn overflow_to_file_contains_only_tail() {
+        let (mut c, mut h) = setup(
+            vec![partial("first ")],
+            StreamConsumerConfig {
+                reply_cap: Some(2),
+                ..Default::default()
+            },
+        );
+        assert_eq!(c.finish(&mut h, Some("first rest"), 0.), Delivery::Sent);
+        assert_eq!(h.frames[1].0, Action::File);
+        assert_eq!(h.frames[1].1, "rest");
+        assert!(h.frames[1].2["reply_to_message_id"].is_null());
+    }
+    #[test]
+    fn failed_file_returns_to_same_tail() {
+        let (mut c, mut h) = setup(
+            vec![
+                partial("first "),
+                json!({"success":false,"error":"file unavailable"}),
+            ],
+            StreamConsumerConfig {
+                reply_cap: Some(2),
+                ..Default::default()
+            },
+        );
+        assert_eq!(c.finish(&mut h, Some("first rest"), 0.), Delivery::Sent);
+        assert_eq!(h.frames.len(), 3);
+        assert_eq!(h.frames[1].0, Action::File);
+        assert_eq!(h.frames[2].0, Action::Send);
+        assert_eq!(h.frames[2].1, "rest");
+        assert!(c.transport.ceiling.handoff_failed);
+    }
+    #[test]
+    fn delay_does_not_readdress_the_first_part() {
+        let (mut c, mut h) = setup(
+            vec![
+                partial("one "),
+                json!({"success":false,"status":429,"retry_after":2}),
+            ],
+            Default::default(),
+        );
+        assert_eq!(c.finish(&mut h, Some("one two"), 0.), Delivery::RetryAt(2.));
+        assert_eq!(c.resume(&mut h, 1.), Delivery::RetryAt(2.));
+        assert_eq!(h.frames.len(), 2);
+        assert_eq!(c.resume(&mut h, 2.), Delivery::Sent);
+        assert_eq!(h.frames[2].1, "two");
+        assert!(h.frames[2].2["reply_to_message_id"].is_null());
+    }
+    #[test]
+    fn split_frames_keep_later_chunks() {
+        let text = "abcdefghijklmnop".repeat(14);
+        let cfg = StreamConsumerConfig {
+            message_limit: 64,
+            ..Default::default()
+        };
+        let (mut c, mut h) = setup(vec![], cfg);
+        assert_eq!(c.finish(&mut h, Some(&text), 0.), Delivery::Sent);
+        let expected = h.frames;
+        assert!(expected.len() > 2);
+        let head = &expected[1].1[..4];
+        let (mut c, mut h) = setup(
+            vec![json!({"success":true,"message_id":"first"}), partial(head)],
+            StreamConsumerConfig {
+                message_limit: 64,
+                ..Default::default()
+            },
+        );
+        assert_eq!(c.finish(&mut h, Some(&text), 0.), Delivery::Sent);
+        assert_eq!(h.frames[2].1, expected[1].1[4..]);
+        assert_eq!(h.frames[3..], expected[2..]);
+        assert!(h
+            .frames
+            .iter()
+            .skip(1)
+            .all(|f| f.2["reply_to_message_id"].is_null()));
+    }
+    #[test]
+    fn capped_partial_file_failure_preserves_all_remaining_chunks() {
+        let text = "abcdefghijklmnop".repeat(14);
+        let config = |reply_cap| StreamConsumerConfig {
+            message_limit: 64,
+            reply_cap,
+            ..Default::default()
+        };
+        let (mut first, mut normal) = setup(vec![], config(None));
+        assert_eq!(first.finish(&mut normal, Some(&text), 0.), Delivery::Sent);
+        let expected = normal.frames;
+        assert!(expected.len() > 2);
+        let (mut c, mut h) = setup(
+            vec![
+                partial(&expected[0].1[..4]),
+                json!({"success":false,"error":"file unavailable"}),
+            ],
+            config(Some(expected.len())),
+        );
+        assert_eq!(c.finish(&mut h, Some(&text), 0.), Delivery::Sent);
+        assert_eq!(h.frames[1].0, Action::File);
+        assert!(h.frames[1].1.ends_with(&expected.last().unwrap().1));
+        assert_eq!(h.frames[2].1, expected[0].1[4..]);
+        assert_eq!(h.frames[3..], expected[1..]);
+    }
+    #[test]
+    fn next_segment_recovers_reply_anchor() {
+        let (mut c, mut h) = setup(vec![partial("first ")], Default::default());
+        c.on_delta("first answer");
+        assert_eq!(c.on_segment_break(&mut h, 0.), Delivery::Sent);
+        assert_eq!(c.finish(&mut h, Some("next answer"), 1.), Delivery::Sent);
+        assert_eq!(h.frames[2].2["reply_to_message_id"], "initial");
+    }
+}

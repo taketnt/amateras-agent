@@ -826,6 +826,7 @@ pub fn session_fingerprints(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PruneCriteria {
         last_active_before => null,
         last_active_after => null,
@@ -856,6 +857,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PruneCandidate {
         session_id [one SessionId],
         source,
@@ -870,6 +872,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PruneResult {
         count,
         deleted_ids [many SessionId] => [],
@@ -878,6 +881,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PruneReclaimEstimate {
         prunable,
         total,
@@ -887,6 +891,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionExportRow {
         id [one SessionId],
         runtime_revision,
@@ -963,6 +968,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ForeignImportResult {
         session_id [one SessionId],
         already_imported,
@@ -970,6 +976,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ImportResult {
         ok,
         imported,
@@ -982,6 +989,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     TreeServeFacts {
         served,
         chat_ids => [],

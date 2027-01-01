@@ -181,6 +181,7 @@ impl PluginMedia<'_> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Transcript {
         text,
         provider,
@@ -188,6 +189,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     NativeImage {
         text,
         data_url,

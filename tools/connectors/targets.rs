@@ -353,6 +353,7 @@ pub fn validate_action(
     Ok(())
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     HostedTarget {
         name,
         alias => null,
@@ -375,6 +376,7 @@ crate::native::records::record! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     StatusFilter {
         kind => "all",
         state => null,

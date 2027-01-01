@@ -235,3 +235,91 @@ fn nested_rate_windows() {
     state.captured_at = f64::NAN;
     assert_eq!(state.to_record(), Err(RecordError::Invalid("captured_at")));
 }
+
+mod constructors {
+    use super::*;
+    use amateras_agent::{
+        hermes_sdk::middleware::Trace,
+        native::records::{ConstructionError, DataClass, LocalRecord},
+    };
+
+    #[test]
+    fn build_record_mixed_and_defaults() {
+        let value = BatteryStatus::construct(vec![json!(true)], json!({"plugged":false})).unwrap();
+        assert_eq!(
+            value.as_tuple().unwrap(),
+            vec![json!(true), Value::Null, json!(false)]
+        );
+        assert_eq!(
+            value.replaced(json!({"percent":75})).unwrap().percent,
+            Some(75)
+        );
+        assert_eq!(value.percent, None);
+    }
+
+    #[test]
+    fn build_record_reports_duplicates_and_overflow() {
+        assert!(matches!(
+            BatteryStatus::construct(vec![json!(true)], json!({"available":false})),
+            Err(ConstructionError::Duplicate("available"))
+        ));
+        assert!(matches!(
+            BatteryStatus::construct(vec![Value::Null; 4], json!({})),
+            Err(ConstructionError::TooManyArguments)
+        ));
+        assert!(matches!(
+            BatteryStatus::construct(vec![], json!({})),
+            Err(ConstructionError::Record(RecordError::Missing("available")))
+        ));
+    }
+
+    #[test]
+    fn build_record_keyword_only() {
+        assert!(matches!(
+            Trace::construct(vec![json!("src")], json!({})),
+            Err(ConstructionError::TooManyArguments)
+        ));
+        let trace = Trace::construct(vec![], json!({"source":"src"})).unwrap();
+        assert_eq!(
+            trace.as_tuple().unwrap(),
+            vec![json!("src"), Value::Null, Value::Null]
+        );
+    }
+
+    #[test]
+    fn assign_record_frozen_preserves_original() {
+        let mut id = BackendIdentity::construct(vec![json!("demo")], json!({})).unwrap();
+        assert_eq!(
+            id.assign(json!({"model":"x"})),
+            Err(ConstructionError::Frozen)
+        );
+        assert_eq!(id.replaced(json!({"model":"x"})).unwrap().model, "x");
+        assert_eq!(id.model, "");
+        assert!(id.replaced(json!({"unknown":0})).is_err());
+    }
+
+    #[test]
+    fn assign_record_mutable_is_atomic() {
+        let mut w = NonStreamWatchdogs::construct(
+            vec![
+                json!(2),
+                json!(false),
+                json!(12),
+                json!(true),
+                json!(4),
+                json!(false),
+                json!(3),
+                json!(true),
+            ],
+            json!({}),
+        )
+        .unwrap();
+        w.assign(json!({"codex":true})).unwrap();
+        let before = w.to_record().unwrap();
+        assert_eq!(before["codex"], true);
+        assert!(w
+            .assign(json!({"codex":false,"idle_timeout":"invalid"}))
+            .is_err());
+        assert_eq!(w.to_record().unwrap(), before);
+    }
+}

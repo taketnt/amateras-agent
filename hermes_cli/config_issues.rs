@@ -14,6 +14,7 @@ pub fn issue(issues: &mut Vec<ConfigIssue>, severity: &str, message: &str, hint:
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     ConfigIssue {
         severity,
         message,

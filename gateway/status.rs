@@ -85,6 +85,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct GatewayLiveness {
         running: bool,
         pid: Option<i64>,

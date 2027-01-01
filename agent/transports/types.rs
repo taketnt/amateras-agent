@@ -90,6 +90,7 @@ pub fn map_finish_reason(reason: Option<&str>, mapping: &[(&str, &str)]) -> Stri
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     ToolCall {
         id,
         name,
@@ -99,6 +100,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     Usage {
         prompt_tokens => 0,
         completion_tokens => 0,

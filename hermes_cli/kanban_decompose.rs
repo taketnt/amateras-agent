@@ -401,6 +401,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     DecomposeOutcome {
         task_id,
         ok,
@@ -412,6 +413,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     Routing {
         orchestrator,
         default_assignee,

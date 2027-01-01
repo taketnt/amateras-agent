@@ -188,6 +188,7 @@ pub fn validate_record(record: &Value, name: &str, repository: &str) -> Result<(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ChannelResolution {
         requested: serde_json::Map<String, serde_json::Value>,
         terminal: serde_json::Map<String, serde_json::Value>,

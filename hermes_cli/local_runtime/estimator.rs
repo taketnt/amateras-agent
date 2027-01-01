@@ -314,6 +314,7 @@ impl policy::Estimator for ModelProfile {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     HardwareBudget {
         usable_vram_bytes,
         total_device_bytes,
@@ -329,6 +330,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     PhysicsRefusal {
         needed_bytes,
         available_bytes,

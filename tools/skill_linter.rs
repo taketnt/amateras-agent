@@ -41,6 +41,7 @@ pub fn lint_content(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct LintFinding {
         severity: String,
         rule: String,

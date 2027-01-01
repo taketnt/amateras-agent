@@ -149,6 +149,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Unattended {
         name: String,
         cfg_key: String,
@@ -160,6 +161,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct GateSpec {
         noun: String,
         transport: bool,

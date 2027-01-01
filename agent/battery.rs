@@ -104,6 +104,7 @@ fn boundaries() {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     BatteryStatus {
         available,
         percent => null,

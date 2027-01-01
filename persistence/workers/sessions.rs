@@ -217,6 +217,7 @@ impl RowAnnotation {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     WorkerTitleResult {
         value,
         error => null,
@@ -225,6 +226,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     WorkerActivity {
         ts,
         description,
@@ -234,6 +236,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RowAnnotation {
         row_id,
         timestamp,

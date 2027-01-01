@@ -133,6 +133,7 @@ pub enum Surface {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PromptSession {
         session_id => "",
         conversation_id => "",
@@ -147,6 +148,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RedactionPatterns {
         patterns,
     }

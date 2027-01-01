@@ -302,6 +302,7 @@ pub fn remember(store: &SuggestionStore, key: &str, job: &Value, accepted: bool)
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct State {
         asked: i64 => 0,
         offered: bool => false,

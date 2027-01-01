@@ -253,6 +253,7 @@ pub fn parent_superseded_note(tip_end_reason: Option<&str>, tip_exists: bool) ->
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SubagentLimits {
         ttl_hours,
         max_resumable,
@@ -260,6 +261,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     AutoStart {
         written,
         cancelled,
@@ -267,6 +269,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     DelegationRoute {
         delegation_id [one DelegationId],
         origin_session,
@@ -281,6 +284,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     GaveUpCompletion {
         unit_updated_at,
         event,

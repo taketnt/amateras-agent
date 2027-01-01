@@ -703,6 +703,7 @@ fn headings() {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Service {
         name: String,
         display_name: String => "",
@@ -711,6 +712,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Term {
         word: String,
         stem: String,

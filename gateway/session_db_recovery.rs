@@ -192,6 +192,7 @@ impl RecoverableHandleCache<Mutex<Connection>> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct Unavailable {
         failures: i64 => 0,
         next_retry_at: f64 => 0.0,

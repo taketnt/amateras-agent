@@ -168,6 +168,7 @@ pub fn format_skipped(report: &Skipped) -> String {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Skipped {
         items => [],
         total => 0,

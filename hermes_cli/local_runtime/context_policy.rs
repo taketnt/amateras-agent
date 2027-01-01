@@ -421,6 +421,7 @@ pub fn launch_args(
     args
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     WindowDecision {
         window,
         spill_bytes,

@@ -232,6 +232,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct RouteChecks {
         session_id: String,
         canonical_id: Option<String>,

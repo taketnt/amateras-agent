@@ -322,6 +322,7 @@ pub(crate) fn validate_turn_message(msg: &Value, recoverable: bool) -> Result<bo
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ResponseCheckVerdict {
         action: String,
         thinking_spinner: serde_json::Value,
@@ -341,6 +342,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct InvalidResponseVerdict {
         action: String,
         thinking_spinner: serde_json::Value,

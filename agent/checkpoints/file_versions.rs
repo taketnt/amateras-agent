@@ -372,6 +372,7 @@ impl<'a> CheckpointedFile<'a> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     FileVersion {
         hash,
         timestamp,

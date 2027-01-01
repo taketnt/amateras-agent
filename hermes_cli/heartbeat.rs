@@ -280,6 +280,7 @@ impl HeartbeatManager {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     HeartbeatState {
         prompt,
         interval_seconds,

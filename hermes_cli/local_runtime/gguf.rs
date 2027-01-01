@@ -486,6 +486,7 @@ pub fn read_gguf_header(path: &Path) -> io::Result<GGUFHeader> {
     Ok(all)
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     GGUFHeader {
         path,
         version,

@@ -703,6 +703,7 @@ pub fn wait_for_lease(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PendingHandoff {
         session_id [one SessionId],
         platform,
@@ -712,6 +713,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     OwnerStamp {
         pid,
         started_at,
@@ -719,6 +721,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RecordedOwner {
         pid,
         started_at,
@@ -726,6 +729,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PendingCompletion {
         delegation_id [one DelegationId],
         event,
@@ -735,6 +739,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     InflightDelegation {
         delegation_id [one DelegationId],
         origin_session,
@@ -752,6 +757,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     FinishedDelegationRow {
         delegation_id [one DelegationId],
         state,
@@ -763,6 +769,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ClaimedObligation {
         obligation_id,
         session_key,
@@ -783,6 +790,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     FailedObligationRow {
         platform,
         adapter_profile,
@@ -794,6 +802,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RetryCandidate {
         obligation_id,
         updated_at,
@@ -803,6 +812,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RetryDue {
         obligation_id,
         updated_at,

@@ -173,12 +173,14 @@ pub enum Action {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ToolBlock {
         message: String,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct RequestApproval {
         message: Option<String> => null,
         rule_key: Option<String> => null,
@@ -186,60 +188,70 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ReplaceOutput {
         text: String,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ReplaceResult {
         text: String,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct BlockTurn {
         message: String,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct AddContext {
         text: String,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ContinueTurn {
         message: String,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Notice {
         text: String,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Skip {
         reason: Option<String> => null,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct RewriteText {
         text: String,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Handled {
         reply: Option<String> => null,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct TranscriptionOverrides {
         model: Option<String> => null,
         language: Option<String> => null,

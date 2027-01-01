@@ -257,6 +257,7 @@ pub use crate::terminal_backends::{
 };
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ShellScript {
         script: String,
         login: bool,

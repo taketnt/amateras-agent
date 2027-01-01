@@ -104,7 +104,88 @@ pub(crate) fn validate_number(
     Ok(())
 }
 
+/// Construction rules for records with a generated initializer. Field order
+/// is declaration order, independent of the JSON object's iteration order.
+/// Frozen applies to assignment through this API. LocalRecord still provides
+/// low-level access to the host's own snapshot.
+pub trait DataClass: LocalRecord {
+    const FROZEN: bool;
+    const KEYWORD_ONLY: bool;
+
+    fn construct(
+        positional: Vec<serde_json::Value>,
+        named: serde_json::Value,
+    ) -> Result<Self, ConstructionError> {
+        let serde_json::Value::Object(mut fields) = named else {
+            return Err(RecordError::NotObject.into());
+        };
+        if positional.len() > Self::FIELD_NAMES.len()
+            || (Self::KEYWORD_ONLY && !positional.is_empty())
+        {
+            return Err(ConstructionError::TooManyArguments);
+        }
+        for (&key, value) in Self::FIELD_NAMES.iter().zip(positional) {
+            if fields.insert(key.to_owned(), value).is_some() {
+                return Err(ConstructionError::Duplicate(key));
+            }
+        }
+        Ok(Self::try_from(serde_json::Value::Object(fields))?)
+    }
+
+    fn as_tuple(&self) -> Result<Vec<serde_json::Value>, RecordError> {
+        let serde_json::Value::Object(mut fields) = self.to_record()? else {
+            return Err(RecordError::NotObject);
+        };
+        Self::FIELD_NAMES
+            .iter()
+            .map(|&key| fields.remove(key).ok_or(RecordError::Missing(key)))
+            .collect()
+    }
+
+    /// Return an independent instance, including for frozen records.
+    fn replaced(&self, changes: serde_json::Value) -> Result<Self, RecordError> {
+        let mut copy = Self::try_from(self.to_record()?)?;
+        copy.update_fields(changes)?;
+        Ok(copy)
+    }
+
+    fn assign(&mut self, changes: serde_json::Value) -> Result<(), ConstructionError> {
+        if Self::FROZEN {
+            return Err(ConstructionError::Frozen);
+        }
+        Ok(self.update_fields(changes)?)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ConstructionError {
+    Duplicate(&'static str),
+    TooManyArguments,
+    Frozen,
+    Record(RecordError),
+}
+
+impl From<RecordError> for ConstructionError {
+    fn from(error: RecordError) -> Self {
+        Self::Record(error)
+    }
+}
+
 macro_rules! snapshot {
+    (@class $frozen:literal $kw:literal $name:ident) => {
+        impl $crate::native::records::DataClass for $name {
+            const FROZEN:bool=$frozen;
+            const KEYWORD_ONLY:bool=$kw;
+        }
+    };
+    (dataclass(frozen=$frozen:literal, keyword_only=$kw:literal) pub struct $name:ident $fields:tt) => {
+        $crate::native::records::snapshot!(pub struct $name $fields);
+        $crate::native::records::snapshot!(@class $frozen $kw $name);
+    };
+    (dataclass(frozen=$frozen:literal, keyword_only=$kw:literal) $name:ident $fields:tt) => {
+        $crate::native::records::snapshot!($name $fields);
+        $crate::native::records::snapshot!(@class $frozen $kw $name);
+    };
     (@write $value:expr, $key:expr, one $id:ident) => { serde_json::to_value(&$value.0).map_err(|_| $crate::native::records::RecordError::Invalid($key)) };
     (@write $value:expr, $key:expr, optional $id:ident) => { serde_json::to_value($value.as_ref().map(|item|&item.0)).map_err(|_| $crate::native::records::RecordError::Invalid($key)) };
     (@write $value:expr, $key:expr, many $id:ident) => { serde_json::to_value($value.iter().map(|item|&item.0).collect::<Vec<_>>()).map_err(|_| $crate::native::records::RecordError::Invalid($key)) };

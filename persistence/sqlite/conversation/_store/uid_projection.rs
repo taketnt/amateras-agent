@@ -243,6 +243,7 @@ pub fn with_earliest_timestamps(db: &Connection, sid: &str, rows: &mut [Value]) 
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     Group {
         first_id,
         min_ts => null,

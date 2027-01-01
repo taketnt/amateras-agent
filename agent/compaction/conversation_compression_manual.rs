@@ -231,6 +231,7 @@ pub fn render_compress_result(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     CompressRequest {
         preview => false,
         aggressive => false,

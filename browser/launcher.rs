@@ -88,6 +88,7 @@ impl BrowserApproval<'_> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct LaunchedBrowser {
         key: String,
         pid: Option<i64>,

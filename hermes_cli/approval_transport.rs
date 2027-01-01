@@ -281,6 +281,7 @@ pub fn tool_gate(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ApprovalDecision {
         request_id,
         request_digest,

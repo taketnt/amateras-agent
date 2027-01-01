@@ -142,6 +142,7 @@ pub fn resolve_route(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ProfileRoute {
         name,
         platform,

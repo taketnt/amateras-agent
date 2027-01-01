@@ -323,6 +323,7 @@ impl Probeable for AppResolver<'_> {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     AppLocation {
         kind,
         value,

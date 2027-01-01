@@ -38,6 +38,7 @@ pub fn windows_gpu_adapters(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Adapter {
         description,
         vendor_id,

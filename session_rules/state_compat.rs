@@ -140,6 +140,7 @@ pub fn require_compatible(verdict: CompatVerdict) -> Result<CompatVerdict, Compa
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     StateRelease {
         version,
         schema_version,

@@ -345,6 +345,7 @@ pub enum Extension {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     AuxiliaryTask {
         name,
         display_name,
@@ -355,6 +356,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Skill {
         name,
         path,
@@ -363,6 +365,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     LocaleDir {
         name,
         path,

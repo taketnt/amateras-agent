@@ -120,6 +120,7 @@ impl Policy {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ToolRule {
         key: String,
         tool: String,

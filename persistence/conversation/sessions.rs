@@ -1197,6 +1197,7 @@ pub struct RecentBrowseTimeout {
     pub cause: String,
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionCountQuery {
         sources => null,
         exclude_sources => [],
@@ -1212,6 +1213,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionListRow {
         session_id [one SessionId],
         source,
@@ -1228,6 +1230,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     CronRunIdentity {
         cron_job_id,
         cron_execution_id,
@@ -1235,6 +1238,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     DeclaredScopeIdentity {
         is_fork_child,
         source,
@@ -1242,6 +1246,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionTitleRef {
         session_id [one SessionId],
         title,
@@ -1249,6 +1254,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     DeleteManyOutcome {
         deleted,
         skipped_guarded [many SessionId],
@@ -1257,6 +1263,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ArchiveChange {
         changed,
         archived_ids [many SessionId] => [],
@@ -1264,6 +1271,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionEdge {
         session_id [one SessionId],
         parent_session_id [optional SessionId],
@@ -1272,6 +1280,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     BotChatHead {
         owner [one SessionId],
         tip [one SessionId],
@@ -1279,6 +1288,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RosterSession {
         id [one SessionId],
         resolved_id [one SessionId],
@@ -1292,6 +1302,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RosterWorker {
         id [one SessionId],
         source,
@@ -1301,6 +1312,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RecentSessionEntry {
         session_id [one SessionId],
         source,
@@ -1319,6 +1331,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionCwdUsage {
         cwd,
         sessions,
@@ -1327,6 +1340,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SkillScaffoldedSession {
         session_id [one SessionId],
         title,
@@ -1335,6 +1349,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RuntimeLock {
         model => null,
         provider => null,
@@ -1345,6 +1360,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     LiveListingRow {
         id [one SessionId],
         source,
@@ -1362,6 +1378,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PendingAdmissionRef {
         admission_id,
         seq,
@@ -1371,6 +1388,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PickerRoot {
         cwd,
         git_repo_root,
@@ -1378,6 +1396,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PickerSegment {
         preview,
         git_branch,

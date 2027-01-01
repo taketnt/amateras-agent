@@ -472,6 +472,7 @@ impl StoreAdmin for AdminFile {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct TeardownProgress {
         table: String => "",
         table_index: i64 => 0,

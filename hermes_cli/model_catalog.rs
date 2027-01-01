@@ -130,6 +130,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Changed {
         body: std::collections::BTreeMap<String, serde_json::Value>,
         etag: String,
@@ -138,6 +139,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Validator {
         url: String,
         etag: String,

@@ -175,6 +175,7 @@ impl PromptCacheWarmer {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct Budget {
         turn: serde_json::Value,
         used: i64 => 0,

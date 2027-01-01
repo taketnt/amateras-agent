@@ -183,6 +183,7 @@ pub fn require_target(
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Location {
         visible,
         host,

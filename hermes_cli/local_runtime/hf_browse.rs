@@ -240,6 +240,7 @@ pub fn rough_fit(total_bytes: u64, b: HardwareBudget) -> &'static str {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     HFModelHit {
         repo,
         downloads,

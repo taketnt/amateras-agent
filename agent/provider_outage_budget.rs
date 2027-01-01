@@ -286,6 +286,7 @@ impl<'a> Budget<'a> {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct OutageRoute {
         session_id: String,
         provider: String,
@@ -295,6 +296,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct OutageRecord {
         first_outage_at: f64,
         deadline_at: f64,

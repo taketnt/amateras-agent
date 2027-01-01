@@ -446,6 +446,7 @@ pub trait AdmissionRepository {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     GateRefusal {
         reason,
         field => null,
@@ -454,6 +455,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     TurnBoundary {
         notice,
         replace_after => null,
@@ -462,12 +464,14 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     QueuedReplacement {
         admission_id,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     AdmissionHold {
         held => false,
         kept => false,
@@ -475,6 +479,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     QueuedFold {
         admission_id,
         skip_ids,
@@ -482,6 +487,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ApiTargetClaim {
         settings,
         client_key,
@@ -489,6 +495,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct CarrierRewind {
         session_id: String,
         target_row_id: i64,
@@ -498,6 +505,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ActiveReplace {
         session_id: String,
         messages: Vec<std::collections::BTreeMap<String, serde_json::Value>>,
@@ -506,6 +514,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     UnheldMedia {
         candidates,
         held,

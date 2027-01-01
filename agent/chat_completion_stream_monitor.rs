@@ -246,6 +246,7 @@ impl StreamingWaitMonitor {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ProbeReceiptKey {
         attempt: i64,
     }

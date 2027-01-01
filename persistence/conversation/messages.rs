@@ -1686,6 +1686,7 @@ impl Default for ConversationMessage {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RowStamp {
         id [one MessageId],
         timestamp,
@@ -1697,6 +1698,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RowUids {
         message_uid => null,
         tool_call_uids => null,
@@ -1705,6 +1707,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PruneRewriteResult {
         rewritten,
         snapshots,
@@ -1712,12 +1715,14 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Watermark {
         last_active [optional MessageId],
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Reaction {
         emoji,
         author,
@@ -1727,6 +1732,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     UnseenReaction {
         row_id [one MessageId],
         role,
@@ -1736,6 +1742,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     CompressionCooldown {
         until,
         error,
@@ -1743,6 +1750,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ConversationMessage {
         role,
         content,
@@ -1782,6 +1790,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ConversationRevision {
         lineage_ids [many SessionId],
         active_count,
@@ -1791,6 +1800,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PrUrlHit {
         session_id [one SessionId],
         content,
@@ -1798,6 +1808,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ConversationPeer {
         session_key,
         source,
@@ -1805,6 +1816,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     MarkerPurgeReport {
         dry_run,
         rows_affected,
@@ -1814,6 +1826,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RewindPlan {
         target_row_id [one MessageId],
         expected_active_ids [many MessageId],
@@ -1829,6 +1842,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     UserTurnRewind {
         prefix,
         live_view,
@@ -1839,6 +1853,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     TimelineEntry {
         row_id [one MessageId],
         preview,

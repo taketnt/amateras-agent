@@ -348,6 +348,7 @@ impl WorkerTurnLease {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     WorkerTurnLease {
         holder,
         ttl_seconds => 300.0,

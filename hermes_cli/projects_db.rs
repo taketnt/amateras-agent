@@ -829,6 +829,7 @@ pub fn get_active_id(db: &Connection) -> Result<Option<String>> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ProjectFolder {
         path: String,
         label: Option<String> => null,

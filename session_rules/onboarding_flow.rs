@@ -488,6 +488,7 @@ pub fn apply(record: &Value, event: Event<'_>, facts: &Facts, now: f64) -> Step 
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Facts {
         os,
         arch => "",
@@ -504,6 +505,7 @@ crate::native::records::snapshot! {
 /// Owned input records for hosts retaining events beyond a single step.
 pub mod owned {
     crate::native::records::snapshot! {
+        dataclass(frozen = true, keyword_only = false)
         pub struct Shown {
             beat: String,
             tool_call_id: String => "",
@@ -513,6 +515,7 @@ pub mod owned {
     }
 
     crate::native::records::snapshot! {
+        dataclass(frozen = true, keyword_only = false)
         pub struct Answered {
             beat: String,
             answer: std::collections::BTreeMap<String, serde_json::Value>,
@@ -521,6 +524,7 @@ pub mod owned {
     }
 
     crate::native::records::snapshot! {
+        dataclass(frozen = true, keyword_only = false)
         pub struct Wrote {
             beat: String,
             present: serde_json::Value => null,
@@ -528,6 +532,7 @@ pub mod owned {
     }
 
     crate::native::records::snapshot! {
+        dataclass(frozen = true, keyword_only = false)
         pub struct TimedOut {
             beat: String,
             present: serde_json::Value => null,
@@ -535,6 +540,7 @@ pub mod owned {
     }
 
     crate::native::records::snapshot! {
+        dataclass(frozen = true, keyword_only = false)
         pub struct Recorded {
             beat: String,
             value: String,
@@ -543,6 +549,7 @@ pub mod owned {
     }
 
     crate::native::records::snapshot! {
+        dataclass(frozen = true, keyword_only = false)
         pub struct Skipped {
             beat: String,
             present: serde_json::Value => null,
@@ -550,6 +557,7 @@ pub mod owned {
     }
 
     crate::native::records::snapshot! {
+        dataclass(frozen = true, keyword_only = false)
         pub struct End {
             outcome: String => "skipped",
             sessionless: bool => false,
@@ -557,6 +565,7 @@ pub mod owned {
     }
 
     crate::native::records::snapshot! {
+        dataclass(frozen = true, keyword_only = false)
         pub struct Applied {
             tool: String,
             args: std::collections::BTreeMap<String, serde_json::Value>,
@@ -565,6 +574,7 @@ pub mod owned {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Step {
         record,
         result,

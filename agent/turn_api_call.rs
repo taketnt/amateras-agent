@@ -114,6 +114,7 @@ pub fn handle_api_interrupt(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ApiInterruptVerdict {
         action: String,
         thinking_spinner: serde_json::Value,

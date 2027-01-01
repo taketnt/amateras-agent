@@ -88,6 +88,7 @@ pub fn run_verify(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct PhaseResult {
         phase: String,
         command: String,
@@ -99,6 +100,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ReadinessResult {
         url: String,
         ready: bool,

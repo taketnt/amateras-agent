@@ -426,6 +426,7 @@ pub fn search_messages(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct BackfillProgress {
         phase: String,
         total: i64 => 0,

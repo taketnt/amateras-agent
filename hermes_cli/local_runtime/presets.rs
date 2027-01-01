@@ -480,6 +480,7 @@ pub fn read_preset_decisions(path: &Path) -> BTreeMap<String, PresetEntry> {
         .unwrap_or_default()
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Companions {
         mmproj: Option<std::path::PathBuf> => null,
         mtp_head: Option<std::path::PathBuf> => null,

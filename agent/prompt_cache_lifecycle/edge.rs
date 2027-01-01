@@ -133,6 +133,7 @@ impl EdgeFacts {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Spent {
         due_at,
         tier_s,

@@ -101,6 +101,7 @@ pub fn bring_root_slot_up(manager: &mut impl Manager) -> Result<&'static str, St
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     FoldDecision {
         folded,
         root_should_start,

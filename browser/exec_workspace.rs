@@ -114,6 +114,7 @@ impl WorkspaceSnapshot {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct LoadedFile {
         path: std::path::PathBuf,
         role: String,

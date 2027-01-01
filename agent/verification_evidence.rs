@@ -245,6 +245,7 @@ pub fn record_verify_run(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ShellSegment {
         tokens: Vec<String>,
         following_operator: Option<String> => null,
@@ -252,6 +253,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct VerificationEvidence {
         command: String,
         canonical_command: String,

@@ -431,6 +431,7 @@ impl GoalManager {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct GoalContract {
         outcome: String => "",
         verification: String => "",

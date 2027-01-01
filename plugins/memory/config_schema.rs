@@ -200,6 +200,7 @@ impl SchemaCache {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ProviderFieldOption {
         value,
         label,

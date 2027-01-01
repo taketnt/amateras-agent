@@ -150,6 +150,7 @@ pub const ROUTER: &[Route] = &[
 ];
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ListRowFilter {
         archived: String,
         search: String => "",

@@ -128,6 +128,7 @@ impl CompressionChild {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     LineageAdoption {
         ok,
         adopted,

@@ -920,6 +920,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     BudgetConfig {
         default_result_size => DEFAULT_RESULT_SIZE_CHARS,
         turn_budget => DEFAULT_TURN_BUDGET_CHARS,

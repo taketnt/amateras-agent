@@ -519,6 +519,7 @@ pub fn parse_state(v: &Value) -> Option<MissLedger> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct RequestFacts {
         pieces: Vec<serde_json::Value>,
         effort: Option<String>,
@@ -536,6 +537,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct MissReport {
         at: f64,
         kind: String,

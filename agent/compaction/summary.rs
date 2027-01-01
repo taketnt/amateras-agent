@@ -859,6 +859,7 @@ pub fn build_static_fallback_summary(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct SummaryFailureKind {
         model_not_found: bool,
         timeout: bool,

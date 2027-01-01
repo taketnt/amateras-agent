@@ -255,6 +255,7 @@ pub fn dispatch_goal_command(
     Ok(output)
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct GoalCommandResult {
         output: String,
         prompt: Option<String> => null,

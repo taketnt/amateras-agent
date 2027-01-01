@@ -138,6 +138,7 @@ pub fn validate_requested_model(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct Match {
         exact: bool => false,
         suggestion_text: String => "",

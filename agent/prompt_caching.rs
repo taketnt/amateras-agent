@@ -452,6 +452,7 @@ pub fn apply_anthropic_cache_control(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PromptCachePlan {
         messages,
         tools,

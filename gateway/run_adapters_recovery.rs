@@ -196,6 +196,7 @@ impl RecoveryQueue {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct DeferredFirstStart {
         profile_home: std::path::PathBuf,
         config: serde_json::Value,

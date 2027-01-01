@@ -455,6 +455,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ToolCallRef {
         name: String,
         args: serde_json::Map<String, serde_json::Value>,
@@ -465,6 +466,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ParsedCall {
         tool_call: serde_json::Value,
         name: String,

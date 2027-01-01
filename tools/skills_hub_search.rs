@@ -43,6 +43,7 @@ impl Index {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Validator {
         url: String,
         etag: String,
@@ -52,6 +53,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Changed {
         body: serde_json::Map<String, serde_json::Value>,
         etag: String,

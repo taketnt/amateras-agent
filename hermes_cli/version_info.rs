@@ -152,6 +152,7 @@ pub fn amateras_user_agent(product: &str) -> String {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     VersionInfo {
         base_version,
         derived_version,

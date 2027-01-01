@@ -359,6 +359,7 @@ pub fn removal_blocker(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     Scan {
         embedded => [],
         entries => 0,

@@ -63,6 +63,7 @@ impl State {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct RateLimitBucket {
         limit: i64 => 0,
         remaining: i64 => 0,

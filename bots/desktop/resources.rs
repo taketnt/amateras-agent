@@ -83,6 +83,7 @@ pub fn memory_blocker(info: MemoryInfo, need: u64) -> Option<String> {
     Some(format!("Not enough free memory for a desktop: {available} MB available{limit}, {need} MB needed (bot_desktop.min_free_memory_mb)"))
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     MemoryInfo {
         available_mb,
         limit_mb,

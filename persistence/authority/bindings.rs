@@ -551,6 +551,7 @@ pub trait SessionBindingRepository: Send + Sync {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionBinding {
         profile_id,
         principal_id,
@@ -565,6 +566,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     LocalLineage {
         owner [one SessionId],
         lineage [many SessionId],
@@ -572,6 +574,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     BindingMarks {
         policy,
         legacy,
@@ -580,6 +583,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     LegacyAdoptionScan {
         session_ids [many SessionId],
         marked,

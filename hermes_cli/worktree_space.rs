@@ -214,6 +214,7 @@ pub fn anyway_flag(rest: &str) -> (bool, String) {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     WorktreeSpaceShortfall {
         path,
         free_bytes,

@@ -203,6 +203,7 @@ impl CodexEventProjector {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     ProjectionResult {
         messages => [],
         is_tool_iteration => false,

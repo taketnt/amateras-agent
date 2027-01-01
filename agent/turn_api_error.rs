@@ -1007,6 +1007,7 @@ impl ProviderFailure {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct UnrecoveredErrorVerdict {
         action: String,
         active_system_prompt: serde_json::Value,

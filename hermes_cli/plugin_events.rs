@@ -92,6 +92,7 @@ pub fn inventory(services: Services<'_>) -> Result<Value, &'static str> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct SessionSummary {
         session_id: String,
         title: Option<String>,
@@ -101,6 +102,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct RegisteredTool {
         name: String,
         toolset: String,
@@ -109,6 +111,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct RegisteredPlugin {
         key: String,
         name: String,
@@ -119,6 +122,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct RegisteredPlatform {
         name: String,
         plugin_name: String => "",

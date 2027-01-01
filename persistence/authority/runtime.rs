@@ -741,6 +741,7 @@ pub fn parse_mutation(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ChatPickParams {
         request_id,
         operation,
@@ -751,6 +752,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionRuntimeState {
         revision,
         generation,
@@ -758,6 +760,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     LocalSnapshot {
         receipt,
         target,
@@ -766,6 +769,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionGone {
         session_ids,
         reason,
@@ -773,6 +777,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     HistoryActor {
         profile_id,
         subject,
@@ -782,6 +787,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     StoredDeferredPick {
         pick,
         stored,
@@ -789,6 +795,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PinnedIdentity {
         principal_id,
         request_id,
@@ -796,12 +803,14 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ApiGenerations {
         session_id,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     LocalGenerations {
         profile_id,
         principal_id,
@@ -810,6 +819,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     GenerationRow {
         title,
         source,
@@ -818,6 +828,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     DeleteFootprint {
         targets [many SessionId],
         children [many SessionId],

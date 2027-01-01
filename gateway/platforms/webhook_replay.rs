@@ -82,6 +82,7 @@ pub fn release(home: &Path, route: &str, ids: &[String]) -> io::Result<()> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Receipt {
         fresh,
         at,

@@ -43,6 +43,7 @@ pub struct TurnRetryState {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     RouteAttemptTally {
         route_visit => null,
         count => 0,

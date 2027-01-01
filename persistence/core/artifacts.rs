@@ -69,6 +69,7 @@ fn valid_ids<'a>(ids: impl IntoIterator<Item = &'a SessionId>) -> BTreeSet<&'a s
         .collect()
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionArtifacts {
         transcript_dir,
     }

@@ -182,6 +182,7 @@ pub fn classify_user_row_provenance(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     UserRowProvenance {
         is_synthetic,
         human_text,

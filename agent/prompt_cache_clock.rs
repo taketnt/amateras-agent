@@ -521,6 +521,7 @@ pub fn render_prompt_cache_line(view: &CacheWindow, now: f64) -> Value {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Ctx {
         route_class: String,
         requested_ttl: Option<String>,
@@ -532,6 +533,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Verdict {
         tiers: Vec<String>,
         confidence: String,

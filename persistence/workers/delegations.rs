@@ -387,6 +387,7 @@ pub fn dispatch_units(payload: &JsonValue) -> Result<Vec<(String, Object)>, Auth
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     WorkerDelegationChild {
         delegation_id,
         entry,
@@ -394,6 +395,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     WorkerDelegationClaim {
         delegation_id,
         claim_id,
@@ -401,12 +403,14 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     WorkerDelegationPayload {
         payload,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     WorkerDelegationView {
         delegation_id,
         origin_session,

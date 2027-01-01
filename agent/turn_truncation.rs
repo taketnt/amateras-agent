@@ -448,6 +448,7 @@ impl LengthRecovery {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct RefusalVerdict {
         action: String,
         result: Option<std::collections::BTreeMap<String, serde_json::Value>>,

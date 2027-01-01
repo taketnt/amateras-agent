@@ -118,6 +118,7 @@ pub trait Handler<S, T> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = true)
     Trace {
         source => null,
         reason => null,
@@ -126,6 +127,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     BlockRequest {
         message,
     }

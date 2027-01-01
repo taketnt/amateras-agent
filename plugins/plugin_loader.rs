@@ -98,6 +98,7 @@ pub fn read_plugin_choice(config: &Value, path: &[&str], builtins: &[&str]) -> P
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PluginChoice {
         selected => "",
         enabled => [],

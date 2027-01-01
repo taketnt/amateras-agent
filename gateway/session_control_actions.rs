@@ -95,7 +95,7 @@ pub fn control(
 fn unavailable() -> AuthorityRefusal {
     AuthorityRefusal::new("storage_unavailable")
 }
-fn read_goal(db: &Connection, key: &str) -> ControlResult<Option<String>> {
+fn read_metadata(db: &Connection, key: &str) -> ControlResult<Option<String>> {
     db.query_row("SELECT value FROM state_meta WHERE key=?", [key], |row| {
         row.get(0)
     })
@@ -103,7 +103,7 @@ fn read_goal(db: &Connection, key: &str) -> ControlResult<Option<String>> {
     .map_err(|_| unavailable())
 }
 pub fn has_running_goal(db: &Connection, tip: &str) -> bool {
-    read_goal(db, &format!("goal:{tip}"))
+    read_metadata(db, &format!("goal:{tip}"))
         .ok()
         .flatten()
         .and_then(|s| GoalState::from_json(&s).ok())
@@ -120,7 +120,7 @@ pub fn pause_interrupted_goal(
     }
     for _ in 0..3 {
         let key = format!("goal:{}", tip()?);
-        let Some(raw) = read_goal(db, &key)? else {
+        let Some(raw) = read_metadata(db, &key)? else {
             return Ok(None);
         };
         let state = GoalState::from_json(&raw).map_err(|_| unavailable())?;
@@ -158,11 +158,19 @@ pub fn pause_interrupted_goal(
     }
     Err(unavailable())
 }
-#[derive(Default)]
 pub struct ControlPublisher {
     scheduled: u64,
     published: u64,
     revision: Value,
+}
+impl Default for ControlPublisher {
+    fn default() -> Self {
+        Self {
+            scheduled: 0,
+            published: 0,
+            revision: Value::String(String::new()),
+        }
+    }
 }
 impl ControlPublisher {
     pub fn schedule(&mut self) -> u64 {
@@ -243,4 +251,409 @@ crate::native::inputs::fields! {
     Args {
         index_field ["index"],
     }
+}
+
+use crate::{
+    hermes_cli::{
+        goal_command::resume_token,
+        goals::{manager::GoalManager, rotation::Rows},
+        heartbeat::format_interval,
+    },
+    persistence::{
+        conversation::lineage::LineageRepository,
+        core::{identity::SessionId, io_guard::check_storage_io},
+        sqlite::conversation::lineage::SQLiteLineageRepository,
+    },
+    session_rules::automation::{HeartbeatState, LoopState},
+    tui_gateway::{contracts::registry::v1, methods_session_control::snapshot},
+};
+use rusqlite::TransactionBehavior;
+
+/// The owner applies these changes to its live scheduler only after commit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effect {
+    ClearGoalContinuations,
+    LoopPaused,
+    LoopResumed,
+    LoopStopped,
+    HeartbeatPaused,
+    HeartbeatResumed,
+    HeartbeatStopped,
+}
+pub struct Change {
+    pub result: Value,
+    pub target: String,
+    pub effect: Option<Effect>,
+}
+
+// Resolve the physical segment once, inside the same transaction as the three
+// reads and any update. Do not follow a second lineage from a caller-owned key.
+struct LockedRows<'a>(&'a Connection);
+impl Rows for LockedRows<'_> {
+    fn tip(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn read(&mut self, key: &str) -> Result<Option<String>, &'static str> {
+        read_metadata(self.0, key).map_err(|_| "state read failed")
+    }
+    fn replace(&mut self, key: &str, raw: &str, next: &str) -> Result<bool, &'static str> {
+        self.0
+            .execute(
+                "UPDATE state_meta SET value=? WHERE key=? AND value=?",
+                [next, key, raw],
+            )
+            .map(|n| n == 1)
+            .map_err(|_| "state write failed")
+    }
+}
+fn target(db: &Connection, physical: &str) -> ControlResult<String> {
+    if physical.trim().is_empty() {
+        return Err(invalid());
+    }
+    SQLiteLineageRepository::new(db)
+        .tip(SessionId(physical.to_owned()))
+        .map(|s| s.0)
+        .map_err(|_| unavailable())
+}
+fn projection(db: &Connection, id: &str, now: f64) -> ControlResult {
+    let read = |name: &str| read_metadata(db, &format!("{name}:{id}"));
+    snapshot(
+        read("goal")?.as_deref(),
+        read("loop")?.as_deref(),
+        read("heartbeat")?.as_deref(),
+        now,
+    )
+}
+pub fn read_snapshot(db: &Connection, physical: &str, now: f64) -> ControlResult {
+    check_storage_io("read session controls").map_err(|_| unavailable())?;
+    let tx = db.unchecked_transaction().map_err(|_| unavailable())?;
+    let view = projection(&tx, &target(&tx, physical)?, now)?;
+    tx.commit().map_err(|_| unavailable())?;
+    Ok(view)
+}
+
+#[derive(Default)]
+struct Dispatch {
+    output: Option<String>,
+    effect: Option<Effect>,
+    prompt: Option<String>,
+    token: Option<String>,
+}
+impl Dispatch {
+    fn say(output: impl Into<String>) -> Self {
+        Self {
+            output: Some(output.into()),
+            ..Self::default()
+        }
+    }
+    fn with(mut self, effect: Effect) -> Self {
+        self.effect = Some(effect);
+        self
+    }
+    fn finish(self, view: Value, target: String) -> ControlResult<Change> {
+        let sending = self.prompt.is_some();
+        let mut result = json!({"control":view,"dispatch":{
+ "type":if sending{"send"}else{"exec"},
+ "output":if sending{None}else{self.output.as_ref()},
+ "notice":if sending{self.output.as_ref()}else{None},
+ "display":sending.then_some("/goal resume"),
+ "message":self.prompt}});
+        if let Some(token) = self.token {
+            result["goal_resume"] = token.into()
+        }
+        v1("session.control")
+            .ok_or_else(invalid)?
+            .check_output(&result)
+            .map_err(|_| unavailable())?;
+        Ok(Change {
+            result,
+            target,
+            effect: self.effect,
+        })
+    }
+}
+fn no_goal() -> AuthorityRefusal {
+    AuthorityRefusal::new("goal_not_active")
+}
+fn mutate_goal(
+    rows: &mut LockedRows<'_>,
+    id: &str,
+    action: &str,
+    args: &Value,
+    now: f64,
+    continuation: impl FnOnce(&Value) -> ControlResult<Option<String>>,
+) -> ControlResult<Dispatch> {
+    let Some(mut manager) = GoalManager::load(rows, id).map_err(|_| unavailable())? else {
+        return match action {
+            "goal.pause" => Ok(Dispatch::say("No goal set.")),
+            "goal.resume" => Ok(Dispatch::say("No goal to resume.")),
+            "goal.unwait" => Ok(Dispatch::say("No wait barrier set.")),
+            "goal.clear" => {
+                Ok(Dispatch::say("No active goal.").with(Effect::ClearGoalContinuations))
+            }
+            _ => Err(no_goal()),
+        };
+    };
+    let state = manager.state();
+    let active = matches!(state["status"].as_str(), Some("active" | "paused"));
+    if !active && (action == "goal.edit" || action.starts_with("subgoal.")) {
+        return Err(no_goal());
+    }
+    if args
+        .get("expected_title")
+        .is_some_and(|title| title != &state["goal"])
+        || args
+            .get("expected_created_at")
+            .is_some_and(|created| created.as_f64() != state["created_at"].as_f64())
+    {
+        return Err(invalid());
+    }
+    let title = text(&state["goal"])?.to_owned();
+    let response = match action {
+        "goal.edit" => {
+            manager
+                .edit(text(&args["text"])?, &title)
+                .map_err(|_| invalid())?;
+            Dispatch::default()
+        }
+        "goal.pause" => {
+            manager.pause("user-paused");
+            Dispatch::say(format!("⏸ Goal paused: {title}")).with(Effect::ClearGoalContinuations)
+        }
+        "goal.resume" => {
+            manager.resume(now, None, None).map_err(|_| invalid())?;
+            let state = manager.state();
+            let turns = state["max_turns"]
+                .as_i64()
+                .ok_or_else(invalid)?
+                .saturating_sub(state["turns_used"].as_i64().ok_or_else(invalid)?);
+            let mut dispatch = Dispatch::say(format!(
+                "▶ Goal resumed: {title}\n{turns} more turns before it pauses again."
+            ));
+            if let Some(prompt) = continuation(state)?.filter(|s| !s.is_empty()) {
+                dispatch.token = Some(resume_token(state, &prompt));
+                dispatch.prompt = Some(prompt);
+            }
+            dispatch
+        }
+        "goal.clear" => {
+            manager.clear();
+            Dispatch::say(if active {
+                "✓ Goal cleared."
+            } else {
+                "No active goal."
+            })
+            .with(Effect::ClearGoalContinuations)
+        }
+        "goal.unwait" => {
+            if state["waiting_on_session"].is_null()
+                && state["waiting_on_pid"].is_null()
+                && state["waiting_until"].as_f64() == Some(0.)
+            {
+                return Ok(Dispatch::say("No wait barrier set."));
+            }
+            manager.stop_waiting();
+            Dispatch::say("▶ Wait barrier cleared — goal loop resumes.")
+        }
+        "subgoal.add" => {
+            let added = text(&args["text"])?.trim();
+            manager.add_subgoal(added).map_err(|_| invalid())?;
+            let index = manager.state()["subgoals"]
+                .as_array()
+                .ok_or_else(invalid)?
+                .len();
+            Dispatch::say(format!("✓ Added subgoal {index}: {added}"))
+        }
+        "subgoal.remove" => {
+            let index = args["index"]
+                .as_u64()
+                .and_then(|i| usize::try_from(i).ok())
+                .ok_or_else(invalid)?;
+            let item = state["subgoals"]
+                .get(index.checked_sub(1).ok_or_else(invalid)?)
+                .and_then(Value::as_str)
+                .ok_or_else(invalid)?
+                .to_owned();
+            manager.remove_subgoal(index).map_err(|_| invalid())?;
+            Dispatch::say(format!("✓ Removed subgoal {index}: {item}"))
+        }
+        "subgoal.clear" => {
+            let count = state["subgoals"].as_array().ok_or_else(invalid)?.len();
+            manager.clear_subgoals();
+            Dispatch::say(match count {
+                0 => "No subgoals to clear.".into(),
+                1 => "✓ Cleared 1 subgoal.".into(),
+                _ => format!("✓ Cleared {count} subgoals."),
+            })
+        }
+        _ => return Err(invalid()),
+    };
+    manager.save(rows).map_err(|_| unavailable())?;
+    Ok(response)
+}
+
+fn cadence(row: &Value) -> String {
+    let interval = |key: &str| row[key].as_f64().unwrap_or_default() as i64;
+    if row["mode"] == "self_paced" {
+        let delay = interval("current_delay");
+        if delay == 0 {
+            "self-paced".into()
+        } else {
+            format!("self-paced, currently {}", format_interval(delay))
+        }
+    } else {
+        format!("every {}", format_interval(interval("interval_seconds")))
+    }
+}
+fn schedule_change(
+    rows: &mut LockedRows<'_>,
+    id: &str,
+    action: &str,
+    now: f64,
+) -> ControlResult<Dispatch> {
+    let (kind, verb) = action.split_once('.').ok_or_else(invalid)?;
+    let stop = matches!(verb, "clear" | "stop");
+    // A saved heartbeat can answer /loop only if there is no eligible loop.
+    // Its own controls must never modify a newer loop.
+    for name in ["loop", "heartbeat"] {
+        if kind == "heartbeat" && name == "loop" {
+            continue;
+        }
+        let key = format!("{name}:{id}");
+        let Some(raw) = rows
+            .read(&key)
+            .map_err(|_| unavailable())?
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let beat = name == "heartbeat";
+        let state = if beat {
+            HeartbeatState::from_json(&raw)
+                .map_err(|_| unavailable())?
+                .as_value()
+                .clone()
+        } else {
+            LoopState::from_json(&raw)
+                .map_err(|_| unavailable())?
+                .as_value()
+                .clone()
+        };
+        let active = matches!(state["status"].as_str(), Some("active" | "paused"));
+        if state["status"] == "cleared" || (!active && (beat || verb == "pause")) {
+            continue;
+        }
+        if !beat && stop && !active {
+            if let Some(other) = rows
+                .read(&format!("heartbeat:{id}"))
+                .map_err(|_| unavailable())?
+                .filter(|s| !s.is_empty())
+            {
+                let saved = HeartbeatState::from_json(&other).map_err(|_| unavailable())?;
+                if matches!(
+                    saved.as_value()["status"].as_str(),
+                    Some("active" | "paused")
+                ) {
+                    continue;
+                }
+            }
+        }
+        let mut next: Value = serde_json::from_str(&raw).map_err(|_| unavailable())?;
+        let prompt = state["prompt"].as_str().ok_or_else(unavailable)?;
+        let response = match verb {
+            "pause" => {
+                next["status"] = "paused".into();
+                if !beat {
+                    next["paused_reason"] = "user-paused".into()
+                }
+                Dispatch::say(format!(
+                    "⏸ Loop paused: {prompt}\nUse /loop resume to continue."
+                ))
+                .with(if beat {
+                    Effect::HeartbeatPaused
+                } else {
+                    Effect::LoopPaused
+                })
+            }
+            "resume" => {
+                next["status"] = "active".into();
+                if beat {
+                    next["last_fired_at"] = now.into()
+                } else {
+                    let delay = ["current_delay", "interval_seconds"]
+                        .into_iter()
+                        .filter_map(|key| state[key].as_f64())
+                        .find(|d| *d > 0.)
+                        .unwrap_or(5.)
+                        .min(5.);
+                    next["next_due_at"] = (now + delay).into();
+                    next["paused_reason"] = Value::Null;
+                }
+                Dispatch::say(format!("▶ Loop resumed ({}): {prompt}", cadence(&state))).with(
+                    if beat {
+                        Effect::HeartbeatResumed
+                    } else {
+                        Effect::LoopResumed
+                    },
+                )
+            }
+            "stop" | "clear" => {
+                next["status"] = "cleared".into();
+                Dispatch::say("✓ Loop stopped.").with(if beat {
+                    Effect::HeartbeatStopped
+                } else {
+                    Effect::LoopStopped
+                })
+            }
+            _ => return Err(invalid()),
+        };
+        if !beat && !stop {
+            next["awaiting_response"] = false.into();
+            next["queued_turn"] = "".into();
+        }
+        if !rows
+            .replace(&key, &raw, &next.to_string())
+            .map_err(|_| unavailable())?
+        {
+            return Err(unavailable());
+        }
+        return Ok(response);
+    }
+    Ok(Dispatch::say(match (kind, verb) {
+        ("loop", "pause") => "No loop set.",
+        ("loop", "resume") => "No loop to resume.",
+        _ => "No active loop.",
+    }))
+}
+
+/// Run inside the owner's admission and local-source checks. The continuation
+/// builder only renders text. A denial or invalid final snapshot rolls back the
+/// write before the scheduler or the event stream can observe it.
+pub fn apply_action(
+    db: &mut Connection,
+    physical: &str,
+    action: &str,
+    args: &Value,
+    now: f64,
+    continuation: impl FnOnce(&Value) -> ControlResult<Option<String>>,
+) -> ControlResult<Change> {
+    validate(action, args)?;
+    if !now.is_finite() {
+        return Err(invalid());
+    }
+    check_storage_io("write session controls").map_err(|_| unavailable())?;
+    let tx = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| unavailable())?;
+    let id = target(&tx, physical)?;
+    let mut rows = LockedRows(&tx);
+    let dispatch = if action.starts_with("goal.") || action.starts_with("subgoal.") {
+        mutate_goal(&mut rows, &id, action, args, now, continuation)?
+    } else {
+        schedule_change(&mut rows, &id, action, now)?
+    };
+    let view = projection(&tx, &id, now)?;
+    let change = dispatch.finish(view, id)?;
+    tx.commit().map_err(|_| unavailable())?;
+    Ok(change)
 }

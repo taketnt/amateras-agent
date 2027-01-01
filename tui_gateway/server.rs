@@ -187,6 +187,16 @@ impl Transport {
             "client.capabilities" => {
                 session_hello::capabilities(&mut Handshake { link: self, host }, p)
             }
+            "session.control.read" | "session.control" if host.accepts(&self.actor, method) => {
+                let cap = if method == "session.control.read" {
+                    "session:read"
+                } else {
+                    "session:control"
+                };
+                self.actor
+                    .session(p, cap)
+                    .and_then(|_| host.call(&self.actor, method, p))
+            }
             "session.events.stats" => Ok(self.replay.stats()),
             "session.events.since" => self.actor.session(p, "session:read").and_then(|sid| {
                 let seen = p["last_sequence"]

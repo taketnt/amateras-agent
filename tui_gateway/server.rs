@@ -212,6 +212,10 @@ impl Transport {
                     .session(p, cap)
                     .and_then(|_| host.call(&self.actor, method, p))
             }
+            "reload.mcp" => self
+                .actor
+                .authorize("session:control", p)
+                .and_then(|_| host.reload_mcp(&self.actor, p)),
             "session.events.stats" => Ok(self.replay.stats()),
             "session.events.since" => self.actor.session(p, "session:read").and_then(|sid| {
                 let seen = p["last_sequence"]

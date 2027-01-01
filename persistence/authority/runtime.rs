@@ -876,6 +876,15 @@ pub trait DeferredRuntime: PolicyRuntime {
     ) -> Result<(), PersistenceError>;
 }
 
+pub trait RefreshRuntime: DeferredRuntime {
+    fn assert_refresh_epoch(&self, epoch: i64) -> Result<(), PersistenceError>;
+    fn commit_refresh_scoped(
+        &self,
+        scope: PickScope<'_>,
+        state: &PickState,
+        new: &Object,
+    ) -> Result<i64, PersistenceError>;
+}
 pub trait PolicyRuntime: SessionRuntimeRepository {
     fn current_policy(
         &self,

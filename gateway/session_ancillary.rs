@@ -491,3 +491,187 @@ crate::native::inputs::assign! {
         set_attachment_own_home ["attachment_own_home"],
     }
 }
+
+use super::session_policy_refresh::{RefreshMode, RefreshOwner, RefreshSession};
+use crate::persistence::authority::runtime::{PickScope, RefreshRuntime};
+use std::collections::BTreeSet;
+
+#[derive(Clone, Default)]
+pub struct McpOutcome {
+    pub added: BTreeSet<String>,
+    pub removed: BTreeSet<String>,
+    pub ready: BTreeSet<String>,
+    pub failed: BTreeSet<String>,
+    pub notes: Vec<String>,
+}
+pub trait ReloadOwner: RefreshOwner {
+    fn approval_config(&self, profile: &str) -> ControlResult<Value>;
+    fn save_reload_preference(&mut self, profile: &str, key: &str, value: bool) -> bool;
+    /// Reconcile only this profile without interactive sign-in. Only manual
+    /// reloads may bypass connection backoff or wake disconnected servers.
+    fn reconcile_mcp(&mut self, profile: &str, manual: bool) -> ControlResult<McpOutcome>;
+    fn refresh_cached_agents(&mut self, profile: &str);
+}
+
+impl<R: RefreshRuntime, H: ReloadOwner> RefreshSession<'_, R, H> {
+    pub fn reload_mcp(&mut self, p: &Value) -> ControlResult {
+        use super::{
+            session_config::mcp_revision, session_mutations::mutation_error, session_policy::decode,
+        };
+        use crate::approval::slash_confirm::{
+            mcp_reload_choice, mcp_reload_opt_out, mcp_reload_refusal,
+        };
+        fields(
+            p,
+            &[
+                "session_id",
+                "profile",
+                "confirm",
+                "always",
+                "answer",
+                "rev",
+            ],
+        )?;
+        self.actor.authorize("session:control", p)?;
+        if self.actor.profile() != self.profile {
+            return Err(denied());
+        }
+        let sid = match &p["session_id"] {
+            Value::Null => None,
+            Value::String(s) if s.is_empty() => None,
+            _ => Some(self.actor.session(p, "session:control")?),
+        };
+        let scope = |s| PickScope {
+            epoch: self.epoch,
+            profile: self.profile,
+            principal: self.actor.subject(),
+            sid: s,
+        };
+        if let Some(s) = sid {
+            self.host.authorize_refresh(self.actor, s)?;
+            self.store.pick_state(scope(s)).map_err(mutation_error)?;
+        } else {
+            self.store
+                .assert_refresh_epoch(self.epoch)
+                .map_err(mutation_error)?;
+        }
+        let choice = mcp_reload_choice(p);
+        let cfg = if choice.is_none() {
+            self.host.approval_config(self.profile)?
+        } else {
+            Value::Null
+        };
+        if let Some(result) = mcp_reload_refusal(choice.as_deref(), &cfg) {
+            return Ok(result);
+        }
+        let mut outcome = self
+            .host
+            .reconcile_mcp(self.profile, p.get("rev").is_none())?;
+        self.store
+            .assert_refresh_epoch(self.epoch)
+            .map_err(mutation_error)?;
+        if let Some(s) = sid {
+            self.host.authorize_refresh(self.actor, s)?;
+        }
+        let (saved, line) = mcp_reload_opt_out(choice.as_deref(), |k, v| {
+            self.host.save_reload_preference(self.profile, k, v)
+        });
+        outcome.added.retain(|s| !outcome.failed.contains(s));
+        self.host.refresh_cached_agents(self.profile);
+        let mut result = json!({"status":"reloaded"});
+        let mut held = String::new();
+        let mut note = "";
+        if let Some(s) = sid {
+            let status = match self.refresh(s, RefreshMode::Mcp) {
+                Ok(Some(_)) => {
+                    note = "; this chat's tools changed for its next turn";
+                    "applied"
+                }
+                Ok(None) => "unchanged",
+                Err(e)
+                    if matches!(
+                        e.reason.as_str(),
+                        "session_busy" | "unknown_execution" | "revision_conflict"
+                    ) =>
+                {
+                    note="; this chat is busy: its new tools apply once the turn finishes and reload runs again or the chat is reopened";
+                    "busy"
+                }
+                Err(e) => return Err(e),
+            };
+            let state = self
+                .store
+                .pick_state(PickScope {
+                    epoch: self.epoch,
+                    profile: self.profile,
+                    principal: self.actor.subject(),
+                    sid: s,
+                })
+                .map_err(mutation_error)?;
+            let config = decode(&state.policy, "config_json").map_err(AuthorityRefusal::new)?;
+            if p["rev"].as_str().is_some_and(|s| !s.is_empty()) {
+                held = mcp_revision(&config);
+                result["loaded_rev"] = json!(held)
+            }
+            let enabled = crate::tools::toolsets::enabled_mcp_server_names(&config);
+            let servers: BTreeSet<_> = state.policy["toolsets"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .filter(|name| {
+                    enabled.contains(*name)
+                        && outcome.ready.contains(*name)
+                        && !outcome.failed.contains(*name)
+                })
+                .collect();
+            result["session"] = json!(status);
+            result["session_servers"] = json!(servers);
+        }
+        let join = |set: &BTreeSet<String>| set.iter().cloned().collect::<Vec<_>>().join(", ");
+        if !outcome.failed.is_empty() {
+            if result["session"] != "applied"
+                && outcome.added.is_empty()
+                && outcome.removed.is_empty()
+                && (held.is_empty() || p["rev"] != held)
+            {
+                let prefix = match (choice.as_deref(), saved) {
+                    (Some("always"), true) => "confirm prompt now off; ",
+                    (Some("always"), false) => "confirm prompt still on (opt-out not saved); ",
+                    _ => "",
+                };
+                return Err(AuthorityRefusal::with_context(
+                    "mcp_servers_unavailable",
+                    Some("mcp_servers"),
+                    Some(&format!(
+                        "{prefix}did not connect: {}",
+                        join(&outcome.failed)
+                    )),
+                ));
+            }
+            result["unavailable"] = json!(outcome.failed);
+        }
+        if saved {
+            result["opted_out"] = json!(true)
+        }
+        let mut changes = vec![];
+        for (k, v) in [("added", &outcome.added), ("removed", &outcome.removed)] {
+            if !v.is_empty() {
+                changes.push(format!("{k}: {}", join(v)))
+            }
+        }
+        if changes.is_empty() {
+            changes.push("no server changes".into())
+        }
+        let mut messages = vec![format!(
+            "MCP servers reconciled ({}){note}",
+            changes.join(", ")
+        )];
+        messages.extend(outcome.notes);
+        if !line.is_empty() {
+            messages.push(line.into())
+        }
+        result["message"] = json!(messages.join("\n"));
+        Ok(result)
+    }
+}

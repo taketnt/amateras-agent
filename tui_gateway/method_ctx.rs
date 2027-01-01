@@ -22,6 +22,10 @@ pub enum Outgoing {
     },
 }
 pub trait Handler {
+    /// A dedicated owner path. Never forward a reload to a legacy handler.
+    fn reload_mcp(&mut self, _actor: &AuthorityConnection, _params: &Value) -> ControlResult {
+        Err(AuthorityRefusal::new("unknown_method"))
+    }
     /// Import has no subscription yet. Only an explicit creation handler may accept it.
     fn import_sessions(
         &mut self,
@@ -1502,5 +1506,82 @@ impl<
             p,
             self.host,
         )
+    }
+}
+
+pub struct WithRefresh<'a, H, R> {
+    pub host: &'a mut H,
+    pub runtime: &'a R,
+    pub profile: &'a str,
+    pub refreshes: &'a mut crate::gateway::session_policy_refresh::Refreshes,
+    pub epoch: i64,
+}
+impl<
+        H: Handler + crate::gateway::session_ancillary::ReloadOwner,
+        R: crate::persistence::authority::runtime::RefreshRuntime,
+    > Handler for WithRefresh<'_, H, R>
+{
+    fn import_sessions(&mut self, a: &AuthorityConnection, p: &Value) -> Option<ControlResult> {
+        self.host.import_sessions(a, p)
+    }
+    fn can_replay_delete(&self, a: &AuthorityConnection, p: &Value) -> bool {
+        self.host.can_replay_delete(a, p)
+    }
+    fn owns(&self, a: &AuthorityConnection, s: &str) -> bool {
+        self.host.owns(a, s)
+    }
+    fn owner(&self, a: &AuthorityConnection, s: &str) -> ControlResult<()> {
+        self.host.owner(a, s)
+    }
+    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
+        self.host.accepts(a, m)
+    }
+    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        self.host.clarifications(a)
+    }
+    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
+        self.host.next_outgoing(a)
+    }
+    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.host.profile_preference(a, m, p)
+    }
+    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
+        self.host.activity(a, p)
+    }
+    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
+        self.host.answer(a, answer)
+    }
+    fn reload_mcp(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        crate::gateway::session_policy_refresh::RefreshSession {
+            store: self.runtime,
+            epoch: self.epoch,
+            profile: self.profile,
+            actor: a,
+            host: self.host,
+            refreshes: self.refreshes,
+        }
+        .reload_mcp(p)
+    }
+    fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        if m == "session.resume" {
+            a.authorize("session:read", p)?;
+            if a.profile() != self.profile {
+                return Err(denied());
+            }
+            if let Some(sid) = p["session_id"].as_str().filter(|s| !s.is_empty()) {
+                self.host.owner(a, sid)?;
+                let attached = a.session(p, "session:read").is_ok();
+                crate::gateway::session_policy_refresh::RefreshSession {
+                    store: self.runtime,
+                    epoch: self.epoch,
+                    profile: self.profile,
+                    actor: a,
+                    host: self.host,
+                    refreshes: self.refreshes,
+                }
+                .resume(sid, attached);
+            }
+        }
+        self.host.call(a, m, p)
     }
 }

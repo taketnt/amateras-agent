@@ -473,6 +473,7 @@ fn capabilities() -> Value {
         ("run_status", "GET", "/v1/runs/{run_id}"),
         ("run_events", "GET", "/v1/runs/{run_id}/events"),
         ("run_stop", "POST", "/v1/runs/{run_id}/stop"),
+        ("run_cancel", "POST", "/v1/runs/{run_id}/cancel"),
         ("run_steer", "POST", "/v1/runs/{run_id}/steer"),
         ("run_approval", "POST", "/v1/runs/{run_id}/approval"),
     ] {
@@ -488,6 +489,7 @@ fn capabilities() -> Value {
         "run_status",
         "run_events_sse",
         "run_stop",
+        "run_cancel",
         "run_steer",
         "run_approval_response",
         "approval_events",
@@ -498,7 +500,6 @@ fn capabilities() -> Value {
     }
     for name in [
         "run_unknown_resolution",
-        "run_cancel",
         "run_if_busy",
         "session_resources",
         "session_chat",
@@ -594,12 +595,13 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
                 !id.is_empty() && matches!(*a, "approval" | "stop" | "cancel" | "steer")
             })
             .ok_or((404, "not_found"))?;
+        if matches!(action, "cancel" | "stop") {
+            let state = runs.lock().unwrap().withdraw(id, action == "stop")?;
+            return Ok(json_reply(200, state));
+        }
         let run = runs.lock().unwrap().find(id)?;
         let result = match action {
-            "stop" => run.stop(),
             "steer" => run.steer(&read_json(req)?)?,
-            // Local admissions start immediately. There is no queued run to withdraw.
-            "cancel" => return Err((409, "run_not_cancellable")),
             _ => run.respond(&read_json(req)?, &actor)?,
         };
         return Ok(json_reply(200, result));

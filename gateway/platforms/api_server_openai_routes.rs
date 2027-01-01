@@ -903,6 +903,7 @@ impl CompletionRequest {
                     | "conversation_history"
                     | "previous_response_id"
                     | "model_options"
+                    | "if_busy"
             )
         }) {
             return Err(invalid);
@@ -919,6 +920,7 @@ impl CompletionRequest {
             match key.as_str() {
                 "model" if v == LOCAL_MODEL => {}
                 "model_options" => {}
+                "if_busy" if run => {}
                 "store" if v == false || (!chat && v == true) => {}
                 "previous_response_id" | "conversation"
                     if !chat

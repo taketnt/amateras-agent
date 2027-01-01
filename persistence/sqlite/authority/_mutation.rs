@@ -38,6 +38,36 @@ pub fn mutate_runtime_session(
     command: &Value,
     expected_generation: Option<i64>,
 ) -> RuntimeResult<Value> {
+    mutate_with_retirement(
+        db,
+        epoch,
+        principal,
+        sid,
+        request,
+        expected_revision,
+        command,
+        expected_generation,
+        None,
+    )
+}
+
+/// Ownership and the media directory come from the host, never the wire payload.
+pub(crate) struct DeleteScope<'a> {
+    pub same_owner: &'a dyn Fn(&str, &str) -> bool,
+    pub media_root: Option<&'a std::path::Path>,
+}
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn mutate_with_retirement(
+    db: &mut Connection,
+    epoch: u64,
+    principal: &str,
+    sid: &str,
+    request: &str,
+    expected_revision: i64,
+    command: &Value,
+    expected_generation: Option<i64>,
+    scope: Option<DeleteScope<'_>>,
+) -> RuntimeResult<Value> {
     for s in [principal, sid, request] {
         _runtime::text(s)?;
     }
@@ -103,6 +133,31 @@ pub fn mutate_runtime_session(
                 affected.truncate(1);
                 _mutation_publish::branch_in_transaction(tx, sid, &payload, prepared)?
             }
+            "delete" => {
+                let scope = scope
+                    .as_ref()
+                    .ok_or_else(|| refuse("runtime_coordination_required"))?;
+                let owner =
+                    crate::persistence::sqlite::conversation::_store::local::local_lineage_owner(
+                        tx, sid,
+                    )
+                    .map_err(sql_error)?;
+                if owner != sid {
+                    let saved = _runtime::meta(tx, &format!("{POLICY_PREFIX}{owner}"))?
+                        .ok_or_else(|| refuse("storage_unavailable"))?;
+                    if _runtime::decode(&saved)?["principal_id"] != principal {
+                        return Err(refuse("permission_denied"));
+                    }
+                }
+                affected.clear();
+                super::_runtime_retirement::delete_stored_session(
+                    tx,
+                    sid,
+                    payload["keep_pinned"] == true,
+                    scope.same_owner,
+                    scope.media_root,
+                )?
+            }
             "reset" => {
                 // Target advancement also serves the binding API and owns the logical revision.
                 affected.clear();
@@ -127,12 +182,22 @@ pub fn mutate_runtime_session(
                 return Err(refuse("revision_conflict"));
             }
         }
-        let (updated, current) = _runtime::session(tx, sid)?;
+        let (updated, current) = if op == "delete" {
+            (
+                rev.checked_add(1)
+                    .ok_or_else(|| refuse("revision_conflict"))?,
+                generation,
+            )
+        } else {
+            _runtime::session(tx, sid)?
+        };
         result["session_id"] = json!(sid);
         result["revision"] = json!(updated);
         result["execution_generation"] = json!(current);
         result["operation"] = json!(op);
-        let gone = if !archived && payload["archived"] == true {
+        let gone = if op == "delete" {
+            json!({"session_ids":result["deleted_ids"],"reason":"delete"})
+        } else if !archived && payload["archived"] == true {
             json!({"session_ids":affected,"reason":"archive"})
         } else {
             Value::Null

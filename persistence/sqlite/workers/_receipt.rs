@@ -479,7 +479,56 @@ pub fn apply_worker_receipt(
     if epoch != Some(op.epoch.value()) {
         return Err(refuse("stale_epoch"));
     }
-    let worker = worker_receipt_assignment(&db, op, &digest)?;
+    let worker = match worker_receipt_assignment(&db, op, &digest) {
+        Ok(row) => row,
+        Err(error) => {
+            // Never fall back on a failed fence for a live assignment.
+            let live: bool = db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM worker_executions WHERE execution_id=?)",
+                [id],
+                |r| r.get(0),
+            )?;
+            if live {
+                return Err(error);
+            }
+            let key = format!(
+                "{}{id}",
+                crate::persistence::sqlite::conversation::_store::terminal::WORKER_PREFIX
+            );
+            let Some(raw) = db
+                .query_row("SELECT value FROM state_meta WHERE key=?", [key], |r| {
+                    r.get::<_, String>(0)
+                })
+                .optional()?
+            else {
+                return Err(error);
+            };
+            let retired: Value = serde_json::from_str(&raw)?;
+            if retired["session_id"] != *sid || retired["execution_id"] != *id {
+                return Err(refuse("permission_denied"));
+            }
+            if retired["owner_epoch"] != op.epoch.value() {
+                return Err(refuse("stale_epoch"));
+            }
+            if retired["generation"] != op.generation.value() || retired["status"] != "terminal" {
+                return Err(refuse("stale_generation"));
+            }
+            let receipt = retired["receipts"]
+                .as_array()
+                .and_then(|rows| rows.iter().find(|r| r["sequence"] == op.sequence))
+                .ok_or_else(|| refuse("stale_generation"))?;
+            if receipt["payload_digest"] != digest {
+                return Err(refuse("admission_conflict"));
+            }
+            if name != "execution.finish" || p != &json!({}) {
+                return Err(refuse("stale_generation"));
+            }
+            let body = receipt["result_json"]
+                .as_str()
+                .ok_or_else(|| refuse("stale_generation"))?;
+            return Ok(serde_json::from_str(body)?);
+        }
+    };
     if worker.owner_epoch != op.epoch.value() {
         return Err(refuse("stale_epoch"));
     }

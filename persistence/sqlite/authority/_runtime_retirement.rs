@@ -159,7 +159,7 @@ pub fn delete_in_transaction(
     let targets = delete_targets(tx, sid, same_owner)?;
     let ids = json!(targets).to_string();
     if keep_pinned && tx.query_row("SELECT EXISTS(SELECT 1 FROM sessions WHERE pinned=1 AND id IN (SELECT value FROM json_each(?1)))",
-        [&ids],|r|r.get::<_,bool>(0)).map_err(sql_error)?{return Err(refuse("session_pinned"));}
+        [&ids],|r|r.get::<_,bool>(0)).map_err(sql_error)?{return Err(crate::persistence::core::errors::AuthorityRefusal::with_context("session_pinned",Some("session_id"),Some("the delete would remove a pinned chat")).into());}
     require_idle(tx, &targets)?;
     retire(tx, &targets)?;
     for key in &targets {
@@ -168,21 +168,58 @@ pub fn delete_in_transaction(
         }
     }
     retire_local_receipts(tx, &targets).map_err(sql_error)?;
+    tx.execute(
+        "DELETE FROM compression_locks WHERE session_id IN (SELECT value FROM json_each(?))",
+        [&ids],
+    )
+    .map_err(sql_error)?;
+    tx.execute(
+        "DELETE FROM session_turn_leases WHERE conversation_id IN (SELECT value FROM json_each(?))",
+        [&ids],
+    )
+    .map_err(sql_error)?;
+    tx.execute("INSERT INTO conversation_generations(source,session_key,generation)
+        SELECT trim(source),trim(session_key),count(*) FROM sessions WHERE id IN (SELECT value FROM json_each(?))
+        AND trim(source)<>'' AND trim(session_key)<>'' GROUP BY trim(source),trim(session_key)
+        ON CONFLICT(source,session_key) DO UPDATE SET generation=generation+excluded.generation",[&ids]).map_err(sql_error)?;
+    let archive:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='messages_compaction_archive')",[],|r|r.get(0)).map_err(sql_error)?;
+    if archive {
+        tx.execute("DELETE FROM messages_compaction_archive WHERE session_id IN (SELECT value FROM json_each(?))",[&ids]).map_err(sql_error)?;
+    }
     tx.execute("UPDATE sessions SET parent_session_id=NULL,runtime_revision=runtime_revision+1 WHERE parent_session_id IN (SELECT value FROM json_each(?1))",[&ids]).map_err(sql_error)?;
     tx.execute(
         "DELETE FROM messages WHERE session_id IN (SELECT value FROM json_each(?1))",
         [&ids],
     )
     .map_err(sql_error)?;
-    tx.execute(
-        "DELETE FROM sessions WHERE id IN (SELECT value FROM json_each(?1))",
-        [&ids],
-    )
-    .map_err(sql_error)?;
+    if tx
+        .execute(
+            "DELETE FROM sessions WHERE id IN (SELECT value FROM json_each(?1))",
+            [&ids],
+        )
+        .map_err(sql_error)?
+        != targets.len()
+    {
+        return Err(refuse("storage_unavailable"));
+    }
     tx.execute(
         &format!("DELETE FROM system_prompts AS p WHERE {PROMPT_UNREFERENCED_SQL}"),
         [],
     )
     .map_err(sql_error)?;
     Ok(json!({"deleted_ids":targets}))
+}
+
+/// Used from a fenced writer transaction after checking the caller's revision.
+pub fn delete_stored_session(
+    tx: &Transaction<'_>,
+    sid: &str,
+    keep_pinned: bool,
+    same_owner: &dyn Fn(&str, &str) -> bool,
+    media_root: Option<&std::path::Path>,
+) -> RuntimeResult<Value> {
+    use crate::persistence::sqlite::conversation::_store::retirement::retire_sessions;
+    delete_in_transaction(tx, sid, keep_pinned, same_owner, |tx, ids| {
+        retire_sessions(tx, ids, media_root).map_err(sql_error)
+    })
 }

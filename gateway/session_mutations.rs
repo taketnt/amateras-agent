@@ -34,6 +34,35 @@ pub fn mutate_session(
     prepare: impl FnOnce(&str, &Value, &Value) -> Result<Value, &'static str>,
     publish: impl FnOnce(&str, &MutationOutcome),
 ) -> Result<MutationResponse, PersistenceError> {
+    mutate_scoped(
+        store,
+        epoch,
+        actor,
+        profile,
+        sid,
+        params,
+        authorize,
+        active_project,
+        prepare,
+        publish,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn mutate_scoped(
+    store: &dyn SessionRuntimeRepository,
+    epoch: i64,
+    actor: &Control<'_>,
+    profile: &str,
+    sid: &str,
+    params: &Value,
+    authorize: impl Fn(&str, &str) -> Result<(), PersistenceError>,
+    active_project: impl FnOnce(&str) -> bool,
+    prepare: impl FnOnce(&str, &Value, &Value) -> Result<Value, &'static str>,
+    publish: impl FnOnce(&str, &MutationOutcome),
+    scope: Option<(&OwnerRule, Option<&str>)>,
+) -> Result<MutationResponse, PersistenceError> {
     let invalid = || refuse("invalid_params");
     let obj = params.as_object().ok_or_else(invalid)?;
     if obj.keys().any(|k| {
@@ -55,6 +84,9 @@ pub fn mutate_session(
         return Err(refuse("profile_mismatch"));
     }
     let op = params["operation"].as_str().ok_or_else(invalid)?;
+    if op == "delete" && scope.is_none() {
+        return Err(refuse("runtime_coordination_required"));
+    }
     let request = params["request_id"]
         .as_str()
         .filter(|v| !v.trim().is_empty())
@@ -141,8 +173,8 @@ pub fn mutate_session(
         None,
         None,
         prepared.as_ref(),
-        None,
-        None,
+        scope.and_then(|s| s.1),
+        scope.map(|s| s.0),
     )?;
     if !result.replayed {
         publish(op, &result);
@@ -527,10 +559,10 @@ pub trait ResetOwner {
     fn publish_cold_cache(&mut self, sid: &str);
 }
 
-fn reset_error(err: PersistenceError) -> AuthorityRefusal {
+fn mutation_error(err: PersistenceError) -> AuthorityRefusal {
     match err {
         PersistenceError::AuthorityRefusal(e) => e,
-        _ => AuthorityRefusal::new("storage_unavailable"),
+        other => AuthorityRefusal::new(other.refusal_reason().unwrap_or("storage_unavailable")),
     }
 }
 
@@ -581,7 +613,7 @@ pub fn reset_session(
         |_, _, _| Err("invalid_params"),
         |_, _| {},
     )
-    .map_err(reset_error)?;
+    .map_err(mutation_error)?;
     let MutationResponse::Committed(result) = outcome else {
         return Err(invalid());
     };
@@ -592,7 +624,7 @@ pub fn reset_session(
     // Never evict a newer agent on delivery of a delayed receipt.
     let (generation, binding) = store
         .reset_binding(epoch, profile, actor.subject(), sid)
-        .map_err(reset_error)?;
+        .map_err(mutation_error)?;
     if reply["execution_generation"] != generation
         || reply["target_session_id"] != binding.current_target().0
     {
@@ -609,5 +641,92 @@ pub fn reset_session(
     host.end_cached_session(&binding.route)?;
     host.reset_routes()?.publish_reset(&binding, generation)?;
     host.publish_cold_cache(sid);
+    Ok(reply)
+}
+
+use crate::persistence::authority::vocabulary::OwnerRule;
+
+/// The shared route index may live outside the session database. Its fence
+/// and memory cleanup are retryable, the deletion notification is one-shot.
+pub trait DeleteOwner {
+    fn authorize_delete(
+        &self,
+        actor: &AuthorityConnection,
+        sid: &str,
+        replay: bool,
+    ) -> ControlResult<()>;
+    fn owner_rule(&self) -> &OwnerRule;
+    fn media_root(&self) -> Option<&str>;
+    fn deleted(&mut self, ids: &[String]);
+    fn retire_live(&mut self, ids: &[String]);
+    fn fence_routes(&mut self, ids: &[String]) -> ControlResult<()>;
+    fn collect_retired_media(&mut self) -> ControlResult<()>;
+}
+
+pub fn delete_session(
+    store: &dyn SessionRuntimeRepository,
+    epoch: i64,
+    profile: &str,
+    actor: &AuthorityConnection,
+    params: &Value,
+    host: &mut impl DeleteOwner,
+) -> ControlResult {
+    let sid = actor.session(params, "session:read")?;
+    actor.session(params, "session:control")?;
+    if profile != actor.profile() {
+        return Err(denied());
+    }
+    if params["operation"] != "delete" {
+        return Err(invalid());
+    }
+    let subject = actor.subject();
+    let request = text(&params["request_id"])?;
+    let replay = store
+        .has_mutation_receipt(subject, sid, request)
+        .map_err(mutation_error)?;
+    let control = Control {
+        profile,
+        subject,
+        capabilities: &["session:control"],
+    };
+    let outcome = mutate_scoped(
+        store,
+        epoch,
+        &control,
+        profile,
+        sid,
+        params,
+        |s, _| host.authorize_delete(actor, s, replay).map_err(Into::into),
+        |_| false,
+        |_, _, _| Err("invalid_params"),
+        |_, _| {},
+        Some((host.owner_rule(), host.media_root())),
+    )
+    .map_err(mutation_error)?;
+    let MutationResponse::Committed(result) = outcome else {
+        return Err(invalid());
+    };
+    let reply = Value::Object(result.result);
+    let corrupt = || AuthorityRefusal::new("storage_unavailable");
+    let ids = reply["deleted_ids"]
+        .as_array()
+        .ok_or_else(corrupt)?
+        .iter()
+        .map(|v| {
+            v.as_str()
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .ok_or_else(corrupt)
+        })
+        .collect::<ControlResult<Vec<_>>>()?;
+    if ids.first().is_none_or(|first| first != sid) {
+        return Err(corrupt());
+    }
+    if !result.replayed {
+        host.deleted(&ids)
+    }
+    host.retire_live(&ids);
+    host.fence_routes(&ids)?;
+    host.collect_retired_media()?;
     Ok(reply)
 }

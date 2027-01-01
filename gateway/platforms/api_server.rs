@@ -469,6 +469,17 @@ fn capabilities() -> Value {
         ("responses", "POST", "/v1/responses"),
         ("response_get", "GET", "/v1/responses/{response_id}"),
         ("response_delete", "DELETE", "/v1/responses/{response_id}"),
+        ("sessions", "GET", "/api/sessions"),
+        ("session_create", "POST", "/api/sessions"),
+        ("session", "GET", "/api/sessions/{session_id}"),
+        ("session_update", "PATCH", "/api/sessions/{session_id}"),
+        ("session_delete", "DELETE", "/api/sessions/{session_id}"),
+        (
+            "session_messages",
+            "GET",
+            "/api/sessions/{session_id}/messages",
+        ),
+        ("session_fork", "POST", "/api/sessions/{session_id}/fork"),
         ("runs", "POST", "/v1/runs"),
         ("run_status", "GET", "/v1/runs/{run_id}"),
         ("run_events", "GET", "/v1/runs/{run_id}/events"),
@@ -485,6 +496,8 @@ fn capabilities() -> Value {
         "chat_completions_streaming",
         "responses_api",
         "responses_streaming",
+        "session_resources",
+        "session_fork",
         "run_submission",
         "run_status",
         "run_events_sse",
@@ -501,10 +514,8 @@ fn capabilities() -> Value {
     }
     for name in [
         "run_unknown_resolution",
-        "session_resources",
         "session_chat",
         "session_chat_streaming",
-        "session_fork",
         "session_model_lock",
         "reasoning_streaming",
         "cors",
@@ -561,6 +572,18 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
         return Err((401, "invalid_api_key"));
     }
     let path = req.url().split('?').next().unwrap_or_default();
+    if path == "/api/sessions" || path.starts_with("/api/sessions/") {
+        let method = req.method().as_str().to_owned();
+        let url = req.url().to_owned();
+        let body = if matches!(method.as_str(), "POST" | "PATCH") {
+            read_json(req)?
+        } else {
+            Value::Null
+        };
+        let store = runs.lock().unwrap().store.clone();
+        let (code, value) = store.session_request(&method, &url, &body)?;
+        return Ok(json_reply(code, value));
+    }
     if path == "/api/jobs" || path.starts_with("/api/jobs/") {
         let method = req.method().as_str().to_owned();
         let url = req.url().to_owned();

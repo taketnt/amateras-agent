@@ -1446,7 +1446,7 @@ fn discovery_routes_match_listener() {
     assert_eq!(caps["object"], "hermes.api_server.capabilities");
     assert_eq!(caps["auth"], json!({"type":"bearer","required":true}));
     assert_eq!(caps["features"]["runs_idempotency"]["durable"], true);
-    for name in ["run_unknown_resolution", "session_resources", "skills_api"] {
+    for name in ["run_unknown_resolution", "skills_api"] {
         assert_eq!(caps["features"][name], false);
         assert!(caps["endpoints"].get(name).is_none());
     }
@@ -4118,5 +4118,349 @@ mod jobs_storage {
                 .count(),
             5000
         );
+    }
+}
+
+mod session_api {
+    use super::*;
+    pub(super) const ROOT: &str = "/api/sessions";
+    pub(super) fn call(s: &Server, method: &str, url: &str, body: Value, expected: u16) -> Value {
+        let (status, _, raw) = s.method(method, url, AUTH, &body.to_string());
+        assert_eq!(status, expected, "{raw}");
+        assert!(!raw.contains("secret-system"));
+        serde_json::from_str(&raw).unwrap()
+    }
+    pub(super) fn make(s: &Server, id: &str) -> String {
+        call(s, "POST", ROOT, json!({"id":id}), 201);
+        format!("{ROOT}/{id}")
+    }
+    pub(super) fn patch(s: &Server, path: &str, body: Value) -> Value {
+        call(s, "PATCH", path, body, 200)["session"].take()
+    }
+    #[test]
+    fn auth() {
+        let s = Server::start();
+        for (method, url) in [
+            ("POST", ROOT),
+            ("GET", ROOT),
+            ("DELETE", "/api/sessions/x"),
+            ("PATCH", "/api/sessions/x"),
+            ("POST", "/api/sessions/x/fork"),
+        ] {
+            assert_eq!(s.method(method, url, "", "{}").0, 401);
+        }
+    }
+    #[test]
+    fn discovery() {
+        let s = Server::start();
+        let c = probe(&s, "/v1/capabilities");
+        assert_eq!(c["features"]["session_resources"], true);
+        assert_eq!(c["features"]["session_fork"], true);
+        assert_eq!(c["endpoints"]["sessions"]["path"], ROOT);
+        assert_eq!(c["endpoints"]["session_update"]["method"], "PATCH");
+    }
+    #[test]
+    fn generated_id() {
+        let s = Server::start();
+        let j = call(
+            &s,
+            "POST",
+            ROOT,
+            json!({"source":"browser","system_prompt":"secret-system","title":"  one   two  "}),
+            201,
+        );
+        let v = &j["session"];
+        assert_eq!(j["object"], "hermes.session");
+        assert_eq!(v["title"], "one two");
+        assert_eq!(v["source"], "hermes_browser");
+        assert_eq!(v["has_system_prompt"], true);
+        let id = v["id"].as_str().unwrap();
+        assert!(id.starts_with("api_"));
+        assert_eq!(probe(&s, &format!("{ROOT}/{id}")), j);
+        assert!(!probe(&s, ROOT).to_string().contains("secret-system"));
+    }
+    #[test]
+    fn custom_id() {
+        let s = Server::start();
+        let j = call(
+            &s,
+            "POST",
+            ROOT,
+            json!({"session_id":"x","source":"strange"}),
+            201,
+        );
+        assert_eq!(j["session"]["id"], "x");
+        assert_eq!(j["session"]["source"], "api_server");
+        assert_eq!(s.request("/api/sessions/y", AUTH, "").0, 404);
+    }
+    #[test]
+    fn exclusive_creation() {
+        let s = Server::start();
+        let mut status = std::thread::scope(|scope| {
+            let f = || s.request(ROOT, AUTH, r#"{"id":"dupe"}"#).0;
+            let a = scope.spawn(f);
+            let b = scope.spawn(f);
+            [a.join().unwrap(), b.join().unwrap()]
+        });
+        status.sort_unstable();
+        assert_eq!(status, [201, 409]);
+    }
+    #[test]
+    fn unsafe_ids() {
+        let s = Server::start();
+        for id in [
+            "",
+            ".",
+            "..",
+            "a/b",
+            "a\\b",
+            "a?b",
+            "a#b",
+            "a%2fb",
+            "a\nb",
+            "a\u{0000}b",
+            &"a".repeat(257),
+        ] {
+            call(&s, "POST", ROOT, json!({"id":id}), 400);
+        }
+        assert_eq!(probe(&s, ROOT)["data"], json!([]));
+    }
+    #[test]
+    fn bad_encoding() {
+        let s = Server::start();
+        for path in ["a%2Fb", "%ff", "%", "%0", "%xx", "%2E%2E", "%5C"] {
+            assert_eq!(s.request(&format!("{ROOT}/{path}"), AUTH, "").0, 400);
+        }
+    }
+    #[test]
+    fn unicode_lookup() {
+        let s = Server::start();
+        make(&s, "朝");
+        assert_eq!(probe(&s, "/api/sessions/%E6%9C%9D")["session"]["id"], "朝");
+    }
+    #[test]
+    fn metadata_restart() {
+        let s = Server::start();
+        let p = make(&s, "x");
+        let j = patch(
+            &s,
+            &p,
+            json!({"title":"chat","unread":true,"pinned":true,"hidden":true}),
+        );
+        assert_eq!(j["hidden"], false);
+        assert_eq!(j["pinned"], true);
+        assert_eq!(j["unread"], true);
+        let s = s.restart("local-test");
+        assert_eq!(probe(&s, &p)["session"], j);
+        let v = patch(&s, &p, json!({"hidden":true,"title":null}));
+        assert_eq!(v["pinned"], false);
+        assert!(v["title"].is_null());
+    }
+    #[test]
+    fn patch_atomic() {
+        let s = Server::start();
+        let p = make(&s, "x");
+        let prior = probe(&s, &p);
+        for invalid in [
+            json!({"title":"t","hidden":1}),
+            json!({"pinned":true,"system_prompt":"secret-system"}),
+            json!({"title":"x".repeat(101)}),
+            json!({"archived":null}),
+            json!({"unread":"false"}),
+        ] {
+            call(&s, "PATCH", &p, invalid, 400);
+            assert_eq!(probe(&s, &p), prior);
+        }
+    }
+    #[test]
+    fn title_conflict() {
+        let s = Server::start();
+        let p = make(&s, "x");
+        patch(&s, &p, json!({"title":"once"}));
+        call(&s, "POST", ROOT, json!({"id":"y","title":"once"}), 400);
+        let other = make(&s, "y");
+        call(
+            &s,
+            "PATCH",
+            &other,
+            json!({"pinned":true,"title":"once"}),
+            400,
+        );
+        assert_eq!(probe(&s, &other)["session"]["pinned"], false);
+    }
+    #[test]
+    fn end_once() {
+        let s = Server::start();
+        let p = make(&s, "x");
+        let v = patch(&s, &p, json!({"end_reason":"done"}));
+        assert!(v["ended_at"].is_number());
+        assert_eq!(v, patch(&s, &p, json!({"end_reason":"again"})));
+    }
+    #[test]
+    fn retired_ids() {
+        let s = Server::start();
+        let p = make(&s, "old");
+        patch(&s, &p, json!({"title":"released"}));
+        let v = call(&s, "DELETE", &p, json!({}), 200);
+        assert_eq!(v["deleted"], true);
+        let s = s.restart("local-test");
+        assert_eq!(s.request(&p, AUTH, "").0, 404);
+        call(&s, "DELETE", &p, json!({}), 404);
+        let bad = call(&s, "POST", ROOT, json!({"id":"old"}), 409);
+        assert_eq!(bad["error"]["code"], "session_deleted");
+        call(
+            &s,
+            "POST",
+            ROOT,
+            json!({"id":"new","title":"released"}),
+            201,
+        );
+    }
+    #[test]
+    fn credential_isolation() {
+        let s = Server::start();
+        let p = make(&s, "x");
+        patch(&s, &p, json!({"title":"original"}));
+        let s = s.restart("other");
+        let auth = "Authorization: Bearer other\r\n";
+        assert_eq!(s.request(&p, auth, "").0, 404);
+        assert_eq!(s.request(ROOT, auth, r#"{"id":"x"}"#).0, 201);
+        assert_eq!(s.method("DELETE", &p, auth, "").0, 200);
+        let s = s.restart("local-test");
+        assert_eq!(probe(&s, &p)["session"]["title"], "original");
+    }
+}
+
+mod session_views {
+    use super::{session_api::*, *};
+    fn list(s: &Server, q: &str) -> Value {
+        probe(s, &format!("{ROOT}?{q}"))
+    }
+    #[test]
+    fn newest_first() {
+        let s = Server::start();
+        for id in ["a", "b", "c"] {
+            make(&s, id);
+        }
+        let v = list(&s, "limit=1&offset=1");
+        assert_eq!(v["data"][0]["id"], "b");
+        assert_eq!(v["has_more"], true);
+        assert_eq!(v["data"].as_array().unwrap().len(), 1);
+        assert_eq!(list(&s, "offset=5")["data"], json!([]));
+    }
+    #[test]
+    fn limits() {
+        let s = Server::start();
+        let v = list(&s, "limit=900&offset=2000001");
+        assert_eq!(v["limit"], 200);
+        assert_eq!(v["offset"], 1000000);
+        assert_eq!(list(&s, "limit=-1&offset=no")["limit"], 50);
+    }
+    #[test]
+    fn pins_outside_window() {
+        let s = Server::start();
+        let a = make(&s, "a");
+        make(&s, "b");
+        patch(&s, &a, json!({"pinned":true}));
+        let v = list(&s, "limit=1");
+        assert_eq!(v["data"].as_array().unwrap().len(), 2);
+        assert_eq!(v["data"][0]["id"], "a");
+        let next = list(&s, "limit=1&offset=1");
+        assert_eq!(next["data"][0]["id"], "a");
+        assert_eq!(next["has_more"], false);
+    }
+    #[test]
+    fn hidden_needs_exact_title() {
+        let s = Server::start();
+        let p = make(&s, "x");
+        patch(&s, &p, json!({"title":"朝 chat","hidden":true}));
+        for q in [
+            "include_hidden=1",
+            "title=%E6%9C%9D&include_hidden=true",
+            "title=%E6%9C%9D+chat",
+        ] {
+            assert_eq!(list(&s, q)["data"], json!([]));
+        }
+        assert_eq!(
+            list(&s, "title=%E6%9C%9D+chat&include_hidden=yes")["data"][0]["id"],
+            "x"
+        );
+    }
+    #[test]
+    fn archived() {
+        let s = Server::start();
+        let p = make(&s, "a");
+        patch(&s, &p, json!({"archived":true,"pinned":true}));
+        assert_eq!(probe(&s, ROOT)["data"], json!([]));
+        assert_eq!(probe(&s, &p)["session"]["archived"], true);
+        patch(&s, &p, json!({"archived":false}));
+        assert_eq!(probe(&s, ROOT)["data"][0]["id"], "a");
+    }
+    #[test]
+    fn source_filter() {
+        let s = Server::start();
+        make(&s, "a");
+        call(&s, "POST", ROOT, json!({"id":"b","source":"desktop"}), 201);
+        assert_eq!(list(&s, "source=desktop")["data"][0]["id"], "b");
+        assert_eq!(list(&s, "source=api_server")["data"][0]["id"], "a");
+    }
+    #[test]
+    fn fork() {
+        let s = Server::start();
+        call(
+            &s,
+            "POST",
+            ROOT,
+            json!({"id":"a","title":"base","system_prompt":"secret-system"}),
+            201,
+        );
+        for (id, title) in [("b", "base #2"), ("c", "base #3")] {
+            let v = call(&s, "POST", "/api/sessions/a/fork", json!({"id":id}), 201);
+            assert_eq!(v["session"]["parent_session_id"], "a");
+            assert_eq!(v["session"]["title"], title);
+            assert_eq!(v["session"]["has_system_prompt"], true);
+        }
+        assert_eq!(
+            probe(&s, "/api/sessions/a")["session"]["end_reason"],
+            "branched"
+        );
+    }
+    #[test]
+    fn failed_fork() {
+        let s = Server::start();
+        let p = make(&s, "a");
+        patch(&s, &p, json!({"title":"taken"}));
+        let path = format!("{p}/fork");
+        call(&s, "POST", &path, json!({"id":"a"}), 409);
+        call(&s, "POST", &path, json!({"id":"b","title":"taken"}), 400);
+        assert!(probe(&s, &p)["session"]["ended_at"].is_null());
+        assert_eq!(s.request("/api/sessions/b", AUTH, "").0, 404);
+    }
+    #[test]
+    fn messages() {
+        let s = Server::start();
+        let p = format!("{}/messages", make(&s, "a"));
+        let v = probe(&s, &p);
+        assert_eq!(v["pagination"]["order"], "latest");
+        assert_eq!(v["data"], json!([]));
+        assert_eq!(
+            probe(&s, &format!("{p}?limit=2"))["pagination"]["order"],
+            "oldest"
+        );
+        assert_eq!(s.request(&format!("{p}/1"), AUTH, "").0, 404);
+    }
+    #[test]
+    fn invalid_message_paging() {
+        let s = Server::start();
+        let p = format!("{}/messages", make(&s, "a"));
+        for q in [
+            "limit=-1",
+            "offset=x",
+            "before_cursor=foo",
+            "order=desc",
+            "tool_preview_chars=0",
+        ] {
+            assert_eq!(s.request(&format!("{p}?{q}"), AUTH, "").0, 400);
+        }
     }
 }

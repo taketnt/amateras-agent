@@ -836,7 +836,7 @@ pub(super) struct Runs {
     queue: Arc<Mutex<Dispatcher>>,
     policy: Policy,
     remember: bool,
-    store: Arc<Store>,
+    pub(super) store: Arc<Store>,
 }
 pub(super) type Failure = (u16, &'static str);
 const STORAGE: Failure = (503, "run_store_unavailable");

@@ -285,6 +285,72 @@ crate::native::inputs::normalized! {
     }
 }
 
+/// Resolve the host's inventory without guessing between categories. Exact keys
+/// take priority over manifest names, leaf names and installation aliases.
+pub fn find_plugin_entry<'a>(
+    entries: &'a [Value],
+    installs: &std::collections::BTreeMap<String, Value>,
+    target: &str,
+) -> Option<&'a Value> {
+    let target = target.trim();
+    if target.is_empty() {
+        return None;
+    }
+    let mut best = None;
+    let mut rank = usize::MAX;
+    let mut ambiguous = false;
+    for e in entries {
+        let Some(name) = e["name"].as_str() else {
+            continue;
+        };
+        let key = e["key"].as_str().unwrap_or(name);
+        let score = if key == target {
+            0
+        } else if name == target {
+            1
+        } else if key.rsplit('/').next() == Some(target) {
+            2
+        } else if installs
+            .get(key)
+            .is_some_and(|i| i["catalog_name"] == target)
+        {
+            3
+        } else {
+            continue;
+        };
+        match score.cmp(&rank) {
+            std::cmp::Ordering::Less => {
+                best = Some(e);
+                rank = score;
+                ambiguous = false;
+            }
+            std::cmp::Ordering::Equal => ambiguous = true,
+            std::cmp::Ordering::Greater => {}
+        }
+    }
+    let entry = best?;
+    let name = entry["name"].as_str()?;
+    let key = entry["key"].as_str().unwrap_or(name);
+    if ambiguous
+        || !super::plugin_catalog::adopted(name)
+        || !matches!(
+            entry["source"].as_str(),
+            Some("user" | "git" | "bundled" | "project" | "entrypoint")
+        )
+        || key
+            .split('/')
+            .any(|s| !super::plugin_catalog::valid_name(s))
+        || entries
+            .iter()
+            .filter(|e| e["key"].as_str().or_else(|| e["name"].as_str()) == Some(key))
+            .count()
+            != 1
+    {
+        return None;
+    }
+    Some(entry)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -788,16 +788,32 @@ pub struct WithPlugins<'a, H> {
 impl<H: Handler> Handler for WithPlugins<'_, H> {
     super::method_ctx::mounted!(host);
     fn plugin_query(&self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
-        use crate::gateway::session_controls::fields;
         a.authorize("session:read", p)?;
         if a.profile() != self.profile || a.subject() != self.subject || !(self.current)() {
             return Err(denied());
         }
-        let published = || PublishedCatalog::new(self.catalog.entries, self.removed);
+        let value = self.installed.query(m, p, &self.catalog, self.removed)?;
+        if !(self.current)() {
+            return Err(denied());
+        }
+        Ok(value)
+    }
+}
+
+impl InstalledPlugins {
+    fn query(
+        &self,
+        m: &str,
+        p: &Value,
+        catalog: &plugin_catalog_presence::Catalog<'_>,
+        removed: &[Value],
+    ) -> ControlResult {
+        use crate::gateway::session_controls::fields;
+        let published = || PublishedCatalog::new(catalog.entries, removed);
         let value = match m {
             "plugins.list" => {
                 fields(p, &[])?;
-                self.installed.legacy()
+                self.legacy()
             }
             "plugins.catalog.lookup" => {
                 fields(p, &["profile", "name"])?;
@@ -811,11 +827,11 @@ impl<H: Handler> Handler for WithPlugins<'_, H> {
                 match action {
                     "list" => {
                         fields(p, &["profile", "action"])?;
-                        self.installed.rows(&published())
+                        self.rows(&published())
                     }
                     "onboarding" => {
                         fields(p, &["profile", "action"])?;
-                        json!({"onboarding":published().presence(&self.catalog).onboarding_entries()})
+                        json!({"onboarding":published().presence(catalog).onboarding_entries()})
                     }
                     "presence" => {
                         fields(p, &["profile", "action", "names"])?;
@@ -827,16 +843,264 @@ impl<H: Handler> Handler for WithPlugins<'_, H> {
                                 .collect::<ControlResult<Vec<_>>>()?,
                             _ => return Err(invalid()),
                         };
-                        json!({"presence":published().presence(&self.catalog).presence_for(&names)})
+                        json!({"presence":published().presence(catalog).presence_for(&names)})
                     }
                     _ => return Err(AuthorityRefusal::new("unknown_method")),
                 }
             }
             _ => return Err(AuthorityRefusal::new("unknown_method")),
         };
-        if !(self.current)() {
+
+        Ok(value)
+    }
+}
+
+use crate::gateway::session_controls::fields as plugin_fields;
+use crate::hermes_cli::{
+    config_store::ConfigPatch,
+    plugins_admission::{self, AdmissionRefused, Publisher},
+    plugins_auto_update::{auto_update_state, clear_check_marker},
+    plugins_cmd::find_plugin_entry,
+    plugins_cmd_toggle::plan_toggle,
+    plugins_settings::fields::settings_patch,
+};
+use std::path::Path;
+
+/// The profile owner serializes changes until the corresponding callback returns.
+/// The publisher checks the selection revision and dependencies under its own lock.
+pub trait PluginOwner: Publisher {
+    fn generation(&self, a: &AuthorityConnection) -> ControlResult<u64>;
+    fn approve_patch(&mut self, a: &AuthorityConnection, patch: &ConfigPatch) -> ControlResult<()>;
+    /// Return the current selection after checking the install, active profiles
+    /// and any explicit force grant. Force only applies to a disable.
+    fn approve_toggle(
+        &mut self,
+        a: &AuthorityConnection,
+        key: &str,
+        enable: bool,
+        force: bool,
+    ) -> ControlResult<plugins_admission::Selection>;
+    /// Reconcile saved toolsets and report whether the gateway loaded this plugin now.
+    fn toggled(&mut self, key: &str, enabled: bool) -> bool;
+    /// Queue only the named servers for a launch-input comparison off the RPC thread.
+    fn settings_saved(
+        &mut self,
+        key: &str,
+        written: &[String],
+        event: Option<&str>,
+        servers: &Names,
+    );
+    fn policy_saved(&mut self, enabled: bool, marker_cleared: bool);
+}
+
+pub struct WithPluginPreferences<'a, H, O> {
+    pub host: &'a mut H,
+    pub owner: &'a mut O,
+    pub home: &'a Path,
+    pub profile: &'a str,
+    pub subject: &'a str,
+    pub locked: &'a [&'a str],
+    pub installed: &'a mut InstalledPlugins,
+    pub catalog: plugin_catalog_presence::Catalog<'a>,
+    pub removed: &'a [Value],
+}
+
+impl<H, O: PluginOwner> WithPluginPreferences<'_, H, O> {
+    fn generation(&self, a: &AuthorityConnection, p: &Value) -> ControlResult<u64> {
+        a.authorize("session:read", p)?;
+        if a.profile() != self.profile
+            || a.subject() != self.subject
+            || !self.home.is_absolute()
+            || self.home.is_symlink()
+        {
             return Err(denied());
         }
-        Ok(value)
+        self.owner.generation(a)
+    }
+    fn recheck(&self, a: &AuthorityConnection, p: &Value, g: u64) -> ControlResult<()> {
+        if self.generation(a, p)? != g {
+            return Err(AuthorityRefusal::new("stale_generation"));
+        }
+        Ok(())
+    }
+    fn row(&self, key: &str) -> Value {
+        let catalog = PublishedCatalog::new(self.catalog.entries, self.removed);
+        let mut listing = self.installed.rows(&catalog);
+        listing["plugins"]
+            .as_array_mut()
+            .and_then(|rows| rows.iter_mut().find(|r| r["key"] == key))
+            .map(Value::take)
+            .unwrap_or_default()
+    }
+    fn toggle(
+        &mut self,
+        a: &AuthorityConnection,
+        p: &Value,
+        g: u64,
+        entry: &Value,
+        key: &str,
+    ) -> ControlResult {
+        use crate::hermes_cli::plugin_catalog::match_removed;
+        plugin_fields(p, &["profile", "action", "key", "name", "enable", "force"])?;
+        let enable = p["enable"].as_bool().ok_or_else(invalid)?;
+        let force = match &p["force"] {
+            Value::Null => false,
+            Value::Bool(v) => *v,
+            _ => return Err(invalid()),
+        };
+        if enable && force {
+            return Err(invalid());
+        }
+        let install = self.installed.installs.get(key).unwrap_or(&Value::Null);
+        if enable
+            && (entry["removed"] == true
+                || entry["revoked"] == true
+                || !field(entry, "manifest_error").is_empty()
+                || [
+                    field(entry, "name"),
+                    field(install, "catalog_name"),
+                    field(install, "repo"),
+                ]
+                .iter()
+                .any(|name| match_removed(name, self.removed).is_some()))
+        {
+            return Err(denied());
+        }
+        // Both selection lists are published together. Check the same path
+        // policy as file-backed edits before calling the admission owner.
+        let selection_paths = ConfigPatch {
+            set: ["plugins.enabled", "plugins.disabled"]
+                .map(|name| (name.to_string(), json!([])))
+                .into(),
+            ..Default::default()
+        };
+        selection_paths
+            .apply(&json!({}), self.locked)
+            .map_err(|_| denied())?;
+        let selection = self.owner.approve_toggle(a, key, enable, force)?;
+        if selection.enabled != self.installed.selection.enabled
+            || selection.disabled != self.installed.selection.disabled
+        {
+            return Err(AuthorityRefusal::new("stale_generation"));
+        }
+        let refuse = |err| match err {
+            AdmissionRefused::SelectionRaced(_) => AuthorityRefusal::new("revision_conflict"),
+            AdmissionRefused::DependencyConflict { .. } => {
+                AuthorityRefusal::new("dependency_conflict")
+            }
+            AdmissionRefused::Refused(_) => denied(),
+        };
+        let plan =
+            plan_toggle(&self.installed.entries, entry, selection, enable).map_err(refuse)?;
+        self.recheck(a, p, g)?;
+        let mut reloaded = false;
+        if let Some(proposal) = &plan {
+            plugins_admission::admit_plugin_set_change(self.owner, self.home, proposal)
+                .map_err(refuse)?;
+            self.installed
+                .selection
+                .enabled
+                .clone_from(&proposal.enabled);
+            self.installed
+                .selection
+                .disabled
+                .clone_from(&proposal.disabled);
+            reloaded = self.owner.toggled(key, enable) && enable;
+        }
+        Ok(
+            json!({"ok":true,"name":key,"plugin":self.row(key),"unchanged":plan.is_none(),
+            "gateway_reloaded":reloaded,"restart_required":plan.is_some()&&!reloaded,"activation":null}),
+        )
+    }
+
+    fn save(
+        &mut self,
+        a: &AuthorityConnection,
+        p: &Value,
+        g: u64,
+        target: Option<(&Value, &str)>,
+    ) -> ControlResult {
+        let (text, version) = read_versioned(self.home).map_err(storage_error)?;
+        let doc = parse(&text).map_err(storage_error)?;
+        if doc.get("plugins").is_some_and(|v| !v.is_object()) {
+            return Err(invalid());
+        }
+        let (patch, written) = if let Some((entry, key)) = target {
+            plugin_fields(p, &["action", "key", "name", "profile", "values"])?;
+            let values = p["values"].as_object().ok_or_else(invalid)?;
+            let schema = entry["manifest"]["config_schema"]
+                .as_object()
+                .ok_or_else(invalid)?;
+            settings_patch(&doc, key, schema, values).map_err(|_| invalid())?
+        } else {
+            plugin_fields(p, &["action", "profile", "enable"])?;
+            if p["enable"].is_null() {
+                self.recheck(a, p, g)?;
+                return Ok(auto_update_state(&doc));
+            }
+            let enable = p["enable"].as_bool().ok_or_else(invalid)?;
+            if doc.get("plugins.auto_apply").is_some() {
+                return Err(invalid());
+            }
+            let mut patch = ConfigPatch::default();
+            patch.set.insert("plugins.auto_apply".into(), json!(enable));
+            (patch, vec![])
+        };
+        let updated = patch.apply(&doc, self.locked).map_err(|_| denied())?;
+        self.owner.approve_patch(a, &patch)?;
+        self.recheck(a, p, g)?;
+        ConfigStore::for_home(self.home)
+            .patch_keys(&patch, version, self.locked)
+            .map_err(storage_error)?;
+        let Some((entry, key)) = target else {
+            let enabled = p["enable"] == true;
+            self.owner
+                .policy_saved(enabled, enabled && clear_check_marker(self.home).is_ok());
+            return Ok(auto_update_state(&updated));
+        };
+        self.installed.settings.insert(
+            key.into(),
+            updated["plugins"]["entries"][key]["settings"].clone(),
+        );
+        let event =
+            crate::hermes_cli::plugin_events::plugin_event_name(key, "settings.changed").ok();
+        let servers = self.installed.runtime.restart_candidates(key, entry);
+        self.owner
+            .settings_saved(key, &written, event.as_deref(), &servers);
+        Ok(json!({"ok":true,"name":key,"written":written,"plugin":self.row(key)}))
+    }
+}
+impl<H: Handler, O: PluginOwner> Handler for WithPluginPreferences<'_, H, O> {
+    super::method_ctx::mounted!(host);
+    fn plugin_query(&self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        let g = self.generation(a, p)?;
+        let result = self.installed.query(m, p, &self.catalog, self.removed)?;
+        self.recheck(a, p, g)?;
+        Ok(result)
+    }
+    fn plugin_preferences(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        if p["action"] != "auto_update" || !p["enable"].is_null() {
+            a.authorize("session:control", p)?;
+        }
+        let g = self.generation(a, p)?;
+        if p["action"] == "auto_update" {
+            return self.save(a, p, g, None);
+        }
+        let id = match &p["key"] {
+            Value::Null => p["name"].as_str().ok_or_else(invalid)?,
+            Value::String(v) => v,
+            _ => return Err(invalid()),
+        };
+        let entry = find_plugin_entry(&self.installed.entries, &self.installed.installs, id)
+            .ok_or_else(invalid)?
+            .clone();
+        let key = entry["key"]
+            .as_str()
+            .unwrap_or_else(|| field(&entry, "name"));
+        match p["action"].as_str() {
+            Some("toggle") => self.toggle(a, p, g, &entry, key),
+            Some("settings") => self.save(a, p, g, Some((&entry, key))),
+            _ => Err(invalid()),
+        }
     }
 }

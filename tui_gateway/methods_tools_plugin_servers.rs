@@ -123,3 +123,23 @@ impl Registrations {
             .collect()
     }
 }
+
+impl Registrations {
+    pub(super) fn restart_candidates(&self, key: &str, entry: &Value) -> Names {
+        if entry["portable"] != true || entry["install_dir"].as_str().is_none_or(str::is_empty) {
+            return Names::new();
+        }
+        entry["manifest"]["extensions"]["com.nousresearch.hermes"]["servers"]
+            .as_object()
+            .into_iter()
+            .flat_map(|map| map.keys())
+            .map(|name| portable_mcp_server_name(key, name))
+            .filter(|name| {
+                let resolved = self.connections.get(name).unwrap_or(name);
+                self.servers
+                    .get(resolved)
+                    .is_some_and(|server| server.belongs_to(key))
+            })
+            .collect()
+    }
+}

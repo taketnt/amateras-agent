@@ -35,6 +35,11 @@ pub trait Handler {
             .ok_or_else(unknown_method)?
             .plugin_query(a, m, p)
     }
+    fn plugin_preferences(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        self.downstream_mut()
+            .ok_or_else(unknown_method)?
+            .plugin_preferences(a, p)
+    }
     fn configure_tools(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
         self.downstream_mut()
             .ok_or_else(unknown_method)?

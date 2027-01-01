@@ -118,6 +118,12 @@ pub fn plugin_settings_fields(
             }
             field["value"] = current
                 .get(key.as_str())
+                .or_else(|| {
+                    crate::hermes_cli::plugins_state::nested_plugin_value(
+                        current,
+                        &key.split('.').collect::<Vec<_>>(),
+                    )
+                })
                 .unwrap_or(&spec["default"])
                 .clone();
         }
@@ -234,6 +240,53 @@ crate::native::inputs::normalized! {
         env_strip ["env"] trim true true => "",
         type_field_lower ["type"] lower true true => "str",
     }
+}
+
+/// Plan all relative keys together. The configuration store resolves dotted
+/// aliases, so refuse a shadowing literal before submitting the batch.
+pub fn settings_patch(
+    doc: &Value,
+    id: &str,
+    schema: &Map<String, Value>,
+    values: &Map<String, Value>,
+) -> Result<(crate::hermes_cli::config_store::ConfigPatch, Vec<String>), String> {
+    use crate::hermes_cli::{
+        config::step, config_store::ConfigPatch, plugins_state::save_plugin_setting,
+    };
+    let mut patch = ConfigPatch::default();
+    let written = save_plugin_settings(schema, values, |segments, value| {
+        let key = segments.join(".");
+        save_plugin_setting(
+            id,
+            &key,
+            value.clone(),
+            false,
+            |_| false,
+            |parts, _| {
+                let path = parts.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+                let mut node = doc;
+                for i in 0..path.len() {
+                    if step(node, &path[i..]).1 != 1 || !node.is_object() {
+                        return Err(std::io::ErrorKind::InvalidInput.into());
+                    }
+                    let Some(next) = node.get(&path[i]) else {
+                        break;
+                    };
+                    node = next;
+                }
+                let escaped = parts
+                    .iter()
+                    .map(|p| p.replace('.', r"\."))
+                    .collect::<Vec<_>>()
+                    .join(".");
+                patch.set.insert(escaped, value.clone());
+                Ok(())
+            },
+        )
+        .map_err(|_| "invalid plugin path".to_owned())
+    })?;
+    patch.apply(doc, &[])?;
+    Ok((patch, written))
 }
 
 #[cfg(test)]

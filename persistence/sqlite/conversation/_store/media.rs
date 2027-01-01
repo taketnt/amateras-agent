@@ -71,6 +71,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Payload {
+        api_turn_v1 => {},
+    }
+}
+
 #[cfg(test)]
 mod sqlite_tests {
     use super::*;

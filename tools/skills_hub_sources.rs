@@ -83,3 +83,13 @@ crate::native::inputs::selectors! {
         skill_md ["SKILL.md"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Agent {
+        identifier => "",
+    }
+    Fm {
+        name,
+    }
+}

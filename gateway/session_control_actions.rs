@@ -237,3 +237,10 @@ crate::native::inputs::required! {
         revision,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Args {
+        index_field ["index"],
+    }
+}

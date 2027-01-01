@@ -128,3 +128,40 @@ macro_rules! selectors {
     };
 }
 pub(crate) use selectors;
+
+/// In-place edits use only literal keys declared by their owning module.
+/// Removing a missing key without a default is an error. Inserting a
+/// default returns the stored value, even if the caller supplied null.
+macro_rules! edits {
+    (@method $method:ident remove $key:literal) => {
+        pub fn $method(&mut self)->::std::result::Result<::serde_json::Value,$crate::native::inputs::FieldError>{
+            self.0.as_object_mut().ok_or($crate::native::inputs::FieldError::NotObject)?
+                .remove($key).ok_or($crate::native::inputs::FieldError::Missing($key))
+        }
+    };
+    (@method $method:ident remove $key:literal $default:tt) => {
+        pub fn $method(&mut self)->::std::result::Result<::serde_json::Value,$crate::native::inputs::FieldError>{
+            ::std::result::Result::Ok(self.0.as_object_mut().ok_or($crate::native::inputs::FieldError::NotObject)?
+                .remove($key).unwrap_or_else(||::serde_json::json!($default)))
+        }
+    };
+    (@method $method:ident insert $key:literal $default:tt) => {
+        pub fn $method(&mut self)->::std::result::Result<&mut ::serde_json::Value,$crate::native::inputs::FieldError>{
+            ::std::result::Result::Ok(self.0.as_object_mut().ok_or($crate::native::inputs::FieldError::NotObject)?
+                .entry($key).or_insert_with(||::serde_json::json!($default)))
+        }
+    };
+    ($($scope:ident { $($method:ident $action:ident [$key:literal] $(=> $default:tt)?,)+ })+) => {
+        pub mod object_edits {
+            $(
+                pub struct $scope<'a>(pub &'a mut ::serde_json::Value);
+                impl $scope<'_> {
+                    $(
+                        $crate::native::inputs::edits!(@method $method $action $key $($default)?);
+                    )+
+                }
+            )+
+        }
+    };
+}
+pub(crate) use edits;

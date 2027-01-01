@@ -117,3 +117,18 @@ crate::native::inputs::required! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Original {
+        content,
+        role,
+        row_id ["_row_id"],
+        tool_call_id,
+        tool_calls,
+    }
+    Replacement {
+        role,
+        tool_calls,
+    }
+}

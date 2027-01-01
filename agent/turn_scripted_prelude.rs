@@ -105,3 +105,11 @@ fn prelude_id_uses_sorted_ascii_escaped_arguments() {
         "call_1ec4d6901033"
     );
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Tail {
+        content,
+        role,
+    }
+}

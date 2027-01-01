@@ -187,6 +187,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Progress {
+        current => "",
+        stages || [],
+        value,
+    }
+    Slot {
+        n_prompt_tokens_processed || 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

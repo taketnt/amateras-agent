@@ -482,6 +482,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    InterimMsg {
+        codex_message_items,
+        codex_reasoning_items,
+        content || "",
+    }
+    LastMsg {
+        content || "",
+        finish_reason,
+        reasoning || "",
+        role,
+    }
+}
+
 #[cfg(test)]
 mod length_recovery_tests {
     use super::*;

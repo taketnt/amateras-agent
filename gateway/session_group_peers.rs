@@ -276,3 +276,13 @@ crate::native::inputs::required! {
         members,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Member {
+        target || {},
+    }
+    Probe {
+        catalog,
+    }
+}

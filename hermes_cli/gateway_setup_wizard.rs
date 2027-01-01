@@ -212,6 +212,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Platform {
+        key,
+    }
+    Var {
+        is_allowlist,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::gateway_setup_service::Backend;

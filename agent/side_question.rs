@@ -102,3 +102,10 @@ crate::native::inputs::required! {
         error,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Tc {
+        function || {},
+    }
+}

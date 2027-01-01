@@ -325,3 +325,23 @@ crate::native::inputs::required! {
         code,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    FreeTier {
+        kind,
+        message || "",
+    }
+    Plan {
+        org_id,
+    }
+    Primary {
+        provider,
+    }
+}
+
+crate::native::inputs::edits! {
+    Surface {
+        pop_resets_at remove ["resets_at"] => null,
+    }
+}

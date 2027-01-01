@@ -238,6 +238,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        hooks,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

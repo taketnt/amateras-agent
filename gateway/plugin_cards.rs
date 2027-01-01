@@ -271,3 +271,12 @@ crate::native::inputs::required! {
         directive,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Card {
+        directive,
+        id,
+        text,
+    }
+}

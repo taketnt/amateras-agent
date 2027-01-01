@@ -23,3 +23,10 @@ pub fn bare_llamacpp_endpoint<'a>(
     }
     Some(url)
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Endpoint {
+        base_url || "",
+    }
+}

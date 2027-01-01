@@ -165,3 +165,27 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fn {
+        arguments,
+        name,
+    }
+    Inner {
+        name,
+    }
+    Kw {
+        current_session_id,
+        db,
+    }
+    Narrow {
+        compacted_in_session,
+    }
+}
+
+crate::native::inputs::edits! {
+    TitleResult {
+        pop_lineage_root remove ["_lineage_root"] => null,
+    }
+}

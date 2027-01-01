@@ -376,3 +376,43 @@ crate::native::inputs::required! {
         content,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ApiMsg {
+        role,
+    }
+    Msg {
+        api_content,
+    }
+    Staged {
+        row_id ["_row_id"],
+    }
+    TurnUserMsg {
+        content,
+        display_metadata,
+        row_id ["_row_id"],
+        submit_row_session_id ["_submit_row_session_id"],
+    }
+    UserMsg {
+        display_kind,
+        display_metadata,
+        row_id ["_row_id"],
+        submit_row_session_id ["_submit_row_session_id"],
+    }
+    View {
+        content,
+    }
+}
+
+crate::native::inputs::edits! {
+    ApiMsg {
+        pop_api_content remove ["api_content"] => null,
+        pop_finish_reason remove ["finish_reason"] => null,
+        pop_length_continuation_fragment remove ["_length_continuation_fragment"] => null,
+        pop_length_continuation_nudge remove ["_length_continuation_nudge"] => null,
+    }
+    TurnUserMsg {
+        pop_api_content remove ["api_content"] => null,
+    }
+}

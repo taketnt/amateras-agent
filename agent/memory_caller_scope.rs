@@ -115,3 +115,11 @@ crate::native::inputs::required! {
         agent_identity,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Bound {
+        agent_identity,
+        home_key,
+    }
+}

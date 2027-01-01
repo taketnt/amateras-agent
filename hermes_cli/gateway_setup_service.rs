@@ -251,6 +251,25 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    GatewayCfg {
+        service_install_choice,
+    }
+    GwCfg {
+        service_install_choice,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        setdefault_gateway insert ["gateway"] => {},
+    }
+    Current {
+        setdefault_gateway insert ["gateway"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

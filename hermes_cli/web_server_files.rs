@@ -45,3 +45,10 @@ crate::native::inputs::fields! {
         cwd,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Overrides {
+        workspace_key,
+    }
+}

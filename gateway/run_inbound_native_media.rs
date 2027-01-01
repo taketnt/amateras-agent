@@ -184,3 +184,12 @@ pub fn native_media_run_content(
         notice,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Media {
+        audio,
+        video,
+        video_audio => true,
+    }
+}

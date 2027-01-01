@@ -453,6 +453,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        agent,
+        model,
+    }
+    Image {
+        url,
+    }
+}
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

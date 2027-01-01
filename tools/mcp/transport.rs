@@ -422,3 +422,17 @@ crate::native::inputs::selectors! {
         url ["url"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        command,
+    }
+    Config {
+        cwd,
+        env,
+    }
+    Proxies {
+        all,
+    }
+}

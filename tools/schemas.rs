@@ -501,3 +501,13 @@ crate::native::inputs::selectors! {
         web_extract ["web_extract"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fn {
+        description => "",
+    }
+    Td {
+        function => {},
+    }
+}

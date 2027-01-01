@@ -151,3 +151,10 @@ crate::native::inputs::required! {
         value,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Approvals {
+        tools,
+    }
+}

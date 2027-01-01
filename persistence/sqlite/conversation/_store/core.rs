@@ -118,3 +118,12 @@ crate::native::inputs::fields! {
         reset_from ["_reset_from"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        branched_from ["_branched_from"],
+        fork_after_row_id ["_fork_after_row_id"],
+        reset_from ["_reset_from"],
+    }
+}

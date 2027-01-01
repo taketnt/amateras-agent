@@ -677,6 +677,49 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Agg {
+        model || "",
+        provider || "",
+    }
+    Cfg {
+        context_length,
+    }
+    Document {
+        context_lengths || {},
+    }
+    Fn {
+        name,
+    }
+    Inst {
+        config => {},
+    }
+    Matched {
+        context_length,
+        meta || {},
+    }
+    Model {
+        key,
+    }
+    Msg {
+        api_content,
+    }
+    Normalized {
+        unit,
+    }
+    Rt {
+        base_url => "",
+        provider,
+    }
+    Src {
+        description || "",
+        n_ctx,
+        name || "",
+        parameters || {},
+    }
+}
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

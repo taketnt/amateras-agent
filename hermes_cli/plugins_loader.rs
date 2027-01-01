@@ -122,3 +122,10 @@ crate::native::inputs::required! {
         load_timeout_seconds,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    PluginsCfg {
+        load_timeout_seconds,
+    }
+}

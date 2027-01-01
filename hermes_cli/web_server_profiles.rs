@@ -26,3 +26,28 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Aux {
+        model || "unknown",
+        task || "",
+    }
+    Config {
+        approvals,
+    }
+    Item {
+        id,
+    }
+    Row {
+        input_tokens || 0,
+        model || "unknown",
+        output_tokens || 0,
+    }
+}
+
+crate::native::inputs::edits! {
+    Target {
+        setdefault_aux_tasks insert ["aux_tasks"] => [],
+    }
+}

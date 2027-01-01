@@ -126,3 +126,15 @@ crate::native::inputs::selectors! {
         mode ["mode"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        error,
+        log,
+    }
+    View {
+        new_address,
+        old_address,
+    }
+}

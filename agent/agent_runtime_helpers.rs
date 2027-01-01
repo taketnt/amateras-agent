@@ -1177,6 +1177,60 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Agg {
+        model || "",
+        provider || "",
+    }
+    Candidate {
+        role,
+        tool_call_id,
+    }
+    Cursor {
+        prefix,
+    }
+    Entry {
+        provider_key || "",
+    }
+    Exts {
+        network_stream,
+    }
+    Fn {
+        name,
+    }
+    Prev {
+        content => "",
+        role,
+    }
+    Rt {
+        api_mode || "",
+        base_url || "",
+        capabilities,
+        model || "",
+        reasoning_echo_flag => false,
+        request_overrides || {},
+    }
+    Tc {
+        function,
+    }
+    ToolMsg {
+        content,
+        tool_call_id => "",
+    }
+}
+
+crate::native::inputs::edits! {
+    ClientKwargs {
+        pop_ssl_ca_cert remove ["ssl_ca_cert"] => null,
+        pop_ssl_verify remove ["ssl_verify"] => null,
+        setdefault_max_retries insert ["max_retries"] => 0,
+    }
+    Overrides {
+        pop_extra_body remove ["extra_body"] => null,
+    }
+}
+
 #[cfg(test)]
 mod repair_tests {
     use super::*;

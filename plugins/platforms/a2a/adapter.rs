@@ -346,3 +346,40 @@ crate::native::inputs::selectors! {
         slug_or_id ["slug", "id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Agent {
+        description,
+        local => true,
+        name,
+        path => "",
+        profile,
+        tenant || "",
+        timeout,
+    }
+    Cfg {
+        a2a_served_agents,
+        url,
+    }
+    Extra {
+        advertised_toolsets || [],
+        agents,
+        served_agents,
+    }
+    Req {
+        id,
+        method => "",
+        params,
+    }
+    Val {
+        advertised_toolsets,
+        capabilities || [],
+        id,
+        path,
+        profile,
+        slug,
+        tenant,
+        toolsets,
+    }
+}

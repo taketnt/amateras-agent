@@ -309,3 +309,38 @@ crate::native::inputs::selectors! {
         surface_v1 ["surface_v1"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Accepted {
+        failure_reason,
+        interrupted,
+        refused_turn_boundary_row_id,
+        turn_exit_reason,
+    }
+    Automation {
+        display_kind,
+    }
+    Hold {
+        stop_generation,
+    }
+    Live {
+        command_allowlist,
+    }
+    Settled {
+        session_usage,
+    }
+    Turn {
+        preapproved,
+    }
+}
+
+crate::native::inputs::edits! {
+    Accepted {
+        pop_preapproved_skipped remove ["preapproved_skipped"] => null,
+        pop_refused_turn_boundary_row_id remove ["refused_turn_boundary_row_id"] => null,
+    }
+    Config {
+        pop_command_allowlist remove ["command_allowlist"] => null,
+    }
+}

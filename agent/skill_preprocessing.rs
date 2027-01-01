@@ -66,3 +66,12 @@ crate::native::inputs::fields! {
 }
 
 pub const INLINE_SHELL_MAX_OUTPUT: usize = 4000;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        inline_shell => false,
+        inline_shell_timeout => 10,
+        template_vars => true,
+    }
+}

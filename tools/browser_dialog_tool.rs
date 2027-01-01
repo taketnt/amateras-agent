@@ -65,3 +65,10 @@ crate::native::inputs::fields! {
         ok,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        task_id,
+    }
+}

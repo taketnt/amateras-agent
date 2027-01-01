@@ -442,3 +442,14 @@ crate::native::inputs::required! {
         requested_provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Qcmd {
+        type_field ["type"],
+    }
+    Rk {
+        provider,
+        requested_provider,
+    }
+}

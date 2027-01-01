@@ -212,3 +212,13 @@ crate::native::inputs::selectors! {
         output_tokens_or_completion_tokens ["output_tokens", "completion_tokens"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Stats {
+        cache_read_tokens || 0,
+        input_tokens,
+        last_prompt_tokens || 0,
+        prompt_tokens || 0,
+    }
+}

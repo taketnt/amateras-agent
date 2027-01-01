@@ -214,3 +214,10 @@ crate::native::inputs::selectors! {
         effort ["effort"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Prepared {
+        status,
+    }
+}

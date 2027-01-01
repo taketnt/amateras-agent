@@ -144,6 +144,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Obj {
+        index_field ["index"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

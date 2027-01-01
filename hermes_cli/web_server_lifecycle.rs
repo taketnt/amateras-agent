@@ -54,3 +54,13 @@ crate::native::inputs::required! {
         default_field ["default"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    DashboardConfig {
+        trusted_proxies => [],
+    }
+    DashCfg {
+        replay_coalesce_deltas,
+    }
+}

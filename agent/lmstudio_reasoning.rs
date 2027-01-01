@@ -42,3 +42,10 @@ crate::native::inputs::fields! {
         effort || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ReasoningConfig {
+        enabled,
+    }
+}

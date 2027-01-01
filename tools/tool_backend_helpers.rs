@@ -18,6 +18,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        key_env,
+    }
+}
+
 #[cfg(test)]
 use serde_json::json;
 use serde_json::Value;

@@ -98,3 +98,11 @@ pub fn truncate(s: &str, limit: usize) -> String {
     let kept = kept.trim_end();
     format!("{kept}{}", marker(total - kept.chars().count()))
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Start {
+        character => 0,
+        line => 0,
+    }
+}

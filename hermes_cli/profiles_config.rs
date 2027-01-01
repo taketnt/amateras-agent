@@ -86,6 +86,22 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        update,
+    }
+}
+
+crate::native::inputs::edits! {
+    Cfg {
+        pop_update remove ["update"] => null,
+    }
+    UpdateCfg {
+        pop_installs remove ["installs"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

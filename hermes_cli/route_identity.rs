@@ -80,3 +80,14 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        custom_providers,
+    }
+    Prior {
+        base_url,
+        provider || "",
+    }
+}

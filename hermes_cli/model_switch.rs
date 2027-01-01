@@ -455,6 +455,41 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        api,
+        base_url,
+        key_env,
+        model => {},
+        models => {},
+        url,
+    }
+    Config {
+        model,
+    }
+    Entry {
+        key_cmd,
+        key_env,
+    }
+    ModelCfg {
+        base_url,
+        default_field ["default"],
+        model,
+        persist_switch_by_default => false,
+    }
+    Rt {
+        api_mode => "",
+        base_url => "",
+    }
+    Validation {
+        accepted,
+    }
+    Value {
+        key_env => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

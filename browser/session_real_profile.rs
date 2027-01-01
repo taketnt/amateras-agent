@@ -54,6 +54,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Saved {
+        use_real_profile,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

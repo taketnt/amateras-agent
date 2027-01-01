@@ -119,3 +119,11 @@ crate::native::inputs::required! {
         message,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Marker {
+        code,
+        message,
+    }
+}

@@ -239,3 +239,29 @@ crate::native::inputs::selectors! {
         default_or_model ["default", "model"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        gateway,
+    }
+    ModelCfg {
+        default_field ["default"],
+        model,
+        provider,
+    }
+}
+
+crate::native::inputs::edits! {
+    Cfg {
+        pop_gateway remove ["gateway"],
+        pop_multiplex_profiles remove ["multiplex_profiles"] => null,
+    }
+    Existing {
+        pop_display_name remove ["display_name"] => null,
+        pop_previous_names remove ["previous_names"] => null,
+    }
+    Gateway {
+        pop_multiplex_profiles remove ["multiplex_profiles"] => null,
+    }
+}

@@ -307,3 +307,27 @@ crate::native::inputs::required! {
         text,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cell {
+        cell_type,
+        outputs,
+        source => "",
+        t => "",
+    }
+    Nb {
+        cells,
+        worksheets => [],
+    }
+    Rel {
+        target ["Target"] => "",
+    }
+    Sheet {
+        name => "Sheet",
+        state => "visible",
+    }
+    Ws {
+        cells => [],
+    }
+}

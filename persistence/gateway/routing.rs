@@ -364,6 +364,25 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        browser_model_lock,
+        gateway_runtime,
+    }
+    Lock {
+        confirmed,
+        model || "",
+    }
+    Nested {
+        model || "",
+        provider,
+    }
+    TopLevel {
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

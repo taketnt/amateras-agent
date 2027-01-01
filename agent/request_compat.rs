@@ -151,3 +151,16 @@ crate::native::inputs::required! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fields {
+        max_tokens_param,
+    }
+}
+
+crate::native::inputs::edits! {
+    Kwargs {
+        pop_stream_options remove ["stream_options"] => null,
+    }
+}

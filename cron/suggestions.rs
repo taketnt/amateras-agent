@@ -306,6 +306,19 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        cron,
+    }
+    CronCfg {
+        proactive,
+    }
+    Existing {
+        dedup_key,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

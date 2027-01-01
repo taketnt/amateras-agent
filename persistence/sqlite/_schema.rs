@@ -216,3 +216,18 @@ crate::native::inputs::selectors! {
         expiry_finalized_or_memory_flushed ["expiry_finalized", "memory_flushed"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Blob {
+        schema_hash,
+        tables,
+    }
+    Entry {
+        session_key,
+    }
+    OriginDict {
+        chat_id,
+        thread_id,
+    }
+}

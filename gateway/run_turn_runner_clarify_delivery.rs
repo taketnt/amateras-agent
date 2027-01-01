@@ -237,3 +237,9 @@ impl ClarifyDelivery<'_> {
         }
     }
 }
+
+crate::native::inputs::edits! {
+    SendKwargs {
+        pop_metadata remove ["metadata"] => null,
+    }
+}

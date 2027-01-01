@@ -44,3 +44,17 @@ crate::native::inputs::selectors! {
         restart_pid ["restart_pid"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Failure {
+        pid,
+    }
+    Result {
+        restart_pid,
+        restart_started,
+    }
+    Status {
+        restart_failure || {},
+    }
+}

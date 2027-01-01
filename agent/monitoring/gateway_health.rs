@@ -381,3 +381,15 @@ crate::native::inputs::selectors! {
         error_code_or_error_message ["error_code", "error_message"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Pdata {
+        error_code,
+        error_message,
+        state,
+    }
+    Prev {
+        state,
+    }
+}

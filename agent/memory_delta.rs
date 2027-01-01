@@ -376,3 +376,15 @@ crate::native::inputs::selectors! {
         success_or_target ["success", "target"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Message {
+        api_content,
+    }
+    Op {
+        action,
+        content,
+        new_text || "",
+    }
+}

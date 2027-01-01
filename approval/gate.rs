@@ -232,3 +232,19 @@ crate::native::inputs::selectors! {
         reason ["reason"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Decision {
+        cancelled,
+        include,
+        notify_failed,
+        reason,
+    }
+}
+
+crate::native::inputs::edits! {
+    Fmt {
+        pop_deny_reason remove ["deny_reason"] => null,
+    }
+}

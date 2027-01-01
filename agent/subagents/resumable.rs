@@ -362,3 +362,45 @@ crate::native::inputs::selectors! {
         error_or_status ["error", "status"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Build {
+        context,
+        goal,
+        route,
+        toolsets,
+    }
+    Cancel {
+        note || "its parent stopped it",
+    }
+    Document {
+        delegation_id,
+        unit_id,
+    }
+    Durable {
+        cwd,
+        db,
+        gave_up,
+        pending,
+        promised,
+        stopped,
+    }
+    Earlier {
+        auto_attempts || 0,
+        auto_off,
+        start_cwd,
+    }
+    Entry {
+        failure_reason || "",
+    }
+    Prev {
+        auto_cancel,
+        owners,
+        worktree,
+    }
+    Worktree {
+        path,
+        pruned,
+    }
+}

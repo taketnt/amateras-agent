@@ -172,6 +172,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Recorded {
+        sdk,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

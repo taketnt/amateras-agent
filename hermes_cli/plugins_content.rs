@@ -213,6 +213,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        plugin_key,
+    }
+    Existing {
+        plugin_key,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -225,6 +225,28 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ack {
+        already_stopping,
+        pausing,
+        pid,
+    }
+    Backoff {
+        attempts || 0,
+        next_at || 0,
+    }
+    Ident {
+        pid,
+    }
+    Intended {
+        baselines => [],
+    }
+    Probe {
+        cold_start_profiles,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

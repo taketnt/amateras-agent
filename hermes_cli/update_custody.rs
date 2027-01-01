@@ -125,6 +125,25 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kwargs {
+        env,
+    }
+    Stage {
+        name,
+    }
+}
+
+crate::native::inputs::edits! {
+    Kwargs {
+        pop_capture_output remove ["capture_output"] => false,
+        pop_check remove ["check"] => false,
+        pop_input remove ["input"] => null,
+        pop_timeout remove ["timeout"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

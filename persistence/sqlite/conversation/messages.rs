@@ -167,3 +167,10 @@ crate::native::inputs::selectors! {
         row_id ["_row_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Canonical {
+        metadata_only ["_metadata_only"],
+    }
+}

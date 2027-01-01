@@ -339,6 +339,14 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Msg {
+        api_content,
+        display_metadata || {},
+    }
+}
+
 #[cfg(test)]
 mod session_diagnostic_tests {
     use super::*;

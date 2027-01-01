@@ -51,3 +51,15 @@ crate::native::inputs::selectors! {
         skill_md ["SKILL.md"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fm {
+        description => "",
+        metadata,
+    }
+    Upstream {
+        path => "",
+        repo => "",
+    }
+}

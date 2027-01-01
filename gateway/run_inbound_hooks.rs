@@ -230,3 +230,15 @@ crate::native::inputs::fields! {
         raw_args => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        quick_commands,
+    }
+    Qcmd {
+        command => "",
+        target || "",
+        type_field ["type"],
+    }
+}

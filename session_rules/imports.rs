@@ -323,6 +323,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    CleanSession {
+        model_config,
+        started_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

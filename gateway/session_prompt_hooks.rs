@@ -110,3 +110,10 @@ crate::native::inputs::selectors! {
         params ["params"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Prompt {
+        execution_generation,
+    }
+}

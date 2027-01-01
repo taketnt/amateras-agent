@@ -197,3 +197,30 @@ crate::native::inputs::selectors! {
         profile_or_fallback_providers ["profile", "fallback_providers"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        custom_providers,
+        model,
+        providers,
+    }
+    Config {
+        fallback_providers,
+        reasoning_effort,
+    }
+    ModelCfg {
+        default_field ["default"],
+        model,
+    }
+    Rt {
+        api_mode,
+        args || [],
+        base_url,
+        command,
+        model || null,
+        provider,
+        request_overrides || {},
+        requested_provider || "",
+    }
+}

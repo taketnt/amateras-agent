@@ -482,3 +482,36 @@ crate::native::inputs::selectors! {
         notification_category ["notification_category"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Derived {
+        chat_id || "",
+        chat_type || "",
+        platform || "",
+        profile,
+    }
+    Evt {
+        parent_session_id || "",
+        proven_session_id || "",
+    }
+    Sibling {
+        delegation_id || "",
+    }
+    Watcher {
+        chat_id => "",
+        notify_on_complete => false,
+        parent_session_id,
+        platform => "",
+        private_to,
+        session_key || "",
+        thread_id => "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Evt {
+        pop_no_transport remove ["_no_transport"] => null,
+        pop_refusal_permanent remove ["_refusal_permanent"] => false,
+    }
+}

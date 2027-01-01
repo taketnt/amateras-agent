@@ -111,6 +111,24 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Arch {
+        input_modalities,
+    }
+    Reasoning {
+        mandatory,
+        supported_efforts,
+    }
+    Src {
+        cache,
+        disk_checked,
+        failed_at,
+        vision_refreshed,
+        warm_started,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -170,6 +170,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Store {
+        active_provider,
+        providers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

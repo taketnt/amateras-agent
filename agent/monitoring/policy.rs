@@ -56,3 +56,19 @@ crate::native::inputs::required! {
         monitoring,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        monitoring,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        setdefault_monitoring insert ["monitoring"] => {},
+    }
+    Fresh {
+        setdefault_monitoring insert ["monitoring"] => {},
+    }
+}

@@ -396,3 +396,10 @@ crate::native::inputs::selectors! {
         delivery ["delivery"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Previous {
+        results => [],
+    }
+}

@@ -200,3 +200,10 @@ crate::native::inputs::selectors! {
         not_field ["not"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Spec {
+        not_field ["not"],
+    }
+}

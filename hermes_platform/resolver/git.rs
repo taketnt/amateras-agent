@@ -163,3 +163,10 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 
 pub const XCODE_SELECT_TIMEOUT_S: f64 = 2.0;
 pub const NEGATIVE_CACHE_TTL_S: f64 = 5.0;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Source {
+        developer_dir ["DEVELOPER_DIR"] || "",
+    }
+}

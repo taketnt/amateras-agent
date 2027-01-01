@@ -110,3 +110,19 @@ crate::native::inputs::selectors! {
         summary_or_description ["summary", "description"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Latest {
+        version,
+    }
+    Owner {
+        handle,
+    }
+    Tags {
+        latest,
+    }
+    Vd {
+        items,
+    }
+}

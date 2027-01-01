@@ -369,3 +369,20 @@ crate::native::inputs::selectors! {
         last_active_or_started_at ["last_active", "started_at"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        branched_from ["_branched_from"],
+        delegate_from ["_delegate_from"],
+    }
+    Tip {
+        end_reason || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Session {
+        pop_preview_raw remove ["_preview_raw"] => "",
+    }
+}

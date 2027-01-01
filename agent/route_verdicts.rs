@@ -76,3 +76,11 @@ impl Visits {
         self.failures = 0
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Saved {
+        base_url,
+        values || {},
+    }
+}

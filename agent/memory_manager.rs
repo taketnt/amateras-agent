@@ -544,3 +544,29 @@ crate::native::inputs::selectors! {
         content_or_new_text ["content", "new_text"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Memory {
+        prefetch_spill_enabled => false,
+    }
+    Op {
+        action || "",
+        content,
+        new_text || "",
+        old_text,
+    }
+    ResultBox {
+        value => "",
+    }
+    ToolArgs {
+        operations,
+        target || "memory",
+    }
+}
+
+crate::native::inputs::edits! {
+    Metadata {
+        pop_previous_content remove ["previous_content"] => null,
+    }
+}

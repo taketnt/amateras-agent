@@ -301,3 +301,20 @@ crate::native::inputs::selectors! {
         terminal ["terminal"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Budget {
+        refresh_interval_seconds,
+    }
+    Config {
+        enabled,
+    }
+    Reasoning {
+        effort,
+    }
+    Resolved {
+        effort || "",
+        enabled,
+    }
+}

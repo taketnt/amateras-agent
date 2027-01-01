@@ -245,6 +245,14 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Refusal {
+        status,
+        warnings || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

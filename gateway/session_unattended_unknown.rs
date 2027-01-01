@@ -174,3 +174,10 @@ crate::native::inputs::selectors! {
         native_text_v1 ["native_text_v1"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Settings {
+        room_dispatch,
+    }
+}

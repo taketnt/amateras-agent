@@ -113,3 +113,10 @@ crate::hermes_cli::config::readers! {
         enabled,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ReasoningConfig {
+        enabled,
+    }
+}

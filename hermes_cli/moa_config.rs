@@ -93,3 +93,21 @@ crate::native::inputs::selectors! {
         presets ["presets"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        default_preset,
+    }
+    Merged {
+        moa,
+    }
+    Preset {
+        aggregator,
+        enabled => true,
+        reference_models,
+    }
+    RawMoa {
+        presets,
+    }
+}

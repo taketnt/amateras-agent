@@ -50,6 +50,19 @@ pub fn anchor_pythonpath(env: &mut WorkerEnv, cwd: &Path) -> Result<(), JoinPath
     Ok(())
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    WorkerEnv {
+        pythonpath ["PYTHONPATH"] => "",
+    }
+}
+
+crate::native::inputs::edits! {
+    WorkerEnv {
+        pop_pythonpath remove ["PYTHONPATH"] => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

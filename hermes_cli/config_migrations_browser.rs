@@ -180,6 +180,23 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        browser,
+    }
+}
+
+crate::native::inputs::edits! {
+    Browser {
+        pop_backend remove ["backend"],
+        pop_extension_control remove ["extension_control"],
+    }
+    Results {
+        setdefault_notices insert ["notices"] => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

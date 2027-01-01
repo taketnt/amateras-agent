@@ -262,6 +262,24 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    GatewayRestart {
+        incomplete,
+        phase_error,
+    }
+    Inventory {
+        runtimes,
+        version,
+    }
+    Plan {
+        runtimes || [],
+    }
+    PostUpdate {
+        sha || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

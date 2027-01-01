@@ -106,3 +106,11 @@ crate::native::inputs::fields! {
         text => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Final {
+        content,
+        tool_calls,
+    }
+}

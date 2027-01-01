@@ -62,3 +62,14 @@ crate::native::inputs::required! {
         pattern_key,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Decision {
+        choice,
+        resolved,
+    }
+    Editor {
+        edit_approval_policy => "ask",
+    }
+}

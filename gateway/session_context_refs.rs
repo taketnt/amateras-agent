@@ -147,3 +147,10 @@ crate::native::inputs::required! {
         payload,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ModelConfig {
+        context_length,
+    }
+}

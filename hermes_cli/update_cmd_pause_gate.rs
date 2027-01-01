@@ -115,6 +115,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::edits! {
+    Baseline {
+        setdefault_landed insert ["landed"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -119,3 +119,17 @@ crate::hermes_cli::config::readers! {
         media_delivery_allow_dirs,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        media_delivery_allow_dirs,
+        trust_recent_files_seconds,
+    }
+    Config {
+        gateway => {},
+    }
+    GatewayCfg {
+        media_delivery_allow_dirs,
+    }
+}

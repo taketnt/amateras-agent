@@ -140,6 +140,16 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Prior {
+        role,
+    }
+    Second {
+        delegated_brief ["_delegated_brief"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

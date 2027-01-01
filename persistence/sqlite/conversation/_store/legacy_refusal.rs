@@ -261,3 +261,10 @@ crate::native::inputs::required! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Surface {
+        code,
+    }
+}

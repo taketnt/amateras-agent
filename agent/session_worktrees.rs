@@ -299,3 +299,13 @@ crate::native::inputs::selectors! {
         git ["git"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Known {
+        subagent_id,
+    }
+    Resume {
+        goal,
+    }
+}

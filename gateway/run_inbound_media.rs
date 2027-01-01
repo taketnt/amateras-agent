@@ -325,3 +325,12 @@ crate::native::inputs::required! {
         length,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Media {
+        kind,
+        length,
+        name,
+    }
+}

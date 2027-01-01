@@ -106,3 +106,14 @@ crate::native::inputs::fields! {
         session_store,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    RuntimeStore {
+        status || "unknown",
+    }
+    StateDbProbe {
+        detail,
+        status,
+    }
+}

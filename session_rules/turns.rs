@@ -471,3 +471,66 @@ crate::native::inputs::selectors! {
         tool_calls ["tool_calls"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Assistant {
+        tool_calls,
+    }
+    Dropped {
+        absorbed_row_ids ["_absorbed_row_ids"],
+        content,
+        row_id ["_row_id"],
+    }
+    Message {
+        api_content,
+    }
+    Part {
+        text,
+    }
+    Prev {
+        display_kind,
+        finish_reason,
+        observed,
+        reasoning_content,
+        role,
+        tool_calls || [],
+    }
+    Projected {
+        display_kind,
+    }
+    Retired {
+        row_id ["_row_id"],
+    }
+    Shown {
+        content,
+    }
+    Survivor {
+        display_metadata,
+        row_id ["_row_id"],
+    }
+    Unwrapped {
+        display_kind,
+    }
+    Url {
+        detail,
+    }
+}
+
+crate::native::inputs::edits! {
+    Msg {
+        pop_api_content remove ["api_content"] => null,
+    }
+    Prev {
+        pop_tool_calls remove ["tool_calls"] => null,
+    }
+    Projected {
+        pop_display_kind remove ["display_kind"] => null,
+    }
+    Survivor {
+        setdefault_absorbed_row_ids insert ["_absorbed_row_ids"] => [],
+    }
+    Unwrapped {
+        pop_display_kind remove ["display_kind"] => null,
+    }
+}

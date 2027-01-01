@@ -128,3 +128,16 @@ crate::native::inputs::fields! {
         source => "config",
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cached {
+        enabled,
+    }
+    Config {
+        security => {},
+    }
+    Security {
+        website_blocklist => {},
+    }
+}

@@ -207,6 +207,17 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    CronCfg {
+        retry_unreachable,
+    }
+    Repeat {
+        completed || 0,
+        times,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

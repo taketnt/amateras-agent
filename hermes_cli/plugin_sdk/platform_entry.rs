@@ -185,6 +185,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Callbacks {
+        binds_port,
+        config_connected,
+        configured,
+        parse_target,
+        seed,
+        setup,
+        standalone_send,
+        target_ref_syntax,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

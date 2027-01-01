@@ -249,3 +249,10 @@ crate::native::inputs::required! {
         output,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Record {
+        sandbox_key => "",
+    }
+}

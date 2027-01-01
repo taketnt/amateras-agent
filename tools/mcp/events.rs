@@ -400,3 +400,11 @@ crate::native::inputs::required! {
         cursor,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Webhook {
+        extra || {},
+        public_url || "",
+    }
+}

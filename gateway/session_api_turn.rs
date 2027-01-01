@@ -617,3 +617,30 @@ crate::native::inputs::selectors! {
         request_id_or_active_run_id ["request_id", "active_run_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        durable_approvals => true,
+        relay_metadata => {},
+        resume_unanswered => true,
+    }
+    Execution {
+        admission_id,
+    }
+    Kwargs {
+        gateway_session_key,
+        relay_metadata,
+        room_dispatch,
+    }
+    Prompt {
+        choices,
+        prompt_id,
+    }
+    Settings {
+        requested_model,
+        room_dispatch,
+        room_execution_policy,
+        route,
+    }
+}

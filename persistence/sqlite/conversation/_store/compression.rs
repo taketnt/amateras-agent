@@ -743,3 +743,20 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Actual {
+        session_exists => false,
+    }
+    Child {
+        parent_session_id,
+    }
+    Current {
+        parent_session_id,
+    }
+    Parent {
+        end_reason,
+        source,
+    }
+}

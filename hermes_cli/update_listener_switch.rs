@@ -236,6 +236,23 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    EnvMap {
+        pythonpath ["PYTHONPATH"],
+        virtual_env ["VIRTUAL_ENV"],
+    }
+    Owner {
+        instance_id,
+        listener_pid,
+        listener_protocol,
+        pid,
+        protocol,
+        restart_requested,
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

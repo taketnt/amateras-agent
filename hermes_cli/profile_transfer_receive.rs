@@ -275,6 +275,22 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        identity,
+    }
+    Out {
+        platforms,
+    }
+}
+
+crate::native::inputs::edits! {
+    Block {
+        pop_enabled remove ["enabled"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

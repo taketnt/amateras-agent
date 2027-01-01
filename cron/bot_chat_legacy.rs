@@ -177,6 +177,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::edits! {
+    Job {
+        setdefault_bot_chat_delivery_receipts insert ["_bot_chat_delivery_receipts"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

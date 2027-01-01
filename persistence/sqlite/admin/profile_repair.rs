@@ -621,3 +621,16 @@ crate::native::inputs::selectors! {
         worker_executions ["worker_executions"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        session_key,
+    }
+    Origin {
+        profile,
+    }
+    Payload {
+        session_key,
+    }
+}

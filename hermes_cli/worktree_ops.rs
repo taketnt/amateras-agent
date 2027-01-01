@@ -270,6 +270,14 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Origin {
+        chat_id || "",
+        platform || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

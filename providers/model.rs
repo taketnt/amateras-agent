@@ -230,3 +230,14 @@ crate::native::inputs::selectors! {
         session_id ["session_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cost {
+        breakdown || {},
+    }
+    ReasoningConfig {
+        effort,
+        enabled,
+    }
+}

@@ -159,3 +159,11 @@ crate::native::inputs::required! {
         version,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Pin {
+        delegation_backend => "",
+        memory_provider_tool_names => [],
+    }
+}

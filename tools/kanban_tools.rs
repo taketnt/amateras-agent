@@ -233,3 +233,13 @@ crate::native::inputs::selectors! {
         filename_or_title ["filename", "title"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Args {
+        idempotency_key,
+    }
+    Kw {
+        task_id || "default",
+    }
+}

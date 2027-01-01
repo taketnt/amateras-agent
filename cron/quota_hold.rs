@@ -77,6 +77,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Schedule {
+        expr,
+        kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -289,3 +289,14 @@ crate::native::inputs::required! {
         channel_overrides,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        prefill_messages_file => "",
+    }
+    Merged {
+        channel_overrides,
+        extra,
+    }
+}

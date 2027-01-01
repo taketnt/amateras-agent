@@ -232,3 +232,11 @@ crate::native::inputs::required! {
         under_systemd,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Parent {
+        name,
+        pid,
+    }
+}

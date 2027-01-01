@@ -103,3 +103,15 @@ crate::native::inputs::required! {
         runtime,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Pr {
+        data_collection,
+        ignore,
+        only,
+        order,
+        require_parameters => false,
+        sort,
+    }
+}

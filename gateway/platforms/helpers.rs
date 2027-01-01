@@ -421,3 +421,10 @@ crate::native::inputs::selectors! {
         limits ["limits"],
     }
 }
+
+crate::native::inputs::edits! {
+    Kwargs {
+        pop_event_hooks remove ["event_hooks"] => null,
+        setdefault_follow_redirects insert ["follow_redirects"] => true,
+    }
+}

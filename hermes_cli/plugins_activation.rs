@@ -121,3 +121,34 @@ crate::native::inputs::required! {
         backend_error,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Act {
+        activated_now || {},
+        dashboard_api_failed,
+        deferred || {},
+        live_now || {},
+        load_error,
+        missing_dependencies,
+        missing_in || [],
+    }
+    Activation {
+        deferred || {},
+    }
+    Backend {
+        error,
+    }
+    Entry {
+        key || "",
+    }
+    Kinds {
+        command,
+        locale,
+        system_prompt_section,
+    }
+    Live {
+        mcp_servers,
+        skills,
+    }
+}

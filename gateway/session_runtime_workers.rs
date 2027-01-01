@@ -243,3 +243,10 @@ crate::native::inputs::required! {
         execution_generation,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Execution {
+        execution_generation,
+    }
+}

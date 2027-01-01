@@ -482,3 +482,33 @@ crate::native::inputs::required! {
         function,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        checkpoint_required,
+        codex_app_server_auto => "native",
+        idle_compact_after_seconds => 0,
+        max_attempts => 3,
+        micro_compact,
+        min_tail_user_messages => 1,
+        prepare_ahead,
+        proactive_prune_min_reclaim_tokens => 4096,
+        proactive_prune_min_result_chars => 8000,
+        proactive_prune_tokens => 0,
+        protect_first_n => 3,
+        protect_last_n => 20,
+        tail_mode => "lean",
+        target_ratio => 0.20,
+        threshold => 0.50,
+    }
+    Entry {
+        provider_key => "",
+    }
+    MemConfig {
+        memory_char_limit => 2200,
+        nudge_interval => 10,
+        provider => "",
+        user_char_limit => 1375,
+    }
+}

@@ -3163,6 +3163,91 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        cron => {},
+    }
+    Claim {
+        at,
+        by,
+        outage,
+    }
+    Job {
+        spread_seconds ["_spread_seconds"] || 0,
+    }
+    JobRef {
+        timezone,
+    }
+    NewSchedule {
+        kind,
+    }
+    Normalized {
+        id,
+        name,
+        prompt,
+        script,
+        skill,
+        skills,
+    }
+    ParsedSchedule {
+        kind,
+        run_at,
+    }
+    Repeat {
+        completed => 0,
+        times,
+    }
+    Rj {
+        id,
+        last_run_at,
+        paused_at,
+        paused_reason,
+        schedule,
+        state,
+    }
+    Schedule {
+        expr,
+        kind,
+        minutes,
+    }
+    Updated {
+        grace_minutes,
+        monitor_script || null,
+        monitor_url || null,
+        next_run_at,
+        no_agent,
+        schedule || {},
+        script,
+        state,
+        timezone,
+    }
+}
+
+crate::native::inputs::edits! {
+    Job {
+        pop_last_fire_error remove ["last_fire_error"] => null,
+        pop_manual_run_at remove ["manual_run_at"] => null,
+        pop_manual_run_prompt remove ["manual_run_prompt"] => null,
+        pop_manual_run_restore_at remove ["manual_run_restore_at"] => null,
+        pop_pending_slot remove ["pending_slot"] => null,
+        pop_preflight_alerted remove ["preflight_alerted"] => null,
+    }
+    Repeat {
+        setdefault_completed insert ["completed"] => 0,
+    }
+    Rj {
+        pop_job_id remove ["job_id"] => null,
+        pop_pending_slot remove ["pending_slot"] => null,
+    }
+    Updated {
+        pop_pending_slot remove ["pending_slot"] => null,
+    }
+    Updates {
+        pop_pinned remove ["pinned"],
+    }
+}
+
 #[cfg(test)]
 mod schedule_tests {
     use super::*;

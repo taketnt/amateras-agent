@@ -201,3 +201,10 @@ crate::native::inputs::selectors! {
         moa_prepared_request ["_moa_prepared_request"],
     }
 }
+
+crate::native::inputs::edits! {
+    Kwargs {
+        pop_stream remove ["stream"] => null,
+        pop_timeout remove ["timeout"] => null,
+    }
+}

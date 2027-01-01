@@ -195,6 +195,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        hooks_auto_accept => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

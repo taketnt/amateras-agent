@@ -351,6 +351,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::edits! {
+    Config {
+        setdefault_proxy insert ["proxy"] => {},
+        setdefault_terminal insert ["terminal"] => {},
+    }
+    ProxyCfg {
+        setdefault_enforce_on_docker insert ["enforce_on_docker"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

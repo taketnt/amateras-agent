@@ -173,6 +173,31 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cost {
+        cache_read,
+        input,
+        output,
+    }
+    Creds {
+        base_url => "",
+    }
+    OrigDict {
+        completion,
+        prompt,
+    }
+    Pricing {
+        original,
+    }
+}
+
+crate::native::inputs::edits! {
+    Entry {
+        pop_input_cache_read remove ["input_cache_read"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

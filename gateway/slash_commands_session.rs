@@ -304,3 +304,16 @@ crate::native::inputs::selectors! {
         title_or_id ["title", "id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        model => {},
+    }
+    Origin {
+        shared_session,
+    }
+    RuntimeKwargs {
+        api_mode || "",
+    }
+}

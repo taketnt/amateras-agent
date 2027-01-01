@@ -359,6 +359,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Adopted {
+        text,
+    }
+    Card {
+        notification_category || "result",
+    }
+    Client {
+        kind,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

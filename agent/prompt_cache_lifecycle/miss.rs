@@ -645,3 +645,21 @@ crate::native::inputs::selectors! {
         enabled ["enabled"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Children {
+        expected || 0,
+        surprises || 0,
+    }
+    Holder {
+        effort,
+    }
+    Reasoning {
+        enabled,
+    }
+    Thinking {
+        budget_tokens,
+        type_field ["type"],
+    }
+}

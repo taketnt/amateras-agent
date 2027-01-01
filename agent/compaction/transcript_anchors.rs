@@ -719,3 +719,26 @@ crate::native::inputs::fields! {
         timestamp,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Anchor {
+        content,
+    }
+    Candidate {
+        role,
+    }
+    Follower {
+        role,
+    }
+    Left {
+        content,
+        role,
+        timestamp,
+    }
+    Right {
+        content,
+        role,
+        timestamp,
+    }
+}

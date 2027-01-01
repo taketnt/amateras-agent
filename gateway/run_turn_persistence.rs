@@ -202,3 +202,13 @@ crate::native::inputs::selectors! {
         already_sent_or_response_previewed ["already_sent", "response_previewed"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentResult {
+        last_prompt_tokens => 0,
+    }
+    Captured {
+        result,
+    }
+}

@@ -132,6 +132,24 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ev {
+        event,
+        source_logger,
+        ts_ns,
+    }
+    Gh {
+        diagnostic_events_enabled => true,
+        logs_export_interval_seconds => 5,
+        metrics_enabled => true,
+        warning_error_events_enabled => true,
+    }
+    Otlp {
+        endpoint,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

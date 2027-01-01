@@ -205,3 +205,29 @@ crate::native::inputs::required! {
         restart_started,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Card {
+        env_value_rules || {},
+    }
+    Entry {
+        env_info => {},
+    }
+    PlatCfg {
+        enabled,
+        extra => {},
+        home_channel,
+    }
+    Previous {
+        pid,
+    }
+    Rt {
+        exit_reason,
+        platforms,
+    }
+    User {
+        id || "",
+        name || "",
+    }
+}

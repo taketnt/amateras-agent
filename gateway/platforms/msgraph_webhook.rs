@@ -275,3 +275,13 @@ crate::native::inputs::required! {
         other,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Notification {
+        client_state ["clientState"],
+        id || "",
+        resource || "",
+        subscription_id ["subscriptionId"] => "unknown",
+    }
+}

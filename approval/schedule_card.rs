@@ -121,3 +121,10 @@ crate::native::inputs::fields! {
         kind || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        pattern_key,
+    }
+}

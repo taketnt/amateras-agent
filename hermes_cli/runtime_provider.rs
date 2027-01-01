@@ -240,6 +240,31 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        default_field ["default"],
+        model,
+        provider,
+    }
+    Frozen {
+        model,
+    }
+    FullCfg {
+        providers,
+    }
+    ModelCfg {
+        api_mode,
+    }
+    Primary {
+        provider,
+    }
+    State {
+        agent_key || "",
+        agent_key_expires_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -178,6 +178,19 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Claim {
+        by,
+    }
+}
+
+crate::native::inputs::edits! {
+    Job {
+        pop_pending_slot remove ["pending_slot"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -88,3 +88,19 @@ crate::native::inputs::required! {
         path,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        load_name,
+        name,
+        relative_path,
+        tier,
+    }
+    Result {
+        success,
+    }
+    Row {
+        status,
+    }
+}

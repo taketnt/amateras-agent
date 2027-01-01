@@ -207,3 +207,14 @@ crate::native::inputs::selectors! {
         default_or_model ["default", "model"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    CatalogCfg {
+        excluded_providers,
+    }
+    Cfg {
+        model_catalog,
+        providers,
+    }
+}

@@ -326,3 +326,29 @@ crate::native::inputs::required! {
         text,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AssistantMsg {
+        codex_message_items,
+        content,
+        display_kind,
+        display_metadata || {},
+        tool_calls,
+    }
+    FinalMsg {
+        content,
+        display_kind,
+        display_metadata || {},
+    }
+    Tc {
+        function || {},
+    }
+}
+
+crate::native::inputs::edits! {
+    Metadata {
+        pop_pending_silence_turn remove ["pending_silence_turn"] => null,
+        pop_silence_admission_id remove ["silence_admission_id"] => null,
+    }
+}

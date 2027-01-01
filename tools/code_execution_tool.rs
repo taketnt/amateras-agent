@@ -126,3 +126,13 @@ crate::native::inputs::selectors! {
         command ["command"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        env_type,
+    }
+    PyCheck {
+        output => "",
+    }
+}

@@ -163,3 +163,25 @@ crate::native::inputs::selectors! {
         content_or_new_text ["content", "new_text"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        memory,
+    }
+    Kw {
+        store,
+    }
+    MemCfg {
+        memory_char_limit => 2200,
+        user_char_limit => 1375,
+    }
+    Op {
+        action,
+        content,
+        matched_entry,
+        new_text || "",
+        old_text => "",
+        target,
+    }
+}

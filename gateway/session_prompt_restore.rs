@@ -227,3 +227,13 @@ crate::native::inputs::required! {
         prompt_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Shown {
+        choices,
+        multi_select,
+        optional,
+        question => "",
+    }
+}

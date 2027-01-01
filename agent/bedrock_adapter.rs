@@ -1036,3 +1036,44 @@ crate::native::inputs::selectors! {
         tool_use ["toolUse"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    EnvMap {
+        aws_default_region ["AWS_DEFAULT_REGION"] => "",
+        aws_region ["AWS_REGION"] => "",
+    }
+    EventStream {
+        stream => [],
+    }
+    Fn {
+        name => "",
+    }
+    Gr {
+        guardrail_identifier,
+        guardrail_version,
+        trace => "",
+    }
+    ImageUrl {
+        url => "",
+    }
+    Reasoning {
+        redacted_content ["redactedContent"],
+        redacted_content_base64 ["redactedContentBase64"],
+    }
+    ReasoningConfig {
+        effort => "medium",
+        enabled,
+    }
+    Thinking {
+        temperature => 1,
+    }
+    Tu {
+        input => {},
+        name => "",
+        tool_use_id ["toolUseId"] => "",
+    }
+    UsageData {
+        input_tokens ["inputTokens"] => 0,
+    }
+}

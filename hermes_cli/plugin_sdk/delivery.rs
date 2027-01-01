@@ -248,6 +248,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Shared {
+        args,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

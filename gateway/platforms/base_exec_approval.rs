@@ -545,3 +545,10 @@ crate::native::inputs::selectors! {
         warnings_or_partial_overflow ["warnings", "partial_overflow"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ApprovalData {
+        pattern_key,
+    }
+}

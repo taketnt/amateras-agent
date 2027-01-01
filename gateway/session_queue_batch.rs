@@ -512,3 +512,25 @@ crate::native::inputs::selectors! {
         finite_or_unattended ["finite", "unattended"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cli {
+        api_text,
+        clarify_batch,
+        observe_computer,
+    }
+}
+
+crate::native::inputs::edits! {
+    Cli {
+        pop_goal_resume remove ["goal_resume"] => null,
+    }
+    Merged {
+        pop_notification_category remove ["notification_category"] => null,
+        pop_wakes_parent remove ["wakes_parent"] => null,
+    }
+    Payload {
+        setdefault_cli_turn_v1 insert ["cli_turn_v1"] => {},
+    }
+}

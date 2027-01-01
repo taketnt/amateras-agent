@@ -357,6 +357,28 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Hw {
+        gpu_name,
+        ram_total_bytes || 0,
+        uma,
+        vram_label,
+    }
+    Running {
+        pause,
+    }
+    View {
+        bytes_per_sec,
+        done_bytes || 0,
+        error || "Setup failed",
+        eta_seconds,
+        percent => 0,
+        phase,
+        total_bytes,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

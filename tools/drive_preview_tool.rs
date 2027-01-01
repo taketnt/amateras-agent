@@ -106,3 +106,10 @@ crate::native::inputs::selectors! {
         added ["added"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        callback,
+    }
+}

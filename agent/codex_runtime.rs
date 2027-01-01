@@ -357,3 +357,34 @@ crate::native::inputs::selectors! {
         delta_or_text ["delta", "text"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        stream_drain_timeout,
+    }
+    First {
+        content,
+        role,
+    }
+    Note {
+        method || "",
+        params,
+    }
+    Pending {
+        output_index,
+    }
+    ReasoningConfig {
+        enabled,
+    }
+    Sanitized {
+        extra_body,
+    }
+}
+
+crate::native::inputs::edits! {
+    Sanitized {
+        pop_extra_body remove ["extra_body"],
+        pop_prompt_cache_retention remove ["prompt_cache_retention"] => null,
+    }
+}

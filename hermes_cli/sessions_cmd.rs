@@ -590,6 +590,21 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Counts {
+        messages || 0,
+        sessions || 0,
+    }
+    Pin {
+        tools,
+    }
+    Segment {
+        id,
+        messages || [],
+    }
+}
+
 #[cfg(test)]
 mod cli_tests {
     use super::*;

@@ -639,3 +639,19 @@ crate::native::inputs::required! {
         elements,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    El {
+        type_field ["type"],
+    }
+    TextObj {
+        text || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Block {
+        pop_column_settings remove ["column_settings"] => null,
+    }
+}

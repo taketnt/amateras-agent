@@ -306,6 +306,21 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Liveness {
+        endpoint_path || "/mcp",
+        kind => "none",
+        path || "",
+        pid_key || "pid",
+        url_key || "http",
+    }
+    Version {
+        display_name_prefix || "",
+        kind => "none",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

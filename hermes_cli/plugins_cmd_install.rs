@@ -210,6 +210,15 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Prior {
+        pinned,
+        revision || "old",
+        source,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

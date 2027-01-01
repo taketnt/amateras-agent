@@ -588,3 +588,31 @@ crate::native::inputs::required! {
         learned,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Attempt {
+        marker_ttl,
+        openai_ttl,
+        replay,
+        retention,
+        sent_at,
+    }
+    Marker {
+        ttl || "5m",
+    }
+    Stored {
+        clock,
+        generation,
+        last_assistant_at,
+    }
+    Window {
+        confidence,
+        estimated_until,
+        learned,
+        reason || "",
+        tier || "",
+        tier_pending,
+        warming_off,
+    }
+}

@@ -458,6 +458,19 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Actions {
+        context ["Context"],
+    }
+    Definition {
+        user_name ["UserName"],
+    }
+    Principal {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

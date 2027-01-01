@@ -25,3 +25,12 @@ crate::native::inputs::fields! {
         result,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Status {
+        address,
+        reason,
+        state || "unknown",
+    }
+}

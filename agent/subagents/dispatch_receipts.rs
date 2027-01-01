@@ -267,3 +267,13 @@ crate::native::inputs::selectors! {
         submitted_or_partial_submission ["submitted", "partial_submission"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fn {
+        name,
+    }
+    Tc {
+        function,
+    }
+}

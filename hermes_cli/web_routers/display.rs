@@ -32,3 +32,13 @@ crate::native::inputs::selectors! {
         viewer_id_or_user_id ["viewer_id", "user_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Info {
+        admitted_with,
+        provider,
+        user_id || "viewer",
+        viewer_id,
+    }
+}

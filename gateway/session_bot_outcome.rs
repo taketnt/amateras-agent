@@ -117,3 +117,10 @@ crate::native::inputs::fields! {
         interrupt_message,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Saved {
+        messages || [],
+    }
+}

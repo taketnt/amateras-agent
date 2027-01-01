@@ -424,6 +424,21 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Prompt {
+        approval_kind,
+        choices => [],
+        command,
+        description,
+        jobs,
+        question || "Approval required",
+    }
+    Recovered {
+        result || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

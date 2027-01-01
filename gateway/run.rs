@@ -12,6 +12,240 @@ use super::{
 };
 use serde_json::{json, Value};
 use std::{collections::HashSet, io, path::Path, time::Duration};
+
+pub fn message_timestamps_enabled(config: &Value) -> bool {
+    let gateway = option_inputs::UserConfig(config).gateway();
+    let setting = option_inputs::Gw(gateway).message_timestamps();
+    crate::native::json_truthy(if setting.is_object() {
+        option_inputs::Mt(setting).enabled()
+    } else {
+        setting
+    })
+}
+
+pub fn strip_auto_continue_noise(mut text: &str) -> &str {
+    while text.starts_with("[System note: Your previous turn")
+        || text.starts_with("[System note: A new message")
+    {
+        let Some((_, tail)) = text.split_once(']') else {
+            return "";
+        };
+        text = tail.trim_start();
+    }
+    text
+}
+
+const RESTATEMENT: &str = "compaction_inflight_task_restatement";
+
+/// Build the internal replay view. These rows include provider state and
+/// durable identifiers and must not be exposed as user-facing messages.
+pub fn build_replay_entry(
+    role: &str,
+    content: Value,
+    row: &Value,
+    preserve_timestamp: bool,
+) -> Value {
+    use crate::native::json_truthy;
+    let mut out = json!({"role":role,"content":content});
+    let sidecar = option_inputs::Msg(row).api_content();
+    if matches!(role, "user" | "assistant")
+        && sidecar.as_str().is_some_and(|s| !s.is_empty())
+        && out["content"] == row["content"]
+    {
+        out["api_content"] = sidecar.clone();
+    }
+    if role == "assistant" {
+        for key in [
+            "reasoning",
+            "reasoning_content",
+            "reasoning_details",
+            "codex_reasoning_items",
+            "codex_message_items",
+            "finish_reason",
+        ] {
+            if json_truthy(&row[key]) || (key == "reasoning_content" && !row[key].is_null()) {
+                out[key] = row[key].clone();
+            }
+        }
+    }
+    if preserve_timestamp && json_truthy(&row["timestamp"]) {
+        out["timestamp"] = row["timestamp"].clone();
+    }
+    if json_truthy(&row["_compressed_summary"]) {
+        out["_compressed_summary"] = true.into();
+    }
+    let metadata = &row["display_metadata"];
+    if json_truthy(&metadata[RESTATEMENT]) {
+        out["display_metadata"][RESTATEMENT] = true.into();
+    }
+    for key in ["typed_ask", "voice_live_transcript"] {
+        if metadata[key].is_string() {
+            out["display_metadata"][key] = metadata[key].clone();
+        }
+    }
+    if row["message_uid"].is_string() {
+        out["message_uid"] = row["message_uid"].clone();
+    }
+    if row["_absorbed_message_uids"].is_array() {
+        out["_absorbed_message_uids"] = row["_absorbed_message_uids"].clone();
+    }
+    if json_truthy(&row["_db_persisted"]) {
+        out["_db_persisted"] = row["_db_persisted"].clone();
+        if json_truthy(&row["_db_row_snapshot"]) {
+            out["_db_row_snapshot"] = row["_db_row_snapshot"].clone();
+        }
+    }
+    for key in [
+        "_merged_durable_rows",
+        "_unnamed_durable_rows",
+        "_retired_durable_rows",
+        "_merged_turn_prefix",
+    ] {
+        if json_truthy(&row[key]) {
+            out[key] = row[key].clone();
+        }
+    }
+    out
+}
+
+fn stamp_replay_user(
+    entry: &mut Value,
+    stamp: &Value,
+    tz: Option<&dyn super::message_timestamps::TimeZone>,
+) {
+    use super::message_timestamps::{
+        render_user_content_with_timestamp as render, strip_leading_message_timestamps as strip,
+    };
+    if entry["_compressed_summary"] == true || entry["display_metadata"][RESTATEMENT] == true {
+        return;
+    }
+    let Some(body) = entry["content"].as_str() else {
+        return;
+    };
+    let rendered = render(body, stamp, tz);
+    if rendered == body {
+        return;
+    }
+    if let Some(sidecar) = entry["api_content"].as_str() {
+        let aligned = sidecar == rendered
+            || sidecar
+                .strip_prefix(&rendered)
+                .is_some_and(|tail| tail.starts_with("\n\n"))
+            || rendered
+                .strip_suffix(body)
+                .is_some_and(|prefix| !prefix.is_empty() && sidecar.contains(prefix));
+        if !aligned {
+            if sidecar.contains("[The user sent an image") {
+                entry["api_content"] = render(strip(sidecar, tz).0, stamp, tz).into();
+            } else {
+                let _ = object_edits::Entry(entry).pop_api_content();
+            }
+        }
+    }
+    entry["content"] = rendered.into();
+}
+
+/// Prepare a replay view and align contiguous tool results with their calls. Observed Telegram
+/// chatter is returned separately so it cannot be merged into a request.
+pub fn prepare_gateway_replay(
+    rows: &[Value],
+    channel_prompt: Option<&str>,
+    config: &Value,
+    tz: Option<&dyn super::message_timestamps::TimeZone>,
+    visible: impl Fn(&str) -> bool,
+) -> (Vec<Value>, Option<String>) {
+    use super::message_timestamps::{
+        render_user_content_with_timestamp, strip_leading_message_timestamps,
+    };
+    use crate::native::json_truthy;
+    let stamps = message_timestamps_enabled(config);
+    let separate = channel_prompt.is_some_and(|s| s.contains("observed Telegram group context"));
+    let mut messages = Vec::new();
+    let mut observed = Vec::new();
+    for row in rows {
+        let Some(role) = row["role"].as_str() else {
+            continue;
+        };
+        if matches!(role, "" | "system" | "session_meta") {
+            continue;
+        }
+        let mut content = row["content"].clone();
+        let mut stamp = row["timestamp"].clone();
+        if role == "user" && json_truthy(&row["observed"]) {
+            if let Some(s) = content.as_str() {
+                content = super::run_inbound_media::observed_media_text(
+                    s,
+                    &row["display_metadata"],
+                    &visible,
+                )
+                .into();
+            }
+            if separate && json_truthy(&content) {
+                let line = match content.as_str() {
+                    Some(s) if stamps => render_user_content_with_timestamp(s, &stamp, tz),
+                    Some(s) => s.to_owned(),
+                    None => content.to_string(),
+                };
+                observed.push(line.trim().to_owned());
+                continue;
+            }
+        }
+        let msg = membership::Msg(row);
+        if role == "tool" || msg.tool_calls() == Some(true) || msg.tool_call_id() == Some(true) {
+            let mut clean = row.clone();
+            let map = clean.as_object_mut().unwrap();
+            map.remove("timestamp");
+            map.remove("observed");
+            messages.push(clean);
+            continue;
+        }
+        if !(json_truthy(&content)
+            || role == "assistant"
+                && option_inputs::Msg(row)
+                    .api_content()
+                    .as_str()
+                    .is_some_and(|s| !s.is_empty()))
+        {
+            continue;
+        }
+        if role == "user" {
+            if let Some(text) = content.as_str() {
+                let (body, embedded) = strip_leading_message_timestamps(text, tz);
+                let clean = strip_auto_continue_noise(body);
+                if clean != body {
+                    if clean.is_empty() {
+                        continue;
+                    }
+                    content = clean.into();
+                    if let Some(t) = embedded {
+                        stamp = t.into();
+                    }
+                }
+            }
+        }
+        let mut entry = build_replay_entry(role, content, row, role == "user");
+        if stamps && role == "user" {
+            stamp_replay_user(&mut entry, &stamp, tz);
+        }
+        if json_truthy(&row["mirror"]) {
+            let source = row["mirror_source"].as_str().unwrap_or("another session");
+            let text = entry["content"]
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| entry["content"].to_string());
+            entry["content"] = format!("[Delivered from {source}] {text}").into();
+            let _ = object_edits::Entry(&mut entry).pop_api_content();
+        }
+        messages.push(entry);
+    }
+    crate::session_rules::tool_result_order::order_tool_results_by_call(&mut messages);
+    let context = observed.join("\n");
+    (
+        messages,
+        (!context.trim().is_empty()).then(|| context.trim().to_owned()),
+    )
+}
+
 /// A retry-exhaustion error can also appear in the answer slot.
 pub fn is_gateway_hidden_reasoning_incomplete_turn(result: &Value) -> bool {
     use crate::native::json_truthy;
@@ -406,7 +640,8 @@ pub fn hygiene_cooldown_for_failure(streak: u64, base: f64) -> f64 {
 pub const HYGIENE_TURNHOLD_RETRY_SECONDS: f64 = 60.;
 
 pub fn compression_progress_notices_enabled(config: &Value) -> bool {
-    let setting = &config["compression"]["progress_notices"];
+    let section = option_inputs::Config(config).compression();
+    let setting = option_inputs::CompressionCfg(section).progress_notices();
     setting == true
         || setting.as_u64() == Some(1)
         || setting.as_str().is_some_and(|s| {
@@ -572,5 +807,51 @@ crate::native::inputs::selectors! {
     }
     ModelCfg {
         default_or_model ["default", "model"],
+    }
+}
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        environment_probe => true,
+        max_turns,
+        reconnect_attention_after,
+    }
+    Cfg {
+        sessions => {},
+    }
+    CompressionCfg {
+        progress_notices => false,
+    }
+    Config {
+        compression,
+    }
+    Gw {
+        message_timestamps,
+    }
+    ModelCfg {
+        context_length,
+        default_field ["default"],
+        model,
+        provider || null,
+    }
+    Msg {
+        api_content,
+    }
+    Mt {
+        enabled => false,
+    }
+    Runtime {
+        capabilities,
+    }
+    UserConfig {
+        display,
+        gateway,
+    }
+}
+
+crate::native::inputs::edits! {
+    Entry {
+        pop_api_content remove ["api_content"] => null,
     }
 }

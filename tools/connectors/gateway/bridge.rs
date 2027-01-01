@@ -272,6 +272,18 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Claims {
+        flags,
+        org_id || "",
+        sub_field ["sub"],
+    }
+    Miss {
+        account,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

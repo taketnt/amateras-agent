@@ -462,6 +462,22 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Google {
+        thought,
+    }
+    Tc {
+        function,
+    }
+}
+
+crate::native::inputs::edits! {
+    Out {
+        pop_reasoning_details remove ["reasoning_details"] => null,
+    }
+}
+
 #[cfg(test)]
 mod wire_tests {
     use super::*;

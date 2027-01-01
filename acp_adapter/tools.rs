@@ -408,3 +408,23 @@ crate::native::inputs::selectors! {
         line_or_line_number ["line", "line_number"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Img {
+        alt || "",
+        src || "",
+        url,
+    }
+    Match {
+        content,
+        line,
+        line_number,
+        text || "",
+    }
+    Proc {
+        command || "",
+        exited,
+        status,
+    }
+}

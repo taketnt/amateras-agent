@@ -123,3 +123,20 @@ crate::native::inputs::required! {
         node_options ["NODE_OPTIONS"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Merged {
+        node_options ["NODE_OPTIONS"] => "",
+    }
+    ProxyCfg {
+        enabled,
+        enforce_on_docker => true,
+    }
+}
+
+crate::native::inputs::edits! {
+    Merged {
+        pop_node_options remove ["NODE_OPTIONS"] => null,
+    }
+}

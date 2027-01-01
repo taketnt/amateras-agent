@@ -354,3 +354,26 @@ crate::native::inputs::required! {
         display_metadata,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Held {
+        content,
+        display_kind || null,
+        role,
+        row_id ["_row_id"],
+        timestamp,
+        tool_call_id || null,
+        tool_calls,
+        tool_name || null,
+    }
+    Now {
+        type_field ["type"],
+    }
+    Retired {
+        content || null,
+        role || "",
+        tool_call_id || null,
+        tool_call_ids,
+    }
+}

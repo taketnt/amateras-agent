@@ -53,3 +53,20 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Claims {
+        exp,
+        sub_field ["sub"],
+    }
+    Creds {
+        base_url,
+    }
+    Process {
+        persist_on_release,
+    }
+    SingletonNow {
+        base_url,
+    }
+}

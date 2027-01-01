@@ -243,3 +243,20 @@ crate::native::inputs::selectors! {
         delivery_mode_or_mode ["delivery_mode", "mode"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        incoming_webhook_url || "",
+        team_id || "",
+    }
+    Merged {
+        channel_id,
+        chat_id,
+        delivery_mode,
+        force_resend,
+        incoming_webhook_url,
+        mode || "",
+        team_id,
+    }
+}

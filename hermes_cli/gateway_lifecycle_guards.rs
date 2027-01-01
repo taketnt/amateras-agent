@@ -216,6 +216,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Work {
+        active_agents || 0,
+        active_work,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

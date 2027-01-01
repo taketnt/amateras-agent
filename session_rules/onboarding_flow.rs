@@ -651,6 +651,22 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Known {
+        plugins,
+    }
+    Picks {
+        build_options,
+    }
+}
+
+crate::native::inputs::edits! {
+    Data {
+        pop_full_name remove ["full_name"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Event::*, *};

@@ -668,6 +668,28 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Dispatch {
+        kind,
+        lateness_seconds => 0,
+    }
+    FireErr {
+        detail,
+    }
+    Inc {
+        error || "",
+        failure_type => "unknown",
+        output_file,
+    }
+    LastFailure {
+        detail,
+    }
+    Updated {
+        skills,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -516,6 +516,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        auto_prune => false,
+        enabled => false,
+        max_total_size_mb => 500,
+        min_interval_hours => 24,
+        retention_days => 7,
+    }
+    Meta {
+        last_touch => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::pruning::tests::{MockGit, Tmp};

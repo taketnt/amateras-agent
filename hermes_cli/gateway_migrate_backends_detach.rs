@@ -247,6 +247,17 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ack {
+        locked,
+    }
+    Refusal {
+        mode,
+        reason,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

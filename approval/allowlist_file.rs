@@ -76,3 +76,16 @@ crate::hermes_cli::config::readers! {
         command_allowlist,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        command_allowlist,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        pop_command_allowlist remove ["command_allowlist"] => null,
+    }
+}

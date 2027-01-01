@@ -275,3 +275,13 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Execution {
+        admission_id,
+    }
+    Params {
+        key,
+    }
+}

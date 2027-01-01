@@ -78,3 +78,10 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::patterns::compiled!(BUNDLED_NAME_PATTERN, r#"^[a-z0-9][a-z0-9_-]{0,63}$"#);
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        backend,
+    }
+}

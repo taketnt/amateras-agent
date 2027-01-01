@@ -1282,6 +1282,59 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        local_stream_stale_timeout,
+    }
+    ApiMsg {
+        content,
+        role,
+    }
+    Cfg {
+        agent,
+        enabled,
+    }
+    Diag {
+        bytes => 0,
+        chunks => 0,
+        finish_reason_seen,
+        first_chunk_at,
+    }
+    ErrorObj {
+        code,
+        message,
+    }
+    Fb {
+        api_mode,
+        base_url || "",
+        model || "",
+        provider || "",
+        transport,
+    }
+    Tc {
+        extra_content,
+    }
+}
+
+crate::native::inputs::edits! {
+    AnthropicKwargs {
+        setdefault_extra_body insert ["extra_body"] => {},
+    }
+    ApiKwargs {
+        pop_moa_prepared_request remove ["_moa_prepared_request"] => null,
+    }
+    ApiMsg {
+        pop_name remove ["name"] => null,
+    }
+    ManagedStreamHolder {
+        pop_stream remove ["stream"] => null,
+    }
+    Overrides {
+        pop_extra_body remove ["extra_body"] => null,
+    }
+}
+
 #[cfg(test)]
 mod chat_recovery_tests {
     use super::*;

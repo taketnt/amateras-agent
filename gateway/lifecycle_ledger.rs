@@ -170,3 +170,48 @@ crate::native::inputs::selectors! {
         result ["result"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Evidence {
+        last_heartbeat_at,
+        last_heartbeat_mem,
+        oom_kill_scope,
+        prior_pid,
+        prior_started_at,
+    }
+    Hb {
+        mem,
+        oom,
+        pid,
+        updated_at,
+    }
+    Mem {
+        mem_available_kib,
+        mem_total_kib,
+    }
+    Now {
+        boot_id,
+        cgroup_id,
+    }
+    Prior {
+        boot_id,
+        cgroup_id,
+    }
+    Sentinel {
+        create_time,
+        exit_reason,
+        host_memory_pressure,
+        phase,
+        pid,
+        pidns,
+        start_time,
+    }
+}
+
+crate::native::inputs::edits! {
+    Mem {
+        pop_swap_free remove ["SwapFree"] => null,
+        pop_swap_total remove ["SwapTotal"] => null,
+    }
+}

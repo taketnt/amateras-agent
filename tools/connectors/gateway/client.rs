@@ -362,6 +362,25 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    First {
+        msg,
+    }
+    Found {
+        connections => [],
+        results => [],
+        schemas => {},
+    }
+    Issue {
+        path,
+    }
+    Text {
+        details => "",
+        message => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

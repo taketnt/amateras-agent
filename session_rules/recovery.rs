@@ -474,6 +474,15 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Nxt {
+        finish_reason,
+        role,
+        tool_calls,
+    }
+}
+
 #[cfg(test)]
 mod wire_ownership_tests {
     use super::*;

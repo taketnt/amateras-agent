@@ -176,3 +176,10 @@ crate::native::inputs::fields! {
         confirm,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        approvals,
+    }
+}

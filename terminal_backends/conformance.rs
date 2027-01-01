@@ -233,3 +233,10 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Started {
+        session_id,
+    }
+}

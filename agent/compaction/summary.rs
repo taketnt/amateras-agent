@@ -955,6 +955,24 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    First {
+        finish_reason,
+    }
+    Fn {
+        arguments => "",
+    }
+    Refusal {
+        message,
+        reason,
+        text,
+    }
+    Tc {
+        function => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

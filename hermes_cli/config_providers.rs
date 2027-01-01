@@ -508,6 +508,26 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        custom_providers,
+        providers,
+    }
+    Entry {
+        key_env,
+    }
+    ModelCfg {
+        context_length,
+    }
+    ProviderCfg {
+        enabled => true,
+    }
+    Tls {
+        ssl_ca_cert,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

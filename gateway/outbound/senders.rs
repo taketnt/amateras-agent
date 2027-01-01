@@ -161,3 +161,12 @@ crate::native::inputs::fields! {
         response_metadata || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Opened {
+        channel || {},
+        error => "unknown",
+        ok,
+    }
+}

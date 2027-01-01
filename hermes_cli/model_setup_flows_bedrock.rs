@@ -156,6 +156,13 @@ pub fn model_flow_bedrock(
     })
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Providers {
+        bedrock_mantle ["bedrock-mantle"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

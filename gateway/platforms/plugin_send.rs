@@ -168,3 +168,9 @@ impl StandaloneSender {
         result
     }
 }
+
+crate::native::inputs::edits! {
+    Failure {
+        pop_retryable remove ["retryable"] => null,
+    }
+}

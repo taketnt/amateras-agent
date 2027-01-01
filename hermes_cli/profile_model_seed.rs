@@ -278,6 +278,33 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        custom_providers,
+        providers,
+    }
+    DstCfg {
+        custom_providers,
+        providers,
+    }
+    Entry {
+        provider_key || "",
+    }
+    ModelCfg {
+        provider,
+    }
+    Seed {
+        custom_providers || [],
+        model,
+        providers || {},
+    }
+    SourceCfg {
+        model,
+        providers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

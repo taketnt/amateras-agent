@@ -273,3 +273,56 @@ crate::native::inputs::selectors! {
         base_url ["base_url"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Composer {
+        model || "",
+        provider || "",
+    }
+    Config {
+        custom_providers,
+        gateway,
+        model,
+    }
+    Gateway {
+        managed_workers,
+    }
+    Identity {
+        instance_id,
+        profile_id,
+        provider,
+    }
+    ModelCfg {
+        provider,
+    }
+    Pins {
+        reasoning,
+    }
+    Reasoning {
+        effort,
+        enabled,
+    }
+    Saved {
+        cwd,
+        gateway_runtime,
+        reasoning_config,
+        service_tier,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        setdefault_model insert ["model"] => {},
+    }
+    Params {
+        pop_base_url remove ["base_url"] => null,
+        pop_provider remove ["provider"] => null,
+    }
+    Route {
+        pop_api_mode remove ["api_mode"] => null,
+        pop_base_url remove ["base_url"],
+        pop_provider remove ["provider"],
+        setdefault_provider insert ["provider"] => "custom",
+    }
+}

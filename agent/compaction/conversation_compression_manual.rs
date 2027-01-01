@@ -272,6 +272,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::edits! {
+    Row {
+        pop_row_id remove ["_row_id"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

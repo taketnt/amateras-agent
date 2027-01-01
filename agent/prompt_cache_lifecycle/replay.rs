@@ -123,3 +123,17 @@ crate::native::inputs::selectors! {
         budget_tokens ["budget_tokens"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Reasoning {
+        effort,
+        enabled => true,
+    }
+    Replay {
+        max_tokens,
+    }
+    Thinking {
+        type_field ["type"],
+    }
+}

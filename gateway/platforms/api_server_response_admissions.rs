@@ -219,3 +219,18 @@ crate::native::inputs::selectors! {
         walked_from ["walked_from"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Payload {
+        api_turn_v1 => {},
+    }
+    Settings {
+        ephemeral_system_prompt,
+    }
+    Stored {
+        conversation_history => [],
+        instructions,
+        session_id,
+    }
+}

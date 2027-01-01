@@ -83,3 +83,10 @@ crate::native::inputs::selectors! {
         error_or_status ["error", "status"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Info {
+        category,
+    }
+}

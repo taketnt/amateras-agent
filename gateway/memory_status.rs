@@ -75,3 +75,24 @@ crate::native::inputs::required! {
         last_boot_watchdog_exit,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Heartbeat {
+        mem,
+        updated_at,
+    }
+    Mem {
+        mem_available_kib,
+        mem_total_kib,
+    }
+    Sentinel {
+        prior_exit_reason,
+        prior_host_memory_pressure,
+        prior_oom_kill_scope,
+        prior_oom_kill_seen,
+        prior_suspected_oom,
+        prior_unclean_exit,
+        started_at,
+    }
+}

@@ -216,3 +216,10 @@ crate::native::inputs::required! {
         sort_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Live {
+        content,
+    }
+}

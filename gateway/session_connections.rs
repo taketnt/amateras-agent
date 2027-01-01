@@ -237,3 +237,10 @@ crate::native::inputs::fields! {
         agent || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Owner {
+        type_field ["type"],
+    }
+}

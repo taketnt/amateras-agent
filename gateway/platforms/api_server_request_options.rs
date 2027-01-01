@@ -161,3 +161,24 @@ crate::native::inputs::selectors! {
         service_tier ["service_tier"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Reasoning {
+        effort,
+        enabled,
+    }
+    RouteCfg {
+        provider,
+    }
+    SessionOverride {
+        provider,
+    }
+}
+
+crate::native::inputs::edits! {
+    RuntimeKwargs {
+        pop_fallback_notice remove ["_fallback_notice"] => null,
+        pop_model remove ["model"] => null,
+    }
+}

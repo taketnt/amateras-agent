@@ -267,6 +267,18 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Basis {
+        model_id || "",
+        name,
+    }
+    Plan {
+        kind,
+        subscription_model_ids,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

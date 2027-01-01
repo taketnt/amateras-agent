@@ -198,6 +198,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        model => {},
+    }
+    CurrentEntra {
+        scope || "",
+    }
+    ModelCfg {
+        api_mode => "",
+        base_url => "",
+        provider,
+    }
+}
+
+crate::native::inputs::edits! {
+    Model {
+        pop_entra remove ["entra"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

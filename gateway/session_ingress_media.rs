@@ -450,3 +450,27 @@ crate::native::inputs::selectors! {
         native_text_v1 ["native_text_v1"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ApiTurn {
+        history,
+        media,
+    }
+    Prior {
+        platform,
+        user_id,
+    }
+    Retained {
+        native_text_v1 => {},
+    }
+    Source {
+        user_id,
+    }
+}
+
+crate::native::inputs::edits! {
+    Envelope {
+        pop_ingress_sha256 remove ["ingress_sha256"] => null,
+    }
+}

@@ -318,3 +318,25 @@ crate::native::inputs::selectors! {
         title_preview_or_reply_to ["title_preview", "reply_to"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Att {
+        media,
+        media_types,
+    }
+    Committed {
+        kind,
+        reply_to,
+        title_preview,
+    }
+    Native {
+        event,
+        media,
+        message_type,
+        source,
+    }
+    Out {
+        user_prompt_deferred,
+    }
+}

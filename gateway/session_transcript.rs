@@ -183,3 +183,10 @@ crate::native::inputs::selectors! {
         platform_message_id_or_message_id ["platform_message_id", "message_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Message {
+        role,
+    }
+}

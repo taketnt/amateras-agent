@@ -338,6 +338,29 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Local {
+        id,
+        schedule,
+        timezone,
+    }
+    Merged {
+        id || "imported job",
+        schedule,
+        timezone,
+    }
+    Saved {
+        id,
+    }
+}
+
+crate::native::inputs::edits! {
+    Merged {
+        pop_pending_slot remove ["pending_slot"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

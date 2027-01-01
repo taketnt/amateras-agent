@@ -56,3 +56,18 @@ crate::native::inputs::selectors! {
         listener_base ["listener_base"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Block {
+        extra,
+    }
+    Cfg {
+        gateway,
+        platforms,
+    }
+    State {
+        listener_base,
+        state,
+    }
+}

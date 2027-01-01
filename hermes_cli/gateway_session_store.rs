@@ -356,6 +356,37 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Availability {
+        unavailable_toolsets => [],
+    }
+    Described {
+        session_create,
+    }
+    Launch {
+        run_budget,
+        verbose,
+    }
+    Prepared {
+        child,
+        mutate,
+        params,
+    }
+    Receipt {
+        branched_session_id,
+    }
+    Tree {
+        path,
+    }
+}
+
+crate::native::inputs::edits! {
+    Policy {
+        pop_source remove ["source"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

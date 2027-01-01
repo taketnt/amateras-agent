@@ -131,6 +131,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        providers,
+    }
+    CurCfg {
+        provider => "",
+    }
+    Inherited {
+        api_mode || "",
+        base_url || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

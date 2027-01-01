@@ -62,3 +62,10 @@ crate::native::inputs::fields! {
         supports_reasoning,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ApiMsg {
+        tool_calls,
+    }
+}

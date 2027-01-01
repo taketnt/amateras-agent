@@ -238,6 +238,19 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Deferral {
+        attempts,
+        futile,
+        holder_pids || "unknown",
+        holders_attempts,
+    }
+    Plugins {
+        disabled,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -60,6 +60,13 @@ pub fn project_compression_tips(
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Merged {
+        title,
+    }
+}
+
 #[cfg(test)]
 mod sqlite_tests {
     use super::*;

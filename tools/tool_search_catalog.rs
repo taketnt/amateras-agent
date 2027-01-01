@@ -744,3 +744,13 @@ crate::native::inputs::selectors! {
         my ["my"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fn {
+        parameters,
+    }
+    Td {
+        function,
+    }
+}

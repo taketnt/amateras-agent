@@ -174,3 +174,16 @@ crate::native::inputs::selectors! {
         content_or_file_content ["content", "file_content"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Op {
+        action,
+        category,
+        content,
+        file_content || "",
+        file_path || "",
+        name,
+        replace_all => false,
+    }
+}

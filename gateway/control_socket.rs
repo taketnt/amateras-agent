@@ -504,3 +504,21 @@ crate::native::inputs::selectors! {
         restart_wait ["restart_wait"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Request {
+        id,
+        params,
+        protocol,
+        verb,
+    }
+    Response {
+        error,
+        ok,
+        result,
+    }
+    Topology {
+        profile_platforms || {},
+    }
+}

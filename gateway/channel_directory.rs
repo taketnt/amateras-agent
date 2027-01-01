@@ -380,3 +380,30 @@ crate::native::inputs::selectors! {
         chat_name_or_user_name ["chat_name", "user_name"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ch {
+        id,
+        is_private,
+        name,
+        type_field ["type"],
+    }
+    Origin {
+        chat_id,
+        chat_name,
+        chat_topic,
+        platform,
+        thread_id,
+        user_name,
+    }
+    UserResp {
+        ok,
+    }
+}
+
+crate::native::inputs::edits! {
+    Data {
+        setdefault_platforms insert ["platforms"] => {},
+    }
+}

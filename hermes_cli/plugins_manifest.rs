@@ -314,6 +314,16 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        legacy_config_key,
+    }
+    Dep {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

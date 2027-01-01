@@ -452,6 +452,29 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Accepted {
+        pending_steer,
+    }
+    Asked {
+        interval,
+    }
+}
+
+crate::native::inputs::edits! {
+    Accepted {
+        pop_completion_tokens remove ["completion_tokens"] => null,
+        pop_pending_steer remove ["pending_steer"] => null,
+        pop_prompt_tokens remove ["prompt_tokens"] => null,
+        pop_turn_input_tokens remove ["_turn_input_tokens"] => null,
+        pop_turn_output_tokens remove ["_turn_output_tokens"] => null,
+    }
+    Frame {
+        pop_include remove ["include"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -880,3 +880,15 @@ crate::native::inputs::selectors! {
         filetype_or_file_type ["fileType", "file_type"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Claims {
+        aud,
+        iss,
+        tid,
+    }
+    Data {
+        session_key => "",
+    }
+}

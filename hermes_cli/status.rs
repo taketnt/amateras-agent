@@ -291,6 +291,22 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        model,
+    }
+    ModelCfg {
+        default_field ["default"],
+    }
+    TerminalCfg {
+        backend => "local",
+        container_persistent => true,
+        vercel_image,
+        vercel_runtime,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

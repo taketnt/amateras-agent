@@ -245,3 +245,20 @@ crate::native::inputs::selectors! {
         reasoning_or_reasoning_content ["reasoning", "reasoning_content"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    After {
+        content,
+    }
+    Before {
+        content,
+    }
+    Msg {
+        api_content,
+    }
+    Original {
+        role,
+        tool_call_id || "",
+    }
+}

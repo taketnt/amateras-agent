@@ -173,3 +173,23 @@ crate::native::inputs::selectors! {
         image_gen_plugin_name_or_imagegen_backend ["image_gen_plugin_name", "imagegen_backend"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        terminal,
+    }
+    Prov {
+        alt_env_vars,
+        env_vars => [],
+        post_setup,
+        web_backend,
+        web_tier,
+    }
+    SectionCfg {
+        model,
+    }
+    Selected {
+        browser_engine,
+    }
+}

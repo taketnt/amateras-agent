@@ -170,3 +170,14 @@ crate::native::inputs::fields! {
         platforms,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    DisplayCfg {
+        platforms,
+        tool_progress_overrides,
+    }
+    UserConfig {
+        display,
+    }
+}

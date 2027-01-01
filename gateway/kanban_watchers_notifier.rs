@@ -446,3 +446,16 @@ crate::native::inputs::selectors! {
         scope_id_or_guild_id ["scope_id", "guild_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Sub {
+        chat_type,
+        delivery_metadata || {},
+        delivery_mode || "notify",
+        last_ping_event_id => 0,
+        platform || "",
+        task_id,
+        user_id_alt,
+    }
+}

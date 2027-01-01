@@ -101,6 +101,19 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cache {
+        checked_at => 0.0,
+        fingerprint,
+    }
+    Contract {
+        ready,
+        reason || "unknown error",
+        version || "unknown version",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

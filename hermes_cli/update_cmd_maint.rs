@@ -244,6 +244,30 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        updates => {},
+    }
+    Now {
+        message => "unknown error",
+        size,
+        valid,
+    }
+    Ok {
+        size,
+        valid,
+    }
+    Restored {
+        message => "unknown error",
+        valid,
+    }
+    SnapCheck {
+        message => "unknown error",
+        valid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

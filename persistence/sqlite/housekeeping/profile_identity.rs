@@ -539,6 +539,16 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        session_key,
+    }
+    Origin {
+        profile,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

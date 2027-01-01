@@ -127,3 +127,10 @@ crate::native::inputs::required! {
         key,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Coalesce {
+        key,
+    }
+}

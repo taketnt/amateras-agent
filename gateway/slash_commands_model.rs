@@ -174,3 +174,29 @@ crate::native::inputs::selectors! {
         default_or_model ["default", "model"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    After {
+        provider,
+    }
+    Cfg {
+        custom_providers,
+        model_catalog => {},
+        providers,
+    }
+    Limit {
+        suggestions || [],
+    }
+    ModelCfg {
+        context_length,
+        model,
+    }
+    Previous {
+        model || "",
+    }
+    Rc {
+        effort => "medium",
+        enabled,
+    }
+}

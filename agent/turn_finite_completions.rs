@@ -106,3 +106,13 @@ crate::native::inputs::required! {
         timed_out,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Evt {
+        session_id || "",
+    }
+    Waited {
+        timed_out,
+    }
+}

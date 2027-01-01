@@ -901,6 +901,16 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        display,
+    }
+    Spinner {
+        wings => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

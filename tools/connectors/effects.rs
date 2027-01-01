@@ -485,6 +485,18 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Effect {
+        action,
+        recipients,
+        reversible,
+    }
+    Item {
+        s3key || "attachment",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

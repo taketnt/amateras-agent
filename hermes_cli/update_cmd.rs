@@ -261,6 +261,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::edits! {
+    ChildEnv {
+        setdefault_pythonunbuffered insert ["PYTHONUNBUFFERED"] => "1",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

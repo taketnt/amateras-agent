@@ -311,6 +311,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::edits! {
+    Target {
+        pop_connection_id remove ["connection_id"] => null,
+        pop_instructions remove ["instructions"] => null,
+        pop_launch remove ["launch"] => null,
+        pop_resolved remove ["resolved"] => null,
+        pop_tools remove ["tools"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

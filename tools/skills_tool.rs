@@ -261,3 +261,29 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        plugin_key,
+    }
+    Frontmatter {
+        compatibility,
+        deps || [],
+        description => "",
+        metadata,
+    }
+    Kw {
+        session_id,
+        task_id,
+    }
+    SkillsCfg {
+        disabled => [],
+    }
+}
+
+crate::native::inputs::edits! {
+    PluginSkill {
+        pop_frontmatter remove ["frontmatter"] => {},
+    }
+}

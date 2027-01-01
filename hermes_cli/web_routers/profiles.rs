@@ -233,3 +233,41 @@ crate::native::inputs::selectors! {
         last_active_or_started_at ["last_active", "started_at"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Entry {
+        session_count ["sessionCount"] || 0,
+        sessions || [],
+    }
+    Err {
+        error => "",
+        profile,
+    }
+    Lane {
+        sessions || [],
+    }
+    Project {
+        is_auto ["isAuto"],
+        last_active ["lastActive"] || 0,
+        path,
+        preview_sessions ["previewSessions"] || [],
+        repos || [],
+    }
+    Result {
+        errors,
+    }
+    Row {
+        archived,
+        bot_title || "",
+        display_name || "",
+        id || "",
+        last_active,
+        message_count || 0,
+        name,
+        pinned,
+        preview || "",
+        started_at || 0,
+        title || "",
+    }
+}

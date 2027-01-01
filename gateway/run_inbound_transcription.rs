@@ -388,3 +388,10 @@ crate::native::inputs::required! {
         transcript,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fallback {
+        success,
+    }
+}

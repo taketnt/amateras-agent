@@ -282,3 +282,14 @@ crate::native::inputs::fields! {
         transport_fallback || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        approvals => {},
+    }
+    ExecCtx {
+        durable_approvals,
+        live,
+    }
+}

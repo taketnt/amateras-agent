@@ -200,6 +200,35 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        memory,
+    }
+    Gh {
+        diagnostic_events_enabled => true,
+        enabled,
+        export_interval_seconds => 60,
+        logs_export_interval_seconds => 5,
+        metrics_enabled => true,
+        warning_error_events_enabled => true,
+    }
+    Mon {
+        export,
+        gateway_health_export,
+    }
+    Otlp {
+        enabled,
+        endpoint || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        setdefault_skills insert ["skills"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

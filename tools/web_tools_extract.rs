@@ -138,3 +138,15 @@ crate::native::inputs::selectors! {
         url_or_href ["url", "href"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fetched {
+        content => "",
+        error,
+        metadata,
+        raw_content => "",
+        title => "",
+        url,
+    }
+}

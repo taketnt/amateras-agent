@@ -126,3 +126,9 @@ crate::native::inputs::selectors! {
         gateway_allow_all_users ["GATEWAY_ALLOW_ALL_USERS"],
     }
 }
+
+crate::native::inputs::edits! {
+    Scope {
+        pop_gateway_allow_all_users remove ["GATEWAY_ALLOW_ALL_USERS"] => null,
+    }
+}

@@ -239,6 +239,46 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        model,
+        model_aliases,
+    }
+    Configured {
+        models,
+    }
+    Entry {
+        key_cmd => "",
+        provider_key || "",
+    }
+    EpCfg {
+        default_model => "",
+        model => "",
+        name,
+    }
+    Grp {
+        api_mode,
+        discover_models => true,
+        has_explicit_models,
+    }
+    Marker {
+        code || "",
+    }
+    ModelCfg {
+        aliases,
+    }
+    Pdata {
+        env => [],
+    }
+    State {
+        tokens,
+    }
+    UserProviders {
+        lmstudio,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

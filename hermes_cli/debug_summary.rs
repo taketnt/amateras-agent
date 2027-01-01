@@ -62,3 +62,10 @@ crate::hermes_cli::config::readers! {
 }
 
 pub const MAX_SHAPE_DEPTH: usize = 2;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    RawConfig {
+        toolsets,
+    }
+}

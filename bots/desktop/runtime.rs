@@ -190,6 +190,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        auto_start => false,
+    }
+    Published {
+        display ["DISPLAY"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

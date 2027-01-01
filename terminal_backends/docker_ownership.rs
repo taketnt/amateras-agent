@@ -138,3 +138,11 @@ crate::native::inputs::selectors! {
         userns ["userns"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Host {
+        cap_add ["CapAdd"] || [],
+        privileged ["Privileged"],
+    }
+}

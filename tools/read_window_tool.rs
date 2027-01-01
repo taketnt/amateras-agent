@@ -27,3 +27,10 @@ pub(super) static SOURCE: super::schemas::Source = {
         }],
     )
 };
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        callback,
+    }
+}

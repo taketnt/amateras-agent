@@ -89,3 +89,19 @@ crate::native::inputs::required! {
         sha,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fm {
+        description => "",
+        tags,
+    }
+    Group {
+        skills,
+        title,
+    }
+    Tap {
+        bucket,
+        path => "",
+    }
+}

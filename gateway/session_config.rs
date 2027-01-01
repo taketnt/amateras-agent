@@ -265,3 +265,14 @@ crate::native::inputs::selectors! {
         display ["display"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        agent => {},
+        terminal => {},
+    }
+    Params {
+        key,
+    }
+}

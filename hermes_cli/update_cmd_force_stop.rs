@@ -81,6 +81,15 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ack {
+        already_stopping,
+        force,
+        pausing,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::update_cmd_posix_pause::State;

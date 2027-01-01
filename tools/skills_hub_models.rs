@@ -64,3 +64,10 @@ pub fn matches_allowed_support_dirs(value: &str) -> bool {
         "references" | "templates" | "scripts" | "assets" | "examples"
     )
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fm {
+        metadata => {},
+    }
+}

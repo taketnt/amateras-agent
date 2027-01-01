@@ -299,3 +299,11 @@ crate::native::inputs::required! {
         state,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        approvers,
+        approvers_only,
+    }
+}

@@ -287,3 +287,37 @@ crate::native::inputs::selectors! {
         command ["command"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Approval {
+        allow_permanent => true,
+        pattern_key => "",
+        pre_approved,
+        smart_approved,
+        smart_denied => false,
+        status,
+        user_approved,
+        user_summary,
+    }
+    Config {
+        docker_mount_cwd_to_workspace,
+        docker_volumes => [],
+        env_type,
+        host_cwd,
+    }
+    ContainerConfig {
+        docker_orphan_reaper => true,
+        docker_shared_container_key => "",
+    }
+    Kw {
+        session_id,
+        task_id,
+    }
+    Overrides {
+        workspace_key,
+    }
+    RawConfig {
+        terminal,
+    }
+}

@@ -318,6 +318,15 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        context_hard_ceiling_seconds,
+        context_timeout_seconds,
+        context_total_ceiling_seconds,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -41,3 +41,20 @@ crate::native::inputs::required! {
         model,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Aux {
+        last_used_at,
+        model || "unknown",
+    }
+    Row {
+        last_used_at || 0,
+        model || "",
+        sessions || 0,
+    }
+    Target {
+        input_tokens || 0,
+        output_tokens || 0,
+    }
+}

@@ -340,6 +340,25 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Saved {
+        data,
+    }
+}
+
+crate::native::inputs::edits! {
+    Args {
+        pop_device remove ["device"] => "agent",
+    }
+    Error {
+        setdefault_details insert ["details"] => {},
+    }
+    Params {
+        setdefault_properties insert ["properties"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

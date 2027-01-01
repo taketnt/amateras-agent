@@ -281,6 +281,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Embedded {
+        message,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

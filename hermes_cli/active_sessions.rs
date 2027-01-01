@@ -179,6 +179,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        gateway,
+        max_concurrent_sessions,
+    }
+    Existing {
+        session_id || "",
+    }
+    GatewayCfg {
+        max_concurrent_sessions,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

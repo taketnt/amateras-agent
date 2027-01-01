@@ -347,3 +347,16 @@ crate::native::inputs::required! {
         policy_digest,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Body {
+        execution_generation,
+        grant_id,
+        task_id,
+        ttl_seconds => 3600,
+    }
+    Claims {
+        execution_policy_digest || "",
+    }
+}

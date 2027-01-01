@@ -248,3 +248,10 @@ crate::native::inputs::selectors! {
         id_or_session_id ["id", "session_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Tip {
+        chat_id || "",
+    }
+}

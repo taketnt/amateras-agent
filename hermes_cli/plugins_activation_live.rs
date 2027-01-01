@@ -209,6 +209,31 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Activation {
+        deferred || {},
+        key,
+        live_now || {},
+        name,
+    }
+    Deferred {
+        prompt,
+        tools,
+    }
+    Entry {
+        plugin_key,
+    }
+    Live {
+        mcp_servers || [],
+        skills || [],
+    }
+    Server {
+        connected,
+        error || "unknown error",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -880,6 +880,23 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Refusal {
+        alternates || [],
+    }
+    Sent {
+        effort,
+        enabled,
+    }
+}
+
+crate::native::inputs::edits! {
+    Message {
+        pop_reasoning_details remove ["reasoning_details"] => null,
+    }
+}
+
 #[cfg(test)]
 mod provider_wire_tests {
     use super::*;

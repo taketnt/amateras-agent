@@ -173,3 +173,10 @@ crate::native::inputs::fields! {
         phrases,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    PhraseCatalog {
+        generic,
+    }
+}

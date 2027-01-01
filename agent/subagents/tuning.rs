@@ -54,3 +54,17 @@ crate::native::inputs::selectors! {
         provider_or_base_url ["provider", "base_url"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cleaned {
+        extra_body,
+    }
+    Creds {
+        base_url,
+        model,
+        provider,
+        request_overrides,
+        task_tier_overrides,
+    }
+}

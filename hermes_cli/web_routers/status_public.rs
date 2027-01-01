@@ -18,3 +18,12 @@ pub fn redact_status_for_unverified(status: &mut Value) {
     .into();
     status["multiplex_standalone_reason"] = Value::Null;
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Status {
+        gateway_exit_reason,
+        gateway_platforms || {},
+        gateway_state,
+    }
+}

@@ -197,3 +197,33 @@ crate::native::inputs::required! {
         platforms,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Chat {
+        chat_id,
+        name => "Home",
+        thread_id,
+    }
+    Home {
+        chat_id,
+        name || "Home",
+        thread_id,
+    }
+    YamlCfg {
+        gateway,
+        platforms,
+    }
+}
+
+crate::native::inputs::edits! {
+    Block {
+        pop_home_channel remove ["home_channel"] => null,
+    }
+    Extra {
+        pop_enabled_explicit remove ["_enabled_explicit"] => false,
+    }
+    Seed {
+        pop_home_channel remove ["home_channel"] => null,
+    }
+}

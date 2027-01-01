@@ -199,3 +199,14 @@ crate::native::inputs::required! {
         surface,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Committed {
+        interrupted,
+        surface,
+    }
+    Surface {
+        surface,
+    }
+}

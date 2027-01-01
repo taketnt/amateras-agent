@@ -275,6 +275,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::edits! {
+    Payload {
+        pop_hint remove ["hint"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

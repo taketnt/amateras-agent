@@ -118,3 +118,10 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    After {
+        sessionless,
+    }
+}

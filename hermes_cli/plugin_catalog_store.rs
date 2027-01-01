@@ -124,6 +124,15 @@ pub fn save(root: &Path, items: &Cache) {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Doc {
+        files,
+        format,
+        root,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

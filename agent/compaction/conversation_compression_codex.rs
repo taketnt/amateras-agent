@@ -155,3 +155,10 @@ crate::native::inputs::fields! {
         remaining_seconds || 0.0,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AttemptSeed {
+        trigger_source,
+    }
+}

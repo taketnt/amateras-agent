@@ -185,3 +185,35 @@ crate::native::inputs::selectors! {
         default_or_name ["default", "name"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        data => [],
+    }
+    Job {
+        phase,
+        total_bytes,
+    }
+    Running {
+        pause,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        setdefault_local_runtime insert ["local_runtime"] => {},
+    }
+    Job {
+        pop_bytes_per_sec remove ["bytes_per_sec"] => null,
+        pop_eta_seconds remove ["eta_seconds"] => null,
+    }
+    Out {
+        pop_bytes_per_sec remove ["bytes_per_sec"] => null,
+        pop_eta_seconds remove ["eta_seconds"] => null,
+        pop_stop_generation remove ["_stop_generation"] => null,
+    }
+    Running {
+        pop_samples remove ["samples"] => null,
+    }
+}

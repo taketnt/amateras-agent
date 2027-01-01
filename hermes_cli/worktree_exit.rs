@@ -163,6 +163,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::edits! {
+    Info {
+        pop_exit_choice remove ["exit_choice"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

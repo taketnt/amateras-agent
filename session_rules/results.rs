@@ -171,6 +171,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::edits! {
+    Value {
+        pop_current_turn_message_uid remove ["current_turn_message_uid"] => null,
+        pop_current_turn_message_uids remove ["current_turn_message_uids"] => null,
+        pop_current_turn_user_idx remove ["current_turn_user_idx"] => null,
+        pop_tools remove ["tools"] => null,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

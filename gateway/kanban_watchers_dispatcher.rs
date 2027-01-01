@@ -254,3 +254,15 @@ crate::native::inputs::selectors! {
         kanban ["kanban"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        kanban,
+    }
+    KanbanCfg {
+        dispatch_stale_timeout_seconds => 0,
+        max_spawn,
+        reconcile_orphans => true,
+    }
+}

@@ -396,3 +396,33 @@ crate::native::inputs::selectors! {
         safe_mode_or_ignore_user_config ["safe_mode", "ignore_user_config"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ask {
+        committed_model,
+        committed_provider,
+        payload || {},
+        target_model,
+    }
+    Cached {
+        last_sequence => 0,
+        replay_epoch,
+    }
+    Fresh {
+        last_sequence => 0,
+        replay_epoch,
+    }
+    Prompt {
+        command => "",
+        description => "",
+        jobs,
+        kind,
+    }
+    Refusal {
+        target_provider,
+    }
+    Saved {
+        result || {},
+    }
+}

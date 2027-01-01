@@ -1913,6 +1913,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::edits! {
+    Message {
+        pop_canonical_row remove ["_canonical_row"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

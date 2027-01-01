@@ -170,3 +170,16 @@ crate::native::inputs::selectors! {
         reasoning ["reasoning"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Pick {
+        reasoning => {},
+    }
+}
+
+crate::native::inputs::edits! {
+    Pick {
+        pop_reasoning remove ["reasoning"],
+    }
+}

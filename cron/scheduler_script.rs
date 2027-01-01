@@ -128,6 +128,24 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        cron => {},
+        home => "",
+    }
+    Claim {
+        by || "",
+    }
+    EnvOverlay {
+        pythonpath ["PYTHONPATH"] => "",
+        virtual_env ["VIRTUAL_ENV"] => "",
+    }
+    Schedule {
+        kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

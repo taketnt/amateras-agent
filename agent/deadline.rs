@@ -273,3 +273,10 @@ crate::native::inputs::selectors! {
         exc ["exc"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Box {
+        value,
+    }
+}

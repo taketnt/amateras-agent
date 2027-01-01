@@ -421,6 +421,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Args {
+        command,
+    }
+    Fn {
+        arguments,
+        name,
+    }
+    Payload {
+        approval,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

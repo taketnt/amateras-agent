@@ -24,3 +24,9 @@ crate::native::inputs::fields! {
         install_path,
     }
 }
+
+crate::native::inputs::edits! {
+    Data {
+        setdefault_installed insert ["installed"] => {},
+    }
+}

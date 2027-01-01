@@ -52,3 +52,10 @@ pub fn wait_for_parent(started: f64, observed: ProcessState, remaining: Duration
         _ => Wait::Unknown,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    WatcherEnv {
+        pythonpath ["PYTHONPATH"] => "",
+    }
+}

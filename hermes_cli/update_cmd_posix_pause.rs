@@ -337,6 +337,58 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ack {
+        adopted_existing,
+        already_stopping,
+        cancelled,
+        pausing,
+        pid,
+        plan_restored,
+    }
+    Active {
+        posix_stopped,
+        resume_deferred,
+    }
+    Before {
+        identities || {},
+        pause_id,
+    }
+    ExitedSubset {
+        posix_units || [],
+        resume_deferred,
+        unmapped || [],
+    }
+    Identity {
+        api_origin,
+        pid,
+        state,
+    }
+    Owner {
+        instance_id,
+        listener_pid,
+    }
+    Saved {
+        labels,
+        pids,
+        profiles,
+        unit_pids,
+        units,
+    }
+}
+
+crate::native::inputs::edits! {
+    Active {
+        pop_kept_isolated_owners remove ["kept_isolated_owners"] => null,
+        pop_swap_committed remove ["swap_committed"] => null,
+    }
+    Stored {
+        setdefault_profiles insert ["profiles"] => [],
+        setdefault_unit_pids insert ["unit_pids"] => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

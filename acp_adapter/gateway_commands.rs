@@ -194,3 +194,13 @@ crate::native::inputs::selectors! {
         output_or_notice ["output", "notice"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Update {
+        model || "the current model",
+        provider,
+        reason || "refused",
+        target_model || "the picked model",
+    }
+}

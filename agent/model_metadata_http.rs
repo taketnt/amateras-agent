@@ -267,3 +267,11 @@ crate::hermes_cli::config::readers! {
         ssl_verify,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Settings {
+        ssl_ca_cert,
+        ssl_verify,
+    }
+}

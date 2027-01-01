@@ -198,3 +198,17 @@ crate::native::inputs::selectors! {
         status ["status"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        custom_providers,
+        providers,
+    }
+    Entry {
+        provider_key || "",
+    }
+    Resolution {
+        providers,
+    }
+}

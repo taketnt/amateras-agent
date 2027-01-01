@@ -144,3 +144,10 @@ crate::native::inputs::selectors! {
         failed_or_error ["failed", "error"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Captured {
+        result,
+    }
+}

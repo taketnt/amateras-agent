@@ -191,6 +191,28 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    After {
+        rss_anon_kib,
+        rss_kib,
+        thread_count,
+    }
+    Before {
+        rss_anon_kib,
+        rss_kib,
+    }
+    Config {
+        context,
+    }
+    Settings {
+        cooldown_seconds,
+        enabled,
+        info_log_min_delta_mb,
+        log_every_n,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

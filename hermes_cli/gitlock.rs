@@ -263,6 +263,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::edits! {
+    RunKwargs {
+        pop_env remove ["env"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

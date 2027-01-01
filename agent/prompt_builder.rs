@@ -672,3 +672,22 @@ crate::native::inputs::selectors! {
         frontmatter_name_or_skill_name ["frontmatter_name", "skill_name"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Conditions {
+        fallback_for_tools,
+        fallback_for_toolsets,
+        requires_tools,
+        requires_toolsets,
+        session_platforms,
+    }
+    Config {
+        cwd => "",
+        host_cwd,
+        timeout => 180,
+    }
+    Frontmatter {
+        platforms || [],
+    }
+}

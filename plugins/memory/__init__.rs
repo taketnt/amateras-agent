@@ -259,3 +259,10 @@ crate::native::inputs::selectors! {
         register_memory_provider ["register_memory_provider"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Recorded {
+        reason,
+    }
+}

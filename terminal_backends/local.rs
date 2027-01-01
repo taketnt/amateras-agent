@@ -196,3 +196,27 @@ crate::native::inputs::selectors! {
         dbus_session_bus_address ["DBUS_SESSION_BUS_ADDRESS"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    RunEnv {
+        dbus_session_bus_address ["DBUS_SESSION_BUS_ADDRESS"],
+        path ["PATH"] => "",
+    }
+    TerminalCfg {
+        auto_source_bashrc => true,
+    }
+}
+
+crate::native::inputs::edits! {
+    ProbeEnv {
+        pop_dbus_session_bus_address remove ["DBUS_SESSION_BUS_ADDRESS"] => null,
+    }
+    Result {
+        pop_cwd remove ["cwd"] => null,
+        pop_cwd_observed remove ["cwd_observed"] => null,
+    }
+    RunEnv {
+        pop_wayland_display remove ["WAYLAND_DISPLAY"] => null,
+    }
+}

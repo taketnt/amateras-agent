@@ -557,3 +557,30 @@ crate::native::inputs::selectors! {
         mediatype_or_mimetype ["mediaType", "mimeType"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Msg {
+        context_id ["contextId"] || "",
+        message_id ["messageId"] || "",
+        parts => [],
+    }
+    Payload {
+        id,
+        status,
+    }
+    Rec {
+        push_url,
+    }
+    V03 {
+        file_with_uri ["fileWithUri"],
+        mime_type ["mimeType"] || "",
+        name || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Task {
+        pop_artifacts remove ["artifacts"] => null,
+    }
+}

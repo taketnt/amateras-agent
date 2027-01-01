@@ -117,3 +117,12 @@ crate::native::inputs::required! {
         archive_max_file_mb,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Recorded {
+        archive,
+        commits,
+        pruned,
+    }
+}

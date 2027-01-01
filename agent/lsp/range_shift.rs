@@ -110,3 +110,17 @@ pub fn shift_baseline(diags: &[Value], shift: impl Fn(usize) -> Option<usize>) -
         .filter_map(|d| shift_diagnostic_range(d, &shift))
         .collect()
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Diag {
+        range || {},
+    }
+    Rng {
+        end || {},
+        start || {},
+    }
+    Start {
+        line => 0,
+    }
+}

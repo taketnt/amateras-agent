@@ -152,3 +152,10 @@ crate::native::inputs::required! {
         approvals,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        hooks,
+    }
+}

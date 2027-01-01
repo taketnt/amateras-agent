@@ -497,3 +497,14 @@ crate::native::inputs::selectors! {
         required ["required"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Normalized {
+        type_field ["type"],
+    }
+    Repaired {
+        required,
+        type_field ["type"],
+    }
+}

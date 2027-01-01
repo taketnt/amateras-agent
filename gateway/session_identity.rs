@@ -135,3 +135,12 @@ crate::native::inputs::selectors! {
         capabilities ["capabilities"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Identity {
+        instance_id,
+        issuer || "",
+        profile_id,
+    }
+}

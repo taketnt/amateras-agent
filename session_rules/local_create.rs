@@ -230,3 +230,30 @@ crate::native::inputs::selectors! {
         base_url ["base_url"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Committed {
+        client_env_json,
+        client_env_rules_json,
+    }
+    Fallback {
+        model,
+        model_requested,
+    }
+    SavedRaw {
+        route_derived,
+    }
+}
+
+crate::native::inputs::edits! {
+    Fallback {
+        pop_model_requested remove ["model_requested"] => null,
+        pop_route_derived remove ["route_derived"] => null,
+    }
+    Request {
+        pop_desktop_local remove ["desktop_local"] => null,
+        pop_model remove ["model"] => null,
+        pop_route_derived remove ["route_derived"] => null,
+    }
+}

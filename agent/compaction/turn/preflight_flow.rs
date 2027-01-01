@@ -611,3 +611,10 @@ crate::native::inputs::required! {
         prompt_tokens,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Img {
+        url,
+    }
+}

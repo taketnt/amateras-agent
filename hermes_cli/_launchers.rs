@@ -134,6 +134,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    CliCfg {
+        expose_on_path => true,
+    }
+    Packages {
+        python || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

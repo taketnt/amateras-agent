@@ -216,3 +216,21 @@ crate::native::inputs::selectors! {
         toolsets ["toolsets"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        checkpoints,
+        mcp_servers,
+    }
+    Live {
+        agent || {},
+        mcp_servers,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        pop_mcp_servers remove ["mcp_servers"] => null,
+    }
+}

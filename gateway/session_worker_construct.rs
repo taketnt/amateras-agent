@@ -274,3 +274,18 @@ crate::native::inputs::selectors! {
         fallback_model ["fallback_model"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        checkpoints => {},
+    }
+    Frozen {
+        model || {},
+    }
+    Pr {
+        ignore,
+        only,
+        order,
+    }
+}

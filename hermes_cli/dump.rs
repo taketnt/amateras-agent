@@ -291,6 +291,24 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        fallback_providers => [],
+        mcp => {},
+        memory => {},
+        model => "",
+        terminal => {},
+        toolsets => [],
+    }
+    ModelCfg {
+        default_field ["default"],
+        model,
+        name,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

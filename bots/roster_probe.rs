@@ -268,3 +268,22 @@ crate::native::inputs::required! {
         title,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        disabled_toolsets,
+    }
+    Cfg {
+        agent,
+        mcp_servers,
+        model,
+        skills,
+    }
+    Doc {
+        bot_peers,
+    }
+    ModelCfg {
+        context_length,
+    }
+}

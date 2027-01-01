@@ -686,3 +686,20 @@ crate::native::inputs::selectors! {
         unread ["unread"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        branched_from ["_branched_from"],
+        fork_after_row_id ["_fork_after_row_id"],
+        reset_from ["_reset_from"],
+    }
+    Row {
+        cache_read_tokens => 0,
+        cache_write_tokens => 0,
+        input_tokens => 0,
+        output_tokens => 0,
+        reasoning_tokens => 0,
+        session_key,
+    }
+}

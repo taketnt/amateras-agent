@@ -217,6 +217,25 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Absorbed {
+        display_kind,
+        row_id ["_row_id"],
+    }
+    Right {
+        content => "",
+        todo_snapshot_synthetic ["_todo_snapshot_synthetic"],
+    }
+}
+
+crate::native::inputs::edits! {
+    Target {
+        pop_display_kind remove ["display_kind"] => null,
+        setdefault_absorbed_row_ids insert ["_absorbed_row_ids"] => [],
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

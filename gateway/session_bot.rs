@@ -714,3 +714,29 @@ crate::native::inputs::selectors! {
         error_or_final_response ["error", "final_response"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Candidate {
+        chat_id || "",
+    }
+    Fallback {
+        status,
+    }
+    Notification {
+        notification_category => "result",
+        presentation,
+    }
+    Saved {
+        error,
+        failure_reason,
+        final_response || "Bot Chat delivery failed",
+        retry,
+    }
+}
+
+crate::native::inputs::edits! {
+    Params {
+        pop_follow_profile_config remove ["follow_profile_config"],
+    }
+}

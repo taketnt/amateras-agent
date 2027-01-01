@@ -327,3 +327,25 @@ crate::native::inputs::required! {
         silenced,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Captured {
+        result,
+    }
+    Original {
+        final_response,
+    }
+    Turn {
+        automation_kind,
+    }
+}
+
+crate::native::inputs::edits! {
+    Metadata {
+        pop_pending_silence_turn remove ["pending_silence_turn"] => null,
+    }
+    Row {
+        pop_display_kind remove ["display_kind"] => null,
+    }
+}

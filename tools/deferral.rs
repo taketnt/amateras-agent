@@ -1063,6 +1063,42 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        model,
+    }
+    First {
+        arguments => {},
+    }
+    Fn {
+        description => "",
+        parameters,
+    }
+    Group {
+        degraded,
+    }
+    ModelCfg {
+        context_length,
+        model,
+    }
+    Normalized {
+        type_field ["type"],
+    }
+    Raw {
+        listing_max_tokens,
+    }
+    RemoteFn {
+        description => "",
+    }
+    Rt {
+        base_url,
+    }
+    ToolsCfg {
+        tool_search,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

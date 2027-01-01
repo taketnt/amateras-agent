@@ -142,3 +142,10 @@ impl FallbackCooldown {
 }
 
 pub const FALLBACK_EXHAUSTED_COOLDOWN_S: f64 = 5.0;
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Rt {
+        base_url,
+    }
+}

@@ -84,3 +84,25 @@ crate::native::inputs::required! {
         external_dependencies,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        memory,
+    }
+    Dep {
+        check || "",
+        install || "",
+        name || "dependency",
+    }
+    Field {
+        env_key ["_env_key"],
+    }
+    MemoryConfig {
+        provider,
+    }
+    Stored {
+        placeholders || {},
+        values || {},
+    }
+}

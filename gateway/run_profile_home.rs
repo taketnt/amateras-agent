@@ -63,3 +63,11 @@ crate::native::inputs::selectors! {
         session_key_or_session_id ["session_key", "session_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Evt {
+        session_id,
+        session_key,
+    }
+}

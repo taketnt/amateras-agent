@@ -45,3 +45,10 @@ crate::native::inputs::required! {
         user_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Identity {
+        issuer => "",
+    }
+}

@@ -71,3 +71,10 @@ crate::native::patterns::compiled!(
     NPM_OFFLINE_PATTERN,
     r#"(?m)^npm (?:error|err!) code (?:enotcached|enotfound|eai_again)\s*$"#
 );
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    LspCfg {
+        trusted_workspaces,
+    }
+}

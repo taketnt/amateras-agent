@@ -151,3 +151,11 @@ crate::native::inputs::fields! {
         request_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Pending {
+        command || "",
+        confirm_id,
+    }
+}

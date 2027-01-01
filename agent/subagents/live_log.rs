@@ -222,3 +222,15 @@ crate::native::inputs::required! {
         error,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Kw {
+        duration,
+        is_error,
+        result,
+    }
+    Task {
+        index_field ["index"],
+    }
+}

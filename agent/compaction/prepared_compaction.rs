@@ -1057,3 +1057,14 @@ crate::native::inputs::required! {
         summary,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fn {
+        name => "",
+    }
+    Tc {
+        function || {},
+        id => "",
+    }
+}

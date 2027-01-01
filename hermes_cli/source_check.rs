@@ -211,6 +211,33 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cached {
+        channel,
+        identity,
+        retry_at ["retryAt"],
+        ts,
+    }
+    Commit {
+        committer || {},
+        message => "",
+    }
+    DesktopConfig {
+        branch,
+    }
+    Tree {
+        tree,
+        truncated,
+    }
+}
+
+crate::native::inputs::edits! {
+    Result {
+        pop_branch remove ["branch"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

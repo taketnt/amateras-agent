@@ -166,6 +166,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        mcp_servers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

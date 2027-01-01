@@ -541,6 +541,57 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Base {
+        content,
+    }
+    CTc {
+        id,
+    }
+    Cur {
+        role,
+        tool_call_id,
+        tool_calls,
+    }
+    ExtraBody {
+        extra_body => {},
+    }
+    ExtraContent {
+        google,
+    }
+    First {
+        content,
+        role,
+    }
+    Image {
+        url,
+    }
+    Orig {
+        tool_call_id,
+        tool_calls,
+    }
+    OTc {
+        id,
+    }
+    Params {
+        supports_prompt_cache_key => false,
+    }
+    ReasoningConfig {
+        effort => "medium",
+        enabled,
+    }
+    Tc {
+        id,
+    }
+}
+
+crate::native::inputs::edits! {
+    OutMsg {
+        pop_tool_calls remove ["tool_calls"] => null,
+    }
+}
+
 #[cfg(test)]
 mod cache_scope_tests {
     use super::*;

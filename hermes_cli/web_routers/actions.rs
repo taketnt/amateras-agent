@@ -101,3 +101,21 @@ crate::native::inputs::selectors! {
         action_id ["action_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Result {
+        exit_code,
+        pid,
+        running,
+    }
+    Status {
+        ahead_of_release ["aheadOfRelease"],
+        behind,
+        branch,
+        commits => [],
+        held,
+        rollback,
+        source_version ["sourceVersion"],
+    }
+}

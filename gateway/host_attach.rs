@@ -227,3 +227,13 @@ crate::native::inputs::selectors! {
         home_or_profile_id ["home", "profile_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Identity {
+        multiplex,
+        pid,
+        profile || "default",
+        served_profiles,
+    }
+}

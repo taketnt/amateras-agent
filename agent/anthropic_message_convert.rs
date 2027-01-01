@@ -646,3 +646,38 @@ crate::native::inputs::required! {
         content,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Blk {
+        content,
+    }
+    Clean {
+        id => "",
+        type_field ["type"],
+    }
+    Fn {
+        name => "",
+    }
+    ImageValue {
+        url => "",
+    }
+    Normalized {
+        properties,
+        type_field ["type"],
+    }
+    Nxt {
+        content,
+        role,
+    }
+    Tc {
+        function => {},
+        id => "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Normalized {
+        setdefault_type_field insert ["type"] => "object",
+    }
+}

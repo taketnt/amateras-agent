@@ -214,3 +214,56 @@ crate::native::inputs::selectors! {
         model_or_default_model ["model", "default_model"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        reasoning_overrides,
+    }
+    Cfg {
+        agent,
+        custom_providers,
+        providers,
+    }
+    Deleg {
+        base_url,
+        provider || "",
+    }
+    Entry {
+        api || "",
+        api_mode,
+        base_url,
+        default_model,
+        discover_models => true,
+        model,
+        models,
+        provider,
+        provider_key,
+        transport || "",
+    }
+    Merged {
+        auxiliary,
+        model,
+    }
+    ModelCfg {
+        base_url => "",
+        name => "",
+    }
+    Result {
+        found,
+    }
+}
+
+crate::native::inputs::edits! {
+    Entry {
+        pop_api_mode remove ["api_mode"] => null,
+        pop_key_env remove ["key_env"] => null,
+        pop_transport remove ["transport"] => null,
+    }
+    Level {
+        pop_context_length remove ["context_length"] => null,
+    }
+    ModelCfg {
+        pop_context_length remove ["context_length"] => null,
+    }
+}

@@ -203,3 +203,33 @@ crate::native::inputs::selectors! {
         failed_or_error_or_interrupted_or_completed ["failed", "error", "interrupted", "completed"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Fn {
+        arguments => "",
+    }
+    Reasoning {
+        effort,
+        enabled => true,
+    }
+    Resumed {
+        worktree,
+    }
+    Retained {
+        resume => {},
+    }
+    Tc {
+        function => {},
+        id,
+    }
+    Turn {
+        completed,
+        error,
+        failed,
+        interrupted,
+    }
+    WorkerThreadHolder {
+        t,
+    }
+}

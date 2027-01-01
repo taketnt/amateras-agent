@@ -363,3 +363,18 @@ crate::native::inputs::selectors! {
         settled ["settled"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Complete {
+        text,
+        warning,
+    }
+    Persisted {
+        final_assistant_row_id,
+    }
+    Settlement {
+        prepared,
+        shown,
+    }
+}

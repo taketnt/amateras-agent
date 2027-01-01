@@ -246,3 +246,11 @@ crate::native::inputs::selectors! {
         real ["REAL"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Positions {
+        handoff_error,
+        handoff_state,
+    }
+}

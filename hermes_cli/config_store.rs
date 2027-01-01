@@ -538,6 +538,19 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentUser {
+        max_turns,
+    }
+}
+
+crate::native::inputs::edits! {
+    UserConfig {
+        pop_max_turns remove ["max_turns"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

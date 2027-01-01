@@ -280,3 +280,26 @@ crate::native::inputs::selectors! {
         raw_content_or_content ["raw_content", "content"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Frontmatter {
+        description => "",
+    }
+    LoadedSkill {
+        content || "",
+        gateway_setup_hint,
+        linked_files || {},
+        name,
+        path || "",
+        raw_content,
+        setup_needed,
+        setup_note,
+        setup_skipped,
+        skill_dir,
+        success,
+    }
+    UserConfig {
+        skills,
+    }
+}

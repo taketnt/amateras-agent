@@ -133,3 +133,13 @@ crate::native::inputs::required! {
         onboarding,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        onboarding,
+    }
+    Config {
+        onboarding,
+    }
+}

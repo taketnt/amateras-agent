@@ -259,6 +259,37 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    AgentCfg {
+        max_turns,
+    }
+    Cfg {
+        providers,
+    }
+    Entry {
+        provider_key || "",
+    }
+    ModelCfg {
+        key_env || "",
+    }
+    Owed {
+        error,
+        failed_warning,
+    }
+    Plugins {
+        enabled,
+    }
+    RawConfig {
+        agent,
+        custom_providers,
+        max_turns,
+        model,
+        plugins,
+        providers,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

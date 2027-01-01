@@ -286,6 +286,22 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Effective {
+        use_gateway,
+    }
+    Row {
+        route_keys,
+    }
+}
+
+crate::native::inputs::edits! {
+    After {
+        pop_use_gateway remove ["use_gateway"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

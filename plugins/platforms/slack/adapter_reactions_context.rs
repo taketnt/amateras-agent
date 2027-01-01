@@ -75,3 +75,11 @@ crate::native::inputs::fields! {
         reactions,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Reaction {
+        count,
+        name || "",
+    }
+}

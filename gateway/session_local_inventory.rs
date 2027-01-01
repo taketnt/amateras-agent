@@ -157,3 +157,13 @@ crate::native::inputs::selectors! {
         all ["all"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Inventory {
+        tools || {},
+    }
+    Skill {
+        category || "general",
+    }
+}

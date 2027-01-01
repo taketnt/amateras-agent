@@ -451,6 +451,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Tail {
+        content,
+    }
+}
+
 #[cfg(test)]
 mod empty_decision_tests {
     use super::EmptyResponseVerdict::*;

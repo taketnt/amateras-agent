@@ -115,3 +115,14 @@ crate::native::inputs::required! {
         alg,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Data {
+        keys,
+    }
+    Jwk {
+        alg,
+        kid,
+    }
+}

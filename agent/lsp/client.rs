@@ -247,3 +247,26 @@ crate::native::inputs::selectors! {
         error ["error"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    End {
+        character => 0,
+        line => 0,
+    }
+    Err {
+        data,
+        message => "unknown",
+    }
+    Rng {
+        end || {},
+        start || {},
+    }
+    Start {
+        character => 0,
+        line => 0,
+    }
+    Sync {
+        change,
+    }
+}

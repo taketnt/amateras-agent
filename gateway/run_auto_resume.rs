@@ -214,3 +214,24 @@ crate::native::inputs::selectors! {
         error_or_note ["error", "note"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Out {
+        error,
+        note || "the continue returned no dispatch",
+        reason,
+        status,
+    }
+    Pr {
+        data_collection,
+        ignore,
+        only,
+        order,
+        require_parameters => false,
+        sort,
+    }
+    Turn {
+        request_overrides,
+    }
+}

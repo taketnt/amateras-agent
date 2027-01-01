@@ -175,6 +175,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Claim {
+        outage,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::jobs_time::utc_iso;

@@ -274,3 +274,37 @@ crate::native::inputs::selectors! {
         last_active ["last_active"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Call {
+        function,
+        id || "",
+    }
+    Fn {
+        arguments,
+        name || "",
+    }
+    Info {
+        repo_root,
+    }
+    Projected {
+        display_kind,
+    }
+    Result {
+        deleted_ids,
+    }
+    Row {
+        ended_at,
+        started_at,
+    }
+    Session {
+        cwd || "",
+    }
+}
+
+crate::native::inputs::edits! {
+    Projected {
+        pop_display_kind remove ["display_kind"] => null,
+    }
+}

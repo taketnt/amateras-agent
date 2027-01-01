@@ -113,6 +113,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::edits! {
+    Request {
+        setdefault_restart_update insert ["restart_update"] => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

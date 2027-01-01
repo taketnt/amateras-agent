@@ -311,3 +311,27 @@ crate::native::inputs::selectors! {
         session_id_or_parent_session_id ["session_id", "parent_session_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Args {
+        path,
+    }
+    Event {
+        edit_path,
+        edit_revision || 0,
+        session_key || "",
+        superseded_by || 0,
+    }
+    Kwargs {
+        args,
+        new_session_id,
+        old_session_id,
+        parent_session_id || "",
+        result,
+        session_id,
+        tool_call_id || "",
+        tool_name,
+        user_message || "",
+    }
+}

@@ -205,3 +205,16 @@ crate::native::inputs::selectors! {
         search_hint_or_searchhint ["search_hint", "searchHint"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Group {
+        error,
+        tools,
+        use_case,
+    }
+    Hits {
+        connections || [],
+        sources => {},
+    }
+}

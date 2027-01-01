@@ -268,3 +268,19 @@ crate::native::inputs::selectors! {
         route ["route"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Owner {
+        transport,
+    }
+    Prev {
+        owner_agent_session_id,
+    }
+}
+
+crate::native::inputs::edits! {
+    Record {
+        setdefault_accepting_steer insert ["accepting_steer"] => true,
+    }
+}

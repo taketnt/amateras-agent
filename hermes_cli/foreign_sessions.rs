@@ -480,6 +480,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Obj {
+        cwd,
+        is_meta ["isMeta"],
+        is_sidechain ["isSidechain"],
+        message,
+        payload,
+        session_id ["sessionId"],
+        summary,
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

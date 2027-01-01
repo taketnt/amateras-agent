@@ -103,3 +103,12 @@ crate::native::inputs::required! {
         path,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Marker {
+        identifier,
+        plugin_id,
+        source,
+    }
+}

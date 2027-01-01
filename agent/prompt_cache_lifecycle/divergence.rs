@@ -246,3 +246,10 @@ crate::native::inputs::selectors! {
         role_or_type ["role", "type"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Rendered {
+        content,
+    }
+}

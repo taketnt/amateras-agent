@@ -239,6 +239,25 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Params {
+        plugin_key || "",
+    }
+    Ref {
+        async_field ["async"],
+        key || "",
+        kind || "",
+        name,
+    }
+}
+
+crate::native::inputs::edits! {
+    Payload {
+        pop_kwargs remove ["kwargs"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

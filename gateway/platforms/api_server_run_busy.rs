@@ -133,3 +133,13 @@ crate::native::inputs::selectors! {
         media ["media"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Payload {
+        api_turn_v1 || {},
+    }
+    Turn {
+        history,
+    }
+}

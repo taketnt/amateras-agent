@@ -94,3 +94,10 @@ crate::native::inputs::required! {
         encrypted_content,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Item {
+        encrypted_content,
+    }
+}

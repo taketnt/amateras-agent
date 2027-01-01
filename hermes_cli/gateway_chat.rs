@@ -288,6 +288,28 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Contract {
+        parameters => [],
+        sources => [],
+    }
+    Description {
+        session_create => {},
+    }
+    Frozen {
+        model,
+        model_requested,
+    }
+}
+
+crate::native::inputs::edits! {
+    Policy {
+        pop_skills remove ["skills"],
+        pop_source remove ["source"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

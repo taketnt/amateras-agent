@@ -137,3 +137,20 @@ crate::native::inputs::selectors! {
         error ["error"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Acted {
+        type_field ["type"],
+    }
+    FrameInfo {
+        session_id,
+    }
+    Kw {
+        task_id,
+    }
+    Tree {
+        children || [],
+        top,
+    }
+}

@@ -218,3 +218,20 @@ crate::native::inputs::required! {
         reply_delivery,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Notification {
+        error,
+        process_id,
+        reply_delivery => "notification",
+    }
+    Parsed {
+        session_id || "",
+    }
+    Refusal {
+        holder_age_minutes,
+        holder_pid,
+        holder_surface,
+    }
+}

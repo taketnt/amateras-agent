@@ -34,3 +34,11 @@ pub fn same_owner(stored: &str, subject: &str, owner: Option<&OwnerRule>) -> boo
 pub fn owners_agree(first: &str, second: &str, owner: Option<&OwnerRule>) -> bool {
     same_owner(first, second, owner) || same_owner(second, first, owner)
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Identity {
+        provider || "",
+        user_id,
+    }
+}

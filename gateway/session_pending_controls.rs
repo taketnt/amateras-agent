@@ -378,3 +378,11 @@ crate::native::inputs::selectors! {
         include ["include"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Prompt {
+        deadline_at,
+        jobs,
+    }
+}

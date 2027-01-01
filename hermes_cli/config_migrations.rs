@@ -667,6 +667,75 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Aux {
+        compression,
+    }
+    Config {
+        agent,
+        auxiliary,
+        compression => {},
+        custom_providers,
+        delegation,
+        display,
+        mcp_servers,
+        platform_toolsets,
+        plugins,
+        prompt_caching,
+        security,
+    }
+    Gemini {
+        model,
+    }
+    Live {
+        model,
+    }
+    Plugins {
+        enabled,
+    }
+    PluginsCfg {
+        disabled => [],
+    }
+    Preset {
+        reference_models,
+    }
+    RawAgent {
+        system_prompt => "",
+    }
+    RawDeleg {
+        max_concurrent_children => 3,
+    }
+    RawDisplay {
+        personality => "",
+    }
+    RawStt {
+        provider => "local",
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        pop_custom_providers remove ["custom_providers"] => null,
+    }
+    NewEntry {
+        pop_name remove ["name"] => null,
+    }
+    RawDeleg {
+        pop_max_async_children remove ["max_async_children"],
+    }
+    Results {
+        setdefault_config_added insert ["config_added"] => [],
+        setdefault_warnings insert ["warnings"] => [],
+    }
+    Stt {
+        pop_model remove ["model"] => null,
+    }
+    Sub {
+        pop_write_mode remove ["write_mode"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

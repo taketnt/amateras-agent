@@ -132,3 +132,17 @@ crate::native::inputs::selectors! {
         job_name_or_job_id ["job_name", "job_id"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Identity {
+        native_bootstrap,
+        provider,
+    }
+    Marker {
+        job_id || "",
+    }
+    Stored {
+        source,
+    }
+}

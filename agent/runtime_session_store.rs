@@ -468,3 +468,27 @@ crate::native::inputs::selectors! {
         annotation_pages ["annotation_pages"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Adopted {
+        compaction_prompt,
+        dispatch_receipts,
+        execution_id,
+        generation,
+        owner_epoch,
+        publish_excluded_tail_ids,
+        session_id,
+        status,
+        turn_clock,
+    }
+    New {
+        epoch,
+        execution_id,
+        generation,
+        session_id,
+    }
+    Old {
+        epoch,
+    }
+}

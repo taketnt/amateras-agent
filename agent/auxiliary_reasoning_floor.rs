@@ -102,3 +102,21 @@ crate::native::inputs::fields! {
         mandatory,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    ExtraBody {
+        reasoning,
+    }
+    Reasoning {
+        effort => "",
+    }
+    ReasoningConfig {
+        enabled,
+    }
+    Retry {
+        extra_body,
+        reasoning_config ["_reasoning_config"],
+        reasoning_effort => "",
+    }
+}

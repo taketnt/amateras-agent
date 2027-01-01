@@ -296,6 +296,23 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Catalog {
+        categories || [],
+        pairs || [],
+        plugin_busy_commands,
+        plugin_commands,
+        plugin_discovery_error,
+        skills,
+        warning || "",
+    }
+    Category {
+        name,
+        pairs || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

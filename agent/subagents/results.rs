@@ -325,3 +325,20 @@ crate::native::inputs::selectors! {
         schema_valid ["schema_valid"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    LastUsage {
+        prompt_tokens,
+    }
+    Tc {
+        function || {},
+        id,
+    }
+}
+
+crate::native::inputs::edits! {
+    Entry {
+        pop_child_role remove ["_child_role"] => null,
+    }
+}

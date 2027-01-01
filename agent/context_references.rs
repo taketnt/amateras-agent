@@ -179,3 +179,12 @@ crate::native::inputs::selectors! {
         content_or_raw_content ["content", "raw_content"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Page {
+        blocked_by_policy,
+        content,
+        raw_content || "",
+    }
+}

@@ -195,3 +195,35 @@ crate::native::inputs::selectors! {
         route_or_requested_runtime ["route", "requested_runtime"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Api {
+        content,
+        relay_metadata,
+        resolved_runtime,
+        resume_unanswered,
+    }
+    First {
+        text => "",
+        type_field ["type"],
+    }
+    Frozen {
+        model,
+    }
+    Result {
+        failed,
+        interrupted,
+    }
+    Settings {
+        confirmed_runtime_lock,
+        requested_runtime,
+        route,
+    }
+}
+
+crate::native::inputs::edits! {
+    Result {
+        setdefault_agent_persisted insert ["agent_persisted"] => false,
+    }
+}

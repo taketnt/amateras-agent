@@ -111,6 +111,19 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    SkillsCfg {
+        disabled,
+    }
+}
+
+crate::native::inputs::edits! {
+    Config {
+        setdefault_skills insert ["skills"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

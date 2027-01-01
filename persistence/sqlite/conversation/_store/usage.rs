@@ -251,3 +251,11 @@ crate::native::inputs::required! {
         task,
     }
 }
+
+crate::native::inputs::edits! {
+    Values {
+        pop_holder remove ["holder"],
+        pop_session_id remove ["session_id"],
+        pop_source remove ["source"],
+    }
+}

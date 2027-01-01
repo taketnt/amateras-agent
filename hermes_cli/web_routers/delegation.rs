@@ -55,3 +55,26 @@ crate::native::inputs::selectors! {
         provider_or_base_url ["provider", "base_url"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Block {
+        default_field ["default"],
+    }
+    Entry {
+        fallback_providers,
+    }
+    ModelMap {
+        options,
+    }
+    Routes {
+        profiles,
+    }
+    Row {
+        base_url,
+        description,
+        model,
+        name,
+        provider,
+    }
+}

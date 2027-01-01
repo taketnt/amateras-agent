@@ -104,3 +104,12 @@ crate::native::inputs::required! {
         holder_pid,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Lease {
+        holder_pid,
+        holder_start_time,
+        start_time,
+    }
+}

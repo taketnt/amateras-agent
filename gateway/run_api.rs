@@ -215,3 +215,11 @@ crate::native::inputs::required! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Grant {
+        refuse_restart_wait,
+        via,
+    }
+}

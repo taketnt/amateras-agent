@@ -132,3 +132,10 @@ crate::native::inputs::selectors! {
         moa_turn_v1 ["moa_turn_v1"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        moa,
+    }
+}

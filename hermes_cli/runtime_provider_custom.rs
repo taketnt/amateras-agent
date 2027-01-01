@@ -245,6 +245,22 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Config {
+        custom_providers,
+        providers,
+    }
+    CustomProvider {
+        provider_key,
+    }
+    ModelCfg {
+        api,
+        base_url,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

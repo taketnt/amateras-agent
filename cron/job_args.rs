@@ -566,6 +566,20 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Cfg {
+        model,
+    }
+    ModelCfg {
+        base_url,
+    }
+    Rep {
+        completed => 0,
+        times,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

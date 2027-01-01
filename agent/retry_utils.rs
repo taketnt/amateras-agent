@@ -535,6 +535,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Meta {
+        httpstatus_code ["HTTPStatusCode"],
+    }
+}
+
 #[cfg(test)]
 mod provider_timing_tests {
     use super::*;

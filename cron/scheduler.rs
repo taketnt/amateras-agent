@@ -1536,6 +1536,51 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Acknowledgement {
+        execution_id,
+        pid,
+    }
+    AgentCfg {
+        disabled_toolsets,
+        prefill_messages_file => "",
+    }
+    Cfg {
+        agent => {},
+        mcp_servers,
+        prefill_messages_file => "",
+    }
+    Claim {
+        by || "",
+    }
+    CronCfg {
+        allow_agent_scheduling,
+        cleanup_timeout_seconds,
+    }
+    Incident {
+        alerted_at,
+        state,
+    }
+    Latest {
+        status,
+    }
+    Pr {
+        ignore,
+        only,
+        order,
+        sort,
+    }
+    Repeat {
+        times,
+    }
+    Schedule {
+        expr || "",
+        kind,
+        minutes,
+    }
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

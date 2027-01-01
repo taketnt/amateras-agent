@@ -107,6 +107,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::edits! {
+    Job {
+        pop_pending_slot remove ["pending_slot"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

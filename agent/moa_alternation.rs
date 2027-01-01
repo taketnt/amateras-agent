@@ -50,3 +50,11 @@ crate::native::inputs::selectors! {
         base_url_or_provider ["base_url", "provider"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Prev {
+        content => "",
+        role,
+    }
+}

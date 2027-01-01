@@ -439,6 +439,19 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Queued {
+        error,
+    }
+}
+
+crate::native::inputs::edits! {
+    Result {
+        pop_job_json remove ["job_json"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

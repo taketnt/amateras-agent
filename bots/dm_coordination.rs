@@ -151,3 +151,22 @@ crate::native::inputs::required! {
         error,
     }
 }
+
+crate::native::inputs::fields! {
+    @module option_inputs;
+    Ack {
+        delivery_id,
+        error,
+    }
+    Started {
+        error,
+        process_id,
+        reply_delivery,
+    }
+}
+
+crate::native::inputs::edits! {
+    Result {
+        pop_outcome remove ["outcome"] => null,
+    }
+}

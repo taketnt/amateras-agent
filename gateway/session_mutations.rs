@@ -101,10 +101,7 @@ fn mutate_scoped(
     };
     let payload = &params["payload"];
     let command = parse_mutation(op, payload)?;
-    let policy = matches!(
-        op,
-        "model" | "reasoning" | "workspace" | "editor_mcp" | "edit_policy"
-    );
+    let policy = command.changes_policy();
     if (policy || command.requires_generation()) && generation.is_none() {
         return Err(invalid());
     }
@@ -947,5 +944,279 @@ pub fn compress_session(
         host.post_compaction(sid, &hook)
     }
     projection?;
+    Ok(result)
+}
+
+use super::{
+    session_mutation_model::prepare_model,
+    session_mutation_policy::{prepare_edit_policy, prepare_reasoning, prepare_workspace},
+    session_policy::{restore_policy, PolicyResult},
+};
+use crate::persistence::authority::runtime::PolicyRuntime;
+use std::path::Path;
+
+pub fn policy_operation(op: &Value) -> bool {
+    matches!(
+        op.as_str(),
+        Some("model" | "reasoning" | "workspace" | "edit_policy" | "editor_mcp")
+    )
+}
+
+/// Only opaque references may cross the durable policy boundary.
+#[derive(Default)]
+pub struct PolicyReferences {
+    pub credential: Option<String>,
+    pub config: Option<String>,
+}
+pub struct EditorSelection {
+    pub connected: BTreeSet<usize>,
+    pub schemas: Vec<Value>,
+}
+pub trait PolicyOwner {
+    fn authorize_policy(
+        &self,
+        actor: &AuthorityConnection,
+        sid: &str,
+        operation: &str,
+    ) -> ControlResult<()>;
+    fn profile_config(&self) -> PolicyResult<Value>;
+    fn resolve_model(
+        &self,
+        sid: &str,
+        pick: &Value,
+        config: &Value,
+    ) -> PolicyResult<(Value, Vec<Value>, bool)>;
+    fn supports_persistent(&self, sid: &str) -> bool;
+    fn workspace_home(&self) -> &Path;
+    fn workspace_base(&self) -> &Path;
+    fn probe_workspace(&self, path: &Path) -> PolicyResult<(Option<String>, Option<String>)>;
+    fn discover_editor(
+        &self,
+        sid: &str,
+        servers: &PrivateServers,
+        cwd: &Path,
+    ) -> PolicyResult<EditorSelection>;
+    fn rebind_policy(
+        &self,
+        sid: &str,
+        previous: &Value,
+        next: &Value,
+    ) -> PolicyResult<PolicyReferences>;
+    /// Finish or discard temporary provider state before any runtime publication.
+    fn finish_policy(&mut self, sid: &str, committed: bool);
+    /// An empty list retires the previous selection.
+    fn install_editor(&mut self, sid: &str, servers: PrivateServers) -> ControlResult<()>;
+    fn drop_terminal(&mut self, sid: &str);
+    fn publish_policy(&mut self, sid: &str, policy: &Value, evict: bool) -> ControlResult<()>;
+    fn clear_reasoning(&mut self, sid: &str);
+    fn clear_workspace(&mut self, sid: &str);
+    fn resume_queue(&mut self, sid: &str);
+    fn publish_info(&mut self, sid: &str);
+    fn policy_updated(&mut self, sid: &str, result: &Value);
+}
+
+fn prepare_editor(
+    host: &impl PolicyOwner,
+    profile: &str,
+    sid: &str,
+    initial: &Value,
+    servers: &PrivateServers,
+) -> PolicyResult<Value> {
+    let mut policy = restore_policy(&initial["snapshot"]["receipt"]["policy"])?;
+    if policy["source"] != "acp" {
+        return Err("invalid_params");
+    }
+    let old = editor_manifest(&policy)?;
+    let scope = session_scope(profile, sid);
+    if old.as_ref().is_some_and(|m| m["scope"] != scope) {
+        return Err("revision_conflict");
+    }
+    let mut tools = child_toolsets(&policy, old.as_ref())?;
+    let names = servers.server_names(&scope);
+    let mut accepted = Vec::new();
+    let mut schemas = Vec::new();
+    let manifest = if names.is_empty() {
+        Value::Null
+    } else {
+        let cwd = Path::new(policy["cwd"].as_str().ok_or("invalid_params")?);
+        let selection = host.discover_editor(sid, servers, cwd)?;
+        let mut connected = json!({});
+        for i in selection.connected {
+            let name = names.get(i).ok_or("invalid_params")?;
+            tools.insert(format!("mcp-{name}"));
+            connected[i.to_string()] = json!(name);
+            accepted.push(servers.transports()[i]["name"].clone());
+        }
+        schemas = selection.schemas;
+        json!(json!({"scope":scope,"names":connected,"fingerprint":fingerprint(servers.transports()),"schemas":schemas}).to_string())
+    };
+    let toolsets = json!(tools);
+    let old_schemas = old
+        .as_ref()
+        .and_then(|m| m["schemas"].as_array())
+        .map_or(&[][..], Vec::as_slice);
+    let changed = old_schemas != schemas.as_slice() || policy["toolsets"] != toolsets;
+    policy["editor_mcp_json"] = manifest;
+    policy["toolsets"] = toolsets;
+    Ok(
+        json!({"snapshot":initial["snapshot"],"policy":policy,"tools_changed":changed,"mcp_servers":accepted}),
+    )
+}
+
+fn prepare_policy(
+    host: &impl PolicyOwner,
+    actor: &AuthorityConnection,
+    sid: &str,
+    op: &str,
+    payload: &Value,
+    initial: &Value,
+    servers: Option<&PrivateServers>,
+) -> PolicyResult<Value> {
+    let receipt = &initial["snapshot"]["receipt"];
+    if receipt["principal_id"] != actor.subject()
+        || receipt["profile_id"] != actor.profile()
+        || receipt["session_id"] != sid
+    {
+        return Err("permission_denied");
+    }
+    let previous = &receipt["policy"];
+    let profile = if previous["ignore_user_config"] != true
+        && (op == "model" || (op == "reasoning" && payload["effort"].is_null()))
+    {
+        host.profile_config()?
+    } else {
+        json!({})
+    };
+    let mut result = match op {
+        "model" => prepare_model(payload, initial, &profile, |pick, cfg| {
+            host.resolve_model(sid, pick, cfg)
+        })?,
+        "reasoning" => prepare_reasoning(
+            payload,
+            initial,
+            &profile,
+            payload["effort"]
+                .as_str()
+                .is_some_and(|s| s.trim().eq_ignore_ascii_case("persistent"))
+                && host.supports_persistent(sid),
+        )?,
+        "workspace" => prepare_workspace(
+            payload,
+            initial,
+            host.workspace_home(),
+            host.workspace_base(),
+            |cwd| host.probe_workspace(cwd),
+        )?,
+        "edit_policy" => prepare_edit_policy(payload, initial)?,
+        "editor_mcp" => prepare_editor(
+            host,
+            actor.profile(),
+            sid,
+            initial,
+            servers.ok_or("invalid_params")?,
+        )?,
+        _ => return Err("invalid_params"),
+    };
+    if result["policy"].is_object() {
+        let refs = host.rebind_policy(sid, previous, &result["policy"])?;
+        result["policy"]["credential_ref"] = json!(refs.credential);
+        result["policy"]["config_secret_ref"] = json!(refs.config);
+    }
+    Ok(result)
+}
+
+/// Publish the stored generation. Exact retries can repair a failed live update
+/// but cannot reinstall transports after a later selection.
+pub fn policy_session(
+    store: &impl PolicyRuntime,
+    epoch: i64,
+    profile: &str,
+    actor: &AuthorityConnection,
+    params: &Value,
+    host: &mut impl PolicyOwner,
+) -> ControlResult {
+    let sid = actor.session(params, "session:read")?;
+    actor.session(params, "session:control")?;
+    if actor.profile() != profile {
+        return Err(denied());
+    }
+    if !policy_operation(&params["operation"]) {
+        return Err(invalid());
+    }
+    let op = params["operation"].as_str().ok_or_else(invalid)?;
+    let mut public = params.clone();
+    let (payload, servers) = private_mutation_payload(op, public["payload"].take())?;
+    public["payload"] = payload;
+    let control = Control {
+        profile,
+        subject: actor.subject(),
+        capabilities: &["session:control"],
+    };
+    let mut started = false;
+    let response = mutate_session(
+        store,
+        epoch,
+        &control,
+        profile,
+        sid,
+        &public,
+        |s, operation| {
+            host.authorize_policy(actor, s, operation)
+                .map_err(Into::into)
+        },
+        |_| false,
+        |operation, payload, initial| {
+            started = true;
+            prepare_policy(
+                host,
+                actor,
+                sid,
+                operation,
+                payload,
+                initial,
+                servers.as_ref(),
+            )
+        },
+        |_, _| {},
+    );
+    if started {
+        host.finish_policy(
+            sid,
+            matches!(&response,Ok(MutationResponse::Committed(out)) if !out.replayed),
+        )
+    }
+    let out = match response.map_err(mutation_error)? {
+        MutationResponse::Prepared(v) => return Ok(v),
+        MutationResponse::Committed(out) => out,
+    };
+    let result = Value::Object(out.result);
+    let generation = result["execution_generation"]
+        .as_i64()
+        .ok_or_else(|| AuthorityRefusal::new("storage_unavailable"))?;
+    let current = store
+        .current_policy(epoch, profile, actor.subject(), sid, generation)
+        .map_err(mutation_error)?;
+    if let Some(policy) = current {
+        if let Some(list) = servers {
+            host.install_editor(sid, list)?
+        }
+        if op == "workspace" {
+            host.drop_terminal(sid)
+        }
+        host.publish_policy(sid, &policy, op != "edit_policy")?;
+        if op == "reasoning" || (op == "model" && result.get("effort").is_some()) {
+            host.clear_reasoning(sid)
+        }
+        if op == "workspace" {
+            host.clear_workspace(sid)
+        }
+        host.resume_queue(sid);
+        if op != "editor_mcp" {
+            host.publish_info(sid)
+        }
+    }
+    if !out.replayed {
+        host.policy_updated(sid, &result)
+    }
     Ok(result)
 }

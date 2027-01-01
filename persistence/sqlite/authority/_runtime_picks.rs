@@ -62,11 +62,19 @@ fn commit_policy(db: &Connection, sid: &str, prepared: &Value) -> RuntimeResult<
         .checked_add(1)
         .ok_or_else(|| refuse("stale_generation"))?;
     snapshot["receipt"]["policy"] = prepared["policy"].clone();
-    put(
-        db,
-        &format!("{POLICY_PREFIX}{sid}"),
-        &canonical_dumps(&snapshot["receipt"]),
-    )?;
+    if db
+        .execute(
+            "UPDATE state_meta SET value=?1 WHERE key=?2",
+            params![
+                canonical_dumps(&snapshot["receipt"]),
+                format!("{POLICY_PREFIX}{sid}")
+            ],
+        )
+        .map_err(sql_error)?
+        != 1
+    {
+        return Err(refuse("revision_conflict"));
+    }
     if db
         .execute(
             "UPDATE sessions SET runtime_generation=?1 WHERE id=?2 AND runtime_generation=?3",
@@ -78,6 +86,23 @@ fn commit_policy(db: &Connection, sid: &str, prepared: &Value) -> RuntimeResult<
         return Err(refuse("stale_generation"));
     }
     Ok((target, generation))
+}
+
+/// A pending pick read in this same transaction must not silently survive
+/// a newer selection, including if a trigger ignores the update.
+fn supersede(db: &Connection, key: &str, remainder: Option<Value>) -> RuntimeResult<()> {
+    let changed = match remainder {
+        Some(value) => db.execute(
+            "UPDATE state_meta SET value=? WHERE key=?",
+            params![canonical_dumps(&value), key],
+        ),
+        None => db.execute("DELETE FROM state_meta WHERE key=?", [key]),
+    }
+    .map_err(sql_error)?;
+    if changed != 1 {
+        return Err(refuse("revision_conflict"));
+    }
+    Ok(())
 }
 
 pub fn policy_in_transaction(
@@ -110,21 +135,15 @@ pub fn policy_in_transaction(
             let provider = config["model"]["provider"]
                 .as_str()
                 .ok_or_else(|| refuse("invalid_params"))?;
-            db.execute("UPDATE sessions SET model=?1,model_config=json_set(coalesce(model_config,'{}'),'$.provider',?2) WHERE id=?3",params![model,provider,target]).map_err(sql_error)?;
-            let current = meta(db, &key)?
-                .as_deref()
-                .map(decode)
-                .transpose()?
-                .unwrap_or_default();
-            if payload.get("reasoning").is_none() && !current["reasoning"].is_null() {
-                put(
+            if db.execute("UPDATE sessions SET model=?1,model_config=json_set(coalesce(nullif(model_config,''),'{}'),'$.provider',?2) WHERE id=?3 AND json_type(coalesce(nullif(model_config,''),'{}'))='object'",params![model,provider,target]).map_err(sql_error)?!=1{return Err(refuse("storage_unavailable"))}
+            if let Some(raw) = meta(db, &key)? {
+                let current = decode(&raw)?;
+                let keep = payload.get("reasoning").is_none() && !current["reasoning"].is_null();
+                supersede(
                     db,
                     &key,
-                    &canonical_dumps(&json!({"reasoning":current["reasoning"]})),
+                    keep.then(|| json!({"reasoning":current["reasoning"]})),
                 )?;
-            } else {
-                db.execute("DELETE FROM state_meta WHERE key=?1", [&key])
-                    .map_err(sql_error)?;
             }
             out["model"] = model.into();
             out["provider"] = provider.into();
@@ -141,12 +160,11 @@ pub fn policy_in_transaction(
                 if let Some(m) = pick.get_mut("payload").and_then(Value::as_object_mut) {
                     m.remove("reasoning");
                 }
-                if pick.get("application_id").is_some() {
-                    put(db, &key, &canonical_dumps(&pick))?;
-                } else {
-                    db.execute("DELETE FROM state_meta WHERE key=?1", [&key])
-                        .map_err(sql_error)?;
-                }
+                supersede(
+                    db,
+                    &key,
+                    pick.get("application_id").is_some().then_some(pick),
+                )?;
             }
             out["effort"] = payload["effort"].clone();
         }
@@ -162,7 +180,7 @@ pub fn policy_in_transaction(
                 .collect();
             ids.insert(target);
             for id in ids {
-                db.execute("UPDATE sessions SET cwd=?1,git_branch=?2,git_repo_root=?3,git_metadata_generation=coalesce(git_metadata_generation,0)+1 WHERE id=?4",params![cwd,branch,root,id]).map_err(sql_error)?;
+                if db.execute("UPDATE sessions SET cwd=?1,git_branch=?2,git_repo_root=?3,git_metadata_generation=coalesce(git_metadata_generation,0)+1 WHERE id=?4 AND coalesce(git_metadata_generation,0)<9223372036854775807",params![cwd,branch,root,id]).map_err(sql_error)?!=1{return Err(refuse("revision_conflict"))}
             }
             out["cwd"] = cwd.into();
             out["branch"] = json!(branch);

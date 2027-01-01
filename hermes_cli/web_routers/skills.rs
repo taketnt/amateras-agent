@@ -534,3 +534,455 @@ impl Host for SkillEditor<'_> {
         )
     }
 }
+
+use crate::{
+    hermes_cli::web_server_profiles::{hub_action_name, installed_hub_identifiers},
+    tools::{
+        skill_revocation::Revocation,
+        skills_guard::{content_hash, inspect},
+        skills_hub_install::quarantine_bundle,
+        skills_hub_models::{Files, SkillMeta},
+        skills_hub_search::matches_api_source_ids,
+    },
+};
+
+/// Trust and repository are assigned by the configured host, never by submitted metadata.
+#[derive(Clone, Debug)]
+pub struct HubSkill {
+    pub meta: SkillMeta,
+    pub trust: HubTrust,
+    pub repo: Option<String>,
+    pub files: Option<Files>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum HubTrust {
+    Community,
+    Trusted,
+    Builtin,
+}
+impl HubTrust {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Community => "community",
+            Self::Trusted => "trusted",
+            Self::Builtin => "builtin",
+        }
+    }
+}
+fn excluded(source: &str) -> bool {
+    matches!(
+        source.trim().to_ascii_lowercase().as_str(),
+        "skills.sh" | "skills-sh" | "clawhub"
+    )
+}
+fn blocked_id(id: &str) -> bool {
+    let lower = id.trim().to_ascii_lowercase();
+    let prefix = lower.split('/').next().unwrap_or("");
+    if excluded(prefix) {
+        return true;
+    }
+    if let Some((_, url)) = lower.split_once("://") {
+        let authority = url.split(['/', '?', '#']).next().unwrap_or("");
+        let host = authority
+            .rsplit('@')
+            .next()
+            .unwrap_or("")
+            .split(':')
+            .next()
+            .unwrap_or("")
+            .trim_end_matches('.');
+        return ["skills.sh", "clawhub.ai", "clawhub.com"]
+            .iter()
+            .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")));
+    }
+    false
+}
+impl HubSkill {
+    fn allowed_source(&self) -> bool {
+        !excluded(&self.meta.source) && !blocked_id(&self.meta.identifier)
+    }
+    pub fn metadata(&self) -> Value {
+        let m = &self.meta;
+        json!({"name":m.name,"identifier":m.identifier,"source":m.source,"description":m.description,"tags":m.tags,"repo":self.repo,"trust_level":self.trust.label()})
+    }
+}
+#[derive(Default)]
+pub struct HubSource {
+    pub id: String,
+    pub available: bool,
+    pub rate_limited: bool,
+    pub timed_out: bool,
+    pub entries: Vec<HubSkill>,
+}
+impl HubSource {
+    fn display(&self, index: bool) -> Value {
+        let label = match self.id.as_str() {
+            "official" => "Official catalog",
+            "hermes-index" => "Hermes Index",
+            "well-known" => "Well-Known",
+            "url" => "Direct URL",
+            "github" => "GitHub",
+            "lobehub" => "LobeHub",
+            "browse-sh" => "browse.sh",
+            other => other,
+        };
+        let mut row = json!({"id":self.id,"label":label,"searchable":!(index&&matches_api_source_ids(&self.id))});
+        if self.id == "github" {
+            row["rate_limited"] = self.rate_limited.into()
+        }
+        if self.id == "hermes-index" {
+            row["available"] = self.available.into()
+        }
+        row
+    }
+}
+#[derive(Default)]
+pub struct HubCatalog {
+    pub sources: Vec<HubSource>,
+    pub updates: Vec<Value>,
+    pub revoked: Vec<Revocation>,
+    pub denied: Names,
+}
+impl HubCatalog {
+    fn active(&self) -> impl Iterator<Item = &HubSource> {
+        let mut seen = HashSet::new();
+        self.sources.iter().filter(move |src| {
+            !src.id.trim().is_empty() && !excluded(&src.id) && seen.insert(&src.id)
+        })
+    }
+    fn index(&self) -> Option<&HubSource> {
+        self.active()
+            .find(|s| s.id == "hermes-index" && s.available)
+    }
+    pub fn sources(&self, installed: &Value) -> Value {
+        let index = self.index();
+        let sources = self
+            .active()
+            .map(|s| s.display(index.is_some()))
+            .collect::<Vec<_>>();
+        let featured = index
+            .filter(|s| !s.timed_out)
+            .into_iter()
+            .flat_map(|s| &s.entries)
+            .filter(|v| v.allowed_source())
+            .take(12)
+            .map(HubSkill::metadata)
+            .collect::<Vec<_>>();
+        json!({"sources":sources,"index_available":index.is_some(),"featured":featured,"installed":installed})
+    }
+    pub fn official(&self, installed: &Value) -> Value {
+        let entries = self
+            .active()
+            .filter(|s| s.id == "official")
+            .flat_map(|s| &s.entries)
+            .filter(|v| v.allowed_source())
+            .map(|entry| {
+                let id = &entry.meta.identifier;
+                let rel = id.split_once('/').map_or(id.as_str(), |p| p.1);
+                let mut row = entry.metadata();
+                row["category"] = rel.split_once('/').map_or("general", |p| p.0).into();
+                row["installed"] = installed.get(id).is_some().into();
+                row
+            })
+            .collect::<Vec<_>>();
+        json!({"skills":entries})
+    }
+    pub fn updates(&self) -> Value {
+        let rows = self
+            .updates
+            .iter()
+            .filter(|v| v["status"] == "update_available")
+            .map(|v| {
+                let mut row = json!({});
+                for key in ["name", "identifier", "source"] {
+                    row[key] = v[key].as_str().unwrap_or_default().into()
+                }
+                row
+            })
+            .collect::<Vec<_>>();
+        json!({"updates":rows})
+    }
+    pub fn search(&self, query: &str, source: &str, limit: i64, installed: &Value) -> Response {
+        if excluded(source) {
+            return Err(400);
+        }
+        let query = query.trim();
+        if query.is_empty() {
+            return Ok(json!({"results":[],"source_counts":{},"timed_out":[],"installed":{}}));
+        }
+        let all = matches!(source, "" | "all");
+        let index = self.index().is_some();
+        let mut rows: Vec<&HubSkill> = Vec::new();
+        let mut positions: HashMap<&str, usize> = HashMap::new();
+        let mut counts = json!({});
+        let mut timed_out = Vec::new();
+        let mut index_hits = None;
+        for fallback in [false, true] {
+            if fallback && index_hits != Some(0) {
+                break;
+            }
+            for src in self.active() {
+                let id = src.id.as_str();
+                if id == "hermes-index" && !src.available {
+                    continue;
+                }
+                if fallback {
+                    if !all || !matches!(id, "lobehub" | "well-known") {
+                        continue;
+                    }
+                } else if all {
+                    if index && matches_api_source_ids(id) {
+                        continue;
+                    }
+                } else if source != id && id != "hermes-index" {
+                    continue;
+                }
+                if src.timed_out {
+                    timed_out.push(id);
+                    continue;
+                }
+                let mut count = 0usize;
+                for row in src.entries.iter().filter(|e| {
+                    e.allowed_source()
+                        && (all || id == source || e.meta.source == source)
+                        && e.meta.matches_query(query)
+                }) {
+                    count += 1;
+                    if let Some(&pos) = positions.get(row.meta.identifier.as_str()) {
+                        if rows[pos].trust < row.trust {
+                            rows[pos] = row
+                        }
+                    } else {
+                        positions.insert(&row.meta.identifier, rows.len());
+                        rows.push(row);
+                    }
+                }
+                if id == "hermes-index" {
+                    index_hits = Some(count)
+                }
+                counts[id] = count.into();
+            }
+        }
+        let results = rows
+            .into_iter()
+            .take(limit.clamp(1, 50) as usize)
+            .map(HubSkill::metadata)
+            .collect::<Vec<_>>();
+        Ok(
+            json!({"results":results,"source_counts":counts,"timed_out":timed_out,"installed":installed}),
+        )
+    }
+}
+
+impl HubCatalog {
+    fn resolve(&self, identifier: &str) -> std::result::Result<(&HubSkill, Option<Files>), u16> {
+        let id = identifier.trim();
+        if id.is_empty() || id.len() > 2048 || id.chars().any(char::is_control) {
+            return Err(400);
+        }
+        if blocked_id(id) || self.denied.contains(id) {
+            return Err(409);
+        }
+        let mut best = None;
+        for src in self.active().filter(|s| !s.timed_out) {
+            for row in src
+                .entries
+                .iter()
+                .filter(|r| r.meta.identifier == id && r.allowed_source())
+            {
+                if best.is_none_or(|old: &HubSkill| {
+                    old.trust < row.trust
+                        || old.trust == row.trust && old.files.is_none() && row.files.is_some()
+                }) {
+                    best = Some(row)
+                }
+            }
+        }
+        let entry = best.ok_or(404u16)?;
+        let files = entry
+            .files
+            .as_ref()
+            .map(quarantine_bundle)
+            .transpose()
+            .map_err(|_| 400u16)?;
+        let hash = files.as_ref().map(content_hash).unwrap_or_default();
+        let repo = entry.repo.as_deref().unwrap_or("");
+        let mut parts = id.split('/');
+        let inferred = match (parts.next(), parts.next()) {
+            (Some(owner), Some(name)) => format!("{owner}/{name}"),
+            _ => String::new(),
+        };
+        if self.denied.contains(&entry.meta.name)
+            || self
+                .revoked
+                .iter()
+                .any(|r| r.matches(repo, &hash) || r.matches(&inferred, &hash))
+        {
+            return Err(409);
+        }
+        Ok((entry, files))
+    }
+    pub fn preview(&self, id: &str) -> Response {
+        let (entry, files) = self.resolve(id)?;
+        let mut result = entry.metadata();
+        let files = files.unwrap_or_default();
+        let text = files
+            .get("SKILL.md")
+            .map(|v| std::str::from_utf8(v).unwrap_or("(binary file)"))
+            .unwrap_or("");
+        result["skill_md"] = text.into();
+        result["files"] = json!(files.keys().collect::<Vec<_>>());
+        Ok(result)
+    }
+    pub fn scan(&self, id: &str) -> Response {
+        let (entry, files) = self.resolve(id)?;
+        let files = files.ok_or(404u16)?;
+        let warnings = inspect(&files).map_err(|_| 400u16)?;
+        let findings=warnings.iter().map(|w|json!({"severity":"high","category":"content","file":w.file,"line":null,"description":w.reason})).collect::<Vec<_>>();
+        let (verdict, policy, reason) = if !findings.is_empty() {
+            (
+                "dangerous",
+                "block",
+                "Content checks reported a potential threat.",
+            )
+        } else if entry.trust == HubTrust::Builtin {
+            (
+                "safe",
+                "allow",
+                "Built-in source passed local content checks.",
+            )
+        } else {
+            ("safe", "ask", "Review the source before installation.")
+        };
+        Ok(
+            json!({"name":entry.meta.name,"identifier":entry.meta.identifier,"source":entry.meta.source,
+ "trust_level":entry.trust.label(),"verdict":verdict,"policy":policy,"policy_reason":reason,"summary":reason,
+ "severity_counts":{"critical":0,"high":findings.len(),"medium":0,"low":0},"findings":findings,"tier1":null}),
+        )
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HubAction {
+    Install { identifier: String, digest: String },
+    Uninstall { name: String },
+    Update,
+}
+impl HubAction {
+    pub fn log_key(&self, profile: &str) -> String {
+        match self {
+            Self::Install { identifier, .. } => hub_action_name("install", identifier, profile),
+            Self::Uninstall { name } => hub_action_name("uninstall", name, profile),
+            Self::Update => None,
+        }
+        .unwrap_or_else(|| "skills-update".into())
+    }
+}
+/// Accept a typed request, never a shell command. The installer is responsible
+/// for revalidating ownership, the pinned bundle and current revocations.
+pub trait HubActions {
+    fn submit(&self, profile: &str, action: HubAction) -> Response;
+}
+pub struct SkillHub<'a> {
+    pub editor: SkillEditor<'a>,
+    pub catalogs: BTreeMap<String, HubCatalog>,
+    pub actions: Option<&'a dyn HubActions>,
+}
+impl Host for SkillHub<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        let route = call.request.route;
+        self.editor.authorize(call)
+            || self.editor.library.owner(call).is_ok()
+                && match (route.method, route.operation) {
+                    (
+                        "GET",
+                        "list_skill_hub_updates"
+                        | "list_official_skills"
+                        | "list_skills_hub_sources"
+                        | "search_skills_hub"
+                        | "preview_skill_hub"
+                        | "scan_skill_hub",
+                    ) => true,
+                    ("POST", "install_skill_hub" | "uninstall_skill_hub" | "update_skills_hub") => {
+                        self.editor.library.writable && self.actions.is_some()
+                    }
+                    _ => false,
+                }
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Response {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        if self.editor.authorize(&call) {
+            return self.editor.invoke(call);
+        }
+        let args = call.arguments()?;
+        let owner = self.editor.library.owner(&call)?;
+        let profile = self.editor.library.profile(&call)?;
+        let catalog = self.catalogs.get(owner).ok_or(503u16)?;
+        let installed = || {
+            let lock = local_text(&profile.roots.local.join(".hub/lock.json"))
+                .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                .unwrap_or_default();
+            installed_hub_identifiers(&lock)
+        };
+        let id = args["identifier"].as_str().unwrap_or_default();
+        let op = call.request.route.operation;
+        match op {
+            "list_skill_hub_updates" => Ok(catalog.updates()),
+            "list_official_skills" => Ok(catalog.official(&installed())),
+            "list_skills_hub_sources" => Ok(catalog.sources(&installed())),
+            "search_skills_hub" => {
+                let q = args["q"].as_str().unwrap_or("");
+                let badges = if q.trim().is_empty() {
+                    Value::Null
+                } else {
+                    installed()
+                };
+                catalog.search(
+                    q,
+                    args["source"].as_str().unwrap_or("all"),
+                    args["limit"].as_i64().unwrap_or(20),
+                    &badges,
+                )
+            }
+            "preview_skill_hub" => catalog.preview(id),
+            "scan_skill_hub" => catalog.scan(id),
+            _ => {
+                let field = |key: &str| {
+                    call.json
+                        .and_then(|v| v[key].as_str())
+                        .map(str::trim)
+                        .filter(|s| {
+                            !s.is_empty() && !s.starts_with('-') && !s.chars().any(char::is_control)
+                        })
+                        .ok_or(400u16)
+                };
+                let request = match op {
+                    "install_skill_hub" => {
+                        let identifier = field("identifier")?;
+                        let (_, files) = catalog.resolve(identifier)?;
+                        let files = files.ok_or(404u16)?;
+                        if !inspect(&files).map_err(|_| 400u16)?.is_empty() {
+                            return Err(409);
+                        }
+                        HubAction::Install {
+                            identifier: identifier.into(),
+                            digest: content_hash(&files),
+                        }
+                    }
+                    "uninstall_skill_hub" => {
+                        let name = field("name")?;
+                        if !valid_identifier(name) || name.contains('/') {
+                            return Err(400);
+                        }
+                        HubAction::Uninstall { name: name.into() }
+                    }
+                    "update_skills_hub" => HubAction::Update,
+                    _ => return Err(403),
+                };
+                self.actions.ok_or(503u16)?.submit(owner, request)
+            }
+        }
+    }
+}

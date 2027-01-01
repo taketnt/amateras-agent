@@ -82,6 +82,7 @@ struct Live {
 pub(super) struct Run {
     state: Mutex<Live>,
     changed: Condvar,
+    interrupts: Arc<crate::agent::interrupt_control::InterruptControl>,
 }
 
 const WAIT: Duration = Duration::from_secs(120);
@@ -94,6 +95,7 @@ impl Run {
                 pending: None,
             }),
             changed: Condvar::new(),
+            interrupts: Arc::default(),
         }
     }
     pub fn snapshot(&self) -> Value {
@@ -107,7 +109,7 @@ impl Run {
         let (live, _) = self
             .changed
             .wait_timeout_while(self.state.lock().unwrap(), timeout, |l| {
-                l.data["status"] == "running"
+                matches!(l.data["status"].as_str(), Some("running" | "stopping"))
             })
             .unwrap();
         live.data.clone()
@@ -117,7 +119,9 @@ impl Run {
         let (live, _) = self
             .changed
             .wait_timeout_while(self.state.lock().unwrap(), Duration::from_secs(10), |l| {
-                l.data["status"] == "running" && l.data["seq"].as_i64().unwrap_or(0) > cursor
+                (l.data["status"] == "running" && l.data["seq"].as_i64().unwrap_or(0) > cursor)
+                    || (l.data["status"] == "stopping"
+                        && l.data["seq"].as_i64().unwrap_or(0) <= cursor)
             })
             .unwrap();
         let state = &live.data;
@@ -140,6 +144,25 @@ impl Run {
         }
     }
 
+    pub fn stop(&self) -> Value {
+        let mut live = self.state.lock().unwrap();
+        match live.data["status"].as_str() {
+            Some("waiting_for_approval") => {
+                Self::resume(&mut live.data);
+                live.pending.take();
+            }
+            Some("running") => {}
+            Some("stopping") => return json!({"run_id":live.data["run_id"],"status":"stopping"}),
+            _ => return live.data.clone(),
+        }
+        self.interrupts.request(None, true, None, None);
+        live.data["status"] = "stopping".into();
+        live.data["last_event"] = "run.stopping".into();
+        live.data["updated_at"] = now().into();
+        self.changed.notify_all();
+        json!({"run_id":live.data["run_id"],"status":"stopping"})
+    }
+
     fn ask(
         &self,
         authority: Authority,
@@ -151,6 +174,9 @@ impl Run {
         let (pending, rx) = Pending::start(WAIT, authority);
         {
             let mut live = self.state.lock().unwrap();
+            if live.data["status"] != "running" {
+                return Choice::Deny;
+            }
             let state = &mut live.data;
             let seq = state["seq"].as_u64().unwrap_or(0);
             let id = state["run_id"].as_str().unwrap().to_owned();
@@ -185,7 +211,11 @@ impl Run {
         if live.data["status"] == "waiting_for_approval" {
             Self::resume(&mut live.data);
         }
-        answer
+        if live.data["status"] == "running" {
+            answer
+        } else {
+            Choice::Deny
+        }
     }
 
     fn resume(state: &mut Value) {
@@ -242,6 +272,7 @@ impl Run {
     fn execute(&self, body: Value, history: Vec<Value>, store: Arc<Store>, gate: Gate) {
         let mut agent = Agent {
             approvals: gate,
+            interrupts: self.interrupts.clone(),
             history,
             ..Agent::default()
         };
@@ -258,9 +289,14 @@ impl Run {
             }
         };
         let usage = agent.usage.snapshot();
+        let mut live = self.state.lock().unwrap();
+        if live.data["status"] == "stopping" {
+            fields = terminal_run_status(&json!({"interrupted":true}));
+            fields["seq"] = (live.data["seq"].as_u64().unwrap_or(0) + 1).into();
+            fields["last_event"] = "run.cancelled".into();
+        }
         fields["usage"] = json!({"input_tokens":usage["input_tokens"],"output_tokens":usage["output_tokens"],"total_tokens":usage["total_tokens"]});
         fields["updated_at"] = json!(now());
-        let mut live = self.state.lock().unwrap();
         let state = &mut live.data;
         state
             .as_object_mut()
@@ -377,7 +413,7 @@ impl Runs {
         if self.current.as_ref().is_some_and(|r| {
             matches!(
                 r.state.lock().unwrap().data["status"].as_str(),
-                Some("running" | "waiting_for_approval")
+                Some("running" | "waiting_for_approval" | "stopping")
             )
         }) {
             return Err((429, "run_busy"));

@@ -9491,3 +9491,354 @@ mod preferences_api {
         assert_eq!(s.request(URL, AUTH, "").0, 503)
     }
 }
+
+mod analytics_api {
+    use super::session_api::{make, patch};
+    use super::session_chat::pair;
+    use super::*;
+    const USAGE: &str = "/api/analytics/usage";
+    const MODELS: &str = "/api/analytics/models";
+    #[test]
+    fn empty() {
+        let s = Server::start();
+        let v = probe(&s, USAGE);
+        assert_eq!(v["period_days"], 30);
+        assert_eq!(v["daily"], json!([]));
+        assert_eq!(v["totals"]["total_sessions"], 0);
+        assert_eq!(probe(&s, MODELS)["models"], json!([]))
+    }
+    #[test]
+    fn discovery() {
+        let s = Server::start();
+        let v = probe(&s, "/v1/capabilities");
+        assert_eq!(v["features"]["analytics"], true);
+        assert_eq!(v["endpoints"]["usage_analytics"]["path"], USAGE);
+        assert_eq!(v["endpoints"]["models_analytics"]["path"], MODELS)
+    }
+    #[test]
+    fn authentication() {
+        let s = Server::start();
+        for url in [USAGE, MODELS] {
+            assert_eq!(s.request(url, "", "").0, 401)
+        }
+    }
+    #[test]
+    fn get_only() {
+        let s = Server::start();
+        for url in [USAGE, MODELS] {
+            assert_eq!(s.request(url, AUTH, "{}").0, 405);
+            assert_eq!(s.method("DELETE", url, AUTH, "").0, 405)
+        }
+    }
+    #[test]
+    fn period() {
+        let s = Server::start();
+        for days in [1, 7, 365] {
+            let v = probe(&s, &format!("{MODELS}?days={days}&profile=current"));
+            assert_eq!(v["period_days"], days)
+        }
+    }
+    #[test]
+    fn invalid() {
+        let s = Server::start();
+        for days in ["366", "0", "-2", "NaN", "3.4"] {
+            assert_eq!(s.request(&format!("{USAGE}?days={days}"), AUTH, "").0, 422)
+        }
+    }
+    #[test]
+    fn profile() {
+        let s = Server::start();
+        assert_eq!(
+            s.request(&format!("{MODELS}?profile=foreign"), AUTH, "").0,
+            403
+        )
+    }
+    #[test]
+    fn sessions() {
+        let mut s = Server::start();
+        let p = make(&s, "secret-id");
+        pair(&mut s, &p);
+        pair(&mut s, &p);
+        make(&s, "second");
+        let v = probe(&s, USAGE);
+        assert_eq!(v["totals"]["total_sessions"], 2);
+        assert_eq!(v["totals"]["total_api_calls"], 2);
+        assert_eq!(v["daily"][0]["api_calls"], 2);
+        assert!(!v.to_string().contains("secret-id"));
+        assert!(!v.to_string().contains("one"))
+    }
+    #[test]
+    fn model() {
+        let mut s = Server::start();
+        let p = make(&s, "x");
+        pair(&mut s, &p);
+        let v = probe(&s, MODELS);
+        assert_eq!(v["totals"]["distinct_models"], 1);
+        assert_eq!(v["models"][0]["provider"], "stdio");
+        assert_eq!(v["models"][0]["api_calls"], 1);
+        assert_eq!(v["models"][0]["sessions"], 1)
+    }
+    #[test]
+    fn tokens() {
+        let mut s = Server::start();
+        let p = make(&s, "x");
+        writeln!(s.0.stdin.as_mut().unwrap(),"{}",json!({"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":8,"completion_tokens":5,"total_tokens":13}})).unwrap();
+        assert_eq!(
+            s.request(&format!("{p}/chat"), AUTH, r#"{"input":"one"}"#)
+                .0,
+            200
+        );
+        let v = probe(&s, USAGE);
+        assert_eq!(v["totals"]["total_input"], 8);
+        assert_eq!(v["totals"]["total_output"], 5);
+        assert_eq!(
+            probe(&s, MODELS)["models"][0]["avg_tokens_per_session"],
+            13.
+        )
+    }
+    #[test]
+    fn archived() {
+        let s = Server::start();
+        let p = make(&s, "x");
+        patch(&s, &p, json!({"archived":true}));
+        assert_eq!(probe(&s, USAGE)["totals"]["total_sessions"], 1)
+    }
+    #[test]
+    fn removed() {
+        let s = Server::start();
+        let p = make(&s, "x");
+        assert_eq!(s.method("DELETE", &p, AUTH, "{}").0, 200);
+        assert_eq!(probe(&s, USAGE)["totals"]["total_sessions"], 0)
+    }
+    #[test]
+    fn persisted() {
+        let s = Server::start();
+        make(&s, "x");
+        assert_eq!(
+            probe(&s.restart("local-test"), USAGE)["totals"]["total_sessions"],
+            1
+        )
+    }
+    #[test]
+    fn scoped() {
+        let s = Server::start();
+        make(&s, "x");
+        let s = s.restart("other");
+        let (code, headers, body) = s.request(USAGE, "Authorization: Bearer other\r\n", "");
+        assert_eq!(code, 200);
+        assert!(headers.contains("cache-control: no-store"));
+        assert_eq!(
+            serde_json::from_str::<Value>(&body).unwrap()["totals"]["total_sessions"],
+            0
+        )
+    }
+}
+
+mod search_api {
+    use super::session_api::{call, make, patch};
+    use super::session_chat::{pair, talk};
+    use super::*;
+    const URL: &str = "/api/sessions/search";
+    fn search(s: &Server, q: &str) -> Value {
+        probe(s, &format!("{URL}?q={q}"))["results"].take()
+    }
+    #[test]
+    fn authentication() {
+        assert_eq!(
+            Server::start().request(&format!("{URL}?q=test"), "", "").0,
+            401
+        )
+    }
+    #[test]
+    fn discovery() {
+        let s = Server::start();
+        let v = probe(&s, "/v1/capabilities");
+        assert_eq!(v["endpoints"]["session_search"]["path"], URL);
+        assert_eq!(v["features"]["session_search"], true)
+    }
+    #[test]
+    fn profile() {
+        assert_eq!(
+            Server::start()
+                .request(&format!("{URL}?q=test&profile=other"), AUTH, "")
+                .0,
+            403
+        )
+    }
+    #[test]
+    fn named_session() {
+        let s = Server::start();
+        make(&s, "search");
+        assert_eq!(probe(&s, URL)["session"]["id"], "search");
+        assert_eq!(search(&s, "search")[0]["session_id"], "search")
+    }
+    #[test]
+    fn empty() {
+        let s = Server::start();
+        make(&s, "x");
+        for q in ["", "+++", "missing"] {
+            assert_eq!(search(&s, q), json!([]))
+        }
+    }
+    #[test]
+    fn invalid_limit() {
+        let s = Server::start();
+        assert_eq!(s.request(&format!("{URL}?q=x&limit=no"), AUTH, "").0, 422)
+    }
+    #[test]
+    fn priority() {
+        let mut s = Server::start();
+        let p = make(&s, "alpha");
+        pair(&mut s, &p);
+        let b = make(&s, "beta");
+        patch(&s, &b, json!({"title":"one title"}));
+        make(&s, "one");
+        let v = search(&s, "one");
+        assert_eq!(v[0]["id"], "one");
+        assert_eq!(v[1]["id"], "alpha");
+        assert_eq!(v[2]["id"], "beta");
+        assert_eq!(v[1]["role"], "user");
+        assert_eq!(v[1]["snippet"], "one");
+        assert_eq!(search(&s, "one&limit=1").as_array().unwrap().len(), 1)
+    }
+    #[test]
+    fn repeated() {
+        let mut s = Server::start();
+        let p = make(&s, "one");
+        pair(&mut s, &p);
+        pair(&mut s, &p);
+        let v = search(&s, "one");
+        assert_eq!(v.as_array().unwrap().len(), 1);
+        assert_eq!(v[0]["message_count"], 4);
+        assert_eq!(v[0]["snippet"], "ok")
+    }
+    #[test]
+    fn hidden() {
+        let mut s = Server::start();
+        let p = make(&s, "alpha");
+        pair(&mut s, &p);
+        patch(&s, &p, json!({"hidden":true,"title":"private"}));
+        for q in ["alpha", "one", "private"] {
+            assert_eq!(search(&s, q), json!([]))
+        }
+    }
+    #[test]
+    fn archived() {
+        let s = Server::start();
+        let p = make(&s, "alpha");
+        patch(&s, &p, json!({"archived":true}));
+        let v = search(&s, "alp");
+        assert_eq!(v[0]["archived"], true);
+        assert_eq!(v[0]["is_default_profile"], true)
+    }
+    #[test]
+    fn removed() {
+        let mut s = Server::start();
+        let p = make(&s, "alpha");
+        pair(&mut s, &p);
+        call(&s, "DELETE", &p, json!({}), 200);
+        for q in ["alpha", "one"] {
+            assert_eq!(search(&s, q), json!([]))
+        }
+    }
+    #[test]
+    fn filters() {
+        let s = Server::start();
+        make(&s, "test1");
+        call(
+            &s,
+            "POST",
+            "/api/sessions",
+            json!({"id":"test2","source":"desktop"}),
+            201,
+        );
+        assert_eq!(search(&s, "test&source=desktop")[0]["id"], "test2");
+        assert_eq!(search(&s, "test&sources=cli,desktop")[0]["id"], "test2");
+        assert_eq!(search(&s, "test&exclude_sources=desktop")[0]["id"], "test1");
+        assert_eq!(search(&s, "test&source=slack&sources=desktop"), json!([]))
+    }
+    #[test]
+    fn parts() {
+        let mut s = Server::start();
+        let p = make(&s, "alpha");
+        talk(
+            &mut s,
+            &p,
+            json!({"input":["日本語",{"type":"input_text","text":"hello world"}]}),
+        );
+        let v = search(&s, "%E6%97%A5%E6%9C%AC");
+        assert_eq!(v[0]["role"], "user");
+        assert_eq!(v[0]["snippet"], "日本語\nhello world");
+        assert_eq!(search(&s, "%22hello+world%22")[0]["id"], "alpha");
+        assert_eq!(search(&s, "input_text"), json!([]))
+    }
+    #[test]
+    fn excerpt() {
+        let mut s = Server::start();
+        let p = make(&s, "alpha");
+        talk(
+            &mut s,
+            &p,
+            json!({"input":format!("{}needle{}","文".repeat(600),"z".repeat(300))}),
+        );
+        let v = search(&s, "NEED*");
+        let text = v[0]["snippet"].as_str().unwrap();
+        assert!(text.starts_with('…') && text.contains("needle"));
+        assert!(text.chars().count() <= 241)
+    }
+    #[test]
+    fn assistant() {
+        let mut s = Server::start();
+        let p = make(&s, "alpha");
+        pair(&mut s, &p);
+        assert_eq!(search(&s, "ok")[0]["role"], "assistant")
+    }
+    #[test]
+    fn fork() {
+        let mut s = Server::start();
+        let p = make(&s, "alpha");
+        pair(&mut s, &p);
+        call(
+            &s,
+            "POST",
+            &format!("{p}/fork"),
+            json!({"id":"branch"}),
+            201,
+        );
+        let v = search(&s, "one");
+        assert_eq!(v.as_array().unwrap().len(), 2);
+        assert_ne!(v[0]["lineage_root"], v[1]["lineage_root"])
+    }
+    #[test]
+    fn private() {
+        let s = Server::start();
+        call(
+            &s,
+            "POST",
+            "/api/sessions",
+            json!({"id":"public","system_prompt":"secret"}),
+            201,
+        );
+        assert_eq!(search(&s, "secret"), json!([]));
+        assert!(!search(&s, "public").to_string().contains("prompt"))
+    }
+    #[test]
+    fn scope() {
+        let mut s = Server::start();
+        let p = make(&s, "alpha");
+        pair(&mut s, &p);
+        let s = s.restart("other");
+        for q in ["alpha", "one"] {
+            let (code, _, raw) = s.request(
+                &format!("{URL}?q={q}"),
+                "Authorization: Bearer other\r\n",
+                "",
+            );
+            assert_eq!(code, 200);
+            assert_eq!(
+                serde_json::from_str::<Value>(&raw).unwrap()["results"],
+                json!([])
+            )
+        }
+    }
+}

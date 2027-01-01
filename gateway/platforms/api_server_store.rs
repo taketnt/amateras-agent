@@ -907,3 +907,150 @@ impl Store {
         Ok(Some(options))
     }
 }
+
+impl Store {
+    pub(super) fn analytics(&self, days: u16, models: bool) -> Api<Value> {
+        use crate::persistence::sqlite::conversation::usage_analytics::SQLiteUsageAnalytics;
+        let data = {
+            let db = self.db.lock().unwrap();
+            let tx = db.unchecked_transaction().stored()?;
+            let data = SQLiteUsageAnalytics::new(&tx)
+                .gateway_usage(&self.scope, now() - f64::from(days) * 86400., models)
+                .stored()?;
+            tx.commit().stored()?;
+            data
+        };
+        Ok(crate::hermes_cli::web_routers::analytics::report(
+            data, days, models,
+        ))
+    }
+}
+
+use crate::hermes_cli::web_routers::sessions::{search_result, SearchQuery};
+
+fn searchable_text(raw: rusqlite::types::ValueRef<'_>) -> Option<String> {
+    match raw {
+        rusqlite::types::ValueRef::Text(bytes) => {
+            std::str::from_utf8(bytes).ok().map(str::to_owned)
+        }
+        rusqlite::types::ValueRef::Blob(bytes) => {
+            let parts: Vec<Value> = serde_json::from_slice(bytes).ok()?;
+            Some(
+                parts
+                    .iter()
+                    .filter_map(|part| {
+                        part.as_str().or_else(|| {
+                            matches!(part["type"].as_str(), Some("input_text" | "text"))
+                                .then(|| part["text"].as_str())
+                                .flatten()
+                        })
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            )
+        }
+        _ => None,
+    }
+}
+fn excerpt(text: &str, terms: &[String]) -> Option<String> {
+    let first = terms.first()?;
+    let lower = text.to_lowercase();
+    let at = lower.find(first)?;
+    if !terms[1..].iter().all(|term| lower.contains(term)) {
+        return None;
+    }
+    let start = lower[..at].chars().count().saturating_sub(60);
+    let sample: String = text.chars().skip(start).take(240).collect();
+    Some(if start > 0 {
+        format!("…{sample}")
+    } else {
+        sample
+    })
+}
+impl Store {
+    pub(super) fn search_sessions(&self, q: &SearchQuery) -> Api<Value> {
+        let mut hits = vec![];
+        if q.text.is_empty() {
+            return Ok(json!({"results":hits}));
+        }
+        let db = self.db.lock().unwrap();
+        let tx = db.unchecked_transaction().stored()?;
+        let stamp = now();
+        let mut seen = std::collections::HashSet::new();
+        let terms: Vec<_> = q
+            .words()
+            .iter()
+            .map(|w| w.trim_matches('"').trim_end_matches('*').to_lowercase())
+            .filter(|s| !s.is_empty())
+            .collect();
+        // Unlike the profile store, the API store contains independent
+        // sessions and forks only. A fork is never a compression edge.
+        for stage in ["id", "content", "title"] {
+            if hits.len() >= q.limit {
+                break;
+            }
+            let sql=match stage{
+                "id"=>"SELECT id,doc,NULL,NULL FROM api_sessions WHERE scope=?1 AND doc IS NOT NULL
+                  AND instr(lower(id),lower(?2))>0 ORDER BY id=?2 DESC,json_extract(doc,'$.last_active') DESC,id",
+                "content" if terms.is_empty()=>continue,
+                "content"=>"SELECT s.id,s.doc,m.role,m.content FROM api_messages m
+                  JOIN api_sessions s ON s.scope=m.scope AND s.id=m.session_id
+                  WHERE m.scope=?1 AND s.doc IS NOT NULL AND m.role IN ('user','assistant')
+                  ORDER BY m.id DESC",
+                _=>"SELECT id,doc,NULL,NULL FROM api_sessions WHERE scope=?1 AND doc IS NOT NULL
+                  AND instr(lower(json_extract(doc,'$.title')),lower(?2))>0
+                  ORDER BY json_extract(doc,'$.last_active') DESC,id"
+            };
+            let mut stmt = tx.prepare(sql).stored()?;
+            let mut rows = if stage == "content" {
+                stmt.query([&self.scope])
+            } else {
+                stmt.query(params![self.scope, q.text])
+            }
+            .stored()?;
+            while let Some(row) = rows.next().stored()? {
+                let id: String = row.get(0).stored()?;
+                if seen.contains(&id) {
+                    continue;
+                }
+                let doc = session_value(row.get(1).stored()?)?;
+                if doc["hidden"] == true || !q.allows(doc["source"].as_str().unwrap_or_default()) {
+                    continue;
+                }
+                let role: Option<String> = row.get(2).stored()?;
+                let snippet = if role.is_some() {
+                    let Some(hit) =
+                        searchable_text(row.get_ref(3).stored()?).and_then(|s| excerpt(&s, &terms))
+                    else {
+                        continue;
+                    };
+                    hit
+                } else if let Some(preview) = doc["preview"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    preview.into()
+                } else if stage == "id" {
+                    format!("Session ID: {id}")
+                } else {
+                    format!("Session title matched: {}", q.text)
+                };
+                hits.push(search_result(
+                    &doc,
+                    &id,
+                    "default",
+                    stamp,
+                    &snippet,
+                    role.as_deref(),
+                ));
+                seen.insert(id);
+                if hits.len() >= q.limit {
+                    break;
+                }
+            }
+        }
+        tx.commit().stored()?;
+        Ok(json!({"results":hits}))
+    }
+}

@@ -432,7 +432,7 @@ impl Host for Models<'_> {
                     | "get_recommended_default_model"
                     | "get_model_options",
                 ) => true,
-                ("PUT", "set_moa_models") => self.writable,
+                ("POST", "set_model_assignment") | ("PUT", "set_moa_models") => self.writable,
                 _ => false,
             }
     }
@@ -446,6 +446,9 @@ impl Host for Models<'_> {
             .get(settings_owner(&call, self.default_profile)?)
             .ok_or(404u16)?;
         let op = call.request.route.operation;
+        if op == "set_model_assignment" {
+            return crate::hermes_cli::web_server_config::assign_model(p, call.json.ok_or(422u16)?);
+        }
         if op == "set_moa_models" {
             return edit_settings(p.settings, |cfg| save_moa(cfg, call.json.ok_or(422u16)?));
         }

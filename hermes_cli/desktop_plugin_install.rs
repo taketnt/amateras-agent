@@ -157,3 +157,351 @@ pub fn desktop_removal_plan(
     plan["action"] = json!("remove_desktop");
     Ok(plan)
 }
+
+use super::{
+    desktop_plugin_halves::{directory, invalid_tree, DesktopTree, INSTALL_ORIGIN},
+    plugins_admission::{AdmissionRefused, Publisher},
+    plugins_cmd_inspect::review_source,
+    plugins_cmd_install::PluginHost,
+};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs, io,
+    path::PathBuf,
+};
+
+/// The host verifies this fingerprint against its local artifact before
+/// registering the artifact with a publisher. No manifest is executed.
+pub fn desktop_artifact(path: &Path) -> io::Result<Value> {
+    DesktopTree::read(&directory(path)?, true)?.staged(&json!({}))
+}
+
+/// A desktop-only backend for one serialized profile lease. The caller
+/// supplies trusted roots, ownership, reviewed pins and the approval policy.
+/// Nothing here grants access to the agent installation or configuration.
+pub struct DesktopPublisher<'a> {
+    root: PathBuf,
+    owned: BTreeSet<String>,
+    sources: BTreeMap<String, (PathBuf, Value)>,
+    generation: u64,
+    catalog: &'a [Value],
+    removed: &'a [Value],
+    platform: &'a str,
+    approve: &'a mut dyn FnMut(&Value) -> bool,
+    approved: Option<Value>,
+}
+
+impl<'a> DesktopPublisher<'a> {
+    pub fn new(
+        root: &Path,
+        owned: BTreeSet<String>,
+        catalog: &'a [Value],
+        removed: &'a [Value],
+        platform: &'a str,
+        approve: &'a mut dyn FnMut(&Value) -> bool,
+    ) -> io::Result<Self> {
+        let root = directory(root)?;
+        if root.file_name().is_none()
+            || root.to_str().is_none()
+            || owned
+                .iter()
+                .any(|name| checked_name(name) != Ok(name.as_str()))
+        {
+            return Err(invalid_tree());
+        }
+        Ok(Self {
+            root,
+            owned,
+            sources: BTreeMap::new(),
+            generation: 1,
+            catalog,
+            removed,
+            platform,
+            approve,
+            approved: None,
+        })
+    }
+    /// Metadata belongs to the host's verified checkout, not to the client.
+    pub fn register(&mut self, name: &str, path: &Path, record: &Value) -> io::Result<()> {
+        let path = directory(path)?;
+        if !super::plugin_catalog::adopted(name)
+            || self.root.starts_with(&path)
+            || path.starts_with(&self.root)
+            || record["verified"] != true
+            || record["local"] != true
+            || record["revoked"] != false
+        {
+            return Err(invalid_tree());
+        }
+        let actual = DesktopTree::read(&path, true)?.staged(record)?;
+        if actual["digest"] != record["digest"] {
+            return Err(invalid_tree());
+        }
+        self.generation = self.generation.checked_add(1).ok_or_else(invalid_tree)?;
+        self.approved = None;
+        self.sources.insert(name.into(), (path, actual));
+        Ok(())
+    }
+    fn inventory(&self) -> io::Result<Value> {
+        if directory(&self.root)? != self.root {
+            return Err(invalid_tree());
+        }
+        let mut snapshot = json!({"generation":self.generation,"installed":{},"staged":{},
+            "desktop_root":self.root,"desktop_installed":{}});
+        for (name, (_, metadata)) in &self.sources {
+            snapshot["staged"][name] = metadata.clone();
+        }
+        for child in fs::read_dir(&self.root)? {
+            let child = child?;
+            let name = child
+                .file_name()
+                .into_string()
+                .map_err(|_| invalid_tree())?;
+            if name.starts_with('.') {
+                continue;
+            }
+            // Unknown folders reserve their names, but are never opened or adopted.
+            let record = if self.owned.contains(&name) {
+                DesktopTree::read(&child.path(), false)
+                    .and_then(|t| t.installed())
+                    .ok()
+            } else {
+                None
+            };
+            snapshot["desktop_installed"][&name] = record.unwrap_or_else(|| json!({"owned":false}));
+        }
+        Ok(snapshot)
+    }
+    fn resolve_plan(&self, plan: &Value) -> io::Result<Value> {
+        let snapshot = self.inventory()?;
+        let force = plan["force"] == true;
+        let expected = match plan["action"].as_str() {
+            Some("remove_desktop") => desktop_removal_plan(
+                &snapshot,
+                plan["name"].as_str().ok_or_else(invalid_tree)?,
+                force,
+            ),
+            Some("install_desktop") => {
+                let name = plan["source_name"].as_str().ok_or_else(invalid_tree)?;
+                let (_, record) = self.sources.get(name).ok_or_else(invalid_tree)?;
+                let mut request = json!({"ref":plan["revision"],"force":force});
+                if record["class"] == "catalog" {
+                    request["catalog_name"] = json!(name)
+                } else {
+                    request["repo"] = plan["source"].clone()
+                }
+                let source = review_source(
+                    &snapshot,
+                    &request,
+                    self.catalog,
+                    self.removed,
+                    self.platform,
+                )
+                .map_err(|_| invalid_tree())?;
+                desktop_install_plan(&source, &request)
+            }
+            _ => return Err(invalid_tree()),
+        }
+        .map_err(|_| invalid_tree())?;
+        if expected != *plan {
+            return Err(invalid_tree());
+        }
+        Ok(expected)
+    }
+
+    fn commit(&mut self, plan: &Value) -> io::Result<()> {
+        let next = self.generation.checked_add(1).ok_or_else(invalid_tree)?;
+        let mut writer = RootWriter::acquire(&self.root)?;
+        let checked = self.resolve_plan(plan)?;
+        let name = checked["name"].as_str().ok_or_else(invalid_tree)?;
+        let target = self.root.join(name);
+        let install = checked["action"] == "install_desktop";
+        let prepared = writer.path.join("incoming");
+        if install {
+            let id = checked["source_name"].as_str().ok_or_else(invalid_tree)?;
+            let (path, record) = self.sources.get(id).ok_or_else(invalid_tree)?;
+            let tree = DesktopTree::read(path, true)?;
+            if record["digest"] != tree.fingerprint() {
+                return Err(invalid_tree());
+            }
+            tree.prepare(&checked, record["repo"].as_str().ok_or_else(invalid_tree)?)?
+                .write(&prepared)?;
+        }
+        // Re-read the destination after copying. Never turn a newly created
+        // folder into a force replacement, or delete a changed installation.
+        self.resolve_plan(&checked)?;
+        if checked["adopt_only"] == true {
+            fs::rename(prepared.join(INSTALL_ORIGIN), target.join(INSTALL_ORIGIN))?;
+        } else {
+            writer.replace(
+                &target,
+                checked["expected_digest"].as_str(),
+                install.then_some(prepared.as_path()),
+            )?;
+        }
+        if install {
+            self.owned.insert(name.into());
+        } else {
+            self.owned.remove(name);
+        }
+        self.generation = next;
+        Ok(())
+    }
+}
+
+/// The lock directory is also a private staging area on the destination
+/// filesystem. A previous copy that cannot be restored is retained, never
+/// silently cleaned up or taken over by a second writer.
+struct RootWriter {
+    path: PathBuf,
+    keep_previous: bool,
+}
+impl RootWriter {
+    fn acquire(root: &Path) -> io::Result<Self> {
+        if directory(root)? != root {
+            return Err(invalid_tree());
+        }
+        let path = root.join(".amateras-desktop-writer");
+        let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(&path)?;
+        Ok(Self {
+            path,
+            keep_previous: false,
+        })
+    }
+    fn replace(
+        &mut self,
+        target: &Path,
+        expected: Option<&str>,
+        incoming: Option<&Path>,
+    ) -> io::Result<()> {
+        let previous = self.path.join("previous");
+        if expected.is_some() {
+            fs::rename(target, &previous)?;
+            self.keep_previous = true;
+        }
+        let publish = || -> io::Result<()> {
+            if let Some(digest) = expected {
+                if DesktopTree::read(&previous, false)?.fingerprint() != digest {
+                    return Err(invalid_tree());
+                }
+            }
+            if let Some(ready) = incoming {
+                if !absent(target)? {
+                    return Err(io::ErrorKind::AlreadyExists.into());
+                }
+                fs::rename(ready, target)?;
+            }
+            Ok(())
+        };
+        if let Err(err) = publish() {
+            if self.keep_previous && absent(target)? {
+                fs::rename(&previous, target)?;
+                self.keep_previous = false;
+            }
+            return Err(err);
+        }
+        self.keep_previous = false;
+        Ok(())
+    }
+}
+fn absent(path: &Path) -> io::Result<bool> {
+    match path.symlink_metadata() {
+        Ok(_) => Ok(false),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(true),
+        Err(e) => Err(e),
+    }
+}
+impl Drop for RootWriter {
+    fn drop(&mut self) {
+        if !self.keep_previous {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+}
+fn refused() -> AdmissionRefused {
+    AdmissionRefused::Refused("desktop publication refused".into())
+}
+
+impl Publisher for DesktopPublisher<'_> {
+    fn resolve_authorized_dir(&self, path: &Path) -> Result<PathBuf, AdmissionRefused> {
+        if path != self.root {
+            return Err(refused());
+        }
+        Ok(self.root.clone())
+    }
+    fn candidate_members(
+        &self,
+        _: Option<&Path>,
+        _: &BTreeSet<String>,
+        _: &BTreeSet<String>,
+        _: &[PathBuf],
+    ) -> Result<Vec<PathBuf>, AdmissionRefused> {
+        Err(refused())
+    }
+    fn publish_explicit(&mut self, proposal: &Value) -> Result<(), AdmissionRefused> {
+        if self.approved.take().as_ref() != Some(proposal) {
+            return Err(refused());
+        }
+        self.commit(proposal).map_err(|_| refused())
+    }
+}
+impl PluginHost for DesktopPublisher<'_> {
+    fn snapshot(&self) -> Result<Value, &'static str> {
+        self.inventory()
+            .map_err(|_| "desktop inventory unavailable")
+    }
+    fn authorize(&mut self, proposal: &Value) -> bool {
+        self.approved = None;
+        if self.resolve_plan(proposal).is_err() || !(self.approve)(proposal) {
+            return false;
+        }
+        self.approved = Some(proposal.clone());
+        true
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/transfer/temp.rs"]
+mod test_folder;
+
+#[cfg(test)]
+mod publication_tests {
+    use super::*;
+    fn interrupted_swap(changed: bool) {
+        let dir = test_folder::Temp::new();
+        let root = dir.0.canonicalize().unwrap();
+        let target = root.join("bundle");
+        fs::create_dir(&target).unwrap();
+        fs::write(target.join("plugin.js"), "old").unwrap();
+        let digest = DesktopTree::read(&target, false).unwrap().fingerprint();
+        let mut writer = RootWriter::acquire(&root).unwrap();
+        let incoming = writer.path.join("incoming");
+        if changed {
+            fs::write(target.join("plugin.js"), "new user edit").unwrap();
+            fs::create_dir(&incoming).unwrap();
+        }
+        assert!(writer
+            .replace(&target, Some(&digest), Some(&incoming))
+            .is_err());
+        assert_eq!(
+            fs::read_to_string(target.join("plugin.js")).unwrap(),
+            if changed { "new user edit" } else { "old" }
+        );
+        drop(writer);
+        assert_eq!(root.read_dir().unwrap().count(), 1)
+    }
+    #[test]
+    fn restores_after_missing_staging_folder() {
+        interrupted_swap(false)
+    }
+    #[test]
+    fn restores_concurrent_edit_after_move() {
+        interrupted_swap(true)
+    }
+}

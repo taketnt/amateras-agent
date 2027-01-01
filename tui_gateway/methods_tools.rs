@@ -1462,3 +1462,14 @@ impl<H, O: PluginOwner> WithPluginPreferences<'_, H, O> {
         Ok(result)
     }
 }
+
+/// The local desktop publisher consumes only desktop plans. It cannot
+/// acknowledge agent update checks or claim that the gateway reloaded code.
+impl PluginMaintenance for crate::hermes_cli::desktop_plugin_install::DesktopPublisher<'_> {
+    fn record_checks(&mut self, _: u64, _: &[Value]) -> ControlResult<()> {
+        Err(denied())
+    }
+    fn refresh(&mut self, _: &Value, _: &mut InstalledPlugins) -> bool {
+        false
+    }
+}

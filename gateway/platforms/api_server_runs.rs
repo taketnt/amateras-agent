@@ -221,6 +221,10 @@ fn steering_outcome(mut state: Value, evidence: &str, parent: &Value) -> Value {
     let completed = consumed && parent["status"] == "completed";
     let status = if completed {
         "completed"
+    } else if parent["status"] == "interrupted" {
+        // Losing the provider is not a cancellation. A pipe closing before
+        // shutdown must have the same outcome as recovery of a live ticket.
+        "interrupted"
     } else if parent["status"] == "failed" {
         "failed"
     } else {
@@ -228,7 +232,7 @@ fn steering_outcome(mut state: Value, evidence: &str, parent: &Value) -> Value {
     };
     state["status"] = status.into();
     state["completed"] = completed.into();
-    state["interrupted"] = (status == "cancelled").into();
+    state["interrupted"] = matches!(status, "cancelled" | "interrupted").into();
     state["last_event"] = format!("run.{status}").into();
     state["steer_evidence"] = evidence.into();
     state["updated_at"] = now().into();

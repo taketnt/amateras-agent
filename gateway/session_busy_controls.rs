@@ -155,6 +155,9 @@ pub fn resume_and_interrupt(
     )
 }
 pub enum Delivery {
+    /// The receiver attempted delivery but did not confirm it. Re-admission
+    /// is unsafe without explicit evidence that no agent received the input.
+    Unconfirmed,
     Latched,
     Accepted(Option<String>),
     Rejected,
@@ -188,7 +191,7 @@ pub fn correct(
             "attachments",
         ],
     )?;
-    if !matches!(verb, "steer" | "redirect") || sid != turn.sid {
+    if !matches!(verb, "steer" | "redirect") || sid != turn.sid || turn.epoch < 1 {
         return Err(invalid());
     }
     if p["execution_generation"].as_i64() != Some(turn.generation) || turn.generation <= 0 {
@@ -198,7 +201,12 @@ pub fn correct(
         return Err(AuthorityRefusal::new("unsupported_control"));
     }
     let raw = p["text"].as_str().ok_or_else(invalid)?;
-    if !p["attachments"].is_null() && (verb != "steer" || !p["attachments"].is_array()) {
+    if !p["attachments"].is_null()
+        && (verb != "steer"
+            || p["attachments"].as_array().is_none_or(|a| {
+                a.is_empty() || a.len() > super::session_ingress_media::ATTACHMENT_LIMIT
+            }))
+    {
         return Err(invalid());
     }
     if raw.trim().is_empty() && p["attachments"].as_array().is_none_or(Vec::is_empty) {
@@ -212,11 +220,13 @@ pub fn correct(
     let mut result =
         json!({"text":raw,"execution_generation":turn.generation,"authority_epoch":turn.epoch});
     match receive(sid, turn.generation, verb, &content, yield_goal)? {
+        Delivery::Unconfirmed => result["status"] = json!("rejected"),
         Delivery::Rejected => {
             result["status"] = json!("rejected");
             result["delivered"] = json!(false)
         }
-        Delivery::Latched => result["status"] = json!("queued"),
+        Delivery::Latched if verb == "steer" => result["status"] = json!("queued"),
+        Delivery::Latched => return Err(AuthorityRefusal::new("execution_not_ready")),
         Delivery::Accepted(ticket) => {
             result["status"] = json!(if verb == "steer" {
                 "queued"
@@ -296,4 +306,148 @@ crate::native::inputs::checks! {
         key_is_yolo ["key"] eq => "yolo",
         profile_is_not_null ["profile"] ne => null,
     }
+}
+
+impl BusyConfig {
+    pub fn session(&self) -> &str {
+        &self.session_id
+    }
+    pub fn route(&self) -> &str {
+        &self.route
+    }
+    pub fn mode(&self) -> &str {
+        &self.busy
+    }
+    pub fn tool_progress(&self) -> &'static str {
+        VERBOSE[self.verbose]
+    }
+    pub fn reasoning_visible(&self) -> bool {
+        self.show_reasoning
+    }
+}
+
+/// The host may buffer a steer only during construction of this exact
+/// agent. A redirect has no receiver until construction completes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReceiverState {
+    Building,
+    Live,
+    Gone,
+    Managed,
+}
+
+#[derive(Default)]
+pub struct LatchedSteers {
+    claim: Option<(String, i64, i64)>,
+    messages: std::collections::VecDeque<String>,
+}
+impl LatchedSteers {
+    fn matches(&self, turn: &RunningTurn<'_>) -> bool {
+        self.claim
+            .as_ref()
+            .is_some_and(|(sid, e, g)| sid == turn.sid && *e == turn.epoch && *g == turn.generation)
+    }
+    pub fn latch(&mut self, turn: &RunningTurn<'_>, text: &str) -> ControlResult<Delivery> {
+        if turn.sid.trim().is_empty()
+            || turn.epoch < 1
+            || turn.generation < 1
+            || text.trim().is_empty()
+        {
+            return Err(invalid());
+        }
+        if turn.managed {
+            return Err(AuthorityRefusal::new("unsupported_control"));
+        }
+        if self.claim.is_some() && !self.matches(turn) {
+            return Err(AuthorityRefusal::new("stale_generation"));
+        }
+        self.claim
+            .get_or_insert_with(|| (turn.sid.into(), turn.epoch, turn.generation));
+        self.messages.push_back(text.into());
+        Ok(Delivery::Latched)
+    }
+    pub fn discard(&mut self, turn: &RunningTurn<'_>) -> usize {
+        if !self.matches(turn) {
+            return 0;
+        }
+        let n = self.messages.len();
+        self.messages.clear();
+        self.claim = None;
+        n
+    }
+    /// Remove each item before delivery. An error can follow an actual
+    /// delivery, so only the untouched suffix remains for the same claim.
+    pub fn adopt(
+        &mut self,
+        turn: &RunningTurn<'_>,
+        mut send: impl FnMut(&str) -> ControlResult<()>,
+    ) -> ControlResult<usize> {
+        if self.claim.is_none() {
+            return Ok(0);
+        }
+        if !self.matches(turn) || turn.managed {
+            return Err(AuthorityRefusal::new("stale_generation"));
+        }
+        let mut n = 0;
+        while let Some(message) = self.messages.pop_front() {
+            if self.messages.is_empty() {
+                self.claim = None;
+            }
+            send(&message)?;
+            n += 1;
+        }
+        Ok(n)
+    }
+}
+
+/// Only paths returned by immutable capture are passed to the model.
+/// The client receipt always echoes the original input instead.
+pub fn steer_media_text(raw: &str, committed: &Value) -> ControlResult<String> {
+    let items = committed["media"].as_array().ok_or_else(invalid)?;
+    let mimes = committed["media_types"].as_array().ok_or_else(invalid)?;
+    if items.is_empty()
+        || items.len() != mimes.len()
+        || items.len() > super::session_ingress_media::ATTACHMENT_LIMIT
+    {
+        return Err(invalid());
+    }
+    let mut images = Vec::new();
+    let mut audio = Vec::new();
+    let mut video = Vec::new();
+    for (item, mime) in items.iter().zip(mimes) {
+        let path = text(&item["path"])?;
+        let file = std::path::Path::new(path);
+        if !file.is_absolute()
+            || path.chars().any(char::is_control)
+            || file
+                .components()
+                .any(|c| c == std::path::Component::ParentDir)
+        {
+            return Err(invalid());
+        }
+        let name = file
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or_else(invalid)?;
+        let (kind, ext) = text(mime)?.split_once('/').ok_or_else(invalid)?;
+        if ext.is_empty()
+            || !ext
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b".+-_".contains(&b))
+        {
+            return Err(invalid());
+        }
+        match kind{
+            "image"=>images.push(format!("[The user attached an image. Use vision_analyze with image_url: {path} to inspect it.]")),
+            "audio"=>audio.push(format!("[The user sent an audio file attachment: '{name}'. It is saved at: {path}. Use a transcription or media tool if needed.]")),
+            "video"=>video.push(format!("[The user sent a video attachment: '{name}'. It is saved at: {path}. Use a video analysis or media tool if needed.]")),
+            _=>return Err(invalid())
+        }
+    }
+    images.extend(video.into_iter().rev());
+    images.extend(audio.into_iter().rev());
+    if !raw.trim().is_empty() {
+        images.push(raw.trim().to_owned())
+    }
+    Ok(images.join("\n\n"))
 }

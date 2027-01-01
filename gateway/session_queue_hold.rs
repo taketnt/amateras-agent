@@ -205,15 +205,21 @@ impl QueueHold {
             return Ok(false);
         }
         let stored = repo.release_queue_hold(epoch, &target.session_id)?;
-        if !stored && self.held.is_empty() && self.reserved.values().all(|r| r.stopped == 0) {
-            return Ok(false);
+        Ok(self.apply_release(stops, stored))
+    }
+    /// Apply a release already committed on the queue owner's lane.
+    pub fn apply_release(&mut self, stops: u64, stored: bool) -> bool {
+        if self.stops != stops
+            || (!stored && self.held.is_empty() && self.reserved.values().all(|r| r.stopped == 0))
+        {
+            return false;
         }
         self.held.clear();
         for r in self.reserved.values_mut() {
             r.stopped = 0
         }
         self.version += 1;
-        Ok(true)
+        true
     }
 }
 
@@ -241,5 +247,62 @@ crate::native::inputs::required! {
 crate::native::inputs::checks! {
     Row {
         intent_is_not_redirect ["intent"] ne => "redirect",
+    }
+}
+
+/// Snapshot the durable candidates before the stop. No write is performed
+/// until the host confirms that this generation was actually stopped.
+pub struct StopCandidates {
+    session: String,
+    generation: i64,
+    epoch: i64,
+    rows: Vec<AdmissionRecord>,
+    transfers: Vec<AdmissionRecord>,
+}
+impl StopCandidates {
+    pub fn read(
+        repo: &impl AdmissionRepository,
+        sid: &str,
+        epoch: i64,
+        generation: i64,
+        transfers: &crate::persistence::authority::admissions::SteerTransfers,
+    ) -> ResultRow<Self> {
+        if sid.trim().is_empty() || epoch < 1 || generation < 1 {
+            return Err(AuthorityRefusal::new("invalid_params").into());
+        }
+        let rows = repo
+            .list(sid, true)?
+            .into_iter()
+            .filter(|r| r.target_session_id == sid)
+            .collect();
+        let mut tickets = Vec::new();
+        for id in transfers.keys() {
+            if let Some(row) = repo.get(id)? {
+                if row.target_session_id == sid
+                    && row.owner_epoch == Some(epoch)
+                    && row.generation == Some(generation)
+                    && row.status == AdmissionStatus::Terminal
+                    && row.outcome.as_deref() == Some("steering")
+                {
+                    tickets.push(row)
+                }
+            }
+        }
+        Ok(Self {
+            session: sid.into(),
+            epoch,
+            generation,
+            rows,
+            transfers: tickets,
+        })
+    }
+    pub fn arm(self, hold: &mut QueueHold, repo: &impl AdmissionRepository) -> ResultRow<bool> {
+        let before = hold.stops();
+        let queued = hold.hold(&self.rows, self.generation, &self.transfers);
+        if hold.stops() == before {
+            return Ok(false);
+        }
+        hold.store_hold(repo, self.epoch, &self.session, &queued)?;
+        Ok(true)
     }
 }

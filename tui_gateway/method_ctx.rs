@@ -709,3 +709,337 @@ impl<H: Handler, P: PromptResolver> Handler for WithPrompts<'_, H, P> {
         self.host.answer(a, answer)
     }
 }
+
+use crate::{
+    approval::yolo::SessionFlags,
+    gateway::{
+        session_busy_controls::{
+            self as busy, BusyConfig, Delivery, LatchedSteers, ReceiverState, RunningTurn,
+        },
+        session_contract::ExecutionState,
+        session_queue_hold::{QueueHold, StopCandidates},
+    },
+};
+
+pub struct TurnView {
+    pub snapshot: QueueSnapshot,
+    pub receiver: ReceiverState,
+    pub goal_active: bool,
+    pub returned_generation: Option<i64>,
+}
+
+/// Keep these callbacks on the conversation owner's ordered mutation lane.
+/// The receiver rechecks the claim before delivering text or issuing Stop.
+pub trait TurnOwner {
+    fn view(&self, sid: &str) -> ControlResult<TurnView>;
+    fn interrupt(&mut self, turn: &RunningTurn<'_>) -> ControlResult<bool>;
+    fn deliver(
+        &mut self,
+        turn: &RunningTurn<'_>,
+        verb: &str,
+        content: &str,
+        yield_goal: bool,
+    ) -> ControlResult<Delivery>;
+    fn person_joined(&mut self, turn: &RunningTurn<'_>);
+    fn pause_goal(&mut self, sid: &str, interrupted_at: f64) -> ControlResult<()>;
+    fn persist_flag(&mut self, route: &str, enabled: bool) -> ControlResult<()>;
+    fn config_changed(&mut self, _sid: &str, _result: &Value) {}
+    fn dismiss_suggestions(&mut self, _turn: &RunningTurn<'_>) -> ControlResult<bool> {
+        Ok(false)
+    }
+    fn typed_voice_stop(&mut self, _sid: &str, _text: &str) -> ControlResult<bool> {
+        Ok(false)
+    }
+    /// Pin unadmitted files before handing them to an asynchronous agent.
+    fn retain_media(&mut self, _turn: &RunningTurn<'_>, _files: &Value) -> ControlResult<()> {
+        Err(AuthorityRefusal::new("unsupported_control"))
+    }
+}
+pub struct WithTurn<'a, H, O, R: AdmissionRepository> {
+    pub host: &'a mut H,
+    pub owner: &'a mut O,
+    pub config: &'a mut BusyConfig,
+    pub flags: &'a mut SessionFlags,
+    pub hold: &'a mut QueueHold,
+    pub latched: &'a mut LatchedSteers,
+    pub transfers: &'a SteerTransfers,
+    pub repo: &'a R,
+    pub profile: &'a str,
+    pub epoch: i64,
+    pub now: f64,
+    pub capture: Option<AttachmentCapture<'a>>,
+}
+impl<H: Handler, O: TurnOwner, R: AdmissionRepository> WithTurn<'_, H, O, R> {
+    fn checked(&self, a: &AuthorityConnection, sid: &str) -> ControlResult<TurnView> {
+        if a.profile() != self.profile || sid != self.config.session() {
+            return Err(denied());
+        }
+        self.host.owner(a, sid)?;
+        let view = self.owner.view(sid)?;
+        view.snapshot.validate(a, sid, self.epoch)?;
+        Ok(view)
+    }
+    fn interrupt(
+        &mut self,
+        a: &AuthorityConnection,
+        p: &Value,
+        sid: &str,
+        before: TurnView,
+    ) -> ControlResult {
+        fields(
+            p,
+            &[
+                "session_id",
+                "profile",
+                "execution_generation",
+                "hold_queue",
+            ],
+        )?;
+        if !p["hold_queue"].is_null() && !p["hold_queue"].is_boolean() {
+            return Err(invalid());
+        }
+        let g = p["execution_generation"]
+            .as_i64()
+            .filter(|n| *n > 0)
+            .ok_or_else(stale)?;
+        if before.snapshot.handle.execution_generation != g as u64 {
+            return Err(stale());
+        }
+        let turn = RunningTurn {
+            sid,
+            epoch: self.epoch,
+            generation: g,
+            managed: before.receiver == ReceiverState::Managed,
+            goal_active: before.goal_active,
+        };
+        let queued = if p["hold_queue"] == true {
+            Some(
+                StopCandidates::read(self.repo, sid, self.epoch, g, self.transfers)
+                    .map_err(storage)?,
+            )
+        } else {
+            None
+        };
+        let stopped = self.owner.interrupt(&turn)?;
+        let mut stored = true;
+        if stopped {
+            self.latched.discard(&turn);
+            if let Some(rows) = queued {
+                // The local hold survives an unavailable store. A failed
+                // write must never turn a successful stop into a retry.
+                stored = rows.arm(self.hold, self.repo).is_ok();
+            }
+        }
+        let current = self.checked(a, sid)?;
+        let h = &current.snapshot.handle;
+        if p["hold_queue"].is_boolean()
+            && ((h.execution_state == ExecutionState::Running
+                && h.execution_generation == g as u64)
+                || current.returned_generation == Some(g))
+        {
+            self.owner.pause_goal(sid, self.now)?;
+        }
+        let mut out = current.snapshot.handle_value();
+        if !stored {
+            out["hold_stored"] = Value::Bool(false)
+        }
+        Ok(out)
+    }
+    fn correct(
+        &mut self,
+        a: &AuthorityConnection,
+        p: &Value,
+        sid: &str,
+        view: TurnView,
+        verb: &str,
+    ) -> ControlResult {
+        fields(
+            p,
+            &[
+                "session_id",
+                "profile",
+                "execution_generation",
+                "text",
+                "attachments",
+            ],
+        )?;
+        let raw = p["text"].as_str().ok_or_else(invalid)?;
+        let files = &p["attachments"];
+        if !files.is_null() && (verb != "steer" || files.as_array().is_none_or(Vec::is_empty)) {
+            return Err(invalid());
+        }
+        if files.is_null() && raw.trim().is_empty() {
+            return Err(invalid());
+        }
+        let g = p["execution_generation"].as_i64().ok_or_else(invalid)?;
+        if files.is_null() && self.owner.typed_voice_stop(sid, raw)? {
+            return Ok(serde_json::json!({"voice_stopped":true}));
+        }
+        let h = &view.snapshot.handle;
+        if h.execution_state != ExecutionState::Running
+            || g < 1
+            || h.execution_generation != g as u64
+        {
+            return Err(stale());
+        }
+        let turn = RunningTurn {
+            sid,
+            epoch: self.epoch,
+            generation: g,
+            managed: view.receiver == ReceiverState::Managed,
+            goal_active: view.goal_active,
+        };
+        let content = if files.is_null() {
+            raw.to_owned()
+        } else {
+            let c = self
+                .capture
+                .ok_or_else(|| AuthorityRefusal::new("unsupported_control"))?;
+            if !c.staging.is_absolute()
+                || !c.retained.is_absolute()
+                || c.staging == c.retained
+                || c.byte_limit == 0
+            {
+                return Err(invalid());
+            }
+            let data = crate::gateway::session_ingress_media::admit_attachments(
+                c.retained,
+                c.staging,
+                files,
+                c.byte_limit,
+                None,
+            )?;
+            let committed = &data["attachments_v1"];
+            let notes = busy::steer_media_text(raw, committed)?;
+            self.owner.retain_media(&turn, committed)?;
+            notes
+        };
+        // Capture may have outlived the receiving agent.
+        let current = self.checked(a, sid)?;
+        let latest = &current.snapshot;
+        if latest.handle.execution_generation != h.execution_generation
+            || latest.handle.execution_state != ExecutionState::Running
+            || latest.running != view.snapshot.running
+            || latest.stops != view.snapshot.stops
+            || latest.handle.instance_id != h.instance_id
+        {
+            return Err(stale());
+        }
+        let turn = RunningTurn {
+            managed: current.receiver == ReceiverState::Managed,
+            goal_active: current.goal_active,
+            ..turn
+        };
+        let result = busy::correct(
+            a,
+            &turn,
+            verb,
+            p,
+            |_| Ok(content),
+            |_, _, verb, message, yield_goal| {
+                if self.owner.dismiss_suggestions(&turn)? {
+                    return Ok(Delivery::Rejected);
+                }
+                match current.receiver {
+                    ReceiverState::Building if verb == "steer" => {
+                        self.latched.latch(&turn, message)
+                    }
+                    ReceiverState::Building | ReceiverState::Gone => Ok(Delivery::Rejected),
+                    ReceiverState::Managed => Err(AuthorityRefusal::new("unsupported_control")),
+                    ReceiverState::Live => self.owner.deliver(&turn, verb, message, yield_goal),
+                }
+            },
+        )?;
+        if matches!(result["status"].as_str(), Some("queued" | "redirected")) {
+            self.owner.person_joined(&turn);
+            self.owner.pause_goal(sid, self.now)?;
+        }
+        Ok(result)
+    }
+}
+impl<H: Handler, O: TurnOwner, R: AdmissionRepository> Handler for WithTurn<'_, H, O, R> {
+    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        self.host.clarifications(a)
+    }
+    fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
+        self.host.owns(a, sid)
+    }
+    fn owner(&self, a: &AuthorityConnection, sid: &str) -> ControlResult<()> {
+        self.host.owner(a, sid)
+    }
+    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
+        self.host.accepts(a, m)
+    }
+    fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        // A nested queue handler owns the durable write and notification.
+        // Only release this lane's in-memory fence after the same session
+        // confirms success and no newer Stop has overtaken the request.
+        if m == "prompt.resume_queue" && p["session_id"] == self.config.session() {
+            let sid = busy::authorize(a, p, true)?;
+            let before = self.checked(a, sid)?;
+            let stops = self.hold.stops();
+            let result = self.host.call(a, m, p)?;
+            let after = self.checked(a, sid)?;
+            if result["ref"]["session_id"] != sid
+                || result["ref"]["profile_id"] != self.profile
+                || result["authority_epoch"] != self.epoch
+                || result["instance_id"] != before.snapshot.handle.instance_id
+                || after.snapshot.handle.instance_id != before.snapshot.handle.instance_id
+            {
+                return Err(stale());
+            }
+            if after.snapshot.stops == before.snapshot.stops
+                && self.repo.queue_hold(sid).map_err(storage)?.is_empty()
+            {
+                self.hold.apply_release(stops, false);
+            }
+            return Ok(result);
+        }
+        if p["session_id"] != self.config.session()
+            || !matches!(
+                m,
+                "config.get"
+                    | "config.set"
+                    | "session.steer"
+                    | "session.redirect"
+                    | "session.interrupt"
+            )
+        {
+            return self.host.call(a, m, p);
+        }
+        let sid = busy::authorize(a, p, m != "config.get")?;
+        let before = self.checked(a, sid)?;
+        if !self.now.is_finite() {
+            return Err(invalid());
+        }
+        match m {
+            "config.get" | "config.set" => {
+                let write = m == "config.set";
+                let route = self.config.route().to_owned();
+                let out = self.config.busy_config(a, p, write, self.flags, |v| {
+                    self.owner.persist_flag(&route, v)
+                })?;
+                if write {
+                    self.owner.config_changed(sid, &out)
+                }
+                Ok(out)
+            }
+            "session.interrupt" => self.interrupt(a, p, sid, before),
+            "session.steer" => self.correct(a, p, sid, before, "steer"),
+            "session.redirect" => self.correct(a, p, sid, before, "redirect"),
+            _ => Err(invalid()),
+        }
+    }
+    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.host.profile_preference(a, m, p)
+    }
+    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
+        self.host.next_outgoing(a)
+    }
+    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
+        self.host.activity(a, p)
+    }
+    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
+        self.host.answer(a, answer)
+    }
+}

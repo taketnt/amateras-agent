@@ -480,3 +480,323 @@ impl Host for ToolDashboard<'_> {
         })
     }
 }
+
+use crate::{
+    agent::terminal_env_provider::{clean_label, valid_backend_name, Check, Status},
+    hermes_cli::{
+        config_credential_values::normalize_env_value_for_write, config_env_routing::valid_name,
+        tools_config_post_setup::valid_post_setup_keys,
+    },
+    terminal_backends::backends::BackendRegistry,
+};
+use std::collections::BTreeSet;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToolAction {
+    Chromium,
+    CodexLogin,
+    ComputerDriver,
+    GrantPermissions,
+}
+impl ToolAction {
+    pub fn action_id(self) -> &'static str {
+        match self {
+            Self::GrantPermissions => "computer-use-grant",
+            _ => "tools-post-setup",
+        }
+    }
+    pub fn arguments(self) -> &'static [&'static str] {
+        match self {
+            Self::GrantPermissions => &["computer-use", "permissions", "grant"],
+            Self::Chromium => &["tools", "post-setup", "chromium"],
+            Self::CodexLogin => &["tools", "post-setup", "openai_codex"],
+            Self::ComputerDriver => &["tools", "post-setup", "cua_driver"],
+        }
+    }
+}
+
+/// Each host is bound to one profile by the embedding application.
+pub trait RuntimeHost {
+    /// Recheck the host's environment allowlist, launch-only keys and managed locks.
+    fn allow_key(&self, _key: &str) -> Result<(), u16> {
+        Err(403)
+    }
+    /// Revalidate all keys under the profile lock and commit all or none.
+    fn commit_env(&self, _updates: &BTreeMap<String, String>) -> Result<(), u16> {
+        Err(403)
+    }
+    fn start(&self, _action: ToolAction) -> Reply {
+        Err(403)
+    }
+    fn browsers(&self) -> Result<BrowserSnapshot, u16> {
+        Err(503)
+    }
+    fn computer(&self) -> Result<ComputerSnapshot, u16> {
+        Err(503)
+    }
+    fn terminals(&self) -> TerminalCatalog {
+        TerminalCatalog::default()
+    }
+    fn ssh_defaults(&self) -> (String, String) {
+        Default::default()
+    }
+    fn probe(&self, _name: &str) -> Option<Check> {
+        None
+    }
+}
+#[derive(Default)]
+pub struct TerminalCatalog {
+    pub plugins: BTreeMap<String, (String, String)>,
+}
+impl TerminalCatalog {
+    pub fn registered(registry: &BackendRegistry) -> Self {
+        Self {
+            plugins: registry
+                .providers()
+                .map(|(name, c)| (name.into(), (c.display_name.clone(), c.description.clone())))
+                .collect(),
+        }
+    }
+    fn rows(self) -> BTreeMap<String, (String, String)> {
+        let mut rows = self.plugins;
+        rows.retain(|id, (label, desc)| {
+            valid_backend_name(id) && clean_label(label) && (desc.is_empty() || clean_label(desc))
+        });
+        for (id, label, description) in [
+            ("local", "Local", "Run on this host"),
+            ("ssh", "SSH", "Connect to a remote host"),
+            ("docker", "Docker", "Run in a container"),
+            ("modal", "Modal", "Run in a Modal sandbox"),
+            ("daytona", "Daytona", "Run in a Daytona sandbox"),
+        ] {
+            rows.insert(id.into(), (label.into(), description.into()));
+        }
+        rows
+    }
+}
+fn backend_check(
+    host: &dyn RuntimeHost,
+    env: &dyn ToolEnvironment,
+    name: &str,
+    cfg: &Value,
+) -> (Status, String) {
+    use Status::*;
+    match name {
+        "local" => (Ready, String::new()),
+        "ssh" => {
+            let (host, user) = host.ssh_defaults();
+            let pick = |key, default: String| {
+                let v = text(cfg, key).trim();
+                if v.is_empty() {
+                    default.trim().to_owned()
+                } else {
+                    v.to_owned()
+                }
+            };
+            let address = pick("ssh_host", host);
+            let user = pick("ssh_user", user);
+            let mut missing = Vec::new();
+            if !clean_label(&address) {
+                missing.push("terminal.ssh_host")
+            }
+            if !clean_label(&user) {
+                missing.push("terminal.ssh_user")
+            }
+            if !missing.is_empty() {
+                return (NeedsSetup, format!("Set {}.", missing.join(" and ")));
+            }
+            (Ready, format!("{user}@{address}"))
+        }
+        "modal" if env.present("MODAL_TOKEN_ID") && env.present("MODAL_TOKEN_SECRET") => {
+            (Ready, String::new())
+        }
+        "daytona" if env.present("DAYTONA_API_KEY") => (Ready, String::new()),
+        _ => match host.probe(name).filter(Check::valid) {
+            Some(c) => (c.status, c.detail),
+            None if name == "modal" => (
+                NeedsSetup,
+                "Set MODAL_TOKEN_ID and MODAL_TOKEN_SECRET.".into(),
+            ),
+            None if name == "daytona" => (NeedsSetup, "Set DAYTONA_API_KEY.".into()),
+            None => (Unavailable, "Backend probe unavailable.".into()),
+        },
+    }
+}
+fn terminal_list(host: &dyn RuntimeHost, p: &ToolProfile<'_>) -> Reply {
+    let cfg = p.settings.load()?;
+    if !cfg.is_object() {
+        return Err(503);
+    }
+    let terminal = &cfg["terminal"];
+    let mut active = text(terminal, "backend").trim().to_ascii_lowercase();
+    let rows = host.terminals().rows();
+    if !rows.contains_key(&active) {
+        active = "local".into()
+    }
+    let backends=rows.into_iter().map(|(name,(label,description))|{
+ let (status,detail)=backend_check(host,p.environment,&name,terminal);
+ let status=match status{Status::Ready=>"ready",Status::NeedsSetup=>"needs_setup",Status::Unavailable=>"unavailable"};
+ json!({"name":name,"label":label,"description":description,"active":name==active,"status":status,"detail":detail})
+ }).collect::<Vec<_>>();
+    Ok(json!({"active":active,"backends":backends}))
+}
+fn select_terminal(host: &dyn RuntimeHost, p: &ToolProfile<'_>, body: &Value) -> Reply {
+    let id = text(body, "backend").trim().to_ascii_lowercase();
+    edit_settings(p.settings, |cfg| {
+        if !host.terminals().rows().contains_key(&id) {
+            return Err(400);
+        }
+        if !cfg["terminal"].is_null() && !cfg["terminal"].is_object() {
+            return Err(409);
+        }
+        section(cfg, "terminal")["backend"] = id.clone().into();
+        Ok(json!({"ok":true,"backend":id}))
+    })
+}
+fn save_env(
+    host: &dyn RuntimeHost,
+    p: &ToolProfile<'_>,
+    name: &str,
+    g: &ToolGroup,
+    body: &Value,
+) -> Reply {
+    let input = body["env"].as_object().ok_or(422u16)?;
+    let allowed = g
+        .visible()
+        .flat_map(|r| r["env_vars"].as_array().into_iter().flatten())
+        .filter_map(|v| v["key"].as_str())
+        .filter(|key| valid_name(key))
+        .collect::<BTreeSet<_>>();
+    if input.keys().any(|k| !allowed.contains(k.as_str())) {
+        return Err(400);
+    }
+    let mut updates = BTreeMap::new();
+    let mut skipped = Vec::new();
+    let mut seen = BTreeSet::new();
+    for (key, v) in input {
+        let raw = v.as_str().ok_or(422u16)?.trim();
+        if raw.is_empty() {
+            skipped.push(key);
+            continue;
+        }
+        if p.os == "win32" && !seen.insert(key.to_ascii_uppercase()) {
+            return Err(400);
+        }
+        if raw.contains(['\0', '\r', '\n']) || super::_common::is_preview(raw) {
+            return Err(400);
+        }
+        let clean = normalize_env_value_for_write(key, raw).map_err(|_| 400u16)?;
+        if clean.trim().is_empty() {
+            return Err(400);
+        }
+        updates.insert(key.clone(), clean);
+    }
+    for key in updates.keys() {
+        host.allow_key(key)?
+    }
+    if !updates.is_empty() {
+        host.commit_env(&updates)?
+    }
+    let mut status = json!({});
+    for key in allowed {
+        status[key] = p.environment.present(key).into()
+    }
+    Ok(
+        json!({"ok":true,"name":name,"saved":updates.keys().collect::<Vec<_>>(),"skipped":skipped,"is_set":status}),
+    )
+}
+fn post_setup(host: &dyn RuntimeHost, g: &ToolGroup, body: &Value) -> Reply {
+    let key = text(body, "key");
+    if !g
+        .visible()
+        .any(|r| valid_post_setup_keys(std::slice::from_ref(r)).contains(key))
+    {
+        return Err(400);
+    }
+    let action = match key {
+        "chromium" => ToolAction::Chromium,
+        "openai_codex" => ToolAction::CodexLogin,
+        "cua_driver" => ToolAction::ComputerDriver,
+        _ => return Err(400),
+    };
+    let mut response = host.start(action)?;
+    if !response.is_object() {
+        return Err(503);
+    }
+    response["key"] = key.into();
+    Ok(response)
+}
+pub struct ToolRuntime<'a> {
+    pub tools: ToolDashboard<'a>,
+    pub hosts: BTreeMap<String, &'a dyn RuntimeHost>,
+    pub allow_actions: bool,
+}
+impl Host for ToolRuntime<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        if self.tools.authorize(call) {
+            return true;
+        }
+        if settings_owner(call, self.tools.default_profile).is_err() {
+            return false;
+        }
+        match (call.request.route.method, call.request.route.operation) {
+            (
+                "GET",
+                "get_terminal_backends" | "get_browser_real_profile" | "get_computer_use_status",
+            ) => true,
+            ("PUT", "save_toolset_env" | "select_terminal_backend") => self.tools.writable,
+            ("POST", "run_toolset_post_setup" | "grant_computer_use_permissions") => {
+                self.tools.writable
+                    && self.allow_actions
+                    && call.principal.is_some_and(|p| p.local_owner)
+            }
+            _ => false,
+        }
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Reply {
+        if self.tools.authorize(&call) {
+            return self.tools.invoke(call);
+        }
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let args = call.arguments()?;
+        let id = settings_owner(&call, self.tools.default_profile)?;
+        let p = self.tools.profiles.get(id).ok_or(404u16)?;
+        let host = *self.hosts.get(id).ok_or(503u16)?;
+        match call.request.route.operation {
+            "get_terminal_backends" => terminal_list(host, p),
+            "select_terminal_backend" => select_terminal(host, p, call.json.ok_or(422u16)?),
+            "get_browser_real_profile" => {
+                let cfg = p.settings.load()?;
+                if !cfg.is_object() {
+                    return Err(503);
+                }
+                Ok(host.browsers()?.candidates(p.os, &cfg))
+            }
+            "get_computer_use_status" => Ok(host.computer()?.status(p.os)),
+            "grant_computer_use_permissions" => {
+                if p.os != "darwin" || host.computer()?.alternate {
+                    return Err(400);
+                }
+                host.start(ToolAction::GrantPermissions)
+            }
+            op @ ("save_toolset_env" | "run_toolset_post_setup") => {
+                let name = text(&args, "name");
+                let g = p.groups.get(name).ok_or(400u16)?;
+                let body = call.json.ok_or(422u16)?;
+                if op == "save_toolset_env" {
+                    save_env(host, p, name, g, body)
+                } else {
+                    post_setup(host, g, body)
+                }
+            }
+            _ => Err(403),
+        }
+    }
+}
+
+use crate::{
+    hermes_cli::browser_connect::BrowserSnapshot,
+    tools::computer_use::permissions::ComputerSnapshot,
+};

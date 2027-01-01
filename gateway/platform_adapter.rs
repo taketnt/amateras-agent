@@ -347,6 +347,7 @@ pub struct AdapterFactory {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     HomeChat {
         chat_id,
         name => "Home",
@@ -355,6 +356,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Attachment {
         path,
         mime_type,
@@ -363,6 +365,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ClarifyCard {
         session_key,
         clarify_id,
@@ -372,6 +375,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ButtonPress {
         platform,
         chat_id,
@@ -383,6 +387,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RouteRequest {
         method,
         path,
@@ -394,6 +399,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RouteResponse {
         status => 200,
         body [bytes] => "",
@@ -402,6 +408,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PolicyEnv {
         dm_policy => "",
         group_policy => "",

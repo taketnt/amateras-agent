@@ -74,6 +74,7 @@ pub fn current_cron_execution_job(home: &Path, delegated: bool) -> Option<Value>
     current(home, delegated, |b| b.delivery_job.clone())
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     CronExecution {
         job_id,
         job_name,

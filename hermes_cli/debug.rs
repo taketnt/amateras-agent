@@ -6,6 +6,7 @@ pub fn summary(log: &str, config: &Value, defaults: &Value) -> Value {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct LogSnapshot {
         path: Option<std::path::PathBuf>,
         tail_text: String,
@@ -14,6 +15,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct DebugShareResult {
         urls: serde_json::Map<String, serde_json::Value>,
         failures: Vec<serde_json::Value>,

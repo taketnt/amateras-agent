@@ -301,6 +301,7 @@ fn create_swarm_uncommitted(
     Ok(created)
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SwarmWorkerSpec {
         profile,
         title,
@@ -312,6 +313,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SwarmCreated {
         root_id,
         worker_ids,

@@ -37,6 +37,7 @@ pub const ROUTER: &[Route] = &[
 ];
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Target {
         home: std::path::PathBuf,
         profile: Option<String>,
@@ -45,6 +46,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Launch {
         pid: i64,
         outcome: String,

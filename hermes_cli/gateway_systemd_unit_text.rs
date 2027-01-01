@@ -288,6 +288,7 @@ pub fn repair_command(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SystemIdentity {
         username,
         group,

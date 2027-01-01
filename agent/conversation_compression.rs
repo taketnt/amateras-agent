@@ -199,6 +199,7 @@ pub(crate) fn recover_provider_window(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct CommitOutcome {
         compressed: Vec<serde_json::Value>,
         commit_started_at: f64,
@@ -211,6 +212,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct SummaryPhase {
         messages: Vec<serde_json::Value>,
         compressed: serde_json::Value => null,
@@ -222,6 +224,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct Attempt {
         snapshot: serde_json::Map<String, serde_json::Value>,
         generation: i64,

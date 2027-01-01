@@ -138,6 +138,7 @@ impl SearchIndexRebuildStatus {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SenderScope {
         source,
         user_id,
@@ -147,6 +148,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SearchContext {
         role,
         content,

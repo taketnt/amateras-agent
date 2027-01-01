@@ -175,6 +175,7 @@ fn notify(method: &str, params: Value) -> Value {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct DocState {
         version: i64 => 0,
         text: String => "",

@@ -301,6 +301,7 @@ pub fn install_distribution(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct EnvRequirement {
         name: String,
         description: String => "",

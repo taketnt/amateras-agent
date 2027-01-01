@@ -178,6 +178,7 @@ pub trait MemoryProvider: Send {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     MemoryMessage {
         role,
         text,

@@ -410,6 +410,7 @@ pub enum Snapshot {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ModelOutput {
         response_text,
         session_id,

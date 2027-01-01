@@ -92,6 +92,7 @@ pub fn application(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct WebappMount {
         dist: std::path::PathBuf,
         home: std::path::PathBuf,

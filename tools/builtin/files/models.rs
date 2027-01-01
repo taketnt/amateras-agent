@@ -220,6 +220,7 @@ impl SearchResult {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ReadResult {
         content: String => "",
         total_lines: i64 => 0,
@@ -243,6 +244,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct WriteResult {
         bytes_written: i64 => 0,
         dirs_created: bool => false,
@@ -256,6 +258,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct SearchMatch {
         path: String,
         line_number: i64,
@@ -265,6 +268,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct LintResult {
         success: bool => true,
         skipped: bool => false,
@@ -274,6 +278,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ExecuteResult {
         stdout: String => "",
         exit_code: i64 => 0,

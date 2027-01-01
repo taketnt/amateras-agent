@@ -271,6 +271,7 @@ impl Registry {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     RequiresSpec {
         app => false,
         min_version => null,

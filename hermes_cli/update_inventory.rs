@@ -282,6 +282,7 @@ pub fn match_runtime_outcomes(plan: &UpdatePlan, evidence: &Evidence) -> Vec<Val
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct RuntimeRecord {
         kind: String,
         profile: String,

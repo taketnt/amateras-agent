@@ -584,6 +584,7 @@ pub fn prune_tool_results_only(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct RouteOffloadVerdict {
         action: String,
         messages: serde_json::Value,

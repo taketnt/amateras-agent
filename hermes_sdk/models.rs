@@ -133,6 +133,7 @@ impl ModelFacts<'_> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ProviderRow {
         id,
         label,
@@ -144,6 +145,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ModelRoute {
         provider,
         model,

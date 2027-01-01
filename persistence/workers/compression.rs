@@ -74,6 +74,7 @@ pub trait WorkerCompressionRepository {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     WorkerCooldown {
         cooldown_until,
         error => null,
@@ -81,6 +82,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     WorkerCooldownSnapshot {
         session_exists,
         cooldown_until => null,

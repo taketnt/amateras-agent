@@ -316,6 +316,7 @@ impl DeliveryRouter<'_, '_> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     DeliveryTarget {
         platform,
         chat_id => null,

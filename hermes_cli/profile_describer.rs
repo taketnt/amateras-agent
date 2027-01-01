@@ -110,6 +110,7 @@ pub fn describe_profile(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct DescribeOutcome {
         profile_name: String,
         ok: bool,

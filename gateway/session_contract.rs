@@ -234,6 +234,7 @@ fn wire_states_and_actor_capabilities_are_profile_scoped() {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionActor {
         subject,
         profile_id,
@@ -243,6 +244,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionRef {
         profile_id,
         session_id,
@@ -250,6 +252,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     DetachedHoldWindow {
         first_detected_at,
         check_deadline_at,

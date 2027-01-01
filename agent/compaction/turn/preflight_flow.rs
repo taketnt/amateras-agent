@@ -532,6 +532,7 @@ pub fn compress_after_tool_results(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     CompactionOutcome {
         messages,
         active_system_prompt,
@@ -543,6 +544,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     IdleAdmission {
         tokens,
         floor_tokens,
@@ -551,6 +553,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct PostToolCompressionVerdict {
         end_turn: bool,
         messages: Vec<std::collections::BTreeMap<String, serde_json::Value>>,

@@ -188,6 +188,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct SessionScope {
         env_type: String,
         persistent: bool,
@@ -195,6 +196,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ApprovalVerdict {
         note: Option<String> => null,
         approved_run: bool => false,
@@ -202,6 +204,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ExecPlan {
         config: std::collections::BTreeMap<String, serde_json::Value>,
         env_type: String,

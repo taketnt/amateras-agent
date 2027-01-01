@@ -131,6 +131,7 @@ pub fn validate_opening(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Teardown {
         prefix: Vec<String>,
         client_env: std::collections::BTreeMap<String, String>,

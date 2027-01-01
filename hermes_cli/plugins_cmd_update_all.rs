@@ -72,6 +72,7 @@ pub fn cmd_update_all(host: &mut dyn PluginHost, args: &Value) -> Result<Value, 
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     UpdatePlan {
         movable => [],
         skipped => [],

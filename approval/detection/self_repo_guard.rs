@@ -313,6 +313,7 @@ pub fn requires_review(command: &str) -> bool {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct Heredoc {
         delimiter: String,
         strip_tabs: bool,

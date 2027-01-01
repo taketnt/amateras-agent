@@ -179,6 +179,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct CheckoutPlan {
         auto_stash_ref: Option<String>,
         commit_count: i64,
@@ -194,6 +195,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct UpdateOptions {
         pre_update_version: serde_json::Value,
         gw_input_fn: serde_json::Value,

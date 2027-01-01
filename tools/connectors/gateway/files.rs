@@ -278,6 +278,7 @@ pub fn execute_with_files(
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct FileSchema {
         schema: serde_json::Map<String, serde_json::Value>,
         downloadable: Option<bool>,

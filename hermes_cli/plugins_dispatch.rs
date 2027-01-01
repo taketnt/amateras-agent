@@ -312,6 +312,7 @@ impl Dispatch {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct RenderedPluginSystemPromptSection {
         id: String,
         content: String,

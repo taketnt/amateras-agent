@@ -111,6 +111,7 @@ impl<T> SessionFieldView<'_, T> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     PersistentState {
         approvals => null,
         update_prompt_pending => false,

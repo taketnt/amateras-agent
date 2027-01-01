@@ -331,6 +331,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct PreparedMedia {
         kind: String,
         path: String,
@@ -340,6 +341,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Probe {
         duration: Option<f64>,
         has_video: bool,

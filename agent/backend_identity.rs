@@ -61,6 +61,7 @@ impl BackendIdentity {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     BackendIdentity {
         provider => "",
         model => "",

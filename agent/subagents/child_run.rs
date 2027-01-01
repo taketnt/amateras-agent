@@ -85,6 +85,7 @@ impl ChildRun {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct SchemaOutcome {
         schema: Option<std::collections::BTreeMap<String, serde_json::Value>>,
         valid: Option<bool>,

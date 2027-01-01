@@ -499,6 +499,7 @@ impl Store {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct DbPathRef {
         db_path: std::path::PathBuf,
     }

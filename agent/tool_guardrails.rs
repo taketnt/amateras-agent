@@ -897,6 +897,7 @@ pub fn append_toolguard_guidance(result: Value, d: &ToolGuardrailDecision) -> Va
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ToolCallSignature {
         tool_name,
         args_hash,

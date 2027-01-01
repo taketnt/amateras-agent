@@ -318,6 +318,7 @@ impl Validation {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ToolValidationVerdict {
         action: String,
         result: Option<std::collections::BTreeMap<String, serde_json::Value>>,

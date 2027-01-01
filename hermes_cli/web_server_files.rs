@@ -29,6 +29,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ManagedFilesPolicy {
         default_path: std::path::PathBuf,
         locked_root: Option<std::path::PathBuf>,

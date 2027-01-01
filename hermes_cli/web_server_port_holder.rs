@@ -8,6 +8,7 @@ pub fn binds_overlap(held: SocketAddr, requested: SocketAddr) -> bool {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct GatewayHolder {
         control_home: std::path::PathBuf,
         api_origin: String,

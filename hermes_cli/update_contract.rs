@@ -116,6 +116,7 @@ pub fn record_refusal_receipt(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     UpdateRefusal {
         code,
         message,

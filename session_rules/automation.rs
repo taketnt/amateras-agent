@@ -284,6 +284,7 @@ pub fn folded_payload(mut payload: Value) -> Value {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct GoalContract {
         outcome: String => "",
         verification: String => "",

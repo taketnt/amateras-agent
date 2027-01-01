@@ -149,6 +149,7 @@ pub fn register_blueprint_suggestion(
     })
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     BlueprintSpec {
         skill_name,
         schedule,

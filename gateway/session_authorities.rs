@@ -182,6 +182,7 @@ impl<T> Drop for SessionAuthorities<T> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct LocalBot {
         name: String,
         home: std::path::PathBuf,

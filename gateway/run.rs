@@ -249,6 +249,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct GatewayModelContext {
         model: String,
         provider: String,

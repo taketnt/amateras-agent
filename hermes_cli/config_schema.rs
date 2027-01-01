@@ -196,6 +196,7 @@ pub fn validate_registered_sections(config: &Value) -> Vec<ConfigIssue> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct SchemaProblem {
         path: String,
         expected: String,

@@ -194,6 +194,7 @@ impl FileTickets {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     FileAuthority {
         target,
         homes,

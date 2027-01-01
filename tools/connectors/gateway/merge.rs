@@ -183,6 +183,7 @@ pub fn assemble_results(total: usize, groups: &[&[Value]]) -> Value {
     json!({"results":results,"success_count":total-errors,"error_count":errors,"total_count":total})
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PlannedCall {
         position,
         name,
@@ -193,6 +194,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     CallTrace {
         earlier_may_have_run => false,
         final_unresolved => false,

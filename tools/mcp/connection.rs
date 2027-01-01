@@ -237,6 +237,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct RetryBudget {
         initial_retries: i64 => 0,
         backoff: f64 => 1.0,

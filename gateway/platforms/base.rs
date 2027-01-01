@@ -594,6 +594,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct CachedMedia {
         path: String,
         media_type: String,
@@ -603,6 +604,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ExtractedResponse {
         text_content: String,
         images: Vec<serde_json::Value>,

@@ -185,6 +185,7 @@ pub fn commit_staged_monitor_state(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct MonitorOutcome {
         ok: bool,
         changed: bool => false,

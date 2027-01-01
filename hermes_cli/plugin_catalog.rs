@@ -210,6 +210,7 @@ pub fn filter_entries(entries: &[Value], query: &str) -> Vec<Value> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct RemovedEntry {
         name: String,
         repo: String => "",
@@ -219,6 +220,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct CatalogCapabilities {
         provides_tools: Vec<String> => [],
         provides_hooks: Vec<String> => [],
@@ -228,6 +230,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ReviewedScanFinding {
         pattern_id: String,
         file: String,

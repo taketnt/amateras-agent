@@ -242,6 +242,7 @@ pub fn is_coding_context(cwd: &Path, platform: &str, mode: &str) -> bool {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ContextProfile {
         name: String,
         toolset: Option<String> => null,
@@ -252,6 +253,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ProjectFacts {
         manifests,
         package_managers,

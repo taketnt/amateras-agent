@@ -190,6 +190,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct PreToolCallDirective {
         action: Option<String> => null,
         message: Option<String> => null,

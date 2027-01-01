@@ -30,6 +30,7 @@ impl ObserveWatch {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Admission {
         expires: f64,
         api_origin: String,

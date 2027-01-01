@@ -229,6 +229,7 @@ crate::native::records::record! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     PlatformPlan {
         start,
         restart,

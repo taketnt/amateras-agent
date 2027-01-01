@@ -389,6 +389,7 @@ impl GatewayStreamConsumer {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct Tick {
         got_done: bool => false,
         got_segment_break: bool => false,

@@ -31,6 +31,7 @@ pub fn last_template_visible_role(rows: &[Value]) -> Option<&str> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct TurnRequests {
         ask: std::collections::BTreeMap<String, serde_json::Value>,
         units: Vec<String>,

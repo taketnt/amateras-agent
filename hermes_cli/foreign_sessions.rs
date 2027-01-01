@@ -405,6 +405,7 @@ pub fn import_foreign_session(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ForeignSession {
         source: String,
         path: std::path::PathBuf,

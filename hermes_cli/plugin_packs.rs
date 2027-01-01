@@ -177,6 +177,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct PackInstallResult {
         display: String,
         ok: bool,

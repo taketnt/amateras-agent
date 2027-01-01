@@ -785,6 +785,7 @@ impl WireRepair {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ClassifiedErrorVerdict {
         action: String,
         result: Option<std::collections::BTreeMap<String, serde_json::Value>>,

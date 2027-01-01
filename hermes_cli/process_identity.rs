@@ -240,6 +240,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SpawnTag {
         install,
         purpose,

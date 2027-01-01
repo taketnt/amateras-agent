@@ -500,6 +500,7 @@ impl Catalog {
     }
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     AssetFile {
         path,
         size_bytes,

@@ -158,6 +158,7 @@ pub struct Services<'a> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Profiles {
         names,
         active,
@@ -165,6 +166,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     McpResult {
         ok,
         result => null,
@@ -175,6 +177,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SkillInfo {
         name,
         description,
@@ -193,6 +196,7 @@ crate::native::records::record! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct SessionInfo {
         session_id: String,
         source: String,
@@ -210,6 +214,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct SessionMessage {
         role: String,
         text: String,
@@ -220,6 +225,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct SessionUsage {
         session_id: String,
         model: Option<String>,
@@ -234,6 +240,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct SessionHit {
         session_id: String,
         role: String,
@@ -243,6 +250,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct CronJob {
         id: String,
         name: String,
@@ -261,6 +269,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     Choice {
         value,
         label,
@@ -269,6 +278,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     SessionOrigin {
         platform,
         chat_id,
@@ -280,6 +290,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ClientInfo {
         name => null,
         version => null,
@@ -288,6 +299,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ClientPresence {
         name => null,
         kind => null,
@@ -299,6 +311,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct BackendInfo {
         name: String,
         label: String,

@@ -32,6 +32,7 @@ pub fn decide(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct SyncState {
         manifest: std::collections::BTreeMap<String, String>,
         quiet: bool,

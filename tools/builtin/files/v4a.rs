@@ -201,6 +201,7 @@ pub fn apply_update(op: &PatchOperation, source: &str) -> Result<String, &'stati
     Ok(text)
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct HunkLine {
         prefix: String,
         content: String,

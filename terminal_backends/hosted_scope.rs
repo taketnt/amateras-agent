@@ -232,6 +232,7 @@ impl<B: HostedBackend> ScopedEnvironment<B> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     ProcessRef {
         sandbox,
         name,

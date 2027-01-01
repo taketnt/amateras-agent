@@ -50,6 +50,7 @@ pub fn start_refusal_since(home: &Path, asked_at: f64) -> Option<StartRefusal> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     StartRefusal {
         reason_code,
         detail,

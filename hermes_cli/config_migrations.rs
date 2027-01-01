@@ -548,12 +548,14 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct PrintNotice {
         message: String,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ClearEnv {
         names: Vec<String>,
         notice_template: String,
@@ -562,12 +564,14 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct StripSoulProtocol {
         quiet: bool => false,
     }
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct RemoveEnvIfEquals {
         name: String,
         value: String,

@@ -400,6 +400,7 @@ pub fn detect_recipe(root: &Path) -> Option<Value> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct Recipe {
         name: String,
         kind: String => "unknown",

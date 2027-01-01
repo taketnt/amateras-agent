@@ -252,6 +252,7 @@ pub fn apply_effort(request: &mut Value, edit: &Value, original: &Value) -> Resu
     Ok(())
 }
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     ReplyView {
         remaining => 32768,
         characters => 1048576,

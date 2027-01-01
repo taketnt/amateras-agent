@@ -201,6 +201,7 @@ pub fn resolve_ctrl_s(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     StashEntry {
         text,
         images => [],

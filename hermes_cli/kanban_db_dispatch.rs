@@ -171,6 +171,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct DispatchResult {
         reclaimed: i64 => 0,
         promoted: i64 => 0,
@@ -193,6 +194,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct DeadWorker {
         kind: String,
         code: Option<i64>,

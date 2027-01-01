@@ -305,6 +305,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct OsvCacheEntry {
         verdict: Option<String>,
         soft_expiry: f64,

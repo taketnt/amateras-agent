@@ -243,6 +243,7 @@ pub fn batch_full_text(description: &str, jobs: &[BatchJob]) -> (String, String)
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     BatchJob {
         index,
         summary,

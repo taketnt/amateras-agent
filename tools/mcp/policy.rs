@@ -389,6 +389,7 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct ToolCost {
         low: f64,
         high: f64,

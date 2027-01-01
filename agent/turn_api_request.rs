@@ -215,6 +215,7 @@ pub fn handle_refused_api_attempt(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ApiRequestBuild {
         action: String,
         api_messages: serde_json::Value,

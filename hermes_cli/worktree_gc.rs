@@ -136,6 +136,7 @@ pub fn worktrees_summary(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct TreeRecord {
         name: String,
         path: String,
@@ -149,6 +150,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct BranchRecord {
         name: String,
         verdict: String,
@@ -157,6 +159,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     pub struct ExternalTreeRecord {
         path: String,
         branch: String,

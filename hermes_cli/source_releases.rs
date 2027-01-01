@@ -104,6 +104,7 @@ pub fn resolve_source_release(
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct SourceTarget {
         requested_channel: String,
         channel: String,

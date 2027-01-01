@@ -69,6 +69,7 @@ pub fn worker_config_snapshot() -> Result<Option<Value>, &'static str> {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct SafeWorkerPolicy {
         pid: i64,
         safe_mode: bool,

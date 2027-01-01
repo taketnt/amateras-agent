@@ -707,6 +707,7 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 };
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct UserLayer {
         doc: serde_json::Value,
         version: Vec<serde_json::Value>,
@@ -716,6 +717,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct Changes {
         document: Option<serde_json::Map<String, serde_json::Value>> => null,
         set: std::collections::BTreeMap<String, serde_json::Value> => {},

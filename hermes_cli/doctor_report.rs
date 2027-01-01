@@ -128,6 +128,7 @@ pub fn warn_on_error(text: &str, detail: &str, err: &str, report: impl FnOnce(&s
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = false, keyword_only = false)
     Finding {
         issues => [],
         manual_issues => [],

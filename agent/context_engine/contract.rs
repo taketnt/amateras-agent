@@ -76,6 +76,7 @@ pub trait ContextEngine {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     TurnSnapshot {
         messages,
         usage,
@@ -89,6 +90,7 @@ crate::native::records::snapshot! {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     StockCounts {
         prompt,
         completion,

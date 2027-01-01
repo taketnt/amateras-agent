@@ -206,6 +206,7 @@ pub fn picker_row_suffix<'a>(row: &'a Value, model: &str) -> &'a str {
 }
 
 crate::native::records::snapshot! {
+    dataclass(frozen = true, keyword_only = false)
     pub struct UsageGauge {
         label: String,
         left_fraction: f64,

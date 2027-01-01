@@ -182,6 +182,16 @@ impl Transport {
                 return error(id, 4001, "permission_denied");
             }
         }
+        if matches!(method, "tools.list" | "toolsets.list")
+            || (method == "tools.show" && p.get("session_id").is_none())
+        {
+            if let Some(result) = host.toolset_list(&self.actor, method, p) {
+                return match result {
+                    Ok(value) => checked(spec, id, value),
+                    Err(e) => error(id, 4001, &e.reason),
+                };
+            }
+        }
         let explicit = self.explicit_media();
         let media = p["session_id"].as_str().and_then(|sid| self.media.get(sid));
         let job_cap = crate::gateway::session_ancillary::job_capability(method);

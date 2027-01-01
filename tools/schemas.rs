@@ -209,6 +209,7 @@ pub fn get_tool_definitions(
         }
     }
     let mut selection = registry.select(ctx, by_name);
+    selection.toolsets = key;
     selection.board_task = options.board_task.clone();
     selection.board_task.owned = worker;
     Ok(Definitions { tools, selection })

@@ -521,6 +521,16 @@ impl SessionTools<'_> {
         owner: impl Fn() -> ControlResult<()>,
     ) -> ControlResult {
         fields(p, &["session_id", "profile"])?;
+        self.read(a, p, owner, || self.sections(None))
+    }
+
+    pub(crate) fn read(
+        &self,
+        a: &AuthorityConnection,
+        p: &Value,
+        owner: impl Fn() -> ControlResult<()>,
+        project: impl FnOnce() -> Value,
+    ) -> ControlResult {
         let sid = a.session(p, "session:read")?;
         let scope = self.scope;
         let ctx = self.context;
@@ -543,20 +553,30 @@ impl SessionTools<'_> {
             Ok(())
         };
         check()?;
-        let rows = self.selection.definitions.iter().map(|(name, definition)| {
-            let group = self
-                .registry
-                .get_toolset_for_tool(name, &ctx.session_key)
-                .unwrap_or("unknown");
-            (
-                group,
-                name.as_str(),
-                definition["description"].as_str().unwrap_or_default(),
-            )
-        });
-        let result = tool_sections(rows);
+        let result = project();
         check()?;
         Ok(result)
+    }
+
+    pub(crate) fn sections(&self, visible: Option<&crate::tools::registry::Names>) -> Value {
+        let ctx = self.context;
+        let rows = self
+            .selection
+            .definitions
+            .iter()
+            .filter(|(name, _)| visible.is_none_or(|names| names.contains(*name)))
+            .map(|(name, definition)| {
+                let group = self
+                    .registry
+                    .get_toolset_for_tool(name, &ctx.session_key)
+                    .unwrap_or("unknown");
+                (
+                    group,
+                    name.as_str(),
+                    definition["description"].as_str().unwrap_or_default(),
+                )
+            });
+        tool_sections(rows)
     }
 }
 pub fn reload_skills(

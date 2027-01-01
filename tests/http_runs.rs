@@ -1532,3 +1532,144 @@ fn health_report_approval_wait() {
         .to_string()
         .contains(a["request_id"].as_str().unwrap()));
 }
+
+const RUNS: &str = "/v1/runs";
+fn submit_history(s: &mut Server, body: &Value, headers: &str) -> (Value, String) {
+    let (code, _, raw) = s.request(RUNS, headers, &body.to_string());
+    assert_eq!(code, 202, "{raw}");
+    let id = serde_json::from_str::<Value>(&raw).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let turn = read_turn(s);
+    respond(s);
+    let (code, _, events) = s.request(&format!("{RUNS}/{id}/events"), AUTH, "");
+    assert_eq!(code, 200);
+    assert!(events.contains("run.completed"));
+    (turn["messages"].clone(), id)
+}
+
+#[test]
+fn run_context_parts_and_roles() {
+    let mut s = Server::start();
+    let body = json!({"instructions":"answer briefly","input":[
+        {"role":"user","content":"first"},
+        {"role":"assistant","content":[{"type":"output_text","text":"reply"}]},
+        {"role":"user","content":["more",{"type":"input_text","text":"please"}]}]});
+    let (rows, _) = submit_history(&mut s, &body, AUTH);
+    assert_eq!(
+        rows,
+        json!([
+        {"role":"system","content":"answer briefly"},
+        {"role":"user","content":"first"},
+        {"role":"assistant","content":"reply"},
+        {"role":"user","content":"more\nplease"}])
+    );
+}
+#[test]
+fn run_context_explicit_wins() {
+    let mut s = Server::start();
+    let body = json!({"previous_response_id":"missing","conversation_history":[{"role":"assistant","content":"explicit"}],
+        "input":[{"role":"assistant","content":"ignored"},{"role":"user","content":"last"}]});
+    assert_eq!(
+        submit_history(&mut s, &body, AUTH).0,
+        json!([
+        {"role":"assistant","content":"explicit"},{"role":"user","content":"last"}])
+    );
+}
+#[test]
+fn run_context_empty_history_falls_back() {
+    let mut s = Server::start();
+    let body = json!({"conversation_history":[],"input":[{"role":"assistant","content":"before"},{"role":"user","content":"now"}]});
+    assert_eq!(submit_history(&mut s, &body, AUTH).0, body["input"]);
+}
+#[test]
+fn run_context_rejects_invalid_before_reservation() {
+    let mut s = Server::start();
+    let headers = format!("{AUTH}Idempotency-Key: invalid-context\r\n");
+    for body in [
+        json!({"input":[]}),
+        json!({"input":"  "}),
+        json!({"input":"x","store":true}),
+        json!({"input":"x","conversation":"a"}),
+        json!({"input":"x","stream":false}),
+        json!({"input":"x","instructions":42}),
+        json!({"input":"x","conversation_history":{}}),
+        json!({"input":"x","conversation_history":[{"role":"system","content":"hidden"}]}),
+        json!({"input":"x","conversation_history":[{"role":"assistant","content":"x","private":1}]}),
+        json!({"input":[{"role":"assistant","content":"only"}]}),
+        json!({"input":[{"role":"user","content":[{"type":"input_image","image_url":"file:///invalid"}]}]}),
+        json!({"input":[{"role":"tool","content":"ignored"},{"role":"user","content":"ok"}],"previous_response_id":"missing"}),
+    ] {
+        assert_eq!(
+            s.request(RUNS, &headers, &body.to_string()).0,
+            400,
+            "{body}"
+        );
+    }
+    submit_history(&mut s, &json!({"input":[{"content":"ok"}]}), &headers);
+}
+#[test]
+fn run_chain_previous_after_restart() {
+    let mut s = Server::start();
+    let parent = save_answer(&mut s, json!({"input":"first","store":true}), AUTH);
+    let mut s = s.restart("local-test");
+    let body = json!({"instructions":"short","previous_response_id":parent["id"],"conversation_history":[],
+        "input":[{"role":"user","content":"skip"},{"role":"user","content":"last"}]});
+    let (rows, _) = submit_history(&mut s, &body, AUTH);
+    assert_eq!(
+        rows,
+        json!([{"role":"system","content":"short"},{"role":"user","content":"first"},
+        {"role":"assistant","content":"ok"},{"role":"user","content":"last"}])
+    );
+}
+#[test]
+fn run_chain_parent_is_scoped() {
+    let mut s = Server::start();
+    let parent = save_answer(&mut s, json!({"input":"private","store":true}), AUTH);
+    let s = s.restart("different");
+    let body = json!({"input":"next","previous_response_id":parent["id"]});
+    let (code, _, data) = s.request(
+        RUNS,
+        "Authorization: Bearer different\r\n",
+        &body.to_string(),
+    );
+    assert_eq!(code, 404);
+    assert!(!data.contains("private"));
+}
+#[test]
+fn run_chain_replay_survives_parent_deletion() {
+    let mut s = Server::start();
+    let parent = save_answer(&mut s, json!({"input":"first","store":true}), AUTH);
+    read_turn(&mut s);
+    let headers = format!("{AUTH}Idempotency-Key: chain\r\n");
+    let body = json!({"previous_response_id":parent["id"],"input":"second"});
+    let (_, id) = submit_history(&mut s, &body, &headers);
+    assert_eq!(s.method("DELETE", &response_path(&parent), AUTH, "").0, 200);
+    let s = s.restart("local-test");
+    let (code, h, data) = s.request(RUNS, &headers, &body.to_string());
+    assert_eq!(code, 202);
+    assert!(h.contains("idempotency-replayed: true") && data.contains(&id));
+    assert_eq!(s.request(RUNS, AUTH, &body.to_string()).0, 404);
+}
+#[test]
+fn run_chain_key_binds_ignored_context() {
+    let mut s = Server::start();
+    let headers = format!("{AUTH}Idempotency-Key: full-context\r\n");
+    let body = json!({"input":[{"role":"assistant","content":"unused"},{"role":"user","content":"now"}],
+        "previous_response_id":"ignored","conversation_history":[{"role":"user","content":"private-prior-marker"}],"instructions":"private-system-marker"});
+    submit_history(&mut s, &body, &headers);
+    let s = s.restart("local-test");
+    for pointer in [
+        "/input/0/content",
+        "/previous_response_id",
+        "/conversation_history/0/content",
+        "/instructions",
+    ] {
+        let mut changed = body.clone();
+        *changed.pointer_mut(pointer).unwrap() = json!("changed");
+        assert_eq!(s.request(RUNS, &headers, &changed.to_string()).0, 409);
+    }
+    let db = std::fs::read(s.2.join("runs_idempotency.db")).unwrap();
+    assert!(!String::from_utf8_lossy(&db).contains("private-"));
+}

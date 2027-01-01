@@ -434,7 +434,7 @@ impl Run {
 
     fn execute(
         &self,
-        body: Value,
+        input: String,
         history: Vec<Value>,
         save: Option<super::api_server_openai_routes::CompletionRequest>,
         store: Arc<Store>,
@@ -447,7 +447,7 @@ impl Run {
             ..Agent::default()
         };
         let mut provider = Stdio::with_stream_events(|event| self.publish_progress(event));
-        let result = agent.turn(body["input"].as_str().unwrap(), &mut provider, 12);
+        let result = agent.turn(&input, &mut provider, 12);
         let mut fields = match result {
             Ok(answer) => terminal_run_status(&json!({"final_response":answer})),
             Err(e) if e == "turn interrupted" => terminal_run_status(&json!({"interrupted":true})),
@@ -552,7 +552,9 @@ impl Runs {
         key: Option<String>,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
-        self.admit_turn(body, None, key, actor)
+        let request = super::api_server_openai_routes::CompletionRequest::parse_run(&body)
+            .map_err(|reason| (400, reason))?;
+        self.admit_turn(body, &request, key, actor)
     }
 
     pub fn stored_response(&self, id: &str, delete: bool) -> Result<Value, Failure> {
@@ -577,26 +579,18 @@ impl Runs {
         key: Option<String>,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
-        self.admit_turn(json!({"input":request.input}), Some(request), key, actor)
+        self.admit_turn(json!({"input":request.input}), request, key, actor)
     }
 
     fn admit_turn(
         &mut self,
         body: Value,
-        request: Option<&super::api_server_openai_routes::CompletionRequest>,
+        request: &super::api_server_openai_routes::CompletionRequest,
         key: Option<String>,
         actor: &Actor,
     ) -> Result<(Value, bool), Failure> {
-        // Refuse unimplemented session/model options instead of silently dropping them.
-        let input = wire_inputs::Body(&body).input();
-        if body.as_object().map(|o| o.len()) != Some(1)
-            || !input.is_string()
-            || run_user_message(input).is_err()
-        {
-            return Err((400, "invalid_request"));
-        }
         let mut identity = json!({"body":body,"gateway_session_key":""});
-        if let Some(id) = request.and_then(|r| r.context_id.as_deref()) {
+        if let Some(id) = request.context_id.as_deref() {
             identity["context_id"] = json!(id);
         }
         let fp = format!("{:x}", Sha256::digest(identity.to_string().as_bytes()));
@@ -632,48 +626,46 @@ impl Runs {
         if self.busy() {
             return Err((429, "run_busy"));
         }
-        let mut history = request.map(|r| r.history.clone()).unwrap_or_default();
-        if let Some(r) = request {
-            // Resolve the head only for a new admission. Replaying a completed
-            // request must never move an active conversation backwards.
-            let prior = if r.explicit_history {
-                None
-            } else if let Some(parent) = &r.previous {
-                Some(
-                    self.store
-                        .response(parent, true)
-                        .map_err(|_| STORAGE)?
-                        .ok_or((404, "previous_response_not_found"))?,
-                )
-            } else if let Some(name) = &r.conversation {
-                self.store.conversation_history(name).map_err(|_| STORAGE)?
-            } else {
-                None
-            };
-            if let Some(prior) = prior {
-                let system = history
-                    .first()
-                    .is_some_and(|m| m["role"] == "system")
-                    .then(|| history.remove(0));
-                history.splice(0..0, prior.as_array().ok_or(STORAGE)?.iter().cloned());
-                if r.truncate {
-                    super::api_server::auto_truncate_response_history(
-                        &mut history,
-                        super::api_server::RESPONSES_AUTO_TRUNCATION_HISTORY_LIMIT,
-                    );
-                }
-                if let Some(row) = system {
-                    history.insert(0, row);
-                }
+        let mut history = request.history.clone();
+        // Resolve the head only for a new admission. Replaying a completed
+        // request must never move an active conversation backwards.
+        let prior = if request.explicit_history {
+            None
+        } else if let Some(parent) = &request.previous {
+            Some(
+                self.store
+                    .response(parent, true)
+                    .map_err(|_| STORAGE)?
+                    .ok_or((404, "previous_response_not_found"))?,
+            )
+        } else if let Some(name) = &request.conversation {
+            self.store.conversation_history(name).map_err(|_| STORAGE)?
+        } else {
+            None
+        };
+        if let Some(prior) = prior {
+            let system = history
+                .first()
+                .is_some_and(|m| m["role"] == "system")
+                .then(|| history.remove(0));
+            history.splice(0..0, prior.as_array().ok_or(STORAGE)?.iter().cloned());
+            if request.truncate {
+                super::api_server::auto_truncate_response_history(
+                    &mut history,
+                    super::api_server::RESPONSES_AUTO_TRUNCATION_HISTORY_LIMIT,
+                );
             }
-            if history.len() > 4096
-                || serde_json::to_vec(&history).map_err(|_| STORAGE)?.len() > 4 * 1024 * 1024
-            {
-                return Err((413, "history_too_large"));
+            if let Some(row) = system {
+                history.insert(0, row);
             }
         }
-        let save = request.filter(|r| r.store).map(|r| {
-            let mut copy = r.clone();
+        if history.len() > 4096
+            || serde_json::to_vec(&history).map_err(|_| STORAGE)?.len() > 4 * 1024 * 1024
+        {
+            return Err((413, "history_too_large"));
+        }
+        let save = request.store.then(|| {
+            let mut copy = request.clone();
             copy.history = history.clone();
             copy
         });
@@ -706,11 +698,12 @@ impl Runs {
             .reserve(key.as_deref(), &fp, &state)
             .map_err(|_| STORAGE)?;
 
+        let input = request.input.clone();
         let worker = run.clone();
         let store = self.store.clone();
         self.current = Some(run.clone());
         if std::thread::Builder::new()
-            .spawn(move || worker.execute(body, history, save, store, gate))
+            .spawn(move || worker.execute(input, history, save, store, gate))
             .is_err()
         {
             let mut live = run.state.lock().unwrap();

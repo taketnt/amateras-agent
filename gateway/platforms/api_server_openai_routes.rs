@@ -711,6 +711,23 @@ pub struct CompletionRequest {
 }
 impl CompletionRequest {
     pub fn parse(body: &Value, chat: bool) -> Result<Self, &'static str> {
+        Self::parse_local(body, chat, false)
+    }
+
+    pub(super) fn parse_run(body: &Value) -> Result<Self, &'static str> {
+        let invalid = "invalid_request";
+        if body.as_object().ok_or(invalid)?.keys().any(|k| {
+            !matches!(
+                k.as_str(),
+                "input" | "instructions" | "conversation_history" | "previous_response_id"
+            )
+        }) {
+            return Err(invalid);
+        }
+        Self::parse_local(body, false, true).map_err(|_| invalid)
+    }
+
+    fn parse_local(body: &Value, chat: bool, run: bool) -> Result<Self, &'static str> {
         let invalid = "unsupported_request";
         let field = if chat { "messages" } else { "input" };
         let mut stream = false;
@@ -796,7 +813,10 @@ impl CompletionRequest {
         if let Some(id) = previous {
             context["previous_response_id"] = id.into();
         }
-        let context_id = if store
+        let context_id = if run {
+            // Runs bind the complete wire body, including overridden history.
+            None
+        } else if store
             || conversation.is_some()
             || previous.is_some()
             || rows.len() > 1
@@ -821,8 +841,18 @@ impl CompletionRequest {
             .as_object_mut()
             .unwrap()
             .remove("previous_response_id");
+        // Runs use earlier input rows only when neither history source wins.
+        // Responses instead append earlier rows to the selected history.
+        let explicit_history = body["conversation_history"]
+            .as_array()
+            .is_some_and(|v| !v.is_empty());
+        let messages = if run && (explicit_history || previous.is_some()) {
+            rows.last().map(std::slice::from_ref).ok_or(invalid)?
+        } else {
+            &rows
+        };
         let mut prepared =
-            super::api_server_response_admissions::prepare_context(&context, &rows, None, "")
+            super::api_server_response_admissions::prepare_context(&context, messages, None, "")
                 .map_err(|_| invalid)?;
         let input = required_inputs::Context(&prepared)
             .user_message()
@@ -844,9 +874,7 @@ impl CompletionRequest {
             store,
             previous: previous.map(str::to_owned),
             conversation: conversation.map(str::to_owned),
-            explicit_history: body["conversation_history"]
-                .as_array()
-                .is_some_and(|rows| !rows.is_empty()),
+            explicit_history,
             truncate: body["truncation"] == "auto",
             history,
             context_id,

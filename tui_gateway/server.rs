@@ -221,6 +221,15 @@ impl Transport {
                 .actor
                 .session(p, "session:read")
                 .and_then(|_| host.approval_replay(&self.actor, p, method == "approval.received")),
+            "tools.show" if p.get("session_id").is_some() => {
+                self.actor.session(p, "session:read").and_then(|_| {
+                    host.session_tools(&self.actor, p).unwrap_or_else(|| {
+                        Err(crate::gateway::session_contract::AuthorityRefusal::new(
+                            "unknown_method",
+                        ))
+                    })
+                })
+            }
             "skills.reload" => self
                 .actor
                 .session(p, "session:control")

@@ -47,7 +47,7 @@ pub fn detect_components(local: &LocalArtifacts, fallback: &str) -> Value {
             && (manifest["provides_locales"] == true
                 || !strings(&manifest["provides_locales"]).is_empty()));
     let agent = (yaml && payload) || has("plugin.json");
-    let desktop = has("plugin.js") || has("desktop/plugin.js");
+    let desktop = super::desktop_plugin_halves::desktop_source(&local.files).is_some();
     let name = agent.then(|| {
         yaml.then(|| manifest_name(manifest))
             .flatten()
@@ -59,9 +59,14 @@ pub fn detect_components(local: &LocalArtifacts, fallback: &str) -> Value {
             .unwrap_or(fallback)
     });
     let mut result = json!({"agent":agent,"desktop":desktop,"agent_name":name});
-    if agent && yaml && manifest.get("capabilities").is_some() {
-        result["capabilities"] =
-            json!({"declared":true,"requested":strings(&manifest["capabilities"])});
+    if agent && yaml {
+        let disclosure = super::plugin_capabilities::capability_disclosure(manifest);
+        if disclosure["declared"]
+            .as_array()
+            .is_some_and(|v| !v.is_empty())
+        {
+            result["capabilities"] = disclosure;
+        }
     }
     result
 }
@@ -131,6 +136,161 @@ crate::native::inputs::required! {
     Result {
         ok,
     }
+}
+
+/// A source is resolved from a single authenticated inventory. Browser parameters
+/// never provide file names, manifest contents, verification flags or digests.
+pub struct ReviewedSource<'a> {
+    pub(crate) snapshot: &'a Value,
+    pub(crate) name: &'a str,
+    pub(crate) staged: &'a Value,
+    pub(crate) files: BTreeSet<String>,
+    pub(crate) catalog: bool,
+    pub(crate) report: Value,
+}
+impl ReviewedSource<'_> {
+    pub fn report(&self) -> &Value {
+        &self.report
+    }
+}
+
+pub(crate) fn text_param<'a>(v: &'a Value, k: &str) -> Result<&'a str, &'static str> {
+    match &v[k] {
+        Value::Null => Ok(""),
+        Value::String(s) => Ok(s.trim()),
+        _ => Err("invalid_params"),
+    }
+}
+
+fn source_id(v: &Value) -> Result<String, &'static str> {
+    let repo = v["repo"].as_str().ok_or("invalid_source")?;
+    if repo.contains(['@', '#', '?']) || !(v["subdir"].is_null() || v["subdir"].is_string()) {
+        return Err("invalid_source");
+    }
+    super::plugins_cmd_git::canonical_source(repo, v["subdir"].as_str())
+}
+
+pub fn review_source<'a>(
+    snapshot: &'a Value,
+    params: &Value,
+    catalog: &[Value],
+    removed: &[Value],
+    platform: &str,
+) -> Result<ReviewedSource<'a>, &'static str> {
+    use super::{
+        plugin_catalog::{match_removed, valid_name},
+        plugins_cmd_git::normalize_exact_revision,
+    };
+    super::plugins_cmd_install::snapshot_generation(snapshot)?;
+    let id = text_param(params, "identifier")?;
+    let repo = text_param(params, "repo")?;
+    let label = text_param(params, "catalog_name")?;
+    let ident = if id.is_empty() { repo } else { id };
+    let label = if label.is_empty() && valid_name(ident) {
+        ident
+    } else {
+        label
+    };
+    let candidates = snapshot["staged"].as_object().ok_or("source_unavailable")?;
+    let (name, staged, curated) = if !label.is_empty() {
+        let pin = resolve_catalog_name(catalog, removed, label, platform)?;
+        let (name, row) = candidates
+            .get_key_value(label)
+            .ok_or("source_unavailable")?;
+        if source_id(&pin)? != source_id(row)?
+            || row["class"] != "catalog"
+            || row["catalog_pin"] != pin["sha"]
+            || row["revision"] != pin["sha"]
+        {
+            return Err("source_moved");
+        }
+        (name, row, true)
+    } else {
+        if ident.is_empty() || (!repo.is_empty() && repo != ident) {
+            return Err("invalid_source");
+        }
+        let (url, subdir) = ident
+            .split_once('#')
+            .map_or((ident, None), |(u, d)| (u, Some(d)));
+        if url.contains(['@', '?']) {
+            return Err("invalid_source");
+        }
+        let source = super::plugins_cmd_git::canonical_source(url, subdir)?;
+        let mut found = candidates
+            .iter()
+            .filter(|(_, v)| source_id(v).as_ref() == Ok(&source));
+        let (name, row) = found.next().ok_or("source_unavailable")?;
+        if found.next().is_some() || row["class"] != "git" {
+            return Err("ambiguous_source");
+        }
+        (name, row, false)
+    };
+    let repo = staged["repo"].as_str().ok_or("invalid_source")?;
+    if !adopted(name)
+        || match_removed(name, removed).is_some()
+        || match_removed(repo, removed).is_some()
+        || staged["local"] != true
+        || staged["verified"] != true
+        || staged["revoked"] != false
+        || super::desktop_plugin_halves::digest(staged, "digest").is_none()
+    {
+        return Err("source_unavailable");
+    }
+    let revision = normalize_exact_revision(staged["revision"].as_str().unwrap_or(""))?;
+    for key in ["ref", "inspected_sha"] {
+        let requested = text_param(params, key)?;
+        if !requested.is_empty() && normalize_exact_revision(requested)? != revision {
+            return Err("source_moved");
+        }
+    }
+    let files = staged["files"]
+        .as_array()
+        .ok_or("missing_inventory")?
+        .iter()
+        .map(|v| {
+            v.as_str()
+                .filter(|p| {
+                    !p.is_empty()
+                        && !p.contains(['\\', ':'])
+                        && !p.chars().any(char::is_control)
+                        && p.split('/').all(|s| !matches!(s, "" | "." | ".."))
+                })
+                .map(String::from)
+                .ok_or("invalid_inventory")
+        })
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    let local = LocalArtifacts {
+        files,
+        yaml_manifest: staged["manifest"].clone(),
+        portable_manifest: staged["manifest"].clone(),
+        locales_directory: staged["locales_directory"] == true,
+        sha: revision,
+    };
+    let mut report = detect_components(&local, name);
+    if report["agent"] != true && report["desktop"] != true {
+        return Err("missing_components");
+    }
+    if report["agent"] == true
+        && (report["agent_name"] != name.as_str() || staged["manifest"]["name"] != name.as_str())
+    {
+        return Err("manifest_mismatch");
+    }
+    report["sha"] = json!(local.sha);
+    report["ok"] = json!(true);
+    report["insecure"] = json!(false);
+    report["warnings"] = json!([]);
+    if report["desktop"] == true {
+        let folder = desktop_folder_name(repo, staged["subdir"].as_str().unwrap_or_default());
+        report["desktop_name"] = json!(super::desktop_plugin_install::checked_name(&folder)?);
+    }
+    Ok(ReviewedSource {
+        snapshot,
+        name,
+        staged,
+        files: local.files,
+        catalog: curated,
+        report,
+    })
 }
 
 #[cfg(test)]

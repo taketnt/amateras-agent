@@ -238,6 +238,10 @@ impl Transport {
                         "settings"
                             | "toggle"
                             | "auto_update"
+                            | "inspect"
+                            | "install"
+                            | "install_desktop"
+                            | "remove_desktop"
                             | "check"
                             | "update"
                             | "update_all"
@@ -245,7 +249,7 @@ impl Transport {
                     )
                 ) =>
             {
-                let cap = if p["action"] == "check"
+                let cap = if matches!(p["action"].as_str(), Some("check" | "inspect"))
                     || (p["action"] == "auto_update" && p["enable"].is_null())
                 {
                     "session:read"
@@ -418,6 +422,19 @@ impl Transport {
         };
         let result = match result {
             Ok(value) => value,
+            Err(e)
+                if method == "plugins.manage"
+                    && matches!(
+                        p["action"].as_str(),
+                        Some("install" | "install_desktop" | "remove_desktop")
+                    )
+                    && matches!(
+                        e.reason.as_str(),
+                        "exists" | "source_moved" | "plugin_operation_failed" | "paired_desktop"
+                    ) =>
+            {
+                return error(id, 5026, &e.reason)
+            }
             Err(e) => return error(id, 4001, &e.reason),
         };
         let response = checked(spec, id, result);

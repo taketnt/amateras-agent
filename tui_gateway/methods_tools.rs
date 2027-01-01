@@ -1083,10 +1083,18 @@ impl<H: Handler, O: PluginOwner> Handler for WithPluginPreferences<'_, H, O> {
         Ok(result)
     }
     fn plugin_preferences(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
-        if p["action"] != "check" && (p["action"] != "auto_update" || !p["enable"].is_null()) {
+        if !matches!(p["action"].as_str(), Some("check" | "inspect"))
+            && (p["action"] != "auto_update" || !p["enable"].is_null())
+        {
             a.authorize("session:control", p)?;
         }
         let g = self.generation(a, p)?;
+        if matches!(
+            p["action"].as_str(),
+            Some("inspect" | "install" | "install_desktop" | "remove_desktop")
+        ) {
+            return self.installation(a, p, g);
+        }
         if matches!(
             p["action"].as_str(),
             Some("check" | "update" | "update_all" | "remove")
@@ -1339,5 +1347,118 @@ impl<H, O: PluginOwner> WithPluginPreferences<'_, H, O> {
         }
         self.recheck(a, p, g)?;
         Ok(json!({"results":results,"skipped":plan.skipped,"current":plan.current}))
+    }
+}
+
+impl<H, O: PluginOwner> WithPluginPreferences<'_, H, O> {
+    fn installation(&mut self, a: &AuthorityConnection, p: &Value, g: u64) -> ControlResult {
+        use crate::hermes_cli::{
+            desktop_plugin_install::{desktop_install_plan, desktop_removal_plan},
+            plugins_cmd_inspect::review_source,
+            plugins_cmd_install::agent_install_plan,
+        };
+        let action = field(p, "action");
+        let mut allowed = vec!["profile", "action"];
+        if action == "remove_desktop" {
+            allowed.extend(["name", "force"])
+        } else {
+            allowed.extend(["identifier", "repo", "catalog_name", "ref"]);
+            if action != "inspect" {
+                allowed.push("force")
+            }
+            if action == "install" {
+                allowed.extend(["enable", "inspected_sha", "capability_consent"])
+            }
+        }
+        plugin_fields(p, &allowed)?;
+        for key in ["force", "enable"] {
+            if !p[key].is_null() && !p[key].is_boolean() {
+                return Err(invalid());
+            }
+        }
+        let has_name = |key| !field(p, key).trim().is_empty();
+        if action == "remove_desktop" {
+            if !has_name("name") {
+                return Err(invalid());
+            }
+        } else if !["identifier", "repo", "catalog_name"]
+            .into_iter()
+            .any(has_name)
+        {
+            return Err(invalid());
+        }
+        let refused = |reason: &'static str| match reason {
+            "exists" | "source_moved" | "paired_desktop" => AuthorityRefusal::new(reason),
+            _ => maintenance_error(),
+        };
+        let snapshot = self.snapshot()?;
+        self.recheck(a, p, g)?;
+        let plan = if action == "remove_desktop" {
+            desktop_removal_plan(&snapshot, field(p, "name"), p["force"] == true)
+                .map_err(refused)?
+        } else {
+            let source = review_source(
+                &snapshot,
+                p,
+                self.catalog.entries,
+                self.removed,
+                &self.catalog.facts.os_family,
+            );
+            if action == "inspect" {
+                return Ok(match source {
+                    Ok(source) => source.report().clone(),
+                    Err(_) => {
+                        json!({"ok":false,"agent":false,"desktop":false,"warnings":[],"insecure":false,
+                        "error":"Verified plugin source unavailable"})
+                    }
+                });
+            }
+            let source = source.map_err(refused)?;
+            if action == "install" {
+                if self.installed.entries.iter().any(|e| {
+                    e["name"] == source.name
+                        && (!matches!(e["source"].as_str(), Some("user" | "git"))
+                            || snapshot["installed"][source.name].is_null())
+                }) {
+                    return Err(AuthorityRefusal::new("exists"));
+                }
+                agent_install_plan(&source, p).map_err(refused)?
+            } else {
+                desktop_install_plan(&source, p).map_err(refused)?
+            }
+        };
+        let reloaded = self.publish_local(a, p, g, &snapshot, &plan).map_err(|e| {
+            if e.reason == "revision_conflict" && action != "remove_desktop" {
+                AuthorityRefusal::new("source_moved")
+            } else {
+                e
+            }
+        })?;
+        let name = field(&plan, "name");
+        let mut result = json!({"ok":true,"plugin_name":name,"warnings":[]});
+        if action != "remove_desktop" {
+            result["sha"] = plan["revision"].clone();
+        }
+        if action == "install" {
+            // The request is not evidence of successful activation. Use only
+            // the owner's refreshed inventory, with an exact registry key.
+            let enabled =
+                find_plugin_entry(&self.installed.entries, &self.installed.installs, name)
+                    .filter(|e| e["name"] == name)
+                    .is_some_and(|e| {
+                        self.row(e["key"].as_str().unwrap_or(name))["status"] == "enabled"
+                    });
+            result["enabled"] = json!(enabled);
+            result["gateway_reloaded"] = json!(reloaded);
+            result["restart_required"] = json!(enabled && !reloaded);
+        } else {
+            result["path"] = plan["path"].clone();
+            if action == "install_desktop" {
+                result["paired_with_agent"] = json!(plan["package"].is_string())
+            } else {
+                result["unpaired_from"] = plan["unpaired_from"].clone()
+            }
+        }
+        Ok(result)
     }
 }

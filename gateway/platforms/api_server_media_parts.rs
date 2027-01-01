@@ -88,6 +88,27 @@ pub(super) fn validate_local_image(part: &Value) -> Result<(), &'static str> {
     }
     Ok(())
 }
+/// Inline audio is passed to the selected provider unchanged. Never
+/// resolve file IDs or remote URLs and never silently ignore extra fields.
+pub(super) fn validate_local_audio(part: &Value) -> Result<(), &'static str> {
+    let invalid = "unsupported_request";
+    let fields = part.as_object().ok_or(invalid)?;
+    if fields.len() != 2 {
+        return Err(invalid);
+    }
+    if let Some(raw) = fields.get("input_audio") {
+        if raw
+            .as_object()
+            .is_none_or(|m| m.len() != 2 || !m.contains_key("data") || !m.contains_key("format"))
+        {
+            return Err(invalid);
+        }
+    } else if !part["audio_url"].is_string() {
+        return Err(invalid);
+    }
+    // The normalizer checks format and base64 during message conversion.
+    Ok(())
+}
 fn valid_base64(s: &str) -> bool {
     let core = s.trim_end_matches('=');
     !core.is_empty()

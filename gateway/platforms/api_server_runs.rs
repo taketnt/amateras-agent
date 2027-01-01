@@ -576,6 +576,7 @@ impl Run {
         store: Arc<Store>,
         gate: Gate,
     ) {
+        let started = std::time::Instant::now();
         let mut agent = Agent {
             tool_observer: Some(self.clone()),
             approvals: gate,
@@ -693,6 +694,12 @@ impl Run {
                 let _ = store.update_status(state, None);
             }
         }
+        // Publish the sample before waking a waiter that might immediately probe health.
+        store
+            .metrics
+            .lock()
+            .unwrap()
+            .record(now(), &usage, started.elapsed());
         for ((_, follower), mut outcome) in live.attached.iter().zip(outcomes) {
             if failed {
                 outcome["status"] = "interrupted".into();
@@ -988,6 +995,9 @@ impl TranscriptBinding {
 }
 
 pub(super) struct Runs {
+    audio: bool,
+    max_concurrent: usize,
+    bound: std::net::SocketAddr,
     queue: Arc<Mutex<Dispatcher>>,
     policy: Policy,
     remember: bool,
@@ -996,14 +1006,31 @@ pub(super) struct Runs {
 pub(super) type Failure = (u16, &'static str);
 const STORAGE: Failure = (503, "run_store_unavailable");
 impl Runs {
-    fn busy(&self) -> bool {
-        self.queue.lock().unwrap().busy()
+    pub(super) fn health(&self) -> (bool, bool, Value) {
+        let (busy, queued) = {
+            let queue = self.queue.lock().unwrap();
+            (queue.busy(), queue.waiting.len())
+        };
+        let count = self.store.receipt_count();
+        let mut status = self.store.metrics.lock().unwrap().snapshot(now());
+        status["state"] = "connected".into();
+        status["host"] = self.bound.ip().to_string().into();
+        status["port"] = self.bound.port().into();
+        status["stored_runs"] = count.into();
+        status["active_runs"] = usize::from(busy).into();
+        status["queued_runs"] = queued.into();
+        (busy, count.is_some(), status)
     }
-    pub(super) fn health(&self) -> (bool, bool) {
-        (self.busy(), self.store.readable())
-    }
-    pub fn open(token: &str) -> Result<Self, String> {
+    pub fn open(
+        token: &str,
+        bound: std::net::SocketAddr,
+        max_concurrent: usize,
+        audio: bool,
+    ) -> Result<Self, String> {
         Ok(Self {
+            bound,
+            audio,
+            max_concurrent,
             queue: Default::default(),
             policy: Policy::gateway_policy()?,
             remember: match std::env::var("AMATERAS_REMEMBER_APPROVALS") {
@@ -1089,8 +1116,9 @@ impl Runs {
         actor: &Actor,
         binding: &TranscriptBinding,
     ) -> Result<(Value, bool), Failure> {
-        let request = super::api_server_openai_routes::CompletionRequest::parse_run(&body)
-            .map_err(|reason| (400, reason))?;
+        let request =
+            super::api_server_openai_routes::CompletionRequest::parse_run(&body, self.audio)
+                .map_err(|reason| (400, reason))?;
         binding.apply(&mut body, "runs");
         self.admit_turn(body, &request, headers, actor)
     }
@@ -1164,8 +1192,9 @@ impl Runs {
         if input["input"].is_array() {
             input["input"] = json!([{"role":"user","content":input["input"]}]);
         }
-        let request = super::api_server_openai_routes::CompletionRequest::parse_run(&input)
-            .map_err(|s| (400, s))?;
+        let request =
+            super::api_server_openai_routes::CompletionRequest::parse_run(&input, self.audio)
+                .map_err(|s| (400, s))?;
         let actor = Actor::local_operator();
         let (receipt, replayed) = self.admit_turn(
             json!({"api_session_id":id,"turn":turn}),
@@ -1220,6 +1249,21 @@ impl Runs {
             return Err((503, "provider_disconnected"));
         }
         let busy = queue.busy();
+        // Count admitted work before modifying the head or reserving a key.
+        // Disabling the configurable cap keeps the stdio queue bound intact.
+        if busy && self.max_concurrent > 0 {
+            let active = queue.current.as_ref().map_or(0, |run| {
+                let live = run.state.lock().unwrap();
+                if live.terminal() {
+                    0
+                } else {
+                    1 + live.attached.len()
+                }
+            });
+            if active + queue.waiting.len() >= self.max_concurrent {
+                return Err((429, "rate_limit_exceeded"));
+            }
+        }
         if busy && !queue_requested {
             return Err((429, "run_busy"));
         }
@@ -1277,6 +1321,10 @@ impl Runs {
             if let Some(row) = system {
                 history.insert(0, row);
             }
+        }
+        // A restart can change the provider mode while stored turns remain.
+        if !self.audio && super::api_server_media_parts::messages_carry_audio(&history) {
+            return Err((400, "unsupported_content_type"));
         }
         if history.len() > 4096
             || serde_json::to_vec(&history).map_err(|_| STORAGE)?.len() > 4 * 1024 * 1024
@@ -1429,6 +1477,11 @@ impl Runs {
             head.stop_locked(live);
         }
         drop(locked);
+        // Pass the listener's native capability to outbound media preparation
+        // only. Keep it out of persisted session options and steer identity.
+        if self.audio {
+            options["supports_audio"] = true.into();
+        }
         let work = Work {
             run: run.clone(),
             input: request.input.clone(),

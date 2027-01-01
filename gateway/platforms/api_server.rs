@@ -389,11 +389,17 @@ fn transcript_header(reply: &mut Reply, binding: &super::api_server_runs::Transc
         }
     }
 }
-fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply, Failure> {
+fn completion(
+    req: &mut Request,
+    runs: &Mutex<Runs>,
+    chat: bool,
+    settings: &ListenerSettings,
+) -> Result<Reply, Failure> {
     use super::api_server_openai_routes::CompletionRequest;
     let headers = AdmissionHeaders::parse(req)?;
     let (body, binding) = bound_input(req, chat)?;
-    let options = CompletionRequest::parse(&body, chat).map_err(|reason| (400, reason))?;
+    let options = CompletionRequest::parse_local(&body, chat, false, settings.audio)
+        .map_err(|reason| (400, reason))?;
     let slot = WaitSlot::acquire()?;
     let actor = crate::gateway::approval_actor::Actor::local_operator();
     let (run, replayed) = {
@@ -409,16 +415,7 @@ fn completion(req: &mut Request, runs: &Mutex<Runs>, chat: bool) -> Result<Reply
             .initial_frames(&run.snapshot())
             .map_err(|_| (500, "invalid_run"))?;
         // Replays describe a committed answer, not a new tool invocation.
-        let progress = chat
-            && !replayed
-            && std::env::var("AMATERAS_API_SERVER_TOOL_PROGRESS_EVENTS")
-                .map(|value| {
-                    super::api_server_request_options::coerce_request_bool(
-                        &Value::String(value),
-                        true,
-                    )
-                })
-                .unwrap_or(true);
+        let progress = chat && !replayed && settings.progress;
         let reader = CompletionBody {
             response_cursor: (!chat && !replayed).then_some(0),
             cursor: -1,
@@ -494,16 +491,72 @@ pub(super) fn normalize_chat_content(input: &Value, depth: u8) -> String {
 
 const MODEL_ID: &str = super::api_server_openai_routes::LOCAL_MODEL;
 
+/// Listener settings are read once, before admitting clients. A configuration
+/// error must not reveal values from unrelated (potentially secret) fields.
+struct ListenerSettings {
+    audio: bool,
+    origins: BrowserOrigins,
+    progress: bool,
+    limit: usize,
+}
+impl ListenerSettings {
+    fn load() -> Result<Self, String> {
+        let home = crate::amateras_constants::get_amateras_home()
+            .map_err(|_| "cannot locate Gateway home")?;
+        let config = crate::hermes_cli::config_backend::read_config_doc(&home)
+            .map_err(|_| "cannot read Gateway config.yaml")?;
+        // The local stdio provider has no remote catalog. Enable audio
+        // only when the operator selects native input for this model.
+        let audio = crate::agent::media_input::native_input(
+            "audio",
+            &json!({"api_mode":"chat_completions","config":{"agent":{"audio_input_mode":config["agent"]["audio_input_mode"]}}}),
+        );
+        let section = &config["platforms"]["api_server"];
+        let setting = |key: &str| section["extra"].get(key).or_else(|| section.get(key));
+        let origins = BrowserOrigins::configured(setting("cors_origins"))?;
+        let progress = match std::env::var("AMATERAS_API_SERVER_TOOL_PROGRESS_EVENTS") {
+            Ok(v) => Value::String(v),
+            Err(std::env::VarError::NotPresent) => {
+                setting("tool_progress_events").cloned().unwrap_or_default()
+            }
+            Err(_) => return Err("invalid AMATERAS_API_SERVER_TOOL_PROGRESS_EVENTS".into()),
+        };
+        let progress = super::api_server_request_options::coerce_request_bool(&progress, true);
+        let raw = &config["gateway"]["api_server"]["max_concurrent_runs"];
+        let limit = raw
+            .as_i64()
+            .or_else(|| raw.as_str()?.trim().parse::<i64>().ok())
+            .unwrap_or(10)
+            .max(0) as usize;
+        Ok(Self {
+            audio,
+            origins,
+            progress,
+            limit,
+        })
+    }
+}
+
 struct BrowserOrigins(Vec<String>);
 impl BrowserOrigins {
-    fn configured() -> Result<Self, String> {
+    fn configured(config: Option<&Value>) -> Result<Self, String> {
+        let invalid = "invalid AMATERAS_API_SERVER_CORS_ORIGINS";
         let raw = match std::env::var("AMATERAS_API_SERVER_CORS_ORIGINS") {
-            Ok(raw) => raw,
-            Err(std::env::VarError::NotPresent) => String::new(),
+            Ok(raw) => Value::String(raw),
+            Err(std::env::VarError::NotPresent) => config.cloned().unwrap_or_default(),
             Err(_) => return Err("invalid AMATERAS_API_SERVER_CORS_ORIGINS".into()),
         };
         let mut list = Vec::new();
-        for value in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let items: Vec<&str> = match &raw {
+            Value::Null => vec![],
+            Value::String(s) => s.split(',').collect(),
+            Value::Array(v) => v
+                .iter()
+                .map(|item| item.as_str().ok_or(invalid))
+                .collect::<Result<_, _>>()?,
+            _ => return Err(invalid.into()),
+        };
+        for value in items.into_iter().map(str::trim).filter(|s| !s.is_empty()) {
             if value != "*" && !Self::valid(value) {
                 return Err("invalid AMATERAS_API_SERVER_CORS_ORIGINS".into());
             }
@@ -574,15 +627,15 @@ impl BrowserOrigins {
             tiny_http::Header::from_bytes("Access-Control-Allow-Origin", value.as_bytes()).unwrap(),
         );
         for line in [
-            "Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS",
-            "Access-Control-Allow-Headers: Authorization, Content-Type, Idempotency-Key, X-Hermes-Session-Id, X-Hermes-Session-Key",
-            "Access-Control-Expose-Headers: X-Hermes-Session-Id, X-Hermes-Session-Key, Idempotency-Replayed",
+            "Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS, PATCH",
+            "Access-Control-Allow-Headers: Authorization, Content-Type, Idempotency-Key, X-Hermes-Session-Id, X-Hermes-Session-Key, Last-Event-ID",
+            "Access-Control-Expose-Headers: X-Hermes-Session-Id, X-Hermes-Session-Key, Idempotency-Replayed, Retry-After",
             "Access-Control-Max-Age: 600"
         ]{reply.add_header(line.parse::<tiny_http::Header>().unwrap());}
     }
 }
 
-fn capabilities(cors: bool) -> Value {
+fn capabilities(settings: &ListenerSettings) -> Value {
     let mut endpoints = json!({});
     for (name, method, path) in [
         ("health", "GET", "/health"),
@@ -615,6 +668,11 @@ fn capabilities(cors: bool) -> Value {
             "session_messages",
             "GET",
             "/api/sessions/{session_id}/messages",
+        ),
+        (
+            "session_message",
+            "GET",
+            "/api/sessions/{session_id}/messages/{message_id}",
         ),
         ("session_fork", "POST", "/api/sessions/{session_id}/fork"),
         ("runs", "POST", "/v1/runs"),
@@ -664,9 +722,13 @@ fn capabilities(cors: bool) -> Value {
     ] {
         features[name] = json!(false);
     }
-    features["cors"] = cors.into();
+    features["cors"] = (!settings.origins.0.is_empty()).into();
+    features["inline_audio_input"] = settings.audio.into();
+    features["max_concurrent_runs"] = settings.limit.into();
+    features["tool_progress_events_enabled"] = settings.progress.into();
     features["max_turn_request_bytes"] = MAX_REQUEST_BYTES.into();
     features["session_id_header"] = "X-Hermes-Session-Id".into();
+    features["session_continuity_header"] = features["session_id_header"].clone();
     features["session_key_header"] = SESSION_KEY_HEADER.into();
     features["runs_idempotency"] = json!({"supported":true,"durable":true,"retention_seconds":super::api_server_run_idempotency::RETENTION_SECONDS});
     json!({
@@ -677,12 +739,61 @@ fn capabilities(cors: bool) -> Value {
     })
 }
 
+/// Per-listener UTC counters. Keep only durations, never request or reply data.
+#[derive(Default)]
+pub struct ApiMetrics {
+    day: String,
+    requests: u64,
+    tokens: u64,
+    last: Option<String>,
+    latency: std::collections::VecDeque<std::time::Duration>,
+}
+impl ApiMetrics {
+    fn rollover(&mut self, at: f64) -> String {
+        let stamp = crate::cron::jobs_time::utc_iso(at);
+        let day = stamp.split('T').next().unwrap_or_default();
+        if self.day != day {
+            self.day = day.into();
+            self.requests = 0;
+            self.tokens = 0;
+            self.latency.clear();
+        }
+        stamp
+    }
+    /// Record exactly one executed turn, independently of any number of
+    /// clients replaying its receipt or reading its event stream.
+    pub fn record(&mut self, at: f64, usage: &Value, elapsed: std::time::Duration) {
+        self.last = Some(self.rollover(at));
+        self.requests = self.requests.saturating_add(1);
+        self.tokens = self
+            .tokens
+            .saturating_add(usage["total_tokens"].as_u64().unwrap_or_default());
+        if self.latency.len() == API_SERVER_LATENCY_SAMPLE_LIMIT {
+            self.latency.pop_front();
+        }
+        self.latency.push_back(elapsed);
+    }
+    pub fn snapshot(&mut self, at: f64) -> Value {
+        let stamp = self.rollover(at);
+        // Nearest rank over the most recent 512 turns, rounded to 0.01 ms.
+        let mut samples: Vec<_> = self.latency.iter().copied().collect();
+        samples.sort_unstable();
+        let rank = (samples.len() * 95).div_ceil(100);
+        let p95 = rank
+            .checked_sub(1)
+            .map(|i| (samples[i].as_secs_f64() * 100_000.).round() / 100.);
+        json!({"last_request_at":self.last,"last_heartbeat":stamp,"metrics_today":{
+            "day":self.day,"requests":self.requests,"messages":self.requests,
+            "tokens":self.tokens,"latency_p95_ms":p95}})
+    }
+}
+
 // Only report the local listener and store. Never invoke the provider for a probe.
 fn health(runs: Option<&Mutex<Runs>>) -> Value {
     let mut result =
         json!({"status":"ok","platform":"amateras-agent","version":env!("CARGO_PKG_VERSION")});
     if let Some(runs) = runs {
-        let (busy, readable) = runs.lock().unwrap().health();
+        let (busy, readable, status) = runs.lock().unwrap().health();
         let active = usize::from(busy);
         if !readable {
             result["status"] = json!("degraded");
@@ -690,17 +801,20 @@ fn health(runs: Option<&Mutex<Runs>>) -> Value {
         result["gateway_state"] = json!("running");
         result["gateway_busy"] = json!(busy);
         result["active_agents"] = json!(active);
-        result["api_server"] = json!({"state":"connected","active_runs":active});
-        result["platforms"] = json!({"api_server":result["api_server"]});
-        result["updated_at"] = json!(crate::cron::jobs_time::utc_iso(
-            super::api_server_runs::now()
-        ));
+        result["gateway_drainable"] = true.into();
+        result["exit_reason"] = Value::Null;
+        result["last_heartbeat"] = status["last_heartbeat"].clone();
+        result["updated_at"] = status["last_heartbeat"].clone();
+        result["metrics_today"] = status["metrics_today"].clone();
+        result["platforms"] =
+            json!({"api_server":{"state":"connected","active_runs":active,"metrics":status}});
+        result["api_server"] = status;
         result["pid"] = json!(std::process::id());
         result["readiness"] = json!({"status":result["status"],"checks":{
             "gateway":crate::gateway::readiness::probe_gateway(&result),
             "model":{"status":if MODEL_ID.trim().is_empty() {"degraded"} else {"ok"}},
             "run_store":{"status":if readable {"ok"} else {"degraded"}},
-            "background_queues":{"status":"ok","active_api_runs":active}
+            "background_queues":{"status":"ok","active_api_runs":active,"queued_api_runs":result["api_server"]["queued_runs"]}
         }});
     }
     result
@@ -860,7 +974,7 @@ impl std::io::Read for SessionStream {
         self.pending.read(out)
     }
 }
-fn session_turn(body: &Value) -> Result<Value, Failure> {
+fn session_turn(body: &Value, audio: bool) -> Result<Value, Failure> {
     let invalid = (400, "invalid_session_message");
     for key in body.as_object().ok_or(invalid)?.keys() {
         if !matches!(
@@ -908,6 +1022,10 @@ fn session_turn(body: &Value) -> Result<Value, Failure> {
                 Some("text" | "input_text")
                     if part["text"].is_string()
                         && part.as_object().is_some_and(|o| o.len() == 2) => {}
+                Some("input_audio") if audio => {
+                    super::api_server_media_parts::validate_local_audio(part)
+                        .map_err(|_| invalid)?
+                }
                 Some("image_url" | "input_image") => {
                     super::api_server_media_parts::validate_local_image(part)
                         .map_err(|_| invalid)?
@@ -916,7 +1034,7 @@ fn session_turn(body: &Value) -> Result<Value, Failure> {
             }
         }
     }
-    let content = super::api_server_openai_routes::normalize_multimodal_content(value, false)
+    let content = super::api_server_openai_routes::normalize_multimodal_content(value, audio)
         .map_err(|_| invalid)?;
     if content.as_str().is_some_and(|s| s.trim().is_empty()) {
         return Err((400, "missing_message"));
@@ -962,10 +1080,11 @@ fn session_chat(
     runs: &Mutex<Runs>,
     encoded: &str,
     stream: bool,
+    audio: bool,
 ) -> Result<Reply, Failure> {
     let id = super::api_server_store::chat_id(encoded)?;
     let headers = AdmissionHeaders::parse(req)?;
-    let turn = session_turn(&read_json_limited(req, MAX_REQUEST_BYTES)?)?;
+    let turn = session_turn(&read_json_limited(req, MAX_REQUEST_BYTES)?, audio)?;
     if stream {
         if !request_version_supports_stream(req) {
             return Err((400, "stream_requires_http_1_1"));
@@ -1012,12 +1131,14 @@ fn route(
     req: &mut Request,
     secret: &str,
     runs: &Mutex<Runs>,
-    cors: bool,
+    settings: &ListenerSettings,
 ) -> Result<Reply, Failure> {
     if !authenticated(req, secret) {
         return Err((401, "invalid_api_key"));
     }
-    let path = req.url().split('?').next().unwrap_or_default();
+    // Match the path on every method. A query may supply read options,
+    // but is never part of a resource identifier or the replay identity.
+    let (path, query) = req.url().split_once('?').unwrap_or((req.url(), ""));
     if req.method() == &Method::Post {
         let stream = path.ends_with("/chat/stream");
         let suffix = if stream { "/chat/stream" } else { "/chat" };
@@ -1026,7 +1147,7 @@ fn route(
             .and_then(|s| s.strip_suffix(suffix))
             .map(str::to_owned)
         {
-            return session_chat(req, runs, &encoded, stream);
+            return session_chat(req, runs, &encoded, stream, settings.audio);
         }
     }
     if path == "/api/sessions" || path.starts_with("/api/sessions/") {
@@ -1052,7 +1173,7 @@ fn route(
         let result = super::api_server_cron_jobs::local_jobs(&method, &url, &body)?;
         return Ok(json_reply(200, result));
     }
-    if let Some(id) = req.url().strip_prefix("/v1/responses/") {
+    if let Some(id) = path.strip_prefix("/v1/responses/") {
         let delete = req.method() == &Method::Delete;
         if delete || req.method() == &Method::Get {
             return Ok(json_reply(
@@ -1062,14 +1183,14 @@ fn route(
         }
     }
     if req.method() == &Method::Post {
-        match req.url() {
-            "/v1/chat/completions" => return completion(req, runs, true),
-            "/v1/responses" => return completion(req, runs, false),
+        match path {
+            "/v1/chat/completions" => return completion(req, runs, true, settings),
+            "/v1/responses" => return completion(req, runs, false, settings),
             _ => (),
         }
     }
     let actor = crate::gateway::approval_actor::Actor::local_operator();
-    if req.method() == &Method::Post && req.url() == "/v1/runs" {
+    if req.method() == &Method::Post && path == "/v1/runs" {
         let headers = AdmissionHeaders::parse(req)?;
         let (body, binding) = bound_input(req, false)?;
         let (value, replayed) = runs
@@ -1082,8 +1203,7 @@ fn route(
         return Ok(reply);
     }
     if req.method() == &Method::Post {
-        let (id, action) = req
-            .url()
+        let (id, action) = path
             .strip_prefix("/v1/runs/")
             .and_then(|s| s.split_once('/'))
             .filter(|(id, a)| {
@@ -1104,11 +1224,10 @@ fn route(
     if req.method() != &Method::Get {
         return Err((404, "not_found"));
     }
-    let (path, query) = req.url().split_once('?').unwrap_or((req.url(), ""));
     match path {
         "/health" | "/v1/health" => return Ok(json_reply(200, health(None))),
         "/health/detailed" => return Ok(json_reply(200, health(Some(runs)))),
-        "/v1/capabilities" => return Ok(json_reply(200, capabilities(cors))),
+        "/v1/capabilities" => return Ok(json_reply(200, capabilities(settings))),
         "/api/model/options" => {
             let include = query
                 .split('&')
@@ -1229,29 +1348,37 @@ pub fn serve(port: u16) -> Result<(), String> {
         .socket
         .set_nonblocking(false)
         .map_err(|e| e.to_string())?;
+    let bound = handle.socket.local_addr().map_err(|e| e.to_string())?;
     let server = Arc::new(Server::from_listener(handle.socket, None).map_err(|e| e.to_string())?);
-    let origins = BrowserOrigins::configured()?;
-    let runs = Mutex::new(Runs::open(&key)?);
+    let settings = ListenerSettings::load()?;
+    let runs = Mutex::new(Runs::open(&key, bound, settings.limit, settings.audio)?);
     eprintln!("Listening on http://{}", server.server_addr());
 
     std::thread::scope(|scope| {
         for _ in 0..4 {
             scope.spawn(|| {
                 for mut request in server.incoming_requests() {
-                    let allowed = origins.allow(&request);
+                    let allowed = settings.origins.allow(&request);
                     let result = match &allowed {
                         Err(e) => Err(*e),
                         Ok(_) if request.method() == &Method::Options => {
                             Ok(Response::empty(200).boxed())
                         }
-                        Ok(_) => route(&mut request, &key, &runs, !origins.0.is_empty()),
+                        Ok(_) => route(&mut request, &key, &runs, &settings),
                     };
                     let mut reply = result.unwrap_or_else(|(status, code)| {
                         let error = json!({
                             "message": code, "type": "invalid_request_error",
                             "param": null, "code": code
                         });
-                        json_reply(status, json!({"error":error}))
+                        if code == "rate_limit_exceeded" {
+                            let mut error = error;
+                            error["type"] = "rate_limit_error".into();
+                            json_reply(status, json!({"error":error}))
+                                .with_header("Retry-After: 1".parse::<tiny_http::Header>().unwrap())
+                        } else {
+                            json_reply(status, json!({"error":error}))
+                        }
                     });
                     if let Ok(Some(value)) = allowed {
                         BrowserOrigins::apply(&mut reply, &value);

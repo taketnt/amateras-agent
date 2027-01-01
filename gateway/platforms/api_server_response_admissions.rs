@@ -127,6 +127,7 @@ pub fn prepare_context(
                 a.iter().any(|p| {
                     p["text"].as_str().is_some_and(|s| !s.trim().is_empty())
                         || p.get("image_url").is_some()
+                        || p.get("input_audio").is_some()
                 })
             }))
     {

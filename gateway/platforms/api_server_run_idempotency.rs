@@ -36,6 +36,7 @@ pub(super) struct StoredTurn {
 }
 
 pub(super) struct Store {
+    pub(super) metrics: Mutex<super::api_server::ApiMetrics>,
     pub(super) scope: String,
     pub(super) db: Mutex<Connection>,
 }
@@ -46,16 +47,16 @@ fn decode(raw: &str) -> rusqlite::Result<Value> {
     serde_json::from_str(raw).map_err(|_| rusqlite::Error::InvalidQuery)
 }
 impl Store {
-    pub(super) fn readable(&self) -> bool {
+    pub(super) fn receipt_count(&self) -> Option<u64> {
         self.db
             .lock()
             .unwrap()
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM run_idempotency WHERE scope=?1)",
+                "SELECT count(*) FROM run_idempotency WHERE scope=?1",
                 [&self.scope],
-                |row| row.get::<_, bool>(0),
+                |r| r.get(0),
             )
-            .is_ok()
+            .ok()
     }
     pub fn open(token: &str) -> Result<Self, String> {
         let mut db = Self::local_db("runs_idempotency.db")?;
@@ -68,6 +69,7 @@ impl Store {
         .map_err(|e| e.to_string())?;
         Self::recover(&mut db).map_err(|e| format!("cannot open Gateway run store: {e}"))?;
         Ok(Self {
+            metrics: Default::default(),
             scope: digest(format!("default\0{token}").as_bytes()),
             db: Mutex::new(db),
         })

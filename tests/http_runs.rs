@@ -8095,3 +8095,1229 @@ mod interrupted_group {
         assert_eq!(probe(&s, &child), before)
     }
 }
+
+mod metric_window {
+    use super::*;
+    use amateras_agent::gateway::platforms::api_server::ApiMetrics;
+    fn sample(m: &mut ApiMetrics, at: f64, n: u64) {
+        m.record(at, &json!({"total_tokens":n}), Duration::from_millis(n))
+    }
+    fn daily(m: &mut ApiMetrics, at: f64) -> Value {
+        m.snapshot(at)["metrics_today"].take()
+    }
+    #[test]
+    fn empty() {
+        let mut m = ApiMetrics::default();
+        assert_eq!(
+            daily(&mut m, 0.),
+            json!({"day":"1970-01-01","requests":0,"messages":0,"tokens":0,"latency_p95_ms":null})
+        );
+        assert!(m.snapshot(0.)["last_request_at"].is_null())
+    }
+    #[test]
+    fn single() {
+        let mut m = ApiMetrics::default();
+        sample(&mut m, 1., 7);
+        assert_eq!(daily(&mut m, 2.)["latency_p95_ms"], 7.0)
+    }
+    #[test]
+    fn rank() {
+        let mut m = ApiMetrics::default();
+        for n in (1..=20).rev() {
+            sample(&mut m, 1., n)
+        }
+        assert_eq!(daily(&mut m, 1.)["latency_p95_ms"], 19.0)
+    }
+    #[test]
+    fn ceiling() {
+        let mut m = ApiMetrics::default();
+        for n in 1..=21 {
+            sample(&mut m, 1., n)
+        }
+        assert_eq!(daily(&mut m, 1.)["latency_p95_ms"], 20.0)
+    }
+    #[test]
+    fn precision() {
+        let mut m = ApiMetrics::default();
+        m.record(1., &Value::Null, Duration::from_micros(12346));
+        assert_eq!(daily(&mut m, 1.)["latency_p95_ms"], 12.35)
+    }
+    #[test]
+    fn evicts_only_samples() {
+        let mut m = ApiMetrics::default();
+        for _ in 0..32 {
+            sample(&mut m, 2., 100)
+        }
+        for _ in 0..512 {
+            sample(&mut m, 3., 1)
+        }
+        let d = daily(&mut m, 4.);
+        assert_eq!(d["latency_p95_ms"], 1.0);
+        assert_eq!(d["requests"], 544);
+        assert_eq!(d["tokens"], 3712)
+    }
+    #[test]
+    fn rollover_on_probe() {
+        let mut m = ApiMetrics::default();
+        sample(&mut m, 86399.9, 1);
+        let last = m.snapshot(86399.99)["last_request_at"].clone();
+        assert_eq!(
+            daily(&mut m, 86400.),
+            json!({"day":"1970-01-02","requests":0,"messages":0,"tokens":0,"latency_p95_ms":null})
+        );
+        assert_eq!(m.snapshot(86400.)["last_request_at"], last)
+    }
+    #[test]
+    fn rollover_on_turn() {
+        let mut m = ApiMetrics::default();
+        sample(&mut m, 1., 99);
+        sample(&mut m, 86400., 2);
+        let d = daily(&mut m, 86401.);
+        assert_eq!(d["tokens"], 2);
+        assert_eq!(d["requests"], 1);
+        assert_eq!(d["latency_p95_ms"], 2.0)
+    }
+    #[test]
+    fn leap_day() {
+        let mut m = ApiMetrics::default();
+        sample(&mut m, 1709164800., 9);
+        assert_eq!(daily(&mut m, 1709164800.)["day"], "2024-02-29");
+        assert_eq!(daily(&mut m, 1709251200.)["day"], "2024-03-01")
+    }
+    #[test]
+    fn negative_usage() {
+        let mut m = ApiMetrics::default();
+        m.record(1., &json!({"total_tokens":-1}), Duration::ZERO);
+        assert_eq!(daily(&mut m, 2.)["tokens"], 0)
+    }
+    #[test]
+    fn saturation() {
+        let mut m = ApiMetrics::default();
+        m.record(1., &json!({"total_tokens":u64::MAX}), Duration::ZERO);
+        sample(&mut m, 2., 1);
+        assert_eq!(daily(&mut m, 3.)["tokens"], u64::MAX)
+    }
+    #[test]
+    fn no_raw_data() {
+        let mut m = ApiMetrics::default();
+        m.record(
+            4.,
+            &json!({"private":"token","output":"data","total_tokens":4}),
+            Duration::ZERO,
+        );
+        assert!(!m.snapshot(4.).to_string().contains("private"));
+    }
+}
+
+mod health_metrics {
+    use super::*;
+    fn api(s: &Server) -> Value {
+        probe(s, DETAIL)["api_server"].take()
+    }
+    fn daily(s: &Server) -> Value {
+        probe(s, DETAIL)["metrics_today"].take()
+    }
+    fn complete(s: &mut Server, headers: &str) -> Value {
+        save_answer(s, json!({"input":"sensitive-prompt"}), headers)
+    }
+    #[test]
+    fn listener() {
+        let s = Server::start();
+        let a = api(&s);
+        assert_eq!(
+            format!("{}:{}", a["host"].as_str().unwrap(), a["port"]),
+            s.1
+        );
+        assert_eq!(a["state"], "connected");
+        assert_eq!(a["stored_runs"], 0);
+        assert_eq!(a["queued_runs"], 0)
+    }
+    #[test]
+    fn mirrors() {
+        let s = Server::start();
+        let r = probe(&s, DETAIL);
+        assert_eq!(r["platforms"]["api_server"]["metrics"], r["api_server"]);
+        assert_eq!(r["metrics_today"], r["api_server"]["metrics_today"]);
+        assert_eq!(r["last_heartbeat"], r["api_server"]["last_heartbeat"]);
+        assert_eq!(r["updated_at"], r["last_heartbeat"]);
+        assert_eq!(r["gateway_drainable"], true);
+        assert!(r["exit_reason"].is_null())
+    }
+    #[test]
+    fn heartbeat() {
+        let s = Server::start();
+        let a = api(&s);
+        assert!(a["last_heartbeat"]
+            .as_str()
+            .unwrap()
+            .starts_with(a["metrics_today"]["day"].as_str().unwrap()));
+        assert_eq!(a["last_request_at"], Value::Null);
+        assert!(!a.to_string().contains(&s.2.to_string_lossy().to_string()))
+    }
+    #[test]
+    fn brief() {
+        let s = Server::start();
+        for p in ["/health", "/v1/health"] {
+            let r = probe(&s, p);
+            for k in ["api_server", "metrics_today", "last_heartbeat", "pid"] {
+                assert!(r.get(k).is_none())
+            }
+        }
+    }
+    #[test]
+    fn disconnected_client_cannot_probe() {
+        let s = Server::start();
+        let (code, _, data) = s.request(DETAIL, "", "");
+        assert_eq!(code, 401);
+        assert!(!data.contains("metrics_today"))
+    }
+    #[test]
+    fn probes() {
+        let s = Server::start();
+        for _ in 0..4 {
+            assert_eq!(daily(&s)["requests"], 0)
+        }
+    }
+    #[test]
+    fn complete_turn() {
+        let mut s = Server::start();
+        complete(&mut s, AUTH);
+        let a = api(&s);
+        assert_eq!(a["stored_runs"], 1);
+        assert!(a["last_request_at"].is_string());
+        assert!(a["metrics_today"]["latency_p95_ms"].is_number());
+        assert_eq!(a["metrics_today"]["messages"], 1);
+        assert!(!a.to_string().contains("sensitive-prompt"))
+    }
+    #[test]
+    fn chat_and_session() {
+        let mut s = Server::start();
+        let p = session_api::make(&s, "x");
+        session_chat::pair(&mut s, &p);
+        respond(&mut s);
+        assert_eq!(
+            s.request(
+                CHAT_PATH,
+                AUTH,
+                r#"{"messages":[{"role":"user","content":"next"}]}"#
+            )
+            .0,
+            200
+        );
+        assert_eq!(daily(&s)["requests"], 2)
+    }
+    #[test]
+    fn tokens() {
+        let mut s = Server::start();
+        for i in 1..=2 {
+            writeln!(s.0.stdin.as_mut().unwrap(),"{}",json!({"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":8,"completion_tokens":5,"total_tokens":13}})).unwrap();
+            assert_eq!(s.request(RESP, AUTH, r#"{"input":"hello"}"#).0, 200);
+            assert_eq!(daily(&s)["tokens"], 13 * i)
+        }
+    }
+    #[test]
+    fn streaming() {
+        let mut s = Server::start();
+        respond(&mut s);
+        assert_eq!(
+            s.request(RESP, AUTH, r#"{"input":"hello","stream":true}"#)
+                .0,
+            200
+        );
+        assert_eq!(daily(&s)["requests"], 1)
+    }
+    #[test]
+    fn replay() {
+        let mut s = Server::start();
+        let h = format!("{AUTH}Idempotency-Key: metrics\r\n");
+        complete(&mut s, &h);
+        let a = api(&s);
+        let (code, headers, _) = s.request(RESP, &h, r#"{"input":"sensitive-prompt"}"#);
+        assert_eq!(code, 200);
+        assert!(headers.contains("idempotency-replayed: true"));
+        let b = api(&s);
+        assert_eq!(a["metrics_today"], b["metrics_today"]);
+        assert_eq!(a["last_request_at"], b["last_request_at"])
+    }
+    #[test]
+    fn invalid() {
+        let s = Server::start();
+        assert_eq!(s.request(RESP, AUTH, "{}").0, 400);
+        assert_eq!(daily(&s)["requests"], 0);
+        assert_eq!(api(&s)["stored_runs"], 0)
+    }
+    #[test]
+    fn active() {
+        let (s, p) = fifo::blocked();
+        let a = api(&s);
+        assert_eq!(a["active_runs"], 1);
+        assert_eq!(a["metrics_today"]["requests"], 0);
+        assert_eq!(a["stored_runs"], 1);
+        assert!(!a.to_string().contains(p.rsplit('/').next().unwrap()))
+    }
+    fn enqueue(s: &Server) -> String {
+        fifo::path(
+            s,
+            &json!({"input":"private-waiter","if_busy":"queue"}),
+            AUTH,
+        )
+    }
+    #[test]
+    fn queue_depth() {
+        let (s, _) = fifo::blocked();
+        enqueue(&s);
+        enqueue(&s);
+        let r = probe(&s, DETAIL);
+        assert_eq!(
+            r["readiness"]["checks"]["background_queues"]["queued_api_runs"],
+            2
+        );
+        assert_eq!(r["api_server"]["queued_runs"], 2);
+        assert_eq!(r["api_server"]["active_runs"], 1);
+        assert_eq!(r["api_server"]["stored_runs"], 3);
+        assert!(!r.to_string().contains("private-waiter"))
+    }
+    #[test]
+    fn cancelled_waiter() {
+        let (mut s, head) = fifo::blocked();
+        let p = enqueue(&s);
+        assert_eq!(s.request(&format!("{p}/cancel"), AUTH, "{}").0, 200);
+        assert_eq!(api(&s)["queued_runs"], 0);
+        respond(&mut s);
+        assert_eq!(s.event(&head, AUTH, -1)["event"], "run.completed");
+        assert_eq!(daily(&s)["requests"], 1)
+    }
+    #[test]
+    fn handoff() {
+        let (mut s, _) = fifo::blocked();
+        let p = enqueue(&s);
+        respond(&mut s);
+        read_turn(&mut s);
+        assert_eq!(daily(&s)["requests"], 1);
+        respond(&mut s);
+        assert_eq!(s.event(&p, AUTH, 1)["event"], "run.completed");
+        assert_eq!(daily(&s)["requests"], 2)
+    }
+    #[test]
+    fn busy() {
+        let (s, _) = fifo::blocked();
+        assert_eq!(s.request(RESP, AUTH, r#"{"input":"second"}"#).0, 429);
+        assert_eq!(daily(&s)["requests"], 0);
+        assert_eq!(api(&s)["stored_runs"], 1)
+    }
+    #[test]
+    fn failed() {
+        let (mut s, p) = fifo::blocked();
+        writeln!(s.0.stdin.as_mut().unwrap(), "bad-json").unwrap();
+        assert_eq!(s.event(&p, AUTH, -1)["event"], "run.failed");
+        assert_eq!(daily(&s)["requests"], 1)
+    }
+    #[test]
+    fn restarted() {
+        let mut s = Server::start();
+        complete(&mut s, AUTH);
+        let s = s.restart("local-test");
+        assert_eq!(api(&s)["stored_runs"], 1);
+        assert_eq!(daily(&s)["requests"], 0)
+    }
+    #[test]
+    fn scope() {
+        let mut s = Server::start();
+        complete(&mut s, AUTH);
+        let s = s.restart("other");
+        let (code, _, data) = s.request(DETAIL, "Authorization: Bearer other\r\n", "");
+        assert_eq!(code, 200);
+        assert_eq!(
+            serde_json::from_str::<Value>(&data).unwrap()["api_server"]["stored_runs"],
+            0
+        )
+    }
+}
+
+mod listener_config {
+    use super::*;
+    pub(super) fn from_doc(doc: &str, progress: Option<&str>, origins: Option<&str>) -> Server {
+        let home = Server::fresh_path();
+        std::fs::write(home.join("config.yaml"), doc).unwrap();
+        Server::with_origins(home, "local-test", "{}", false, progress, origins)
+    }
+    fn config(extra: &str) -> Server {
+        from_doc(
+            &format!("platforms:\n  api_server:\n    {extra}\n"),
+            None,
+            None,
+        )
+    }
+    fn features(s: &Server) -> Value {
+        probe(s, "/v1/capabilities")["features"].take()
+    }
+    fn get(s: &Server, origin: &str) -> u16 {
+        s.request("/health", &format!("{AUTH}Origin: {origin}\r\n"), "")
+            .0
+    }
+    #[test]
+    fn comma_separated() {
+        let s = config("cors_origins: 'https://one.example, https://two.example'");
+        assert_eq!(get(&s, "https://one.example"), 200);
+        assert_eq!(get(&s, "https://two.example"), 200);
+        assert_eq!(get(&s, "https://other.example"), 403)
+    }
+    #[test]
+    fn list() {
+        let s =
+            config("cors_origins:\n      - 'https://one.example'\n      - 'http://localhost:3000'");
+        assert_eq!(get(&s, "http://localhost:3000"), 200);
+        assert_eq!(get(&s, "http://localhost:3001"), 403);
+        assert_eq!(features(&s)["cors"], true)
+    }
+    #[test]
+    fn extra() {
+        let s=config("extra:\n      cors_origins: ['https://one.example']\n      tool_progress_events: false");
+        assert_eq!(get(&s, "https://one.example"), 200);
+        assert_eq!(features(&s)["tool_progress_events_enabled"], false)
+    }
+    #[test]
+    fn wildcard() {
+        let s = config("cors_origins: '*'");
+        assert_eq!(get(&s, "https://app.example"), 200);
+        assert_eq!(get(&s, "invalid"), 403)
+    }
+    #[test]
+    fn empty_list() {
+        assert_eq!(features(&config("cors_origins: []"))["cors"], false)
+    }
+    #[test]
+    fn explicit_override() {
+        let s = from_doc(
+            "platforms:\n  api_server:\n    cors_origins: '*'\n",
+            None,
+            Some("https://app.example"),
+        );
+        assert_eq!(get(&s, "https://app.example"), 200);
+        assert_eq!(get(&s, "https://other.example"), 403)
+    }
+    #[test]
+    fn disable_by_env() {
+        let s = from_doc(
+            "platforms:\n  api_server:\n    cors_origins: '*'\n",
+            None,
+            Some(""),
+        );
+        assert_eq!(features(&s)["cors"], false);
+        assert_eq!(get(&s, "https://one.example"), 403)
+    }
+    #[test]
+    fn preflight() {
+        let s = config("cors_origins: 'https://app.example'");
+        let (code, h, _) = s.method("OPTIONS", CHAT_PATH, "Origin: https://app.example\r\n", "");
+        assert_eq!(code, 200);
+        assert!(h.contains("x-hermes-session-id, x-hermes-session-key"));
+        assert!(h.contains("access-control-expose-headers: x-hermes-session-id, x-hermes-session-key, idempotency-replayed"))
+    }
+    #[test]
+    fn still_requires_key() {
+        let s = config("cors_origins: '*'");
+        assert_eq!(
+            s.request(DETAIL, "Origin: https://app.example\r\n", "").0,
+            401
+        )
+    }
+    #[test]
+    fn key_from_environment() {
+        let s = config("key: private-marker");
+        assert_eq!(
+            s.request(DETAIL, "Authorization: Bearer private-marker\r\n", "")
+                .0,
+            401
+        );
+        assert!(!features(&s).to_string().contains("private-marker"))
+    }
+    #[test]
+    fn immutable() {
+        let s = config("cors_origins: 'https://app.example'");
+        std::fs::write(
+            s.2.join("config.yaml"),
+            "platforms:\n  api_server:\n    cors_origins: '*'\n",
+        )
+        .unwrap();
+        assert_eq!(get(&s, "https://other.example"), 403)
+    }
+    #[test]
+    fn disabled() {
+        let mut s = config("tool_progress_events: false");
+        send_calls(&mut s, vec![tool_call("id1", json!({}))]);
+        respond(&mut s);
+        let (code, _, b) = s.request(CHAT_PATH, AUTH, &chat_wire());
+        assert_eq!(code, 200);
+        assert!(b.contains("[DONE]"));
+        assert!(!b.contains("hermes.tool.progress"));
+        let f = features(&s);
+        assert_eq!(f["tool_progress_events"], true);
+        assert_eq!(f["tool_progress_events_enabled"], false)
+    }
+    #[test]
+    fn enable_by_env() {
+        let mut s = from_doc(
+            "platforms:\n  api_server:\n    tool_progress_events: false\n",
+            Some("on"),
+            None,
+        );
+        send_calls(&mut s, vec![tool_call("id1", json!({}))]);
+        respond(&mut s);
+        let (code, _, b) = s.request(CHAT_PATH, AUTH, &chat_wire());
+        assert_eq!(code, 200);
+        assert!(b.contains("hermes.tool.progress"))
+    }
+    #[test]
+    fn strings() {
+        assert_eq!(
+            features(&config("tool_progress_events: 'off'"))["tool_progress_events_enabled"],
+            false
+        )
+    }
+    #[test]
+    fn unrelated() {
+        assert_eq!(
+            features(&from_doc(
+                "other:\n  tool_progress_events: false\n",
+                None,
+                None
+            ))["tool_progress_events_enabled"],
+            true
+        )
+    }
+    fn invalid(doc: &str) {
+        let dir = Server::fresh_path();
+        std::fs::write(dir.join("config.yaml"), doc).unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_amateras"))
+            .env_clear()
+            .env("AMATERAS_HOME", &dir)
+            .env("AMATERAS_API_SERVER_KEY", "local-test")
+            .args(["gateway", "0"])
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut line = String::new();
+        BufReader::new(child.stderr.take().unwrap())
+            .read_line(&mut line)
+            .unwrap();
+        if line.contains("Listening") {
+            let _ = child.kill();
+        }
+        let success = child.wait().unwrap().success();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert!(
+            !success
+                && !line.contains("Listening")
+                && !line.contains("private-marker")
+                && !line.is_empty(),
+            "{line}"
+        );
+    }
+    #[test]
+    fn invalid_origin() {
+        invalid("platforms:\n  api_server:\n    cors_origins: 'https://user:private-marker@example.org'\n")
+    }
+    #[test]
+    fn invalid_list() {
+        invalid("platforms:\n  api_server:\n    cors_origins: ['https://app.example', 123]\n")
+    }
+    #[test]
+    fn invalid_doc() {
+        invalid("api_key: [private-marker\n")
+    }
+    #[test]
+    fn invalid_object() {
+        invalid("platforms:\n  api_server:\n    cors_origins: {value: private-marker}\n")
+    }
+}
+
+mod listener_limits {
+    use super::{listener_config::from_doc, *};
+    fn limited(v: &str) -> Server {
+        from_doc(
+            &format!("gateway:\n  api_server:\n    max_concurrent_runs: {v}\n"),
+            None,
+            None,
+        )
+    }
+    fn cap(s: &Server) -> Value {
+        probe(s, "/v1/capabilities")["features"]["max_concurrent_runs"].take()
+    }
+    fn start(s: &mut Server, h: &str) -> String {
+        let (code, _, raw) = s.request(RUNS, h, r#"{"input":"one"}"#);
+        assert_eq!(code, 202);
+        read_turn(s);
+        format!(
+            "{RUNS}/{}",
+            serde_json::from_str::<Value>(&raw).unwrap()["run_id"]
+                .as_str()
+                .unwrap()
+        )
+    }
+    fn queue(s: &Server, h: &str) -> (u16, String, String) {
+        s.request(RUNS, h, r#"{"input":"next","if_busy":"queue"}"#)
+    }
+    #[test]
+    fn default_limit() {
+        assert_eq!(cap(&Server::start()), 10)
+    }
+    #[test]
+    fn quoted() {
+        assert_eq!(cap(&limited("' 3 '")), 3)
+    }
+    #[test]
+    fn invalid() {
+        assert_eq!(cap(&limited("nonsense")), 10)
+    }
+    #[test]
+    fn negative() {
+        assert_eq!(cap(&limited("-1")), 0)
+    }
+    #[test]
+    fn zero() {
+        let mut s = limited("0");
+        start(&mut s, AUTH);
+        for _ in 0..8 {
+            assert_eq!(queue(&s, AUTH).0, 202)
+        }
+        let (code, _, raw) = queue(&s, AUTH);
+        assert_eq!(code, 429);
+        assert!(raw.contains("run_queue_full"))
+    }
+    #[test]
+    fn single() {
+        let mut s = limited("1");
+        start(&mut s, AUTH);
+        let (code, h, raw) = queue(&s, AUTH);
+        assert_eq!(code, 429);
+        assert!(h.contains("retry-after: 1"));
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(v["error"]["type"], "rate_limit_error");
+        assert_eq!(v["error"]["code"], "rate_limit_exceeded")
+    }
+    #[test]
+    fn two() {
+        let mut s = limited("2");
+        start(&mut s, AUTH);
+        assert_eq!(queue(&s, AUTH).0, 202);
+        assert_eq!(queue(&s, AUTH).0, 429);
+        assert_eq!(probe(&s, DETAIL)["api_server"]["queued_runs"], 1)
+    }
+    #[test]
+    fn no_reservation() {
+        let mut s = limited("1");
+        let p = start(&mut s, AUTH);
+        let h = format!("{AUTH}Idempotency-Key: new\r\n");
+        assert_eq!(queue(&s, &h).0, 429);
+        respond(&mut s);
+        assert_eq!(s.event(&p, AUTH, -1)["event"], "run.completed");
+        let (code, headers, _) = queue(&s, &h);
+        assert_eq!(code, 202);
+        assert!(!headers.contains("idempotency-replayed: true"))
+    }
+    #[test]
+    fn replay() {
+        let mut s = limited("1");
+        let h = format!("{AUTH}Idempotency-Key: same\r\n");
+        let p = start(&mut s, &h);
+        let (code, headers, b) = s.request(RUNS, &h, r#"{"input":"one"}"#);
+        assert_eq!(code, 202);
+        assert!(headers.contains("idempotency-replayed: true"));
+        assert!(b.contains(p.rsplit('/').next().unwrap()))
+    }
+    #[test]
+    fn conflict() {
+        let mut s = limited("1");
+        let h = format!("{AUTH}Idempotency-Key: same\r\n");
+        start(&mut s, &h);
+        assert_eq!(queue(&s, &h).0, 409)
+    }
+    #[test]
+    fn withdrawal() {
+        let mut s = limited("2");
+        start(&mut s, AUTH);
+        let (_, _, raw) = queue(&s, AUTH);
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        let url = format!("{RUNS}/{}/cancel", v["run_id"].as_str().unwrap());
+        assert_eq!(queue(&s, AUTH).0, 429);
+        assert_eq!(s.request(&url, AUTH, "{}").0, 200);
+        assert_eq!(queue(&s, AUTH).0, 202)
+    }
+    #[test]
+    fn chat() {
+        let mut s = limited("1");
+        start(&mut s, AUTH);
+        assert_eq!(s.request(CHAT_PATH, AUTH, &chat_wire()).0, 429)
+    }
+    #[test]
+    fn responses() {
+        let mut s = limited("1");
+        start(&mut s, AUTH);
+        assert_eq!(
+            s.request(RESP, AUTH, r#"{"input":"hello","store":true}"#).0,
+            429
+        );
+        assert_eq!(probe(&s, DETAIL)["api_server"]["stored_runs"], 1)
+    }
+    #[test]
+    fn sessions() {
+        let mut s = limited("1");
+        let p = session_api::make(&s, "x");
+        start(&mut s, AUTH);
+        assert_eq!(
+            s.request(&format!("{p}/chat"), AUTH, r#"{"message":"hi"}"#)
+                .0,
+            429
+        );
+        assert_eq!(probe(&s, &p)["session"]["message_count"], 0)
+    }
+    #[test]
+    fn completed() {
+        let mut s = limited("1");
+        for _ in 0..3 {
+            save_answer(&mut s, json!({"input":"again"}), AUTH);
+            read_turn(&mut s);
+        }
+        assert_eq!(probe(&s, DETAIL)["api_server"]["stored_runs"], 3)
+    }
+}
+
+mod client_queries {
+    use super::*;
+    #[test]
+    fn run() {
+        let mut s = Server::start();
+        let (code, _, raw) = s.request(
+            "/v1/runs?trace_id=private-marker",
+            AUTH,
+            r#"{"input":"test"}"#,
+        );
+        assert_eq!(code, 202);
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        let p = format!("{RUNS}/{}", v["run_id"].as_str().unwrap());
+        assert!(!read_turn(&mut s).to_string().contains("private-marker"));
+        respond(&mut s);
+        assert_eq!(s.event(&p, AUTH, -1)["event"], "run.completed")
+    }
+    #[test]
+    fn replay() {
+        let s = Server::start();
+        let h = format!("{AUTH}Idempotency-Key: qs\r\n");
+        let body = r#"{"input":"hello"}"#;
+        let (code, _, first) = s.request("/v1/runs?client=one", &h, body);
+        assert_eq!(code, 202);
+        let (code, headers, second) = s.request("/v1/runs?client=two", &h, body);
+        assert_eq!(code, 202);
+        assert!(headers.contains("idempotency-replayed: true"));
+        assert_eq!(
+            serde_json::from_str::<Value>(&first).unwrap()["run_id"],
+            serde_json::from_str::<Value>(&second).unwrap()["run_id"]
+        )
+    }
+    #[test]
+    fn chat() {
+        let mut s = Server::start();
+        respond(&mut s);
+        let (code, _, b) = s.request(
+            &format!("{CHAT_PATH}?api-version=2026-01-01"),
+            AUTH,
+            &chat_wire(),
+        );
+        assert_eq!(code, 200);
+        assert!(b.contains("[DONE]"))
+    }
+    #[test]
+    fn response() {
+        let mut s = Server::start();
+        respond(&mut s);
+        let (code, _, b) = s.request("/v1/responses?store=true", AUTH, r#"{"input":"one"}"#);
+        assert_eq!(code, 200);
+        let v: Value = serde_json::from_str(&b).unwrap();
+        assert_eq!(v["store"], false);
+        assert_eq!(s.request(&response_path(&v), AUTH, "").0, 404)
+    }
+    #[test]
+    fn read() {
+        let mut s = Server::start();
+        let v = save_answer(&mut s, json!({"input":"hi","store":true}), AUTH);
+        assert_eq!(probe(&s, &format!("{}?client=app", response_path(&v))), v)
+    }
+    #[test]
+    fn delete() {
+        let mut s = Server::start();
+        let v = save_answer(&mut s, json!({"input":"hi","store":true}), AUTH);
+        let p = response_path(&v);
+        assert_eq!(
+            s.method("DELETE", &format!("{p}?client=app"), AUTH, "").0,
+            200
+        );
+        assert_eq!(s.request(&p, AUTH, "").0, 404)
+    }
+    #[test]
+    fn missing_auth() {
+        let s = Server::start();
+        for p in [CHAT_PATH, RUNS, RESP] {
+            assert_eq!(s.request(&format!("{p}?token=local-test"), "", "{}").0, 401)
+        }
+    }
+    #[test]
+    fn no_query_binding() {
+        let mut s = Server::start();
+        let p = session_api::make(&s, "x");
+        respond(&mut s);
+        let (code, h, _) = s.request("/v1/responses?session_id=x", AUTH, r#"{"input":"one"}"#);
+        assert_eq!(code, 200);
+        assert!(!h.contains("x-hermes-session-id"));
+        assert_eq!(probe(&s, &p)["session"]["message_count"], 0)
+    }
+    #[test]
+    fn no_query_body() {
+        let s = Server::start();
+        assert_eq!(s.request("/v1/runs?input=hi", AUTH, "{}").0, 400);
+        assert_eq!(probe(&s, DETAIL)["api_server"]["stored_runs"], 0)
+    }
+    #[test]
+    fn approval() {
+        let mut s = Server::start().policy("local-test", ASK, false);
+        let p = s.submit(AUTH, 1);
+        let a = s.event(&p, AUTH, -1);
+        let b = json!({"choice":"deny","request_id":a["request_id"]});
+        assert_eq!(
+            s.request(&format!("{p}/approval?choice=once"), AUTH, &b.to_string())
+                .0,
+            200
+        );
+        assert_eq!(s.event(&p, AUTH, 0)["event"], "run.completed")
+    }
+    #[test]
+    fn stop() {
+        let mut s = Server::start().policy("local-test", ASK, false);
+        let p = s.submit(AUTH, 1);
+        assert_eq!(s.event(&p, AUTH, -1)["event"], "approval.request");
+        assert_eq!(s.request(&format!("{p}/stop?client=x"), AUTH, "{}").0, 200);
+        await_cancel(&s, &p, 0)
+    }
+    #[test]
+    fn cancel() {
+        let (s, _) = fifo::blocked();
+        let p = fifo::path(&s, &json!({"input":"next","if_busy":"queue"}), AUTH);
+        assert_eq!(
+            s.request(&format!("{p}/cancel?client=x"), AUTH, "{}").0,
+            200
+        );
+        assert_eq!(probe(&s, &p)["status"], "cancelled")
+    }
+    #[test]
+    fn steer() {
+        let (s, p) = fifo::blocked();
+        let (code, _, b) = s.request(&format!("{p}/steer?client=x"), AUTH, r#"{"input":"hello"}"#);
+        assert_eq!(code, 200);
+        assert_eq!(serde_json::from_str::<Value>(&b).unwrap()["accepted"], true)
+    }
+    #[test]
+    fn unknown_action() {
+        let (s, p) = fifo::blocked();
+        for tail in ["unknown?stop", "other?path=/cancel", "stop/extra?client=1"] {
+            assert_eq!(s.request(&format!("{p}/{tail}"), AUTH, "{}").0, 404)
+        }
+        assert_eq!(probe(&s, &p)["status"], "running")
+    }
+    #[test]
+    fn discovery() {
+        let mut s = Server::start();
+        let p = session_api::make(&s, "x");
+        session_chat::pair(&mut s, &p);
+        let caps = probe(&s, "/v1/capabilities");
+        assert_eq!(
+            caps["features"]["session_continuity_header"],
+            "X-Hermes-Session-Id"
+        );
+        let endpoint = &caps["endpoints"]["session_message"];
+        assert_eq!(endpoint["method"], "GET");
+        let mid = probe(&s, &format!("{p}/messages"))["data"][0]["id"].to_string();
+        let url = endpoint["path"]
+            .as_str()
+            .unwrap()
+            .replace("{session_id}", "x")
+            .replace("{message_id}", &mid);
+        assert_eq!(probe(&s, &url)["data"]["content"], "one")
+    }
+    #[test]
+    fn browser_patch() {
+        let s = Server::with_origins(
+            Server::fresh_path(),
+            "local-test",
+            "{}",
+            false,
+            None,
+            Some("https://app.example"),
+        );
+        let p = session_api::make(&s, "x");
+        let origin = "Origin: https://app.example\r\n";
+        let (code, h, _) = s.method(
+            "OPTIONS",
+            &p,
+            &format!("{origin}Access-Control-Request-Method: PATCH\r\n"),
+            "",
+        );
+        assert_eq!(code, 200);
+        assert!(h
+            .lines()
+            .any(|l| l.starts_with("access-control-allow-methods:") && l.contains("patch")));
+        let (code, h, _) = s.method(
+            "PATCH",
+            &p,
+            &format!("{AUTH}{origin}"),
+            r#"{"title":"test"}"#,
+        );
+        assert_eq!(code, 200);
+        assert!(h.contains("access-control-allow-origin: https://app.example"));
+        assert_eq!(probe(&s, &p)["session"]["title"], "test")
+    }
+    #[test]
+    fn browser_resume() {
+        let s = Server::with_origins(
+            Server::fresh_path(),
+            "local-test",
+            "{}",
+            false,
+            None,
+            Some("*"),
+        );
+        let (_, h, _) = s.method(
+            "OPTIONS",
+            RUNS,
+            "Origin: https://app.example\r\nAccess-Control-Request-Headers: last-event-id\r\n",
+            "",
+        );
+        assert!(
+            h.lines()
+                .any(|l| l.starts_with("access-control-allow-headers:")
+                    && l.contains("last-event-id"))
+        );
+        assert!(h
+            .lines()
+            .any(|l| l.starts_with("access-control-expose-headers:") && l.contains("retry-after")))
+    }
+}
+
+mod inline_audio {
+    use super::*;
+    pub(super) fn native() -> Server {
+        listener_config::from_doc("agent:\n  audio_input_mode: native\n", None, None)
+    }
+    pub(super) fn clip() -> Value {
+        json!({"type":"input_audio","input_audio":{"format":"wav","data":"YWJj"}})
+    }
+    pub(super) fn uri(mime: &str) -> Value {
+        json!({"type":"input_audio","audio_url":format!("data:{mime};base64,YWJj")})
+    }
+    pub(super) fn send(s: &mut Server, path: &str, b: Value) -> Value {
+        respond(s);
+        let (code, _, raw) = s.request(path, AUTH, &b.to_string());
+        assert_eq!(code, if path == RUNS { 202 } else { 200 }, "{raw}");
+        assert!(!raw.contains("YWJj"));
+        if path == RUNS {
+            let id = serde_json::from_str::<Value>(&raw).unwrap()["run_id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            let p = format!("{RUNS}/{id}");
+            assert_eq!(s.event(&p, AUTH, -1)["event"], "run.completed");
+            assert!(!probe(s, &p).to_string().contains("YWJj"));
+        }
+        read_turn(s)["messages"].take()
+    }
+    fn check(path: &str, part: Value, expected: Value) {
+        let rows = send(&mut native(), path, image_turns::body(path, json!([part])));
+        assert_eq!(rows, json!([{"role":"user","content":[expected]}]))
+    }
+    #[test]
+    fn capabilities() {
+        let f = &probe(&native(), "/v1/capabilities")["features"];
+        assert_eq!(f["inline_audio_input"], true);
+        assert_eq!(f["audio_api"], false)
+    }
+    #[test]
+    fn chat() {
+        check(CHAT_PATH, clip(), clip())
+    }
+    #[test]
+    fn responses() {
+        check(RESP, uri("audio/wav"), clip())
+    }
+    #[test]
+    fn run() {
+        check(RUNS, uri("audio/x-wav"), clip())
+    }
+    #[test]
+    fn wave() {
+        check(RESP, uri("audio/wave"), clip())
+    }
+    #[test]
+    fn mp3() {
+        let mut c = clip();
+        c["input_audio"]["format"] = "mp3".into();
+        check(CHAT_PATH, uri("audio/mp3"), c)
+    }
+    #[test]
+    fn mpeg() {
+        let mut c = clip();
+        c["input_audio"]["format"] = "mp3".into();
+        check(RESP, uri("audio/mpeg"), c)
+    }
+    #[test]
+    fn trimmed() {
+        let mut c = clip();
+        c["input_audio"]["format"] = " WaV ".into();
+        c["input_audio"]["data"] = " YWJj ".into();
+        check(RUNS, c, clip())
+    }
+    #[test]
+    fn ordered() {
+        let parts = json!([
+            "start",
+            clip(),
+            image_turns::part(),
+            uri("audio/wav"),
+            "end"
+        ]);
+        let rows = send(
+            &mut native(),
+            CHAT_PATH,
+            image_turns::body(CHAT_PATH, parts),
+        );
+        assert_eq!(
+            rows[0]["content"],
+            json!([{"type":"text","text":"start"},clip(),image_turns::normalized()[1],clip(),{"type":"text","text":"end"}])
+        )
+    }
+    #[test]
+    fn explicit_history() {
+        let v = send(
+            &mut native(),
+            RESP,
+            json!({"input":"question","conversation_history":[{"role":"user","content":[uri("audio/wav")]}]}),
+        );
+        assert_eq!(v[0]["content"], json!([clip()]));
+        assert_eq!(v[1]["content"], "question")
+    }
+    #[test]
+    fn streamed() {
+        let mut s = native();
+        let mut b = image_turns::body(RESP, json!([clip()]));
+        b["stream"] = true.into();
+        respond(&mut s);
+        let (code, h, raw) = s.request(RESP, AUTH, &b.to_string());
+        assert_eq!(code, 200);
+        assert!(!raw.contains("YWJj"));
+        assert!(!frames(&h, &raw).is_empty());
+        assert_eq!(read_turn(&mut s)["messages"][0]["content"][0], clip())
+    }
+    #[test]
+    fn tools() {
+        let mut s = native();
+        send_calls(&mut s, vec![tool_call("x", json!({}))]);
+        respond(&mut s);
+        let b = image_turns::body(RESP, json!([clip()]));
+        assert_eq!(s.request(RESP, AUTH, &b.to_string()).0, 200);
+        let mut lines = BufReader::new(s.0.stdout.take().unwrap()).lines();
+        for _ in 0..2 {
+            let v: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+            assert_eq!(v["messages"][0]["content"][0], clip())
+        }
+    }
+    #[test]
+    fn session() {
+        let mut s = native();
+        let p = session_api::make(&s, "a");
+        let (_, r) = session_chat::talk(&mut s, &p, json!({"message":[uri("audio/wav")]}));
+        assert_eq!(r["messages"][0]["content"][0], clip());
+        assert_eq!(
+            probe(&s, &format!("{p}/messages"))["data"][0]["content"][0],
+            clip()
+        );
+        let mut s = s.restart("local-test");
+        let (_, r) = session_chat::talk(&mut s, &p, json!({"message":"next"}));
+        assert_eq!(r["messages"][0]["content"][0], clip())
+    }
+    #[test]
+    fn stored() {
+        let mut s = native();
+        let mut b = image_turns::body(RESP, json!([clip()]));
+        b["store"] = true.into();
+        let a = save_answer(&mut s, b, AUTH);
+        read_turn(&mut s);
+        assert!(!probe(&s, &response_path(&a)).to_string().contains("YWJj"));
+        let rows = send(
+            &mut s,
+            RESP,
+            json!({"input":"next","previous_response_id":a["id"]}),
+        );
+        assert_eq!(rows[0]["content"][0], clip())
+    }
+    #[test]
+    fn retry() {
+        let mut s = native();
+        let h = format!("{AUTH}Idempotency-Key: clip\r\n");
+        let mut b = image_turns::body(CHAT_PATH, json!([clip()]));
+        respond(&mut s);
+        assert_eq!(s.request(CHAT_PATH, &h, &b.to_string()).0, 200);
+        assert!(s
+            .request(CHAT_PATH, &h, &b.to_string())
+            .1
+            .contains("idempotency-replayed: true"));
+        b["messages"][0]["content"][0]["input_audio"]["data"] = "YWFh".into();
+        assert_eq!(s.request(CHAT_PATH, &h, &b.to_string()).0, 409)
+    }
+}
+mod audio_guards {
+    use super::{
+        inline_audio::{clip, native, uri},
+        *,
+    };
+    fn reject(s: &Server, part: Value) {
+        for path in [CHAT_PATH, RESP, RUNS] {
+            let (code, _, b) = s.request(
+                path,
+                AUTH,
+                &image_turns::body(path, json!([part])).to_string(),
+            );
+            assert_eq!(code, 400, "{path} {b}");
+            assert!(!b.contains("YWJj"))
+        }
+        assert_eq!(probe(s, DETAIL)["api_server"]["stored_runs"], 0)
+    }
+    #[test]
+    fn default_off() {
+        let s = Server::start();
+        reject(&s, clip());
+        assert_eq!(
+            probe(&s, "/v1/capabilities")["features"]["inline_audio_input"],
+            false
+        )
+    }
+    #[test]
+    fn explicit_text() {
+        reject(
+            &listener_config::from_doc("agent:\n  audio_input_mode: text\n", None, None),
+            uri("audio/wav"),
+        )
+    }
+    #[test]
+    fn unknown_mode() {
+        reject(
+            &listener_config::from_doc("agent:\n  audio_input_mode: auto\n", None, None),
+            clip(),
+        )
+    }
+    #[test]
+    fn file() {
+        let mut c = clip();
+        c["file_id"] = "id".into();
+        reject(&native(), c)
+    }
+    #[test]
+    fn path() {
+        let mut c = clip();
+        c["input_audio"]["path"] = "private".into();
+        reject(&native(), c)
+    }
+    #[test]
+    fn remote() {
+        reject(
+            &native(),
+            json!({"type":"input_audio","audio_url":"https://example.invalid/clip.wav"}),
+        )
+    }
+    #[test]
+    fn dual() {
+        let mut c = clip();
+        c["audio_url"] = uri("audio/mp3")["audio_url"].clone();
+        reject(&native(), c)
+    }
+    #[test]
+    fn invalid_type() {
+        reject(&native(), json!({"type":"input_audio","input_audio":false}))
+    }
+    #[test]
+    fn unsupported_mime() {
+        reject(&native(), uri("audio/ogg"))
+    }
+    #[test]
+    fn wrong_media() {
+        reject(&native(), uri("image/jpeg"))
+    }
+    #[test]
+    fn missing_padding() {
+        let mut c = clip();
+        c["input_audio"]["data"] = "YQ".into();
+        reject(&native(), c)
+    }
+    #[test]
+    fn malformed_padding() {
+        let mut c = clip();
+        c["input_audio"]["data"] = "Y===".into();
+        reject(&native(), c)
+    }
+    #[test]
+    fn empty() {
+        let mut c = clip();
+        c["input_audio"]["data"] = " ".into();
+        reject(&native(), c)
+    }
+    #[test]
+    fn invalid_format() {
+        let mut c = clip();
+        c["input_audio"]["format"] = "flac".into();
+        reject(&native(), c)
+    }
+    #[test]
+    fn bad_data() {
+        let mut c = clip();
+        c["input_audio"]["data"] = "AA!A".into();
+        reject(&native(), c)
+    }
+    #[test]
+    fn assistant() {
+        let s = native();
+        let b = json!({"input":[{"role":"assistant","content":[clip()]},"next"]});
+        assert_eq!(s.request(RESP, AUTH, &b.to_string()).0, 400)
+    }
+    #[test]
+    fn system() {
+        let s = native();
+        let b = json!({"messages":[{"role":"system","content":[clip()]},{"role":"user","content":"next"}]});
+        assert_eq!(s.request(CHAT_PATH, AUTH, &b.to_string()).0, 400)
+    }
+    #[test]
+    fn disabled_session() {
+        let mut s = native();
+        let p = session_api::make(&s, "x");
+        session_chat::talk(&mut s, &p, json!({"message":[clip()]}));
+        std::fs::write(
+            s.2.join("config.yaml"),
+            "agent:\n  audio_input_mode: text\n",
+        )
+        .unwrap();
+        let s = s.restart("local-test");
+        assert_eq!(
+            s.request(&format!("{p}/chat"), AUTH, r#"{"message":"next"}"#)
+                .0,
+            400
+        );
+        assert_eq!(probe(&s, &p)["session"]["message_count"], 2)
+    }
+    #[test]
+    fn disabled_response() {
+        let mut s = native();
+        let mut b = image_turns::body(RESP, json!([clip()]));
+        b["store"] = true.into();
+        let a = save_answer(&mut s, b, AUTH);
+        std::fs::remove_file(s.2.join("config.yaml")).unwrap();
+        let s = s.restart("local-test");
+        let next = json!({"input":"next","previous_response_id":a["id"]});
+        assert_eq!(s.request(RESP, AUTH, &next.to_string()).0, 400)
+    }
+}

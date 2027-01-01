@@ -788,3 +788,173 @@ impl Host for CronHistory<'_> {
         )
     }
 }
+
+use crate::{
+    cron::{job_definition::JobStore, session_notes::add_session_note},
+    hermes_cli::web_server_cron::{dashboard_fields, DashboardPolicy},
+};
+
+/// Bind the mutation capability separately from read access.
+pub struct CronDashboard<'a, P> {
+    pub history: CronHistory<'a>,
+    pub writable: bool,
+    pub default_profile: &'a str,
+    pub policy: &'a P,
+}
+impl<P: DashboardPolicy> CronDashboard<'_, P> {
+    fn write_profile<'a>(
+        &'a self,
+        call: &'a Invocation<'_>,
+        args: &'a Value,
+    ) -> Result<&'a str, u16> {
+        let profile = call
+            .principal
+            .and_then(|p| p.profile.as_deref())
+            .or_else(|| args["profile"].as_str())
+            .unwrap_or(self.default_profile);
+        if profile.trim().is_empty() || profile.eq_ignore_ascii_case("all") {
+            return Err(400);
+        }
+        if !self.history.profiles.contains_key(profile) {
+            return Err(404);
+        }
+        Ok(profile)
+    }
+    fn trigger(&self, owner: &str, store: &CronStore, mut job: Value) -> Response {
+        let force = job["enabled"] == false || job["state"] == "paused";
+        let ran = self.policy.fire(owner, &job, force)?;
+        let current = store.get_job(string(&job, "id")).map_err(|_| 503u16)?;
+        if !ran
+            && current
+                .as_ref()
+                .is_none_or(|j| j["last_run_at"] == job["last_run_at"])
+        {
+            return Err(409);
+        }
+        if let Some(row) = current {
+            return Ok(row);
+        }
+        job["enabled"] = false.into();
+        job["state"] = "completed".into();
+        Ok(job)
+    }
+    fn mutate(&self, call: &Invocation<'_>) -> Response {
+        let args = call.arguments()?;
+        let op = call.request.route.operation;
+        if op == "create_cron_job" {
+            let owner = self.write_profile(call, &args)?;
+            let store = self.history.profiles[owner].jobs;
+            let guard = store.lock_jobs(None).map_err(|_| 503u16)?;
+            let fields =
+                dashboard_fields(store, owner, self.policy, None, call.json.ok_or(422u16)?)?;
+            let result = store.create_job(&fields).map_err(|_| {
+                if store.snapshot().is_err() {
+                    503u16
+                } else {
+                    400u16
+                }
+            })?;
+            drop(guard);
+            self.policy.changed(owner);
+            return Ok(result);
+        }
+        let hint = call
+            .principal
+            .and_then(|p| p.profile.as_deref())
+            .or_else(|| args["profile"].as_str());
+        if hint.is_some_and(|s| s.trim().is_empty() || s.eq_ignore_ascii_case("all")) {
+            return Err(400);
+        }
+        let (owner, profile, row) =
+            self.history
+                .resolve(hint, hint.is_some(), string(&args, "job_id"))?;
+        let store = profile.jobs;
+        let id = string(&row, "id");
+        let guard = store.lock_jobs(Some(id)).map_err(|_| 503u16)?;
+        let current = store
+            .snapshot()
+            .map_err(|_| 503u16)?
+            .into_iter()
+            .find(|j| j["id"] == id)
+            .ok_or(404u16)?;
+        if stamp(current.clone(), owner) != row {
+            return Err(409);
+        }
+        let result = match op {
+            "update_cron_job" => {
+                let fields = dashboard_fields(
+                    store,
+                    owner,
+                    self.policy,
+                    Some(&current),
+                    &call.json.ok_or(422u16)?["updates"],
+                )?;
+                store
+                    .update_job(id, &fields)
+                    .map_err(|_| 400u16)?
+                    .ok_or(404u16)?
+            }
+            "pause_cron_job" => store
+                .pause_job(id, None, false)
+                .map_err(|_| 409u16)?
+                .ok_or(404u16)?,
+            "resume_cron_job" => store.resume_job(id).map_err(|_| 409u16)?.ok_or(404u16)?,
+            "trigger_cron_job" => {
+                drop(guard);
+                return self.trigger(owner, store, current);
+            }
+            "cancel_cron_job" => {
+                let mut v = store
+                    .cancel_job_run(id, Some("cancelled on request (Stop)"))
+                    .map_err(|_| 503u16)?;
+                v["job_id"] = id.into();
+                return Ok(v);
+            }
+            "delete_cron_job" => {
+                if !store.remove_job(id).map_err(|_| 400u16)? {
+                    return Err(404);
+                }
+                if let Some(session) = args["undo_session"].as_str().filter(|s| !s.is_empty()) {
+                    let name = current["name"]
+                        .as_str()
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or(id);
+                    add_session_note(store,session,&format!("[Schedule] The user removed \"{name}\" with Undo; it is no longer scheduled.")).map_err(|_|503u16)?;
+                }
+                json!({"ok":true})
+            }
+            _ => return Err(403),
+        };
+        drop(guard);
+        self.policy.changed(owner);
+        Ok(result)
+    }
+}
+impl<P: DashboardPolicy> Host for CronDashboard<'_, P> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        self.history.authorize(call)
+            || self.writable
+                && self.history.permitted(call)
+                && matches!(
+                    (call.request.route.method, call.request.route.operation),
+                    (
+                        "POST",
+                        "create_cron_job"
+                            | "pause_cron_job"
+                            | "resume_cron_job"
+                            | "trigger_cron_job"
+                            | "cancel_cron_job"
+                    ) | ("PUT", "update_cron_job")
+                        | ("DELETE", "delete_cron_job")
+                )
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Response {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        if self.history.authorize(&call) {
+            return self.history.invoke(call);
+        }
+        self.mutate(&call)
+    }
+}

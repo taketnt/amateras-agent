@@ -162,6 +162,17 @@ impl Transport {
         if let Err(e) = self.actor.authorize("session:read", p) {
             return error(id, 4001, &e.reason);
         }
+        if method == "profiles.create" {
+            for cap in ["session:create", "session:control"] {
+                if let Err(e) = self.actor.authorize(cap, p) {
+                    return error(id, 4001, &e.reason);
+                }
+            }
+            return match host.create_profile(&self.actor, p) {
+                Ok(value) => checked(spec, id, value),
+                Err(e) => e.frame(id),
+            };
+        }
         if let Some(cap) = super::methods_profiles::capability(method) {
             if let Err(e) = self.actor.authorize(cap, p) {
                 return error(id, 4001, &e.reason);

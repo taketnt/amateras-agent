@@ -14,6 +14,36 @@ pub enum RpcFailure {
     Refusal(i64, String),
 }
 
+impl RpcFailure {
+    /// Decode only a matching JSON-RPC reply. A malformed reply can arrive
+    /// after publication and must never authorize local fallback.
+    pub fn decode_reply(frame: &Value, id: &Value) -> Result<Value, Self> {
+        if frame["jsonrpc"] != "2.0"
+            || !(id.is_string() || id.is_i64() || id.is_u64())
+            || frame.get("id") != Some(id)
+            || frame.get("method").is_some()
+        {
+            return Err(Self::LostReply);
+        }
+        match (frame.get("result"), frame.get("error")) {
+            (Some(value), None) if value.is_object() => Ok(value.clone()),
+            (None, Some(error)) => {
+                let code = error["code"].as_i64().ok_or(Self::LostReply)?;
+                let reason = match code {
+                    4061 | 4062 => error["data"]["type"].as_str(),
+                    4001 | 4064 => error["data"]["reason"]
+                        .as_str()
+                        .or_else(|| error["message"].as_str()),
+                    -32601 | 4000 | 5035 => Some("unavailable"),
+                    _ => None,
+                }
+                .ok_or(Self::LostReply)?;
+                Err(Self::Refusal(code, reason.into()))
+            }
+            _ => Err(Self::LostReply),
+        }
+    }
+}
 pub trait LocalGateway {
     fn authorized(&self, instance: &str, request: &ProfileCreateRequest) -> bool;
     fn profile_exists(&self, path: &Path) -> bool;
@@ -37,13 +67,13 @@ fn fallback(error: RpcFailure) -> Result<Option<ProfileCreateReceipt>, &'static 
         RpcFailure::Refusal(4064, reason) if reason == "profile_unavailable" => {
             Err("profile unavailable")
         }
-        RpcFailure::Refusal(_, reason) => match reason.as_str() {
+        RpcFailure::Refusal(4061 | 4062, reason) => match reason.as_str() {
             "FileExistsError" => Err("profile exists"),
             "FileNotFoundError" => Err("source unavailable"),
             "ValueError" => Err("invalid create request"),
             _ => Err(UNKNOWN),
         },
-        RpcFailure::LostReply => Err(UNKNOWN),
+        RpcFailure::LostReply | RpcFailure::Refusal(_, _) => Err(UNKNOWN),
     }
 }
 
@@ -86,6 +116,14 @@ pub fn create_through_gateway(
         Ok(v) => v,
         Err(e) => return fallback(e),
     };
+    if answer.get("ok").is_some_and(|ok| ok != true)
+        || answer["name"] != request.name
+        || answer["path"].as_str().map(Path::new) != Some(local.as_path())
+        || answer["mirrored"] != answer["receipt"]["mirrored"]
+        || answer["soul_written"] == true
+    {
+        return Err(UNKNOWN);
+    }
     let mut data = answer["receipt"].clone();
     if let Some(warnings) = data.get_mut("warnings").and_then(Value::as_array_mut) {
         for warning in warnings {
@@ -96,6 +134,14 @@ pub fn create_through_gateway(
     }
     let mut made = ProfileCreateReceipt::from_wire(&data).ok_or(UNKNOWN)?;
     if made.path() != local
+        || data["launch_label"] != endpoint.profile_id
+        || data["source_label"]
+            != request
+                .clone_from
+                .as_ref()
+                .unwrap_or(&endpoint.profile_id)
+                .as_str()
+        || data["skills_opted_out"] != request.no_skills
         || !data["alias_path"].is_null()
         || !data["alias_collision"].is_null()
         || data["mirrored"]

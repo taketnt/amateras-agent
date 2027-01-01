@@ -846,3 +846,197 @@ impl<H: Handler, P: ProfileHost> Handler for WithProfiles<'_, H, P> {
         Ok(result)
     }
 }
+
+use crate::hermes_cli::profile_provision::{
+    provision_profile, valid_name, CreateOptions, ProfileCreateRequest, ProvisionHost, Source,
+};
+
+pub type CreateReply = Result<Value, CreateFailure>;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CreateFailure {
+    Unmounted,
+    Denied,
+    Name,
+    Invalid,
+    Exists,
+    SourceMissing,
+    Unavailable,
+    Uncertain,
+}
+impl CreateFailure {
+    pub(super) fn frame(self, id: &Value) -> Value {
+        let (code, reason, kind) = match self {
+            Self::Unmounted => (-32601, "unknown_method", "NotImplementedError"),
+            Self::Denied => (4001, "permission_denied", "PermissionError"),
+            Self::Name => (4061, "name_required", "ValueError"),
+            Self::Invalid => (4062, "invalid_create_request", "ValueError"),
+            Self::Exists => (4062, "profile_exists", "FileExistsError"),
+            Self::SourceMissing => (4062, "source_unavailable", "FileNotFoundError"),
+            Self::Unavailable => (4064, "profile_unavailable", "RuntimeError"),
+            Self::Uncertain => (5062, "creation_uncertain", "RuntimeError"),
+        };
+        let mut frame = super::rpc_dispatch::error(id, code, reason);
+        frame["error"]["data"]["type"] = json!(kind);
+        frame["error"]["data"]["message_parts"] = json!([reason]);
+        frame
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct CreationScope {
+    pub subject: String,
+    pub profile: String,
+    pub root: PathBuf,
+    pub generation: u64,
+    pub local: bool,
+}
+pub struct CreationSource {
+    pub name: String,
+    pub config: Value,
+    pub installed_skills: Vec<String>,
+    pub served: Vec<String>,
+    pub channel_ids: Vec<String>,
+}
+#[derive(Clone, Copy)]
+pub enum PublishFailure {
+    Exists,
+    Uncertain,
+}
+
+/// The owner pins the directory and source under a lease. Authorize both the
+/// destination and any named source. Publish only public settings, atomically,
+/// without replacing entries or following symlinks. Exists guarantees no write.
+pub trait CreationHost {
+    fn scope(&self, a: &AuthorityConnection) -> Result<CreationScope, CreateFailure>;
+    fn source(&self, b: &CreationScope, name: &str) -> Result<CreationSource, CreateFailure>;
+    fn authorized(&self, b: &CreationScope, options: &CreateOptions) -> bool;
+    fn model_available(&self, b: &CreationScope, provider: &str, model: &str) -> bool;
+    fn publish(
+        &mut self,
+        b: &CreationScope,
+        path: &Path,
+        plan: &Value,
+    ) -> Result<(), PublishFailure>;
+    fn alias(
+        &mut self,
+        b: &CreationScope,
+        name: &str,
+    ) -> Result<(Option<PathBuf>, Option<String>), &'static str>;
+}
+pub struct WithCreation<'a, H, O> {
+    pub host: &'a mut H,
+    pub owner: &'a mut O,
+}
+struct Publishing<'a, O> {
+    scope: &'a CreationScope,
+    actor: &'a AuthorityConnection,
+    owner: &'a mut O,
+    options: &'a CreateOptions,
+    failure: Option<CreateFailure>,
+}
+impl<O: CreationHost> Publishing<'_, O> {
+    fn current(&self) -> bool {
+        !config_backend::user_config_ignored()
+            && self.owner.scope(self.actor).as_ref() == Ok(self.scope)
+            && self.owner.authorized(self.scope, self.options)
+    }
+}
+impl<O: CreationHost> ProvisionHost for Publishing<'_, O> {
+    fn authorized(&self, _: &ProfileCreateRequest) -> bool {
+        self.current()
+    }
+    fn model_available(&self, provider: &str, model: &str) -> bool {
+        self.owner.model_available(self.scope, provider, model)
+    }
+    fn publish_new(&mut self, path: &Path, plan: &Value) -> Result<(), &'static str> {
+        if !self.current()
+            || path
+                != self
+                    .scope
+                    .root
+                    .join("profiles")
+                    .join(&self.options.request.name)
+        {
+            self.failure = Some(CreateFailure::Denied);
+            return Err("creation denied");
+        }
+        let mut payload = plan.clone();
+        payload["soul"] = json!(self.options.soul);
+        self.owner.publish(self.scope, path, &payload).map_err(|e| {
+            self.failure = Some(match e {
+                PublishFailure::Exists => CreateFailure::Exists,
+                PublishFailure::Uncertain => CreateFailure::Uncertain,
+            });
+            "publication failed"
+        })
+    }
+    fn alias(&mut self, name: &str) -> Result<(Option<PathBuf>, Option<String>), &'static str> {
+        if !self.current() {
+            return Err("scope changed");
+        }
+        self.owner.alias(self.scope, name)
+    }
+}
+
+impl<H: Handler, O: CreationHost> Handler for WithCreation<'_, H, O> {
+    super::method_ctx::mounted!(host);
+    fn create_profile(&mut self, a: &AuthorityConnection, p: &Value) -> CreateReply {
+        use CreateFailure::*;
+        for cap in ["session:read", "session:create", "session:control"] {
+            a.authorize(cap, p).map_err(|_| Denied)?;
+        }
+        let spec = v1("profiles.create").ok_or(Unmounted)?;
+        spec.check_input(p).map_err(|_| Invalid)?;
+        if p["name"].as_str().is_none_or(|s| s.trim().is_empty()) {
+            return Err(Name);
+        }
+        let options = CreateOptions::from_params(p).map_err(|_| Invalid)?;
+        let req = &options.request;
+        let scope = self.owner.scope(a)?;
+        if !scope.local
+            || scope.subject != a.subject()
+            || scope.profile != a.profile()
+            || !valid_name(&scope.profile)
+            || !scope.root.is_absolute()
+            || config_backend::user_config_ignored()
+            || !self.owner.authorized(&scope, &options)
+        {
+            return Err(Denied);
+        }
+        let label = req.clone_from.as_deref().unwrap_or(&scope.profile);
+        let snapshot = self.owner.source(&scope, label)?;
+        if snapshot.name != label || snapshot.channel_ids.iter().any(|s| !valid_name(s)) {
+            return Err(Unavailable);
+        }
+        let channels: Vec<_> = snapshot.channel_ids.iter().map(String::as_str).collect();
+        let source = Source {
+            launch: &scope.profile,
+            config: &snapshot.config,
+            installed_skills: &snapshot.installed_skills,
+            served: &snapshot.served,
+            channel_ids: &channels,
+        };
+        let mut host = Publishing {
+            scope: &scope,
+            actor: a,
+            owner: self.owner,
+            options: &options,
+            failure: None,
+        };
+        let made = provision_profile(&mut host, &scope.root, req, &source).map_err(|_| {
+            host.failure
+                .unwrap_or_else(|| if host.current() { Invalid } else { Denied })
+        })?;
+        if !host.current() {
+            return Err(Uncertain);
+        }
+        let receipt = made.to_wire();
+        let mut value = json!({"ok":true,"name":req.name,"path":receipt["path"],"model_set":!req.model.is_empty(),
+            "soul_written":options.soul.is_some(),"mirrored":receipt["mirrored"],"warnings":receipt["warnings"]});
+        if options.report {
+            value["receipt"] = receipt;
+        }
+        spec.check_output(&value).map_err(|_| Uncertain)?;
+        Ok(value)
+    }
+}

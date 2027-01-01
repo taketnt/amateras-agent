@@ -41,7 +41,7 @@ pub fn mutate_session(
         profile,
         sid,
         params,
-        authorize,
+        |s, op, _| authorize(s, op),
         active_project,
         prepare,
         publish,
@@ -57,7 +57,7 @@ fn mutate_scoped(
     profile: &str,
     sid: &str,
     params: &Value,
-    authorize: impl Fn(&str, &str) -> Result<(), PersistenceError>,
+    authorize: impl Fn(&str, &str, &[String]) -> Result<(), PersistenceError>,
     active_project: impl FnOnce(&str) -> bool,
     prepare: impl FnOnce(&str, &Value, &Value) -> Result<Value, &'static str>,
     publish: impl FnOnce(&str, &MutationOutcome),
@@ -114,7 +114,44 @@ fn mutate_scoped(
     {
         return Err(refuse("permission_denied"));
     }
-    authorize(sid, op)?;
+    let history = if let MutationCommand::Import(batch) = &command {
+        if batch.sessions.is_empty()
+            || batch.sessions.len()
+                > crate::persistence::housekeeping::maintenance::IMPORT_MAX_SESSIONS
+        {
+            return Err(invalid());
+        }
+        let (rows, errors) =
+            crate::session_rules::imports::validate_import_payload(&batch.sessions);
+        if !errors.is_empty() || rows[0]["session"]["id"] != sid {
+            return Err(invalid());
+        }
+        let session_ids = rows
+            .iter()
+            .map(|r| {
+                r["session"]["id"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(invalid)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Some(HistoryWrite::ImportControl(ImportControl {
+            actor: HistoryActor {
+                profile_id: profile.into(),
+                subject: actor.subject.into(),
+                login_label: crate::session_rules::legacy_local::login_label(actor.subject),
+                may_create: true,
+            },
+            session_ids,
+        }))
+    } else {
+        None
+    };
+    let ids = match &history {
+        Some(HistoryWrite::ImportControl(c)) => c.session_ids.as_slice(),
+        _ => &[],
+    };
+    authorize(sid, op, ids)?;
     let replay = store.has_mutation_receipt(actor.subject, sid, request)?;
     if !replay && op == "sidebar" {
         if let Some(v) = payload.get("project_membership") {
@@ -161,7 +198,7 @@ fn mutate_scoped(
             }
         }
     }
-    authorize(sid, op)?;
+    authorize(sid, op, ids)?;
     let result = store.mutate(
         epoch,
         actor.subject,
@@ -171,7 +208,7 @@ fn mutate_scoped(
         &command,
         generation,
         None,
-        None,
+        history.as_ref(),
         prepared.as_ref(),
         scope.and_then(|s| s.1),
         scope.map(|s| s.0),
@@ -696,7 +733,7 @@ pub fn delete_session(
         profile,
         sid,
         params,
-        |s, _| host.authorize_delete(actor, s, replay).map_err(Into::into),
+        |s, _, _| host.authorize_delete(actor, s, replay).map_err(Into::into),
         |_| false,
         |_, _, _| Err("invalid_params"),
         |_, _| {},
@@ -729,4 +766,60 @@ pub fn delete_session(
     host.fence_routes(&ids)?;
     host.collect_retired_media()?;
     Ok(reply)
+}
+
+use crate::persistence::authority::runtime::{
+    HistoryActor, HistoryWrite, ImportControl, MutationCommand,
+};
+
+pub trait ImportOwner {
+    fn authorize_import(&self, actor: &AuthorityConnection, ids: &[String]) -> ControlResult<()>;
+    fn import_owner_rule(&self) -> &OwnerRule;
+    fn import_committed(&mut self, outcome: &MutationOutcome);
+}
+
+pub fn import_sessions(
+    store: &dyn SessionRuntimeRepository,
+    epoch: i64,
+    profile: &str,
+    actor: &AuthorityConnection,
+    params: &Value,
+    host: &mut impl ImportOwner,
+) -> ControlResult {
+    actor.authorize("session:read", params)?;
+    actor.authorize("session:create", params)?;
+    if actor.profile() != profile {
+        return Err(AuthorityRefusal::new("profile_mismatch"));
+    }
+    if params["operation"] != "import" {
+        return Err(invalid());
+    }
+    let sid = params["session_id"].as_str().ok_or_else(invalid)?;
+    let control = Control {
+        profile,
+        subject: actor.subject(),
+        capabilities: &["session:create"],
+    };
+
+    let response = mutate_scoped(
+        store,
+        epoch,
+        &control,
+        profile,
+        sid,
+        params,
+        |_, _, ids| host.authorize_import(actor, ids).map_err(Into::into),
+        |_| false,
+        |_, _, _| Err("invalid_params"),
+        |_, _| {},
+        Some((host.import_owner_rule(), None)),
+    )
+    .map_err(mutation_error)?;
+    let MutationResponse::Committed(outcome) = response else {
+        return Err(invalid());
+    };
+    if !outcome.replayed {
+        host.import_committed(&outcome);
+    }
+    Ok(Value::Object(outcome.result))
 }

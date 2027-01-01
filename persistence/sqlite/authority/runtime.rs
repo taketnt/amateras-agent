@@ -46,6 +46,10 @@ pub fn ensure_runtime_schema(db: &Connection) -> rusqlite::Result<()> {
 /// Keep the process ownership guard alive for the full lifetime of this repository.
 pub trait RuntimeOwnership: Send + Sync {
     fn assert_profile_owner(&self) -> RuntimeResult<()>;
+    /// A bare repository has no project catalogue and drops donor filings.
+    fn active_import_project(&self, _profile: &str, _project: &str) -> bool {
+        false
+    }
     fn same_history_owner(&self, left: &str, right: &str, rule: Option<&OwnerRule>) -> bool;
 }
 
@@ -177,6 +181,55 @@ impl SessionRuntimeRepository for SQLiteSessionRuntimeRepository {
         media_root: Option<&str>,
         owner: Option<&OwnerRule>,
     ) -> Result<MutationOutcome, PersistenceError> {
+        if let MutationCommand::Import(batch) = command {
+            let Some(HistoryWrite::ImportControl(control)) = history else {
+                return Err(refuse("runtime_coordination_required"));
+            };
+            if prepared.is_some() || media_root.is_some() {
+                return Err(refuse("invalid_params"));
+            }
+            if let Some(gate) = live_guard {
+                return Err(gate.refusal().into());
+            }
+            let epoch = u64::try_from(epoch).map_err(|_| refuse("stale_epoch"))?;
+            if batch.sessions.len()
+                > crate::persistence::housekeeping::maintenance::IMPORT_MAX_SESSIONS
+            {
+                return Err(refuse("invalid_params"));
+            }
+            self.ownership.assert_profile_owner()?;
+            let mut projects = batch
+                .sessions
+                .iter()
+                .filter_map(|row| row["project_id"].as_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect::<std::collections::BTreeSet<_>>();
+            projects.retain(|p| {
+                self.ownership
+                    .active_import_project(&control.actor.profile_id, p)
+            });
+            return self.access(|db| {
+                let v = super::_mutation::import_mutation(
+                    db,
+                    epoch,
+                    principal_id,
+                    session_id,
+                    request_id,
+                    expected_revision,
+                    command,
+                    expected_generation,
+                    control,
+                    owner,
+                    &projects,
+                )?;
+                Ok(MutationOutcome {
+                    result: object(&v["result"])?,
+                    replayed: v["replayed"] == true,
+                    gone: None,
+                })
+            });
+        }
         let deleting = command.operation() == "delete";
         if history.is_some()
             || (!deleting && (owner.is_some() || media_root.is_some()))

@@ -202,18 +202,28 @@ pub(crate) fn mutate_with_retirement(
         } else {
             Value::Null
         };
-        if tx
-            .execute(
-                "INSERT INTO state_meta(key,value) VALUES(?,?)",
-                params![key, json!({"digest":digest,"result":result}).to_string()],
-            )
-            .map_err(sql_error)?
-            != 1
-        {
-            return Err(refuse("storage_unavailable"));
-        }
-        Ok(json!({"result":result,"replayed":false,"gone":gone}))
+        save_result(tx, &key, &digest, result, gone)
     })
+}
+
+fn save_result(
+    tx: &Transaction<'_>,
+    key: &str,
+    digest: &str,
+    result: Value,
+    gone: Value,
+) -> RuntimeResult<Value> {
+    if tx
+        .execute(
+            "INSERT INTO state_meta(key,value) VALUES(?,?)",
+            params![key, json!({"digest":digest,"result":result}).to_string()],
+        )
+        .map_err(sql_error)?
+        != 1
+    {
+        return Err(refuse("storage_unavailable"));
+    }
+    Ok(json!({"result":result,"replayed":false,"gone":gone}))
 }
 
 fn metadata(
@@ -398,4 +408,207 @@ fn rewind(tx: &Transaction<'_>, sid: &str, target: &str, payload: &Value) -> Run
     Ok(
         json!({"rewound_count":removed.len(),"target_message":message,"new_head_id":head,"replacement_message_id":replacement}),
     )
+}
+
+use super::_binding_history::{history_binding, import_history_control, rule};
+use crate::persistence::{
+    authority::{
+        runtime::{ImportControl, MutationCommand},
+        vocabulary::OwnerRule,
+    },
+    housekeeping::maintenance::IMPORT_MAX_SESSIONS,
+    sqlite::{
+        conversation::_store::retirement::retired_in, housekeeping::_portability as transfer,
+    },
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Import claims must cover exactly the normalized rows. No receipt or binding can
+/// turn an ordinary mutation into a creation operation.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn import_mutation(
+    db: &mut Connection,
+    epoch: u64,
+    principal: &str,
+    sid: &str,
+    request: &str,
+    revision: i64,
+    command: &MutationCommand,
+    generation: Option<i64>,
+    control: &ImportControl,
+    owner: Option<&OwnerRule>,
+    projects: &BTreeSet<String>,
+) -> RuntimeResult<Value> {
+    let invalid = || refuse("invalid_params");
+    for value in [principal, sid, request] {
+        _runtime::text(value)?;
+    }
+    let actor = &control.actor;
+    if !actor.may_create
+        || actor.subject != principal
+        || actor.profile_id.trim().is_empty()
+        || principal.trim().is_empty()
+    {
+        return Err(refuse("permission_denied"));
+    }
+    let MutationCommand::Import(batch) = command else {
+        return Err(invalid());
+    };
+    if revision < 0
+        || generation.is_some_and(|n| n < 0)
+        || batch.sessions.is_empty()
+        || batch.sessions.len() > IMPORT_MAX_SESSIONS
+    {
+        return Err(invalid());
+    }
+    let (key, digest) = mutation_receipt_key(
+        principal,
+        sid,
+        request,
+        "import",
+        &command.payload(),
+        Some(revision),
+        generation,
+    );
+    let (rows, errors) = crate::session_rules::imports::validate_import_payload(&batch.sessions);
+    if !errors.is_empty()
+        || rows[0]["session"]["id"] != sid
+        || rows
+            .iter()
+            .map(|r| r["session"]["id"].as_str())
+            .ne(control.session_ids.iter().map(|id| Some(id.as_str())))
+    {
+        return Err(invalid());
+    }
+    let scope = transfer::ImportScope {
+        profile: &actor.profile_id,
+        epoch: Some(epoch),
+        active_projects: projects,
+    };
+    _runtime::write(db, |tx| {
+        _runtime::epoch(tx, epoch)?;
+        if let Some(result) = _runtime::replay_mutation_receipt(tx, &key, &digest)? {
+            return Ok(json!({"result":result,"replayed":true,"gone":null}));
+        }
+        let current = tx
+            .query_row(
+                "SELECT runtime_revision,runtime_generation FROM sessions WHERE id=?",
+                [sid],
+                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+            )
+            .optional()
+            .map_err(sql_error)?;
+        if current.map_or(0, |c| c.0) != revision {
+            return Err(refuse("revision_conflict"));
+        }
+        if generation.is_some() && current.map(|c| c.1) != generation {
+            return Err(refuse("stale_generation"));
+        }
+        for id in &control.session_ids {
+            if retired_in(tx, id).map_err(sql_error)? {
+                return Err(AuthorityRefusal::with_context(
+                    "admission_conflict",
+                    Some("sessions"),
+                    Some(&format!(
+                        "session {id} was deleted here; a deleted session is not restored"
+                    )),
+                )
+                .into());
+            }
+        }
+        transfer::ensure_import_schema(tx)?;
+        import_history_control(tx, scope.profile, principal, &control.session_ids)?;
+        let mut imported = Vec::new();
+        let mut skipped = Vec::new();
+        let mut parents = BTreeMap::new();
+        for (mut row, id) in rows.into_iter().zip(&control.session_ids) {
+            if tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sessions WHERE id=?)",
+                    [id],
+                    |r| r.get::<_, bool>(0),
+                )
+                .map_err(sql_error)?
+            {
+                skipped.push(id);
+                continue;
+            }
+            let mut raw = row["session"].take();
+            if let Some(parent) = raw["parent_session_id"].as_str().filter(|s| !s.is_empty()) {
+                parents.insert(id.clone(), parent.to_owned());
+            }
+            if let Some(cfg) = raw["model_config"].as_str() {
+                raw["model_config"] = serde_json::from_str(cfg).map_err(|_| invalid())?;
+            }
+            raw["messages"] = row["messages"].take();
+            for msg in raw["messages"].as_array_mut().ok_or_else(invalid)? {
+                transfer::sanitize_message(msg);
+            }
+            transfer::insert(tx, &raw, &scope)?;
+            if tx
+                .execute(
+                    "UPDATE sessions SET runtime_revision=runtime_revision+1 WHERE id=?",
+                    [id],
+                )
+                .map_err(sql_error)?
+                != 1
+            {
+                return Err(refuse("revision_conflict"));
+            }
+            imported.push(id);
+        }
+        let detached = attach_imports(tx, &imported, parents, scope.profile, owner)?;
+        let (rev, execution) = _runtime::session(tx, sid)?;
+        let result = json!({"session_id":sid,"revision":rev,"execution_generation":execution,"operation":"import",
+         "ok":true,"imported":imported.len(),"skipped":skipped.len(),"imported_ids":imported,"skipped_ids":skipped,"detached":detached,"errors":[]});
+        save_result(tx, &key, &digest, result, Value::Null)
+    })
+}
+
+fn attach_imports(
+    tx: &Transaction<'_>,
+    fresh: &[&String],
+    mut links: BTreeMap<String, String>,
+    profile: &str,
+    owner: Option<&OwnerRule>,
+) -> RuntimeResult<usize> {
+    let policy = owner.map(rule);
+    let total = links.len();
+    // Remove foreign links before walking the proposed graph. A skipped row
+    // belongs to the pre-existing graph, even when it appeared in this batch.
+    for child in fresh {
+        if let Some(parent) = links.get(*child) {
+            if !fresh.contains(&parent) {
+                let saved = history_binding(tx, parent)?;
+                if saved.is_none()
+                    || !crate::session_rules::legacy_local::bindings_agree(
+                        saved.as_deref(),
+                        history_binding(tx, child)?.as_deref(),
+                        policy.as_ref(),
+                    )
+                {
+                    links.remove(*child);
+                }
+            }
+        }
+    }
+    for child in fresh {
+        if let Some(parent) = links.get(*child) {
+            if transfer::can_attach(tx, child, parent, &links, profile)? {
+                if tx
+                    .execute(
+                        "UPDATE sessions SET parent_session_id=? WHERE id=?",
+                        params![parent, child],
+                    )
+                    .map_err(sql_error)?
+                    != 1
+                {
+                    return Err(refuse("revision_conflict"));
+                }
+            } else {
+                links.remove(*child);
+            }
+        }
+    }
+    Ok(total - links.len())
 }

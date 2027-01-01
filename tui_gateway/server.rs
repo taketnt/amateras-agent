@@ -231,6 +231,9 @@ impl Transport {
                 .actor
                 .session(p, "session:read")
                 .and_then(|_| host.approval_replay(&self.actor, p, method == "approval.received")),
+            "plugins.list" | "plugins.manage" | "plugins.catalog.lookup" => {
+                host.plugin_query(&self.actor, method, p)
+            }
             "tools.configure" => self.actor.authorize("session:control", p).and_then(|()| {
                 if p.get("session_id").is_some() {
                     self.actor.session(p, "session:control")?;

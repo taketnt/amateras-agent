@@ -2935,10 +2935,12 @@ pub mod tui_gateway {
     pub mod methods_complete_helpers;
     pub mod methods_config;
     pub mod methods_config_set;
+    pub mod methods_plugin_catalog;
     pub mod methods_projects;
     pub mod methods_prompt;
     pub mod methods_session_control;
     pub mod methods_tools;
+    pub mod methods_tools_plugin_servers;
     pub mod project_tree;
     pub mod project_tree_paging;
     pub mod prompt_attachments;

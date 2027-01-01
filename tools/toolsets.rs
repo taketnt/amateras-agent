@@ -162,6 +162,15 @@ impl Toolsets {
         rows
     }
 
+    /// Reserved even when the current route hides a tool or a plugin overrides it.
+    pub fn builtin_tool_names() -> Names {
+        let catalog = Self::builtin();
+        let mut names = catalog.core;
+        for group in catalog.groups.into_values() {
+            names.extend(group.tools);
+        }
+        names
+    }
     pub fn builtin() -> Self {
         let mut catalog = Self::default();
         for (key,tools) in [

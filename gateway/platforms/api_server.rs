@@ -544,8 +544,11 @@ pub fn serve(port: u16) -> Result<(), String> {
                             }
                         }
                     }
-                    if request.method() == &Method::Get
-                        && reply.data_length().is_none()
+                    if reply.data_length().is_none()
+                        && reply.headers().iter().any(|h| {
+                            h.field.equiv("Content-Type")
+                                && h.value.as_str().starts_with("text/event-stream")
+                        })
                         && request_version_supports_stream(&request)
                     {
                         let _ = write_events(request, reply);

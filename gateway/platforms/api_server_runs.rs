@@ -77,6 +77,8 @@ pub(super) fn now() -> f64 {
 }
 
 const BACKLOG_LIMIT: usize = 1000;
+// Bound retained text even when an upstream chunk contains a whole answer.
+const DELTA_BYTES: usize = 16 * 1024;
 
 #[derive(Default)]
 struct EventLog(std::collections::VecDeque<Value>);
@@ -204,6 +206,33 @@ impl Run {
         live.data.clone()
     }
 
+    /// Forward only the provider's filtered, provisional text. Status lines,
+    /// diagnostics and partially assembled tool calls are not public answers.
+    fn publish_progress(&self, event: crate::native::stdio::StreamEvent) {
+        let crate::native::stdio::StreamEvent::Text(text) = event else {
+            return;
+        };
+        let mut rest = text.as_str();
+        while !rest.is_empty() {
+            let mut end = rest.len().min(DELTA_BYTES);
+            while !rest.is_char_boundary(end) {
+                end -= 1;
+            }
+            let (delta, tail) = rest.split_at(end);
+            let mut live = self.state.lock().unwrap();
+            if live.data["status"] != "running" {
+                return;
+            }
+            let seq = live.data["seq"].as_u64().unwrap_or(0);
+            let timestamp = now();
+            let frame = json!({"event":"message.delta","delta":delta,"timestamp":timestamp,"seq":seq,"run_id":live.data["run_id"]});
+            live.events.push(frame);
+            live.data["seq"] = (seq + 1).into();
+            live.data["updated_at"] = timestamp.into();
+            self.changed.notify_all();
+            rest = tail;
+        }
+    }
     pub fn next_event(&self, cursor: i64) -> Option<Value> {
         let (live, _) = self
             .changed
@@ -212,7 +241,7 @@ impl Run {
                     && l.events
                         .0
                         .back()
-                        .filter(|e| e["event"] == "run.steered")
+                        .filter(|e| e["event"] == "run.steered" || e["event"] == "message.delta")
                         .and_then(|v| v["seq"].as_i64())
                         .is_none_or(|s| s <= cursor)
                     && l.data["seq"].as_i64().unwrap_or(0) > cursor)
@@ -230,7 +259,7 @@ impl Run {
                 .events
                 .0
                 .back()
-                .filter(|e| e["event"] == "run.steered")
+                .filter(|e| e["event"] == "run.steered" || e["event"] == "message.delta")
                 .filter(|v| v["seq"].as_i64().is_some_and(|s| s > cursor))
                 .cloned(),
             "waiting_for_approval" => Some(state["approval"].clone()),
@@ -410,7 +439,8 @@ impl Run {
             history,
             ..Agent::default()
         };
-        let result = agent.turn(body["input"].as_str().unwrap(), &mut Stdio, 12);
+        let mut provider = Stdio::with_stream_events(|event| self.publish_progress(event));
+        let result = agent.turn(body["input"].as_str().unwrap(), &mut provider, 12);
         let mut fields = match result {
             Ok(answer) => terminal_run_status(&json!({"final_response":answer})),
             Err(e) if e == "turn interrupted" => terminal_run_status(&json!({"interrupted":true})),

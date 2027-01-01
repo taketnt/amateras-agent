@@ -973,3 +973,124 @@ fn events_replay_reports_restart_gap_and_honors_auth() {
         .2
         .contains(": open"));
 }
+
+fn provider_delta(s: &mut Server, delta: Value, finish: bool) {
+    let input = s.0.stdin.as_mut().unwrap();
+    let reason = finish.then_some("stop");
+    writeln!(
+        input,
+        "data: {}\n",
+        json!({"choices":[{"delta":delta,"finish_reason":reason}]})
+    )
+    .unwrap();
+    if finish {
+        writeln!(input, "data: [DONE]\n").unwrap();
+    }
+}
+
+#[test]
+fn progress_stream_before_done_and_reconnect() {
+    let mut s = Server::start();
+    let p = steer_path(&s);
+    let mut events = events_socket(&s, &p);
+    provider_delta(&mut s, json!({"content":"最初の部分です。"}), false);
+    let early = event_chunk(&mut events);
+    assert!(
+        early.contains("message.delta") && early.contains("最初の部分です。"),
+        "{early}"
+    );
+    assert!(!s.request(&p, AUTH, "").2.contains("最初の部分"));
+    provider_delta(&mut s, json!({"content":"続きです。"}), true);
+    let late = event_chunk(&mut events);
+    assert!(
+        late.contains("続きです。") && late.starts_with("id: 1\n"),
+        "{late}"
+    );
+    let done = event_chunk(&mut events);
+    assert!(done.contains("run.completed") && done.contains("最初の部分です。続きです。"));
+    let wire = s
+        .request(
+            &format!("{p}/events?last_seq=0"),
+            &format!("{AUTH}{SSE}"),
+            "",
+        )
+        .2;
+    assert_eq!(wire.matches("message.delta").count(), 1);
+    assert!(wire.contains("id: 1\n") && wire.contains("id: 2\n"));
+}
+
+#[test]
+fn progress_stream_does_not_forward_hidden_text() {
+    let mut s = Server::start();
+    let p = steer_path(&s);
+    provider_delta(
+        &mut s,
+        json!({"reasoning_content":"hidden-detail","content":"<thi"}),
+        false,
+    );
+    provider_delta(
+        &mut s,
+        json!({"content":"nk>private-thought</think>\nvisible answer"}),
+        true,
+    );
+    let frames = s
+        .request(&format!("{p}/events"), &format!("{AUTH}{SSE}"), "")
+        .2;
+    assert!(
+        frames.contains("message.delta") && frames.contains("visible answer"),
+        "{frames}"
+    );
+    assert!(
+        !frames.contains("hidden-detail") && !frames.contains("private-thought"),
+        "{frames}"
+    );
+}
+
+#[test]
+fn progress_stream_interrupt_has_no_committed_answer() {
+    let mut s = Server::start();
+    let p = steer_path(&s);
+    let mut events = events_socket(&s, &p);
+    provider_delta(&mut s, json!({"content":"draft answer so far"}), false);
+    assert!(event_chunk(&mut events).contains("message.delta"));
+    assert_eq!(s.request(&format!("{p}/stop"), AUTH, "{}").0, 200);
+    assert!(event_chunk(&mut events).contains("run.stopping"));
+    let end = event_chunk(&mut events);
+    assert!(end.contains("run.cancelled") && !end.contains("draft answer"));
+    assert!(!s.request(&p, AUTH, "").2.contains("draft answer"));
+}
+
+#[test]
+fn completion_flushes_headers_before_provider_reply() {
+    for (url, body, first) in [
+        (
+            "/v1/chat/completions",
+            json!({"stream":true,"messages":[{"role":"user","content":"hi"}]}),
+            "chat.completion.chunk",
+        ),
+        (
+            "/v1/responses",
+            json!({"stream":true,"input":"hi"}),
+            "response.created",
+        ),
+    ] {
+        let mut s = Server::start();
+        let mut client = TcpStream::connect(&s.1).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(4)))
+            .unwrap();
+        let body = body.to_string();
+        write!(client,"POST {url} HTTP/1.1\r\nHost: {}\r\n{AUTH}Content-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",s.1,body.len()).unwrap();
+        let mut reader = BufReader::new(client);
+        let mut headers = String::new();
+        while !headers.ends_with("\r\n\r\n") {
+            assert!(reader.read_line(&mut headers).unwrap() > 0);
+        }
+        assert!(headers.contains("200 OK"), "{headers}");
+        assert!(event_chunk(&mut reader).contains(first));
+        provider_delta(&mut s, json!({"content":"accepted"}), true);
+        let final_chunk = event_chunk(&mut reader);
+        assert!(final_chunk.contains("accepted"), "{final_chunk}");
+        assert_eq!(event_chunk(&mut reader), "");
+    }
+}

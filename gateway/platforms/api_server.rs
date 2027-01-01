@@ -469,6 +469,12 @@ fn capabilities() -> Value {
         ("responses", "POST", "/v1/responses"),
         ("response_get", "GET", "/v1/responses/{response_id}"),
         ("response_delete", "DELETE", "/v1/responses/{response_id}"),
+        (
+            "session_chat_stream",
+            "POST",
+            "/api/sessions/{session_id}/chat/stream",
+        ),
+        ("session_chat", "POST", "/api/sessions/{session_id}/chat"),
         ("sessions", "GET", "/api/sessions"),
         ("session_create", "POST", "/api/sessions"),
         ("session", "GET", "/api/sessions/{session_id}"),
@@ -496,6 +502,8 @@ fn capabilities() -> Value {
         "chat_completions_streaming",
         "responses_api",
         "responses_streaming",
+        "session_chat",
+        "session_chat_streaming",
         "session_resources",
         "session_fork",
         "run_submission",
@@ -514,8 +522,6 @@ fn capabilities() -> Value {
     }
     for name in [
         "run_unknown_resolution",
-        "session_chat",
-        "session_chat_streaming",
         "session_model_lock",
         "reasoning_streaming",
         "cors",
@@ -567,11 +573,269 @@ fn health(runs: Option<&Mutex<Runs>>) -> Value {
     result
 }
 
+struct SessionStream {
+    _subscription: Subscription,
+    run: Arc<super::api_server_runs::Run>,
+    session: String,
+    id: String,
+    message: String,
+    user: Value,
+    cursor: i64,
+    sequence: u64,
+    pending: Cursor<Vec<u8>>,
+    finished: bool,
+}
+impl SessionStream {
+    fn open(
+        slot: Subscription,
+        run: Arc<super::api_server_runs::Run>,
+        session: String,
+        input: Value,
+    ) -> Reply {
+        let id = run.snapshot()["run_id"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        let mut body = Self {
+            _subscription: slot,
+            run,
+            session,
+            message: format!("msg_{id}"),
+            id,
+            user: json!({"role":"user","content":input}),
+            cursor: -1,
+            sequence: 0,
+            pending: Cursor::default(),
+            finished: false,
+        };
+        let mut first = body.frame(
+            "run.started",
+            json!({"user_message":body.user,"runtime":{"model":MODEL_ID}}),
+        );
+        first += &body.frame(
+            "message.started",
+            json!({"message":{"role":"assistant","id":body.message}}),
+        );
+        body.pending = Cursor::new(first.into_bytes());
+        Response::new(
+            tiny_http::StatusCode(200),
+            vec![
+                "Content-Type: text/event-stream; charset=utf-8"
+                    .parse()
+                    .unwrap(),
+                "X-Accel-Buffering: no".parse().unwrap(),
+            ],
+            body,
+            None,
+            None,
+        )
+        .with_chunked_threshold(1)
+        .boxed()
+    }
+    fn frame(&mut self, name: &str, mut data: Value) -> String {
+        self.sequence += 1;
+        data["session_id"] = self.session.as_str().into();
+        data["run_id"] = self.id.as_str().into();
+        data["seq"] = self.sequence.into();
+        data["ts"] = super::api_server_runs::now().into();
+        format!("event: {name}\ndata: {data}\n\n")
+    }
+    fn terminal(&mut self, name: &str, event: &Value) -> String {
+        self.finished = true;
+        let content = event["output"].as_str().unwrap_or_default();
+        let mut common = json!({"message_id":self.message,"runtime":{"model":MODEL_ID}});
+        for key in [
+            "completed",
+            "partial",
+            "interrupted",
+            "error",
+            "turn_exit_reason",
+        ] {
+            if let Some(v) = event.get(key) {
+                common[key] = v.clone();
+            }
+        }
+        let mut answer = common.clone();
+        answer["content"] = content.into();
+        common["messages"] = json!([self.user,{"role":"assistant","content":content}]);
+        common["usage"] = event["usage"].clone();
+        let mut result = self.frame("assistant.completed", answer);
+        result += &self.frame(name, common);
+        result += &self.frame("done", json!({}));
+        result
+    }
+    fn next_frame(&mut self) -> String {
+        use super::api_server_runs::StreamItem;
+        loop {
+            let event = match self
+                .run
+                .stream_item(self.cursor, std::time::Duration::from_secs(10))
+            {
+                StreamItem::KeepAlive => return ": keepalive\n\n".into(),
+                StreamItem::Closed => {
+                    self.finished = true;
+                    let error = self.frame(
+                        "error",
+                        json!({"message":"Stream closed before a terminal event"}),
+                    );
+                    return error + &self.frame("done", json!({}));
+                }
+                StreamItem::Event(event) => event,
+            };
+            let seq = event["seq"].as_i64().unwrap_or(0);
+            let mut result = if seq > self.cursor + 1 {
+                self.frame("replay.truncated", json!({"oldest_retained_seq":seq}))
+            } else {
+                String::new()
+            };
+            self.cursor = seq;
+            let name = event["event"].as_str().unwrap_or_default();
+            result+=&match name{
+                "message.delta"=>self.frame("assistant.delta",json!({"message_id":self.message,"delta":event["delta"]})),
+                "tool.started"|"tool.completed"=>{
+                    let name=if event["error"]==true{"tool.failed"}else{name};
+                    self.frame(name,json!({"message_id":self.message,"tool_name":event["tool"],"tool_call_id":event["tool_call_id"],"preview":""}))
+                }
+                "approval.request"=>self.frame(name,json!({"message_id":self.message,"request_id":event["request_id"],"tool_name":event["tool"],"choices":event["choices"],"timeout_s":event["timeout_s"]})),
+                "run.completed"|"run.failed"|"run.cancelled"|"run.interrupted"=>self.terminal(name,&event),
+                _=>String::new(),
+            };
+            if !result.is_empty() {
+                return result;
+            }
+        }
+    }
+}
+impl std::io::Read for SessionStream {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        if out.is_empty() {
+            return Ok(0);
+        }
+        let n = self.pending.read(out)?;
+        if n != 0 || self.finished {
+            return Ok(n);
+        }
+        self.pending = Cursor::new(self.next_frame().into_bytes());
+        self.pending.read(out)
+    }
+}
+fn session_turn(body: &Value) -> Result<Value, Failure> {
+    let invalid = (400, "invalid_session_message");
+    for key in body.as_object().ok_or(invalid)?.keys() {
+        if !matches!(
+            key.as_str(),
+            "message" | "input" | "system_message" | "instructions" | "model_options" | "model"
+        ) {
+            return Err((400, "unsupported_session_field"));
+        }
+    }
+    if body.get("model").is_some_and(|model| model != MODEL_ID) {
+        return Err((400, "unsupported_model"));
+    }
+    if body.get("message").is_some() && body.get("input").is_some() {
+        return Err(invalid);
+    }
+    let value = body
+        .get("message")
+        .or_else(|| body.get("input"))
+        .ok_or((400, "missing_message"))?;
+    if !value.is_string()
+        && value.as_array().is_none_or(|parts| {
+            parts.iter().any(|part| {
+                !part.is_string()
+                    && (!matches!(part["type"].as_str(), Some("text" | "input_text"))
+                        || !part["text"].is_string())
+            })
+        })
+    {
+        return Err(invalid);
+    }
+    let text = normalize_chat_content(value, 0);
+    if text.trim().is_empty() {
+        return Err((400, "missing_message"));
+    }
+    let mut turn = json!({"input":text});
+    if let Some(prompt) = body
+        .get("system_message")
+        .or_else(|| body.get("instructions"))
+    {
+        let prompt = prompt.as_str().ok_or((400, "invalid_system_message"))?;
+        if !prompt.trim().is_empty() {
+            turn["instructions"] = prompt.into();
+        }
+    }
+    if let Some(options) = body.get("model_options") {
+        turn["model_options"] = options.clone();
+    }
+    Ok(turn)
+}
+fn session_chat(
+    req: &mut Request,
+    runs: &Mutex<Runs>,
+    encoded: &str,
+    stream: bool,
+) -> Result<Reply, Failure> {
+    let id = super::api_server_store::chat_id(encoded)?;
+    let headers = AdmissionHeaders::parse(req)?;
+    let turn = session_turn(&read_json(req)?)?;
+    if stream {
+        if !request_version_supports_stream(req) {
+            return Err((400, "stream_requires_http_1_1"));
+        }
+        let slot = Subscription::acquire()?;
+        let input = turn["input"].clone();
+        let (run, replayed) = runs.lock().unwrap().admit_session(&id, turn, &headers)?;
+        let mut reply = SessionStream::open(slot, run, id, input);
+        if let Ok(header) = tiny_http::Header::from_bytes("X-Hermes-Session-Id", encoded.as_bytes())
+        {
+            reply.add_header(header);
+        }
+        headers.apply(&mut reply, replayed);
+        return Ok(reply);
+    }
+    let _slot = WaitSlot::acquire()?;
+    let (run, replayed) = runs.lock().unwrap().admit_session(&id, turn, &headers)?;
+    let state = run.wait_for_result();
+    let run_id = state["run_id"].as_str().ok_or((500, "invalid_run"))?;
+    let mut reply = match state["status"].as_str() {
+        Some("completed") => json_reply(
+            200,
+            json!({"object":"hermes.session.chat.completion","status":"completed",
+            "session_id":id,"run_id":run_id,"message":{"role":"assistant","content":state["output"]},
+            "usage":state["usage"],"runtime":{"model":MODEL_ID}}),
+        ),
+        Some("waiting_for_approval" | "running" | "stopping") => json_reply(
+            202,
+            json!({"session_id":id,"run_id":run_id,"status":state["status"],"poll":format!("/v1/runs/{run_id}")}),
+        ),
+        _ => json_reply(
+            422,
+            json!({"session_id":id,"run_id":run_id,"error":{"code":"run_error","message":"Run did not complete"}}),
+        ),
+    };
+    if let Ok(header) = tiny_http::Header::from_bytes("X-Hermes-Session-Id", encoded.as_bytes()) {
+        reply.add_header(header);
+    }
+    headers.apply(&mut reply, replayed);
+    Ok(reply)
+}
+
 fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, Failure> {
     if !authenticated(req, secret) {
         return Err((401, "invalid_api_key"));
     }
     let path = req.url().split('?').next().unwrap_or_default();
+    if req.method() == &Method::Post {
+        let stream = path.ends_with("/chat/stream");
+        let suffix = if stream { "/chat/stream" } else { "/chat" };
+        if let Some(encoded) = path
+            .strip_prefix("/api/sessions/")
+            .and_then(|s| s.strip_suffix(suffix))
+            .map(str::to_owned)
+        {
+            return session_chat(req, runs, &encoded, stream);
+        }
+    }
     if path == "/api/sessions" || path.starts_with("/api/sessions/") {
         let method = req.method().as_str().to_owned();
         let url = req.url().to_owned();
@@ -580,8 +844,8 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
         } else {
             Value::Null
         };
-        let store = runs.lock().unwrap().store.clone();
-        let (code, value) = store.session_request(&method, &url, &body)?;
+        let runs = runs.lock().unwrap();
+        let (code, value) = runs.store.session_request(&method, &url, &body)?;
         return Ok(json_reply(code, value));
     }
     if path == "/api/jobs" || path.starts_with("/api/jobs/") {

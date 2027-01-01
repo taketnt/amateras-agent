@@ -280,7 +280,7 @@ impl Store {
         )? == 1)
     }
     pub fn update_status(&self, state: &Value, saved: Option<StoredTurn>) -> rusqlite::Result<()> {
-        self.finish_group(state, saved, &[])
+        self.finish_group(state, saved, &[], "")
     }
     /// A single commit settles the head and every attached request.
     pub(super) fn finish_group(
@@ -288,6 +288,7 @@ impl Store {
         state: &Value,
         saved: Option<StoredTurn>,
         attached: &[Value],
+        input: &str,
     ) -> rusqlite::Result<()> {
         let mut conn = self.db.lock().unwrap();
         let db = conn.transaction()?;
@@ -298,6 +299,7 @@ impl Store {
                 return Err(rusqlite::Error::QueryReturnedNoRows);
             }
         }
+        super::api_server_store::commit_chat(&db, &self.scope, state, input)?;
         if let Some(StoredTurn {
             envelope: env,
             history,

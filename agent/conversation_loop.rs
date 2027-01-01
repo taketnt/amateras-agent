@@ -99,7 +99,8 @@ fn drive(
         agent: &mut Agent,
         recovery: &super::turn_truncation::LengthRecovery,
     ) -> Result<(), String> {
-        if let Some(part) = recovery.partial() {
+        if let Some(mut part) = recovery.partial() {
+            agent.reply_policy.scrub_message(&mut part);
             agent.history.push(part);
         }
         save(store, agent, "stopped")
@@ -252,6 +253,7 @@ fn drive(
         };
         if msg["finish_reason"] == "interrupted" || msg["display_metadata"]["interrupted"] == true {
             recovery.finish(&mut msg);
+            agent.reply_policy.scrub_message(&mut msg);
             agent.history.push(msg);
             save(&mut store, agent, "stopped")?;
             return Err("turn interrupted".into());
@@ -267,6 +269,7 @@ fn drive(
                         reply.usage.usage.tokens.reasoning_tokens,
                     );
                 }
+                agent.reply_policy.scrub_message(&mut partial);
                 agent.history.push(partial);
             }
             save(&mut store, agent, "stopped")?;
@@ -343,6 +346,7 @@ fn drive(
                     continue;
                 }
             }
+            let text = agent.reply_policy.redact_assistant_reply(&text);
             agent.usage.accept(&reply.usage);
             empty.reset_streak();
             msg["content"] = text.clone().into();

@@ -107,6 +107,10 @@ impl Session {
         self.agent.set_registered_tools(tools);
         Ok(())
     }
+    /// Apply the current profile after opening or resuming a session.
+    pub fn set_reply_policy(&mut self, policy: super::redact_phone_policy::ReplyPolicy) {
+        self.agent.set_reply_policy(policy);
+    }
     pub fn set_result_policy(
         &mut self,
         policy: Option<crate::tools::results::ResultPolicy>,
@@ -233,7 +237,8 @@ impl Session {
         )?;
         let mut msg = super::turn_response_intake::normalize_model_response(reply.message);
         if super::turn_response_check::reasoning_deadline_exceeded(&msg) {
-            if let Some(partial) = super::turn_response_intake::expired_partial(&msg)? {
+            if let Some(mut partial) = super::turn_response_intake::expired_partial(&msg)? {
+                self.agent.reply_policy.scrub_message(&mut partial);
                 self.agent.history.push(partial);
             }
             self.store.flush(&self.agent, "stopped")?;
@@ -261,11 +266,10 @@ impl Session {
         {
             return Err("expected a final answer without tool calls".into());
         }
-        let answer = super::think_scrubber::strip_think_blocks(
-            msg["content"].as_str().ok_or("empty final answer")?,
-        )
-        .trim()
-        .to_owned();
+        let answer = self
+            .agent
+            .reply_policy
+            .visible(msg["content"].as_str().ok_or("empty final answer")?);
         if answer.is_empty() {
             return Err("empty final answer".into());
         }

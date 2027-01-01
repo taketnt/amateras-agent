@@ -71,43 +71,7 @@ impl<'a> Projects<'a> {
         storage(db::lookup(self.db, key))?.ok_or_else(|| AuthorityRefusal::new("no_such_project"))
     }
     fn repos(&self) -> ControlResult {
-        let mut by_root = BTreeMap::new();
-        for v in self.cached()? {
-            let root = text(&v["root"])?;
-            by_root.insert(
-                root.to_owned(),
-                json!({"root":root,"label":v["label"],"sessions":0,"last_active":0.0}),
-            );
-        }
-        let mut seen = BTreeSet::new();
-        for row in &self.sessions {
-            let Some(root) = row["git_repo_root"]
-                .as_str()
-                .filter(|s| !s.trim().is_empty())
-            else {
-                continue;
-            };
-            if self
-                .policy
-                .as_ref()
-                .is_some_and(|p| !p.workspace(Path::new(root), true))
-                || !seen.insert(text(&row["id"])?)
-            {
-                continue;
-            }
-            let entry=by_root.entry(root.to_owned()).or_insert_with(||json!({"root":root,"label":Path::new(root).file_name().and_then(|s|s.to_str()).unwrap_or(root),"sessions":0,"last_active":0.0}));
-            entry["sessions"] = json!(entry["sessions"].as_u64().unwrap_or_default() + 1);
-            entry["last_active"] = json!(entry["last_active"]
-                .as_f64()
-                .unwrap_or_default()
-                .max(super::project_tree_paging::timestamp(row)));
-        }
-        let mut repos = by_root.into_values().collect::<Vec<_>>();
-        repos.sort_by(|a, b| {
-            super::project_tree_paging::timestamp(b)
-                .total_cmp(&super::project_tree_paging::timestamp(a))
-        });
-        Ok(json!({"repos":repos}))
+        repo_payload(self.cached()?, &self.sessions, self.policy.as_ref())
     }
     fn execute(&mut self, method: &str, p: &Value) -> ControlResult {
         match method {
@@ -497,25 +461,7 @@ impl Projects<'_> {
         self
     }
     fn cached(&self) -> ControlResult<Vec<Value>> {
-        if let Some(policy) = &self.policy {
-            let current = storage(db::get_discovery_policy_key(self.db))?;
-            if !policy.enabled
-                || !current
-                    .as_deref()
-                    .map_or_else(|| policy.standard(), |k| k == policy.key)
-            {
-                return Ok(vec![]);
-            }
-        }
-        let mut rows = storage(db::list_discovered_repos(self.db))?;
-        if let Some(policy) = &self.policy {
-            rows.retain(|r| {
-                r["root"]
-                    .as_str()
-                    .is_some_and(|s| policy.accepts(Path::new(s)))
-            });
-        }
-        Ok(rows)
+        cached_repos(self.db, self.policy.as_ref())
     }
     fn refresh(&mut self, p: &Value, record: bool) -> ControlResult {
         let policy = self.policy.as_ref().ok_or_else(denied)?;
@@ -643,5 +589,100 @@ impl<H: Handler> Handler for WithProjects<'_, H> {
     }
     fn answer(&mut self, actor: &AuthorityConnection, answer: super::server_requests::Answer) {
         self.host.answer(actor, answer)
+    }
+}
+
+fn repo_payload(
+    cached: Vec<Value>,
+    sessions: &[Value],
+    policy: Option<&DiscoveryPolicy>,
+) -> ControlResult {
+    let mut by_root = BTreeMap::new();
+    for v in cached {
+        let root = text(&v["root"])?;
+        by_root.insert(
+            root.to_owned(),
+            json!({"root":root,"label":v["label"],"sessions":0,"last_active":0.0}),
+        );
+    }
+    let mut seen = BTreeSet::new();
+    for row in sessions {
+        let Some(root) = row["git_repo_root"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+        else {
+            continue;
+        };
+        if policy.is_some_and(|p| !p.workspace(Path::new(root), true))
+            || !seen.insert(text(&row["id"])?)
+        {
+            continue;
+        }
+        let entry=by_root.entry(root.to_owned()).or_insert_with(||json!({"root":root,"label":Path::new(root).file_name().and_then(|s|s.to_str()).unwrap_or(root),"sessions":0,"last_active":0.0}));
+        entry["sessions"] = json!(entry["sessions"].as_u64().unwrap_or_default() + 1);
+        entry["last_active"] = json!(entry["last_active"]
+            .as_f64()
+            .unwrap_or_default()
+            .max(super::project_tree_paging::timestamp(row)));
+    }
+    let mut repos = by_root.into_values().collect::<Vec<_>>();
+    repos.sort_by(|a, b| {
+        super::project_tree_paging::timestamp(b)
+            .total_cmp(&super::project_tree_paging::timestamp(a))
+    });
+    Ok(json!({"repos":repos}))
+}
+fn cached_repos(db: &Connection, policy: Option<&DiscoveryPolicy>) -> ControlResult<Vec<Value>> {
+    if let Some(policy) = policy {
+        let current = storage(db::get_discovery_policy_key(db))?;
+        if !policy.enabled
+            || !current
+                .as_deref()
+                .map_or_else(|| policy.standard(), |k| k == policy.key)
+        {
+            return Ok(vec![]);
+        }
+    }
+    let mut rows = storage(db::list_discovered_repos(db))?;
+    if let Some(policy) = policy {
+        rows.retain(|r| {
+            r["root"]
+                .as_str()
+                .is_some_and(|s| policy.accepts(Path::new(s)))
+        });
+    }
+    Ok(rows)
+}
+
+impl DiscoveryPolicy {
+    pub(crate) fn home_dir(&self) -> &Path {
+        &self.home
+    }
+    pub(crate) fn scan_enabled(&self) -> bool {
+        self.enabled
+    }
+    /// Use the same discovery rules as projects.discover_repos, without
+    /// replacing persistent entries from a read-only dashboard request.
+    pub(crate) fn chat_repos(
+        &self,
+        db: &Connection,
+        sessions: &[Value],
+        scan: bool,
+    ) -> ControlResult {
+        let mut rows = cached_repos(db, Some(self))?;
+        if scan && self.enabled && !self.roots.is_empty() {
+            let (fresh, complete) = self.scan();
+            if complete {
+                rows.clear()
+            }
+            rows.extend(fresh.into_iter().map(|(root, label)| {
+                let name = label
+                    .as_deref()
+                    .or_else(|| Path::new(&root).file_name()?.to_str())
+                    .unwrap_or(&root);
+                json!({"root":root,"label":name})
+            }));
+        }
+        Ok(repo_payload(rows, sessions, Some(self))?["repos"].take())
     }
 }

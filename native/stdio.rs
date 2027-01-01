@@ -556,10 +556,17 @@ fn invoke(
 // cancelled reader still owns the old response, even across Agent instances.
 // A cancelled stream reader still owns its outstanding reply. The gateway
 // waits off the queue lock so callers can withdraw a waiting turn.
+// Gateway stdin is a single process-lifetime pipe. Once its peer closes,
+// queued work has no provider to claim it, even after the reader releases
+// the lease. A malformed but complete frame does not close that channel.
+static PEER_CLOSED: AtomicBool = AtomicBool::new(false);
 static INPUT_BUSY: AtomicBool = AtomicBool::new(false);
 static RELEASE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 static RELEASED: std::sync::Condvar = std::sync::Condvar::new();
 impl Stdio {
+    pub(crate) fn peer_closed() -> bool {
+        PEER_CLOSED.load(Ordering::Acquire)
+    }
     pub(crate) fn input_pending() -> bool {
         INPUT_BUSY.load(Ordering::Acquire)
     }
@@ -656,9 +663,29 @@ fn send(
         let mut out = io::stdout().lock();
         writeln!(out, "{request}")
             .and_then(|_| out.flush())
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| {
+                if e.kind() == io::ErrorKind::BrokenPipe {
+                    PEER_CLOSED.store(true, Ordering::Release);
+                }
+                e.to_string()
+            })?;
         drop(out);
-        read_frames(&mut io::stdin().lock(), progress, preview, keys, structured)
+        let mut input = io::stdin().lock();
+        loop {
+            match input.fill_buf() {
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Ok([]) => {
+                    PEER_CLOSED.store(true, Ordering::Release);
+                    break;
+                }
+                Err(e) => {
+                    PEER_CLOSED.store(true, Ordering::Release);
+                    return Err(e.to_string());
+                }
+                Ok(_) => break,
+            }
+        }
+        read_frames(&mut input, progress, preview, keys, structured)
     })
 }
 // Keep presentation state private to this reply. Never forward the original

@@ -5608,3 +5608,88 @@ mod browser_origins {
         );
     }
 }
+
+mod provider_disconnect {
+    use super::{fifo::*, *};
+    #[test]
+    fn interrupted_in_order() {
+        let (mut s, head) = blocked();
+        let a = queue(&s, "a");
+        let b = queue(&s, "b");
+        let mut streams = [events_socket(&s, &a), events_socket(&s, &b)];
+        drop(s.0.stdin.take());
+        for stream in &mut streams {
+            assert!(event_chunk(stream).contains("run.queued"));
+            let chunk = event_chunk(stream);
+            let event: Value = serde_json::from_str(
+                chunk
+                    .lines()
+                    .find_map(|l| l.strip_prefix("data: "))
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(event["event"], "run.interrupted");
+            assert_eq!(event["seq"], 1);
+            assert_eq!(event["interrupted"], true);
+            assert_eq!(event["completed"], false);
+        }
+        assert_eq!(probe(&s, &head)["status"], "interrupted");
+        let s = s.restart("local-test");
+        for p in [head, a, b] {
+            assert_eq!(probe(&s, &p)["status"], "interrupted");
+        }
+    }
+    #[test]
+    fn never_dispatch_waiters() {
+        let (mut s, _) = blocked();
+        let p = queue(&s, "queued");
+        let mut events = events_socket(&s, &p);
+        drop(s.0.stdin.take());
+        assert!(event_chunk(&mut events).contains("run.queued"));
+        assert!(event_chunk(&mut events).contains("run.interrupted"));
+        s.0.kill().unwrap();
+        s.0.wait().unwrap();
+        let mut more = String::new();
+        s.0.stdout
+            .take()
+            .unwrap()
+            .read_to_string(&mut more)
+            .unwrap();
+        assert!(more.is_empty(), "{more}");
+    }
+    #[test]
+    fn replay() {
+        let (mut s, _) = blocked();
+        let h = format!("{AUTH}Idempotency-Key: lost\r\n");
+        let body = json!({"if_busy":"queue","input":"later"});
+        let p = path(&s, &body, &h);
+        let mut events = events_socket(&s, &p);
+        drop(s.0.stdin.take());
+        assert!(event_chunk(&mut events).contains("run.queued"));
+        assert!(event_chunk(&mut events).contains("run.interrupted"));
+        let (code, headers, raw) = s.request(RUNS, &h, &body.to_string());
+        assert_eq!(code, 202);
+        assert!(headers.contains("idempotency-replayed: true"));
+        assert!(raw.contains("interrupted"));
+        assert_eq!(s.request(RUNS, AUTH, &body.to_string()).0, 503);
+    }
+    #[test]
+    fn bad_frame_does_not_close_pipe() {
+        let (mut s, p) = blocked();
+        let q = queue(&s, "later");
+        writeln!(s.0.stdin.as_mut().unwrap(), "bad-json").unwrap();
+        assert_eq!(s.event(&p, AUTH, -1)["event"], "run.failed");
+        assert_eq!(read_turn(&mut s)["messages"][0]["content"], "later");
+        respond(&mut s);
+        assert_eq!(s.event(&q, AUTH, 1)["event"], "run.completed");
+    }
+    #[test]
+    fn withdrawal_preserved() {
+        let (mut s, p) = blocked();
+        let q = queue(&s, "later");
+        assert_eq!(s.request(&format!("{q}/cancel"), AUTH, "{}").0, 200);
+        drop(s.0.stdin.take());
+        assert_eq!(s.event(&p, AUTH, -1)["event"], "run.interrupted");
+        assert_eq!(probe(&s, &q)["status"], "cancelled");
+    }
+}

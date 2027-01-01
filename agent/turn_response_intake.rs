@@ -111,3 +111,69 @@ crate::native::inputs::normalized! {
         type_field_strip_lower ["type"] trim_lower true true => "",
     }
 }
+
+/// Expiry ends this turn. Keep only already produced display text and
+/// replayable reasoning. Tool calls may be incomplete and have no receipts.
+pub const DEADLINE_NOTICE: &str =
+    "推論の期限に達したため、このターンを終了しました。新しいメッセージで続けられます。";
+pub(super) fn expired_partial(message: &Value) -> Result<Option<Value>, String> {
+    use super::{
+        think_scrubber::strip_think_blocks, turn_response_check::REASONING_DEADLINE_EXCEEDED,
+    };
+    use serde_json::json;
+    if message["role"] != "assistant"
+        || message["refusal"]
+            .as_str()
+            .is_some_and(|s| !s.trim().is_empty())
+        || !message["error"].is_null()
+    {
+        return Err("unusable expired response".into());
+    }
+    let text = strip_think_blocks(message["content"].as_str().unwrap_or_default());
+    let text = text.trim();
+    let mut part =
+        json!({"role":"assistant","content":text,"finish_reason":REASONING_DEADLINE_EXCEEDED});
+    let mut keep = !text.is_empty();
+    for key in ["reasoning", "reasoning_content"] {
+        if message[key].as_str().is_some_and(|s| !s.trim().is_empty()) {
+            part[key] = message[key].clone();
+            keep = true;
+        }
+    }
+    for key in ["reasoning_details", "codex_reasoning_items"] {
+        let values = message
+            .get(key)
+            .filter(|v| v.is_array())
+            .unwrap_or(&message["provider_data"][key]);
+        let items = values
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|v| {
+                v.is_object()
+                    && match key {
+                        "codex_reasoning_items" => v["type"] == "reasoning",
+                        _ => matches!(
+                            v["type"].as_str(),
+                            Some(
+                                "reasoning.text"
+                                    | "reasoning.summary"
+                                    | "reasoning.encrypted"
+                                    | "thinking"
+                            )
+                        ),
+                    }
+            })
+            .collect::<Vec<_>>();
+        if !items.is_empty() {
+            part[key] = json!(items);
+            keep = true;
+        }
+    }
+    if !keep {
+        return Ok(None);
+    }
+    let scrub = super::redaction::exact_stream::ExactValueStreamScrubber::new(&[], &[])?;
+    super::reasoning_summaries::redact_reasoning_fields(&mut part, &scrub)?;
+    Ok(Some(part))
+}

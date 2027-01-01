@@ -1,4 +1,23 @@
 use serde_json::Value;
+
+pub const REASONING_DEADLINE_EXCEEDED: &str = "reasoning_deadline_exceeded";
+fn deadline_marker(v: &Value) -> bool {
+    v.as_str()
+        .is_some_and(|s| s.trim().eq_ignore_ascii_case(REASONING_DEADLINE_EXCEEDED))
+}
+/// Check both envelopes and normalized replies. A terminal deadline must
+/// survive a generic "length" or "stop" on another layer.
+pub fn reasoning_deadline_exceeded(response: &Value) -> bool {
+    let choice = &response["choices"][0];
+    [response, choice, &choice["message"]].into_iter().any(|v| {
+        deadline_marker(&v["finish_reason"])
+            || (v["status"]
+                .as_str()
+                .is_some_and(|s| s.trim().eq_ignore_ascii_case("incomplete"))
+                && deadline_marker(&v["incomplete_details"]["reason"]))
+    })
+}
+
 pub fn codex_finish_reason(response: &Value, has_calls: bool) -> &'static str {
     let field = |v: &Value| v.as_str().unwrap_or_default().trim().to_ascii_lowercase();
     if field(&response["status"]) != "incomplete" {
@@ -13,6 +32,7 @@ pub fn codex_finish_reason(response: &Value, has_calls: bool) -> &'static str {
             }
         }
         "content_filter" => "content_filter",
+        REASONING_DEADLINE_EXCEEDED => REASONING_DEADLINE_EXCEEDED,
         _ => "stop",
     }
 }
@@ -31,7 +51,8 @@ pub(crate) fn missing_reply(v: &Value) -> bool {
     if v.is_null() || v.as_object().is_some_and(|o| o.is_empty()) {
         return true;
     }
-    if v.get("choices").is_none()
+    if reasoning_deadline_exceeded(v)
+        || v.get("choices").is_none()
         || [
             "role",
             "finish_reason",
@@ -75,6 +96,9 @@ pub fn blank_stop(msg: &Value) -> bool {
 }
 /// Keep the choice-level finish reason when receiving an OpenAI-style envelope.
 pub fn assistant_choice(response: Value) -> Result<Value, String> {
+    if reasoning_deadline_exceeded(&response) {
+        return Err(REASONING_DEADLINE_EXCEEDED.into());
+    }
     if response.get("choices").is_none() {
         return Ok(response);
     }
@@ -151,7 +175,13 @@ impl TurnReply {
     }
 
     pub(crate) fn measured(mut message: Value, usage: super::turn_usage::ResponseUsage) -> Self {
+        let expired = reasoning_deadline_exceeded(&message);
         if let Some(row) = message.as_object_mut() {
+            if expired {
+                // A deadline never grants a pending call another chance to execute.
+                row.remove("tool_calls");
+                row.remove("function_call");
+            }
             row.remove("usage");
         }
         Self {
@@ -211,6 +241,23 @@ impl TurnReply {
             && row["content"].as_array().is_none_or(Vec::is_empty)
         {
             return Err("provider filtered this response".into());
+        }
+        if reasoning_deadline_exceeded(&response) {
+            if meaningful(&row["refusal"])
+                || matches!(finish.as_str(), "error" | "error_finish" | "content_filter")
+                || matches!(
+                    row["finish_reason"].as_str(),
+                    Some("error" | "error_finish" | "content_filter")
+                )
+            {
+                return Err("unusable expired response".into());
+            }
+            if row["role"] != "assistant" {
+                return Err("expected assistant message".into());
+            }
+            let mut partial = row.clone();
+            partial["finish_reason"] = REASONING_DEADLINE_EXCEEDED.into();
+            return Ok(Self::measured(partial, measured));
         }
         if stub || dropped.is_some() || finish == "length" || (finish == "incomplete" && calls) {
             if !matches!(
@@ -313,6 +360,9 @@ pub(crate) fn validate_turn_message(msg: &Value, recoverable: bool) -> Result<bo
             return Err("incomplete tool call batch".into())
         }
         _ => {}
+    }
+    if reasoning_deadline_exceeded(msg) {
+        return Ok(false);
     }
     match &msg["tool_calls"] {
         Value::Null => Ok(false),

@@ -304,7 +304,8 @@ impl ProviderTransport for CodexTransport {
         Ok(out)
     }
     fn validate_response(&self, r: &Value) -> bool {
-        r["output"].as_array().is_some_and(|a| !a.is_empty())
+        crate::agent::turn_response_check::reasoning_deadline_exceeded(r)
+            || r["output"].as_array().is_some_and(|a| !a.is_empty())
             || (r["status"] == "incomplete"
                 && matches!(
                     r["incomplete_details"]["reason"].as_str(),
@@ -322,9 +323,11 @@ impl ProviderTransport for CodexTransport {
         let mut calls = vec![];
         let mut reasoning_items = vec![];
         let mut message_items = vec![];
+        let expired = crate::agent::turn_response_check::reasoning_deadline_exceeded(r);
         let mut refusal = false;
         for (i, item) in r["output"].as_array().into_iter().flatten().enumerate() {
             match item["type"].as_str() {
+                Some("function_call") if expired => continue,
                 Some("function_call") => {
                     let name = item["name"]
                         .as_str()
@@ -390,8 +393,8 @@ impl ProviderTransport for CodexTransport {
         }
         let finish = if refusal || r["incomplete_details"]["reason"] == "content_filter" {
             "content_filter"
-        } else if r["incomplete_details"]["reason"] == "reasoning_deadline_exceeded" {
-            "reasoning_deadline_exceeded"
+        } else if expired {
+            crate::agent::turn_response_check::REASONING_DEADLINE_EXCEEDED
         } else if r["status"] == "incomplete" {
             "length"
         } else if !calls.is_empty() {

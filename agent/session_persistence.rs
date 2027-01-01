@@ -232,6 +232,15 @@ impl Session {
             Some(&mut self.store),
         )?;
         let mut msg = super::turn_response_intake::normalize_model_response(reply.message);
+        if super::turn_response_check::reasoning_deadline_exceeded(&msg) {
+            if let Some(partial) = super::turn_response_intake::expired_partial(&msg)? {
+                self.agent.history.push(partial);
+            }
+            self.store.flush(&self.agent, "stopped")?;
+            turn.provider
+                .session_warning(super::turn_response_intake::DEADLINE_NOTICE.to_owned());
+            return Err(super::turn_response_check::REASONING_DEADLINE_EXCEEDED.into());
+        }
         if msg["role"] != "assistant"
             || !msg["function_call"].is_null()
             || !(msg["tool_calls"].is_null()

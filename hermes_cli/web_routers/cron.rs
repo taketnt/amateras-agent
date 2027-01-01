@@ -958,3 +958,188 @@ impl<P: DashboardPolicy> Host for CronDashboard<'_, P> {
         self.mutate(&call)
     }
 }
+
+use crate::cron::{
+    blueprint_catalog::{
+        blueprint_catalog_entry, blueprint_prefill, fill_blueprint, get_blueprint, list_blueprints,
+    },
+    job_definition::{create_paused_draft, DraftError},
+};
+
+/// Only display metadata belongs here. Do not expose actual home addresses or credentials.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeliveryTarget {
+    pub id: String,
+    pub name: String,
+    pub home_target_set: bool,
+    pub home_env_var: Option<String>,
+}
+#[derive(Default)]
+pub struct CronCatalog {
+    /// None means discovery failed. Preserve the blueprint's static options then.
+    pub targets: Option<Vec<DeliveryTarget>>,
+    /// Already validated plugin declarations from this profile's registry.
+    pub plugins: Vec<Value>,
+}
+impl CronCatalog {
+    fn platforms(&self) -> impl Iterator<Item = &DeliveryTarget> {
+        let mut seen = HashSet::new();
+        self.targets.iter().flatten().filter(move |t| {
+            !matches!(t.id.as_str(), "local" | "origin" | "")
+                && t.id.trim() == t.id
+                && !t.id.contains([',', ':'])
+                && !t.id.chars().any(char::is_control)
+                && seen.insert(&t.id)
+        })
+    }
+    pub fn delivery_targets(&self) -> Value {
+        let mut targets = vec![
+            json!({"id":"local","name":"Local (save only)","home_target_set":true,"home_env_var":null}),
+        ];
+        targets.extend(self.platforms().map(|t|json!({"id":t.id,"name":t.name,"home_target_set":t.home_target_set,"home_env_var":t.home_env_var})));
+        json!({"targets":targets})
+    }
+    pub fn blueprints(&self) -> Value {
+        let mut options = vec!["origin", "local"];
+        options.extend(self.platforms().map(|t| t.id.as_str()));
+        let mut seen = HashSet::new();
+        let mut entries = Vec::new();
+        for bp in list_blueprints(&self.plugins) {
+            let Some(key) = bp["key"].as_str() else {
+                continue;
+            };
+            if !seen.insert(key.to_owned()) || get_blueprint(key, &self.plugins) != Some(&bp) {
+                continue;
+            }
+            let mut entry = blueprint_catalog_entry(&bp);
+            entry["prefill"] = json!(blueprint_prefill(&bp));
+            if self.targets.is_some() {
+                for field in entry["fields"].as_array_mut().into_iter().flatten() {
+                    if field["name"] == "deliver" {
+                        field["options"] = json!(options)
+                    }
+                }
+            }
+            entries.push(entry)
+        }
+        json!({"blueprints":entries})
+    }
+    pub fn instantiate(&self, body: &Value) -> Response {
+        let key = body["blueprint"].as_str().ok_or(422u16)?;
+        let bp = get_blueprint(key, &self.plugins).ok_or(404u16)?;
+        let empty = json!({});
+        let values = body.get("values").unwrap_or(&empty);
+        if !values
+            .as_object()
+            .is_some_and(|map| map.values().all(|v| !v.is_object() && !v.is_array()))
+        {
+            return Err(422);
+        }
+        let mut spec = fill_blueprint(bp, values, None).map_err(|_| 422u16)?;
+        spec.as_object_mut().ok_or(422u16)?.remove("origin");
+        Ok(spec)
+    }
+}
+
+/// Bind draft confirmation to the installation serving this request.
+pub struct CronRoutines<'a, P> {
+    pub dashboard: CronDashboard<'a, P>,
+    pub install_id: Option<&'a str>,
+    pub catalogs: BTreeMap<String, CronCatalog>,
+}
+impl<P: DashboardPolicy> CronRoutines<'_, P> {
+    fn target(&self, owner: &str) -> Response {
+        let id = self
+            .install_id
+            .filter(|s| {
+                s.len() == 32
+                    && s.bytes()
+                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+            })
+            .ok_or(503u16)?;
+        Ok(json!({"profile":owner,"install_id":id}))
+    }
+    fn save(&self, owner: &str, body: &Value, draft: Option<&str>) -> Response {
+        let store = self.dashboard.history.profiles[owner].jobs;
+        let guard = store.lock_jobs(None).map_err(|_| 503u16)?;
+        let fields = dashboard_fields(store, owner, self.dashboard.policy, None, body)?;
+        let result = match draft {
+            Some(id) => {
+                let canonical = id.to_ascii_lowercase();
+                let rows = store.snapshot().map_err(|_| 503u16)?;
+                let previous = rows.iter().any(|j| j["paused_draft"]["id"] == canonical);
+                let job = create_paused_draft(store, &canonical, &fields, Value::to_string)
+                    .map_err(|e| match e {
+                        DraftError::Conflict(_) => 409u16,
+                        DraftError::Invalid(_) | DraftError::Store(_) => 400,
+                    })?;
+                if previous {
+                    return Ok(job);
+                }
+                job
+            }
+            None => store.create_job(&fields).map_err(|_| {
+                if store.snapshot().is_err() {
+                    503u16
+                } else {
+                    400u16
+                }
+            })?,
+        };
+        drop(guard);
+        self.dashboard.policy.changed(owner);
+        Ok(result)
+    }
+}
+impl<P: DashboardPolicy> Host for CronRoutines<'_, P> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        self.dashboard.authorize(call)
+            || self.dashboard.history.permitted(call)
+                && match (call.request.route.method, call.request.route.operation) {
+                    (
+                        "GET",
+                        "paused_cron_target" | "get_cron_delivery_targets" | "list_cron_blueprints",
+                    ) => true,
+                    ("POST", "instantiate_blueprint" | "create_paused_cron_job") => {
+                        self.dashboard.writable
+                    }
+                    _ => false,
+                }
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Response {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        if self.dashboard.authorize(&call) {
+            return self.dashboard.invoke(call);
+        }
+        let args = call.arguments()?;
+        let owner = self.dashboard.write_profile(&call, &args)?;
+        let fallback = CronCatalog::default();
+        let catalog = self.catalogs.get(owner).unwrap_or(&fallback);
+        match call.request.route.operation {
+            "get_cron_delivery_targets" => Ok(catalog.delivery_targets()),
+            "list_cron_blueprints" => Ok(catalog.blueprints()),
+            "instantiate_blueprint" => {
+                self.save(owner, &catalog.instantiate(call.json.ok_or(422u16)?)?, None)
+            }
+            "paused_cron_target" => self.target(owner),
+            "create_paused_cron_job" => {
+                let body = call.json.ok_or(422u16)?;
+                if body["paused"] != true {
+                    return Err(400);
+                }
+                if !args["expected_profile"].is_null() || !args["expected_install"].is_null() {
+                    let actual = self.target(owner)?;
+                    if actual["profile"] != args["expected_profile"]
+                        || actual["install_id"] != args["expected_install"]
+                    {
+                        return Err(409);
+                    }
+                }
+                self.save(owner, body, Some(args["draft_id"].as_str().ok_or(422u16)?))
+            }
+            _ => Err(403),
+        }
+    }
+}

@@ -83,6 +83,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Config {
+        set_config_version ["_config_version"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

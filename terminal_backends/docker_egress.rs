@@ -140,3 +140,9 @@ crate::native::inputs::edits! {
         pop_node_options remove ["NODE_OPTIONS"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Merged {
+        set_node_options ["NODE_OPTIONS"],
+    }
+}

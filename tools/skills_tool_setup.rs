@@ -103,3 +103,11 @@ crate::native::inputs::fields! {
         help,
     }
 }
+
+crate::native::inputs::assign! {
+    Normalized {
+        set_help ["help"],
+        set_optional ["optional"] => true,
+        set_required_for ["required_for"],
+    }
+}

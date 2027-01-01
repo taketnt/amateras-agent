@@ -419,6 +419,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Receipt {
+        set_classification ["classification"],
+        set_detail ["detail"],
+        set_head_sha ["head_sha"],
+        set_ok ["ok"],
+        set_pr_url ["pr_url"],
+        set_recovery ["recovery"],
+        set_required ["required"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

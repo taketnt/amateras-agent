@@ -152,3 +152,13 @@ crate::native::inputs::fields! {
         provider => "auto",
     }
 }
+
+crate::native::inputs::assign! {
+    Normalized {
+        set_active_preset ["active_preset"],
+        set_default_preset ["default_preset"],
+    }
+    Raw {
+        set_privacy_filter ["privacy_filter"],
+    }
+}

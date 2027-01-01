@@ -1919,6 +1919,25 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Fields {
+        set_tool_call_uid_stored ["_tool_call_uid_stored"],
+    }
+    Message {
+        set_message_uid ["message_uid"],
+        set_row_id ["_row_id"],
+        set_tool_call_uid ["_tool_call_uid"],
+        set_tool_call_uids ["_tool_call_uids"],
+    }
+    Out {
+        set_compressed_summary ["_compressed_summary"] => true,
+        set_content_bytes ["content_bytes"],
+        set_content_chars ["content_chars"],
+        set_content_truncated ["content_truncated"] => true,
+        set_tool_call_uid ["_tool_call_uid"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

@@ -92,3 +92,20 @@ crate::native::inputs::required! {
         vacuumed,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_deleted_ids ["deleted_ids"],
+        set_sessions_dir ["sessions_dir"],
+    }
+    Result {
+        set_closed ["closed"],
+        set_error ["error"],
+        set_freelist_ratio ["freelist_ratio"],
+        set_pruned ["pruned"],
+        set_reaped_open_empty ["reaped_open_empty"],
+        set_skipped ["skipped"] => true,
+        set_vacuum_skipped_holders ["vacuum_skipped_holders"],
+        set_vacuumed ["vacuumed"] => true,
+    }
+}

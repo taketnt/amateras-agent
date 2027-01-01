@@ -402,3 +402,11 @@ crate::native::records::snapshot! {
         draft_final_fresh_send: bool => false,
     }
 }
+
+crate::native::inputs::assign! {
+    Meta {
+        set_expect_edits ["expect_edits"] => true,
+        set_notify ["notify"] => true,
+        set_reply_to_message_id ["reply_to_message_id"],
+    }
+}

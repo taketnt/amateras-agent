@@ -282,3 +282,49 @@ crate::native::inputs::fields! {
         next_run_at,
     }
 }
+
+crate::native::inputs::assign! {
+    Err {
+        set_dispatched ["dispatched"] => false,
+    }
+    Result {
+        set_delegation_id ["delegation_id"],
+        set_dispatched ["dispatched"] => false,
+        set_executed ["executed"],
+        set_execution_error ["execution_error"],
+        set_execution_mode ["execution_mode"] => "background",
+        set_execution_skipped ["execution_skipped"],
+        set_execution_success ["execution_success"],
+        set_guidance ["guidance"],
+    }
+    Updates {
+        set_attach_to_session ["attach_to_session"],
+        set_base_url ["base_url"],
+        set_catch_up ["catch_up"],
+        set_context_from ["context_from"],
+        set_deliver ["deliver"],
+        set_enabled ["enabled"] => true,
+        set_enabled_toolsets ["enabled_toolsets"],
+        set_failure_deliver ["failure_deliver"],
+        set_grace_minutes ["grace_minutes"],
+        set_interpreter ["interpreter"],
+        set_jitter_seconds ["jitter_seconds"],
+        set_model ["model"],
+        set_monitor_url ["monitor_url"],
+        set_name ["name"],
+        set_no_agent ["no_agent"],
+        set_pinned ["pinned"],
+        set_prompt ["prompt"],
+        set_provider ["provider"],
+        set_reasoning_effort ["reasoning_effort"],
+        set_repeat ["repeat"],
+        set_schedule ["schedule"],
+        set_schedule_display ["schedule_display"],
+        set_skill ["skill"],
+        set_skills ["skills"],
+        set_state ["state"] => "scheduled",
+        set_timezone ["timezone"],
+        set_workdir ["workdir"],
+        set_wrap_response ["wrap_response"],
+    }
+}

@@ -120,6 +120,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Ident {
+        set_container ["container"],
+        set_docker ["docker"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

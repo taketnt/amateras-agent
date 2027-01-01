@@ -305,6 +305,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Merged {
+        set_custom_providers ["custom_providers"],
+        set_providers ["providers"],
+    }
+    Seed {
+        set_custom_providers ["custom_providers"],
+        set_providers ["providers"],
+    }
+    View {
+        set_custom_providers ["custom_providers"],
+        set_providers ["providers"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

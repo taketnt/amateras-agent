@@ -517,6 +517,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    HealthState {
+        set_bad_ticks ["bad_ticks"] => 0,
+        set_last_warn_at ["last_warn_at"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

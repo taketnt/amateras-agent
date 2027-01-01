@@ -65,3 +65,15 @@ crate::native::inputs::fields! {
         running,
     }
 }
+
+crate::native::inputs::assign! {
+    Call {
+        set_expected_generation ["expected_generation"],
+    }
+    Params {
+        set_expected_generation ["expected_generation"],
+    }
+    Row {
+        set_turn_started_at ["turn_started_at"] => null,
+    }
+}

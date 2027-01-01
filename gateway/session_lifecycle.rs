@@ -355,3 +355,10 @@ crate::native::inputs::fields! {
         delegate_from ["_delegate_from"],
     }
 }
+
+crate::native::inputs::assign! {
+    Candidate {
+        set_active_turn_started_at ["active_turn_started_at"],
+        set_updated_at ["updated_at"],
+    }
+}

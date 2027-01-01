@@ -183,3 +183,10 @@ crate::native::inputs::edits! {
         pop_reasoning remove ["reasoning"],
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_detail ["detail"],
+        set_field ["field"],
+    }
+}

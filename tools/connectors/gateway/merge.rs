@@ -252,6 +252,22 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_account ["account"],
+        set_data_use ["data_use"],
+        set_error ["error"],
+        set_untrusted ["untrusted"] => true,
+    }
+    Payload {
+        set_connection_id ["connection_id"],
+        set_connector ["connector"],
+        set_details ["details"],
+        set_family ["family"],
+        set_hint ["hint"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

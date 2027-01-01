@@ -140,3 +140,9 @@ crate::native::inputs::fields! {
         provider || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Held {
+        set_provider ["provider"] => "custom",
+    }
+}

@@ -257,3 +257,10 @@ crate::native::inputs::fields! {
         enabled,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_provider ["provider"],
+        set_reasoning ["reasoning"],
+    }
+}

@@ -220,3 +220,9 @@ crate::native::inputs::edits! {
         pop_wayland_display remove ["WAYLAND_DISPLAY"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_cwd ["cwd"],
+    }
+}

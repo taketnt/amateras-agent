@@ -287,3 +287,21 @@ crate::native::inputs::fields! {
         context_length,
     }
 }
+
+crate::native::inputs::assign! {
+    Surface {
+        set_chat_label ["chat_label"],
+        set_disabled_skills ["disabled_skills"],
+        set_disabled_toolsets ["disabled_toolsets"],
+        set_mcp ["mcp"],
+        set_model_capabilities ["model_capabilities"],
+        set_peers ["peers"],
+        set_platform_toolsets ["platform_toolsets"],
+        set_protocol_version ["protocol_version"],
+        set_remote_roster ["remote_roster"],
+        set_roster ["roster"],
+        set_roster_roles ["roster_roles"],
+        set_skills ["skills"],
+        set_soul ["soul"],
+    }
+}

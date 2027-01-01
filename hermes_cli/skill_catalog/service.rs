@@ -276,3 +276,9 @@ crate::native::inputs::required! {
         state,
     }
 }
+
+crate::native::inputs::assign! {
+    Request {
+        set_context ["context"],
+    }
+}

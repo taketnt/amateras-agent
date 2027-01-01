@@ -396,3 +396,9 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 crate::native::failure::named! {
     PreagentSetupTimeout: ["Exception"],
 }
+
+crate::native::inputs::assign! {
+    Captured {
+        set_result ["result"],
+    }
+}

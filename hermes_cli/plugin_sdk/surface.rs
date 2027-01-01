@@ -231,3 +231,10 @@ crate::native::inputs::required! {
         pattern_keys,
     }
 }
+
+crate::native::inputs::assign! {
+    Data {
+        set_allowed_choices ["allowed_choices"],
+        set_pattern_keys ["pattern_keys"],
+    }
+}

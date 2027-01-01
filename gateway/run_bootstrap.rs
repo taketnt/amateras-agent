@@ -198,6 +198,22 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    CronStartKwargs {
+        set_can_dispatch ["can_dispatch"],
+        set_default_profile ["default_profile"],
+        set_profile_adapters ["profile_adapters"],
+        set_profile_bot_platforms ["profile_bot_platforms"],
+        set_profile_gate ["profile_gate"],
+        set_profile_homes ["profile_homes"],
+    }
+    Payload {
+        set_capabilities ["capabilities"] => [],
+        set_drain_reason ["drain_reason"],
+        set_supervisor ["supervisor"],
+    }
+}
+
 #[cfg(test)]
 mod identify_tests {
     use super::*;

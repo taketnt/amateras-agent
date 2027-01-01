@@ -89,3 +89,9 @@ crate::native::inputs::edits! {
         pop_command_allowlist remove ["command_allowlist"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Config {
+        set_command_allowlist ["command_allowlist"],
+    }
+}

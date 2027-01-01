@@ -152,3 +152,35 @@ crate::native::inputs::fields! {
         skills,
     }
 }
+
+crate::native::inputs::assign! {
+    Activation {
+        set_dashboard_api_failed ["dashboard_api_failed"],
+        set_deferred ["deferred"],
+        set_live_now ["live_now"],
+    }
+    Deferred {
+        set_mcp_servers ["mcp_servers"],
+        set_prompt ["prompt"],
+        set_tools ["tools"],
+    }
+    LiveNow {
+        set_dashboard_apis ["dashboard_apis"],
+    }
+    Now {
+        set_callbacks ["callbacks"],
+        set_gateway_commands ["gateway_commands"],
+        set_gateway_transforms ["gateway_transforms"],
+        set_hooks ["hooks"],
+        set_locales ["locales"],
+        set_provider ["provider"],
+    }
+    Result {
+        set_backend_error ["backend_error"],
+        set_platforms_restarted ["platforms_restarted"],
+    }
+    Summary {
+        set_load_error ["load_error"],
+        set_missing_dependencies ["missing_dependencies"],
+    }
+}

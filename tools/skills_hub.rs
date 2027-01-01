@@ -47,3 +47,9 @@ crate::native::inputs::edits! {
         setdefault_taps insert ["taps"] => [],
     }
 }
+
+crate::native::inputs::assign! {
+    Data {
+        set_taps ["taps"],
+    }
+}

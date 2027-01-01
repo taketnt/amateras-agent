@@ -232,3 +232,18 @@ crate::native::inputs::edits! {
         pop_moa_prepared_request remove ["_moa_prepared_request"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_extra_body ["extra_body"],
+    }
+    StreamKwargs {
+        set_timeout ["timeout"],
+    }
+    Trace {
+        set_aggregator_input_messages ["aggregator_input_messages"],
+        set_aggregator_label ["aggregator_label"],
+        set_aggregator_output ["aggregator_output"],
+        set_aggregator_streamed ["aggregator_streamed"],
+    }
+}

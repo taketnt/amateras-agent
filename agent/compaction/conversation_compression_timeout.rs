@@ -271,3 +271,9 @@ crate::native::inputs::selectors! {
         api_mode_or_transport ["api_mode", "transport"],
     }
 }
+
+crate::native::inputs::assign! {
+    Attributes {
+        set_context_compression_timeout_state ["_context_compression_timeout_state"],
+    }
+}

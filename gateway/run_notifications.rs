@@ -515,3 +515,34 @@ crate::native::inputs::edits! {
         pop_refusal_permanent remove ["_refusal_permanent"] => false,
     }
 }
+
+crate::native::inputs::assign! {
+    Data {
+        set_delivered_targets ["delivered_targets"],
+    }
+    Evt {
+        set_chat_id ["chat_id"],
+        set_chat_type ["chat_type"],
+        set_no_transport ["_no_transport"] => true,
+        set_platform ["platform"],
+        set_watch_injection_attempts ["_watch_injection_attempts"],
+        set_watch_next_retry_at ["_watch_next_retry_at"],
+        set_watch_retry_step ["_watch_retry_step"],
+    }
+    Metadata {
+        set_automation_identities ["automation_identities"],
+        set_completion_resumes_parent ["completion_resumes_parent"] => true,
+        set_completion_wakes_parent ["completion_wakes_parent"] => true,
+        set_gateway_completion_ids ["gateway_completion_ids"],
+        set_gateway_proven_session_id ["gateway_proven_session_id"],
+        set_gateway_session_id ["gateway_session_id"],
+        set_gateway_session_key ["gateway_session_key"],
+        set_notification_category ["notification_category"] => "diagnostic",
+        set_original_trigger_message_id ["original_trigger_message_id"],
+        set_scope_id ["scope_id"],
+        set_user_id ["user_id"],
+    }
+    Queued {
+        set_refusal_permanent ["_refusal_permanent"],
+    }
+}

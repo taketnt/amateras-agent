@@ -67,6 +67,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Merged {
+        set_continuation_kind ["continuation_kind"] => "compression",
+        set_lineage_ids ["_lineage_ids"],
+        set_lineage_root_id ["_lineage_root_id"],
+        set_title ["title"],
+    }
+}
+
 #[cfg(test)]
 mod sqlite_tests {
     use super::*;

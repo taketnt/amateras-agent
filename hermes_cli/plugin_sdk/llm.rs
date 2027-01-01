@@ -172,6 +172,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Message {
+        set_content ["content"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

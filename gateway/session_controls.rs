@@ -457,3 +457,28 @@ crate::native::inputs::edits! {
         setdefault_follow_profile_config insert ["follow_profile_config"] => true,
     }
 }
+
+crate::native::inputs::assign! {
+    Data {
+        set_admitted ["admitted"] => false,
+    }
+    Display {
+        set_display_messages ["display_messages"],
+    }
+    Out {
+        set_result ["result"],
+        set_steer_evidence ["steer_evidence"],
+        set_usage ["usage"],
+    }
+    Payload {
+        set_attachments ["attachments"],
+        set_client ["client"],
+    }
+    Result {
+        set_detached ["detached"] => true,
+        set_hold_stored ["hold_stored"] => false,
+    }
+    Transcript {
+        set_messages ["messages"],
+    }
+}

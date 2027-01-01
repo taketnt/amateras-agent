@@ -154,3 +154,12 @@ crate::native::inputs::fields! {
         top,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_target_id ["target_id"],
+    }
+    Req {
+        set_session_id ["sessionId"],
+    }
+}

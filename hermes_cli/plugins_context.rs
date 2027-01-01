@@ -340,6 +340,18 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Envelope {
+        set_structured_content ["structuredContent"],
+    }
+    Fields {
+        set_required_env ["required_env"],
+    }
+    Kwargs {
+        set_parent_agent ["parent_agent"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

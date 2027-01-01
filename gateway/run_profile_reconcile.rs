@@ -230,3 +230,13 @@ crate::native::inputs::edits! {
         setdefault_unreadable insert ["unreadable"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    DbCounts {
+        set_profile ["profile"],
+        set_routing ["routing"],
+    }
+    Result {
+        set_served_profiles ["served_profiles"],
+    }
+}

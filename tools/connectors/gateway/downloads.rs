@@ -312,6 +312,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Record {
+        set_error ["error"],
+        set_path ["path"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

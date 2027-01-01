@@ -181,3 +181,10 @@ crate::native::inputs::fields! {
         tool_names,
     }
 }
+
+crate::native::inputs::assign! {
+    ProviderData {
+        set_anthropic_content_blocks ["anthropic_content_blocks"],
+        set_stop_details ["stop_details"],
+    }
+}

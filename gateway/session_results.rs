@@ -212,3 +212,13 @@ crate::native::inputs::selectors! {
         failed_or_error ["failed", "error"],
     }
 }
+
+crate::native::inputs::assign! {
+    Captured {
+        set_result ["result"],
+        set_terminal_result ["terminal_result"],
+    }
+    Value {
+        set_completed ["completed"] => false,
+    }
+}

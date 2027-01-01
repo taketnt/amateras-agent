@@ -218,3 +218,9 @@ crate::native::inputs::fields! {
         sources => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Field {
+        set_names ["names"],
+    }
+}

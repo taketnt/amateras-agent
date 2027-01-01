@@ -67,6 +67,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    SubcommandMap {
+        set_compact ["compact"],
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

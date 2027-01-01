@@ -571,3 +571,14 @@ crate::native::inputs::fields! {
         function || {},
     }
 }
+
+crate::native::inputs::assign! {
+    Pin {
+        set_delegation_backend ["delegation_backend"],
+        set_memory_provider_tool_names ["memory_provider_tool_names"],
+    }
+    State {
+        set_engine_names ["engine_names"],
+        set_memory_names ["memory_names"],
+    }
+}

@@ -197,6 +197,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Config {
+        set_browser ["browser"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -92,3 +92,9 @@ crate::native::inputs::required! {
         summary,
     }
 }
+
+crate::native::inputs::assign! {
+    Row {
+        set_timestamp ["timestamp"],
+    }
+}

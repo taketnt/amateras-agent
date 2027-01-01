@@ -123,6 +123,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Job {
+        set_media_ack_lost ["_media_ack_lost"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

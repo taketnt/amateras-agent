@@ -605,6 +605,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Filters {
+        set_archived ["archived"],
+        set_include_open ["include_open"] => true,
+        set_include_pinned ["include_pinned"],
+        set_lineage_tips_only ["lineage_tips_only"],
+    }
+}
+
 #[cfg(test)]
 mod cli_tests {
     use super::*;

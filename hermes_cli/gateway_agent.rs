@@ -566,6 +566,53 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Extra {
+        set_jobs ["jobs"],
+        set_moa_count ["moa_count"],
+        set_moa_index ["moa_index"],
+        set_optional ["optional"] => true,
+        set_settled ["settled"],
+        set_why ["why"],
+    }
+    Info {
+        set_reasoning_effort ["reasoning_effort"],
+    }
+    Out {
+        set_completed ["completed"] => false,
+        set_final_response ["final_response"],
+        set_interrupted ["interrupted"] => true,
+        set_messages ["messages"],
+        set_outcome ["outcome"],
+        set_response_previewed ["response_previewed"],
+        set_session_id ["session_id"],
+        set_shown_before_card ["shown_before_card"],
+        set_steer_notice ["steer_notice"],
+        set_storage_warning ["storage_warning"],
+    }
+    Params {
+        set_api_text ["api_text"],
+        set_attachments ["attachments"],
+        set_clarify_batch ["clarify_batch"] => true,
+        set_display_kind ["display_kind"],
+        set_finite ["finite"] => true,
+        set_model_override ["model_override"],
+        set_observe_computer ["observe_computer"],
+        set_surface ["surface"],
+    }
+    Payload {
+        set_focus ["focus"],
+        set_keep_last ["keep_last"],
+        set_partial ["partial"] => true,
+    }
+    Stats {
+        set_compression_count ["compression_count"],
+    }
+    Usage {
+        set_api_calls ["api_calls"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

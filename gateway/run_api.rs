@@ -223,3 +223,9 @@ crate::native::inputs::fields! {
         via,
     }
 }
+
+crate::native::inputs::assign! {
+    Scope {
+        set_app ["app"],
+    }
+}

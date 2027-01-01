@@ -105,3 +105,9 @@ crate::native::inputs::fields! {
         callback,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_notice ["notice"],
+    }
+}

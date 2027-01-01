@@ -202,3 +202,13 @@ crate::native::inputs::edits! {
         pop_raw_usage remove ["raw_usage"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_truncated_items ["_truncated_items"],
+    }
+    Summary {
+        set_prompt_tokens ["prompt_tokens"],
+        set_total_tokens ["total_tokens"],
+    }
+}

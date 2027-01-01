@@ -102,6 +102,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Row {
+        set_committed ["committed"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

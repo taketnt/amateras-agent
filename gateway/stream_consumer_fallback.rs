@@ -126,3 +126,9 @@ crate::native::inputs::selectors! {
         delivery_uncertain ["delivery_uncertain"],
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_reply_to ["reply_to"],
+    }
+}

@@ -152,3 +152,9 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_display_metadata ["display_metadata"],
+    }
+}

@@ -276,3 +276,9 @@ crate::native::inputs::selectors! {
         message_uid ["message_uid"],
     }
 }
+
+crate::native::inputs::assign! {
+    Shown {
+        set_timestamp ["timestamp"],
+    }
+}

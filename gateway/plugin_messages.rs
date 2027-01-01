@@ -155,8 +155,7 @@ impl PostTarget {
             if let Some(id) = id.filter(|id| editing && supports_edit && !id.is_empty()) {
                 ("edit", json!({"text":fitted,"message_id":id}), false)
             } else {
-                let mut metadata = self.metadata.clone();
-                metadata["_interim_send"] = json!(true);
+                let metadata = super::run::interim_metadata(&self.metadata);
                 ("send", json!({"text":fitted,"metadata":metadata}), editing)
             }
         };

@@ -96,6 +96,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Kwargs {
+        set_creationflags ["creationflags"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

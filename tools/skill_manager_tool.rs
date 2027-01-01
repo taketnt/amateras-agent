@@ -275,3 +275,13 @@ crate::native::inputs::fields! {
         task_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_cron_warning ["cron_warning"],
+        set_lint_hint ["lint_hint"],
+        set_lint_warnings ["lint_warnings"],
+        set_note ["note"],
+        set_system_prompt_preview ["system_prompt_preview"],
+    }
+}

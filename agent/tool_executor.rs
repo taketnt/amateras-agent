@@ -551,3 +551,12 @@ crate::native::inputs::fields! {
         risk,
     }
 }
+
+crate::native::inputs::assign! {
+    Bounded {
+        set_text_summary ["text_summary"],
+    }
+    ToolMessage {
+        set_display_metadata ["display_metadata"],
+    }
+}

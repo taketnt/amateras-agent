@@ -234,3 +234,15 @@ crate::native::inputs::fields! {
         index_field ["index"],
     }
 }
+
+crate::native::inputs::assign! {
+    Manifest {
+        set_completed ["completed"],
+        set_model ["model"],
+    }
+    Task {
+        set_exit_reason ["exit_reason"],
+        set_model ["model"],
+        set_status ["status"],
+    }
+}

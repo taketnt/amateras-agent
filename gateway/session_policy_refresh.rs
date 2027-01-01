@@ -234,3 +234,14 @@ crate::native::inputs::edits! {
         pop_mcp_servers remove ["mcp_servers"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Config {
+        set_agent ["agent"],
+        set_checkpoints ["checkpoints"],
+        set_mcp_servers ["mcp_servers"],
+    }
+    Terminal {
+        set_terminal_cwd ["TERMINAL_CWD"],
+    }
+}

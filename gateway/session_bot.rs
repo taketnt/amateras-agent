@@ -740,3 +740,13 @@ crate::native::inputs::edits! {
         pop_follow_profile_config remove ["follow_profile_config"],
     }
 }
+
+crate::native::inputs::assign! {
+    Record {
+        set_operator ["operator"] => true,
+        set_retry ["retry"],
+    }
+    Result {
+        set_status ["status"] => "claimed",
+    }
+}

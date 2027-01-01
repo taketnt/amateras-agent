@@ -139,3 +139,9 @@ crate::native::inputs::selectors! {
         output ["output"],
     }
 }
+
+crate::native::inputs::assign! {
+    ProviderData {
+        set_reasoning_details ["reasoning_details"],
+    }
+}

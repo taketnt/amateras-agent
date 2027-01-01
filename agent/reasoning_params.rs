@@ -69,3 +69,9 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::assign! {
+    ApiMsg {
+        set_tool_calls ["tool_calls"],
+    }
+}

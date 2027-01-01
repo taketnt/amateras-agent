@@ -103,3 +103,22 @@ crate::native::inputs::selectors! {
         completion_delivery ["completion_delivery"],
     }
 }
+
+crate::native::inputs::assign! {
+    ResultData {
+        set_approval ["approval"],
+        set_auto_backgrounded ["auto_backgrounded"],
+        set_completion_delivery ["completion_delivery"],
+        set_cwd_fallback ["cwd_fallback"],
+        set_heartbeat_ignored ["heartbeat_ignored"],
+        set_heartbeat_seconds ["heartbeat_seconds"],
+        set_hint ["hint"],
+        set_notify_on_complete ["notify_on_complete"],
+        set_notify_unsupported ["notify_unsupported"],
+        set_persist_on_release ["persist_on_release"] => true,
+        set_pty_note ["pty_note"],
+        set_subagent_note ["subagent_note"],
+        set_watch_patterns ["watch_patterns"],
+        set_watch_patterns_ignored ["watch_patterns_ignored"],
+    }
+}

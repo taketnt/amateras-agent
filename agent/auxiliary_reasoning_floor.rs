@@ -120,3 +120,11 @@ crate::native::inputs::fields! {
         reasoning_effort => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Retry {
+        set_extra_body ["extra_body"],
+        set_reasoning_config ["_reasoning_config"],
+        set_reasoning_effort ["reasoning_effort"],
+    }
+}

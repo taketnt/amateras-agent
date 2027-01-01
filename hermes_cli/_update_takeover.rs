@@ -175,6 +175,14 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Request {
+        set_pm_receipt ["pm_receipt"],
+        set_receipt ["receipt"],
+        set_update_id ["update_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

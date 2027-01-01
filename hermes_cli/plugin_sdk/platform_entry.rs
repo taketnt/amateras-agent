@@ -199,6 +199,32 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Adapter {
+        set_max_message_length ["MAX_MESSAGE_LENGTH"],
+    }
+    Entry {
+        set_emoji ["emoji"],
+    }
+    Fields {
+        set_allow_all_env ["allow_all_env"],
+        set_binds_port_fn ["binds_port_fn"],
+        set_config_connected_fn ["config_connected_fn"],
+        set_env_enablement_fn ["env_enablement_fn"],
+        set_is_connected ["is_connected"],
+        set_is_connected_reads_config ["is_connected_reads_config"] => true,
+        set_own_policy_env ["own_policy_env"],
+        set_parse_target_ref_fn ["parse_target_ref_fn"],
+        set_setup_fn ["setup_fn"],
+        set_standalone_max_message_length ["standalone_max_message_length"],
+        set_standalone_send ["standalone_send"],
+        set_target_ref_syntax_fn ["target_ref_syntax_fn"],
+    }
+    Seed {
+        set_home_channel ["home_channel"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

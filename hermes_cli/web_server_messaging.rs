@@ -90,3 +90,13 @@ crate::native::inputs::fields! {
         category,
     }
 }
+
+crate::native::inputs::assign! {
+    Fields {
+        set_env_vars ["env_vars"],
+        set_required_env ["required_env"],
+    }
+    RequestKwargs {
+        set_json ["json"],
+    }
+}

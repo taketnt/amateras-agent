@@ -890,3 +890,25 @@ crate::native::inputs::edits! {
         pop_approval remove ["approval"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Body {
+        set_delivery ["delivery"],
+    }
+    Event {
+        set_preview ["preview"],
+    }
+    EventFields {
+        set_preview ["preview"],
+    }
+    Fields {
+        set_pending_steer ["pending_steer"],
+        set_turn_exit_reason ["turn_exit_reason"],
+    }
+    Payload {
+        set_seq ["seq"],
+    }
+    Truncation {
+        set_requested_seq ["requested_seq"],
+    }
+}

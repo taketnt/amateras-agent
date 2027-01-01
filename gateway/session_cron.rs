@@ -302,3 +302,12 @@ crate::native::inputs::required! {
         result,
     }
 }
+
+crate::native::inputs::assign! {
+    Launch {
+        set_cwd ["cwd"],
+    }
+    State {
+        set_job ["job"],
+    }
+}

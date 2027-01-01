@@ -259,6 +259,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Kwargs {
+        set_creationflags ["creationflags"],
+    }
+    Request {
+        set_branch ["branch"],
+        set_channel_retirement ["channel_retirement"],
+        set_expected_sha ["expected_sha"],
+        set_release_tag ["release_tag"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

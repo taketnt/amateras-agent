@@ -273,6 +273,29 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    CurCfg {
+        set_model ["model"],
+    }
+    Row {
+        set_post_setup ["post_setup"],
+        set_web_tier ["web_tier"],
+    }
+    Section {
+        set_provider ["provider"],
+    }
+    StorageCfg {
+        set_enabled ["enabled"],
+        set_expires_after ["expires_after"],
+        set_public_url ["public_url"] => true,
+    }
+    VisionCfg {
+        set_base_url ["base_url"],
+        set_model ["model"],
+        set_provider ["provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

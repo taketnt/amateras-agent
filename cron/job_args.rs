@@ -580,6 +580,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Result {
+        set_attach_to_session ["attach_to_session"],
+        set_context_from ["context_from"],
+        set_continuity ["continuity"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

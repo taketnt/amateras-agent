@@ -178,3 +178,42 @@ crate::native::inputs::fields! {
         profile_platforms || {},
     }
 }
+
+crate::native::inputs::assign! {
+    Components {
+        set_platforms ["platforms"],
+        set_storage ["storage"],
+    }
+    Gateway {
+        set_gateway_platforms ["gateway_platforms"],
+    }
+    Info {
+        set_cpu_percent ["cpu_percent"],
+        set_disk ["disk"],
+        set_load_avg ["load_avg"],
+        set_memory ["memory"],
+        set_process ["process"],
+        set_psutil ["psutil"],
+        set_uptime_seconds ["uptime_seconds"],
+    }
+    Status {
+        set_components ["components"],
+        set_config_file_tooling ["config_file_tooling"],
+        set_config_unset ["config_unset"],
+        set_fs_rename ["fs_rename"],
+        set_fs_rename_pending ["fs_rename_pending"] => true,
+        set_fts_rebuild ["fts_rebuild"],
+        set_gateway_mode ["gateway_mode"],
+        set_install_id ["install_id"],
+        set_isolated_profile ["isolated_profile"],
+        set_multiplex_standalone_reason ["multiplex_standalone_reason"],
+        set_overall ["overall"],
+        set_parked_profiles ["parked_profiles"],
+        set_profiles ["profiles"],
+        set_real_browser_profile ["real_browser_profile"],
+        set_real_browser_profile_blocker ["real_browser_profile_blocker"],
+        set_session_relay ["session_relay"],
+        set_webapp_state ["webapp_state"],
+        set_webapp_url ["webapp_url"],
+    }
+}

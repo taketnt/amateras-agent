@@ -108,3 +108,10 @@ crate::native::inputs::selectors! {
         reset_at ["reset_at"],
     }
 }
+
+crate::native::inputs::assign! {
+    Context {
+        set_account_window_open ["account_window_open"] => true,
+        set_reset_at ["reset_at"],
+    }
+}

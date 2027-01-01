@@ -304,6 +304,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Target {
+        set_enabled ["enabled"],
+    }
+    View {
+        set_logit_bias ["logit_bias"],
+        set_messages ["messages"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

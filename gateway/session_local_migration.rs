@@ -326,3 +326,19 @@ crate::native::inputs::edits! {
         setdefault_provider insert ["provider"] => "custom",
     }
 }
+
+crate::native::inputs::assign! {
+    Config {
+        set_model ["model"],
+    }
+    Params {
+        set_cwd ["cwd"],
+        set_provider ["provider"],
+        set_reasoning ["reasoning"],
+        set_service_tier ["service_tier"],
+        set_source ["source"],
+    }
+    Route {
+        set_base_url ["base_url"],
+    }
+}

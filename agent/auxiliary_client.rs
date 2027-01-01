@@ -703,6 +703,85 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Acc {
+        set_id ["id"],
+        set_name ["name"],
+    }
+    AnthropicKwargs {
+        set_extra_body ["extra_body"],
+        set_output_config ["output_config"],
+        set_temperature ["temperature"],
+        set_timeout ["timeout"],
+    }
+    Body {
+        set_reasoning ["reasoning"],
+    }
+    Context {
+        set_attempt ["attempt"],
+        set_attempt_count ["attempt_count"],
+        set_response_model ["response_model"],
+    }
+    Fields {
+        set_extra_body ["extra_body"],
+        set_include ["include"],
+        set_reasoning ["reasoning"],
+        set_service_tier ["service_tier"],
+    }
+    Kwargs {
+        set_extra_body ["extra_body"],
+        set_messages ["messages"],
+        set_model ["model"],
+        set_no_progress_timeout ["no_progress_timeout"],
+        set_reasoning_config ["_reasoning_config"],
+        set_stream ["stream"] => true,
+        set_stream_options ["stream_options"],
+        set_temperature ["temperature"],
+        set_tools ["tools"],
+    }
+    LatencyInfo {
+        set_queue_wait_ms ["queue_wait_ms"],
+        set_summary_generation_ms ["summary_generation_ms"],
+    }
+    MergedExtra {
+        set_reasoning ["reasoning"],
+        set_session_id ["session_id"],
+        set_tags ["tags"],
+    }
+    Outcome {
+        set_exception ["exception"],
+        set_result ["result"],
+    }
+    OutputConfig {
+        set_format ["format"],
+    }
+    RelayContext {
+        set_stream_provider ["stream_provider"],
+    }
+    RespKwargs {
+        set_issuer_kind ["_issuer_kind"],
+        set_prompt_cache_key ["prompt_cache_key"],
+        set_prompt_cache_retention ["prompt_cache_retention"],
+        set_timeout ["timeout"],
+        set_tools ["tools"],
+        set_wire_aliases ["_wire_aliases"],
+    }
+    Result {
+        set_reasoning ["reasoning"],
+    }
+    RetryKwargs {
+        set_extra_body ["extra_body"],
+    }
+    RouteInfo {
+        set_model ["model"],
+        set_provider ["provider"],
+    }
+    StreamKwargs {
+        set_stream ["stream"] => true,
+        set_stream_options ["stream_options"],
+    }
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

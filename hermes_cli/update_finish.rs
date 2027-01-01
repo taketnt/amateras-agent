@@ -111,6 +111,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Values {
+        set_runtimes ["runtimes"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

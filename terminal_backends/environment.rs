@@ -222,3 +222,19 @@ crate::native::inputs::selectors! {
         cwd_fallback ["cwd_fallback"],
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_cwd ["cwd"],
+        set_cwd_accepted ["cwd_accepted"],
+        set_cwd_fallback ["cwd_fallback"],
+        set_cwd_observed ["cwd_observed"] => true,
+        set_environment_recreated ["environment_recreated"] => true,
+        set_output ["output"],
+        set_pipeline_status ["pipeline_status"],
+        set_stdin_error ["stdin_error"],
+    }
+    State {
+        set_last_touch ["last_touch"],
+    }
+}

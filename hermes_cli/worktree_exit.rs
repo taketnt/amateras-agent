@@ -169,6 +169,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Info {
+        set_exit_choice ["exit_choice"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

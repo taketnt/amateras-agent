@@ -157,3 +157,13 @@ crate::native::inputs::required! {
         facts,
     }
 }
+
+crate::native::inputs::assign! {
+    Plan {
+        set_claimed ["claimed"],
+        set_facts ["facts"],
+        set_opening ["opening"],
+        set_replaced ["replaced"],
+        set_stored ["stored"] => null,
+    }
+}

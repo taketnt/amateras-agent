@@ -211,6 +211,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Kwargs {
+        set_booked ["booked"],
+        set_pregate ["pregate"],
+    }
+    Prepared {
+        set_monitor_ok ["monitor_ok"],
+        set_prerun_script ["prerun_script"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

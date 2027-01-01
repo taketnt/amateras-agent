@@ -192,3 +192,10 @@ crate::native::inputs::fields! {
         state,
     }
 }
+
+crate::native::inputs::assign! {
+    Bridge {
+        set_retry_at ["retry_at"],
+        set_state ["state"],
+    }
+}

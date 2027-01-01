@@ -142,3 +142,9 @@ crate::native::inputs::fields! {
         coalesce,
     }
 }
+
+crate::native::inputs::assign! {
+    Envelope {
+        set_route ["route"],
+    }
+}

@@ -200,6 +200,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    ChildEnv {
+        set_home ["HOME"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -180,6 +180,17 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Result {
+        set_result ["result"],
+    }
+    Value {
+        set_messages ["messages"],
+        set_messages_are_turn_suffix ["_messages_are_turn_suffix"] => true,
+        set_turn_user_row ["_turn_user_row"],
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

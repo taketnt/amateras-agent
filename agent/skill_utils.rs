@@ -684,3 +684,13 @@ crate::native::inputs::fields! {
         default_field ["default"] => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_default ["default"],
+        set_prompt ["prompt"],
+    }
+    Var {
+        set_skill ["skill"],
+    }
+}

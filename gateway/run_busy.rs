@@ -312,3 +312,9 @@ crate::native::inputs::fields! {
         result,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_pending_steer ["pending_steer"],
+    }
+}

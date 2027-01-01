@@ -193,6 +193,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_metadata ["metadata"],
+        set_track_liveness ["track_liveness"] => true,
+    }
+    Facts {
+        set_age_minutes ["age_minutes"],
+    }
+    Own {
+        set_metadata ["metadata"],
+        set_session_id ["session_id"],
+        set_updated_at ["updated_at"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

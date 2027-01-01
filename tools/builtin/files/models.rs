@@ -308,6 +308,29 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Fields {
+        set_next_offset ["next_offset"],
+    }
+    Item {
+        set_target ["target"],
+    }
+    Result {
+        set_counts ["counts"],
+        set_entries ["entries"],
+        set_files ["files"],
+        set_hint ["hint"],
+        set_matches ["matches"],
+        set_matches_format ["matches_format"],
+        set_matches_text ["matches_text"],
+        set_message ["message"],
+        set_no_change ["no_change"] => true,
+        set_note ["note"],
+        set_total_count_is_lower_bound ["total_count_is_lower_bound"] => true,
+        set_truncated ["truncated"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

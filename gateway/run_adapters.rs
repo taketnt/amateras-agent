@@ -265,3 +265,11 @@ crate::native::inputs::selectors! {
         paused_or_deferred_install ["paused", "deferred_install"],
     }
 }
+
+crate::native::inputs::assign! {
+    Info {
+        set_attempts ["attempts"],
+        set_attention_flagged ["attention_flagged"] => true,
+        set_next_retry ["next_retry"],
+    }
+}

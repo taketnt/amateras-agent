@@ -210,3 +210,12 @@ crate::native::inputs::fields! {
         surface,
     }
 }
+
+crate::native::inputs::assign! {
+    Committed {
+        set_client ["client"],
+        set_hud_origin ["hud_origin"] => true,
+        set_interrupted ["interrupted"] => true,
+        set_surface ["surface"],
+    }
+}

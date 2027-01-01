@@ -274,3 +274,10 @@ crate::native::inputs::required! {
         tool_name,
     }
 }
+
+crate::native::inputs::assign! {
+    Msg {
+        set_message_uid ["message_uid"],
+        set_timestamp ["timestamp"],
+    }
+}

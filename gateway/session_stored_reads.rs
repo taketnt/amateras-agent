@@ -365,3 +365,9 @@ crate::native::inputs::required! {
         tool_call_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Kept {
+        set_truncated ["truncated"] => true,
+    }
+}

@@ -503,3 +503,9 @@ crate::native::inputs::fields! {
         description,
     }
 }
+
+crate::native::inputs::assign! {
+    Meta {
+        set_desktop_subcommands ["desktop_subcommands"],
+    }
+}

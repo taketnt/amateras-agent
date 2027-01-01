@@ -226,6 +226,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Job {
+        set_spread_seconds ["_spread_seconds"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

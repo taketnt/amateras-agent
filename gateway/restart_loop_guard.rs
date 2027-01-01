@@ -160,3 +160,9 @@ crate::native::inputs::fields! {
         boots => [],
     }
 }
+
+crate::native::inputs::assign! {
+    State {
+        set_start ["start"],
+    }
+}

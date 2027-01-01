@@ -598,3 +598,43 @@ crate::native::inputs::edits! {
         pop_experimental remove ["experimental"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Container {
+        set_prompt_cache_key ["prompt_cache_key"],
+    }
+    Experimental {
+        set_persistent ["persistent"],
+    }
+    ExtraBody {
+        set_provider ["provider"],
+    }
+    Fields {
+        set_include ["include"],
+        set_reasoning ["reasoning"],
+    }
+    Kwargs {
+        set_context_management ["context_management"],
+        set_extra_body ["extra_body"],
+        set_include ["include"],
+        set_max_output_tokens ["max_output_tokens"],
+        set_model ["model"],
+        set_parallel_tool_calls ["parallel_tool_calls"] => true,
+        set_prompt_cache_key ["prompt_cache_key"],
+        set_reasoning ["reasoning"],
+        set_text ["text"],
+        set_timeout ["timeout"],
+        set_tool_choice ["tool_choice"] => "auto",
+        set_tools ["tools"],
+    }
+    Msg {
+        set_codex_reasoning_items ["codex_reasoning_items"],
+    }
+    Persistent {
+        set_deadline ["deadline"],
+    }
+    Reasoning {
+        set_effort ["effort"],
+        set_experimental ["experimental"],
+    }
+}

@@ -196,3 +196,12 @@ crate::native::inputs::selectors! {
         metadata ["metadata"],
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_metadata ["metadata"],
+    }
+    Response {
+        set_already_sent ["already_sent"] => true,
+    }
+}

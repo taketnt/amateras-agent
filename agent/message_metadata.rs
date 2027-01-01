@@ -150,6 +150,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Fields {
+        set_display_metadata ["display_metadata"],
+    }
+    Merged {
+        set_delegated_brief ["_delegated_brief"] => true,
+    }
+    Message {
+        set_display_metadata ["display_metadata"],
+        set_timestamp ["timestamp"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

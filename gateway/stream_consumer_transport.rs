@@ -261,3 +261,9 @@ crate::native::inputs::selectors! {
         metadata ["metadata"],
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_metadata ["metadata"],
+    }
+}

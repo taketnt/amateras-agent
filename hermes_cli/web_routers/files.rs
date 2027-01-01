@@ -240,3 +240,15 @@ crate::native::inputs::fields! {
         cwd,
     }
 }
+
+crate::native::inputs::assign! {
+    Listing {
+        set_entries ["entries"],
+    }
+    RunKwargs {
+        set_creationflags ["creationflags"],
+    }
+    Terminal {
+        set_cwd ["cwd"],
+    }
+}

@@ -397,3 +397,10 @@ crate::native::inputs::required! {
         tool_root,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_display_metadata ["display_metadata"],
+        set_turn_started_at ["turn_started_at"],
+    }
+}

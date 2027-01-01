@@ -428,3 +428,12 @@ crate::native::inputs::edits! {
         setdefault_follow_redirects insert ["follow_redirects"] => true,
     }
 }
+
+crate::native::inputs::assign! {
+    Hooks {
+        set_response ["response"],
+    }
+    Kwargs {
+        set_limits ["limits"],
+    }
+}

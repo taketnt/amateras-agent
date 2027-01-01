@@ -340,3 +340,11 @@ crate::native::inputs::fields! {
         telegram_reply_to_message_id,
     }
 }
+
+crate::native::inputs::assign! {
+    SendMetadata {
+        set_telegram_dm_topic_created_for_send ["telegram_dm_topic_created_for_send"] => true,
+        set_telegram_dm_topic_reply_fallback ["telegram_dm_topic_reply_fallback"] => true,
+        set_thread_id ["thread_id"],
+    }
+}

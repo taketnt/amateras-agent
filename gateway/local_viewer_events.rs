@@ -188,3 +188,10 @@ crate::native::inputs::fields! {
         show_reasoning => true,
     }
 }
+
+crate::native::inputs::assign! {
+    Fields {
+        set_image_path ["image_path"],
+        set_inline_diff ["inline_diff"],
+    }
+}

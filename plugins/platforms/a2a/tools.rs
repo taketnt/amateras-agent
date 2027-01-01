@@ -388,3 +388,9 @@ crate::native::inputs::fields! {
         tenant || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Parameters {
+        set_required ["required"],
+    }
+}

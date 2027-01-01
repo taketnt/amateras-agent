@@ -364,6 +364,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Recorded {
+        set_sdk ["sdk"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

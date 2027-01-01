@@ -269,3 +269,9 @@ crate::native::inputs::fields! {
         home,
     }
 }
+
+crate::native::inputs::assign! {
+    Op {
+        set_status ["status"],
+    }
+}

@@ -241,3 +241,10 @@ crate::native::inputs::fields! {
         runtime_footer,
     }
 }
+
+crate::native::inputs::assign! {
+    Resolved {
+        set_enabled ["enabled"],
+        set_fields ["fields"],
+    }
+}

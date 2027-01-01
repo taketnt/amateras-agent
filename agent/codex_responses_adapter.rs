@@ -415,3 +415,42 @@ crate::native::inputs::edits! {
         pop_codex_reasoning_items remove ["codex_reasoning_items"],
     }
 }
+
+crate::native::inputs::assign! {
+    ApiKwargs {
+        set_reasoning ["reasoning"],
+    }
+    ImagePart {
+        set_detail ["detail"],
+    }
+    Item {
+        set_phase ["phase"],
+    }
+    Kwargs {
+        set_input ["input"],
+    }
+    Msg {
+        set_codex_reasoning_items ["codex_reasoning_items"],
+    }
+    Normalized {
+        set_extra_body ["extra_body"],
+        set_input ["input"],
+        set_instructions ["instructions"],
+        set_store ["store"] => false,
+        set_stream ["stream"] => true,
+        set_tools ["tools"],
+    }
+    Raw {
+        set_codex_output_index ["_codex_output_index"],
+    }
+    RawItem {
+        set_codex_output_index ["_codex_output_index"],
+        set_id ["id"],
+        set_issuer_kind ["_issuer_kind"],
+        set_issuer_model ["_issuer_model"],
+        set_summary ["summary"],
+    }
+    Reasoning {
+        set_effort ["effort"],
+    }
+}

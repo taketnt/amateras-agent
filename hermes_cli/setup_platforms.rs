@@ -200,6 +200,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Config {
+        set_plugins ["plugins"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

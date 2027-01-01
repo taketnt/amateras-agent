@@ -139,3 +139,9 @@ crate::native::inputs::fields! {
         moa,
     }
 }
+
+crate::native::inputs::assign! {
+    Envelope {
+        set_moa_turn_v1 ["moa_turn_v1"],
+    }
+}

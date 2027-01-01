@@ -209,6 +209,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Row {
+        set_featured_models ["featured_models"],
+        set_models ["models"],
+        set_total_models ["total_models"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

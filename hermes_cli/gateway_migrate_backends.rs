@@ -121,6 +121,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Props {
+        set_scope ["Scope"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

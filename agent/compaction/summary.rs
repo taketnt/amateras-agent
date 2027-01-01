@@ -973,6 +973,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    CallKwargs {
+        set_latency_info ["latency_info"],
+        set_model ["model"],
+        set_task ["task"],
+    }
+    Msg {
+        set_content ["content"],
+    }
+    SummaryKwargs {
+        set_bypass_cooldown ["bypass_cooldown"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

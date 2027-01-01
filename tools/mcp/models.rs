@@ -495,3 +495,12 @@ crate::native::inputs::edits! {
         pop_disabled remove ["disabled"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Cfg {
+        set_enabled ["enabled"],
+    }
+    Updated {
+        set_path ["PATH"],
+    }
+}

@@ -189,3 +189,10 @@ crate::native::inputs::required! {
         content,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_content ["content"],
+        set_error ["error"],
+    }
+}

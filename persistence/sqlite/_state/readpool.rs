@@ -394,3 +394,10 @@ crate::native::inputs::required! {
         writer_reads,
     }
 }
+
+crate::native::inputs::assign! {
+    St {
+        set_peak_in_use ["peak_in_use"],
+        set_wait_s_max ["wait_s_max"],
+    }
+}

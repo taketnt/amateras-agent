@@ -219,6 +219,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Record {
+        set_allow_removed ["allow_removed"] => true,
+        set_catalog ["catalog"],
+        set_update_url ["update_url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -394,6 +394,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Declared {
+        set_tool_costs ["tool_costs"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

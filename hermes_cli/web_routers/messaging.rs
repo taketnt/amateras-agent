@@ -231,3 +231,12 @@ crate::native::inputs::fields! {
         name || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Live {
+        set_detail ["detail"],
+    }
+    Payload {
+        set_whatsapp_setup ["whatsapp_setup"],
+    }
+}

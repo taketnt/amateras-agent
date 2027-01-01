@@ -357,3 +357,17 @@ crate::native::inputs::selectors! {
         delivered_message_ids_or_delivered_prefix ["delivered_message_ids", "delivered_prefix"],
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_finalize ["finalize"] => true,
+        set_metadata ["metadata"],
+    }
+    Payload {
+        set_labels ["labels"],
+        set_result_text ["result_text"],
+    }
+    Task {
+        set_status ["status"],
+    }
+}

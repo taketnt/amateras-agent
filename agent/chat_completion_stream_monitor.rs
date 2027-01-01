@@ -301,6 +301,37 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Clock {
+        set_send ["send"],
+    }
+    DeltasWereSent {
+        set_yes ["yes"] => false,
+    }
+    FirstDeltaFired {
+        set_done ["done"] => false,
+    }
+    Held {
+        set_done ["done"] => true,
+    }
+    LastChunkTime {
+        set_t ["t"],
+    }
+    Result {
+        set_error ["error"],
+        set_response ["response"],
+    }
+    Retired {
+        set_done ["done"] => true,
+    }
+    SentAt {
+        set_t ["t"],
+    }
+    Stamped {
+        set_done ["done"] => true,
+    }
+}
+
 #[cfg(test)]
 mod stream_wait_tests {
     use super::*;

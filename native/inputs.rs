@@ -165,3 +165,29 @@ macro_rules! edits {
     };
 }
 pub(crate) use edits;
+
+/// A single upstream assignment. Dynamic right-hand sides are calculated
+/// by the caller. Fixed right-hand sides are fresh values on each write.
+macro_rules! assign {
+    (@one $name:ident $key:literal $value:tt) => {
+        pub fn $name(&mut self){
+            self.0.insert($key.to_owned(),::serde_json::json!($value));
+        }
+    };
+    (@one $name:ident $key:literal) => {
+        pub fn $name(&mut self,value: ::serde_json::Value){
+            self.0.insert($key.to_owned(),value);
+        }
+    };
+    ($($scope:ident { $($name:ident [$key:literal] $(=> $value:tt)?,)+ })+) => {
+        pub mod assignments {
+            $(
+                pub struct $scope<'a>(pub &'a mut ::serde_json::Map<::std::string::String,::serde_json::Value>);
+                impl $scope<'_> {
+                    $($crate::native::inputs::assign!(@one $name $key $($value)?);)+
+                }
+            )+
+        }
+    };
+}
+pub(crate) use assign;

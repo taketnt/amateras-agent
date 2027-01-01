@@ -291,3 +291,14 @@ crate::native::inputs::edits! {
         pop_deferred_install remove ["deferred_install"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Settings {
+        set_extra ["extra"],
+    }
+    Slot {
+        set_deferred_install ["deferred_install"] => true,
+        set_hot_start ["hot_start"],
+        set_next_retry ["next_retry"],
+    }
+}

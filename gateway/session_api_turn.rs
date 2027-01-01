@@ -644,3 +644,15 @@ crate::native::inputs::fields! {
         route,
     }
 }
+
+crate::native::inputs::assign! {
+    Current {
+        set_resolved_runtime ["resolved_runtime"],
+    }
+    Observer {
+        set_tool_progress_callback ["tool_progress_callback"],
+    }
+    Settings {
+        set_route ["route"],
+    }
+}

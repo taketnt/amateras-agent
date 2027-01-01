@@ -265,6 +265,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Cfg {
+        set_default ["default"],
+        set_provider ["provider"],
+    }
+    Runtime {
+        set_api_mode ["api_mode"],
+        set_provider ["provider"],
+        set_requested_provider ["requested_provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

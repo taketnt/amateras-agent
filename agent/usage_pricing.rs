@@ -282,3 +282,9 @@ crate::native::inputs::selectors! {
         request ["request"],
     }
 }
+
+crate::native::inputs::assign! {
+    Charges {
+        set_request ["request"],
+    }
+}

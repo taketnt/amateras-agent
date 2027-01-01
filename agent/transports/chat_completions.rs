@@ -592,6 +592,41 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    ApiKwargs {
+        set_extra_body ["extra_body"],
+        set_prompt_cache_key ["prompt_cache_key"],
+        set_reasoning_effort ["reasoning_effort"],
+        set_temperature ["temperature"],
+        set_timeout ["timeout"],
+        set_tools ["tools"],
+    }
+    ExtraBody {
+        set_extra_body ["extra_body"],
+        set_plugins ["plugins"],
+        set_provider ["provider"],
+        set_reasoning ["reasoning"],
+        set_thinking ["thinking"],
+        set_thinking_config ["thinking_config"],
+    }
+    OpenaiCompatExtra {
+        set_google ["google"],
+    }
+    OutMsg {
+        set_reasoning_details ["reasoning_details"],
+        set_tool_call_id ["tool_call_id"],
+        set_tool_calls ["tool_calls"],
+    }
+    Params {
+        set_data_use ["data_use"],
+    }
+    ProviderData {
+        set_reasoning_content ["reasoning_content"],
+        set_reasoning_details ["reasoning_details"],
+        set_refusal ["refusal"],
+    }
+}
+
 #[cfg(test)]
 mod cache_scope_tests {
     use super::*;

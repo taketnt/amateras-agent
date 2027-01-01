@@ -402,6 +402,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    NewRecord {
+        set_channel ["channel"],
+        set_path ["path"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

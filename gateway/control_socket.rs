@@ -522,3 +522,20 @@ crate::native::inputs::fields! {
         profile_platforms || {},
     }
 }
+
+crate::native::inputs::assign! {
+    Params {
+        set_force ["force"] => true,
+        set_only_if_draining ["only_if_draining"] => true,
+    }
+    Payload {
+        set_params ["params"],
+        set_served_profiles ["served_profiles"],
+    }
+    Response {
+        set_id ["id"],
+    }
+    TooLarge {
+        set_id ["id"],
+    }
+}

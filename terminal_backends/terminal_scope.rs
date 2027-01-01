@@ -250,3 +250,10 @@ crate::native::inputs::fields! {
         terminal_env ["TERMINAL_ENV"] => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Scope {
+        set_terminal_cwd ["TERMINAL_CWD"],
+        set_terminal_docker_image_pinned ["TERMINAL_DOCKER_IMAGE_PINNED"],
+    }
+}

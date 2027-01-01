@@ -352,3 +352,18 @@ crate::native::inputs::edits! {
         pop_pending_steer remove ["pending_steer"],
     }
 }
+
+crate::native::inputs::assign! {
+    Context {
+        set_db ["db"],
+    }
+    Payload {
+        set_agent ["agent"],
+        set_failure_reason ["failure_reason"],
+        set_failure_resets_at ["failure_resets_at"],
+        set_finite ["finite"] => true,
+        set_model ["model"],
+        set_pending_steer ["pending_steer"],
+        set_provider ["provider"],
+    }
+}

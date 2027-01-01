@@ -823,6 +823,47 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Config {
+        set_connect_timeout ["connect_timeout"],
+        set_mcp_servers ["mcp_servers"],
+    }
+    Details {
+        set_annotations ["annotations"],
+        set_initialized ["initialized"],
+        set_prompts ["prompts"],
+        set_resources ["resources"],
+        set_schema_chars ["schema_chars"],
+    }
+    Entry {
+        set_enabled ["enabled"],
+        set_tools ["tools"],
+    }
+    MergedEntry {
+        set_enabled ["enabled"] => false,
+    }
+    Payload {
+        set_probe ["probe"],
+    }
+    PluginsCfg {
+        set_mcp_tools ["mcp_tools"],
+    }
+    RawCfg {
+        set_plugins ["plugins"],
+    }
+    RawFilter {
+        set_exclude ["exclude"],
+        set_include ["include"],
+    }
+    ServerConfig {
+        set_args ["args"],
+        set_command ["command"],
+        set_enabled ["enabled"],
+        set_env ["env"],
+        set_url ["url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

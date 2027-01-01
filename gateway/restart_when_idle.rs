@@ -317,3 +317,12 @@ crate::native::inputs::fields! {
         session_key,
     }
 }
+
+crate::native::inputs::assign! {
+    Unit {
+        set_elapsed_s ["elapsed_s"],
+        set_parent_session_id ["parent_session_id"],
+        set_profile_home ["profile_home"],
+        set_route ["route"],
+    }
+}

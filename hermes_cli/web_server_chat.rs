@@ -45,3 +45,10 @@ crate::native::inputs::fields! {
         user_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_active_session_file ["active_session_file"],
+        set_workspace_cwd ["workspace_cwd"],
+    }
+}

@@ -59,6 +59,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Row {
+        set_update_url ["update_url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

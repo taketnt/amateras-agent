@@ -57,3 +57,10 @@ crate::native::inputs::required! {
         process,
     }
 }
+
+crate::native::inputs::assign! {
+    State {
+        set_cancelled ["cancelled"] => true,
+        set_process ["process"],
+    }
+}

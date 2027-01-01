@@ -134,3 +134,9 @@ impl TurnExit<'_> {
 }
 
 pub const SLEEP_SLICE_S: f64 = 0.2;
+
+crate::native::inputs::assign! {
+    Result {
+        set_pending_steer ["pending_steer"],
+    }
+}

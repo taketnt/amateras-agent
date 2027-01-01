@@ -101,3 +101,10 @@ crate::native::inputs::required! {
         ran,
     }
 }
+
+crate::native::inputs::assign! {
+    State {
+        set_abandoned ["abandoned"] => true,
+        set_ran ["ran"] => true,
+    }
+}

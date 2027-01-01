@@ -420,6 +420,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::assign! {
+    Data {
+        set_identifier ["identifier"],
+        set_trust_level ["trust_level"] => "community",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

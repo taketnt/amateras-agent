@@ -211,6 +211,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Payload {
+        set_client_code_sha ["client_code_sha"],
+        set_endpoint ["endpoint"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -193,3 +193,10 @@ crate::native::inputs::fields! {
         url,
     }
 }
+
+crate::native::inputs::assign! {
+    Out {
+        set_cwd ["cwd"],
+        set_env ["env"],
+    }
+}

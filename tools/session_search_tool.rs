@@ -189,3 +189,19 @@ crate::native::inputs::edits! {
         pop_lineage_root remove ["_lineage_root"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_anchor ["anchor"] => true,
+        set_link ["link"],
+        set_parent_session_id ["parent_session_id"],
+        set_tool_calls ["tool_calls"],
+    }
+    Extra {
+        set_message ["message"],
+        set_warning ["warning"],
+    }
+    Out {
+        set_later_user_messages_continue_at ["later_user_messages_continue_at"],
+    }
+}

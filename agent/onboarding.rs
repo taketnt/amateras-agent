@@ -143,3 +143,9 @@ crate::native::inputs::fields! {
         onboarding,
     }
 }
+
+crate::native::inputs::assign! {
+    Cfg {
+        set_onboarding ["onboarding"] => {},
+    }
+}

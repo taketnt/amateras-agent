@@ -273,3 +273,20 @@ crate::native::inputs::edits! {
         pop_extra_body remove ["extra_body"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_max_tokens ["max_tokens"],
+        set_provider_data_collection ["provider_data_collection"],
+    }
+    Merged {
+        set_extra_body ["extra_body"],
+    }
+    Named {
+        set_api_mode ["api_mode"],
+    }
+    Values {
+        set_api_mode ["api_mode"],
+        set_fallback_providers ["fallback_providers"],
+    }
+}

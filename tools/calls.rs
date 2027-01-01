@@ -240,3 +240,12 @@ crate::native::inputs::selectors! {
         tool_call ["tool_call"],
     }
 }
+
+crate::native::inputs::assign! {
+    DispatchKwargs {
+        set_enabled_tools ["enabled_tools"],
+        set_turn_id ["turn_id"],
+        set_turn_origin ["turn_origin"],
+        set_user_task ["user_task"],
+    }
+}

@@ -170,3 +170,12 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+crate::native::inputs::assign! {
+    Am {
+        set_content ["content"],
+    }
+    Row {
+        set_delegated_brief ["_delegated_brief"] => true,
+    }
+}

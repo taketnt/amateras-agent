@@ -114,3 +114,12 @@ crate::native::inputs::fields! {
         updated,
     }
 }
+
+crate::native::inputs::assign! {
+    Cfg {
+        set_webapp ["webapp"],
+    }
+    Document {
+        set_webapp ["webapp"],
+    }
+}

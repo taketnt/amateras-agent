@@ -215,6 +215,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    State {
+        set_marks ["marks"],
+        set_seq ["seq"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

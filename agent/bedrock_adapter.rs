@@ -1077,3 +1077,30 @@ crate::native::inputs::fields! {
         input_tokens ["inputTokens"] => 0,
     }
 }
+
+crate::native::inputs::assign! {
+    Block {
+        set_redacted_content_base64 ["redactedContentBase64"],
+        set_text ["text"],
+    }
+    ClientKwargs {
+        set_http_client ["http_client"],
+    }
+    Fields {
+        set_anthropic_beta ["anthropic_beta"],
+    }
+    Inference {
+        set_max_tokens ["maxTokens"],
+        set_temperature ["temperature"],
+    }
+    InferenceConfig {
+        set_stop_sequences ["stopSequences"],
+    }
+    Kwargs {
+        set_additional_model_request_fields ["additionalModelRequestFields"],
+        set_guardrail_config ["guardrailConfig"],
+        set_system ["system"],
+        set_timeout ["timeout"],
+        set_tool_config ["toolConfig"],
+    }
+}

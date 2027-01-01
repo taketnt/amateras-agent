@@ -96,3 +96,14 @@ crate::native::inputs::fields! {
         started_at,
     }
 }
+
+crate::native::inputs::assign! {
+    Status {
+        set_boot_id ["boot_id"],
+        set_last_boot_oom_kill ["last_boot_oom_kill"],
+        set_last_boot_suspected_oom ["last_boot_suspected_oom"],
+        set_last_boot_unclean ["last_boot_unclean"],
+        set_pressure ["pressure"],
+        set_sampled_at ["sampled_at"],
+    }
+}

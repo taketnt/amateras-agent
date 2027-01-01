@@ -208,3 +208,9 @@ crate::native::inputs::edits! {
         pop_timeout remove ["timeout"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_max_tokens ["max_tokens"] => 1,
+    }
+}

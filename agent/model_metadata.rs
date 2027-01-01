@@ -720,6 +720,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Shadow {
+        set_content ["content"],
+    }
+}
+
 #[cfg(test)]
 mod provider_accounting_tests {
     use super::*;

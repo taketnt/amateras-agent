@@ -259,3 +259,9 @@ crate::native::inputs::edits! {
         pop_source remove ["source"],
     }
 }
+
+crate::native::inputs::assign! {
+    Usage {
+        set_api_call_count ["api_call_count"],
+    }
+}

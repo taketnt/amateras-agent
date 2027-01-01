@@ -256,3 +256,9 @@ crate::native::inputs::required! {
         text,
     }
 }
+
+crate::native::inputs::assign! {
+    Text {
+        set_text ["text"],
+    }
+}

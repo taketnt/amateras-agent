@@ -174,6 +174,32 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Carrier {
+        set_api_content ["api_content"],
+        set_content ["content"],
+        set_role ["role"] => "user",
+    }
+    Following {
+        set_api_content ["api_content"],
+        set_content ["content"],
+    }
+    Notice {
+        set_projected_orphan ["_projected_orphan"] => true,
+    }
+    Redacted {
+        set_content ["content"],
+    }
+    Replay {
+        set_api_content ["api_content"],
+        set_content ["content"],
+        set_display_metadata ["display_metadata"],
+    }
+    Row {
+        set_display_metadata ["display_metadata"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

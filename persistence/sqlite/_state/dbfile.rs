@@ -452,3 +452,28 @@ crate::native::inputs::selectors! {
         established ["ESTABLISHED"],
     }
 }
+
+crate::native::inputs::assign! {
+    Manifest {
+        set_main ["main"],
+        set_shm ["shm"],
+    }
+    Stats {
+        set_freelist_count ["freelist_count"],
+        set_fts_rebuild_deferral ["fts_rebuild_deferral"],
+        set_fts_rebuild_high_water ["fts_rebuild_high_water"],
+        set_fts_rebuild_pending ["fts_rebuild_pending"],
+        set_fts_rebuild_progress ["fts_rebuild_progress"],
+        set_fts_storage_upgrade_needed ["fts_storage_upgrade_needed"],
+        set_fts_storage_version ["fts_storage_version"],
+        set_fts_tables ["fts_tables"],
+        set_fts_teardown_pending ["fts_teardown_pending"],
+        set_journal_mode ["journal_mode"],
+        set_logical_size_bytes ["logical_size_bytes"],
+        set_messages ["messages"],
+        set_page_count ["page_count"],
+        set_page_size ["page_size"],
+        set_sessions ["sessions"],
+        set_wal_size_bytes ["wal_size_bytes"],
+    }
+}

@@ -171,3 +171,9 @@ crate::native::inputs::fields! {
         resolved,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_resolved_path ["resolved_path"],
+    }
+}

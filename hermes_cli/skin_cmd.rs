@@ -184,6 +184,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Data {
+        set_colors ["colors"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

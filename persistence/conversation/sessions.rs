@@ -1453,6 +1453,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Markers {
+        set_fork_after_row_id ["fork_after_row_id"],
+    }
+    Row {
+        set_continuation_kind ["continuation_kind"],
+        set_first_branch_message ["first_branch_message"],
+        set_lineage_ids ["_lineage_ids"],
+        set_lineage_root_id ["_lineage_root_id"],
+        set_unread ["unread"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

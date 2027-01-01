@@ -528,6 +528,30 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    ClientKwargs {
+        set_ssl_ca_cert ["ssl_ca_cert"],
+        set_ssl_verify ["ssl_verify"],
+    }
+    Entry {
+        set_key_env ["key_env"],
+    }
+    Normalized {
+        set_extra_body ["extra_body"],
+        set_models_discovered ["models_discovered"] => true,
+        set_provider_key ["provider_key"],
+        set_ssl_verify ["ssl_verify"],
+    }
+    Out {
+        set_ssl_ca_cert ["ssl_ca_cert"],
+        set_ssl_verify ["ssl_verify"],
+    }
+    ProviderEntry {
+        set_default_model ["default_model"],
+        set_transport ["transport"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

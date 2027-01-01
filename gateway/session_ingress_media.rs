@@ -474,3 +474,16 @@ crate::native::inputs::edits! {
         pop_ingress_sha256 remove ["ingress_sha256"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Envelope {
+        set_media ["media"],
+        set_source ["source"],
+    }
+    Restored {
+        set_message_type ["message_type"],
+    }
+    Source {
+        set_user_name ["user_name"],
+    }
+}

@@ -424,3 +424,12 @@ crate::native::inputs::fields! {
         started_at,
     }
 }
+
+crate::native::inputs::assign! {
+    Diag {
+        set_http_status ["http_status"],
+    }
+    Notes {
+        set_prompt_build_ms ["prompt_build_ms"],
+    }
+}

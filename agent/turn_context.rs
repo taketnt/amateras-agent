@@ -416,3 +416,32 @@ crate::native::inputs::edits! {
         pop_api_content remove ["api_content"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    ApiMsg {
+        set_content ["content"],
+        set_turn_continuation ["_turn_continuation"] => true,
+    }
+    Msg {
+        set_api_content ["api_content"],
+        set_display_metadata ["display_metadata"],
+    }
+    Result {
+        set_current_turn_message_uid ["current_turn_message_uid"],
+        set_current_turn_message_uids ["current_turn_message_uids"],
+        set_current_turn_user_idx ["current_turn_user_idx"],
+        set_turn_id ["turn_id"],
+    }
+    TurnUserMsg {
+        set_api_content ["api_content"],
+        set_content ["content"],
+        set_display_metadata ["display_metadata"],
+    }
+    UserMsg {
+        set_content ["content"],
+        set_display_kind ["display_kind"],
+        set_display_metadata ["display_metadata"],
+        set_message_uid ["message_uid"],
+        set_platform_message_id ["platform_message_id"],
+    }
+}

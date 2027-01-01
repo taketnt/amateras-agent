@@ -416,3 +416,20 @@ crate::native::inputs::fields! {
         transport_home,
     }
 }
+
+crate::native::inputs::assign! {
+    EncodedSource {
+        set_is_bot ["is_bot"],
+    }
+    Envelope {
+        set_media ["media"],
+        set_message_type ["message_type"],
+        set_provenance ["provenance"],
+        set_webhook_delivery ["webhook_delivery"],
+        set_webhook_identity ["webhook_identity"] => 1,
+        set_webhook_route ["webhook_route"],
+    }
+    Projected {
+        set_whatsapp_native ["whatsapp_native"],
+    }
+}

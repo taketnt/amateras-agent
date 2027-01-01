@@ -196,6 +196,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Extra {
+        set_config ["config"],
+        set_override_provider ["override_provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

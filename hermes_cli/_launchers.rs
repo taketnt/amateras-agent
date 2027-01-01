@@ -144,6 +144,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Result {
+        set_owed ["owed"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

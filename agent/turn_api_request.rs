@@ -241,6 +241,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    ApiKwargs {
+        set_moa_prepared_request ["_moa_prepared_request"],
+    }
+}
+
 #[cfg(test)]
 mod outgoing_history_tests {
     use super::*;

@@ -400,3 +400,10 @@ crate::native::inputs::fields! {
         username,
     }
 }
+
+crate::native::inputs::assign! {
+    StartKwargs {
+        set_profile_gate ["profile_gate"],
+        set_profile_homes ["profile_homes"],
+    }
+}

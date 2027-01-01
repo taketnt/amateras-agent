@@ -378,3 +378,14 @@ crate::native::inputs::edits! {
         setdefault_delivery_uncertain insert ["delivery_uncertain"] => false,
     }
 }
+
+crate::native::inputs::assign! {
+    Raw {
+        set_ambiguous ["ambiguous"] => true,
+        set_delivered_message_ids ["delivered_message_ids"],
+        set_delivered_prefix ["delivered_prefix"],
+        set_delivery_uncertain ["delivery_uncertain"],
+        set_partial_overflow ["partial_overflow"] => true,
+        set_permanent ["permanent"] => true,
+    }
+}

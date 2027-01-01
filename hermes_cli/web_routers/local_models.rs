@@ -217,3 +217,27 @@ crate::native::inputs::edits! {
         pop_samples remove ["samples"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Job {
+        set_bytes_per_sec ["bytes_per_sec"],
+        set_detail ["detail"],
+        set_error ["error"],
+        set_eta_seconds ["eta_seconds"],
+        set_phase ["phase"],
+        set_status ["status"],
+        set_stop_generation ["_stop_generation"],
+    }
+    Out {
+        set_can_pause ["can_pause"],
+        set_can_resume ["can_resume"],
+        set_pause_requested ["pause_requested"],
+        set_percent ["percent"],
+    }
+    Owed {
+        set_restart ["restart"],
+    }
+    Row {
+        set_fit_summary ["fit_summary"],
+    }
+}

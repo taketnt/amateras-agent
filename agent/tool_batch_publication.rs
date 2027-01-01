@@ -278,3 +278,9 @@ crate::native::inputs::required! {
         content,
     }
 }
+
+crate::native::inputs::assign! {
+    Row {
+        set_content ["content"],
+    }
+}

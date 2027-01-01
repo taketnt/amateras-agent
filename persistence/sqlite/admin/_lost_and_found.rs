@@ -254,3 +254,14 @@ crate::native::inputs::fields! {
         handoff_state,
     }
 }
+
+crate::native::inputs::assign! {
+    Report {
+        set_direct_table_rows ["direct_table_rows"],
+        set_inferred_layouts ["inferred_layouts"],
+        set_lost_and_found_tables ["lost_and_found_tables"],
+    }
+    Result {
+        set_usage_rows_retained ["usage_rows_retained"],
+    }
+}

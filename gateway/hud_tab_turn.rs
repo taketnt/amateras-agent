@@ -136,3 +136,9 @@ crate::native::inputs::fields! {
         surface,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_warning ["warning"] => "This tab switch could not be saved to the chat.",
+    }
+}

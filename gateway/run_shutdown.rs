@@ -143,3 +143,25 @@ crate::native::inputs::edits! {
         pop_pause_reason remove ["pause_reason"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Extra {
+        set_needs_attention ["needs_attention"],
+        set_retrying_since ["retrying_since"],
+    }
+    Info {
+        set_attempts ["attempts"] => 0,
+        set_next_retry ["next_retry"],
+        set_pause_reason ["pause_reason"],
+        set_paused ["paused"],
+    }
+    Kw {
+        set_metadata ["metadata"],
+    }
+    Unit {
+        set_current_tool ["current_tool"],
+        set_elapsed_s ["elapsed_s"],
+        set_idle_s ["idle_s"],
+        set_model ["model"],
+    }
+}

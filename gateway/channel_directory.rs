@@ -407,3 +407,14 @@ crate::native::inputs::edits! {
         setdefault_platforms insert ["platforms"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_name ["name"],
+        set_type ["type"],
+    }
+    Platforms {
+        set_discord ["discord"],
+        set_slack ["slack"],
+    }
+}

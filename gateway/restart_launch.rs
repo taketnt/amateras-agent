@@ -94,3 +94,9 @@ crate::native::inputs::fields! {
         virtual_env ["VIRTUAL_ENV"],
     }
 }
+
+crate::native::inputs::assign! {
+    WatcherEnv {
+        set_virtual_env ["VIRTUAL_ENV"],
+    }
+}

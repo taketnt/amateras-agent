@@ -267,3 +267,10 @@ crate::native::inputs::fields! {
         code,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_failure_reason ["failure_reason"],
+        set_failure_retryable ["failure_retryable"],
+    }
+}

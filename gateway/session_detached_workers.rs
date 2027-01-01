@@ -251,3 +251,10 @@ crate::native::inputs::edits! {
         pop_stop_generation remove ["stop_generation"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Row {
+        set_detached_hold ["detached_hold"],
+        set_stop_generation ["stop_generation"],
+    }
+}

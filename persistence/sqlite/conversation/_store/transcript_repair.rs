@@ -174,3 +174,14 @@ crate::native::inputs::required! {
         timestamp,
     }
 }
+
+crate::native::inputs::assign! {
+    Msg {
+        set_row_id ["_row_id"],
+        set_timestamp ["timestamp"],
+    }
+    Serialized {
+        set_codex_reasoning_items ["codex_reasoning_items"],
+        set_content ["content"],
+    }
+}

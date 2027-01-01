@@ -219,6 +219,23 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Config {
+        set_model ["model"],
+    }
+    EntraOverrides {
+        set_scope ["scope"],
+    }
+    Model {
+        set_api_mode ["api_mode"],
+        set_base_url ["base_url"],
+        set_context_length ["context_length"],
+        set_default ["default"],
+        set_entra ["entra"],
+        set_provider ["provider"] => "azure-foundry",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

@@ -107,3 +107,9 @@ crate::native::inputs::required! {
         snapshot,
     }
 }
+
+crate::native::inputs::assign! {
+    Terminal {
+        set_terminal_cwd ["TERMINAL_CWD"],
+    }
+}

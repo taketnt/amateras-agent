@@ -570,3 +570,22 @@ crate::native::inputs::edits! {
         pop_previous_content remove ["previous_content"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_require_checkpoint ["require_checkpoint"],
+        set_rewound ["rewound"] => true,
+    }
+    Metadata {
+        set_old_text ["old_text"],
+        set_previous_content ["previous_content"],
+        set_scope_version ["scope_version"],
+    }
+    ResultBox {
+        set_error ["error"],
+        set_value ["value"],
+    }
+    SpillConfig {
+        set_max_chars ["max_chars"],
+    }
+}

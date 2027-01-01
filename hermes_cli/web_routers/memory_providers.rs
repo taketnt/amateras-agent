@@ -106,3 +106,15 @@ crate::native::inputs::fields! {
         values || {},
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_is_set ["is_set"],
+        set_options ["options"],
+        set_placeholder ["placeholder"],
+        set_value ["value"],
+    }
+    MemoryConfig {
+        set_provider ["provider"],
+    }
+}

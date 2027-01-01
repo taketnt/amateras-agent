@@ -524,3 +524,14 @@ crate::native::inputs::fields! {
         calls || [],
     }
 }
+
+crate::native::inputs::assign! {
+    Message {
+        set_effect_disposition ["effect_disposition"],
+        set_tool_output_risk ["_tool_output_risk"],
+    }
+    Value {
+        set_content ["content"],
+        set_text_summary ["text_summary"],
+    }
+}

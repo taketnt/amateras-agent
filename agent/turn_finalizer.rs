@@ -488,3 +488,19 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_cleanup_errors ["cleanup_errors"],
+        set_error ["error"],
+        set_failure_reason ["failure_reason"],
+        set_guardrail ["guardrail"],
+        set_interrupt_message ["interrupt_message"],
+        set_pending_steer ["pending_steer"],
+        set_tools_may_have_run ["tools_may_have_run"],
+        set_unsaved ["unsaved"],
+    }
+    Tail {
+        set_content ["content"],
+    }
+}

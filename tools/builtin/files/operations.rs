@@ -310,3 +310,10 @@ crate::native::inputs::selectors! {
         na_n ["NaN"],
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_stdin_data ["stdin_data"],
+        set_timeout ["timeout"],
+    }
+}

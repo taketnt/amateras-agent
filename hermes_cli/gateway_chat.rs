@@ -310,6 +310,23 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Frozen {
+        set_cwd ["cwd"],
+    }
+    Policy {
+        set_cwd ["cwd"],
+        set_skills ["skills"],
+        set_source ["source"],
+        set_title ["title"],
+        set_toolsets ["toolsets"],
+    }
+    Requested {
+        set_cwd ["cwd"],
+        set_model ["model"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

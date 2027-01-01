@@ -138,3 +138,15 @@ crate::native::inputs::fields! {
         old_address,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_manual_steps ["manual_steps"],
+    }
+    Raw {
+        set_found ["found"],
+        set_old_backend ["old_backend"],
+        set_text ["text"],
+        set_unsupported ["unsupported"],
+    }
+}

@@ -106,3 +106,9 @@ crate::native::inputs::fields! {
         delegation,
     }
 }
+
+crate::native::inputs::assign! {
+    Section {
+        set_backend ["backend"],
+    }
+}

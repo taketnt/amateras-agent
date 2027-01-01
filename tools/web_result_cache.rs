@@ -135,3 +135,9 @@ crate::native::inputs::selectors! {
         final_url ["final_url"],
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_final_url ["final_url"],
+    }
+}

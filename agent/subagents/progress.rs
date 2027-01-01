@@ -242,3 +242,17 @@ crate::native::inputs::fields! {
         parent_scope ["_parent_scope"],
     }
 }
+
+crate::native::inputs::assign! {
+    Kw {
+        set_tool_count ["tool_count"],
+        set_toolsets ["toolsets"],
+    }
+    Rec {
+        set_last_tool ["last_tool"],
+        set_tool_count ["tool_count"],
+    }
+    SessionRef {
+        set_parent_scope ["_parent_scope"],
+    }
+}

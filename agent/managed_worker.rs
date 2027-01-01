@@ -475,6 +475,32 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Frame {
+        set_args ["args"],
+        set_is_error ["is_error"],
+        set_result ["result"],
+    }
+    Reply {
+        set_outcome ["outcome"],
+    }
+    Result {
+        set_final_response ["final_response"] => "",
+        set_preapproved_skipped ["preapproved_skipped"],
+        set_turn_input_tokens ["_turn_input_tokens"],
+        set_turn_output_tokens ["_turn_output_tokens"],
+    }
+    Scope {
+        set_epoch ["epoch"],
+    }
+    State {
+        set_answer ["answer"],
+    }
+    Usage {
+        set_total_tokens ["total_tokens"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

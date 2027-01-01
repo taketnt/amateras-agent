@@ -559,3 +559,22 @@ crate::native::inputs::edits! {
         setdefault_files insert ["files"] => [],
     }
 }
+
+crate::native::inputs::assign! {
+    ResultDict {
+        set_complete ["complete"],
+        set_conflict_blocks ["conflict_blocks"],
+        set_content ["content"],
+        set_counts ["counts"],
+        set_files_modified ["files_modified"],
+        set_long_lines_wrapped_at ["long_lines_wrapped_at"],
+        set_matches ["matches"],
+        set_next_offset ["next_offset"],
+        set_omitted ["_omitted"],
+        set_resolved_path ["resolved_path"],
+        set_truncated ["truncated"] => true,
+        set_truncated_by ["truncated_by"] => "bytes",
+        set_truncated_lines ["truncated_lines"] => true,
+        set_warning ["_warning"],
+    }
+}

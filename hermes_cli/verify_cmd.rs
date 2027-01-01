@@ -239,3 +239,9 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
     use crate::hermes_cli::env_loader::{Input, InputType};
     &[Input::new("AMATERAS_SESSION_ID", InputType::Text, None)]
 };
+
+crate::native::inputs::assign! {
+    Payload {
+        set_source ["source"],
+    }
+}

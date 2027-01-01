@@ -273,3 +273,15 @@ crate::native::inputs::edits! {
         pop_parent remove ["parent"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Cur {
+        set_content ["content"],
+        set_parent ["parent"],
+        set_status ["status"],
+    }
+    Result {
+        set_not_saved ["not_saved"],
+        set_parent ["parent"],
+    }
+}

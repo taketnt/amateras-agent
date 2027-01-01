@@ -251,3 +251,12 @@ crate::native::inputs::edits! {
         setdefault_rust_log insert ["RUST_LOG"] => "warn",
     }
 }
+
+crate::native::inputs::assign! {
+    Err {
+        set_data ["data"],
+    }
+    SpawnEnv {
+        set_codex_home ["CODEX_HOME"],
+    }
+}

@@ -458,6 +458,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    AssistantMsg {
+        set_content ["content"],
+        set_display_kind ["display_kind"] => "hidden",
+        set_empty_terminal_sentinel ["_empty_terminal_sentinel"] => true,
+    }
+}
+
 #[cfg(test)]
 mod empty_decision_tests {
     use super::EmptyResponseVerdict::*;

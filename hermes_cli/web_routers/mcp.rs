@@ -161,3 +161,13 @@ crate::native::inputs::fields! {
         url,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_prompts ["prompts"],
+        set_resources ["resources"],
+    }
+    Snapshot {
+        set_tools ["tools"],
+    }
+}

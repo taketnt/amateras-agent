@@ -151,3 +151,10 @@ crate::native::inputs::fields! {
         display_kind,
     }
 }
+
+crate::native::inputs::assign! {
+    FinalMsg {
+        set_finish_reason ["finish_reason"],
+        set_kanban_stop_synthetic ["_kanban_stop_synthetic"] => true,
+    }
+}

@@ -196,3 +196,18 @@ crate::native::inputs::fields! {
         version,
     }
 }
+
+crate::native::inputs::assign! {
+    Plain {
+        set_expiry_finalized ["expiry_finalized"],
+        set_yolo ["yolo"],
+    }
+    Result {
+        set_active_turn_started_at ["active_turn_started_at"],
+        set_last_resume_marked_at ["last_resume_marked_at"],
+        set_model_override ["model_override"],
+        set_origin ["origin"],
+        set_prompt_pin ["prompt_pin"],
+        set_transport_profile ["transport_profile"],
+    }
+}

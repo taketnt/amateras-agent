@@ -279,6 +279,40 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Cfg {
+        set_custom_providers ["custom_providers"],
+    }
+    Curated {
+        set_lmstudio ["lmstudio"],
+        set_ollama_cloud ["ollama-cloud"],
+        set_openrouter ["openrouter"],
+    }
+    Entry {
+        set_models ["models"],
+        set_models_discovered ["models_discovered"] => true,
+    }
+    Grp {
+        set_discover_models ["discover_models"],
+        set_has_explicit_models ["has_explicit_models"] => true,
+        set_models ["models"],
+        set_slug ["slug"],
+    }
+    LocalRow {
+        set_models ["models"],
+    }
+    Out {
+        set_free_tier_row ["free_tier_row"] => true,
+        set_models ["models"],
+        set_name ["name"],
+        set_total_models ["total_models"] => 1,
+    }
+    Row {
+        set_models ["models"],
+        set_total_models ["total_models"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

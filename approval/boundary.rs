@@ -253,3 +253,9 @@ crate::native::inputs::fields! {
         docker_volumes,
     }
 }
+
+crate::native::inputs::assign! {
+    Mounts {
+        set_host_access ["host_access"] => true,
+    }
+}

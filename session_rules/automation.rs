@@ -366,3 +366,9 @@ crate::native::inputs::fields! {
         automation,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_text ["text"],
+    }
+}

@@ -287,3 +287,17 @@ crate::native::inputs::edits! {
         pop_frontmatter remove ["frontmatter"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Extras {
+        set_env_passthrough_refused ["env_passthrough_refused"],
+        set_gateway_setup_hint ["gateway_setup_hint"],
+        set_setup_help ["setup_help"],
+        set_setup_note ["setup_note"],
+    }
+    Result {
+        set_compatibility ["compatibility"],
+        set_deps_note ["deps_note"],
+        set_metadata ["metadata"],
+    }
+}

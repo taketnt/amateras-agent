@@ -326,3 +326,25 @@ crate::native::inputs::fields! {
         platforms => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Extra {
+        set_force_document ["force_document"],
+    }
+    HandlerArgs {
+        set_mentions ["mentions"],
+    }
+    LastResult {
+        set_warnings ["warnings"],
+    }
+    Result {
+        set_delivery_unconfirmed ["delivery_unconfirmed"],
+        set_error ["error"],
+        set_media_dropped ["media_dropped"],
+        set_mirrored ["mirrored"] => true,
+        set_note ["note"],
+        set_partial_success ["partial_success"] => true,
+        set_success ["success"] => false,
+        set_warnings ["warnings"],
+    }
+}

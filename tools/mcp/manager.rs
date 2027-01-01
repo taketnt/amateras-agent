@@ -404,3 +404,12 @@ crate::native::inputs::fields! {
         supports_parallel_tool_calls => false,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_connected ["connected"] => true,
+        set_error ["error"],
+        set_sampling ["sampling"],
+        set_tools ["tools"],
+    }
+}

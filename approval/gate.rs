@@ -248,3 +248,17 @@ crate::native::inputs::edits! {
         pop_deny_reason remove ["deny_reason"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Config {
+        set_command_allowlist ["command_allowlist"],
+    }
+    Data {
+        set_boundary ["boundary"],
+        set_runs_on ["runs_on"],
+        set_smart_denied ["smart_denied"] => true,
+    }
+    Result {
+        set_include ["include"],
+    }
+}

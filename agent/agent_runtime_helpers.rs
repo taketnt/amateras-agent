@@ -1231,6 +1231,55 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    ClientKwargs {
+        set_base_url ["base_url"],
+        set_http_client ["http_client"],
+    }
+    Context {
+        set_message ["message"],
+        set_reason ["reason"],
+        set_reset_at ["reset_at"],
+    }
+    Cursor {
+        set_prefix ["prefix"],
+    }
+    DispatchKwargs {
+        set_skip_tool_execution_middleware ["skip_tool_execution_middleware"] => true,
+    }
+    DumpPayload {
+        set_error ["error"],
+    }
+    Function {
+        set_arguments ["arguments"],
+    }
+    Info {
+        set_response_status ["response_status"],
+        set_response_text ["response_text"],
+    }
+    Kwargs {
+        set_failure_reason ["failure_reason"],
+        set_model ["model"],
+    }
+    Msg {
+        set_content ["content"],
+    }
+    Overrides {
+        set_extra_body ["extra_body"],
+    }
+    Snapshot {
+        set_client_kwargs ["_client_kwargs"],
+    }
+    State {
+        set_escalated ["escalated"] => true,
+        set_total_events ["total_events"],
+        set_total_healed ["total_healed"],
+    }
+    ToolMsg {
+        set_content ["content"],
+    }
+}
+
 #[cfg(test)]
 mod repair_tests {
     use super::*;

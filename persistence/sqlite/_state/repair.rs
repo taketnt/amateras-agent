@@ -503,3 +503,14 @@ crate::native::inputs::edits! {
         pop_repair_attempted remove ["_repair_attempted"] => false,
     }
 }
+
+crate::native::inputs::assign! {
+    Report {
+        set_backup_path ["backup_path"],
+        set_error ["error"],
+        set_repair_attempted ["_repair_attempted"],
+    }
+    Result {
+        set_journal_mode_before ["journal_mode_before"],
+    }
+}

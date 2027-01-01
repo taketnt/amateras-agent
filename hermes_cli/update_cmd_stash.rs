@@ -258,6 +258,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Step {
+        set_whole ["whole"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -512,3 +512,23 @@ crate::native::inputs::edits! {
         setdefault_nullable insert ["nullable"] => true,
     }
 }
+
+crate::native::inputs::assign! {
+    Fn {
+        set_parameters ["parameters"],
+    }
+    Out {
+        set_any_of ["anyOf"],
+        set_properties ["properties"] => {},
+        set_required ["required"],
+        set_type ["type"],
+    }
+    Replacement {
+        set_nullable ["nullable"] => true,
+    }
+    Top {
+        set_properties ["properties"] => {},
+        set_required ["required"] => [],
+        set_type ["type"] => "object",
+    }
+}

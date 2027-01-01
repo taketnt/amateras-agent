@@ -517,3 +517,9 @@ crate::native::inputs::edits! {
         pop_content remove ["content"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Match {
+        set_context ["context"],
+    }
+}

@@ -155,3 +155,18 @@ crate::native::inputs::fields! {
         task_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Overrides {
+        set_parameters ["parameters"],
+    }
+    Props {
+        set_local ["local"],
+    }
+    Result {
+        set_screenshot_path ["screenshot_path"],
+        set_session ["session"],
+        set_stderr ["stderr"],
+        set_workspace ["workspace"],
+    }
+}

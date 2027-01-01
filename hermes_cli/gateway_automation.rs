@@ -185,6 +185,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Kwargs {
+        set_contract ["contract"],
+        set_reset_budget ["reset_budget"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

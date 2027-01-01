@@ -361,6 +361,18 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Merged {
+        set_next_run_at ["next_run_at"] => null,
+        set_repeat ["repeat"],
+        set_schedule ["schedule"],
+        set_timezone ["timezone"],
+    }
+    Updates {
+        set_schedule_display ["schedule_display"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

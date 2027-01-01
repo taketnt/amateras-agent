@@ -247,3 +247,16 @@ crate::native::inputs::edits! {
         pop_provider remove ["provider"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Defaults {
+        set_model ["model"] => {},
+    }
+    Info {
+        set_approval_mode ["approval_mode"],
+        set_client ["client"],
+        set_config_warning ["config_warning"],
+        set_launch_request ["launch_request"],
+        set_provider ["provider"] => "nous",
+    }
+}

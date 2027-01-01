@@ -549,6 +549,35 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Counts {
+        set_api_binding_receipts ["api_binding_receipts"],
+        set_delivery_obligations ["delivery_obligations"],
+        set_delivery_obligations_adapter_profile ["delivery_obligations_adapter_profile"],
+        set_delivery_obligations_session_key ["delivery_obligations_session_key"],
+        set_gateway_heartbeats ["gateway_heartbeats"],
+        set_gateway_heartbeats_profile ["gateway_heartbeats_profile"],
+        set_gateway_routing ["gateway_routing"],
+        set_local_policy_receipts ["local_policy_receipts"],
+        set_sessions_origin_json ["sessions_origin_json"],
+        set_sessions_profile_name ["sessions_profile_name"],
+        set_sessions_session_key ["sessions_session_key"],
+        set_telegram_dm_topic_bindings ["telegram_dm_topic_bindings"],
+        set_telegram_dm_topic_bindings_session_key ["telegram_dm_topic_bindings_session_key"],
+        set_telegram_dm_topic_mode ["telegram_dm_topic_mode"],
+    }
+    Entry {
+        set_session_key ["session_key"],
+    }
+    Origin {
+        set_profile ["profile"],
+    }
+    Payload {
+        set_profile ["profile"],
+        set_route ["route"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

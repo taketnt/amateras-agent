@@ -110,6 +110,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Ctx {
+        set_dm_attempted ["dm_attempted"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

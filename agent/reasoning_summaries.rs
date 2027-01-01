@@ -135,3 +135,9 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::assign! {
+    Msg {
+        set_reasoning_details ["reasoning_details"],
+    }
+}

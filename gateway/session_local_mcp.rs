@@ -196,3 +196,12 @@ crate::native::inputs::selectors! {
         mcp_servers ["mcp_servers"],
     }
 }
+
+crate::native::inputs::assign! {
+    Config {
+        set_transport ["transport"] => "sse",
+    }
+    Request {
+        set_editor ["editor"],
+    }
+}

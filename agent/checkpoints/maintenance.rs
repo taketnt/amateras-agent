@@ -530,6 +530,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Out {
+        set_bytes_freed ["bytes_freed"],
+        set_deleted ["deleted"] => true,
+        set_error ["error"],
+        set_pre_v2_projects ["pre_v2_projects"],
+        set_project_count ["project_count"],
+        set_result ["result"],
+        set_skipped ["skipped"] => true,
+        set_store_size_bytes ["store_size_bytes"],
+        set_total_size_bytes ["total_size_bytes"],
+    }
+    Result {
+        set_bytes_freed ["bytes_freed"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::pruning::tests::{MockGit, Tmp};

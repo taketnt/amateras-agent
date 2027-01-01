@@ -286,3 +286,9 @@ crate::native::inputs::fields! {
         context_lengths || {},
     }
 }
+
+crate::native::inputs::assign! {
+    Document {
+        set_bedrock_confirmed_v1 ["bedrock_confirmed_v1"],
+    }
+}

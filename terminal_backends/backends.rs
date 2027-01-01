@@ -639,3 +639,12 @@ crate::native::inputs::fields! {
         sync_files => true,
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_persist_across_processes ["persist_across_processes"] => false,
+    }
+    SandboxKwargs {
+        set_ephemeral_disk ["ephemeral_disk"],
+    }
+}

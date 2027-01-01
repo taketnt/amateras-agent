@@ -260,6 +260,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_account ["account"],
+        set_error ["error"],
+        set_response ["response"],
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

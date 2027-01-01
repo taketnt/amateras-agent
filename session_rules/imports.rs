@@ -331,6 +331,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    CleanSession {
+        set_id ["id"],
+        set_model_config ["model_config"],
+    }
+    Item {
+        set_session_id ["session_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

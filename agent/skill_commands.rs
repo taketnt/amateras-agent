@@ -303,3 +303,9 @@ crate::native::inputs::fields! {
         skills,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_commands ["commands"],
+    }
+}

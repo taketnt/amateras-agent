@@ -701,3 +701,22 @@ crate::native::inputs::selectors! {
         skills_or_skill ["skills", "skill"],
     }
 }
+
+crate::native::inputs::assign! {
+    Extra {
+        set_is_bot ["is_bot"] => true,
+        set_thread_id ["thread_id"],
+    }
+    Kwargs {
+        set_stop_event ["stop_event"],
+    }
+    Metadata {
+        set_direct_messages_topic_id ["direct_messages_topic_id"],
+        set_slack_team_id ["slack_team_id"],
+        set_telegram_dm_topic_reply_fallback ["telegram_dm_topic_reply_fallback"] => true,
+        set_telegram_reply_to_message_id ["telegram_reply_to_message_id"],
+    }
+    NotifyMetadata {
+        set_notify ["notify"] => true,
+    }
+}

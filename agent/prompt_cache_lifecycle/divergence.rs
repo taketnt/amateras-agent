@@ -253,3 +253,9 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+crate::native::inputs::assign! {
+    Rendered {
+        set_content ["content"],
+    }
+}

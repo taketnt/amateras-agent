@@ -342,3 +342,11 @@ crate::native::inputs::edits! {
         pop_child_role remove ["_child_role"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_summary ["summary"],
+        set_summary_full_path ["summary_full_path"],
+        set_summary_truncated ["summary_truncated"] => true,
+    }
+}

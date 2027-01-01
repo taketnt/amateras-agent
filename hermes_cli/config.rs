@@ -486,6 +486,21 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    AgentConfig {
+        set_max_turns ["max_turns"],
+    }
+    Config {
+        set_agent ["agent"],
+    }
+    RawGood {
+        set_agent ["agent"],
+    }
+    UserConfig {
+        set_model ["model"],
+    }
+}
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();

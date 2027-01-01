@@ -224,6 +224,15 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Payload {
+        set_error ["error"],
+        set_input ["input"],
+        set_replay_gap ["replay_gap"] => true,
+        set_tool_call_id ["tool_call_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

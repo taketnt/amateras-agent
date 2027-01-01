@@ -130,6 +130,13 @@ impl WorkerCompressionPublication {
     }
 }
 
+crate::native::inputs::assign! {
+    Body {
+        set_excluded_tail_ids ["excluded_tail_ids"],
+        set_excluded_tail_uids ["excluded_tail_uids"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

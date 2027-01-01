@@ -120,3 +120,9 @@ crate::native::inputs::fields! {
         type_field ["type"] || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Params {
+        set_prompt_text ["promptText"],
+    }
+}

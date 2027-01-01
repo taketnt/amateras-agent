@@ -336,3 +336,17 @@ crate::native::inputs::selectors! {
         skipped_locked ["skipped_locked"],
     }
 }
+
+crate::native::inputs::assign! {
+    Message {
+        set_tool_calls ["tool_calls"],
+    }
+    Result {
+        set_function ["function"],
+        set_spawned ["spawned"],
+    }
+    View {
+        set_ingress_variant ["ingress_variant"],
+        set_source_view ["source_view"],
+    }
+}

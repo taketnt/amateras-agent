@@ -222,3 +222,35 @@ crate::native::inputs::fields! {
         prompt_tokens || 0,
     }
 }
+
+crate::native::inputs::assign! {
+    Captured {
+        set_session_usage ["session_usage"],
+    }
+    Extras {
+        set_cache_miss ["cache_miss"],
+        set_cache_warm_until ["cache_warm_until"],
+        set_plan_gauge ["plan_gauge"],
+    }
+    Frame {
+        set_context_length ["context_length"],
+    }
+    Result {
+        set_compression_count ["compression_count"],
+        set_prompt_cache_miss ["prompt_cache_miss"],
+        set_prompt_cache_warm_until ["prompt_cache_warm_until"],
+    }
+    Stats {
+        set_plan_gauge ["plan_gauge"],
+        set_prompt_cache_miss ["prompt_cache_miss"],
+        set_prompt_cache_warm_until ["prompt_cache_warm_until"],
+    }
+    Usage {
+        set_active_subagents ["active_subagents"],
+        set_cache_hit_pct ["cache_hit_pct"],
+        set_cache_miss ["cache_miss"],
+        set_cache_warm_until ["cache_warm_until"],
+        set_compressions ["compressions"],
+        set_plan_gauge ["plan_gauge"],
+    }
+}

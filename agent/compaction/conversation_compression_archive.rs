@@ -349,6 +349,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Kwargs {
+        set_tail_count ["tail_count"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

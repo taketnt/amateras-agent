@@ -141,3 +141,11 @@ crate::native::inputs::selectors! {
         retry_admission_id_or_admission_id ["retry_admission_id", "admission_id"],
     }
 }
+
+crate::native::inputs::assign! {
+    Row {
+        set_error ["error"],
+        set_reason ["reason"],
+        set_waiting_on ["waiting_on"],
+    }
+}

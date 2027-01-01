@@ -238,6 +238,19 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Result {
+        set_ahead_of_release ["aheadOfRelease"],
+        set_branch ["branch"],
+        set_channel ["channel"],
+        set_channel_selectable ["channelSelectable"] => true,
+        set_commits ["commits"],
+        set_fetched_at ["fetchedAt"],
+        set_retirement ["retirement"],
+        set_rollback ["rollback"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

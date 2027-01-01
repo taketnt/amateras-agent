@@ -488,6 +488,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Export {
+        set_messages ["messages"],
+        set_timings ["timings"],
+    }
+    Record {
+        set_event_id ["event_id"],
+        set_message_id ["message_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

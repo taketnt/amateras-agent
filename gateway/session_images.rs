@@ -196,3 +196,9 @@ crate::native::inputs::selectors! {
         content_base64_or_data ["content_base64", "data"],
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_count ["count"],
+    }
+}

@@ -86,6 +86,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::assign! {
+    Claim {
+        set_adopted_by ["adopted_by"],
+        set_at ["at"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

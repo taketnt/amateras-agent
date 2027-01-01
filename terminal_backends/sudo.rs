@@ -31,3 +31,9 @@ crate::native::inputs::required! {
         done,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_done ["done"] => true,
+    }
+}

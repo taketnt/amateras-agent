@@ -419,6 +419,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Baseline {
+        set_move_targets ["move_targets"],
+    }
+    Body {
+        set_claimer ["claimer"],
+        set_rev ["rev"],
+    }
+    Draining {
+        set_identities ["identities"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

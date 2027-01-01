@@ -508,3 +508,25 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_cache_scope ["cache_scope"],
+        set_ttl_ms ["ttl_ms"],
+        set_written_at ["written_at"],
+    }
+    Parameters {
+        set_required ["required"],
+    }
+    Payload {
+        set_result ["result"],
+    }
+    Repaired {
+        set_properties ["properties"] => {},
+        set_required ["required"],
+        set_type ["type"] => "object",
+    }
+    Row {
+        set_annotations ["annotations"],
+    }
+}

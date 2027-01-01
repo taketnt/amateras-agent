@@ -154,6 +154,13 @@ pub const ORDERED_COMPACTION_INTERNAL_FIELDS: &[&str] = &[
 
 pub const ORDERED_PARAPHRASED_HANDOFF_TOKENS: &[&str] = &["compacted", "handoff"];
 
+pub fn is_ephemeral_scaffolding(row: &Value) -> bool {
+    row.is_object()
+        && ORDERED_EPHEMERAL_SCAFFOLDING_FLAGS
+            .iter()
+            .any(|key| crate::native::json_truthy(&row[*key]))
+}
+
 pub const ORDERED_EPHEMERAL_SCAFFOLDING_FLAGS: &[&str] = &[
     "_empty_recovery_synthetic",
     "_empty_terminal_sentinel",
@@ -532,5 +539,39 @@ crate::native::inputs::edits! {
     }
     Unwrapped {
         pop_display_kind remove ["display_kind"] => null,
+    }
+}
+
+crate::native::inputs::assign! {
+    Candidate {
+        set_display_metadata ["display_metadata"],
+    }
+    Handoff {
+        set_timestamp ["timestamp"],
+    }
+    LiveView {
+        set_content ["content"],
+    }
+    Message {
+        set_display_metadata ["display_metadata"],
+    }
+    Msg {
+        set_codex_message_items ["codex_message_items"],
+        set_content ["content"],
+    }
+    Payload {
+        set_tool_call_id ["tool_call_id"],
+        set_tool_call_ids ["tool_call_ids"],
+    }
+    Prev {
+        set_content ["content"],
+        set_reasoning_content ["reasoning_content"],
+        set_tool_calls ["tool_calls"],
+    }
+    Shown {
+        set_content ["content"],
+    }
+    Survivor {
+        set_display_metadata ["display_metadata"],
     }
 }

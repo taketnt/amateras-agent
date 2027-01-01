@@ -147,3 +147,12 @@ crate::native::inputs::fields! {
         launcher_key,
     }
 }
+
+crate::native::inputs::assign! {
+    Info {
+        set_cdp_url ["cdp_url"],
+    }
+    SessionInfo {
+        set_cdp_url ["cdp_url"],
+    }
+}

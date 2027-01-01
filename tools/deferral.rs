@@ -1099,6 +1099,29 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Group {
+        set_available_sources ["available_sources"],
+        set_degraded ["degraded"],
+        set_hint ["hint"],
+        set_match ["match"],
+        set_notice ["notice"],
+        set_unmatched ["unmatched"],
+    }
+    Normalized {
+        set_type ["type"],
+    }
+    Payload {
+        set_connectors ["connectors"],
+    }
+    Result {
+        set_connectors ["connectors"],
+        set_errors ["errors"],
+        set_hint ["hint"],
+        set_not_found ["not_found"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

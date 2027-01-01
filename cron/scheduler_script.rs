@@ -146,6 +146,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    EnvOverlay {
+        set_pythonpath ["PYTHONPATH"],
+        set_virtual_env ["VIRTUAL_ENV"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

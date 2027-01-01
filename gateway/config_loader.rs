@@ -303,3 +303,25 @@ crate::native::inputs::edits! {
         setdefault_extra insert ["extra"] => {},
     }
 }
+
+crate::native::inputs::assign! {
+    Effective {
+        set_extra ["extra"],
+    }
+    Extra {
+        set_enabled_explicit ["_enabled_explicit"] => true,
+    }
+    Managed {
+        set_platforms ["platforms"],
+    }
+    Merged {
+        set_extra ["extra"],
+    }
+    MergedExtra {
+        set_enabled_explicit ["_enabled_explicit"] => true,
+    }
+    PlatData {
+        set_channel_overrides ["channel_overrides"],
+        set_enabled ["enabled"],
+    }
+}

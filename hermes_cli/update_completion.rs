@@ -166,6 +166,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Request {
+        set_bytecode_cache ["bytecode_cache"],
+        set_pm_receipt ["pm_receipt"],
+        set_receipt ["receipt"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

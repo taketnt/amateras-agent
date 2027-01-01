@@ -208,3 +208,13 @@ pub fn slack_manifest_command(
     )
     .map_err(|e| e.to_string())
 }
+
+crate::native::inputs::assign! {
+    DisplayInformation {
+        set_long_description ["long_description"],
+    }
+    Features {
+        set_agent_view ["agent_view"],
+        set_assistant_view ["assistant_view"],
+    }
+}

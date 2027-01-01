@@ -149,3 +149,10 @@ crate::native::inputs::required! {
         path,
     }
 }
+
+crate::native::inputs::assign! {
+    Result {
+        set_matches ["matches"],
+        set_preview ["preview"],
+    }
+}

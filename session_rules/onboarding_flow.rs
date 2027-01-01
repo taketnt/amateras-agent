@@ -667,6 +667,17 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Data {
+        set_plugins ["plugins"],
+    }
+    Record {
+        set_look_around ["look_around"] => "offered",
+        set_sessionless ["sessionless"] => true,
+        set_waiting ["waiting"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Event::*, *};

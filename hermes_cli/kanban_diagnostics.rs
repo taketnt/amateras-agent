@@ -827,6 +827,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Cfg {
+        set_failure_threshold ["failure_threshold"],
+        set_graph ["_graph"],
+        set_kanban ["kanban"],
+    }
+    DiagCfg {
+        set_failure_threshold ["failure_threshold"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -350,3 +350,14 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::assign! {
+    Override {
+        set_base_url ["base_url"],
+        set_capabilities ["capabilities"],
+        set_request_overrides ["request_overrides"],
+    }
+    RuntimeKwargs {
+        set_request_overrides ["request_overrides"],
+    }
+}

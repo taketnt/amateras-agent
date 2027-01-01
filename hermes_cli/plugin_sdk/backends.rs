@@ -302,6 +302,13 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Public {
+        set_backends ["backends"],
+        set_base_url ["base_url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

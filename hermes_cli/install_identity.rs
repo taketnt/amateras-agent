@@ -105,6 +105,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    TargetCache {
+        set_root ["root"],
+        set_value ["value"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

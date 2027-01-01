@@ -186,6 +186,17 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Config {
+        set_model ["model"],
+    }
+    Model {
+        set_base_url ["base_url"],
+        set_default ["default"],
+        set_provider ["provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -355,6 +355,23 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_paused ["paused"] => true,
+        set_store_pause ["store_pause"],
+        set_waiting_on ["waiting_on"],
+    }
+    Outcome {
+        set_plan_restored ["plan_restored"] => true,
+        set_restarted ["restarted"],
+    }
+    Result {
+        set_all_exited ["all_exited"],
+        set_fence ["fence"],
+        set_remaining ["remaining"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

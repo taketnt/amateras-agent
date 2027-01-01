@@ -386,3 +386,13 @@ crate::native::inputs::edits! {
         pop_preview_raw remove ["_preview_raw"] => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Patch {
+        set_model ["model"],
+    }
+    Session {
+        set_preview ["preview"],
+        set_unread ["unread"],
+    }
+}

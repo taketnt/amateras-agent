@@ -135,3 +135,9 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::assign! {
+    RelayTurnKwargs {
+        set_metadata ["metadata"],
+    }
+}

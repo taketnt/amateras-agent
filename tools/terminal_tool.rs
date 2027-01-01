@@ -321,3 +321,13 @@ crate::native::inputs::fields! {
         terminal,
     }
 }
+
+crate::native::inputs::assign! {
+    Body {
+        set_status ["status"],
+        set_traceback ["traceback"],
+    }
+    Data {
+        set_promoted_from_foreground ["promoted_from_foreground"],
+    }
+}

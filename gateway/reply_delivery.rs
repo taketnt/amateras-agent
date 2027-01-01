@@ -349,3 +349,19 @@ crate::native::inputs::edits! {
         pop_display_kind remove ["display_kind"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Metadata {
+        set_settled_silence_turn ["settled_silence_turn"],
+    }
+    Original {
+        set_final_response ["final_response"],
+        set_silenced ["silenced"],
+    }
+    Result {
+        set_final_response ["final_response"],
+    }
+    Row {
+        set_display_metadata ["display_metadata"],
+    }
+}

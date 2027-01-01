@@ -74,3 +74,9 @@ crate::native::inputs::fields! {
         function || {},
     }
 }
+
+crate::native::inputs::assign! {
+    Rewritten {
+        set_content ["content"],
+    }
+}

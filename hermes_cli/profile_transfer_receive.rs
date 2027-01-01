@@ -291,6 +291,15 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Entry {
+        set_identity ["identity"],
+    }
+    Out {
+        set_platforms ["platforms"] => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

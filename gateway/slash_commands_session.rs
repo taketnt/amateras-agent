@@ -317,3 +317,16 @@ crate::native::inputs::fields! {
         api_mode || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Row {
+        set_data_use ["data_use"],
+        set_title ["title"],
+        set_tool_calls ["tool_calls"],
+    }
+    RuntimeKwargs {
+        set_gateway_session_key ["gateway_session_key"],
+        set_platform ["platform"],
+        set_reasoning_config ["reasoning_config"],
+    }
+}

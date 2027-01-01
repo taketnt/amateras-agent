@@ -31,3 +31,9 @@ pub fn handle_setup_files_command(
             else{"Authorization failed. Run /setup-files start again.".into()},
     })
 }
+
+crate::native::inputs::assign! {
+    Body {
+        set_thread ["thread"],
+    }
+}

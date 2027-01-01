@@ -234,6 +234,19 @@ crate::native::patterns::compiled!(
 
 crate::native::patterns::compiled!(OPTIONAL_PATTERN, r#"\A(?:(?:\w+\.)*Optional\[(.+)\])\z"#);
 
+crate::native::inputs::assign! {
+    Found {
+        set_binds_port ["binds_port"],
+        set_config_connected ["config_connected"],
+        set_configured ["configured"],
+        set_parse_target ["parse_target"],
+        set_seed ["seed"],
+        set_setup ["setup"],
+        set_standalone_send ["standalone_send"],
+        set_target_ref_syntax ["target_ref_syntax"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

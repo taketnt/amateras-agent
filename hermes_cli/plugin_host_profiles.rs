@@ -270,6 +270,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Fields {
+        set_acp_env ["_acp_env"],
+        set_acp_options ["acp_options"],
+        set_fixed_temperature ["fixed_temperature"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

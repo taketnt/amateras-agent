@@ -892,3 +892,12 @@ crate::native::inputs::fields! {
         session_key => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Bindings {
+        set_teams_sdk_available ["TEAMS_SDK_AVAILABLE"] => true,
+    }
+    BtnDataBase {
+        set_request_id ["request_id"],
+    }
+}

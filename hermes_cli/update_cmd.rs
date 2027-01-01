@@ -267,6 +267,19 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    CompletionRequest {
+        set_branch ["branch"],
+        set_completion_message ["completion_message"],
+        set_expected_sha ["expected_sha"],
+    }
+    Request {
+        set_completion_message ["completion_message"],
+        set_receipt ["receipt"],
+        set_windows_resume_settled ["windows_resume_settled"] => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

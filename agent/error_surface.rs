@@ -345,3 +345,18 @@ crate::native::inputs::edits! {
         pop_resets_at remove ["resets_at"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    Surface {
+        set_free_model ["free_model"] => true,
+        set_message ["message"],
+        set_provider_label ["provider_label"],
+        set_resets_at ["resets_at"],
+        set_retryable ["retryable"],
+        set_tools_may_have_run ["tools_may_have_run"] => true,
+        set_usage_limit ["usage_limit"],
+    }
+    Synthetic {
+        set_failure_resets_at ["failure_resets_at"],
+    }
+}

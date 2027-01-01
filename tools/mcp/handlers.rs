@@ -361,3 +361,18 @@ crate::native::inputs::fields! {
         include,
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_arguments ["arguments"],
+        set_content ["content"],
+        set_mime_type ["mimeType"],
+        set_uri ["uri"],
+    }
+    Payload {
+        set_meta ["_meta"],
+    }
+    Request {
+        set_sent ["sent"],
+    }
+}

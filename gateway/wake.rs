@@ -159,3 +159,16 @@ crate::native::inputs::selectors! {
         total_duration_seconds_or_duration_seconds ["total_duration_seconds", "duration_seconds"],
     }
 }
+
+crate::native::inputs::assign! {
+    Extra {
+        set_notification_category ["notification_category"],
+        set_profile ["profile"],
+    }
+    Metadata {
+        set_delivery_notice ["delivery_notice"],
+        set_duration_seconds ["duration_seconds"],
+        set_notification_category ["notification_category"] => "diagnostic",
+        set_presentation_suppressed ["presentation_suppressed"] => true,
+    }
+}

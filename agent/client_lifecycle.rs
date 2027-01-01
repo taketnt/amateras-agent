@@ -70,3 +70,15 @@ crate::native::inputs::fields! {
         base_url,
     }
 }
+
+crate::native::inputs::assign! {
+    Cache {
+        set_client ["client"] => null,
+        set_in_use ["in_use"],
+        set_key ["key"] => null,
+        set_poisoned ["poisoned"],
+    }
+    RequestKwargs {
+        set_max_retries ["max_retries"] => 0,
+    }
+}

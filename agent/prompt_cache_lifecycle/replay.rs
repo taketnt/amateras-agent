@@ -137,3 +137,9 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::assign! {
+    Kwargs {
+        set_extra_body ["extra_body"],
+    }
+}

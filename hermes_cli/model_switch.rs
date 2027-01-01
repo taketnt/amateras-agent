@@ -490,6 +490,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Config {
+        set_model ["model"],
+    }
+    Updates {
+        set_context_length ["context_length"] => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

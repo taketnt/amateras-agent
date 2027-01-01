@@ -277,3 +277,18 @@ crate::native::inputs::fields! {
         function,
     }
 }
+
+crate::native::inputs::assign! {
+    Receipt {
+        set_replay_note ["replay_note"],
+        set_replayed ["replayed"] => true,
+    }
+    Record {
+        set_delegation_id ["delegation_id"],
+        set_partial_submission ["partial_submission"],
+        set_submitted ["submitted"] => true,
+    }
+    Updated {
+        set_delegation_id ["delegation_id"],
+    }
+}

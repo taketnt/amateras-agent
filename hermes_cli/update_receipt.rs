@@ -433,6 +433,47 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Cell {
+        set_outcome ["outcome"],
+    }
+    Data {
+        set_action_id ["action_id"],
+        set_correlation_id ["correlation_id"],
+        set_finished_at ["finished_at"],
+        set_gateway_restart ["gateway_restart"],
+        set_initiator ["initiator"] => "desktop",
+        set_outcome ["outcome"],
+        set_post_update ["post_update"],
+        set_update_id ["update_id"],
+    }
+    GatewayRestart {
+        set_settled_from_live_fleet_at ["settled_from_live_fleet_at"],
+    }
+    Persisted {
+        set_serve_units ["serve_units"],
+        set_skipped ["skipped"],
+        set_stale_runtimes ["stale_runtimes"],
+    }
+    Receipt {
+        set_fleet ["fleet"],
+        set_gateway_restart ["gateway_restart"],
+        set_kind ["kind"] => "update",
+    }
+    Record {
+        set_boot_id ["boot_id"],
+        set_kind ["kind"] => "update",
+        set_writer_create_time ["writer_create_time"],
+        set_writer_pid ["writer_pid"],
+    }
+    Result {
+        set_fresh_recovery ["fresh_recovery"],
+    }
+    Row {
+        set_served_profiles ["served_profiles"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

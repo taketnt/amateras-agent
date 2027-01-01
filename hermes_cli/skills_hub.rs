@@ -379,6 +379,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Attempt {
+        set_failure_class ["failure_class"],
+        set_registry ["registry"],
+    }
+    BundleMeta {
+        set_awaiting_name ["awaiting_name"] => false,
+    }
+    Out {
+        set_skill_md_preview ["skill_md_preview"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -102,3 +102,10 @@ crate::native::inputs::required! {
         request_id,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_questions ["questions"],
+        set_session_key ["session_key"],
+    }
+}

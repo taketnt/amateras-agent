@@ -318,3 +318,16 @@ crate::native::inputs::fields! {
         enabled,
     }
 }
+
+crate::native::inputs::assign! {
+    ApiKwargs {
+        set_input ["input"],
+    }
+    Data {
+        set_catalog ["catalog"],
+        set_ledger ["ledger"],
+    }
+    Snapshot {
+        set_reasoning_config ["reasoning_config"],
+    }
+}

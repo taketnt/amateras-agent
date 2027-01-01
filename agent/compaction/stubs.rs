@@ -692,3 +692,9 @@ crate::native::inputs::fields! {
         tool_call_id => "",
     }
 }
+
+crate::native::inputs::assign! {
+    Replacement {
+        set_db_row_snapshot ["_db_row_snapshot"],
+    }
+}

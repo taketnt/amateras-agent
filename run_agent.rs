@@ -329,3 +329,16 @@ crate::native::inputs::edits! {
         pop_codex_reasoning_items remove ["codex_reasoning_items"] => null,
     }
 }
+
+crate::native::inputs::assign! {
+    InitKwargs {
+        set_session_db ["session_db"],
+    }
+    Kwargs {
+        set_media ["media"],
+    }
+    Origin {
+        set_profile ["profile"],
+        set_user_id_alt ["user_id_alt"],
+    }
+}

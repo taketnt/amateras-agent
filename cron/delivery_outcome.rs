@@ -366,6 +366,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Job {
+        set_execution_id ["execution_id"],
+        set_last_delivery_error ["last_delivery_error"],
+        set_last_status ["last_status"],
+    }
+    NoticeJob {
+        set_attach_to_session ["attach_to_session"] => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

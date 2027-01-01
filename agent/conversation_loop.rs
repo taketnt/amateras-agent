@@ -520,6 +520,30 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    Am {
+        set_tool_calls ["tool_calls"],
+    }
+    Block {
+        set_unverified ["unverified"] => true,
+    }
+    Boundary {
+        set_display_metadata ["display_metadata"],
+    }
+    Extra {
+        set_failure_resets_at ["failure_resets_at"],
+        set_usage_limit ["usage_limit"],
+        set_usage_window_message ["usage_window_message"],
+    }
+    Msg {
+        set_content ["content"],
+    }
+    Result {
+        set_refused_turn_boundary_row_id ["refused_turn_boundary_row_id"],
+        set_user_intervened ["user_intervened"],
+    }
+}
+
 #[cfg(test)]
 mod continuation_loop_tests {
     use super::*;

@@ -277,3 +277,10 @@ crate::native::inputs::fields! {
         rule_key,
     }
 }
+
+crate::native::inputs::assign! {
+    Winner {
+        set_error_context ["error_context"],
+        set_message ["message"],
+    }
+}

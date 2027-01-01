@@ -324,6 +324,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::assign! {
+    EntryMeta {
+        set_endonym ["endonym"],
+        set_rtl ["rtl"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

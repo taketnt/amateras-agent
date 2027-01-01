@@ -234,3 +234,9 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::assign! {
+    RunKwargs {
+        set_walked_from ["walked_from"],
+    }
+}

@@ -251,3 +251,10 @@ impl ApiAuthority<'_> {
         Ok(binding)
     }
 }
+
+crate::native::inputs::assign! {
+    Receipt {
+        set_declared_key ["declared_key"],
+        set_room_generation ["room_generation"],
+    }
+}

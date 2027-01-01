@@ -160,3 +160,13 @@ crate::native::inputs::required! {
         processing_applied,
     }
 }
+
+crate::native::inputs::assign! {
+    DebugCallData {
+        set_error ["error"],
+        set_final_response_size ["final_response_size"],
+        set_original_response_size ["original_response_size"],
+        set_pages_extracted ["pages_extracted"],
+        set_results_count ["results_count"],
+    }
+}

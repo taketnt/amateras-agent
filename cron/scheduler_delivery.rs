@@ -1003,6 +1003,40 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Dispatch {
+        set_abandoned ["abandoned"],
+        set_started ["started"] => true,
+    }
+    Job {
+        set_delivery_reached_none ["_delivery_reached_none"],
+        set_last_delivery_queued ["last_delivery_queued"],
+        set_notification_all_targets_suppressed ["_notification_all_targets_suppressed"] => true,
+    }
+    Kept {
+        set_resolved_from ["_resolved_from"],
+    }
+    MediaMetadata {
+        set_thread_id ["thread_id"],
+    }
+    RoutedMediaMetadata {
+        set_relay_logical_platform ["_relay_logical_platform"],
+        set_scope_id ["scope_id"],
+        set_user_id ["user_id"],
+    }
+    RouteMetadata {
+        set_profile ["profile"],
+        set_thread_id ["thread_id"],
+    }
+    Snapshot {
+        set_deliver ["deliver"],
+        set_origin ["origin"],
+    }
+    Target {
+        set_resolved_from ["_resolved_from"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{

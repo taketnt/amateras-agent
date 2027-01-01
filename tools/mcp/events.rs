@@ -408,3 +408,15 @@ crate::native::inputs::fields! {
         public_url || "",
     }
 }
+
+crate::native::inputs::assign! {
+    Entry {
+        set_cursor ["cursor"],
+    }
+    Listed {
+        set_truncated ["truncated"],
+    }
+    Params {
+        set_cursor ["cursor"],
+    }
+}

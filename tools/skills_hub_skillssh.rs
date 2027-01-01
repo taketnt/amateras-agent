@@ -45,3 +45,9 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::assign! {
+    Metadata {
+        set_repo_url ["repo_url"],
+    }
+}

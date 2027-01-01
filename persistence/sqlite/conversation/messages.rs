@@ -174,3 +174,23 @@ crate::native::inputs::fields! {
         metadata_only ["_metadata_only"],
     }
 }
+
+crate::native::inputs::assign! {
+    Msg {
+        set_absorbed_message_uids ["_absorbed_message_uids"],
+        set_absorbed_row_ids ["_absorbed_row_ids"],
+        set_compressed_summary ["_compressed_summary"] => true,
+        set_data_use ["data_use"],
+        set_db_persisted ["_db_persisted"] => true,
+        set_display_metadata ["display_metadata"],
+        set_message_uid ["message_uid"],
+        set_observed ["observed"] => true,
+        set_row_id ["_row_id"],
+        set_timestamp ["timestamp"],
+        set_tool_call_id ["tool_call_id"],
+        set_tool_call_ids ["tool_call_ids"],
+        set_tool_call_uid ["_tool_call_uid"],
+        set_tool_call_uids ["_tool_call_uids"],
+        set_tool_calls ["tool_calls"],
+    }
+}

@@ -383,3 +383,9 @@ crate::native::inputs::fields! {
         toolsets,
     }
 }
+
+crate::native::inputs::assign! {
+    Payload {
+        set_served_agents ["served_agents"],
+    }
+}

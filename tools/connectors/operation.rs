@@ -321,6 +321,31 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::assign! {
+    Change {
+        set_detail ["detail"],
+    }
+    Out {
+        set_alias ["alias"],
+        set_attempt ["attempt"],
+        set_connect_url ["connect_url"],
+        set_connection_id ["connection_id"],
+        set_detail ["detail"],
+        set_instructions ["instructions"],
+        set_launch ["launch"],
+        set_phase ["phase"],
+        set_required_env ["required_env"],
+    }
+    Payload {
+        set_tool_call_id ["tool_call_id"],
+    }
+    Target {
+        set_server_instructions ["server_instructions"],
+        set_tool_count ["tool_count"],
+        set_tools_listing ["tools_listing"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

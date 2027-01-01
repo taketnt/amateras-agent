@@ -280,3 +280,511 @@ crate::native::inputs::normalized! {
         error_strip ["error"] trim true true => "",
     }
 }
+
+use crate::{
+    cron::{
+        executions::Ledger,
+        jobs::CronStore,
+        jobs_time::{oneshot_instant, parse_iso},
+    },
+    hermes_cli::{
+        dashboard_auth::base::Source,
+        web_deps::{Host, Invocation},
+        web_server_sessions::{History, Response, Storage},
+    },
+    persistence::sqlite::{
+        _state::keys::{cron_request_range, CRON_PRINCIPAL_ID},
+        conversation::_store::portability::cron_run_identity,
+    },
+};
+use rusqlite::{params, Connection};
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    fs,
+    io::Read,
+    time::UNIX_EPOCH,
+};
+
+fn string<'a>(v: &'a Value, key: &str) -> &'a str {
+    v[key].as_str().unwrap_or_default()
+}
+fn epoch(v: &Value) -> Option<f64> {
+    v.as_f64().or_else(|| parse_iso(v.as_str()?.trim()))
+}
+fn started(row: &Value) -> f64 {
+    epoch(&row["started_at"]).unwrap_or_default()
+}
+fn newest(rows: &mut [Value]) {
+    rows.sort_by(|a, b| started(b).total_cmp(&started(a)))
+}
+fn terminal(row: &Value) -> bool {
+    ORDERED_OUTCOME_STATES.contains(&string(row, "status"))
+}
+fn title(row: &Value, fallback: &str) -> String {
+    let label = string(row, "status").replace('_', " ").to_uppercase();
+    if label.is_empty() || label == "UNKNOWN" {
+        return fallback.into();
+    }
+    let error = string(row, "error").trim();
+    let reason = if matches_labels_with_reason(&label) && !error.is_empty() {
+        error
+    } else {
+        fallback
+    };
+    format!("{label} · {reason}")
+}
+fn output(id: String, ts: f64, title: &str, preview: &str) -> Value {
+    json!({"id":id,"title":title,"preview":(!preview.is_empty()).then_some(preview),"source":"cron_output",
+        "started_at":ts,"ended_at":ts,"last_active":ts,"input_tokens":0,"output_tokens":0,"message_count":0,
+        "tool_call_count":0,"model":null,"cwd":null,"archived":false,"is_active":false})
+}
+fn matches_session(ts: f64, row: &Value) -> bool {
+    let end = epoch(&row["ended_at"])
+        .or_else(|| epoch(&row["last_active"]))
+        .unwrap_or_else(|| started(row));
+    ts >= started(row) - SESSION_DOC_MATCH_SECONDS && ts <= end + SESSION_DOC_MATCH_SECONDS
+}
+pub fn scheduler_owned(session: &Value, live: Option<&Value>) -> bool {
+    let Some(live) = live.filter(|_| session["ended_at"].is_null()) else {
+        return false;
+    };
+    let execution = string(session, "cron_execution_id");
+    if !execution.is_empty() {
+        return execution == string(live, "id");
+    }
+    epoch(&live["claimed_at"])
+        .is_some_and(|claim| started(session) >= claim - OWNERSHIP_CLAIM_GRACE_SECONDS)
+}
+
+/// Reconcile within a single job and profile. Sessions carry navigation
+/// and usage. A timestamp can suppress a duplicate but cannot assign a
+/// terminal verdict to a legacy session.
+pub fn reconcile(
+    job: &str,
+    mut sessions: Vec<Value>,
+    mut docs: Vec<Value>,
+    attempts: &[Value],
+    limit: usize,
+) -> Vec<Value> {
+    let terminal: Vec<_> = attempts
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| terminal(a))
+        .collect();
+    let by_id: HashMap<_, _> = terminal
+        .iter()
+        .filter_map(|(_, a)| {
+            let key = string(a, "id");
+            (!key.is_empty()).then_some((key, *a))
+        })
+        .collect();
+    for s in &mut sessions {
+        if let Some(a) = by_id.get(string(s, "cron_execution_id")) {
+            let mut outcome = json!({"status":a["status"]});
+            if !string(a, "delivery_outcome").is_empty() {
+                outcome["delivery_outcome"] = a["delivery_outcome"].clone()
+            }
+            s["execution_outcome"] = outcome;
+            if a["status"] == "cancelled" {
+                s["title"] = title(a, string(s, "title")).into()
+            }
+        }
+    }
+
+    let mut paired = HashSet::new();
+    let mut extra = Vec::new();
+    let named: HashMap<_, _> = sessions
+        .iter()
+        .filter_map(|s| {
+            let key = string(s, "cron_execution_id");
+            (!key.is_empty()).then_some((key, s))
+        })
+        .collect();
+    let legacy = |ts| {
+        sessions
+            .iter()
+            .any(|s| string(s, "cron_execution_id").is_empty() && matches_session(ts, s))
+    };
+    newest(&mut docs);
+    for mut doc in docs {
+        let ts = started(&doc);
+        let candidates = terminal.iter().copied().filter(|(i, a)| {
+            !paired.contains(i)
+                && ts + 0.001 >= epoch(&a["claimed_at"]).unwrap_or_default().floor()
+                && epoch(&a["finished_at"]).is_none_or(|end| ts <= end + SESSION_DOC_MATCH_SECONDS)
+        });
+        let rank = |a: &Value| {
+            (
+                epoch(&a["finished_at"]).is_some_and(|end| ts > end),
+                !named
+                    .get(string(a, "id"))
+                    .is_some_and(|s| matches_session(ts, s)),
+            )
+        };
+        let Some((index, attempt)) = candidates.min_by(|(_, a), (_, b)| {
+            rank(a).cmp(&rank(b)).then_with(|| {
+                epoch(&b["claimed_at"])
+                    .unwrap_or_default()
+                    .total_cmp(&epoch(&a["claimed_at"]).unwrap_or_default())
+            })
+        }) else {
+            if !sessions.iter().any(|s| matches_session(ts, s)) {
+                extra.push(doc)
+            }
+            continue;
+        };
+        paired.insert(index);
+        if named.contains_key(string(attempt, "id")) || legacy(ts) {
+            continue;
+        }
+        doc["title"] = title(attempt, string(&doc, "title")).into();
+        extra.push(doc)
+    }
+    for (index, a) in terminal {
+        if paired.contains(&index) || named.contains_key(string(a, "id")) {
+            continue;
+        }
+        let ts = epoch(&a["finished_at"])
+            .or_else(|| epoch(&a["claimed_at"]))
+            .unwrap_or_default();
+        if !legacy(ts) {
+            extra.push(output(
+                format!("cron_output:{job}:exec:{index}"),
+                ts,
+                &title(a, "Script-only run"),
+                string(a, "error").trim(),
+            ))
+        }
+    }
+    sessions.extend(extra);
+    newest(&mut sessions);
+    sessions.truncate(limit);
+    sessions
+}
+
+pub fn output_preview(raw: &str) -> String {
+    let text = raw
+        .trim_start_matches('\u{feff}')
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if text.chars().count() <= 180 {
+        return text;
+    }
+    format!("{}…", text.chars().take(179).collect::<String>().trim_end())
+}
+fn file_time(stem: &str, zone: Option<&str>) -> Option<f64> {
+    if stem.len() != 19 || !stem.is_ascii() || stem.as_bytes()[10] != b'_' {
+        return None;
+    }
+    let (date, time) = stem.split_once('_')?;
+    oneshot_instant(&format!("{date}T{}", time.replace('-', ":")), zone)
+}
+
+pub struct CronProfile<'a> {
+    pub jobs: &'a CronStore,
+    pub sessions: Option<&'a Connection>,
+    pub executions: Option<&'a Ledger>,
+    /// Native output names use UTC. Set this for imported wall-clock names.
+    pub output_timezone: Option<&'a str>,
+}
+impl<'a> CronProfile<'a> {
+    pub fn new(jobs: &'a CronStore) -> Self {
+        Self {
+            jobs,
+            sessions: None,
+            executions: None,
+            output_timezone: Some("UTC"),
+        }
+    }
+    fn outputs(&self, job: &Value, limit: usize, attempts: &[Value]) -> Vec<Value> {
+        let id = string(job, "id");
+        let mut paths = self.jobs.output_files(id);
+        paths.sort_unstable_by(|a, b| b.cmp(a));
+        let mut docs = Vec::new();
+        for path in paths.into_iter().take(limit) {
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            let ts = file_time(stem, self.output_timezone)
+                .or_else(|| {
+                    Some(
+                        path.metadata()
+                            .ok()?
+                            .modified()
+                            .ok()?
+                            .duration_since(UNIX_EPOCH)
+                            .ok()?
+                            .as_secs_f64(),
+                    )
+                })
+                .unwrap_or_default();
+            let mut bytes = vec![];
+            if let Ok(file) = fs::File::open(&path) {
+                let _ = file.take(65536).read_to_end(&mut bytes);
+            }
+            let preview = output_preview(&String::from_utf8_lossy(&bytes));
+            let label = if preview.is_empty() {
+                "Script-only run"
+            } else {
+                &preview
+            };
+            docs.push(output(
+                format!("cron_output:{id}:{stem}"),
+                ts,
+                label,
+                &preview,
+            ));
+        }
+        if docs.is_empty() && !attempts.iter().any(terminal) {
+            if let Some(ts) = epoch(&job["last_run_at"]) {
+                let mut label = string(job, "last_status")
+                    .trim()
+                    .replace('_', " ")
+                    .to_uppercase();
+                if label.is_empty() {
+                    label = "Script-only run".into()
+                }
+                let error = string(job, "last_error").trim();
+                if !error.is_empty() {
+                    label.push_str(" · ");
+                    label.push_str(error)
+                }
+                docs.push(output(
+                    format!("cron_output:{id}:latest"),
+                    ts,
+                    &label,
+                    error,
+                ))
+            }
+        }
+        docs
+    }
+    fn sessions(
+        &self,
+        owner: &str,
+        job: &str,
+        now: f64,
+        limit: usize,
+        live: Option<&Value>,
+    ) -> Result<Vec<Value>, u16> {
+        let Some(db) = self.sessions else {
+            return Ok(vec![]);
+        };
+        let tx = db.unchecked_transaction().available()?;
+        let history = History {
+            db: &tx,
+            profile: owner,
+            now,
+        };
+        let admission=tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_admissions')",[],|r|r.get::<_,bool>(0)).available()?;
+        let legacy = format!("cron_{job}_");
+        let (lo, hi) = cron_request_range(job);
+        let mut sql = String::from(
+            "SELECT id FROM sessions WHERE source='cron' AND hidden=0 AND archived IN (0,1)
+            AND (profile_name IS NULL OR profile_name=?1) AND ((id>=?2 AND id<?3)",
+        );
+        if admission {
+            sql.push_str(" OR id IN (SELECT target_session_id FROM session_admissions WHERE principal_id=?4 AND request_id>=?5 AND request_id<?6)")
+        }
+        sql.push_str(") ORDER BY started_at DESC,id DESC");
+        let mut result = vec![];
+        {
+            let mut query = tx.prepare(&sql).available()?;
+            let upper = crate::persistence::sqlite::_state::keys::prefix_range(&legacy)
+                .ok_or(400u16)?
+                .1;
+            let mut rows = if admission {
+                query.query(params![owner, legacy, upper, CRON_PRINCIPAL_ID, lo, hi])
+            } else {
+                query.query(params![owner, legacy, upper])
+            }
+            .available()?;
+            while result.len() < limit {
+                let Some(row) = rows.next().available()? else {
+                    break;
+                };
+                let id: String = row.get(0).available()?;
+                let Some(identity) = cron_run_identity(&tx, &id)
+                    .available()?
+                    .filter(|v| v["cron_job_id"] == job)
+                else {
+                    continue;
+                };
+                let Some(mut s) = history.metadata(Some(&id))?.pop() else {
+                    continue;
+                };
+                history.decorate(&mut s, false)?;
+                s["cron_job_id"] = job.into();
+                s["cron_execution_id"] = identity["cron_execution_id"].clone();
+                s["profile"] = owner.into();
+                s["archived"] = (s["archived"] == 1 || s["archived"] == true).into();
+                s["scheduler_owned"] = scheduler_owned(&s, live).into();
+                let active = s["ended_at"].is_null()
+                    && now - epoch(&s["last_active"]).unwrap_or_else(|| started(&s)) < 300.;
+                s["is_active"] = active.into();
+                if !active {
+                    s["turn_started_at"] = Value::Null
+                }
+                result.push(s)
+            }
+        }
+        tx.commit().available()?;
+        Ok(result)
+    }
+    fn runs(&self, owner: &str, job: &Value, now: f64, limit: usize) -> Response {
+        let id = string(job, "id");
+        let mut attempts = vec![];
+        let mut live = None;
+        if let Some(ledger) = self.executions {
+            for a in ledger.list_executions(Some(id), 100, None).available()? {
+                if ORDERED_OUTCOME_STATES.contains(&a.status.as_str()) || a.status == "unknown" {
+                    attempts.push(json!({"id":a.id,"claimed_at":a.claimed_at,"finished_at":a.finished_at,"error":a.error,"status":a.status,"delivery_outcome":a.delivery_outcome}))
+                }
+            }
+            live = ledger
+                .live_inflight_execution(id)
+                .available()?
+                .map(|a| json!({"id":a.id,"claimed_at":a.claimed_at}));
+        }
+        let sessions = self.sessions(owner, id, now, limit, live.as_ref())?;
+        let docs = self.outputs(job, limit, &attempts);
+        Ok(json!({"runs":reconcile(id,sessions,docs,&attempts,limit),"limit":limit}))
+    }
+}
+
+/// The host supplies only profiles granted to the current principal.
+pub struct CronHistory<'a> {
+    pub profiles: BTreeMap<String, CronProfile<'a>>,
+    pub now: f64,
+}
+fn stamp(mut job: Value, profile: &str) -> Value {
+    job["profile"] = profile.into();
+    job["is_default_profile"] = (profile == "default").into();
+    job
+}
+impl CronHistory<'_> {
+    fn list(&self, selected: Option<&str>) -> Response {
+        let mut jobs = vec![];
+        let mut unkeyed = vec![];
+        let mut positions = HashMap::new();
+        for (name, p) in &self.profiles {
+            if selected.is_some_and(|s| s != name) {
+                continue;
+            }
+            let rows = match p.jobs.snapshot() {
+                Ok(v) => v,
+                Err(_) if selected.is_none() => continue,
+                Err(_) => return Err(503),
+            };
+            for job in rows {
+                let row = stamp(job, name);
+                let id = string(&row, "id");
+                if selected.is_some() {
+                    jobs.push(row)
+                } else if id.is_empty() || id == "unknown" {
+                    unkeyed.push(row)
+                } else if let Some(&pos) = positions.get(id) {
+                    if name == "default" {
+                        jobs[pos] = row
+                    }
+                } else {
+                    positions.insert(id.to_string(), jobs.len());
+                    jobs.push(row)
+                }
+            }
+        }
+        jobs.extend(unkeyed);
+        Ok(jobs.into())
+    }
+    fn resolve(
+        &self,
+        hint: Option<&str>,
+        restricted: bool,
+        key: &str,
+    ) -> Result<(&str, &CronProfile<'_>, Value), u16> {
+        let mut candidates: Vec<_> = self
+            .profiles
+            .iter()
+            .filter(|(name, _)| !restricted || Some(name.as_str()) == hint)
+            .collect();
+        candidates
+            .sort_by_key(|(name, _)| (Some(name.as_str()) != hint, name.as_str() != "default"));
+        for (name, p) in candidates {
+            let rows = match p.jobs.snapshot() {
+                Ok(v) => v,
+                Err(_) if !restricted && hint != Some(name.as_str()) => continue,
+                Err(_) => return Err(503),
+            };
+            let found = if let Some(row) = rows.iter().find(|j| j["id"] == key) {
+                Some(row)
+            } else {
+                let mut matching = rows
+                    .iter()
+                    .filter(|j| string(j, "name").to_lowercase() == key.to_lowercase());
+                let first = matching.next();
+                if matching.next().is_some() {
+                    return Err(409);
+                }
+                first
+            };
+            if let Some(row) = found.filter(|v| !matches!(string(v, "id"), "" | "unknown")) {
+                return Ok((name, p, stamp(row.clone(), name)));
+            }
+        }
+        Err(404)
+    }
+    fn permitted(&self, call: &Invocation<'_>) -> bool {
+        call.principal.is_some_and(|p| {
+            p.valid()
+                && matches!(p.source, Source::Native | Source::Session | Source::Bearer)
+                && p.profile.as_deref().is_none_or(|own| {
+                    !own.eq_ignore_ascii_case("all")
+                        && self.profiles.contains_key(own)
+                        && call.request.query.get("profile").is_none_or(|s| s == own)
+                })
+        })
+    }
+}
+impl Host for CronHistory<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        call.request.route.method == "GET"
+            && matches!(
+                call.request.route.operation,
+                "list_cron_jobs" | "get_cron_job" | "list_cron_job_runs"
+            )
+            && self.permitted(call)
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Response {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let args = call.arguments()?;
+        let own = call.principal.and_then(|p| p.profile.as_deref());
+        let selected = own.or_else(|| {
+            args["profile"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("all"))
+        });
+        let op = call.request.route.operation;
+        if op == "list_cron_jobs" {
+            return self.list(selected);
+        }
+        let (owner, profile, job) =
+            self.resolve(selected, own.is_some(), string(&args, "job_id"))?;
+        if op == "get_cron_job" {
+            return Ok(job);
+        }
+        if !self.now.is_finite() {
+            return Err(503);
+        }
+        profile.runs(
+            owner,
+            &job,
+            self.now,
+            args["limit"].as_i64().unwrap_or(20).clamp(1, 100) as usize,
+        )
+    }
+}

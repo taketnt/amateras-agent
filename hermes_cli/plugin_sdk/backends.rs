@@ -309,6 +309,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        available_is_true ["available"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

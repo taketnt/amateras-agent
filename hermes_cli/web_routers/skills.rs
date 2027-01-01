@@ -119,3 +119,16 @@ crate::native::inputs::assign! {
         set_revoked ["revoked"],
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        has_load_name ["load_name"] truthy,
+        has_revoked ["revoked"] truthy,
+    }
+    Result {
+        has_success ["success"] truthy,
+    }
+    Row {
+        status_is_update_available ["status"] eq => "update_available",
+    }
+}

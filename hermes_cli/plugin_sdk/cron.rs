@@ -265,6 +265,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Reply {
+        success_is_false ["success"] eq => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

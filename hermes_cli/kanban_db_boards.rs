@@ -351,6 +351,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Meta {
+        has_archived ["archived"] truthy,
+        has_created_at ["created_at"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

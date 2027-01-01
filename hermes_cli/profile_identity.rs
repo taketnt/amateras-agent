@@ -114,3 +114,9 @@ crate::native::inputs::selectors! {
         error_or_message_or_detail ["error", "message", "detail"],
     }
 }
+
+crate::native::inputs::checks! {
+    Answer {
+        ok_is_true ["ok"] eq => true,
+    }
+}

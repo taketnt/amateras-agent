@@ -433,3 +433,11 @@ crate::native::inputs::assign! {
         set_prompt_build_ms ["prompt_build_ms"],
     }
 }
+
+crate::native::inputs::checks! {
+    Diag {
+        has_finish_reason_seen ["finish_reason_seen"] truthy,
+        has_serving_provider ["serving_provider"] truthy,
+        http_status_is_not_null ["http_status"] ne => null,
+    }
+}

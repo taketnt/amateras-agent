@@ -233,3 +233,9 @@ crate::native::inputs::required! {
         api,
     }
 }
+
+crate::native::inputs::checks! {
+    Meta {
+        category_is_messaging ["category"] eq => "messaging",
+    }
+}

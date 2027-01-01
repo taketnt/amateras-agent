@@ -389,3 +389,18 @@ crate::native::inputs::assign! {
         set_served_agents ["served_agents"],
     }
 }
+
+crate::native::inputs::checks! {
+    Agent {
+        slug_is_empty_string ["slug"] eq => "",
+    }
+    Receipt {
+        outcome_is_completed ["outcome"] eq => "completed",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Agent {
+        slug_strip ["slug"] trim false true => "",
+    }
+}

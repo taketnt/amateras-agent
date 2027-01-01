@@ -145,3 +145,9 @@ crate::native::inputs::assign! {
         set_reasoning_details ["reasoning_details"],
     }
 }
+
+crate::native::inputs::checks! {
+    ProviderData {
+        has_reasoning_details ["reasoning_details"] truthy,
+    }
+}

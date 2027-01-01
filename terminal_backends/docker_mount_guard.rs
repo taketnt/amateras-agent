@@ -182,3 +182,9 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_PROFILES: usize = 1000;
+
+crate::native::inputs::checks! {
+    Item {
+        rw_is_not_false ["RW"] ne => false,
+    }
+}

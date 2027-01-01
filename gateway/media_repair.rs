@@ -234,3 +234,9 @@ crate::native::inputs::fields! {
         screenshot_path,
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+}

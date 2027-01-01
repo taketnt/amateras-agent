@@ -226,3 +226,9 @@ crate::native::inputs::assign! {
         set_cwd ["cwd"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_cwd_observed ["cwd_observed"] truthy,
+    }
+}

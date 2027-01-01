@@ -501,6 +501,17 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Accepted {
+        has_pending_steer ["pending_steer"] truthy,
+    }
+    Result {
+        final_response_is_null ["final_response"] eq => null,
+        has_failed ["failed"] truthy,
+        silence_turn_id_is_not_null ["silence_turn_id"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

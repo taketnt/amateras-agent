@@ -464,6 +464,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    ModelCfg {
+        default_field_strip ["default"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod provider_media_tests {
     use super::*;

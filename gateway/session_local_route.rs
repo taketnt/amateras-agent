@@ -163,3 +163,9 @@ crate::native::inputs::assign! {
         set_provider ["provider"],
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        has_is_user_defined ["is_user_defined"] truthy,
+    }
+}

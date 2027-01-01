@@ -224,3 +224,9 @@ crate::native::inputs::selectors! {
         filters ["filters"],
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        empty_is_true ["empty"] eq => true,
+    }
+}

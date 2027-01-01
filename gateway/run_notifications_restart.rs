@@ -107,3 +107,9 @@ crate::native::inputs::fields! {
 }
 
 pub const RESTART_NOTICE_TTL_SECONDS: usize = 30 * 60;
+
+crate::native::inputs::checks! {
+    Data {
+        delivered_via_upstream_relay_is_true ["delivered_via_upstream_relay"] eq => true,
+    }
+}

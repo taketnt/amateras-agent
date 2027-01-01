@@ -74,6 +74,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Data {
+        cause_is_disk_full ["cause"] eq => "disk_full",
+        reason_is_storage_unavailable ["reason"] eq => "storage_unavailable",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

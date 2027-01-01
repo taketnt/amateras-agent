@@ -267,3 +267,9 @@ crate::native::inputs::assign! {
         set_metadata ["metadata"],
     }
 }
+
+crate::native::inputs::checks! {
+    RawResponse {
+        has_delivery_uncertain ["delivery_uncertain"] truthy,
+    }
+}

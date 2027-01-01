@@ -342,6 +342,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Delivery {
+        kind_is_not_source_branch ["kind"] ne => "source-branch",
+    }
+    Feed {
+        channel_is_not_stable ["channel"] ne => "stable",
+    }
+    Record {
+        identity_is_not_null ["identity"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

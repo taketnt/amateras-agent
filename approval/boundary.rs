@@ -259,3 +259,12 @@ crate::native::inputs::assign! {
         set_host_access ["host_access"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Config {
+        has_docker_mount_cwd_to_workspace ["docker_mount_cwd_to_workspace"] truthy,
+    }
+    Fields {
+        type_is_tmpfs ["type"] eq => "tmpfs",
+    }
+}

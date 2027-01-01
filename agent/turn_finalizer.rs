@@ -504,3 +504,22 @@ crate::native::inputs::assign! {
         set_content ["content"],
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        has_reasoning ["reasoning"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_not_assistant ["role"] ne => "assistant",
+        role_is_user ["role"] eq => "user",
+    }
+    Tail {
+        display_kind_is_hidden ["display_kind"] eq => "hidden",
+        role_is_assistant ["role"] eq => "assistant",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Msg {
+        content_strip ["content"] trim false false,
+    }
+}

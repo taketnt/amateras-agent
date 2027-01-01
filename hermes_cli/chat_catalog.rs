@@ -168,6 +168,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Capabilities {
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

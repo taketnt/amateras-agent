@@ -136,3 +136,16 @@ crate::native::inputs::fields! {
         title,
     }
 }
+
+crate::native::inputs::checks! {
+    Att {
+        has_channel_id ["channel_id"] truthy,
+        has_ts ["ts"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Att {
+        fallback_strip ["fallback"] trim true true => "",
+    }
+}

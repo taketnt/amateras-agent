@@ -98,3 +98,9 @@ crate::native::inputs::assign! {
         set_timestamp ["timestamp"],
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        role_is_system ["role"] eq => "system",
+    }
+}

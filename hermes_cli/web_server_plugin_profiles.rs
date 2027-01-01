@@ -61,3 +61,10 @@ crate::native::inputs::fields! {
         plugin_ws_ticket_principal,
     }
 }
+
+crate::native::inputs::checks! {
+    Plugin {
+        has_api_file ["_api_file"] truthy,
+        source_is_bundled ["source"] eq => "bundled",
+    }
+}

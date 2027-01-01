@@ -25,6 +25,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Entry {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 use serde_json::json;
 use serde_json::Value;

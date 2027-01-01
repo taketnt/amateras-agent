@@ -68,3 +68,11 @@ crate::native::inputs::selectors! {
         error_or_final_response ["error", "final_response"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        failed_is_not_true ["failed"] ne => true,
+        failure_retryable_is_not_true ["failure_retryable"] ne => true,
+        interrupted_is_true ["interrupted"] eq => true,
+    }
+}

@@ -333,6 +333,16 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Msg {
+        role_is_not_tool ["role"] ne => "tool",
+        role_is_system ["role"] eq => "system",
+    }
+    Route {
+        deterministic_is_true ["deterministic"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

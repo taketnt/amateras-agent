@@ -146,3 +146,17 @@ crate::native::inputs::assign! {
         set_provider ["provider"] => "custom",
     }
 }
+
+crate::native::inputs::normalized! {
+    Entry {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+    Held {
+        base_url_strip ["base_url"] trim true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    ModelCfg {
+        base_url_strip ["base_url"] trim true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+}

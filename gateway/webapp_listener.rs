@@ -148,3 +148,9 @@ crate::native::inputs::assign! {
         set_pool_claim ["pool_claim"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        pool_is_true ["pool"] eq => true,
+    }
+}

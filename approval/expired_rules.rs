@@ -313,3 +313,12 @@ crate::native::inputs::assign! {
         set_state ["state"],
     }
 }
+
+crate::native::inputs::checks! {
+    Cfg {
+        approvers_only_is_true ["approvers_only"] eq => true,
+    }
+    Data {
+        allow_permanent_is_true ["allow_permanent"] eq => true,
+    }
+}

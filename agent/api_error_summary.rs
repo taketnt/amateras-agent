@@ -250,3 +250,9 @@ crate::native::inputs::fields! {
         message,
     }
 }
+
+crate::native::inputs::checks! {
+    Payload {
+        has_message ["message"] truthy,
+    }
+}

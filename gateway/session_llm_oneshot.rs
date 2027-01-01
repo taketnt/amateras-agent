@@ -175,3 +175,18 @@ crate::native::inputs::required! {
         temperature,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        has_profile ["profile"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Params {
+        input_strip ["input"] trim false true => "",
+        instructions_strip ["instructions"] trim false true => "",
+        task_strip ["task"] trim false true => "",
+        template_strip ["template"] trim false true => "",
+    }
+}

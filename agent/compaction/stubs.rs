@@ -698,3 +698,33 @@ crate::native::inputs::assign! {
         set_db_row_snapshot ["_db_row_snapshot"],
     }
 }
+
+crate::native::inputs::checks! {
+    Body {
+        executed_is_false ["executed"] eq => false,
+        output_is_empty_string ["output"] eq => "",
+    }
+    Entry {
+        status_is_answered ["status"] eq => "answered",
+    }
+    Job {
+        execution_success_is_false ["execution_success"] eq => false,
+    }
+    Msg {
+        role_is_tool ["role"] eq => "tool",
+    }
+    Payload {
+        code_is_human_has_control ["code"] eq => "human_has_control",
+        completion_reason_is_not_killed ["completion_reason"] ne => "killed",
+        outcome_uncertain_is_true ["outcome_uncertain"] eq => true,
+        status_is_interrupted ["status"] eq => "interrupted",
+        status_is_timeout ["status"] eq => "timeout",
+        success_is_not_false ["success"] ne => false,
+    }
+    Result {
+        total_count_is_lower_bound_is_true ["total_count_is_lower_bound"] eq => true,
+    }
+    Row {
+        role_is_tool ["role"] eq => "tool",
+    }
+}

@@ -200,3 +200,12 @@ crate::native::inputs::fields! {
         enabled,
     }
 }
+
+crate::native::inputs::checks! {
+    ModelCfg {
+        context_length_is_not_null ["context_length"] ne => null,
+    }
+    Rc {
+        enabled_is_false ["enabled"] eq => false,
+    }
+}

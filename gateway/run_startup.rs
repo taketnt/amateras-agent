@@ -145,3 +145,29 @@ crate::native::inputs::assign! {
         set_retry_now ["retry_now"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Decision {
+        silent_is_true ["silent"] eq => true,
+    }
+    Last {
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+    Row {
+        has_adopted ["adopted"] truthy,
+        has_needs_marker ["needs_marker"] truthy,
+    }
+    Status {
+        has_running ["running"] truthy,
+        has_stopping ["stopping"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Info {
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+    Row {
+        handoff_platform_strip_lower ["handoff_platform"] trim_lower false true => "",
+    }
+}

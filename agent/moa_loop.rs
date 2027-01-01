@@ -247,3 +247,32 @@ crate::native::inputs::assign! {
         set_aggregator_streamed ["aggregator_streamed"],
     }
 }
+
+crate::native::inputs::checks! {
+    Aggregator {
+        provider_is_moa ["provider"] eq => "moa",
+    }
+    ApiKwargs {
+        has_stream ["stream"] truthy,
+        temperature_is_not_null ["temperature"] ne => null,
+        timeout_is_not_null ["timeout"] ne => null,
+    }
+    Last {
+        role_is_not_user ["role"] ne => "user",
+    }
+    Pending {
+        has_aggregator_streamed ["aggregator_streamed"] truthy,
+    }
+    Slot {
+        provider_is_moa ["provider"] eq => "moa",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Preset {
+        fanout_strip_lower ["fanout"] trim_lower true true => "user_turn",
+    }
+    Slot {
+        reasoning_effort_strip ["reasoning_effort"] trim true true => "",
+    }
+}

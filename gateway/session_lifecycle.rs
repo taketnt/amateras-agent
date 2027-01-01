@@ -362,3 +362,9 @@ crate::native::inputs::assign! {
         set_updated_at ["updated_at"],
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        created_source_is_subagent ["created_source"] eq => "subagent",
+    }
+}

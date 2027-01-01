@@ -172,3 +172,9 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::checks! {
+    Hello {
+        type_is_not_hello ["type"] ne => "hello",
+    }
+}

@@ -51,3 +51,9 @@ crate::native::inputs::assign! {
         set_repo_url ["repo_url"],
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        type_is_not_dir ["type"] ne => "dir",
+    }
+}

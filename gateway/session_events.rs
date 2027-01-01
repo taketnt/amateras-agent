@@ -349,3 +349,9 @@ crate::native::inputs::assign! {
         set_duration_s ["duration_s"],
     }
 }
+
+crate::native::inputs::checks! {
+    Payload {
+        kind_is_compacted ["kind"] eq => "compacted",
+    }
+}

@@ -113,6 +113,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        completed_is_false ["completed"] eq => false,
+        has_interrupted ["interrupted"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

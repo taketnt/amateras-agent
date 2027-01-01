@@ -205,3 +205,12 @@ crate::native::inputs::assign! {
         set_later_user_messages_continue_at ["later_user_messages_continue_at"],
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        has_tool_calls ["tool_calls"] truthy,
+    }
+    Fn {
+        arguments_is_not_null ["arguments"] ne => null,
+    }
+}

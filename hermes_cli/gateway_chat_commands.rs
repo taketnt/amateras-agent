@@ -309,6 +309,22 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Info {
+        has_cwd ["cwd"] truthy,
+    }
+    Reply {
+        has_notice ["notice"] truthy,
+    }
+    Result {
+        has_rewound_count ["rewound_count"] truthy,
+        status_is_nothing ["status"] eq => "nothing",
+    }
+    Row {
+        has_archived ["archived"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

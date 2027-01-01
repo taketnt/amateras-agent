@@ -263,6 +263,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    RawServe {
+        has_recover ["recover"] truthy,
+    }
+    Record {
+        role_is_not_gateway ["role"] ne => "gateway",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

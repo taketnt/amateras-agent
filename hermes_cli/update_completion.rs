@@ -174,6 +174,19 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Receipt {
+        outcome_is_success ["outcome"] eq => "success",
+    }
+    Request {
+        has_desktop ["desktop"] truthy,
+        has_gateway_mode ["gateway_mode"] truthy,
+    }
+    TerminalReceipt {
+        outcome_is_success ["outcome"] eq => "success",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

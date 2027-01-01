@@ -324,6 +324,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Props {
+        load_state_is_not_found ["LoadState"] eq => "not-found",
+        load_state_is_not_loaded ["LoadState"] ne => "loaded",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

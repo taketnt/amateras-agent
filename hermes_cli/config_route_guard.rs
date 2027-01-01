@@ -209,6 +209,12 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Block {
+        provider_strip ["provider"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

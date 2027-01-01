@@ -175,3 +175,18 @@ crate::native::inputs::fields! {
         key_env,
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        has_is_user_defined ["is_user_defined"] truthy,
+        has_native_catalog_empty ["native_catalog_empty"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Row {
+        api_url_strip ["api_url"] trim true true => "",
+        name_strip ["name"] trim true true => "",
+        slug_strip_lower ["slug"] trim_lower true true => "",
+    }
+}

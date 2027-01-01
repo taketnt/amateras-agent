@@ -287,3 +287,9 @@ crate::native::inputs::required! {
         warnings,
     }
 }
+
+crate::native::inputs::checks! {
+    Meta {
+        has_description ["description"] truthy,
+    }
+}

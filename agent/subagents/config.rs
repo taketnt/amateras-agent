@@ -290,3 +290,18 @@ crate::native::inputs::assign! {
         set_fallback_providers ["fallback_providers"],
     }
 }
+
+crate::native::inputs::checks! {
+    Values {
+        has_api_mode ["api_mode"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Cfg {
+        api_mode_strip_lower ["api_mode"] trim_lower true true => "",
+    }
+    Section {
+        gateway_mode_strip_lower ["gateway_mode"] trim_lower true true => "auto",
+    }
+}

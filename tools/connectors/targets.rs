@@ -470,6 +470,16 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Args {
+        kind_strip_lower ["kind"] trim_lower true true => "all",
+    }
+    Item {
+        connector_lower ["connector"] lower true false => "",
+        name_strip ["name"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

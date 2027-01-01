@@ -191,6 +191,20 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Last {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+    Msg {
+        role_is_user ["role"] eq => "user",
+    }
+    Value {
+        failure_reason_is_content_policy_blocked ["failure_reason"] eq => "content_policy_blocked",
+        has_compressed ["_compressed"] truthy,
+        has_messages_are_turn_suffix ["_messages_are_turn_suffix"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

@@ -66,3 +66,9 @@ crate::native::inputs::fields! {
 }
 
 pub const SKILL_VIEW_DEDUP_CAP: usize = 200;
+
+crate::native::inputs::checks! {
+    Payload {
+        readiness_status_is_setup_needed ["readiness_status"] eq => "setup_needed",
+    }
+}

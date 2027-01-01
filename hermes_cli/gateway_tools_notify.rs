@@ -379,6 +379,14 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Params {
+        has_admission_id ["admission_id"] truthy,
+        type_is_message_start ["type"] eq => "message.start",
+        type_is_not_message_start ["type"] ne => "message.start",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -235,3 +235,13 @@ crate::native::inputs::fields! {
         request_overrides,
     }
 }
+
+crate::native::inputs::checks! {
+    Out {
+        status_is_dispatched ["status"] eq => "dispatched",
+    }
+    Unit {
+        has_origin_session ["origin_session"] truthy,
+        has_origin_session_id ["origin_session_id"] truthy,
+    }
+}

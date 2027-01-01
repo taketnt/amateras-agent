@@ -118,3 +118,9 @@ crate::native::inputs::required! {
         provider,
     }
 }
+
+crate::native::inputs::normalized! {
+    Fb {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+}

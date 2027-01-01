@@ -129,3 +129,9 @@ crate::native::inputs::assign! {
         set_agent_identity ["agent_identity"],
     }
 }
+
+crate::native::inputs::checks! {
+    Bound {
+        has_agent_identity ["agent_identity"] truthy,
+    }
+}

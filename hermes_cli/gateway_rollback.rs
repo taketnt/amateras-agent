@@ -251,6 +251,16 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Listed {
+        has_enabled ["enabled"] truthy,
+    }
+    Result {
+        has_history_removed ["history_removed"] truthy,
+        has_success ["success"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

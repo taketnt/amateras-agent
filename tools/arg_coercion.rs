@@ -262,3 +262,9 @@ crate::native::inputs::fields! {
         properties,
     }
 }
+
+crate::native::inputs::checks! {
+    Schema {
+        nullable_is_true ["nullable"] eq => true,
+    }
+}

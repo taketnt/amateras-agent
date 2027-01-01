@@ -499,6 +499,26 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        models_discovered_is_true ["models_discovered"] eq => true,
+    }
+    Validation {
+        has_accepted ["accepted"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Entry {
+        name_lower ["name"] lower false false,
+        name_strip_lower ["name"] trim_lower false false => "",
+        provider_key_lower ["provider_key"] lower false false,
+    }
+    ModelCfg {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

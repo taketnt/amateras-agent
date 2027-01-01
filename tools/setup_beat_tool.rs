@@ -125,3 +125,21 @@ crate::native::inputs::fields! {
         sessionless,
     }
 }
+
+crate::native::inputs::checks! {
+    Args {
+        has_skip ["skip"] truthy,
+    }
+    Record {
+        has_sessionless ["sessionless"] truthy,
+    }
+    Reply {
+        has_wrote_instead ["wrote_instead"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Args {
+        question_strip ["question"] trim true true => "",
+    }
+}

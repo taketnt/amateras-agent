@@ -238,6 +238,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Gh {
+        has_enabled ["enabled"] truthy,
+    }
+    Otlp {
+        has_enabled ["enabled"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

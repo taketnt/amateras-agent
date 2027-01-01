@@ -175,6 +175,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        has_enabled ["enabled"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

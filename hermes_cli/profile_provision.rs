@@ -337,6 +337,16 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    DstModel {
+        has_default ["default"] truthy,
+        has_provider ["provider"] truthy,
+    }
+    Seeded {
+        has_skipped_opt_out ["skipped_opt_out"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

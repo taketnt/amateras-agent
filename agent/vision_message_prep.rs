@@ -289,6 +289,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Msg {
+        role_is_not_tool ["role"] ne => "tool",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Result {
+        analysis_strip ["analysis"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

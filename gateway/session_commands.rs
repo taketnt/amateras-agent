@@ -317,3 +317,13 @@ crate::native::inputs::required! {
         profile,
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        type_is_exec ["type"] eq => "exec",
+    }
+    Params {
+        attachments_is_null ["attachments"] eq => null,
+        has_profile ["profile"] truthy,
+    }
+}

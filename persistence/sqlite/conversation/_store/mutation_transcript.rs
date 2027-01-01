@@ -63,3 +63,9 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::checks! {
+    TargetRow {
+        role_is_not_user ["role"] ne => "user",
+    }
+}

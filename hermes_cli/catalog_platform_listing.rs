@@ -231,6 +231,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        has_ok ["ok"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -264,6 +264,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Refusal {
+        status_is_not_confirmation_required ["status"] ne => "confirmation_required",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

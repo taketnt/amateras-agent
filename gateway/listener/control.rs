@@ -67,3 +67,9 @@ crate::native::inputs::required! {
         instance_id,
     }
 }
+
+crate::native::inputs::checks! {
+    Descriptor {
+        state_is_not_ready ["state"] ne => "ready",
+    }
+}

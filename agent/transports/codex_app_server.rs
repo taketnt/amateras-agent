@@ -260,3 +260,9 @@ crate::native::inputs::assign! {
         set_codex_home ["CODEX_HOME"],
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        has_transport_lost ["transportLost"] truthy,
+    }
+}

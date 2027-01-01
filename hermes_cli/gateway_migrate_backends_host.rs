@@ -246,6 +246,24 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Again {
+        has_pid ["pid"] truthy,
+        start_time_is_null ["start_time"] eq => null,
+    }
+    Props {
+        active_state_is_active ["ActiveState"] eq => "active",
+    }
+    Rec {
+        enabled_is_enabled ["enabled"] eq => "enabled",
+        has_active ["active"] truthy,
+        has_unit ["unit"] truthy,
+        has_unit_path ["unit_path"] truthy,
+        scope_is_not_user ["scope"] ne => "user",
+        supervisor_is_not_systemd ["supervisor"] ne => "systemd",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

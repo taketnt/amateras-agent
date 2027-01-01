@@ -30,3 +30,9 @@ crate::native::inputs::fields! {
         base_url || "",
     }
 }
+
+crate::native::inputs::normalized! {
+    Endpoint {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+}

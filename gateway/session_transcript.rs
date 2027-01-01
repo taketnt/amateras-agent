@@ -199,3 +199,9 @@ crate::native::inputs::assign! {
         set_tool_call_uids ["_tool_call_uids"],
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+}

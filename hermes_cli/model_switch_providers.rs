@@ -313,6 +313,42 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        models_discovered_is_true ["models_discovered"] eq => true,
+    }
+    Row {
+        has_is_current ["is_current"] truthy,
+        has_native_catalog_empty ["native_catalog_empty"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    CfgModel {
+        base_url_strip ["base_url"] trim true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Entry {
+        model_strip ["model"] trim false true => "",
+        provider_key_strip ["provider_key"] trim true true => "",
+        transport_strip_lower ["transport"] trim_lower false true => "",
+        url_strip ["url"] trim false false => "",
+    }
+    Grp {
+        name_strip_lower ["name"] trim_lower true true => "",
+    }
+    Marker {
+        code_strip_lower ["code"] trim_lower true true => "",
+    }
+    ModelCfg {
+        base_url_strip ["base_url"] trim true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Value {
+        model_strip ["model"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

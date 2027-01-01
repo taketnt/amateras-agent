@@ -369,3 +369,22 @@ crate::native::inputs::assign! {
         set_subdir ["subdir"],
     }
 }
+
+crate::native::inputs::checks! {
+    Outcome {
+        has_already_installed ["already_installed"] truthy,
+    }
+    Result {
+        has_ok ["ok"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Approved {
+        target_profile_strip ["target_profile"] trim false true => "",
+    }
+    Entry {
+        name_strip ["name"] trim true true => "",
+        status_lower ["status"] lower true true => "",
+    }
+}

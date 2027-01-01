@@ -204,3 +204,29 @@ crate::native::inputs::fields! {
         target_model || "the picked model",
     }
 }
+
+crate::native::inputs::checks! {
+    Fields {
+        has_provider ["provider"] truthy,
+    }
+    Receipt {
+        status_is_not_started ["status"] ne => "started",
+    }
+    Reply {
+        has_notice ["notice"] truthy,
+    }
+    Result {
+        has_rewound_count ["rewound_count"] truthy,
+        status_is_not_queued ["status"] ne => "queued",
+        status_is_nothing ["status"] eq => "nothing",
+    }
+    Row {
+        status_is_unknown ["status"] eq => "unknown",
+    }
+    Stats {
+        context_length_is_null ["context_length"] eq => null,
+    }
+    Update {
+        has_provider ["provider"] truthy,
+    }
+}

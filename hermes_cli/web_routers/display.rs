@@ -55,3 +55,12 @@ crate::native::inputs::assign! {
         set_at ["at"],
     }
 }
+
+crate::native::inputs::checks! {
+    Info {
+        provider_is_not_bot_desktop ["provider"] ne => "bot-desktop",
+    }
+    Message {
+        type_is_websocket_disconnect ["type"] eq => "websocket.disconnect",
+    }
+}

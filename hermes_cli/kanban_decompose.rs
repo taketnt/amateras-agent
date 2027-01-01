@@ -460,6 +460,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Parsed {
+        has_fanout ["fanout"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

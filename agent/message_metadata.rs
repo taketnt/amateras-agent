@@ -163,6 +163,19 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Message {
+        timestamp_is_null ["timestamp"] eq => null,
+    }
+    Prior {
+        role_is_not_assistant ["role"] ne => "assistant",
+        role_is_user ["role"] eq => "user",
+    }
+    Second {
+        has_delegated_brief ["_delegated_brief"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

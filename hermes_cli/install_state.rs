@@ -178,6 +178,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Section {
+        run_is_false ["run"] eq => false,
+    }
+    Store {
+        has_active_provider ["active_provider"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

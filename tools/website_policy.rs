@@ -141,3 +141,9 @@ crate::native::inputs::fields! {
         website_blocklist => {},
     }
 }
+
+crate::native::inputs::checks! {
+    Policy {
+        has_enabled ["enabled"] truthy,
+    }
+}

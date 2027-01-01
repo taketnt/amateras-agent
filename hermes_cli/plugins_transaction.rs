@@ -188,6 +188,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Record {
+        has_update_url ["update_url"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

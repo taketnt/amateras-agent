@@ -195,6 +195,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        has_message_id ["message_id"] truthy,
+        has_ok ["ok"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

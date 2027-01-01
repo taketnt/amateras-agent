@@ -258,3 +258,9 @@ crate::native::inputs::assign! {
         set_stop_generation ["stop_generation"],
     }
 }
+
+crate::native::inputs::checks! {
+    Gateway {
+        detached_workers_is_true ["detached_workers"] eq => true,
+    }
+}

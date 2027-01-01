@@ -201,6 +201,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Current {
+        has_locked ["locked"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -214,6 +214,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Identity {
+        has_served_profiles ["served_profiles"] truthy,
+    }
+    Row {
+        has_handoff_pending ["handoff_pending"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

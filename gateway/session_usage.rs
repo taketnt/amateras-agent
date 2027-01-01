@@ -254,3 +254,9 @@ crate::native::inputs::assign! {
         set_plan_gauge ["plan_gauge"],
     }
 }
+
+crate::native::inputs::checks! {
+    Stats {
+        context_source_is_not_null ["context_source"] ne => null,
+    }
+}

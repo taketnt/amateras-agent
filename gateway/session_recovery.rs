@@ -513,3 +513,9 @@ crate::native::inputs::edits! {
         pop_origin_json remove ["origin_json"],
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        has_message_count ["message_count"] truthy,
+    }
+}

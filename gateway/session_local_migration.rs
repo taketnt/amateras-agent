@@ -342,3 +342,28 @@ crate::native::inputs::assign! {
         set_base_url ["base_url"],
     }
 }
+
+crate::native::inputs::checks! {
+    Gateway {
+        managed_workers_is_true ["managed_workers"] eq => true,
+    }
+    Identity {
+        provider_is_local ["provider"] eq => "local",
+    }
+    Model {
+        selection_profile_is_null ["selection_profile"] eq => null,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Composer {
+        model_strip ["model"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+    ModelCfg {
+        default_field_strip ["default"] trim true true => "",
+    }
+    Route {
+        provider_lower ["provider"] lower false false => "",
+    }
+}

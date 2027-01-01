@@ -64,3 +64,9 @@ crate::native::inputs::fields! {
         cron_warning,
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_cron_warning ["cron_warning"] truthy,
+    }
+}

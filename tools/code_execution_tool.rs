@@ -156,3 +156,12 @@ crate::native::inputs::assign! {
         set_tool_errors ["tool_errors"],
     }
 }
+
+crate::native::inputs::checks! {
+    Config {
+        env_type_is_not_vercel_sandbox ["env_type"] ne => "vercel_sandbox",
+    }
+    KernelResult {
+        has_tool_errors ["tool_errors"] truthy,
+    }
+}

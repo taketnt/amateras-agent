@@ -286,3 +286,9 @@ crate::native::inputs::assign! {
         set_directive ["directive"],
     }
 }
+
+crate::native::inputs::checks! {
+    Raw {
+        directive_is_not_null ["directive"] ne => null,
+    }
+}

@@ -173,3 +173,12 @@ crate::native::inputs::assign! {
         set_row_id ["_row_id"],
     }
 }
+
+crate::native::inputs::checks! {
+    DurableMessage {
+        has_display_kind ["display_kind"] truthy,
+    }
+    Warm {
+        has_display_kind ["display_kind"] truthy,
+    }
+}

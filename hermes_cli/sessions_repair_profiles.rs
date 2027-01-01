@@ -352,6 +352,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        has_ledgered ["ledgered"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

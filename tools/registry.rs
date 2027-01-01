@@ -546,3 +546,9 @@ crate::native::inputs::assign! {
         set_error ["error"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        multimodal_is_true ["_multimodal"] eq => true,
+    }
+}

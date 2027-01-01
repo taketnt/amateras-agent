@@ -292,3 +292,15 @@ crate::native::inputs::assign! {
         set_delegation_id ["delegation_id"],
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        reason_is_admission_failed ["reason"] eq => "admission_failed",
+        status_is_rejected ["status"] eq => "rejected",
+    }
+    Record {
+        has_children_may_start ["children_may_start"] truthy,
+        has_partial_submission ["partial_submission"] truthy,
+        has_submitted ["submitted"] truthy,
+    }
+}

@@ -430,3 +430,14 @@ crate::native::inputs::assign! {
         set_worktree ["worktree"],
     }
 }
+
+crate::native::inputs::checks! {
+    Durable {
+        has_gave_up ["gave_up"] truthy,
+        has_promised ["promised"] truthy,
+        pending_is_null ["pending"] eq => null,
+    }
+    Record {
+        has_auto_promised ["auto_promised"] truthy,
+    }
+}

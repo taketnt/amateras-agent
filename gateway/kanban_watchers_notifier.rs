@@ -465,3 +465,18 @@ crate::native::inputs::assign! {
         set_thread_id ["thread_id"],
     }
 }
+
+crate::native::inputs::checks! {
+    Metadata {
+        has_thread_id ["thread_id"] truthy,
+    }
+    Sub {
+        has_thread_id ["thread_id"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Sub {
+        platform_lower ["platform"] lower false true => "",
+    }
+}

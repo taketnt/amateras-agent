@@ -474,6 +474,30 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Cell {
+        outcome_is_success ["outcome"] eq => "success",
+    }
+    Config {
+        enabled_is_true ["enabled"] eq => true,
+    }
+    Record {
+        has_finished_at ["finished_at"] truthy,
+        outcome_is_not_running ["outcome"] ne => "running",
+    }
+    Row {
+        outcome_is_failed ["outcome"] eq => "failed",
+    }
+    Step {
+        name_is_admission ["name"] eq => "admission",
+    }
+    Sync {
+        has_warnings ["warnings"] truthy,
+        outcome_is_not_null ["outcome"] ne => null,
+        refusal_is_not_null ["refusal"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -236,6 +236,21 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Info {
+        has_ok ["ok"] truthy,
+    }
+    ModelCfg {
+        provider_is_azure_foundry ["provider"] eq => "azure-foundry",
+    }
+}
+
+crate::native::inputs::normalized! {
+    CurrentEntra {
+        scope_strip ["scope"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

@@ -220,3 +220,22 @@ crate::native::inputs::assign! {
         set_image ["image"],
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        has_operations_applied ["operations_applied"] truthy,
+        has_staged ["staged"] truthy,
+    }
+    Detail {
+        tool_is_skill_manage ["tool"] eq => "skill_manage",
+    }
+    Modes {
+        audio_is_native ["audio"] eq => "native",
+    }
+    Msg {
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+    Result {
+        success_is_not_true ["success"] ne => true,
+    }
+}

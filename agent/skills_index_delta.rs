@@ -173,3 +173,9 @@ crate::native::inputs::fields! {
         api_content,
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        role_is_not_user ["role"] ne => "user",
+    }
+}

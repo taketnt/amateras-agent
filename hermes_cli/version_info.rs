@@ -199,6 +199,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Data {
+        payload_is_light ["payload"] eq => "light",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

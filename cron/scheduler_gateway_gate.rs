@@ -120,6 +120,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        run_claim_is_not_null ["run_claim"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

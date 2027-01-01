@@ -160,3 +160,16 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_not_user ["role"] ne => "user",
+    }
+    Prev {
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_user ["role"] eq => "user",
+    }
+}

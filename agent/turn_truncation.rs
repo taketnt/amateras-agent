@@ -503,6 +503,26 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    InterimMsg {
+        has_codex_message_items ["codex_message_items"] truthy,
+        has_codex_reasoning_items ["codex_reasoning_items"] truthy,
+    }
+    LastMsg {
+        finish_reason_is_incomplete ["finish_reason"] eq => "incomplete",
+        role_is_assistant ["role"] eq => "assistant",
+    }
+    Message {
+        has_length_continuation_fragment ["_length_continuation_fragment"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    InterimMsg {
+        content_strip ["content"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod length_recovery_tests {
     use super::*;

@@ -173,3 +173,11 @@ crate::native::inputs::selectors! {
         tool_name_or_name ["tool_name", "name"],
     }
 }
+
+crate::native::inputs::checks! {
+    Payload {
+        is_error_is_true ["is_error"] eq => true,
+        outcome_is_cancelled ["outcome"] eq => "cancelled",
+        response_reused_is_true ["response_reused"] eq => true,
+    }
+}

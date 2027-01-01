@@ -265,6 +265,13 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Args {
+        has_old_string ["old_string"] truthy,
+        has_path ["path"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

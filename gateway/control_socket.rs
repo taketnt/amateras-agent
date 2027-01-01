@@ -539,3 +539,9 @@ crate::native::inputs::assign! {
         set_id ["id"],
     }
 }
+
+crate::native::inputs::checks! {
+    Response {
+        ok_is_true ["ok"] eq => true,
+    }
+}

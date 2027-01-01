@@ -63,3 +63,9 @@ crate::native::inputs::fields! {
         url => "",
     }
 }
+
+crate::native::inputs::normalized! {
+    Args {
+        action_strip ["action"] trim false true => "",
+    }
+}

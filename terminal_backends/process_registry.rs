@@ -693,3 +693,16 @@ crate::native::inputs::assign! {
         set_timeout_note ["timeout_note"],
     }
 }
+
+crate::native::inputs::checks! {
+    Evt {
+        type_is_async_delegation ["type"] eq => "async_delegation",
+        type_is_completion ["type"] eq => "completion",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Result {
+        output_strip ["output"] trim false false => "",
+    }
+}

@@ -221,3 +221,12 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        expected_generation_is_null ["expected_generation"] eq => null,
+        operation_is_compress ["operation"] eq => "compress",
+        operation_is_delete ["operation"] eq => "delete",
+        operation_is_sidebar ["operation"] eq => "sidebar",
+    }
+}

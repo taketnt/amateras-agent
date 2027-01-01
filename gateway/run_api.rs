@@ -229,3 +229,12 @@ crate::native::inputs::assign! {
         set_app ["app"],
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        type_is_websocket_accept ["type"] eq => "websocket.accept",
+    }
+    Scope {
+        method_is_not_post ["method"] ne => "POST",
+    }
+}

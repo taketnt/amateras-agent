@@ -237,3 +237,9 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        intent_is_not_redirect ["intent"] ne => "redirect",
+    }
+}

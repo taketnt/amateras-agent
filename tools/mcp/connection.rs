@@ -305,3 +305,17 @@ crate::native::inputs::fields! {
         enabled => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Config {
+        has_single_instance ["single_instance"] truthy,
+        transport_is_not_sse ["transport"] ne => "sse",
+        transport_is_sse ["transport"] eq => "sse",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Config {
+        protocol_lower_strip ["protocol"] lower_trim true false => "auto",
+    }
+}

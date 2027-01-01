@@ -453,3 +453,13 @@ crate::native::inputs::fields! {
         requested_provider,
     }
 }
+
+crate::native::inputs::checks! {
+    Qcmd {
+        type_is_alias ["type"] eq => "alias",
+    }
+    Result {
+        has_source_unavailable ["source_unavailable"] truthy,
+        has_success ["success"] truthy,
+    }
+}

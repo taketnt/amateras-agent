@@ -98,6 +98,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Item {
+        has_env_vars ["env_vars"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

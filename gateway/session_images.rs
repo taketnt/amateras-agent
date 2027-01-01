@@ -202,3 +202,9 @@ crate::native::inputs::assign! {
         set_count ["count"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Params {
+        ext_strip_lower ["ext"] trim_lower false false => "",
+    }
+}

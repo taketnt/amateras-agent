@@ -117,3 +117,9 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::checks! {
+    StateDbProbe {
+        detail_is_corrupt ["detail"] eq => "corrupt",
+    }
+}

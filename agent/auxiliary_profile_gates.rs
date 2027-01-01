@@ -120,3 +120,9 @@ crate::native::inputs::fields! {
         enabled,
     }
 }
+
+crate::native::inputs::checks! {
+    ReasoningConfig {
+        enabled_is_false ["enabled"] eq => false,
+    }
+}

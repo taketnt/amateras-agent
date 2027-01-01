@@ -162,3 +162,9 @@ crate::native::inputs::assign! {
         set_privacy_filter ["privacy_filter"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Row {
+        slug_lower ["slug"] lower true false => "",
+    }
+}

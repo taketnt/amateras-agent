@@ -506,3 +506,35 @@ crate::native::inputs::assign! {
         set_terminal_cwd ["TERMINAL_CWD"],
     }
 }
+
+crate::native::inputs::checks! {
+    Current {
+        cwd_source_is_session ["cwd_source"] eq => "session",
+    }
+    Kanban {
+        accept_hooks_is_true ["accept_hooks"] eq => true,
+    }
+    Params {
+        cwd_explicit_is_false ["cwd_explicit"] eq => false,
+        cwd_explicit_is_true ["cwd_explicit"] eq => true,
+        follow_profile_config_is_true ["follow_profile_config"] eq => true,
+        has_checkpoints ["checkpoints"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Block {
+        provider_strip ["provider"] trim true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Entry {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+    Model {
+        default_field_strip ["default"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+    Terminal {
+        terminal_docker_mount_cwd_to_workspace_strip_lower ["TERMINAL_DOCKER_MOUNT_CWD_TO_WORKSPACE"] trim_lower true true => "",
+    }
+}

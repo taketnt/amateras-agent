@@ -464,6 +464,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Payload {
+        drain_reason_is_idle_exit ["drain_reason"] eq => "idle_exit",
+        sessions_only_is_true ["sessions_only"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

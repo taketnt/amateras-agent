@@ -409,3 +409,12 @@ crate::native::inputs::assign! {
         set_dispatch ["dispatch"],
     }
 }
+
+crate::native::inputs::checks! {
+    Event {
+        type_is_not_async_delegation ["type"] ne => "async_delegation",
+    }
+    Payload {
+        has_refusal_receipt ["refusal_receipt"] truthy,
+    }
+}

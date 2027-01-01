@@ -199,3 +199,12 @@ crate::native::inputs::assign! {
         set_state ["state"],
     }
 }
+
+crate::native::inputs::checks! {
+    Bridge {
+        state_is_not_answered ["state"] ne => "answered",
+    }
+    Snapshot {
+        settled_at_is_not_null ["settled_at"] ne => null,
+    }
+}

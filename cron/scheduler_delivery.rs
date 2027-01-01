@@ -1037,6 +1037,24 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        attach_to_session_is_true ["attach_to_session"] eq => true,
+    }
+    Result {
+        delivery_is_uncertain ["delivery"] eq => "uncertain",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Info {
+        type_field_lower ["type"] lower true true => "",
+    }
+    Origin {
+        chat_type_lower ["chat_type"] lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{

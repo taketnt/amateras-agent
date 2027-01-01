@@ -795,6 +795,19 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Live {
+        model_is_not_gpt_live_1 ["model"] ne => "gpt-live-1",
+        model_is_not_gpt_live_1_1 ["model"] ne => "gpt-live-1.1",
+    }
+    Raw {
+        verify_on_stop_is_true ["verify_on_stop"] eq => true,
+    }
+    Section {
+        cache_ttl_is_not_5m ["cache_ttl"] ne => "5m",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

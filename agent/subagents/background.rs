@@ -371,3 +371,31 @@ crate::native::inputs::assign! {
         set_registration_id ["registration_id"],
     }
 }
+
+crate::native::inputs::checks! {
+    EventRecord {
+        has_is_batch ["is_batch"] truthy,
+    }
+    Evt {
+        has_task_failure_notice ["task_failure_notice"] truthy,
+        type_is_async_delegation ["type"] eq => "async_delegation",
+        type_is_not_async_delegation ["type"] ne => "async_delegation",
+    }
+    Record {
+        has_is_batch ["is_batch"] truthy,
+        has_stall_stopped ["_stall_stopped"] truthy,
+        has_started ["_started"] truthy,
+        status_is_stalling ["status"] eq => "stalling",
+    }
+    Result {
+        has_results ["results"] truthy,
+    }
+    Saved {
+        result_is_not_null ["result"] ne => null,
+    }
+    Task {
+        has_hide_transcript_paths ["hide_transcript_paths"] truthy,
+        has_inline ["inline"] truthy,
+        has_is_batch ["is_batch"] truthy,
+    }
+}

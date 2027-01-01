@@ -372,6 +372,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Limits {
+        has_types ["types"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

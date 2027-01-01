@@ -269,3 +269,9 @@ crate::native::inputs::assign! {
         set_image_url ["imageUrl"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Widget {
+        type_field_strip ["type"] trim true true => "",
+    }
+}

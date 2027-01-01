@@ -130,3 +130,10 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        role_is_assistant ["role"] eq => "assistant",
+        type_is_message ["type"] eq => "message",
+    }
+}

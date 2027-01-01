@@ -400,6 +400,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Accepted {
+        trust_is_untrusted ["trust"] eq => "untrusted",
+    }
+    Server {
+        has_url ["url"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

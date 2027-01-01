@@ -678,6 +678,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Args {
+        action_is_display ["action"] eq => "display",
+        action_is_start ["action"] eq => "start",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Event::*, *};

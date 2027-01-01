@@ -158,3 +158,9 @@ crate::native::inputs::assign! {
         set_display_metadata ["display_metadata"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_error ["error"] truthy,
+    }
+}

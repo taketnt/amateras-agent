@@ -166,3 +166,25 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::checks! {
+    Metadata {
+        interrupted_is_true ["interrupted"] eq => true,
+    }
+    Msg {
+        display_kind_is_null ["display_kind"] eq => null,
+        finish_reason_is_interrupted ["finish_reason"] eq => "interrupted",
+    }
+    Part {
+        type_is_text ["type"] eq => "text",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Msg {
+        tool_call_id_strip ["tool_call_id"] trim true true => "",
+    }
+    Part {
+        text_strip ["text"] trim true true => "",
+    }
+}

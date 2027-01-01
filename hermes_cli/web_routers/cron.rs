@@ -259,3 +259,24 @@ crate::native::inputs::assign! {
         set_title ["title"],
     }
 }
+
+crate::native::inputs::checks! {
+    Job {
+        state_is_paused ["state"] eq => "paused",
+    }
+    Session {
+        ended_at_is_not_null ["ended_at"] ne => null,
+        has_cron_execution_id ["cron_execution_id"] truthy,
+        source_is_not_cron ["source"] ne => "cron",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Job {
+        last_error_strip ["last_error"] trim true true => "",
+        last_status_strip ["last_status"] trim true true => "",
+    }
+    Row {
+        error_strip ["error"] trim true true => "",
+    }
+}

@@ -393,3 +393,12 @@ crate::native::inputs::assign! {
         set_total_tokens ["total_tokens"],
     }
 }
+
+crate::native::inputs::checks! {
+    First {
+        role_is_system ["role"] eq => "system",
+    }
+    Metadata {
+        has_plugin_id ["plugin_id"] truthy,
+    }
+}

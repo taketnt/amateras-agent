@@ -317,3 +317,9 @@ crate::native::inputs::assign! {
         set_timeout ["timeout"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_stdin_error ["stdin_error"] truthy,
+    }
+}

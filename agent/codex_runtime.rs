@@ -407,3 +407,25 @@ crate::native::inputs::assign! {
         set_stream ["stream"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    First {
+        role_is_user ["role"] eq => "user",
+    }
+    Item {
+        name_is_skill_view ["name"] eq => "skill_view",
+        type_is_function_call ["type"] eq => "function_call",
+    }
+    Message {
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+    ReasoningConfig {
+        enabled_is_false ["enabled"] eq => false,
+    }
+}
+
+crate::native::inputs::normalized! {
+    ReasoningConfig {
+        effort_strip_lower ["effort"] trim_lower true true => "",
+    }
+}

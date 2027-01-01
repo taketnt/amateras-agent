@@ -124,3 +124,19 @@ crate::native::inputs::fields! {
         messages || [],
     }
 }
+
+crate::native::inputs::checks! {
+    Function {
+        name_is_not_message_agent ["name"] ne => "message_agent",
+    }
+    Message {
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Args {
+        message_strip ["message"] trim true true => "",
+        target_strip ["target"] trim true true => "",
+    }
+}

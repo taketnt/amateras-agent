@@ -782,6 +782,77 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Data {
+        has_choices ["choices"] truthy,
+    }
+    Kw {
+        has_refused ["refused"] truthy,
+    }
+    Kwargs {
+        has_stream ["stream"] truthy,
+        tool_choice_is_not_null ["tool_choice"] ne => null,
+    }
+    Live {
+        has_base_url ["base_url"] truthy,
+    }
+    ParsedEffort {
+        enabled_is_false ["enabled"] eq => false,
+    }
+    Provider {
+        has_agent_key ["agent_key"] truthy,
+    }
+    ReasoningCfg {
+        enabled_is_not_false ["enabled"] ne => false,
+    }
+    ReasoningConfig {
+        enabled_is_false ["enabled"] eq => false,
+    }
+    Runtime {
+        has_base_url ["base_url"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Agg {
+        model_strip ["model"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+    Config {
+        model_strip ["model"] trim true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Creds {
+        command_strip ["command"] trim true false => "",
+    }
+    CustomEntry {
+        api_mode_strip ["api_mode"] trim false true => "",
+        base_url_strip ["base_url"] trim false true => "",
+    }
+    Entry {
+        base_url_strip ["base_url"] trim true true => "",
+        transport_strip ["transport"] trim false true => "",
+    }
+    MainRuntime {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+    ModelCfg {
+        base_url_strip ["base_url"] trim false true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Runtime {
+        api_mode_strip ["api_mode"] trim true true => "",
+    }
+    TaskConfig {
+        base_url_strip ["base_url"] trim true false => "",
+        model_strip ["model"] trim true false => "",
+        provider_strip ["provider"] trim true false => "",
+    }
+    ToolChoice {
+        type_field_lower ["type"] lower true false => "",
+    }
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

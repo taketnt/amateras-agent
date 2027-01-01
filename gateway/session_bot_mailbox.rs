@@ -273,3 +273,10 @@ crate::native::inputs::assign! {
         set_status ["status"] => "queued",
     }
 }
+
+crate::native::inputs::checks! {
+    Current {
+        status_is_ambiguous ["status"] eq => "ambiguous",
+        status_is_not_ambiguous ["status"] ne => "ambiguous",
+    }
+}

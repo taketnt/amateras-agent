@@ -245,3 +245,18 @@ crate::native::inputs::assign! {
         set_swap_used_kib ["swap_used_kib"],
     }
 }
+
+crate::native::inputs::checks! {
+    Evidence {
+        has_oom_kill_seen ["oom_kill_seen"] truthy,
+        has_suspected_oom ["suspected_oom"] truthy,
+        prior_pid_is_not_null ["prior_pid"] ne => null,
+    }
+    Result {
+        has_ok ["ok"] truthy,
+    }
+    Sentinel {
+        phase_is_not_exited ["phase"] ne => "exited",
+        phase_is_not_running ["phase"] ne => "running",
+    }
+}

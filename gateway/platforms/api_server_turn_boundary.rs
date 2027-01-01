@@ -41,3 +41,9 @@ crate::native::inputs::fields! {
         messages_are_turn_suffix ["_messages_are_turn_suffix"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_messages_are_turn_suffix ["_messages_are_turn_suffix"] truthy,
+    }
+}

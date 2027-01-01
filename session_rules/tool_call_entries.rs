@@ -116,6 +116,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Args {
+        name_strip ["name"] trim true true => "",
+    }
+    Raw {
+        name_strip ["name"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

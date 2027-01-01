@@ -240,3 +240,28 @@ crate::native::inputs::assign! {
         set_upscale ["upscale"],
     }
 }
+
+crate::native::inputs::checks! {
+    Caps {
+        has_creative_controls ["creative_controls"] truthy,
+        has_max_reference_images ["max_reference_images"] truthy,
+        has_max_source_images ["max_source_images"] truthy,
+        has_modalities ["modalities"] truthy,
+        has_supports_upscale ["supports_upscale"] truthy,
+        source_image_role_is_style ["source_image_role"] eq => "style",
+    }
+    FalResult {
+        has_upscaled ["upscaled"] truthy,
+    }
+    Info {
+        has_supports_upscale ["supports_upscale"] truthy,
+        source_image_role_is_style ["source_image_role"] eq => "style",
+    }
+    Meta {
+        has_edit_endpoint ["edit_endpoint"] truthy,
+    }
+    Sources {
+        has_image_url ["image_url"] truthy,
+        has_reference_image_urls ["reference_image_urls"] truthy,
+    }
+}

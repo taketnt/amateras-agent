@@ -184,6 +184,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Detail {
+        has_systemd_unit ["systemd_unit"] truthy,
+    }
+    Row {
+        supervisor_is_systemd ["supervisor"] eq => "systemd",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

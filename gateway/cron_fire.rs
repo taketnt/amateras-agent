@@ -238,3 +238,9 @@ crate::native::inputs::assign! {
         set_detached ["detached"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        force_is_true ["force"] eq => true,
+    }
+}

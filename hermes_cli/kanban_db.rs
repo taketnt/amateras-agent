@@ -633,6 +633,15 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    ClaimedPayload {
+        source_status_is_not_review ["source_status"] ne => "review",
+    }
+    Termination {
+        has_termination_attempted ["termination_attempted"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

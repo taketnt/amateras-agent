@@ -501,6 +501,27 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Info {
+        has_url ["url"] truthy,
+    }
+    Manifest {
+        kind_is_not_platform ["kind"] ne => "platform",
+    }
+    Results {
+        failed_step_is_not_null ["failed_step"] ne => null,
+    }
+    Var {
+        has_url ["url"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    RawDefault {
+        provider_strip ["provider"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();

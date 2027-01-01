@@ -83,3 +83,9 @@ crate::native::inputs::fields! {
         reasoning_config,
     }
 }
+
+crate::native::inputs::normalized! {
+    Entry {
+        base_url_strip ["base_url"] trim false true => "",
+    }
+}

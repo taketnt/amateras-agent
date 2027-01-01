@@ -187,3 +187,19 @@ crate::native::inputs::assign! {
         set_unknown ["unknown"],
     }
 }
+
+crate::native::inputs::checks! {
+    Parsed {
+        has_hint ["hint"] truthy,
+        has_unknown ["unknown"] truthy,
+    }
+    Row {
+        has_connected ["connected"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Args {
+        action_strip_lower ["action"] trim_lower true true => "status",
+    }
+}

@@ -143,3 +143,10 @@ crate::native::inputs::fields! {
         timeout,
     }
 }
+
+crate::native::inputs::checks! {
+    Record {
+        devtools_is_not_null ["devtools"] ne => null,
+        has_ephemeral ["ephemeral"] truthy,
+    }
+}

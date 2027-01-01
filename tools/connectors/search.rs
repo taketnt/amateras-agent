@@ -224,3 +224,9 @@ crate::native::inputs::assign! {
         set_names ["names"],
     }
 }
+
+crate::native::inputs::checks! {
+    Schema {
+        source_is_not_native ["source"] ne => "native",
+    }
+}

@@ -309,3 +309,17 @@ crate::native::inputs::assign! {
         set_commands ["commands"],
     }
 }
+
+crate::native::inputs::checks! {
+    LoadedSkill {
+        has_setup_skipped ["setup_skipped"] truthy,
+        has_skill_dir ["skill_dir"] truthy,
+        has_success ["success"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Entry {
+        name_strip ["name"] trim true true => "",
+    }
+}

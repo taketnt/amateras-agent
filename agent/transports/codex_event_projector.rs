@@ -275,3 +275,12 @@ crate::native::inputs::assign! {
         set_status ["status"],
     }
 }
+
+crate::native::inputs::checks! {
+    Fragment {
+        type_is_text ["type"] eq => "text",
+    }
+    Item {
+        has_status ["status"] truthy,
+    }
+}

@@ -46,3 +46,12 @@ crate::native::inputs::edits! {
         pop_source remove ["source"] => null,
     }
 }
+
+crate::native::inputs::checks! {
+    Plan {
+        has_ok ["ok"] truthy,
+    }
+    Result {
+        has_ok ["ok"] truthy,
+    }
+}

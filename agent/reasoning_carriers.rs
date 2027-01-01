@@ -485,6 +485,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Extra {
+        thought_is_true ["thought"] eq => true,
+    }
+    Google {
+        thought_is_true ["thought"] eq => true,
+    }
+    Msg {
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+}
+
 #[cfg(test)]
 mod wire_tests {
     use super::*;

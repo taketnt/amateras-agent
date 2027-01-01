@@ -146,3 +146,9 @@ crate::native::inputs::assign! {
         set_node_options ["NODE_OPTIONS"],
     }
 }
+
+crate::native::inputs::checks! {
+    ProxyCfg {
+        has_enabled ["enabled"] truthy,
+    }
+}

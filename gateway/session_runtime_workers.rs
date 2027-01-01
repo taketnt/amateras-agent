@@ -258,3 +258,9 @@ crate::native::inputs::assign! {
         set_waiting_for_user ["waiting_for_user"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Execution {
+        execution_generation_is_not_null ["execution_generation"] ne => null,
+    }
+}

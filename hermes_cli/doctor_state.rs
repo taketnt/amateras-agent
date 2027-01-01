@@ -251,6 +251,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Deferral {
+        has_futile ["futile"] truthy,
+    }
+    Report {
+        has_repaired ["repaired"] truthy,
+    }
+    Stats {
+        has_fts_rebuild_pending ["fts_rebuild_pending"] truthy,
+        has_fts_storage_upgrade_needed ["fts_storage_upgrade_needed"] truthy,
+        has_fts_teardown_pending ["fts_teardown_pending"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

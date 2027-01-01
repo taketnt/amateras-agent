@@ -76,6 +76,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Merged {
+        title_is_null ["title"] eq => null,
+    }
+}
+
 #[cfg(test)]
 mod sqlite_tests {
     use super::*;

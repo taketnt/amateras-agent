@@ -912,3 +912,15 @@ crate::native::inputs::assign! {
         set_requested_seq ["requested_seq"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        completed_is_not_false ["completed"] ne => false,
+        has_failed ["failed"] truthy,
+        has_interrupted ["interrupted"] truthy,
+        has_pending_steer ["pending_steer"] truthy,
+    }
+    Status {
+        status_is_not_running ["status"] ne => "running",
+    }
+}

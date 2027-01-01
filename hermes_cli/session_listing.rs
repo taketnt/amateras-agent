@@ -252,6 +252,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        has_is_current_session ["is_current_session"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

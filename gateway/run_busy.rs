@@ -318,3 +318,15 @@ crate::native::inputs::assign! {
         set_pending_steer ["pending_steer"],
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        platform_is_not_telegram ["platform"] ne => "telegram",
+    }
+    Result {
+        failure_reason_is_content_policy_blocked ["failure_reason"] eq => "content_policy_blocked",
+    }
+    Summary {
+        has_current_tool ["current_tool"] truthy,
+    }
+}

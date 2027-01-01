@@ -90,3 +90,20 @@ crate::native::inputs::assign! {
         set_status ["status"],
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        has_disabled ["disabled"] truthy,
+        status_is_active ["status"] eq => "active",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Entry {
+        connector_lower ["connector"] lower true true => "",
+    }
+    Row {
+        connector_lower ["connector"] lower true false => "",
+        status_lower ["status"] lower true true => "",
+    }
+}

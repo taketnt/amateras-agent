@@ -120,3 +120,9 @@ crate::native::inputs::fields! {
         parts => {},
     }
 }
+
+crate::native::inputs::normalized! {
+    Args {
+        action_strip ["action"] trim false true => "",
+    }
+}

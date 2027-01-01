@@ -393,3 +393,9 @@ crate::native::inputs::fields! {
         state,
     }
 }
+
+crate::native::inputs::checks! {
+    Current {
+        has_restart_requested ["restart_requested"] truthy,
+    }
+}

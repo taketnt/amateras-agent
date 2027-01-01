@@ -74,6 +74,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    State {
+        portal_base_url_strip ["portal_base_url"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -101,3 +101,12 @@ crate::native::inputs::fields! {
         encrypted_content,
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        type_is_not_compaction ["type"] ne => "compaction",
+    }
+    Msg {
+        type_is_reasoning ["type"] eq => "reasoning",
+    }
+}

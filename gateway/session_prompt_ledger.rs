@@ -343,3 +343,11 @@ crate::native::inputs::assign! {
         set_state ["state"],
     }
 }
+
+crate::native::inputs::checks! {
+    Found {
+        deadline_at_is_not_null ["deadline_at"] ne => null,
+        kind_is_approval ["kind"] eq => "approval",
+        kind_is_not_clarify ["kind"] ne => "clarify",
+    }
+}

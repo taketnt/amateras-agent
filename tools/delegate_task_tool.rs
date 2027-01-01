@@ -174,3 +174,9 @@ crate::native::inputs::assign! {
         set_max_items ["maxItems"],
     }
 }
+
+crate::native::inputs::checks! {
+    Function {
+        name_is_delegate_task ["name"] eq => "delegate_task",
+    }
+}

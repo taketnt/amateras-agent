@@ -289,3 +289,9 @@ crate::native::inputs::fields! {
         order,
     }
 }
+
+crate::native::inputs::checks! {
+    Runtime {
+        provider_is_not_custom ["provider"] ne => "custom",
+    }
+}

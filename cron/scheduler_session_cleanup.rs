@@ -92,6 +92,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Job {
+        workdir_strip ["workdir"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

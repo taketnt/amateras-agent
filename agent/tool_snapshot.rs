@@ -582,3 +582,9 @@ crate::native::inputs::assign! {
         set_memory_names ["memory_names"],
     }
 }
+
+crate::native::inputs::checks! {
+    Identity {
+        has_version ["version"] truthy,
+    }
+}

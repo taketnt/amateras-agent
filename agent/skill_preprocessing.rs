@@ -75,3 +75,9 @@ crate::native::inputs::fields! {
         template_vars => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Entry {
+        trust_level_is_community ["trust_level"] eq => "community",
+    }
+}

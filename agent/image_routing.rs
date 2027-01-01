@@ -203,6 +203,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Vision {
+        provider_lower ["provider"] lower false false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

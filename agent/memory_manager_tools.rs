@@ -99,3 +99,9 @@ crate::native::inputs::selectors! {
         memory ["memory"],
     }
 }
+
+crate::native::inputs::checks! {
+    Schema {
+        type_is_function ["type"] eq => "function",
+    }
+}

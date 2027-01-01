@@ -1042,6 +1042,40 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        exit_reason_is_max_iterations ["exit_reason"] eq => "max_iterations",
+    }
+    Evt {
+        has_context ["context"] truthy,
+        has_error ["error"] truthy,
+        has_git_state_hint ["git_state_hint"] truthy,
+        has_handoff_note ["handoff_note"] truthy,
+        has_hide_transcript_paths ["hide_transcript_paths"] truthy,
+        has_is_batch ["is_batch"] truthy,
+        has_last_known_status ["last_known_status"] truthy,
+        has_output_cut ["output_cut"] truthy,
+        has_sibling_failed ["_sibling_failed"] truthy,
+        has_task_failure_notice ["task_failure_notice"] truthy,
+        has_toolsets ["toolsets"] truthy,
+        role_is_cron_run ["role"] eq => "cron_run",
+        role_is_not_cron_run ["role"] ne => "cron_run",
+        stalled_after_quiet_seconds_is_not_null ["stalled_after_quiet_seconds"] ne => null,
+        type_is_async_delegation ["type"] eq => "async_delegation",
+        type_is_completion ["type"] eq => "completion",
+        type_is_not_async_delegation ["type"] ne => "async_delegation",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Evt {
+        output_strip ["output"] trim true true => "",
+    }
+    Info {
+        goal_strip ["goal"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

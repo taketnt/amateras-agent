@@ -918,6 +918,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Data {
+        custom_css_strip ["customCSS"] trim true false => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

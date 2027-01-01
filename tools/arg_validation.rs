@@ -263,3 +263,10 @@ crate::native::inputs::assign! {
         set_warning ["_warning"],
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        additional_properties_is_not_false ["additionalProperties"] ne => false,
+        has_additional_properties ["additionalProperties"] truthy,
+    }
+}

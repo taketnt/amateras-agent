@@ -133,3 +133,9 @@ crate::native::inputs::selectors! {
         tool_name_or_name ["tool_name", "name"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        role_is_tool ["role"] eq => "tool",
+    }
+}

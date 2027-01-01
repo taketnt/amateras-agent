@@ -187,6 +187,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Raw {
+        category_is_platform ["category"] eq => "platform",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -274,3 +274,21 @@ crate::native::inputs::assign! {
         set_failure_retryable ["failure_retryable"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        completed_is_not_false ["completed"] ne => false,
+        failed_is_true ["failed"] eq => true,
+        interrupted_is_true ["interrupted"] eq => true,
+    }
+    Row {
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_tool ["role"] eq => "tool",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Result {
+        final_response_strip ["final_response"] trim true true => "",
+    }
+}

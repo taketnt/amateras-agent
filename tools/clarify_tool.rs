@@ -111,3 +111,15 @@ crate::native::inputs::assign! {
         set_notice ["notice"],
     }
 }
+
+crate::native::inputs::checks! {
+    Reply {
+        has_notice ["notice"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Item {
+        question_strip ["question"] trim true true => "",
+    }
+}

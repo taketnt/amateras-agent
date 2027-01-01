@@ -627,3 +627,17 @@ crate::native::inputs::assign! {
         set_turn_start ["turn_start"],
     }
 }
+
+crate::native::inputs::checks! {
+    Part {
+        type_is_image_url ["type"] eq => "image_url",
+    }
+    Row {
+        role_is_tool ["role"] eq => "tool",
+    }
+    Value {
+        content_returned_is_false ["content_returned"] eq => false,
+        dedup_is_true ["dedup"] eq => true,
+        guardrail_refusal_is_true ["guardrail_refusal"] eq => true,
+    }
+}

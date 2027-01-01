@@ -342,3 +342,9 @@ crate::native::inputs::assign! {
         set_superseded_by ["superseded_by"],
     }
 }
+
+crate::native::inputs::checks! {
+    WakeEvent {
+        has_edit_path ["edit_path"] truthy,
+    }
+}

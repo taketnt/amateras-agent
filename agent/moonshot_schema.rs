@@ -233,3 +233,9 @@ crate::native::inputs::assign! {
         set_type ["type"] => "object",
     }
 }
+
+crate::native::inputs::checks! {
+    Repaired {
+        type_is_object ["type"] eq => "object",
+    }
+}

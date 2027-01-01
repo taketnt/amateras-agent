@@ -158,3 +158,9 @@ crate::native::inputs::assign! {
         set_kanban_stop_synthetic ["_kanban_stop_synthetic"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    FinalMsg {
+        display_kind_is_hidden ["display_kind"] eq => "hidden",
+    }
+}

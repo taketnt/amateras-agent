@@ -546,3 +546,34 @@ crate::native::inputs::assign! {
         set_refusal_permanent ["_refusal_permanent"],
     }
 }
+
+crate::native::inputs::checks! {
+    Evt {
+        has_automation_identities ["_automation_identities"] truthy,
+        has_platform ["platform"] truthy,
+        has_task_failure_notice ["task_failure_notice"] truthy,
+        type_is_async_delegation ["type"] eq => "async_delegation",
+        type_is_heartbeat ["type"] eq => "heartbeat",
+        type_is_not_async_delegation ["type"] ne => "async_delegation",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Derived {
+        chat_id_strip ["chat_id"] trim false true => "",
+        chat_type_strip_lower ["chat_type"] trim_lower false true => "",
+        platform_strip_lower ["platform"] trim_lower false true => "",
+    }
+    Evt {
+        message_id_strip ["message_id"] trim true true => "",
+        origin_session_id_strip ["origin_session_id"] trim true true => "",
+        parent_session_id_strip ["parent_session_id"] trim true true => "",
+        platform_strip_lower ["platform"] trim_lower true true => "",
+        proven_session_id_strip ["proven_session_id"] trim true true => "",
+        session_key_strip ["session_key"] trim true true => "",
+    }
+    Watcher {
+        message_id_strip ["message_id"] trim true true => "",
+        session_key_strip ["session_key"] trim true true => "",
+    }
+}

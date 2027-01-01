@@ -257,3 +257,15 @@ crate::native::inputs::assign! {
         set_terminal_docker_image_pinned ["TERMINAL_DOCKER_IMAGE_PINNED"],
     }
 }
+
+crate::native::inputs::checks! {
+    ManagedTerminal {
+        docker_image_is_not_null ["docker_image"] ne => null,
+    }
+    RawTerminal {
+        docker_image_is_not_null ["docker_image"] ne => null,
+    }
+    Scope {
+        has_terminal_cwd ["TERMINAL_CWD"] truthy,
+    }
+}

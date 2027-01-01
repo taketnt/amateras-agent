@@ -222,6 +222,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Platform {
+        has_install_hint ["install_hint"] truthy,
+        has_vars ["vars"] truthy,
+        key_is_telegram ["key"] eq => "telegram",
+    }
+    Var {
+        has_is_allowlist ["is_allowlist"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::gateway_setup_service::Backend;

@@ -278,6 +278,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Origin {
+        platform_lower ["platform"] lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

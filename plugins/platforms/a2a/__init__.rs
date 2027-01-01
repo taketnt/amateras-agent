@@ -17,3 +17,9 @@ crate::native::inputs::fields! {
         enabled,
     }
 }
+
+crate::native::inputs::checks! {
+    Extra {
+        has_enabled ["enabled"] truthy,
+    }
+}

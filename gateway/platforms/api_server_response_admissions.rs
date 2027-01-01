@@ -240,3 +240,11 @@ crate::native::inputs::assign! {
         set_walked_from ["walked_from"],
     }
 }
+
+crate::native::inputs::checks! {
+    Body {
+        has_conversation ["conversation"] truthy,
+        has_conversation_history ["conversation_history"] truthy,
+        truncation_is_auto ["truncation"] eq => "auto",
+    }
+}

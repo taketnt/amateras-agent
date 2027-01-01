@@ -377,3 +377,12 @@ crate::native::inputs::fields! {
         tool_call_ids,
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        role_is_not_user ["role"] ne => "user",
+    }
+    Now {
+        type_is_text ["type"] eq => "text",
+    }
+}

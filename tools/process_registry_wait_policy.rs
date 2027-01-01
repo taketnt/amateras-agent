@@ -176,3 +176,11 @@ crate::native::inputs::assign! {
         set_timeout_note ["timeout_note"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        status_is_not_interrupted ["status"] ne => "interrupted",
+        status_is_running ["status"] eq => "running",
+        status_is_timeout ["status"] eq => "timeout",
+    }
+}

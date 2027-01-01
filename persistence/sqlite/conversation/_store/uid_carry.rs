@@ -281,3 +281,12 @@ crate::native::inputs::assign! {
         set_timestamp ["timestamp"],
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        row_id_is_null ["_row_id"] eq => null,
+    }
+    Msg {
+        row_id_is_not_null ["_row_id"] ne => null,
+    }
+}

@@ -343,3 +343,25 @@ crate::native::inputs::assign! {
         set_turn_started_at ["turn_started_at"] => null,
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        content_is_not_null ["content"] ne => null,
+        has_display_kind ["display_kind"] truthy,
+        role_is_not_user ["role"] ne => "user",
+        role_is_user ["role"] eq => "user",
+    }
+    Projected {
+        has_display_kind ["display_kind"] truthy,
+    }
+    Session {
+        source_is_cron ["source"] eq => "cron",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Session {
+        cwd_strip ["cwd"] trim false true => "",
+        source_strip_lower ["source"] trim_lower true true => "",
+    }
+}

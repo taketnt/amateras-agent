@@ -322,6 +322,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Held {
+        has_lease ["lease"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

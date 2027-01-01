@@ -120,3 +120,9 @@ crate::native::inputs::fields! {
 
 pub const RETRY_SECONDS: f64 = 3600.0;
 pub const RETRY_MAX_SECONDS: f64 = 7.0 * 24.0 * 3600.0;
+
+crate::native::inputs::checks! {
+    Record {
+        state_is_not_failed ["state"] ne => "failed",
+    }
+}

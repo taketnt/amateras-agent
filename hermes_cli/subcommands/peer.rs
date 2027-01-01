@@ -343,3 +343,9 @@ crate::native::inputs::assign! {
         set_bot_peers ["bot_peers"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Session {
+        title_strip ["title"] trim false true => "",
+    }
+}

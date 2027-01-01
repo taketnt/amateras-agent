@@ -252,3 +252,10 @@ crate::native::inputs::selectors! {
         current_tasks_or_leased_rooms ["current_tasks", "leased_rooms"],
     }
 }
+
+crate::native::inputs::checks! {
+    Status {
+        has_current_tasks ["current_tasks"] truthy,
+        has_leased_rooms ["leased_rooms"] truthy,
+    }
+}

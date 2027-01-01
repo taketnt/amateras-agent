@@ -77,3 +77,12 @@ crate::native::inputs::assign! {
         set_turn_started_at ["turn_started_at"] => null,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        expected_generation_is_not_null ["expected_generation"] ne => null,
+    }
+    Row {
+        turn_started_at_is_not_null ["turn_started_at"] ne => null,
+    }
+}

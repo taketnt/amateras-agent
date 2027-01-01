@@ -492,3 +492,16 @@ crate::native::inputs::fields! {
         epoch,
     }
 }
+
+crate::native::inputs::checks! {
+    Adopted {
+        compaction_prompt_is_true ["compaction_prompt"] eq => true,
+        dispatch_receipts_is_true ["dispatch_receipts"] eq => true,
+        publish_excluded_tail_ids_is_true ["publish_excluded_tail_ids"] eq => true,
+        status_is_not_running ["status"] ne => "running",
+        turn_clock_is_true ["turn_clock"] eq => true,
+    }
+    State {
+        in_flight_is_true ["in_flight"] eq => true,
+    }
+}

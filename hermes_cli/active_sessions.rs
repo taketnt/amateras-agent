@@ -208,6 +208,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        track_liveness_is_true ["track_liveness"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

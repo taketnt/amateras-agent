@@ -77,3 +77,9 @@ crate::native::inputs::assign! {
         set_said ["said"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Answer {
+        said_strip ["said"] trim true true => "",
+    }
+}

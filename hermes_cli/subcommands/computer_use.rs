@@ -156,3 +156,9 @@ crate::native::inputs::fields! {
         version || "",
     }
 }
+
+crate::native::inputs::checks! {
+    Contract {
+        has_ready ["ready"] truthy,
+    }
+}

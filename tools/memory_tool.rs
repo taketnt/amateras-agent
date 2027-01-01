@@ -195,3 +195,12 @@ crate::native::inputs::assign! {
         set_enum ["enum"],
     }
 }
+
+crate::native::inputs::checks! {
+    Payload {
+        action_is_batch ["action"] eq => "batch",
+    }
+    Result {
+        has_success ["success"] truthy,
+    }
+}

@@ -305,3 +305,10 @@ crate::native::inputs::assign! {
         set_soul ["soul"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Data {
+        description_strip ["description"] trim true true => "",
+        display_name_strip ["display_name"] trim true true => "",
+    }
+}

@@ -164,3 +164,10 @@ crate::native::inputs::selectors! {
         unattended ["unattended"],
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        finite_is_not_true ["finite"] ne => true,
+        has_unattended ["unattended"] truthy,
+    }
+}

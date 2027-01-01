@@ -85,6 +85,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Args {
+        data_strip ["data"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tool_path_tests {
     use super::*;

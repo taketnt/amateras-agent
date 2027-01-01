@@ -148,6 +148,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Item {
+        id_strip ["id"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

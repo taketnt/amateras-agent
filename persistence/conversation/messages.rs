@@ -1938,6 +1938,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Metadata {
+        has_delegation_id ["delegation_id"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

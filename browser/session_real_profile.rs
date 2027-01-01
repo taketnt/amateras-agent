@@ -61,6 +61,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Saved {
+        has_use_real_profile ["use_real_profile"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

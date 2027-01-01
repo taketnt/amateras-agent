@@ -233,6 +233,16 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Data {
+        has_error ["error"] truthy,
+        has_replay_gap ["replay_gap"] truthy,
+    }
+    Kwargs {
+        has_tool_call_id ["tool_call_id"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

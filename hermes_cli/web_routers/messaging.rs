@@ -240,3 +240,29 @@ crate::native::inputs::assign! {
         set_whatsapp_setup ["whatsapp_setup"],
     }
 }
+
+crate::native::inputs::checks! {
+    Answer {
+        has_error ["error"] truthy,
+        has_pending ["pending"] truthy,
+    }
+    Payload {
+        has_error_message ["error_message"] truthy,
+    }
+    RuntimePlatform {
+        has_mirrored_from ["mirrored_from"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Payload {
+        bot_username_strip ["bot_username"] trim true true => "",
+        event_strip ["event"] trim true true => "",
+        qr_strip ["qr"] trim true true => "",
+        status_strip ["status"] trim true true => "",
+    }
+    User {
+        id_strip ["id"] trim true true => "",
+        name_strip ["name"] trim true true => "",
+    }
+}

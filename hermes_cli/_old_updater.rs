@@ -94,6 +94,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Completed {
+        has_receipt_handled ["receipt_handled"] truthy,
+        has_resume_handled ["resume_handled"] truthy,
+        serves_handled_is_true ["serves_handled"] eq => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

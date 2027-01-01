@@ -142,3 +142,10 @@ crate::native::inputs::assign! {
         set_warning ["warning"] => "This tab switch could not be saved to the chat.",
     }
 }
+
+crate::native::inputs::checks! {
+    Surface {
+        has_interrupted ["interrupted"] truthy,
+        surface_is_hud ["surface"] eq => "hud",
+    }
+}

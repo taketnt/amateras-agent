@@ -137,3 +137,9 @@ crate::native::inputs::assign! {
         set_waited ["waited"],
     }
 }
+
+crate::native::inputs::checks! {
+    Args {
+        action_is_not_wait ["action"] ne => "wait",
+    }
+}

@@ -53,3 +53,9 @@ crate::native::inputs::required! {
         profile,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        has_profile ["profile"] truthy,
+    }
+}

@@ -530,3 +530,13 @@ crate::native::inputs::assign! {
         set_annotations ["annotations"],
     }
 }
+
+crate::native::inputs::checks! {
+    Normalized {
+        type_is_object ["type"] eq => "object",
+    }
+    Repaired {
+        has_type ["type"] truthy,
+        type_is_object ["type"] eq => "object",
+    }
+}

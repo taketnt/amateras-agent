@@ -91,3 +91,13 @@ crate::native::inputs::assign! {
         set_state ["state"],
     }
 }
+
+crate::native::inputs::checks! {
+    Rec {
+        has_pinned ["pinned"] truthy,
+    }
+    Record {
+        agent_created_is_true ["agent_created"] eq => true,
+        created_by_is_agent ["created_by"] eq => "agent",
+    }
+}

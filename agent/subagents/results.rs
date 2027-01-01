@@ -350,3 +350,19 @@ crate::native::inputs::assign! {
         set_summary_truncated ["summary_truncated"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_not_tool ["role"] ne => "tool",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Item {
+        status_lower ["status"] lower true true => "unknown",
+    }
+    Parsed {
+        status_strip_lower ["status"] trim_lower true true => "",
+    }
+}

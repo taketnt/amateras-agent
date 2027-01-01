@@ -194,3 +194,12 @@ crate::native::inputs::assign! {
         set_tool_calls ["tool_calls"],
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        compressed_summary_is_true ["_compressed_summary"] eq => true,
+        has_compressed_summary ["_compressed_summary"] truthy,
+        has_content_truncated ["content_truncated"] truthy,
+        has_observed ["observed"] truthy,
+    }
+}

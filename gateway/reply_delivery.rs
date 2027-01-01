@@ -365,3 +365,13 @@ crate::native::inputs::assign! {
         set_display_metadata ["display_metadata"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_response_previewed ["response_previewed"] truthy,
+        has_silence_turn_id ["silence_turn_id"] truthy,
+    }
+    Value {
+        silenced_is_true ["silenced"] eq => true,
+    }
+}

@@ -290,6 +290,34 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Results {
+        failed_step_is_not_null ["failed_step"] ne => null,
+    }
+    Runtime {
+        has_command ["command"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Block {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Entry {
+        name_strip ["name"] trim true true => "",
+        provider_key_strip ["provider_key"] trim true true => "",
+    }
+    ModelCfg {
+        base_url_strip ["base_url"] trim true true => "",
+        key_env_strip ["key_env"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+    }
+    ModelSection {
+        base_url_strip ["base_url"] trim true true => "",
+        provider_strip ["provider"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

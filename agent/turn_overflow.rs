@@ -342,3 +342,9 @@ crate::native::inputs::assign! {
         set_compression_exhausted ["compression_exhausted"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        role_is_user ["role"] eq => "user",
+    }
+}

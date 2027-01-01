@@ -156,3 +156,13 @@ crate::native::inputs::assign! {
         set_cdp_url ["cdp_url"],
     }
 }
+
+crate::native::inputs::checks! {
+    Features {
+        has_lightpanda ["lightpanda"] truthy,
+        has_sandbox ["sandbox"] truthy,
+    }
+    SessionInfo {
+        has_cdp_url ["cdp_url"] truthy,
+    }
+}

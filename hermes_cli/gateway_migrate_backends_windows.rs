@@ -173,6 +173,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Caller {
+        has_elevated ["elevated"] truthy,
+    }
+    Proc {
+        elevated_is_null ["elevated"] eq => null,
+        has_elevated ["elevated"] truthy,
+    }
+    Rec {
+        unit_file_state_is_disabled ["unit_file_state"] eq => "disabled",
+        unit_file_state_is_not_disabled ["unit_file_state"] ne => "disabled",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -224,3 +224,22 @@ crate::native::inputs::fields! {
         requested_provider || "",
     }
 }
+
+crate::native::inputs::checks! {
+    Route {
+        fallback_providers_is_not_null ["fallback_providers"] ne => null,
+        has_profile ["profile"] truthy,
+    }
+    Rt {
+        provider_is_custom ["provider"] eq => "custom",
+    }
+}
+
+crate::native::inputs::normalized! {
+    ModelCfg {
+        provider_strip ["provider"] trim true true => "",
+    }
+    Rt {
+        requested_provider_strip ["requested_provider"] trim true true => "",
+    }
+}

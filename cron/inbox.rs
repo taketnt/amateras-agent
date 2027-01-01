@@ -134,6 +134,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        has_execution_id ["execution_id"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -760,3 +760,21 @@ crate::native::inputs::fields! {
         source,
     }
 }
+
+crate::native::inputs::checks! {
+    Current {
+        end_reason_is_compression ["end_reason"] eq => "compression",
+        end_reason_is_not_compression ["end_reason"] ne => "compression",
+    }
+    Parent {
+        end_reason_is_compression ["end_reason"] eq => "compression",
+        end_reason_is_not_compression ["end_reason"] ne => "compression",
+        source_is_not_tool ["source"] ne => "tool",
+    }
+    Row {
+        source_is_tool ["source"] eq => "tool",
+    }
+    Session {
+        source_is_not_tool ["source"] ne => "tool",
+    }
+}

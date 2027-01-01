@@ -394,3 +394,16 @@ crate::native::inputs::assign! {
         set_api_content ["api_content"],
     }
 }
+
+crate::native::inputs::checks! {
+    Function {
+        name_is_memory ["name"] eq => "memory",
+    }
+    Message {
+        role_is_tool ["role"] eq => "tool",
+        role_is_user ["role"] eq => "user",
+    }
+    Result {
+        has_success ["success"] truthy,
+    }
+}

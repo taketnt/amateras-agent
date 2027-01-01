@@ -111,3 +111,20 @@ crate::native::inputs::assign! {
         set_dependencies_installed ["dependencies_installed"],
     }
 }
+
+crate::native::inputs::checks! {
+    Field {
+        has_required ["required"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Dep {
+        check_strip ["check"] trim true true => "",
+        install_strip ["install"] trim true true => "",
+    }
+    Raw {
+        key_strip ["key"] trim true true => "",
+        type_field_strip_lower ["type"] trim_lower false true => "",
+    }
+}

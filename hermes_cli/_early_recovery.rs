@@ -438,6 +438,17 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Fields {
+        foreign_lock_strip ["foreign_lock"] trim false false => "",
+        git_strip ["git"] trim false false => "",
+        pre_strip ["pre"] trim false false => "",
+        ref_field_strip ["ref"] trim false false => "",
+        rollback_strip ["rollback"] trim false false => "",
+        stash_strip ["stash"] trim false false => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

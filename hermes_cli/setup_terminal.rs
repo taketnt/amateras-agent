@@ -372,6 +372,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Terminal {
+        has_vercel_runtime ["vercel_runtime"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

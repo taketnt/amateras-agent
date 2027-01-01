@@ -355,3 +355,26 @@ crate::native::inputs::assign! {
         set_user_text ["user_text"],
     }
 }
+
+crate::native::inputs::checks! {
+    Event {
+        has_channel_context ["channel_context"] truthy,
+        has_reply_to_message_id ["reply_to_message_id"] truthy,
+        has_reply_to_text ["reply_to_text"] truthy,
+    }
+    Params {
+        reply_to_is_not_null ["reply_to"] ne => null,
+    }
+    Payload {
+        has_local_automation_v1 ["local_automation_v1"] truthy,
+    }
+    Row {
+        has_batch_ids ["batch_ids"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Source {
+        chat_type_strip_lower ["chat_type"] trim_lower true true => "",
+    }
+}

@@ -160,3 +160,10 @@ crate::native::inputs::fields! {
         output || "",
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        has_created ["created"] truthy,
+        heartbeat_is_resume ["heartbeat"] eq => "resume",
+    }
+}

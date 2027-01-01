@@ -531,3 +531,13 @@ crate::native::inputs::assign! {
         set_cache_control ["cache_control"],
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        role_is_system ["role"] eq => "system",
+    }
+    Msg {
+        role_is_not_user ["role"] ne => "user",
+        role_is_tool ["role"] eq => "tool",
+    }
+}

@@ -248,6 +248,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Answer {
+        has_changed ["changed"] truthy,
+        has_installing ["installing"] truthy,
+        has_pending ["pending"] truthy,
+        reason_is_config_unreadable ["reason"] eq => "config_unreadable",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

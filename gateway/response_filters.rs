@@ -329,3 +329,12 @@ crate::native::inputs::selectors! {
         disk ["disk"],
     }
 }
+
+crate::native::inputs::checks! {
+    AgentResult {
+        completed_is_not_false ["completed"] ne => false,
+    }
+    Result {
+        tools_may_have_run_is_true ["tools_may_have_run"] eq => true,
+    }
+}

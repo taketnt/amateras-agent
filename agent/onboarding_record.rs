@@ -360,6 +360,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Section {
+        run_is_not_false ["run"] ne => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

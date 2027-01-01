@@ -362,3 +362,19 @@ crate::native::inputs::assign! {
         set_display_metadata ["display_metadata"],
     }
 }
+
+crate::native::inputs::checks! {
+    AssistantMsg {
+        display_kind_is_hidden ["display_kind"] eq => "hidden",
+        has_display_kind ["display_kind"] truthy,
+    }
+    FinalMsg {
+        display_kind_is_hidden ["display_kind"] eq => "hidden",
+    }
+    Item {
+        type_is_not_message ["type"] ne => "message",
+    }
+    Part {
+        type_is_output_text ["type"] eq => "output_text",
+    }
+}

@@ -742,3 +742,16 @@ crate::native::inputs::fields! {
         timestamp,
     }
 }
+
+crate::native::inputs::checks! {
+    Message {
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+        role_is_not_assistant ["role"] ne => "assistant",
+        role_is_not_tool ["role"] ne => "tool",
+        role_is_not_user ["role"] ne => "user",
+    }
+    Msg {
+        role_is_tool ["role"] eq => "tool",
+    }
+}

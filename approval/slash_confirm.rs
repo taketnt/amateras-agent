@@ -183,3 +183,10 @@ crate::native::inputs::fields! {
         approvals,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        always_is_true ["always"] eq => true,
+        confirm_is_true ["confirm"] eq => true,
+    }
+}

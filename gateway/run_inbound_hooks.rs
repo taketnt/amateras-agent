@@ -242,3 +242,14 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::normalized! {
+    HookResult {
+        command_name_strip ["command_name"] trim true false => "",
+        decision_strip_lower ["decision"] trim_lower true false => "",
+        raw_args_strip ["raw_args"] trim true false => "",
+    }
+    Qcmd {
+        target_strip ["target"] trim false true => "",
+    }
+}

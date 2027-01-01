@@ -490,6 +490,20 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Msg {
+        has_tool_calls ["tool_calls"] truthy,
+        role_is_assistant ["role"] eq => "assistant",
+    }
+    Nxt {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+    Row {
+        has_db_persisted ["_db_persisted"] truthy,
+        role_is_not_tool ["role"] ne => "tool",
+    }
+}
+
 #[cfg(test)]
 mod wire_ownership_tests {
     use super::*;

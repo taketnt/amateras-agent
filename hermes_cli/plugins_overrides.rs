@@ -176,6 +176,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Plugin {
+        source_is_not_bundled ["source"] ne => "bundled",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

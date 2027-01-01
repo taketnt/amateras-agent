@@ -75,6 +75,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        has_cleared_memory_provider ["cleared_memory_provider"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

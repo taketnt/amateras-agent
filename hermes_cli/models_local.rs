@@ -393,6 +393,19 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Cfg {
+        url_strip ["url"] trim false true => "",
+    }
+    Item {
+        name_strip ["name"] trim false true => "",
+    }
+    Raw {
+        id_strip ["id"] trim false true => "",
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

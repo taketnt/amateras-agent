@@ -264,6 +264,38 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        native_catalog_is_true ["native_catalog"] eq => true,
+        tools_is_false ["tools"] eq => false,
+    }
+    Page {
+        has_more_is_not_true ["has_more"] ne => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Creds {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+    Entry {
+        inference_base_url_strip ["inference_base_url"] trim false true => "",
+    }
+    Item {
+        id_strip ["id"] trim true true => "",
+    }
+    ModelCfg {
+        base_url_strip ["base_url"] trim true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Runtime {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+    State {
+        portal_base_url_strip ["portal_base_url"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

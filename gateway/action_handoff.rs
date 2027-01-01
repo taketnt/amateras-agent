@@ -110,3 +110,9 @@ crate::native::inputs::required! {
         spawner,
     }
 }
+
+crate::native::inputs::checks! {
+    Record {
+        successor_is_null ["successor"] eq => null,
+    }
+}

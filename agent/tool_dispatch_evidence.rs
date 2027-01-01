@@ -42,3 +42,9 @@ crate::native::inputs::fields! {
         before_handler,
     }
 }
+
+crate::native::inputs::checks! {
+    Asked {
+        before_handler_is_true ["before_handler"] eq => true,
+    }
+}

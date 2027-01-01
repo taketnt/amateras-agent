@@ -263,6 +263,19 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Receipt {
+        outcome_is_cancelled ["outcome"] eq => "cancelled",
+        outcome_is_interrupted ["outcome"] eq => "interrupted",
+        status_is_queued ["status"] eq => "queued",
+        status_is_started ["status"] eq => "started",
+        status_is_terminal ["status"] eq => "terminal",
+    }
+    Row {
+        status_is_queued ["status"] eq => "queued",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

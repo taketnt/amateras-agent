@@ -49,3 +49,15 @@ crate::native::inputs::fields! {
         enabled,
     }
 }
+
+crate::native::inputs::checks! {
+    ReasoningConfig {
+        enabled_is_false ["enabled"] eq => false,
+    }
+}
+
+crate::native::inputs::normalized! {
+    ReasoningConfig {
+        effort_strip_lower ["effort"] trim_lower false true => "",
+    }
+}

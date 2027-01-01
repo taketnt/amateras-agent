@@ -455,3 +455,9 @@ crate::native::inputs::assign! {
         set_session_id ["session_id"],
     }
 }
+
+crate::native::inputs::checks! {
+    Owner {
+        role_is_assistant ["role"] eq => "assistant",
+    }
+}

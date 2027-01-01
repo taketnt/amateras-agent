@@ -395,3 +395,12 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::checks! {
+    Fallback {
+        has_success ["success"] truthy,
+    }
+    Result {
+        has_success ["success"] truthy,
+    }
+}

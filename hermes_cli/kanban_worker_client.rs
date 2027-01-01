@@ -386,6 +386,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        has_last_output ["last_output"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -279,6 +279,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Plan {
+        kind_is_not_usage_window ["kind"] ne => "usage_window",
+    }
+    Policy {
+        display_mode_is_not_persistent ["display_mode"] ne => "persistent",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

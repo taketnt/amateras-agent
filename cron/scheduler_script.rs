@@ -153,6 +153,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Schedule {
+        kind_is_once ["kind"] eq => "once",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

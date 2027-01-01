@@ -197,3 +197,15 @@ crate::native::inputs::assign! {
         set_script ["script"],
     }
 }
+
+crate::native::inputs::checks! {
+    Started {
+        has_replayed ["replayed"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Form {
+        force_strip_lower ["force"] trim_lower true true => "",
+    }
+}

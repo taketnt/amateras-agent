@@ -185,6 +185,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Info {
+        has_description ["description"] truthy,
+        has_instruction ["instruction"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

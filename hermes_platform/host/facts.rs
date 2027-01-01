@@ -295,6 +295,12 @@ crate::native::inputs::selectors! {
     }
 }
 
+crate::native::inputs::checks! {
+    Fields {
+        has_vendor_id ["vendor_id"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

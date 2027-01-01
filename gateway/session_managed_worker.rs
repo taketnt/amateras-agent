@@ -363,3 +363,26 @@ crate::native::inputs::assign! {
         set_stop_generation ["stop_generation"],
     }
 }
+
+crate::native::inputs::checks! {
+    Accepted {
+        failure_reason_is_not_content_policy_blocked ["failure_reason"] ne => "content_policy_blocked",
+        has_interrupted ["interrupted"] truthy,
+        turn_exit_reason_is_context_compression_timeout ["turn_exit_reason"] eq => "context_compression_timeout",
+    }
+    Flags {
+        preapproved_is_false ["preapproved"] eq => false,
+    }
+    Frame {
+        type_is_not_schedule_outcome ["type"] ne => "schedule_outcome",
+    }
+    Live {
+        command_allowlist_is_not_null ["command_allowlist"] ne => null,
+    }
+    Request {
+        provider_is_not_custom ["provider"] ne => "custom",
+    }
+    Turn {
+        has_preapproved ["preapproved"] truthy,
+    }
+}

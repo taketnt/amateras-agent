@@ -109,3 +109,10 @@ crate::native::inputs::fields! {
         descriptor_key,
     }
 }
+
+crate::native::inputs::checks! {
+    Options {
+        has_context_register ["context_register"] truthy,
+        has_descriptor_key ["descriptor_key"] truthy,
+    }
+}

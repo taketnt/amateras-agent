@@ -196,6 +196,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        has_valid ["valid"] truthy,
+        valid_is_null ["valid"] eq => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::update_cmd_config::{Check, Migration};

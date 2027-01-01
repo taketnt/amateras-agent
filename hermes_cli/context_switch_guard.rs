@@ -161,6 +161,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    ModelCfg {
+        context_length_is_not_null ["context_length"] ne => null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

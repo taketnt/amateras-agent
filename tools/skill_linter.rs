@@ -94,3 +94,16 @@ crate::native::inputs::fields! {
         platforms,
     }
 }
+
+crate::native::inputs::checks! {
+    Frontmatter {
+        has_platforms ["platforms"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Frontmatter {
+        description_strip ["description"] trim true false => "",
+        name_strip ["name"] trim true false => "",
+    }
+}

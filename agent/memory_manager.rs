@@ -589,3 +589,11 @@ crate::native::inputs::assign! {
         set_max_chars ["max_chars"],
     }
 }
+
+crate::native::inputs::checks! {
+    Result {
+        staged_is_not_true ["staged"] ne => true,
+        success_is_true ["success"] eq => true,
+        unchanged_is_true ["unchanged"] eq => true,
+    }
+}

@@ -295,6 +295,20 @@ crate::native::inputs::edits! {
     }
 }
 
+crate::native::inputs::checks! {
+    Detail {
+        has_isolated ["isolated"] truthy,
+    }
+    Entry {
+        purpose_is_not_mcp_helper ["purpose"] ne => "mcp-helper",
+        spawner_pid_is_null ["spawner_pid"] eq => null,
+    }
+    Identity {
+        native_bootstrap_is_true ["native_bootstrap"] eq => true,
+        provider_is_local ["provider"] eq => "local",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

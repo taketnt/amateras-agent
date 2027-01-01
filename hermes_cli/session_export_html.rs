@@ -187,6 +187,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Part {
+        type_is_image_url ["type"] eq => "image_url",
+        type_is_text ["type"] eq => "text",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -88,3 +88,25 @@ crate::native::inputs::fields! {
         provider_key || "",
     }
 }
+
+crate::native::inputs::checks! {
+    Snap {
+        provider_is_openrouter ["provider"] eq => "openrouter",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Entry {
+        key_cmd_strip ["key_cmd"] trim true true => "",
+        name_strip ["name"] trim true true => "",
+    }
+    Model {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+    Owner {
+        provider_key_strip ["provider_key"] trim true true => "",
+    }
+    Snap {
+        requested_provider_strip_lower ["requested_provider"] trim_lower true true => "openrouter",
+    }
+}

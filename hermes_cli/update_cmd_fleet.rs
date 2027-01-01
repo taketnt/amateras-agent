@@ -280,6 +280,34 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        state_is_stale ["state"] eq => "stale",
+    }
+    GatewayRestart {
+        has_incomplete ["incomplete"] truthy,
+        has_phase_error ["phase_error"] truthy,
+    }
+    Record {
+        has_active_work ["active_work"] truthy,
+    }
+    Row {
+        state_is_current ["state"] eq => "current",
+        state_is_not_current ["state"] ne => "current",
+    }
+    Runtime {
+        has_stopped_unmapped ["stopped_unmapped"] truthy,
+        kind_is_gateway ["kind"] eq => "gateway",
+        kind_is_not_gateway ["kind"] ne => "gateway",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Fields {
+        expected_sha_strip ["expected_sha"] trim false false => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

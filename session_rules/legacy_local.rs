@@ -209,6 +209,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        source_is_desktop ["source"] eq => "desktop",
+        source_is_gui ["source"] eq => "gui",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

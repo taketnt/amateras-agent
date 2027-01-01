@@ -205,3 +205,9 @@ crate::native::inputs::fields! {
         total_tokens || 0,
     }
 }
+
+crate::native::inputs::normalized! {
+    Info {
+        model_strip ["model"] trim true true => "",
+    }
+}

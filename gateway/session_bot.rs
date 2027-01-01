@@ -750,3 +750,19 @@ crate::native::inputs::assign! {
         set_status ["status"] => "claimed",
     }
 }
+
+crate::native::inputs::checks! {
+    Notification {
+        presentation_is_notice ["presentation"] eq => "notice",
+    }
+    Record {
+        has_admission_id ["admission_id"] truthy,
+        refused_is_true ["refused"] eq => true,
+        status_is_ambiguous ["status"] eq => "ambiguous",
+        status_is_canonical ["status"] eq => "canonical",
+        status_is_not_failed ["status"] ne => "failed",
+    }
+    Row {
+        source_is_desktop ["source"] eq => "desktop",
+    }
+}

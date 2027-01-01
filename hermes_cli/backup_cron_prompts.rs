@@ -198,6 +198,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        has_no_agent ["no_agent"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Job {
+        name_strip ["name"] trim true false => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

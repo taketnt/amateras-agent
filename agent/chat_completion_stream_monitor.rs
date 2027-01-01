@@ -332,6 +332,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Result {
+        has_partial_tool_names ["partial_tool_names"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod stream_wait_tests {
     use super::*;

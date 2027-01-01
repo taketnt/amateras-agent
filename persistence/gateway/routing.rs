@@ -389,6 +389,18 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Config {
+        model_strip ["model"] trim true true => "",
+    }
+    Lock {
+        model_strip ["model"] trim true true => "",
+    }
+    Nested {
+        model_strip ["model"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

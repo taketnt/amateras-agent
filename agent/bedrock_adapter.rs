@@ -1104,3 +1104,34 @@ crate::native::inputs::assign! {
         set_tool_config ["toolConfig"],
     }
 }
+
+crate::native::inputs::checks! {
+    Profile {
+        status_is_not_active ["status"] ne => "ACTIVE",
+    }
+    Reasoning {
+        has_redacted_content_base64 ["redactedContentBase64"] truthy,
+    }
+    ReasoningConfig {
+        enabled_is_false ["enabled"] eq => false,
+    }
+}
+
+crate::native::inputs::normalized! {
+    EnvMap {
+        aws_default_region_strip ["AWS_DEFAULT_REGION"] trim false false => "",
+        aws_region_strip ["AWS_REGION"] trim false false => "",
+    }
+    Gr {
+        trace_lower ["trace"] lower true false => "",
+    }
+    Profile {
+        inference_profile_id_strip ["inferenceProfileId"] trim false true => "",
+    }
+    ReasoningConfig {
+        effort_lower ["effort"] lower true false => "medium",
+    }
+    Summary {
+        model_id_strip ["modelId"] trim false true => "",
+    }
+}

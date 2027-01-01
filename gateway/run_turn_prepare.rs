@@ -480,3 +480,19 @@ crate::native::inputs::assign! {
         set_fallback_active ["fallback_active"],
     }
 }
+
+crate::native::inputs::checks! {
+    EventMetadata {
+        has_gateway_session_strict ["gateway_session_strict"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    EventMetadata {
+        gateway_session_id_strip ["gateway_session_id"] trim true true => "",
+        gateway_session_key_strip ["gateway_session_key"] trim true true => "",
+    }
+    Override {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+}

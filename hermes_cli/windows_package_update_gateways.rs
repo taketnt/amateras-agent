@@ -372,6 +372,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Entry {
+        has_idle_exit ["idle_exit"] truthy,
+        has_sessions_only ["sessions_only"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

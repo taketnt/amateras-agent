@@ -718,3 +718,14 @@ crate::native::inputs::assign! {
         set_was_active ["was_active"],
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        has_archived ["archived"] truthy,
+        has_auto_archived ["auto_archived"] truthy,
+        has_expiry_finalized ["expiry_finalized"] truthy,
+        has_hidden ["hidden"] truthy,
+        has_pinned ["pinned"] truthy,
+        has_unread ["unread"] truthy,
+    }
+}

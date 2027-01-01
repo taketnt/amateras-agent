@@ -348,6 +348,26 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Probe {
+        has_resolved_base_url ["resolved_base_url"] truthy,
+        has_used_fallback ["used_fallback"] truthy,
+        models_is_not_null ["models"] ne => null,
+    }
+}
+
+crate::native::inputs::normalized! {
+    CurrentModelCfg {
+        api_mode_strip ["api_mode"] trim true true => "",
+    }
+    Entry {
+        model_strip ["model"] trim false true => "",
+    }
+    ProviderInfo {
+        provider_key_strip ["provider_key"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

@@ -149,3 +149,11 @@ crate::native::inputs::fields! {
         base_url,
     }
 }
+
+crate::native::inputs::normalized! {
+    Rt {
+        model_strip ["model"] trim true true => "",
+        provider_strip ["provider"] trim true true => "",
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+}

@@ -257,3 +257,11 @@ crate::native::inputs::assign! {
         set_uid ["uid"],
     }
 }
+
+crate::native::inputs::checks! {
+    Ctx {
+        has_tracer_pid ["tracer_pid"] truthy,
+        planned_stop_marker_is_not_null ["planned_stop_marker"] ne => null,
+        takeover_marker_is_not_null ["takeover_marker"] ne => null,
+    }
+}

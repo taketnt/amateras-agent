@@ -320,6 +320,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Data {
+        description_strip ["description"] trim true true => "",
+        instruction_strip ["instruction"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

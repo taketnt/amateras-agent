@@ -407,3 +407,9 @@ crate::native::inputs::assign! {
         set_profile_homes ["profile_homes"],
     }
 }
+
+crate::native::inputs::checks! {
+    Ba {
+        has_username ["username"] truthy,
+    }
+}

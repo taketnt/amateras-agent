@@ -137,6 +137,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Entry {
+        key_env_strip ["key_env"] trim false true => "",
+        name_strip ["name"] trim false true => "",
+        provider_key_strip ["provider_key"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -379,6 +379,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        has_downloaded ["downloaded"] truthy,
+    }
+    Running {
+        pause_is_null ["pause"] eq => null,
+    }
+    View {
+        eta_seconds_is_not_null ["eta_seconds"] ne => null,
+        has_bytes_per_sec ["bytes_per_sec"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

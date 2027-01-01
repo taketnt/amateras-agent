@@ -64,3 +64,9 @@ crate::native::inputs::fields! {
         replay_coalesce_deltas,
     }
 }
+
+crate::native::inputs::checks! {
+    DashCfg {
+        replay_coalesce_deltas_is_not_false ["replay_coalesce_deltas"] ne => false,
+    }
+}

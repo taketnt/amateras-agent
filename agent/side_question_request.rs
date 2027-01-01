@@ -125,3 +125,9 @@ crate::native::inputs::edits! {
         pop_cache_control remove ["cache_control"] => null,
     }
 }
+
+crate::native::inputs::normalized! {
+    Reasoning {
+        effort_lower ["effort"] lower true true => "",
+    }
+}

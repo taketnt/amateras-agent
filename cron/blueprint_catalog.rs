@@ -1435,6 +1435,20 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Values {
+        has_schedule ["schedule"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Values {
+        day_lower ["day"] lower true false => "",
+        interval_min_strip ["interval_min"] trim true false => "",
+        recurrence_lower ["recurrence"] lower true false => "everyday",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

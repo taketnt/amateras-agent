@@ -656,3 +656,19 @@ crate::native::inputs::assign! {
         set_route ["route"],
     }
 }
+
+crate::native::inputs::checks! {
+    Kwargs {
+        has_durable_approvals ["durable_approvals"] truthy,
+        has_relay_metadata ["relay_metadata"] truthy,
+        has_request_id ["request_id"] truthy,
+        has_resume_unanswered_turn ["resume_unanswered_turn"] truthy,
+        tool_progress_callback_is_not_null ["tool_progress_callback"] ne => null,
+    }
+    Options {
+        has_confirmed_runtime_lock ["confirmed_runtime_lock"] truthy,
+    }
+    Settings {
+        room_execution_policy_is_not_null ["room_execution_policy"] ne => null,
+    }
+}

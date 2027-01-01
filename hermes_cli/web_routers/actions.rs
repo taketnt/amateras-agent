@@ -151,3 +151,24 @@ crate::native::inputs::assign! {
         set_waiting_for_idle ["waiting_for_idle"],
     }
 }
+
+crate::native::inputs::checks! {
+    Body {
+        escalate_is_true ["escalate"] eq => true,
+        force_is_true ["force"] eq => true,
+    }
+    Stamp {
+        update_mechanism_is_external ["updateMechanism"] eq => "external",
+    }
+    Status {
+        branch_is_not_null ["branch"] ne => null,
+        channel_is_not_null ["channel"] ne => null,
+        has_rollback ["rollback"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Body {
+        action_strip_lower ["action"] trim_lower true false => "drain",
+    }
+}

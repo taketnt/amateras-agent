@@ -202,3 +202,9 @@ crate::native::inputs::selectors! {
         max_tokens_or_max_completion_tokens ["max_tokens", "max_completion_tokens"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Entry {
+        base_url_strip ["base_url"] trim true true => "",
+    }
+}

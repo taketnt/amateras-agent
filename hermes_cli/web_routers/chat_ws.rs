@@ -61,3 +61,19 @@ crate::native::inputs::assign! {
         set_workspace_cwd ["workspace_cwd"],
     }
 }
+
+crate::native::inputs::checks! {
+    Msg {
+        type_is_websocket_disconnect ["type"] eq => "websocket.disconnect",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Data {
+        session_id_strip ["session_id"] trim true true => "",
+    }
+    Payload {
+        command_strip ["command"] trim false true => "",
+        type_field_strip_lower ["type"] trim_lower true true => "",
+    }
+}

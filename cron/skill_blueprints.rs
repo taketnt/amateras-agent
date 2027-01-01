@@ -183,6 +183,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Blueprint {
+        schedule_strip ["schedule"] trim true false => "",
+    }
+    Fm {
+        name_strip ["name"] trim true false => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

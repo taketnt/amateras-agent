@@ -406,3 +406,21 @@ crate::native::inputs::assign! {
         set_table_counts ["table_counts"],
     }
 }
+
+crate::native::inputs::checks! {
+    Bounds {
+        has_empty ["empty"] truthy,
+        high_is_null ["high"] eq => null,
+        low_is_null ["low"] eq => null,
+    }
+    Inspection {
+        has_recoverable ["recoverable"] truthy,
+    }
+    Refusal {
+        has_detail ["detail"] truthy,
+    }
+    TableReport {
+        has_available ["available"] truthy,
+        rows_is_null ["rows"] eq => null,
+    }
+}

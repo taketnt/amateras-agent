@@ -622,3 +622,14 @@ crate::native::inputs::assign! {
         set_route_class ["route_class"],
     }
 }
+
+crate::native::inputs::checks! {
+    Attempt {
+        has_replay ["replay"] truthy,
+        marker_ttl_is_not_null ["marker_ttl"] ne => null,
+    }
+    Window {
+        has_learned ["learned"] truthy,
+        has_tier_pending ["tier_pending"] truthy,
+    }
+}

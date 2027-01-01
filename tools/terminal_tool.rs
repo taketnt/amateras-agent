@@ -331,3 +331,26 @@ crate::native::inputs::assign! {
         set_promoted_from_foreground ["promoted_from_foreground"],
     }
 }
+
+crate::native::inputs::checks! {
+    Approval {
+        has_pre_approved ["pre_approved"] truthy,
+        has_smart_approved ["smart_approved"] truthy,
+        has_user_approved ["user_approved"] truthy,
+        status_is_pending_approval ["status"] eq => "pending_approval",
+    }
+    Args {
+        has_background ["background"] truthy,
+    }
+    Config {
+        env_type_is_not_docker ["env_type"] ne => "docker",
+        has_docker_mount_cwd_to_workspace ["docker_mount_cwd_to_workspace"] truthy,
+    }
+    Overrides {
+        cwd_source_is_not_session ["cwd_source"] ne => "session",
+        cwd_source_is_process ["cwd_source"] eq => "process",
+    }
+    Result {
+        has_yielded_session_id ["yielded_session_id"] truthy,
+    }
+}

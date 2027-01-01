@@ -240,6 +240,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Shown {
+        dynamic_user_is_not_no ["DynamicUser"] ne => "no",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

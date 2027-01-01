@@ -63,3 +63,10 @@ crate::native::inputs::selectors! {
         content_or_id ["content", "id"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Item {
+        id_strip ["id"] trim false true => "",
+        status_strip ["status"] trim true true => "pending",
+    }
+}

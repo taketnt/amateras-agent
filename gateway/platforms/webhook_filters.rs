@@ -207,3 +207,9 @@ crate::native::inputs::fields! {
         not_field ["not"],
     }
 }
+
+crate::native::inputs::checks! {
+    Spec {
+        missing_is_true ["missing"] eq => true,
+    }
+}

@@ -210,6 +210,12 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::checks! {
+    Row {
+        status_is_unknown ["status"] eq => "unknown",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -206,6 +206,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Published {
+        has_display ["DISPLAY"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

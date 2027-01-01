@@ -481,3 +481,9 @@ crate::native::inputs::fields! {
         replace_all,
     }
 }
+
+crate::native::inputs::checks! {
+    Payload {
+        action_is_patch ["action"] eq => "patch",
+    }
+}

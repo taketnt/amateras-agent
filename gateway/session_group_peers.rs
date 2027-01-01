@@ -286,3 +286,12 @@ crate::native::inputs::fields! {
         catalog,
     }
 }
+
+crate::native::inputs::checks! {
+    Params {
+        target_url_is_not_null ["target_url"] ne => null,
+    }
+    Target {
+        kind_is_not_peer ["kind"] ne => "peer",
+    }
+}

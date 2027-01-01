@@ -185,3 +185,12 @@ crate::native::inputs::assign! {
         set_result ["result"],
     }
 }
+
+crate::native::inputs::checks! {
+    Data {
+        has_is_error ["isError"] truthy,
+    }
+    Result {
+        has_files ["files"] truthy,
+    }
+}

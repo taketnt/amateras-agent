@@ -588,6 +588,24 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Job {
+        has_monitor_script ["monitor_script"] truthy,
+        has_monitor_url ["monitor_url"] truthy,
+        has_no_agent ["no_agent"] truthy,
+        has_origin ["origin"] truthy,
+    }
+    Parsed {
+        kind_is_not_once ["kind"] ne => "once",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Job {
+        model_strip ["model"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

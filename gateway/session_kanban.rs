@@ -367,3 +367,9 @@ crate::native::inputs::assign! {
         set_provider ["provider"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Result {
+        pending_steer_strip ["pending_steer"] trim true true => "",
+    }
+}

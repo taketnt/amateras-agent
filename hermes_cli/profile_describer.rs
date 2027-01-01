@@ -132,6 +132,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Existing {
+        has_description ["description"] truthy,
+        has_description_auto ["description_auto"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

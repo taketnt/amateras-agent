@@ -272,3 +272,16 @@ crate::native::inputs::assign! {
         set_status ["status"],
     }
 }
+
+crate::native::inputs::checks! {
+    Snapshot {
+        status_is_approved ["status"] eq => "approved",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Entry {
+        name_strip_lower ["name"] trim_lower true true => "",
+        status_lower ["status"] lower true true => "",
+    }
+}

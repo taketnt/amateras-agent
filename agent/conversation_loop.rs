@@ -544,6 +544,30 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Context {
+        has_usage_window ["usage_window"] truthy,
+    }
+    First {
+        role_is_system ["role"] eq => "system",
+    }
+    Last {
+        role_is_user ["role"] eq => "user",
+    }
+    Msg {
+        role_is_tool ["role"] eq => "tool",
+    }
+    Result {
+        completed_is_true ["completed"] eq => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Result {
+        error_strip ["error"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod continuation_loop_tests {
     use super::*;

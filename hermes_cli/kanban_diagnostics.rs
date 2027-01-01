@@ -838,6 +838,27 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Child {
+        status_is_todo ["status"] eq => "todo",
+    }
+    Status {
+        has_auto_decompose ["auto_decompose"] truthy,
+        has_decomposer_explicit ["decomposer_explicit"] truthy,
+        has_main_model_visible ["main_model_visible"] truthy,
+        has_specifier_explicit ["specifier_explicit"] truthy,
+    }
+}
+
+crate::native::inputs::normalized! {
+    ModelCfg {
+        provider_strip ["provider"] trim true true => "",
+    }
+    Slot {
+        provider_strip_lower ["provider"] trim_lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

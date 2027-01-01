@@ -307,6 +307,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::normalized! {
+    ModelCfg {
+        base_url_strip ["base_url"] trim false true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

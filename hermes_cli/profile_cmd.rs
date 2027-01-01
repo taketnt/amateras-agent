@@ -233,6 +233,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Er {
+        default_is_not_null ["default"] ne => null,
+        has_description ["description"] truthy,
+    }
+    Mirrored {
+        has_env ["env"] truthy,
+        has_model_inherited ["model_inherited"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

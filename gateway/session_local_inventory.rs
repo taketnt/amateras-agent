@@ -189,3 +189,9 @@ crate::native::inputs::assign! {
         set_tool_availability_warnings ["tool_availability_warnings"],
     }
 }
+
+crate::native::inputs::checks! {
+    Info {
+        tool_count_is_null ["tool_count"] eq => null,
+    }
+}

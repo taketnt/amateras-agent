@@ -280,3 +280,9 @@ crate::native::inputs::edits! {
         setdefault_clarify_batch insert ["clarify_batch"] => true,
     }
 }
+
+crate::native::inputs::checks! {
+    Row {
+        status_is_not_queued ["status"] ne => "queued",
+    }
+}

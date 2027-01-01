@@ -199,6 +199,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::checks! {
+    Manifest {
+        kind_is_platform ["kind"] eq => "platform",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

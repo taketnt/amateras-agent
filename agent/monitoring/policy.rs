@@ -78,3 +78,9 @@ crate::native::inputs::assign! {
         set_install_id ["install_id"],
     }
 }
+
+crate::native::inputs::normalized! {
+    Slot {
+        install_id_strip ["install_id"] trim true true => "",
+    }
+}

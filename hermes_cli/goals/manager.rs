@@ -567,6 +567,28 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Data {
+        has_blocker_verify_pending ["blocker_verify_pending"] truthy,
+        has_criteria_initialized ["criteria_initialized"] truthy,
+    }
+    Decision {
+        verdict_is_gate_failed ["verdict"] eq => "gate_failed",
+    }
+    GateDecision {
+        has_should_continue ["should_continue"] truthy,
+    }
+    Msg {
+        role_is_user ["role"] eq => "user",
+    }
+}
+
+crate::native::inputs::normalized! {
+    Data {
+        reason_strip ["reason"] trim true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

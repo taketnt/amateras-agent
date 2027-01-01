@@ -150,6 +150,13 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::normalized! {
+    Fields {
+        git_strip ["git"] trim false false => "",
+        pre_strip ["pre"] trim false false => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

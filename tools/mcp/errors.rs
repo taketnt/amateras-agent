@@ -556,3 +556,9 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::normalized! {
+    Raw {
+        value_from_strip_lower ["value_from"] trim_lower false true => "static",
+    }
+}

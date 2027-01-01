@@ -532,3 +532,12 @@ crate::native::inputs::assign! {
         set_type ["type"] => "object",
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        type_is_null ["type"] eq => "null",
+    }
+    Out {
+        type_is_object ["type"] eq => "object",
+    }
+}

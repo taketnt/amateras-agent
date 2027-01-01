@@ -212,6 +212,19 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Cost {
+        has_cache_read ["cache_read"] truthy,
+    }
+    Item {
+        has_is_free ["isFree"] truthy,
+    }
+    OrigEntry {
+        has_completion ["completion"] truthy,
+        has_prompt ["prompt"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

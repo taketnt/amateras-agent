@@ -224,3 +224,17 @@ crate::native::inputs::assign! {
         set_display_reasoning ["display_reasoning"],
     }
 }
+
+crate::native::inputs::checks! {
+    Item {
+        role_is_not_assistant ["role"] ne => "assistant",
+        type_is_not_message ["type"] ne => "message",
+    }
+    Message {
+        display_kind_is_hidden ["display_kind"] eq => "hidden",
+        role_is_not_assistant ["role"] ne => "assistant",
+    }
+    Part {
+        type_is_output_text ["type"] eq => "output_text",
+    }
+}

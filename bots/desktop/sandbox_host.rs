@@ -127,6 +127,12 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Live {
+        has_display ["DISPLAY"] truthy,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -226,3 +226,15 @@ crate::native::inputs::assign! {
         set_choice ["choice"],
     }
 }
+
+crate::native::inputs::checks! {
+    Attempt {
+        fallback_is_builtin ["fallback"] eq => "builtin",
+        has_selected ["selected"] truthy,
+    }
+    Decision {
+        has_cancelled ["cancelled"] truthy,
+        has_notify_failed ["notify_failed"] truthy,
+        has_resolved ["resolved"] truthy,
+    }
+}

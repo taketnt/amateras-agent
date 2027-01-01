@@ -288,6 +288,36 @@ crate::native::inputs::assign! {
     }
 }
 
+crate::native::inputs::checks! {
+    Block {
+        has_pin ["pin"] truthy,
+    }
+    Record {
+        allow_removed_is_true ["allow_removed"] eq => true,
+        has_allow_removed ["allow_removed"] truthy,
+        pinned_is_not_true ["pinned"] ne => true,
+    }
+    Row {
+        pinned_is_true ["pinned"] eq => true,
+    }
+}
+
+crate::native::inputs::normalized! {
+    Data {
+        sha_lower ["sha"] lower true true => "",
+    }
+    Record {
+        revision_lower ["revision"] lower true true => "",
+    }
+    Row {
+        revision_lower ["revision"] lower true true => "",
+    }
+    Sidecar {
+        pin_lower ["pin"] lower true true => "",
+        sha_lower ["sha"] lower true true => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

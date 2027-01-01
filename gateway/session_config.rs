@@ -147,15 +147,15 @@ pub fn config_get(
             }
             json!({"value":effort,"display":if display["show_reasoning"]==false{"hide"}else{"show"}})
         }
-        "daybreak" => json!({"value":cfg["agent"]["daybreak"]==true}),
-        "skin" => value(&display["skin"], "default"),
-        "theme" => value(&display["tui_theme"], "auto"),
-        "indicator" => value(&display["tui_status_indicator"], "kaomoji"),
-        "details_mode" => value(&display["details_mode"], "collapsed"),
         "approvals.mode" | "approval_mode" => value(&snap["approval_mode"], "manual"),
         "project" => host.project(c.profile(), sid, p["cwd"].as_str())?,
         "profile" => json!({"home":snap["home"],"display":snap["home"]}),
-        _ => return Err(invalid()),
+        _ => {
+            let pref =
+                crate::tui_gateway::contracts::config_free_tier_control::Preference::lookup(key)
+                    .ok_or_else(invalid)?;
+            super::session_tui_config::preference(cfg, pref)
+        }
     })
 }
 pub fn model_options(c: &AuthorityConnection, p: &Value, host: &impl ConfigHost) -> ControlResult {

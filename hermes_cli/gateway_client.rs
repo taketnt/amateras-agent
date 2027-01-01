@@ -3,6 +3,7 @@
 use crate::contracts::{
     base::{Request, PROTOCOL},
     canonical::RuntimeDescribe,
+    config_free_tier_control::{Preference, PreferenceValue},
     profiles_vault_complete_foreign_subagents::{
         CompletePath, CompleteSlash, CompleteSlashResult, CompletionItem, CompletionItemsResult,
     },
@@ -187,6 +188,48 @@ impl<T: Transport> GatewayClient<T> {
             reply_surface_supported: false,
             observe_computer_supported: false,
         }
+    }
+
+    /// A missing session targets the profile bound at negotiation. Never
+    /// retry a refused session request as a profile request.
+    pub fn preference(
+        &mut self,
+        session: Option<&str>,
+        key: Preference,
+    ) -> Result<PreferenceValue, Failure> {
+        self.preference_rpc(session, key, None)
+    }
+    pub fn set_preference(
+        &mut self,
+        session: Option<&str>,
+        key: Preference,
+        value: Value,
+    ) -> Result<PreferenceValue, Failure> {
+        self.preference_rpc(session, key, Some(value))
+    }
+    fn preference_rpc(
+        &mut self,
+        session: Option<&str>,
+        key: Preference,
+        value: Option<Value>,
+    ) -> Result<PreferenceValue, Failure> {
+        let mut p = json!({"key":key.key()});
+        if let Some(sid) = session {
+            p["session_id"] = json!(sid);
+        }
+        let write = value.is_some();
+        let method = if let Some(v) = value {
+            p["value"] = v;
+            "config.set"
+        } else {
+            "config.get"
+        };
+        if !preference_request(method, &p) {
+            return Err(Failure::NotSent);
+        }
+        let result = self.call_checked(method, p, Some(5))?;
+        key.decode(&result, write)
+            .ok_or_else(|| rpc_error(&json!({"message":"invalid_gateway_result"})))
     }
 
     /// Complete only the slash token, never an unrelated draft or instruction.
@@ -587,31 +630,33 @@ fn command_methods_have_contracts() {
     assert!(!COMMAND_METHODS.contains(&"session.control"));
 }
 
-fn skin_request(method: &str, p: &Value) -> bool {
-    if p["key"] != "skin" {
+fn preference_request(method: &str, p: &Value) -> bool {
+    if !matches!(method, "config.get" | "config.set") {
         return false;
     }
+    let Some(key) = p["key"].as_str().and_then(Preference::lookup) else {
+        return false;
+    };
+    if p.get("session_id").is_some_and(|v| {
+        v.as_str()
+            .is_none_or(|s| s.trim().is_empty() || s.len() > 512 || s.chars().any(char::is_control))
+    }) {
+        return false;
+    }
+    let count = 1 + usize::from(p.get("session_id").is_some());
     let Some(fields) = p.as_object() else {
         return false;
     };
-    match method {
-        "config.get" => fields.len() == 1,
-        "config.set" => {
-            fields.len() == 2
-                && p["value"].as_str().is_some_and(|s| {
-                    !s.is_empty()
-                        && s.len() <= 128
-                        && s.chars()
-                            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
-                })
-        }
-        _ => false,
+    if method == "config.get" {
+        fields.len() == count
+    } else {
+        fields.len() == count + 1 && key.accepts(&p["value"])
     }
 }
 #[test]
-fn only_named_skin_settings_are_allowed() {
-    assert!(skin_request("config.get", &json!({"key":"skin"})));
-    assert!(skin_request(
+fn only_named_profile_settings_are_allowed() {
+    assert!(preference_request("config.get", &json!({"key":"skin"})));
+    assert!(preference_request(
         "config.set",
         &json!({"key":"skin","value":"slate"})
     ));
@@ -619,8 +664,14 @@ fn only_named_skin_settings_are_allowed() {
         json!({"key":"skin","value":"../test"}),
         json!({"key":"skin","value":"slate","profile":"other"}),
         json!({"key":"yolo","value":"on"}),
+        json!({"key":"theme","value":"red"}),
+        json!({"key":"mouse","value":"off","session_id":null}),
+        json!({"key":"density","value":"toggle","scope":"global"}),
+        json!({"key":"indicator","value":"ascii","session_id":" "}),
+        json!({"key":"details_mode.tools.foo","value":"hidden"}),
+        json!({"key":"battery","value":{"on":true}}),
     ] {
-        assert!(!skin_request("config.set", &p));
+        assert!(!preference_request("config.set", &p));
     }
 }
 impl Transport for Socket {
@@ -628,7 +679,7 @@ impl Transport for Socket {
         if registry::v1(method).is_none_or(|contract| contract.check_input(params).is_err()) {
             return false;
         }
-        if COMMAND_METHODS.contains(&method) || skin_request(method, params) {
+        if COMMAND_METHODS.contains(&method) || preference_request(method, params) {
             return self.negotiated;
         }
         if method == "session.mutate" {

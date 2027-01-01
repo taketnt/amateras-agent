@@ -22,6 +22,16 @@ pub enum Outgoing {
     },
 }
 pub trait Handler {
+    /// Sessionless profile access is opt-in. Do not call a session handler
+    /// with a fabricated or empty session identifier.
+    fn profile_preference(
+        &mut self,
+        _actor: &AuthorityConnection,
+        _method: &str,
+        _params: &Value,
+    ) -> ControlResult {
+        Err(denied())
+    }
     fn next_outgoing(&mut self, _actor: &AuthorityConnection) -> Option<Outgoing> {
         None
     }
@@ -85,6 +95,14 @@ impl<H: Handler> Handler for WithDiscovery<'_, H> {
             self.host.owner(actor, sid)?;
         }
         self.discovery.call(actor, method, p)
+    }
+    fn profile_preference(
+        &mut self,
+        actor: &AuthorityConnection,
+        method: &str,
+        p: &Value,
+    ) -> ControlResult {
+        self.host.profile_preference(actor, method, p)
     }
     fn next_outgoing(&mut self, actor: &AuthorityConnection) -> Option<Outgoing> {
         self.host.next_outgoing(actor)

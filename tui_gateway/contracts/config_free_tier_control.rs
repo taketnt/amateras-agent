@@ -604,3 +604,159 @@ pub mod wire {
         )
     );
 }
+
+/// Profile settings that a terminal may address individually. Session control,
+/// credentials, arbitrary dotted paths and model selection are separate APIs.
+macro_rules! preferences {
+    ($($variant:ident => $name:literal),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum Preference { $($variant),+ }
+        impl Preference {
+            pub const ALL: &'static [Self] = &[$(Self::$variant),+];
+            pub fn key(self) -> &'static str {
+                match self { $(Self::$variant => $name),+ }
+            }
+            pub fn lookup(name: &str) -> Option<Self> {
+                match name { $($name => Some(Self::$variant),)+ _ => None }
+            }
+        }
+    }
+}
+preferences! {
+    Skin => "skin",
+    Theme => "theme",
+    Indicator => "indicator",
+    Density => "density",
+    Battery => "battery",
+    Timestamps => "timestamps",
+    Mouse => "mouse",
+    Statusbar => "statusbar",
+    Focus => "focus",
+    Details => "details_mode",
+    ThinkingDetails => "details_mode.thinking",
+    ToolDetails => "details_mode.tools",
+    SubagentDetails => "details_mode.subagents",
+    ActivityDetails => "details_mode.activity",
+    Thinking => "thinking_mode",
+    Reactions => "display.message_reactions",
+    Tips => "display.in_app_tips",
+    Tours => "display.in_app_tours",
+    Daybreak => "daybreak",
+    VoiceChat => "voice.voice_chat_mode",
+}
+
+impl Preference {
+    pub fn section(self) -> Option<&'static str> {
+        self.key().strip_prefix("details_mode.")
+    }
+    /// Only short literal words are accepted on the terminal transport.
+    pub fn accepts(self, value: &serde_json::Value) -> bool {
+        use Preference::*;
+        let raw = match value {
+            serde_json::Value::String(s) if s.len() <= 128 && !s.chars().any(char::is_control) => {
+                s.as_str()
+            }
+            serde_json::Value::Bool(true) => "true",
+            serde_json::Value::Bool(false) => "false",
+            serde_json::Value::Number(n) if n.as_u64() == Some(0) => "0",
+            serde_json::Value::Number(n) if n.as_u64() == Some(1) => "1",
+            _ => return false,
+        };
+        let word = raw.trim().to_ascii_lowercase();
+        let s = word.as_str();
+        let binary = matches!(s, "true" | "false" | "on" | "off" | "yes" | "no");
+        let bit = binary || matches!(s, "1" | "0");
+        let flip = matches!(s, "" | "toggle");
+        match self {
+            Skin => {
+                value.is_string()
+                    && !raw.is_empty()
+                    && raw
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            }
+            Theme => matches!(s, "light" | "dark" | "auto"),
+            Indicator => matches!(s, "ascii" | "emoji" | "kaomoji" | "unicode"),
+            Density => flip || matches!(s, "on" | "off"),
+            Battery | Timestamps => flip || binary,
+            Mouse => {
+                flip || bit
+                    || matches!(
+                        s,
+                        "all"
+                            | "any"
+                            | "button"
+                            | "buttons"
+                            | "click"
+                            | "full"
+                            | "scroll"
+                            | "wheel"
+                    )
+            }
+            Statusbar => flip || matches!(s, "on" | "off" | "bottom" | "top"),
+            Focus => {
+                flip || bit
+                    || matches!(
+                        s,
+                        "enable" | "enabled" | "disable" | "disabled" | "status" | "show" | "?"
+                    )
+            }
+            Details | ThinkingDetails | ToolDetails | SubagentDetails | ActivityDetails => {
+                matches!(s, "expanded" | "collapsed" | "hidden")
+                    || (s.is_empty() && self.section().is_some())
+            }
+            Thinking => matches!(s, "full" | "collapsed" | "truncated"),
+            Reactions | Tips | Tours | Daybreak => bit,
+            VoiceChat => matches!(
+                s,
+                "auto" | "chained" | "gpt-live" | "grok-live" | "gemini-live" | "elevenlabs-live"
+            ),
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PreferenceValue {
+    Word(String),
+    Flag(bool),
+    Focus {
+        enabled: bool,
+        tool_progress: String,
+    },
+}
+
+impl Preference {
+    pub fn decode(self, data: &serde_json::Value, write: bool) -> Option<PreferenceValue> {
+        use Preference::*;
+        if write && data["key"] != self.key() || data.get("key").is_some_and(|k| k != self.key()) {
+            return None;
+        }
+        let value = &data["value"];
+        if matches!(self, Reactions | Tips | Tours | Daybreak) {
+            return Some(PreferenceValue::Flag(value.as_bool()?));
+        }
+        let s = value.as_str()?;
+        let canonical = match self {
+            Density | Battery | Timestamps => matches!(s, "on" | "off"),
+            Focus => {
+                let enabled = match s {
+                    "on" => true,
+                    "off" => false,
+                    _ => return None,
+                };
+                let mode = data["tool_progress"].as_str()?;
+                if !matches!(mode, "off" | "all" | "new" | "verbose" | "log") {
+                    return None;
+                }
+                return Some(PreferenceValue::Focus {
+                    enabled,
+                    tool_progress: mode.to_owned(),
+                });
+            }
+            Mouse => matches!(s, "all" | "buttons" | "wheel" | "off"),
+            Statusbar => matches!(s, "top" | "bottom" | "off"),
+            Skin => self.accepts(value),
+            _ => self.accepts(value) && s == s.trim().to_ascii_lowercase(),
+        };
+        canonical.then(|| PreferenceValue::Word(s.to_owned()))
+    }
+}

@@ -390,40 +390,43 @@ fn validate(
             m["timestamp"] =
                 json!(coerce_epoch(&m["timestamp"]).ok_or("invalid message timestamp")?);
         }
-        for k in [
-            "reasoning_details",
-            "codex_reasoning_items",
-            "codex_message_items",
-            "absorbed_message_uids",
-            "tool_call_uids",
-        ] {
-            if let Some(decoded) = m[k]
-                .as_str()
-                .and_then(|s| serde_json::from_str::<Value>(s).ok())
-            {
-                m[k] = decoded;
-            }
-        }
-        if let Some(obj) = m.as_object_mut() {
-            for k in [
-                "id",
-                "session_id",
-                "seq",
-                "_row_id",
-                "runtime_generation",
-                "runtime_revision",
-                "profile_name",
-                "owner",
-                "claim_token",
-            ] {
-                obj.remove(k);
-            }
-        }
-        let active = flag(&m["active"], true);
-        m["active"] = json!(i64::from(active));
-        m["compacted"] = json!(i64::from(!active && flag(&m["compacted"], false)));
+        sanitize_message(m);
     }
     Ok(v)
+}
+pub(crate) fn sanitize_message(m: &mut Value) {
+    for k in [
+        "reasoning_details",
+        "codex_reasoning_items",
+        "codex_message_items",
+        "absorbed_message_uids",
+        "tool_call_uids",
+    ] {
+        if let Some(decoded) = m[k]
+            .as_str()
+            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+        {
+            m[k] = decoded;
+        }
+    }
+    if let Some(obj) = m.as_object_mut() {
+        for k in [
+            "id",
+            "session_id",
+            "seq",
+            "_row_id",
+            "runtime_generation",
+            "runtime_revision",
+            "profile_name",
+            "owner",
+            "claim_token",
+        ] {
+            obj.remove(k);
+        }
+    }
+    let active = flag(&m["active"], true);
+    m["active"] = json!(i64::from(active));
+    m["compacted"] = json!(i64::from(!active && flag(&m["compacted"], false)));
 }
 fn begin<'a>(
     db: &'a mut Connection,
@@ -452,7 +455,11 @@ fn begin<'a>(
     {
         return Err(refuse("stale_epoch"));
     }
-    ensure_store_schema(&tx).map_err(sql)?;
+    ensure_import_schema(&tx)?;
+    Ok(tx)
+}
+pub(crate) fn ensure_import_schema(tx: &Transaction<'_>) -> MaintenanceResult<()> {
+    ensure_store_schema(tx).map_err(sql)?;
     tx.execute_batch("CREATE TABLE IF NOT EXISTS session_lifecycle(id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,metadata TEXT NOT NULL)").map_err(sql)?;
     for (col, ty) in EXTRA
         .iter()
@@ -471,9 +478,13 @@ fn begin<'a>(
                 .map_err(sql)?;
         }
     }
-    Ok(tx)
+    Ok(())
 }
-fn insert(tx: &Transaction<'_>, v: &Value, scope: &ImportScope<'_>) -> MaintenanceResult<()> {
+pub(crate) fn insert(
+    tx: &Transaction<'_>,
+    v: &Value,
+    scope: &ImportScope<'_>,
+) -> MaintenanceResult<()> {
     let id = v["id"].as_str().ok_or_else(|| bad("missing id"))?;
     let source = v["source"]
         .as_str()
@@ -524,7 +535,7 @@ fn insert(tx: &Transaction<'_>, v: &Value, scope: &ImportScope<'_>) -> Maintenan
     }
     Ok(())
 }
-fn can_attach(
+pub(crate) fn can_attach(
     tx: &Connection,
     id: &str,
     parent: &str,

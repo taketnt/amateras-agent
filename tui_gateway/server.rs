@@ -162,6 +162,17 @@ impl Transport {
         if let Err(e) = self.actor.authorize("session:read", p) {
             return error(id, 4001, &e.reason);
         }
+        if method == "session.mutate" && p["operation"] == "import" {
+            if let Err(e) = self.actor.authorize("session:create", p) {
+                return error(id, 4001, &e.reason);
+            }
+            if let Some(reply) = host.import_sessions(&self.actor, p) {
+                return match reply {
+                    Ok(v) => checked(spec, id, v),
+                    Err(e) => error(id, 4001, &e.reason),
+                };
+            }
+        }
         if let Some(sid) = p["session_id"].as_str() {
             let permitted = host.owns(&self.actor, sid)
                 || (method == "session.mutate"

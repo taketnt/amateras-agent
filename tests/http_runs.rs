@@ -3458,7 +3458,7 @@ mod retention {
     use super::*;
     const H: &str = "Authorization: Bearer local-test\r\nIdempotency-Key: sample\r\n";
     const BODY: &str = r#"{"input":"test"}"#;
-    fn alter(mut s: Server, f: impl FnOnce(&rusqlite::Connection)) -> Server {
+    pub(super) fn alter(mut s: Server, f: impl FnOnce(&rusqlite::Connection)) -> Server {
         s.0.kill().unwrap();
         s.0.wait().unwrap();
         {
@@ -5691,5 +5691,844 @@ mod provider_disconnect {
         drop(s.0.stdin.take());
         assert_eq!(s.event(&p, AUTH, -1)["event"], "run.interrupted");
         assert_eq!(probe(&s, &q)["status"], "cancelled");
+    }
+}
+
+mod session_authors {
+    use super::{session_api::*, session_chat::*, *};
+    const P: &str = "/api/sessions/x";
+    const URL: &str = "/api/sessions/x/chat";
+    const M: &str = "/api/sessions/x/messages";
+    fn init() -> Server {
+        let s = Server::start();
+        make(&s, "x");
+        s
+    }
+    fn label(author: Value) -> Value {
+        let mut s = init();
+        talk(&mut s, P, json!({"message":"one","author":author}));
+        probe(&s, M)["data"][0]["author"].clone()
+    }
+    #[test]
+    fn human() {
+        assert_eq!(
+            label(json!({"name":"  夏 ","id":" visitor "})),
+            json!({"name":"夏","id":"visitor","is_bot":false})
+        );
+    }
+    #[test]
+    fn bot() {
+        let a = label(json!({"id":"bot:helper","origin":"host","is_bot":"yes","hops":2}));
+        assert_eq!(a["id"], "bot:host/helper");
+        assert_eq!(a["is_bot"], true);
+        assert_eq!(a["hops"], 2);
+    }
+    #[test]
+    fn clean() {
+        let a = label(json!({"id":"s\n\u{e000}1","name":"長".repeat(234)}));
+        assert_eq!(a["id"], "s1");
+        assert_eq!(a["name"].as_str().unwrap().chars().count(), 200);
+    }
+    #[test]
+    fn no_identity() {
+        assert!(label(json!({"hops":4,"name":"   "})).is_null());
+    }
+    #[test]
+    fn null() {
+        assert!(label(Value::Null).is_null());
+    }
+    #[test]
+    fn no_extras() {
+        let a =
+            label(json!({"id":"guest","hops":9999,"operator":true,"password":"private-marker"}));
+        assert!(a.get("hops").is_none());
+        assert!(a.get("operator").is_none());
+        assert!(!a.to_string().contains("private-marker"));
+    }
+    #[test]
+    fn invalid() {
+        let s = init();
+        for value in [json!("bot"), json!(false), json!([{"id":"a"}])] {
+            let err = call(&s, "POST", URL, json!({"message":"x","author":value}), 400);
+            assert_eq!(err["error"]["code"], "invalid_author");
+        }
+        assert_eq!(probe(&s, M)["data"], json!([]));
+    }
+    #[test]
+    fn no_provider_copy() {
+        let mut s = init();
+        let (v, r) = talk(
+            &mut s,
+            P,
+            json!({"message":"one","author":{"name":"private-marker"}}),
+        );
+        assert!(!v.to_string().contains("private-marker"));
+        assert!(!r.to_string().contains("private-marker"));
+        let (_, r) = talk(&mut s, P, json!({"message":"next"}));
+        assert!(!r.to_string().contains("private-marker"));
+        let rows = probe(&s, M);
+        assert_eq!(rows["data"][0]["author"]["name"], "private-marker");
+        for i in 1..4 {
+            assert!(rows["data"][i].get("author").is_none());
+        }
+    }
+    #[test]
+    fn single() {
+        let mut s = init();
+        talk(&mut s, P, json!({"message":"hello","author":{"id":"q"}}));
+        let s = s.restart("local-test");
+        let id = probe(&s, M)["data"][0]["id"].clone();
+        let row = probe(&s, &format!("{M}/{id}"));
+        assert_eq!(row["data"]["author"]["id"], "q");
+    }
+    #[test]
+    fn fork() {
+        let mut s = init();
+        talk(&mut s, P, json!({"message":"hello","author":{"id":"q"}}));
+        call(&s, "POST", &format!("{P}/fork"), json!({"id":"child"}), 201);
+        call(&s, "DELETE", P, json!({}), 200);
+        let rows = probe(&s, "/api/sessions/child/messages");
+        assert_eq!(rows["data"][0]["author"]["id"], "q");
+        assert!(rows["data"][1].get("author").is_none());
+    }
+    #[test]
+    fn stream() {
+        let mut s = init();
+        respond(&mut s);
+        let (code, h, b) = s.request(
+            &format!("{URL}/stream"),
+            AUTH,
+            r#"{"message":"hello","author":{"id":"q"}}"#,
+        );
+        assert_eq!(code, 200);
+        assert_eq!(frames(&h, &b)[2]["content"], "ok");
+        assert_eq!(probe(&s, M)["data"][0]["author"]["id"], "q");
+    }
+    #[test]
+    fn replay_normalizes() {
+        let mut s = init();
+        respond(&mut s);
+        let h = format!("{AUTH}Idempotency-Key: author\r\n");
+        assert_eq!(
+            s.request(URL, &h, r#"{"message":"hello","author":{"id":" q "}}"#)
+                .0,
+            200
+        );
+        let (code, hdr, _) = s.request(URL, &h, r#"{"message":"hello","author":{"id":"q"}}"#);
+        assert_eq!(code, 200);
+        assert!(hdr.contains("idempotency-replayed: true"));
+        assert_eq!(
+            s.request(URL, &h, r#"{"message":"hello","author":{"id":"other"}}"#)
+                .0,
+            409
+        );
+    }
+    #[test]
+    fn no_operator() {
+        let mut s = init().policy("local-test", ASK, false);
+        send_calls(
+            &mut s,
+            vec![tool_call(
+                "request",
+                json!({"todos":[{"id":"1","content":"private-marker"}]}),
+            )],
+        );
+        let v = call(
+            &s,
+            "POST",
+            URL,
+            json!({"message":"hello","author":{"id":"operator","is_bot":true,"approved":true}}),
+            202,
+        );
+        assert_eq!(v["status"], "waiting_for_approval");
+        assert_eq!(probe(&s, M)["data"], json!([]));
+    }
+    #[test]
+    fn migrate_existing() {
+        let mut s = init();
+        pair(&mut s, P);
+        let mut s = retention::alter(s, |db| {
+            db.execute_batch("ALTER TABLE api_messages DROP COLUMN author")
+                .unwrap()
+        });
+        let old = probe(&s, M);
+        assert_eq!(old["data"][0]["content"], "one");
+        assert!(old["data"][0].get("author").is_none());
+        talk(&mut s, P, json!({"message":"new","author":{"id":"guest"}}));
+        assert_eq!(probe(&s, M)["data"][2]["author"]["id"], "guest");
+    }
+}
+
+mod chat_model_admission {
+    use super::{session_api::*, session_chat::*, *};
+    const P: &str = "/api/sessions/x";
+    const URL: &str = "/api/sessions/x/chat";
+    fn init() -> Server {
+        let s = Server::start();
+        make(&s, "x");
+        s
+    }
+    fn body() -> Value {
+        json!({"message":"one","model":"amateras","require_model_lock":true,"model_options":{"reasoning_effort":"high"}})
+    }
+    fn reject(v: Value, code: u16) {
+        let s = init();
+        call(&s, "POST", URL, v, code);
+        assert_eq!(probe(&s, P)["session"]["has_model_config"], false);
+    }
+    #[test]
+    fn accept() {
+        let mut s = init();
+        let (v, r) = talk(&mut s, P, body());
+        assert_eq!(r["reasoning_effort"], "high");
+        assert_eq!(v["runtime"]["route_source"], "raw_request");
+        assert_eq!(v["runtime"]["model_lock"], "accepted");
+        assert_eq!(probe(&s, P)["session"]["has_model_config"], true);
+    }
+    #[test]
+    fn later_turn() {
+        let mut s = init();
+        talk(&mut s, P, body());
+        let mut s = s.restart("local-test");
+        let (v, r) = talk(&mut s, P, json!({"message":"two"}));
+        assert_eq!(r["reasoning_effort"], "high");
+        assert_eq!(v["runtime"]["route_source"], "session_model_lock");
+    }
+    #[test]
+    fn provider_only() {
+        let mut s = init();
+        let (v, _) = talk(
+            &mut s,
+            P,
+            json!({"message":"one","provider":"stdio","require_model_lock":true}),
+        );
+        assert_eq!(v["runtime"]["model"], "amateras");
+    }
+    #[test]
+    fn optional() {
+        let mut s = init();
+        let mut v = body();
+        v["require_model_lock"] = false.into();
+        let (_, r) = talk(&mut s, P, v);
+        assert_eq!(r["reasoning_effort"], "high");
+        let (_, r) = talk(&mut s, P, json!({"message":"again"}));
+        assert!(r.get("reasoning_effort").is_none());
+        assert_eq!(probe(&s, P)["session"]["has_model_config"], false);
+    }
+    #[test]
+    fn replace() {
+        let mut s = init();
+        talk(&mut s, P, body());
+        let mut v = body();
+        v.as_object_mut().unwrap().remove("model_options");
+        let (_, r) = talk(&mut s, P, v);
+        assert!(r.get("reasoning_effort").is_none());
+        let (_, r) = talk(&mut s, P, json!({"message":"again"}));
+        assert!(r.get("reasoning_effort").is_none());
+    }
+    #[test]
+    fn stream() {
+        let mut s = init();
+        respond(&mut s);
+        let (code, h, b) = s.request(&format!("{URL}/stream"), AUTH, &body().to_string());
+        assert_eq!(code, 200);
+        assert_eq!(frames(&h, &b)[0]["runtime"]["model_lock"], "accepted");
+        assert_eq!(probe(&s, P)["session"]["has_model_config"], true);
+    }
+    #[test]
+    fn replay_after_change() {
+        let mut s = init();
+        respond(&mut s);
+        let h = format!("{AUTH}Idempotency-Key: initial-lock\r\n");
+        let (code, _, first) = s.request(URL, &h, &body().to_string());
+        assert_eq!(code, 200);
+        read_turn(&mut s);
+        call(
+            &s,
+            "POST",
+            &format!("{P}/model"),
+            json!({"model":"amateras","model_options":{"reasoning_effort":"low"}}),
+            200,
+        );
+        let (_, hdr, last) = s.request(URL, &h, &body().to_string());
+        assert_eq!(first, last);
+        assert!(hdr.contains("idempotency-replayed: true"));
+        let (_, r) = talk(&mut s, P, json!({"message":"again"}));
+        assert_eq!(r["reasoning_effort"], "low");
+    }
+    #[test]
+    fn replay_conflict() {
+        let mut s = init();
+        respond(&mut s);
+        let h = format!("{AUTH}Idempotency-Key: lock-conflict\r\n");
+        let mut v = body();
+        v["require_model_lock"] = false.into();
+        assert_eq!(s.request(URL, &h, &v.to_string()).0, 200);
+        assert_eq!(s.request(URL, &h, &body().to_string()).0, 409);
+        assert_eq!(probe(&s, P)["session"]["has_model_config"], false);
+    }
+    #[test]
+    fn no_model() {
+        reject(json!({"message":"x","require_model_lock":true}), 400);
+    }
+    #[test]
+    fn wrong_model() {
+        reject(
+            json!({"message":"x","model":"bad","require_model_lock":true}),
+            409,
+        );
+    }
+    #[test]
+    fn invalid_lock() {
+        reject(
+            json!({"message":"x","model":"amateras","require_model_lock":"yes"}),
+            400,
+        );
+    }
+    #[test]
+    fn unknown_provider() {
+        reject(json!({"message":"x","provider":"bad"}), 400);
+    }
+    #[test]
+    fn provider_conflict() {
+        reject(
+            json!({"message":"x","provider":"bad","model":"amateras","require_model_lock":true}),
+            409,
+        );
+    }
+    #[test]
+    fn invalid_options() {
+        let mut v = body();
+        v["model_options"] = json!({"base_url":"bad"});
+        reject(v, 400);
+    }
+    #[test]
+    fn bad_prompt() {
+        let mut v = body();
+        v["instructions"] = json!([1]);
+        reject(v, 400);
+    }
+    #[test]
+    fn prompts() {
+        let mut v = body();
+        v["instructions"] = "a".into();
+        v["system_message"] = "b".into();
+        reject(v, 400);
+    }
+    #[test]
+    fn invalid_author() {
+        let mut v = body();
+        v["author"] = json!("bad");
+        reject(v, 400);
+    }
+    #[test]
+    fn archived() {
+        let s = init();
+        patch(&s, P, json!({"archived":true}));
+        call(&s, "POST", URL, body(), 409);
+        assert_eq!(probe(&s, P)["session"]["has_model_config"], false);
+    }
+    #[test]
+    fn busy() {
+        let mut s = init().policy("local-test", ASK, false);
+        let q = make(&s, "y");
+        send_calls(
+            &mut s,
+            vec![tool_call(
+                "x",
+                json!({"todos":[{"id":"1","content":"item"}]}),
+            )],
+        );
+        call(
+            &s,
+            "POST",
+            &format!("{q}/chat"),
+            json!({"message":"wait"}),
+            202,
+        );
+        call(&s, "POST", URL, body(), 429);
+        assert_eq!(probe(&s, P)["session"]["has_model_config"], false);
+    }
+    #[test]
+    fn rollback() {
+        let s = retention::alter(init(), |db| {
+            db.execute_batch("CREATE TRIGGER deny_settings BEFORE INSERT ON api_session_models BEGIN SELECT RAISE(ABORT,'private-marker'); END;").unwrap()
+        });
+        let v = call(&s, "POST", URL, body(), 503);
+        assert!(!v.to_string().contains("private-marker"));
+        assert_eq!(probe(&s, P)["session"]["has_model_config"], false);
+        let s = retention::alter(s, |db| {
+            assert_eq!(
+                db.query_row("SELECT count(*) FROM run_idempotency", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                0
+            );
+        });
+        call(&s, "DELETE", P, json!({}), 200);
+    }
+}
+
+mod session_accounting {
+    use super::{session_api::*, session_chat::*, *};
+    const P: &str = "/api/sessions/x";
+    const URL: &str = "/api/sessions/x/chat";
+    fn init() -> Server {
+        let s = Server::start();
+        make(&s, "x");
+        s
+    }
+    fn metered(s: &mut Server) {
+        writeln!(s.0.stdin.as_mut().unwrap(),"{}",json!({"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],
+       "usage":{"prompt_tokens":11,"completion_tokens":9,"total_tokens":20,"completion_tokens_details":{"reasoning_tokens":4}}})).unwrap();
+    }
+    fn run(s: &mut Server) -> Value {
+        metered(s);
+        call(s, "POST", URL, json!({"message":"bill"}), 200)
+    }
+    fn doc(s: &Server) -> Value {
+        probe(s, P)["session"].clone()
+    }
+    #[test]
+    fn counted() {
+        let mut s = init();
+        let v = run(&mut s);
+        assert_eq!(v["usage"]["input_tokens"], 11);
+        assert_eq!(v["usage"]["output_tokens"], 9);
+        assert_eq!(doc(&s)["input_tokens"], 11);
+        assert_eq!(doc(&s)["output_tokens"], 9);
+    }
+    #[test]
+    fn reasoning() {
+        let mut s = init();
+        let v = run(&mut s);
+        assert_eq!(v["usage"]["reasoning_tokens"], 4);
+        assert_eq!(doc(&s)["reasoning_tokens"], 4);
+    }
+    #[test]
+    fn aggregate() {
+        let mut s = init();
+        run(&mut s);
+        let mut s = s.restart("local-test");
+        run(&mut s);
+        let d = doc(&s);
+        assert_eq!(d["api_call_count"], 2);
+        assert_eq!(d["input_tokens"], 22);
+        assert_eq!(d["output_tokens"], 18);
+    }
+    #[test]
+    fn tool_round() {
+        let mut s = init();
+        send_calls(
+            &mut s,
+            vec![tool_call(
+                "task",
+                json!({"todos":[{"id":"1","content":"private-marker"}]}),
+            )],
+        );
+        let v = run(&mut s);
+        assert_eq!(v["usage"]["api_call_count"], 2);
+        assert_eq!(v["usage"]["tool_call_count"], 1);
+        let d = doc(&s);
+        assert_eq!(d["api_call_count"], 2);
+        assert_eq!(d["tool_call_count"], 1);
+        assert_eq!(d["message_count"], 2);
+        assert!(!d.to_string().contains("private-marker"));
+    }
+    #[test]
+    fn refused_not_counted() {
+        let mut s = init().policy("local-test", r#"{"todo_list":"deny"}"#, false);
+        send_calls(
+            &mut s,
+            vec![tool_call(
+                "a",
+                json!({"todos":[{"id":"1","content":"private-marker"}]}),
+            )],
+        );
+        run(&mut s);
+        assert_eq!(doc(&s)["tool_call_count"], 0);
+        assert_eq!(doc(&s)["api_call_count"], 2);
+    }
+    #[test]
+    fn multiple_tools() {
+        let mut s = init();
+        send_calls(
+            &mut s,
+            vec![
+                tool_call("a", json!({"todos":[{"id":"1","content":"a"}]})),
+                tool_call("b", json!({"todos":[{"id":"2","content":"b"}]})),
+            ],
+        );
+        run(&mut s);
+        let d = doc(&s);
+        assert_eq!(d["tool_call_count"], 2);
+        assert_eq!(d["api_call_count"], 2);
+    }
+    #[test]
+    fn separate() {
+        let mut s = init();
+        make(&s, "y");
+        run(&mut s);
+        let d = &probe(&s, "/api/sessions/y")["session"];
+        assert_eq!(d["input_tokens"], 0);
+    }
+    #[test]
+    fn fork_no_double_charge() {
+        let mut s = init();
+        run(&mut s);
+        let v = call(&s, "POST", &format!("{P}/fork"), json!({"id":"copy"}), 201);
+        assert_eq!(v["session"]["message_count"], 2);
+        for k in [
+            "input_tokens",
+            "output_tokens",
+            "tool_call_count",
+            "api_call_count",
+        ] {
+            assert_eq!(v["session"][k], 0);
+        }
+    }
+    #[test]
+    fn retry_once() {
+        let mut s = init();
+        metered(&mut s);
+        let h = format!("{AUTH}Idempotency-Key: usage\r\n");
+        for _ in 0..2 {
+            assert_eq!(s.request(URL, &h, r#"{"message":"bill"}"#).0, 200);
+        }
+        assert_eq!(doc(&s)["api_call_count"], 1);
+        assert_eq!(doc(&s)["input_tokens"], 11);
+    }
+    #[test]
+    fn receipt() {
+        let mut s = init();
+        let v = run(&mut s);
+        let receipt = format!("/v1/runs/{}", v["run_id"].as_str().unwrap());
+        assert_eq!(
+            probe(&s.restart("local-test"), &receipt)["usage"],
+            v["usage"]
+        );
+    }
+    #[test]
+    fn stream() {
+        let mut s = init();
+        metered(&mut s);
+        let (code, h, b) = s.request(&format!("{URL}/stream"), AUTH, r#"{"message":"one"}"#);
+        assert_eq!(code, 200);
+        let frames = frames(&h, &b);
+        let usage = &frames[frames.len() - 2]["usage"];
+        assert_eq!(usage["api_call_count"], 1);
+        assert_eq!(usage["input_tokens"], 11);
+        assert_eq!(doc(&s)["output_tokens"], 9);
+    }
+    #[test]
+    fn preview_unicode() {
+        let mut s = init();
+        writeln!(
+            s.0.stdin.as_mut().unwrap(),
+            "{}",
+            json!({"role":"assistant","content":"朝".repeat(230)})
+        )
+        .unwrap();
+        call(&s, "POST", URL, json!({"message":"one"}), 200);
+        assert_eq!(doc(&s)["preview"], "朝".repeat(200));
+        assert_eq!(
+            probe(&s, &format!("{P}/messages"))["data"][1]["content"],
+            "朝".repeat(230)
+        );
+    }
+    #[test]
+    fn unmetered() {
+        let mut s = init();
+        pair(&mut s, P);
+        let d = doc(&s);
+        for key in [
+            "input_tokens",
+            "output_tokens",
+            "reasoning_tokens",
+            "cache_read_tokens",
+            "cache_write_tokens",
+            "tool_call_count",
+        ] {
+            assert_eq!(d[key], 0, "{key}");
+        }
+    }
+}
+
+mod session_transactions {
+    use super::{session_api::*, session_chat::*, *};
+    const P: &str = "/api/sessions/x";
+    const URL: &str = "/api/sessions/x/chat";
+    const MSG: &str = "/api/sessions/x/messages";
+    const BODY: &str = r#"{"message":"one","author":{"id":"visitor"}}"#;
+    fn init() -> Server {
+        let s = Server::start();
+        make(&s, "x");
+        s
+    }
+    fn failing() -> Server {
+        retention::alter(init(), |db| {
+            db.execute_batch("CREATE TRIGGER deny_reply BEFORE INSERT ON api_messages WHEN NEW.role='assistant' BEGIN SELECT RAISE(ABORT,'private-marker'); END;").unwrap()
+        })
+    }
+    fn fail(s: &mut Server) -> Value {
+        respond(s);
+        let (code, _, raw) = s.request(
+            URL,
+            &format!("{AUTH}Idempotency-Key: failed-write\r\n"),
+            BODY,
+        );
+        assert_eq!(code, 422, "{raw}");
+        assert!(!raw.contains("private-marker"));
+        serde_json::from_str(&raw).unwrap()
+    }
+    fn pending() -> (Server, String) {
+        let mut s = init().policy("local-test", ASK, false);
+        send_calls(
+            &mut s,
+            vec![tool_call(
+                "r",
+                json!({"todos":[{"id":"1","content":"private-marker"}]}),
+            )],
+        );
+        let (code, _, raw) = s.request(URL, AUTH, BODY);
+        assert_eq!(code, 202);
+        let poll = serde_json::from_str::<Value>(&raw).unwrap()["poll"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        (s, poll)
+    }
+    #[test]
+    fn write_failure() {
+        let mut s = failing();
+        fail(&mut s);
+        assert_eq!(probe(&s, MSG)["data"], json!([]));
+        let d = &probe(&s, P)["session"];
+        assert_eq!(d["message_count"], 0);
+        assert_eq!(d["api_call_count"], 0);
+        assert!(d["preview"].is_null());
+    }
+    #[test]
+    fn interrupted_durable() {
+        let mut s = failing();
+        let v = fail(&mut s);
+        let p = format!("/v1/runs/{}", v["run_id"].as_str().unwrap());
+        let s = s.restart("local-test");
+        let r = probe(&s, &p);
+        assert_eq!(r["status"], "interrupted");
+        assert_eq!(r["last_event"], "run.interrupted");
+        assert!(r.get("output").is_none());
+        assert_eq!(probe(&s, MSG)["data"], json!([]));
+    }
+    #[test]
+    fn retry_failure() {
+        let mut s = failing();
+        let v = fail(&mut s);
+        let (code, h, raw) = s.request(
+            URL,
+            &format!("{AUTH}Idempotency-Key: failed-write\r\n"),
+            BODY,
+        );
+        assert_eq!(code, 422);
+        assert!(h.contains("idempotency-replayed: true"));
+        assert_eq!(serde_json::from_str::<Value>(&raw).unwrap(), v);
+    }
+    #[test]
+    fn release_on_write_error() {
+        let mut s = failing();
+        fail(&mut s);
+        call(&s, "DELETE", P, json!({}), 200);
+    }
+    #[test]
+    fn cancel_no_pair() {
+        let (s, p) = pending();
+        assert_eq!(s.request(&format!("{p}/stop"), AUTH, "{}").0, 200);
+        await_cancel(&s, &p, 0);
+        assert_eq!(probe(&s, MSG)["data"], json!([]));
+        call(&s, "DELETE", P, json!({}), 200);
+    }
+    #[test]
+    fn recovery() {
+        let (s, p) = pending();
+        let mut s = s.restart("local-test");
+        assert_eq!(probe(&s, &p)["status"], "interrupted");
+        assert_eq!(probe(&s, MSG)["data"], json!([]));
+        let (_, r) = talk(&mut s, P, json!({"message":"next"}));
+        assert_eq!(r["messages"], json!([{"role":"user","content":"next"}]));
+    }
+    #[test]
+    fn approval_resumes() {
+        let (mut s, p) = pending();
+        let a = s.event(&p, AUTH, -1);
+        respond(&mut s);
+        assert_eq!(s.answer(&p, AUTH, &a, "deny"), 200);
+        for _ in 0..200 {
+            if probe(&s, &p)["status"] == "completed" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let rows = probe(&s, MSG);
+        assert_eq!(rows["data"][0]["author"]["id"], "visitor");
+        assert!(!rows.to_string().contains("private-marker"));
+    }
+    #[test]
+    fn sessions_independent() {
+        let (s, _) = pending();
+        let q = make(&s, "y");
+        patch(&s, &q, json!({"title":"separate"}));
+        call(&s, "DELETE", &q, json!({}), 200);
+        assert_eq!(probe(&s, MSG)["data"], json!([]));
+    }
+    #[test]
+    fn scope() {
+        let mut s = init();
+        respond(&mut s);
+        assert_eq!(s.request(URL, AUTH, BODY).0, 200);
+        let old = probe(&s, MSG)["data"][0]["id"].clone();
+        let mut s = s.restart("other");
+        let auth = "Authorization: Bearer other\r\n";
+        assert_eq!(s.request(ROOT, auth, r#"{"id":"x"}"#).0, 201);
+        assert_eq!(s.request(&format!("{MSG}/{old}"), auth, "").0, 404);
+        respond(&mut s);
+        assert_eq!(s.request(URL, auth, r#"{"message":"two"}"#).0, 200);
+        let r = read_turn(&mut s);
+        assert_eq!(r["messages"].as_array().unwrap().len(), 1);
+        assert!(!s.request(MSG, auth, "").2.contains("visitor"));
+        let s = s.restart("local-test");
+        assert_eq!(probe(&s, MSG)["data"][0]["author"]["id"], "visitor");
+    }
+    #[test]
+    fn delete_cleans_all() {
+        let mut s = init();
+        respond(&mut s);
+        let body = json!({"message":"one","author":{"id":"visitor"},"model":"amateras","require_model_lock":true});
+        call(&s, "POST", URL, body, 200);
+        call(&s, "DELETE", P, json!({}), 200);
+        let _s = retention::alter(s, |db| {
+            for table in ["run_idempotency", "api_session_models", "api_messages"] {
+                let q = format!("SELECT count(*) FROM {table}");
+                assert_eq!(
+                    db.query_row(&q, [], |r| r.get::<_, i64>(0)).unwrap(),
+                    0,
+                    "{table}"
+                );
+            }
+        });
+    }
+}
+
+mod session_boundaries {
+    use super::{session_api::*, session_chat::*, *};
+    const P: &str = "/api/sessions/x";
+    const M: &str = "/api/sessions/x/messages";
+    fn setup() -> (Server, String) {
+        let mut s = Server::start();
+        make(&s, "x");
+        for name in ["first", "last"] {
+            talk(&mut s, P, json!({"message":name,"author":{"name":name}}));
+        }
+        let v = probe(&s, &format!("{M}?order=latest&limit=2"));
+        (
+            s,
+            v["pagination"]["next_cursor"].as_str().unwrap().to_owned(),
+        )
+    }
+    #[test]
+    fn another_credential() {
+        let (s, c) = setup();
+        let mut s = s.restart("other");
+        let auth = "Authorization: Bearer other\r\n";
+        assert_eq!(s.request(ROOT, auth, r#"{"id":"x"}"#).0, 201);
+        respond(&mut s);
+        assert_eq!(
+            s.request(&format!("{P}/chat"), auth, r#"{"message":"other"}"#)
+                .0,
+            200
+        );
+        assert_eq!(
+            s.request(&format!("{M}?before_cursor={c}"), auth, "").0,
+            400
+        );
+    }
+    #[test]
+    fn stable_during_append() {
+        let (mut s, c) = setup();
+        pair(&mut s, P);
+        let v = probe(&s, &format!("{M}?before_cursor={c}"));
+        assert_eq!(v["data"].as_array().unwrap().len(), 2);
+        assert_eq!(v["data"][0]["author"]["name"], "first");
+    }
+    #[test]
+    fn survives_restart() {
+        let (s, c) = setup();
+        let s = s.restart("local-test");
+        let v = probe(&s, &format!("{M}?before_cursor={c}"));
+        assert_eq!(v["data"][0]["content"], "first");
+    }
+    #[test]
+    fn different_view() {
+        let (s, c) = setup();
+        assert_eq!(
+            s.request(
+                &format!("{M}?before_cursor={c}&include_compacted=true"),
+                AUTH,
+                ""
+            )
+            .0,
+            400
+        );
+    }
+    #[test]
+    fn deleted_boundary() {
+        let (s, c) = setup();
+        let s = retention::alter(s, |db| {
+            db.execute_batch("DELETE FROM api_messages WHERE content='last'")
+                .unwrap()
+        });
+        assert_eq!(
+            s.request(&format!("{M}?before_cursor={c}"), AUTH, "").0,
+            400
+        );
+    }
+    #[test]
+    fn malformed_author() {
+        let (s, _) = setup();
+        let s = retention::alter(s, |db| {
+            db.execute_batch("UPDATE api_messages SET author='not-a-label'")
+                .unwrap()
+        });
+        let v = probe(&s, M);
+        assert_eq!(v["data"][0]["content"], "first");
+        assert!(!v.to_string().contains("not-a-label"));
+    }
+    #[test]
+    fn fork_rejects_parent_boundary() {
+        let (s, c) = setup();
+        call(
+            &s,
+            "POST",
+            &format!("{P}/fork"),
+            json!({"id":"branch"}),
+            201,
+        );
+        assert_eq!(
+            s.request(
+                &format!("/api/sessions/branch/messages?before_cursor={c}"),
+                AUTH,
+                ""
+            )
+            .0,
+            400
+        );
+    }
+    #[test]
+    fn cursor_offset() {
+        let (s, c) = setup();
+        assert_eq!(
+            s.request(&format!("{M}?before_cursor={c}&offset=1"), AUTH, "")
+                .0,
+            400
+        );
     }
 }

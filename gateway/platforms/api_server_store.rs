@@ -231,7 +231,16 @@ pub(super) fn session_schema(db: &Connection) -> rusqlite::Result<()> {
         session_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL,
         timestamp REAL NOT NULL);
     CREATE INDEX IF NOT EXISTS api_history ON api_messages(scope,session_id,id);",
-    )
+    )?;
+    let known = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('api_messages') WHERE name='author')",
+        [],
+        |r| r.get::<_, bool>(0),
+    )?;
+    if !known {
+        db.execute("ALTER TABLE api_messages ADD COLUMN author TEXT", [])?;
+    }
+    Ok(())
 }
 
 fn decode_component(raw: &str, query: bool) -> Api<String> {
@@ -456,8 +465,8 @@ fn create(db: &Connection, scope: &str, body: &Value, parent: Option<Value>) -> 
             doc["model"] = old["model"].clone();
             doc["has_model_config"] = true.into();
         }
-        doc["message_count"]=db.execute("INSERT INTO api_messages(scope,session_id,role,content,timestamp)
-            SELECT scope,?1,role,content,timestamp FROM api_messages WHERE scope=?2 AND session_id=?3 ORDER BY id",
+        doc["message_count"]=db.execute("INSERT INTO api_messages(scope,session_id,role,content,timestamp,author)
+            SELECT scope,?1,role,content,timestamp,author FROM api_messages WHERE scope=?2 AND session_id=?3 ORDER BY id",
             params![id,scope,prior]).stored()?.into();
         if old["ended_at"].is_null() {
             old["end_reason"] = "branched".into();
@@ -529,6 +538,18 @@ fn messages(db: &Connection, scope: &str, id: &str, q: &Value, single: Option<&s
         {
             return Err(invalid);
         }
+        // A session identifier can exist in more than one credential scope.
+        // Accept a page boundary only when the referenced row belongs here.
+        let present = db
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM api_messages WHERE scope=? AND session_id=? AND id=?)",
+                params![scope, id, cursor.position],
+                |r| r.get::<_, bool>(0),
+            )
+            .stored()?;
+        if !present {
+            return Err(invalid);
+        }
         Some(cursor.position)
     } else {
         None
@@ -536,7 +557,7 @@ fn messages(db: &Connection, scope: &str, id: &str, q: &Value, single: Option<&s
     let direction = if read.latest { "DESC" } else { "ASC" };
     let mut stmt = db
         .prepare(&format!(
-            "SELECT id,role,content,timestamp FROM api_messages
+            "SELECT id,role,content,timestamp,author FROM api_messages
         WHERE scope=? AND session_id=? AND (?3 IS NULL OR id<?3) AND (?4 IS NULL OR id=?4)
         ORDER BY id {direction} LIMIT ?5 OFFSET ?6"
         ))
@@ -545,10 +566,14 @@ fn messages(db: &Connection, scope: &str, id: &str, q: &Value, single: Option<&s
         .query_map(
             params![scope, id, before, requested, limit + 1, read.offset],
             |r| {
-                Ok(
-                    json!({"id":r.get::<_,i64>(0)?,"session_id":id,"role":r.get::<_,String>(1)?,
-            "content":r.get::<_,String>(2)?,"timestamp":r.get::<_,f64>(3)?}),
-                )
+                let mut row=json!({"id":r.get::<_,i64>(0)?,"session_id":id,"role":r.get::<_,String>(1)?,
+                    "content":r.get::<_,String>(2)?,"timestamp":r.get::<_,f64>(3)?});
+                if let Some(label)=r.get::<_,Option<String>>(4)?{
+                    if let Some(author)=crate::agent::turn_author::parse_turn_author(&Value::String(label)){
+                        row["author"]=author;
+                    }
+                }
+                Ok(row)
             },
         )
         .stored()?
@@ -612,7 +637,8 @@ impl Store {
                 ("GET", []) => (200, doc),
                 ("PATCH", []) => (200, patch(&tx, scope, &id, doc, body)?),
                 ("POST", ["model"]) => {
-                    let reply = lock_model(&tx, scope, &id, doc, body)?;
+                    let settings = lock_options(body)?;
+                    let reply = persist_model(&tx, scope, &id, &settings)?;
                     tx.commit().stored()?;
                     return Ok((200, reply));
                 }
@@ -662,6 +688,7 @@ pub(super) fn commit_chat(
     scope: &str,
     state: &Value,
     input: &str,
+    author: Option<&Value>,
 ) -> rusqlite::Result<()> {
     let Some(id) = state["session_id"].as_str() else {
         return Ok(());
@@ -679,8 +706,8 @@ pub(super) fn commit_chat(
         ("assistant", answer, "updated_at"),
     ] {
         db.execute(
-            "INSERT INTO api_messages(scope,session_id,role,content,timestamp) VALUES(?,?,?,?,?)",
-            params![scope, id, role, text, state[key].as_f64()],
+            "INSERT INTO api_messages(scope,session_id,role,content,timestamp,author) VALUES(?,?,?,?,?,?)",
+            params![scope,id,role,text,state[key].as_f64(),author.filter(|_|role=="user").map(Value::to_string)],
         )?;
     }
     doc["last_active"] = state["updated_at"].clone();
@@ -688,18 +715,21 @@ pub(super) fn commit_chat(
     doc["end_reason"] = Value::Null;
     doc["ended_at"] = Value::Null;
     doc["unread"] = false.into();
-    for (key, increment) in [
-        ("message_count", 2),
-        ("api_call_count", 1),
-        (
-            "input_tokens",
-            state["usage"]["input_tokens"].as_u64().unwrap_or(0),
-        ),
-        (
-            "output_tokens",
-            state["usage"]["output_tokens"].as_u64().unwrap_or(0),
-        ),
+    for key in [
+        "message_count",
+        "api_call_count",
+        "tool_call_count",
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "reasoning_tokens",
     ] {
+        let increment = if key == "message_count" {
+            2
+        } else {
+            state["usage"][key].as_u64().unwrap_or(0)
+        };
         doc[key] = doc[key]
             .as_u64()
             .unwrap_or(0)
@@ -756,7 +786,7 @@ impl Store {
 
 // Persist only normalized local generation settings. A caller cannot change
 // the process provider or install endpoints and credentials through a lock.
-fn lock_model(db: &Connection, scope: &str, id: &str, mut doc: Value, body: &Value) -> Api<Value> {
+pub(super) fn lock_options(body: &Value) -> Api<Value> {
     let model = super::api_server_openai_routes::LOCAL_MODEL;
     let fields = body.as_object().ok_or((400, "invalid_model_lock"))?;
     if fields.keys().any(|key| {
@@ -784,8 +814,12 @@ fn lock_model(db: &Connection, scope: &str, id: &str, mut doc: Value, body: &Val
     if fields.contains_key("model") && !body["model"].is_string() {
         return Err((400, "invalid_model"));
     }
-    let options = super::api_server_request_options::local_turn_options(body)
-        .map_err(|_| (400, "invalid_model_options"))?;
+    super::api_server_request_options::local_turn_options(body)
+        .map_err(|_| (400, "invalid_model_options"))
+}
+pub(super) fn persist_model(db: &Connection, scope: &str, id: &str, options: &Value) -> Api<Value> {
+    let model = super::api_server_openai_routes::LOCAL_MODEL;
+    let mut doc = live_doc(db, scope, id)?;
     db.execute(
         "INSERT INTO api_session_models(scope,session_id,options) VALUES(?,?,?)
          ON CONFLICT(scope,session_id) DO UPDATE SET options=excluded.options",

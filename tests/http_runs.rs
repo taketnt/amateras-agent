@@ -14,6 +14,9 @@ impl Drop for Server {
 }
 impl Server {
     fn start() -> Self {
+        Self::launch(Self::fresh_path(), "local-test")
+    }
+    fn fresh_path() -> std::path::PathBuf {
         static ID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let path = std::env::temp_dir().join(format!(
             "runs-{}-{}",
@@ -21,15 +24,28 @@ impl Server {
             ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
         std::fs::create_dir(&path).unwrap();
-        Self::launch(path, "local-test")
+        path
     }
     fn launch(path: std::path::PathBuf, key: &str) -> Self {
         Self::configured(path, key, "{}", false)
     }
     fn configured(path: std::path::PathBuf, key: &str, policy: &str, remember: bool) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_amateras"))
+        Self::with_progress(path, key, policy, remember, None)
+    }
+    fn with_progress(
+        path: std::path::PathBuf,
+        key: &str,
+        policy: &str,
+        remember: bool,
+        progress: Option<&str>,
+    ) -> Self {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_amateras"));
+        command.env_clear();
+        if let Some(value) = progress {
+            command.env("AMATERAS_API_SERVER_TOOL_PROGRESS_EVENTS", value);
+        }
+        let mut child = command
             .args(["gateway", "0"])
-            .env_clear()
             .env("AMATERAS_HOME", &path)
             .env("AMATERAS_API_SERVER_KEY", key)
             .env("AMATERAS_TOOL_POLICY", policy)
@@ -1805,4 +1821,145 @@ fn tool_replay_restart_does_not_recreate_events() {
         .2;
     assert!(replay.contains("replay.truncated") && replay.contains("run.completed"));
     assert!(!replay.contains("tool.completed") && !replay.contains("private-marker"));
+}
+
+const CHAT_PATH: &str = "/v1/chat/completions";
+fn chat_wire() -> String {
+    json!({"stream":true,"messages":[{"role":"user","content":"question"}]}).to_string()
+}
+fn open_chat(s: &Server) -> BufReader<TcpStream> {
+    let mut client = TcpStream::connect(&s.1).unwrap();
+    client
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let data = chat_wire();
+    write!(client,"POST {CHAT_PATH} HTTP/1.1\r\nHost: {}\r\n{AUTH}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{data}",s.1,data.len()).unwrap();
+    let mut stream = BufReader::new(client);
+    loop {
+        let mut line = String::new();
+        assert!(stream.read_line(&mut line).unwrap() > 0);
+        if line == "\r\n" {
+            break;
+        }
+    }
+    assert!(event_chunk(&mut stream).contains("chat.completion.chunk"));
+    stream
+}
+fn chat_progress(stream: &mut BufReader<TcpStream>, id: &str, status: &str) -> Value {
+    let chunk = event_chunk(stream);
+    assert!(
+        chunk.starts_with("event: hermes.tool.progress\n"),
+        "{chunk}"
+    );
+    assert!(!chunk.contains("private-marker"));
+    let data = chunk
+        .lines()
+        .nth(1)
+        .unwrap()
+        .strip_prefix("data: ")
+        .unwrap();
+    let frame: Value = serde_json::from_str(data).unwrap();
+    assert_eq!(frame["toolCallId"], id);
+    assert_eq!(frame["tool"], "todo_list");
+    assert_eq!(frame["status"], status);
+    frame
+}
+#[test]
+fn chat_progress_live_before_answer() {
+    let mut s = Server::start();
+    let mut stream = open_chat(&s);
+    send_calls(
+        &mut s,
+        vec![
+            tool_call(
+                "first",
+                json!({"todos":[{"id":"1","content":"private-marker"}]}),
+            ),
+            tool_call("second", json!({})),
+        ],
+    );
+    for id in ["first", "second"] {
+        let start = chat_progress(&mut stream, id, "running");
+        assert_eq!(start["emoji"], "📋");
+        assert_eq!(start["label"], "todo_list");
+        let end = chat_progress(&mut stream, id, "completed");
+        assert!(end.get("label").is_none());
+    }
+    respond(&mut s);
+    let answer = event_chunk(&mut stream);
+    assert!(answer.contains("[DONE]") && answer.contains("\"content\":\"ok\""));
+    assert!(!answer.contains("private-marker"));
+    assert!(event_chunk(&mut stream).is_empty());
+}
+#[test]
+fn chat_progress_approval_stops_stream() {
+    let mut s = Server::start().policy("local-test", ASK, false);
+    let mut stream = open_chat(&s);
+    send_calls(&mut s, vec![tool_call("blocked", json!({"todos":[]}))]);
+    let wire = event_chunk(&mut stream);
+    assert!(
+        wire.contains("approval_required") && wire.contains("[DONE]"),
+        "{wire}"
+    );
+    assert!(!wire.contains("tool.progress"));
+}
+
+#[test]
+fn chat_progress_failed_tool_still_closes_pair() {
+    let mut s = Server::start();
+    let mut stream = open_chat(&s);
+    send_calls(
+        &mut s,
+        vec![tool_call("bad", json!({"todos":[{"id":"a","content":""}]}))],
+    );
+    chat_progress(&mut stream, "bad", "running");
+    chat_progress(&mut stream, "bad", "completed");
+    respond(&mut s);
+    assert!(event_chunk(&mut stream).contains("[DONE]"));
+}
+#[test]
+fn chat_compat_opt_out() {
+    let mut s = Server::with_progress(Server::fresh_path(), "local-test", "{}", false, Some("off"));
+    send_calls(&mut s, vec![tool_call("id1", json!({}))]);
+    respond(&mut s);
+    let (code, h, b) = s.request(CHAT_PATH, AUTH, &chat_wire());
+    assert_eq!(code, 200);
+    assert_eq!(frames(&h, &b).len(), 4);
+    assert!(!b.contains("hermes.tool.progress"));
+    assert_eq!(
+        probe(&s, "/v1/capabilities")["features"]["tool_progress_events"],
+        true
+    );
+}
+#[test]
+fn chat_compat_replay_only_committed_text() {
+    let mut s = Server::start();
+    send_calls(&mut s, vec![tool_call("id2", json!({}))]);
+    respond(&mut s);
+    let auth = format!("{AUTH}Idempotency-Key: chat-tools\r\n");
+    let (code, h, b) = s.request(CHAT_PATH, &auth, &chat_wire());
+    assert_eq!(code, 200);
+    assert_eq!(b.matches("event: hermes.tool.progress").count(), 2);
+    let mut original = frames(&h, &b);
+    original.retain(|f| f.get("toolCallId").is_none());
+    {
+        let server = &s;
+        let (code, h, b) = server.request(CHAT_PATH, &auth, &chat_wire());
+        assert_eq!(code, 200);
+        assert!(h.contains("idempotency-replayed: true"));
+        assert_eq!(frames(&h, &b), original);
+    }
+    let s = s.restart("local-test");
+    let (_, h, b) = s.request(CHAT_PATH, &auth, &chat_wire());
+    assert_eq!(frames(&h, &b), original);
+}
+#[test]
+fn chat_compat_responses_keep_native_frames() {
+    let mut s = Server::start();
+    send_calls(&mut s, vec![tool_call("id3", json!({}))]);
+    respond(&mut s);
+    let (code, _, b) = s.request(RESP, AUTH, r#"{"input":"test","stream":true}"#);
+    assert_eq!(code, 200);
+    assert!(!b.contains("hermes.tool.progress"));
+    assert!(b.contains("response.completed"));
 }

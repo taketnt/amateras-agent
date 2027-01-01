@@ -294,3 +294,13 @@ crate::native::inputs::required! {
         note,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Msg {
+        tool_name_or_name ["tool_name", "name"],
+    }
+    Target {
+        title_or_id ["title", "id"],
+    }
+}

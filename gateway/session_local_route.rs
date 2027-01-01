@@ -139,3 +139,11 @@ crate::native::inputs::required! {
         slug,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        base_url ["base_url"],
+        model ["model"],
+    }
+}

@@ -781,6 +781,29 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        from_field ["from"],
+    }
+    Meta {
+        rate_limit_model_override ["rate_limit_model_override"],
+        rate_limit_provider_override ["rate_limit_provider_override"],
+    }
+    Payload {
+        model_override ["model_override"],
+        provider_override ["provider_override"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Meta {
+        rate_limit_model_override_or_rate_limit_model ["rate_limit_model_override", "rate_limit_model"],
+        rate_limit_provider_override_or_rate_limit_provider ["rate_limit_provider_override", "rate_limit_provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

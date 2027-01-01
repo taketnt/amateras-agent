@@ -654,3 +654,21 @@ crate::native::inputs::required! {
         tier,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    AvailableTools {
+        web_search ["web_search"],
+    }
+    Names {
+        computer_use ["computer_use"],
+        read_window_below ["read_window_below"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        frontmatter_name_or_skill_name ["frontmatter_name", "skill_name"],
+    }
+}

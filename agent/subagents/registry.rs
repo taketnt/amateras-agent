@@ -261,3 +261,10 @@ crate::native::inputs::required! {
         owner_agent_session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Build {
+        route ["route"],
+    }
+}

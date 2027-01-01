@@ -988,3 +988,51 @@ crate::native::inputs::required! {
         tool_use ["toolUse"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Block {
+        reasoning_content ["reasoningContent"],
+        text ["text"],
+        tool_use ["toolUse"],
+    }
+    CacheAt {
+        messages ["messages"],
+        system ["system"],
+        tools ["tools"],
+    }
+    Delta {
+        reasoning_content ["reasoningContent"],
+        text ["text"],
+        tool_use ["toolUse"],
+    }
+    Event {
+        content_block_delta ["contentBlockDelta"],
+        content_block_start ["contentBlockStart"],
+        content_block_stop ["contentBlockStop"],
+        message_stop ["messageStop"],
+        metadata ["metadata"],
+    }
+    Kwargs {
+        profile_name ["profile_name"],
+    }
+    Lowered {
+        cachepoint ["cachepoint"],
+        claude ["claude"],
+        extraneous ["extraneous"],
+    }
+    Msg {
+        accessdenied ["accessdenied"],
+        invokemodelwithresponsestream ["invokemodelwithresponsestream"],
+    }
+    OutputMods {
+        text ["TEXT"],
+    }
+    Path {
+        toolconfig ["toolconfig"],
+        tools ["tools"],
+    }
+    Start {
+        tool_use ["toolUse"],
+    }
+}

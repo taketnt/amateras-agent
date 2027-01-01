@@ -530,6 +530,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    UserConfig {
+        agent ["agent"],
+        max_turns ["max_turns"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

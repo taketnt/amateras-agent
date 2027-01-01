@@ -524,3 +524,23 @@ crate::native::inputs::required! {
         max_chars,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Kwargs {
+        previous_message ["previous_message"],
+    }
+    Params {
+        metadata ["metadata"],
+    }
+    ResultBox {
+        error ["error"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Op {
+        content_or_new_text ["content", "new_text"],
+    }
+}

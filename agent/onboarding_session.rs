@@ -121,3 +121,10 @@ crate::native::inputs::required! {
         beats,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Enabled {
+        onboarding ["onboarding"],
+    }
+}

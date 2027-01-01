@@ -462,3 +462,10 @@ crate::native::inputs::required! {
         result,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Rest {
+        format ["format"],
+    }
+}

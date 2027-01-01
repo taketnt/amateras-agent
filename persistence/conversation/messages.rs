@@ -1906,6 +1906,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Message {
+        tool_call_uid ["_tool_call_uid"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

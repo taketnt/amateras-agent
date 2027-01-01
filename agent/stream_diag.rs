@@ -398,3 +398,16 @@ crate::native::inputs::required! {
         send,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Marks {
+        prompt_built ["prompt_built"],
+        prompt_start ["prompt_start"],
+    }
+    Timing {
+        first_delta ["first_delta"],
+        first_kind ["first_kind"],
+        send ["send"],
+    }
+}

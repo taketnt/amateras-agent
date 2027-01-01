@@ -185,3 +185,20 @@ crate::native::inputs::required! {
         final_response,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    AgentResult {
+        queued_terminal_inbound_id ["queued_terminal_inbound_id"],
+    }
+    Entry {
+        message_id ["message_id"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    AgentResult {
+        already_sent_or_response_previewed ["already_sent", "response_previewed"],
+    }
+}

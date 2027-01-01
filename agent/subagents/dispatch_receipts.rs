@@ -250,3 +250,20 @@ crate::native::inputs::required! {
         delegation_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        delegation_id ["delegation_id"],
+        error ["error"],
+        results ["results"],
+        status ["status"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Record {
+        submitted_or_partial_submission ["submitted", "partial_submission"],
+    }
+}

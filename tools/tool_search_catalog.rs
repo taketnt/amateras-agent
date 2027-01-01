@@ -737,3 +737,10 @@ crate::native::inputs::required! {
         unavailable,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Words {
+        my ["my"],
+    }
+}

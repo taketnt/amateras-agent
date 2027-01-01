@@ -1083,3 +1083,25 @@ crate::native::inputs::required! {
         response,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        output_index ["output_index"],
+        sequence_number ["sequence_number"],
+    }
+    Entry {
+        content ["content"],
+        role ["role"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Overrides {
+        requested_model_or_requested_provider ["requested_model", "requested_provider"],
+    }
+    Result {
+        failed_or_error ["failed", "error"],
+    }
+}

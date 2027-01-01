@@ -99,3 +99,10 @@ crate::native::inputs::fields! {
         max,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Full {
+        added ["added"],
+    }
+}

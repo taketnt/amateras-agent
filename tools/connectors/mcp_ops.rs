@@ -222,3 +222,11 @@ crate::native::inputs::required! {
         error,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Row {
+        connected_or_status ["connected", "status"],
+        error_or_status ["error", "status"],
+    }
+}

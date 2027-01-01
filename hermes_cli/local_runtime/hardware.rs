@@ -441,6 +441,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Fields {
+        mem_available ["MemAvailable"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

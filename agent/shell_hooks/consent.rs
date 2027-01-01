@@ -188,6 +188,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        script_hash_at_approval ["script_hash_at_approval"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

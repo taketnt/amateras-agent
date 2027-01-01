@@ -537,3 +537,17 @@ crate::native::inputs::required! {
         effort,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Container {
+        prompt_cache_key ["prompt_cache_key"],
+    }
+    RequestOverrides {
+        instructions ["instructions"],
+    }
+    Text {
+        all_turns ["all_turns"],
+        reasoning_context ["reasoning.context"],
+    }
+}

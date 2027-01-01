@@ -102,3 +102,10 @@ crate::native::inputs::required! {
         request_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    States {
+        unknown ["unknown"],
+    }
+}

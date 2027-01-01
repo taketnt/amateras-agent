@@ -89,3 +89,10 @@ crate::native::inputs::required! {
         time,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ExtraBody {
+        reasoning ["reasoning"],
+    }
+}

@@ -355,6 +355,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        error ["error"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

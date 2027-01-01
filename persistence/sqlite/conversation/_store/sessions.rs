@@ -362,3 +362,10 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    SessionRow {
+        last_active_or_started_at ["last_active", "started_at"],
+    }
+}

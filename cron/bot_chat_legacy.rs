@@ -170,6 +170,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Receipt {
+        reason_or_error ["reason", "error"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

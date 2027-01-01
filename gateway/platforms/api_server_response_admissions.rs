@@ -212,3 +212,10 @@ crate::native::inputs::required! {
         walked_from,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    RunKwargs {
+        walked_from ["walked_from"],
+    }
+}

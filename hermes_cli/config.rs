@@ -417,6 +417,28 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    AgentConfig {
+        max_turns ["max_turns"],
+    }
+    Config {
+        agent ["agent"],
+        fallback_model ["fallback_model"],
+        max_turns ["max_turns"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Manifest {
+        label_or_name ["label", "name"],
+    }
+    RawDefault {
+        model_or_default ["model", "default"],
+    }
+}
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();
@@ -488,9 +510,11 @@ pub const TURN_LIMIT_UNLIMITED: usize = isize::MAX as usize;
 /// On save, an explicit nested null takes precedence over a legacy root key.
 pub fn normalize_max_turns_config(mut config: Value) -> Value {
     let root = required_inputs::Config(&config).max_turns().ok();
-    if root.is_some() || config.get("agent").is_some() {
+    if root.is_some() || config.is_object() && membership::Config(&config).agent() == Some(true) {
         let mut agent = super::config_read_errors::section_mapping(&config, "agent");
-        if let Some(turns) = root.filter(|_| agent.get("max_turns").is_none()) {
+        if let Some(turns) =
+            root.filter(|_| membership::AgentConfig(&agent).max_turns() == Some(false))
+        {
             agent["max_turns"] = turns.clone();
         }
         if let Some(map) = config.as_object_mut() {
@@ -499,6 +523,28 @@ pub fn normalize_max_turns_config(mut config: Value) -> Value {
         }
     }
     config
+}
+
+/// Extract the model name and optional provider from either profile format.
+pub fn split_model_config_default(raw: &Value) -> (String, String) {
+    fn name(v: &Value) -> String {
+        if !crate::native::json_truthy(v) {
+            return String::new();
+        }
+        match v {
+            Value::String(s) => s.trim().to_owned(),
+            Value::Bool(true) => "True".into(),
+            _ => v.to_string(),
+        }
+    }
+    if raw.is_object() {
+        (
+            name(alternatives::RawDefault(raw).model_or_default()),
+            name(&raw["provider"]),
+        )
+    } else {
+        (name(raw), String::new())
+    }
 }
 
 pub fn canonicalize_config(config: Value) -> Value {

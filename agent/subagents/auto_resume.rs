@@ -181,3 +181,15 @@ crate::native::inputs::required! {
         parent_session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Record {
+        auto_first_stopped_at_or_stopped_at ["auto_first_stopped_at", "stopped_at"],
+        failure_reason_or_outcome ["failure_reason", "outcome"],
+        unit_id_or_auto_off ["unit_id", "auto_off"],
+    }
+    Row {
+        auto_claim_or_owner_pid ["auto_claim", "owner_pid"],
+    }
+}

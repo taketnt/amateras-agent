@@ -47,3 +47,10 @@ crate::native::inputs::required! {
         messages,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Kwargs {
+        messages ["messages"],
+    }
+}

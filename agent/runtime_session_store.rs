@@ -452,3 +452,19 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        excluded_tail_ids ["excluded_tail_ids"],
+        excluded_tail_uids ["excluded_tail_uids"],
+        refusal_receipt ["refusal_receipt"],
+        siblings ["siblings"],
+    }
+    Response {
+        error ["error"],
+    }
+    Result {
+        annotation_pages ["annotation_pages"],
+    }
+}

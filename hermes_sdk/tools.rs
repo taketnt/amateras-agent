@@ -230,3 +230,13 @@ crate::native::inputs::required! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Details {
+        error ["error"],
+    }
+    Normalized {
+        ctx ["ctx"],
+    }
+}

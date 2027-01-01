@@ -189,3 +189,10 @@ crate::native::inputs::required! {
         cwd,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    BusEnv {
+        dbus_session_bus_address ["DBUS_SESSION_BUS_ADDRESS"],
+    }
+}

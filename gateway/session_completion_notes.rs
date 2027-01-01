@@ -159,3 +159,10 @@ crate::native::inputs::required! {
         payload,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Descriptor {
+        plugin_card ["plugin_card"],
+    }
+}

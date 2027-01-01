@@ -125,3 +125,10 @@ crate::native::inputs::required! {
         moa_turn_v1,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Envelope {
+        moa_turn_v1 ["moa_turn_v1"],
+    }
+}

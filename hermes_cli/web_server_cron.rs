@@ -58,3 +58,11 @@ crate::native::inputs::required! {
         enabled_toolsets,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Updates {
+        enabled_toolsets ["enabled_toolsets"],
+        pinned ["pinned"],
+    }
+}

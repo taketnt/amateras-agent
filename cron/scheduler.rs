@@ -1518,6 +1518,24 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Lowered {
+        emfile ["emfile"],
+    }
+    PerJob {
+        no_mcp ["no_mcp"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Job {
+        name_or_id ["name", "id"],
+        name_or_prompt ["name", "prompt"],
+    }
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

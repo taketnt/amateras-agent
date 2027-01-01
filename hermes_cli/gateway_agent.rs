@@ -489,6 +489,37 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Choices {
+        always ["always"],
+        session ["session"],
+    }
+    Frame {
+        id ["id"],
+    }
+    Stored {
+        final_response ["final_response"],
+    }
+    Usage {
+        config_context_length ["config_context_length"],
+        rate_limit ["rate_limit"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Out {
+        response_previewed_or_response_reused ["response_previewed", "response_reused"],
+    }
+    Payload {
+        label_or_name ["label", "name"],
+        name_or_tool_name ["name", "tool_name"],
+        text_or_preview ["text", "preview"],
+        tool_id_or_tool_call_id ["tool_id", "tool_call_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

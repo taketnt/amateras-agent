@@ -451,6 +451,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Definition {
+        username_or_groupname_or_rootdirectory ["UserName", "GroupName", "RootDirectory"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

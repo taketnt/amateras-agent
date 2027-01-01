@@ -352,6 +352,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        interrupted_or_failed ["interrupted", "failed"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

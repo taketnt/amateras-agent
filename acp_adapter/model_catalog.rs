@@ -158,3 +158,10 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ModelEntry {
+        id_or_model_or_name ["id", "model", "name"],
+    }
+}

@@ -1049,6 +1049,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    SchemaType {
+        null ["null"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ModelCfg {
+        model_or_default ["model", "default"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -109,3 +109,20 @@ crate::native::inputs::required! {
         delivery_uncertain,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ErrLower {
+        flood ["flood"],
+        rate ["rate"],
+    }
+    Error {
+        timeout ["timeout"],
+    }
+    Name {
+        timeout ["timeout"],
+    }
+    Raw {
+        delivery_uncertain ["delivery_uncertain"],
+    }
+}

@@ -247,3 +247,10 @@ crate::native::inputs::required! {
         kanban,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Raw {
+        kanban ["kanban"],
+    }
+}

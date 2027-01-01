@@ -215,3 +215,10 @@ crate::native::inputs::required! {
         prefixes,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Request {
+        client_env ["client_env"],
+    }
+}

@@ -589,6 +589,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Msg {
+        row_id ["_row_id"],
+    }
+    Payload {
+        messages ["messages"],
+    }
+}
+
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;

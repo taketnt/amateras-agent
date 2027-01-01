@@ -415,3 +415,10 @@ crate::native::inputs::required! {
         url,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Config {
+        url ["url"],
+    }
+}

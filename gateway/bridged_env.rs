@@ -119,3 +119,10 @@ fn snapshots_follow_only_matching_markers_and_retract_grants() {
     assert!(check_bridged_env("A", &json!("a\0b")).is_err());
     assert!(check_bridged_env("", &Value::Null).is_ok());
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Live {
+        gateway_allow_all_users ["GATEWAY_ALLOW_ALL_USERS"],
+    }
+}

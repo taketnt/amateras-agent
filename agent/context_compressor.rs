@@ -320,6 +320,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Kwargs {
+        session_db ["session_db"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

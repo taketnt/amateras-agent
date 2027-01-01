@@ -445,3 +445,10 @@ crate::native::inputs::required! {
         page_size,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ConnectionStatuses {
+        established ["ESTABLISHED"],
+    }
+}

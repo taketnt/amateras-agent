@@ -231,6 +231,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        error ["error"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -207,3 +207,10 @@ crate::native::inputs::required! {
         origin_session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Out {
+        error_or_note ["error", "note"],
+    }
+}

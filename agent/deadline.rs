@@ -266,3 +266,10 @@ crate::native::inputs::required! {
         exc,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Box {
+        exc ["exc"],
+    }
+}

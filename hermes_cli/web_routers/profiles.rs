@@ -219,3 +219,17 @@ crate::native::inputs::required! {
         scoped_session_ids,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Existing {
+        session_count ["sessionCount"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Row {
+        last_active_or_started_at ["last_active", "started_at"],
+    }
+}

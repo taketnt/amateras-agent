@@ -258,6 +258,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        pre_content ["pre_content"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -50,3 +50,10 @@ crate::native::inputs::fields! {
         system,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Value {
+        cache_control ["cache_control"],
+    }
+}

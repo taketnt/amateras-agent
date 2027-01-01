@@ -172,3 +172,10 @@ crate::native::inputs::required! {
         error,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Page {
+        content_or_raw_content ["content", "raw_content"],
+    }
+}

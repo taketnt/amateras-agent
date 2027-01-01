@@ -156,3 +156,19 @@ crate::native::inputs::required! {
         function,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        results ["results"],
+    }
+    Lower {
+        add_field ["add"],
+        created ["created"],
+        updated ["updated"],
+    }
+    ReviewWhitelist {
+        memory ["memory"],
+        skill_manage ["skill_manage"],
+    }
+}

@@ -233,6 +233,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    State {
+        agent_key_expires_at_or_expires_at ["agent_key_expires_at", "expires_at"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

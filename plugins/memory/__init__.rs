@@ -251,3 +251,11 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Source {
+        memory_provider ["MemoryProvider"],
+        register_memory_provider ["register_memory_provider"],
+    }
+}

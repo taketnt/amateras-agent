@@ -473,6 +473,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Part {
+        text ["text"],
+    }
+    Roles {
+        tool ["tool"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

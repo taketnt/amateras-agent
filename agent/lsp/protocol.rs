@@ -156,3 +156,13 @@ crate::native::inputs::required! {
         method,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Msg {
+        error ["error"],
+        id ["id"],
+        method ["method"],
+        result ["result"],
+    }
+}

@@ -56,3 +56,10 @@ crate::native::inputs::required! {
         todos,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Item {
+        content_or_id ["content", "id"],
+    }
+}

@@ -253,6 +253,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Status {
+        logged_in ["logged_in"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Basis {
+        name_or_model_id ["name", "model_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

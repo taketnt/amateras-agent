@@ -92,6 +92,14 @@ crate::native::patterns::compiled!(
     r#"\A(?:[A-Za-z0-9][A-Za-z0-9_-]*)\z"#
 );
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Frontends {
+        ui_tui ["ui-tui"],
+        web ["web"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

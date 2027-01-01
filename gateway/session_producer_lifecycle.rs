@@ -137,3 +137,10 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        failed_or_error ["failed", "error"],
+    }
+}

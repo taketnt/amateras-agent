@@ -397,3 +397,17 @@ crate::native::inputs::required! {
         identity,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        room_id ["room_id"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Status {
+        running_or_stopping ["running", "stopping"],
+    }
+}

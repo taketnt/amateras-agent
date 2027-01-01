@@ -488,3 +488,16 @@ crate::native::inputs::required! {
         function,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Available {
+        browser_exec ["browser_exec"],
+        browser_vault ["browser_vault"],
+        drive_preview ["drive_preview"],
+        execute_code ["execute_code"],
+        terminal ["terminal"],
+        vision_analyze ["vision_analyze"],
+        web_extract ["web_extract"],
+    }
+}

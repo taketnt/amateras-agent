@@ -200,6 +200,14 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Known {
+        cores ["cores"],
+        memory_gb ["memory_gb"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -526,3 +526,13 @@ crate::native::inputs::required! {
         read_history,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Args {
+        content ["content"],
+    }
+    ResultDict {
+        next_offset ["next_offset"],
+    }
+}

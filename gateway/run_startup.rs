@@ -111,3 +111,10 @@ crate::native::inputs::required! {
         thread_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Status {
+        running_or_stopping ["running", "stopping"],
+    }
+}

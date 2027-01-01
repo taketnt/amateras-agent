@@ -244,6 +244,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Scope {
+        index_field ["index"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

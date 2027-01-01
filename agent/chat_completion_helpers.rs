@@ -532,25 +532,18 @@ fn error_body(p: &Value, code: Option<u16>) -> Value {
     if payload.error().is_object() {
         return p.clone();
     }
-    let first = |values: [&Value; 3]| {
-        values
-            .into_iter()
-            .find(|v| crate::native::json_truthy(v))
-            .map(|v| match v {
-                Value::String(s) => s.clone(),
-                _ => v.to_string(),
-            })
+    let text = |v: &Value| {
+        crate::native::json_truthy(v).then(|| match v {
+            Value::String(s) => s.clone(),
+            _ => v.to_string(),
+        })
     };
-    let code =
-        first([payload.code(), payload.error_code(), payload.type_field()]).unwrap_or_else(|| {
-            code.map_or_else(|| "provider_stream_error".into(), |n| format!("HTTP_{n}"))
-        });
-    let msg = first([
-        payload.message(),
-        payload.error_description(),
-        payload.error(),
-    ])
-    .unwrap_or_else(|| "Provider stream returned an error event.".into());
+    let aliases = alternatives::Payload(p);
+    let code = text(aliases.code_or_error_code_or_type()).unwrap_or_else(|| {
+        code.map_or_else(|| "provider_stream_error".into(), |n| format!("HTTP_{n}"))
+    });
+    let msg = text(aliases.message_or_error_description_or_error())
+        .unwrap_or_else(|| "Provider stream returned an error event.".into());
     let mut err = json!({"message":msg,"code":code});
     for k in ["request_id", "param", "type"] {
         if crate::native::json_truthy(&p[k]) {
@@ -1254,6 +1247,38 @@ crate::native::inputs::required! {
     }
     TcDict {
         function,
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ApiKwargs {
+        timeout ["timeout"],
+    }
+    ApiPayload {
+        input ["input"],
+        tools ["tools"],
+    }
+    Body {
+        stream_options ["stream_options"],
+    }
+    ModelExtra {
+        reasoning_content ["reasoning_content"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ApiKwargs {
+        model_or_modelid ["model", "modelId"],
+    }
+    Fb {
+        api_mode_or_transport ["api_mode", "transport"],
+    }
+    Payload {
+        code_or_error_code ["code", "error_code"],
+        code_or_error_code_or_type ["code", "error_code", "type"],
+        message_or_error_description_or_error ["message", "error_description", "error"],
     }
 }
 

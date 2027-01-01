@@ -286,6 +286,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Config {
+        timezone ["timezone"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

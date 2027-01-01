@@ -570,3 +570,10 @@ crate::native::inputs::fields! {
         display_metadata || {},
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Own {
+        submission_id ["submission_id"],
+    }
+}

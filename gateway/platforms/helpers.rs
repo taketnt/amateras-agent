@@ -414,3 +414,10 @@ crate::native::inputs::required! {
         limits,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Kwargs {
+        limits ["limits"],
+    }
+}

@@ -150,3 +150,10 @@ crate::native::inputs::required! {
         function,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Enabled {
+        all ["all"],
+    }
+}

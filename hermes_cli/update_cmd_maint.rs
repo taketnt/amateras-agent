@@ -237,6 +237,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Line {
+        path ["PATH"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

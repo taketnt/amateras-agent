@@ -93,3 +93,13 @@ crate::native::inputs::fields! {
         hint => "",
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Command {
+        status_check_rollup ["statusCheckRollup"],
+    }
+    ResultData {
+        completion_delivery ["completion_delivery"],
+    }
+}

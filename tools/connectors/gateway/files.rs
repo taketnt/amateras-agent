@@ -330,6 +330,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Args {
+        pull_to ["pull_to"],
+    }
+    Properties {
+        pull_to ["pull_to"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

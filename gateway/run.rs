@@ -35,9 +35,8 @@ pub fn should_clear_resume_pending_after_turn(result: &Value) -> bool {
     let r = result_inputs::AgentResult(result);
     result.is_object()
         && r.completed() != false
-        && ![r.interrupted(), r.failed(), r.partial(), &result["error"]]
-            .into_iter()
-            .any(json_truthy)
+        && !json_truthy(r.interrupted())
+        && !json_truthy(alternatives::AgentResult(result).failed_or_partial_or_error())
 }
 
 /// Keep the first unpersisted row across a chain of follow-ups.
@@ -549,5 +548,29 @@ crate::native::inputs::required! {
     }
     Msg {
         timestamp,
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module membership;
+    AgentCfg {
+        max_turns ["max_turns"],
+    }
+    Msg {
+        tool_call_id ["tool_call_id"],
+        tool_calls ["tool_calls"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    AgentResult {
+        failed_or_partial_or_error ["failed", "partial", "error"],
+    }
+    Context {
+        future_or_task ["future", "task"],
+    }
+    ModelCfg {
+        default_or_model ["default", "model"],
     }
 }

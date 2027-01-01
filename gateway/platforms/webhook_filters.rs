@@ -192,3 +192,11 @@ crate::native::inputs::fields! {
         not_field ["not"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Spec {
+        exists ["exists"],
+        not_field ["not"],
+    }
+}

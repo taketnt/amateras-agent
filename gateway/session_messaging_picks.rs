@@ -210,3 +210,10 @@ crate::native::inputs::required! {
         reasoning,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        reasoning ["reasoning"],
+    }
+}

@@ -268,3 +268,11 @@ crate::native::inputs::required! {
         timestamp,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Keys {
+        compacted ["compacted"],
+        message_uid ["message_uid"],
+    }
+}

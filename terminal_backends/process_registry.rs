@@ -650,3 +650,10 @@ crate::native::inputs::fields! {
         task_id || "",
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Evt {
+        owner_task_id_or_task_id ["owner_task_id", "task_id"],
+    }
+}

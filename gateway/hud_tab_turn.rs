@@ -121,3 +121,10 @@ crate::native::inputs::required! {
         payload,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Direct {
+        computer_use ["computer_use"],
+    }
+}

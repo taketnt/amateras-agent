@@ -127,3 +127,14 @@ crate::native::inputs::required! {
         image ["Image"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Kwargs {
+        input ["input"],
+    }
+    Options {
+        rootless ["rootless"],
+        userns ["userns"],
+    }
+}

@@ -123,3 +123,18 @@ crate::native::inputs::required! {
         proc,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Dispatched {
+        error_result ["error_result"],
+        proc ["proc"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Guard {
+        user_approved_or_smart_approved ["user_approved", "smart_approved"],
+    }
+}

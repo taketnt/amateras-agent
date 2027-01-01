@@ -386,3 +386,10 @@ crate::native::inputs::required! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    StartKwargs {
+        profile_homes ["profile_homes"],
+    }
+}

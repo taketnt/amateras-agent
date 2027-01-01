@@ -524,6 +524,69 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Bare {
+        astra ["astra"],
+    }
+    BaseInfo {
+        openrouter ["openrouter"],
+    }
+    Body {
+        reasoning ["reasoning"],
+    }
+    ErrLower {
+        json_schema ["json_schema"],
+        output_config ["output_config"],
+        response_format ["response_format"],
+        unavailable ["unavailable"],
+    }
+    ErrStr {
+        max_tokens ["max_tokens"],
+        unsupported_parameter ["unsupported_parameter"],
+    }
+    JsonSchema {
+        schema ["schema"],
+    }
+    Kwargs {
+        temperature ["temperature"],
+    }
+    MergedExtra {
+        response_format ["response_format"],
+        session_id ["session_id"],
+        tags ["tags"],
+    }
+    RespKwargs {
+        prompt_cache_key ["prompt_cache_key"],
+        prompt_cache_retention ["prompt_cache_retention"],
+    }
+    Response {
+        choices ["choices"],
+    }
+    Result {
+        reasoning ["reasoning"],
+    }
+    Supported {
+        none ["none"],
+    }
+    TaskReasoning {
+        enabled ["enabled"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Detail {
+        summary_or_content_or_text ["summary", "content", "text"],
+    }
+    Entry {
+        api_mode_or_transport ["api_mode", "transport"],
+    }
+    Kwargs {
+        max_tokens_or_max_completion_tokens ["max_tokens", "max_completion_tokens"],
+    }
+}
+
 #[cfg(test)]
 mod provider_limit_tests {
     use super::*;

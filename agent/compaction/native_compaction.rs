@@ -459,3 +459,22 @@ crate::native::inputs::required! {
         text,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Item {
+        output_text ["output_text"],
+        type_field ["type"],
+    }
+    Text {
+        compact_threshold ["compact_threshold"],
+        context_management ["context_management"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Part {
+        text_or_input_text_or_output_text ["text", "input_text", "output_text"],
+    }
+}

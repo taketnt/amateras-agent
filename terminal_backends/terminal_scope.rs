@@ -226,3 +226,10 @@ crate::native::inputs::fields! {
         terminal,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Dotenv {
+        terminal_docker_image ["TERMINAL_DOCKER_IMAGE"],
+    }
+}

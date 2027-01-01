@@ -260,6 +260,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Kanban {
+        dispatch_profiles ["dispatch_profiles"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Termination {
+        termination_attempted_or_signal_refused ["termination_attempted", "signal_refused"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

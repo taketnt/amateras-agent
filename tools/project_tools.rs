@@ -69,3 +69,10 @@ crate::native::inputs::required! {
         cwd_source,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Overrides {
+        cwd_source ["cwd_source"],
+    }
+}

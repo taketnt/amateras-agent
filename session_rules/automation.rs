@@ -349,3 +349,10 @@ crate::native::inputs::required! {
         identities,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Descriptor {
+        identities ["identities"],
+    }
+}

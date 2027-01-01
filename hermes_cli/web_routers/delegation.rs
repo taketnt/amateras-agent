@@ -48,3 +48,10 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Row {
+        provider_or_base_url ["provider", "base_url"],
+    }
+}

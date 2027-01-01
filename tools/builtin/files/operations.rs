@@ -302,3 +302,11 @@ crate::native::inputs::required! {
         total_lines,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Text {
+        infinity ["Infinity"],
+        na_n ["NaN"],
+    }
+}

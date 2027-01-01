@@ -360,6 +360,22 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Adopted {
+        attested_generation ["attested_generation"],
+        stop_requested ["stop_requested"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        scope_or_domain ["scope", "domain"],
+        unit_or_label ["unit", "label"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

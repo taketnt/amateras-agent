@@ -313,3 +313,10 @@ crate::native::inputs::required! {
         principal_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        title ["title"],
+    }
+}

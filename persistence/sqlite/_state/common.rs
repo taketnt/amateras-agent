@@ -246,3 +246,10 @@ crate::native::inputs::required! {
         ended_at,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Record {
+        pid ["pid"],
+    }
+}

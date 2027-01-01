@@ -350,3 +350,10 @@ crate::native::inputs::required! {
         title,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Raw {
+        delivered_message_ids_or_delivered_prefix ["delivered_message_ids", "delivered_prefix"],
+    }
+}

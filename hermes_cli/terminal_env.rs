@@ -165,6 +165,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    EnvIn {
+        terminal_docker_image ["TERMINAL_DOCKER_IMAGE"],
+        terminal_docker_image_pinned ["TERMINAL_DOCKER_IMAGE_PINNED"],
+    }
+    Mapping {
+        env_type ["env_type"],
+    }
+    Normalized {
+        backend ["backend"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -21,6 +21,13 @@ pub fn smart_app_control_block_message(error: &str) -> Option<String> {
     ))
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Message {
+        ssl ["_ssl"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

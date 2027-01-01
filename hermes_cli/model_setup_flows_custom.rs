@@ -287,6 +287,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        id_or_model ["id", "model"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model_setup_flows_common::tests::Host;

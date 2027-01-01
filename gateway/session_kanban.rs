@@ -331,3 +331,10 @@ crate::native::inputs::required! {
         task_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        db ["db"],
+    }
+}

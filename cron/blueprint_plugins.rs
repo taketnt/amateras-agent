@@ -151,6 +151,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        options ["options"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

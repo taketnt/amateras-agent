@@ -494,6 +494,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Entry {
+        key_env ["key_env"],
+    }
+    Normalized {
+        api_mode ["api_mode"],
+        model ["model"],
+    }
+    Tls {
+        ssl_verify ["ssl_verify"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

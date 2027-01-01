@@ -166,3 +166,10 @@ crate::native::inputs::required! {
         tool_call_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Payload {
+        tool_name_or_name ["tool_name", "name"],
+    }
+}

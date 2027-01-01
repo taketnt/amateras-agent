@@ -166,3 +166,10 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ProviderRow {
+        image_gen_plugin_name_or_imagegen_backend ["image_gen_plugin_name", "imagegen_backend"],
+    }
+}

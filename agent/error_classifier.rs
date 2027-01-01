@@ -1117,3 +1117,40 @@ crate::native::inputs::required! {
         reason,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Body {
+        error ["error"],
+    }
+    Hints {
+        retryable ["retryable"],
+    }
+    Metadata {
+        provider_name ["provider_name"],
+        raw ["raw"],
+    }
+    Msg {
+        content_length ["content-length"],
+        encrypted_content ["encrypted_content"],
+        grok ["grok"],
+        invalid ["invalid"],
+        invalid_encrypted_content ["invalid_encrypted_content"],
+        json_schema_to_grammar ["json-schema-to-grammar"],
+        reasoning_effort_not_allowed ["reasoning_effort_not_allowed"],
+        redacted_thinking ["redacted_thinking"],
+        template ["template"],
+        thinking ["thinking"],
+        usage_limit_reached ["usage_limit_reached"],
+    }
+    Near {
+        unsupported ["unsupported"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ErrorObj {
+        code_or_type ["code", "type"],
+    }
+}

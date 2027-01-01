@@ -254,6 +254,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Ref {
+        sdk_middleware ["sdk_middleware"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

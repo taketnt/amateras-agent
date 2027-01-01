@@ -463,3 +463,11 @@ crate::native::inputs::required! {
         text_summary,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Prev {
+        api_content ["api_content"],
+        tool_calls ["tool_calls"],
+    }
+}

@@ -379,3 +379,33 @@ crate::native::inputs::required! {
         tools,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Enabled {
+        kanban ["kanban"],
+    }
+    Fields {
+        code ["code"],
+        device ["device"],
+    }
+    IncDef {
+        tools ["tools"],
+    }
+    Spec {
+        platforms ["platforms"],
+    }
+    ToolsetNames {
+        no_mcp ["no_mcp"],
+    }
+    TsDef {
+        tools ["tools"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    TsDef {
+        includes_or_posture ["includes", "posture"],
+    }
+}

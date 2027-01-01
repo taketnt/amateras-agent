@@ -198,3 +198,18 @@ crate::native::inputs::required! {
         platform,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Envelope {
+        automation ["automation"],
+        moa_turn_v1 ["moa_turn_v1"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Event {
+        message_id_or_inherit_channel_pin ["message_id", "inherit_channel_pin"],
+    }
+}

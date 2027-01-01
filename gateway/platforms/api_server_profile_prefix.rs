@@ -38,3 +38,10 @@ pub fn resolve_request_profile(
     };
     Ok(multiplex.then_some(target))
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Served {
+        default_field ["default"],
+    }
+}

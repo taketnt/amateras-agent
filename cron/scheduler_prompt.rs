@@ -217,6 +217,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Job {
+        name_or_id ["name", "id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

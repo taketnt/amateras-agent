@@ -249,6 +249,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        api_or_base_url_or_url ["api", "base_url", "url"],
+    }
+    Owed {
+        failed_warning_or_error ["failed_warning", "error"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

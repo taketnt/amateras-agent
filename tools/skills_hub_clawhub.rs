@@ -84,3 +84,29 @@ crate::native::inputs::required! {
         owner,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        owner ["owner"],
+    }
+    Files {
+        skill_md ["SKILL.md"],
+    }
+    Merged {
+        latest_version ["latestVersion"],
+        owner ["owner"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    FileMeta {
+        path_or_name ["path", "name"],
+        rawurl_or_downloadurl_or_url ["rawUrl", "downloadUrl", "url"],
+    }
+    Item {
+        displayname_or_name ["displayName", "name"],
+        summary_or_description ["summary", "description"],
+    }
+}

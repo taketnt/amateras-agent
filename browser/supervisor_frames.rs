@@ -193,3 +193,10 @@ crate::native::inputs::fields! {
         url || "",
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Frame {
+        securityorigin_or_origin ["securityOrigin", "origin"],
+    }
+}

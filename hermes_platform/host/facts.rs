@@ -288,6 +288,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Upper {
+        ven_ ["VEN_"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

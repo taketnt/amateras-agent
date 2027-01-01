@@ -219,3 +219,17 @@ crate::native::inputs::required! {
         thread_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Args {
+        project ["project"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Args {
+        filename_or_title ["filename", "title"],
+    }
+}

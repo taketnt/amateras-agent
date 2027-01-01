@@ -220,3 +220,10 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Receipt {
+        lineage ["lineage"],
+    }
+}

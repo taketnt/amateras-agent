@@ -183,3 +183,11 @@ crate::native::inputs::required! {
         target_ended_at,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Statuses {
+        started ["started"],
+        unknown ["unknown"],
+    }
+}

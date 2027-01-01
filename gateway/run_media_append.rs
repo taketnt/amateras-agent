@@ -175,3 +175,10 @@ crate::native::inputs::fields! {
         success,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Msg {
+        tool_call_id_or_call_id ["tool_call_id", "call_id"],
+    }
+}

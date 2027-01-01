@@ -385,6 +385,17 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Failure {
+        exc ["exc"],
+    }
+    Kwargs {
+        tool_call_id ["tool_call_id"],
+        tool_name ["tool_name"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -394,3 +394,15 @@ crate::native::inputs::required! {
         text,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Envelope {
+        automation ["automation"],
+        provenance ["provenance"],
+        webhook_delivery ["webhook_delivery"],
+    }
+    Provenance {
+        relay ["relay"],
+    }
+}

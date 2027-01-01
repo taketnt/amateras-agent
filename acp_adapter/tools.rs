@@ -382,3 +382,29 @@ crate::native::inputs::required! {
         old_lines,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Arguments {
+        offset_or_line ["offset", "line"],
+    }
+    Data {
+        file_or_path ["file", "path"],
+        images_or_data ["images", "data"],
+        message_or_error ["message", "error"],
+        replacements_or_replacement_count ["replacements", "replacement_count"],
+        status_or_state ["status", "state"],
+    }
+    Img {
+        url_or_src ["url", "src"],
+    }
+    Item {
+        content_or_id ["content", "id"],
+        summary_or_preview ["summary", "preview"],
+        title_or_url ["title", "url"],
+    }
+    Match {
+        content_or_text ["content", "text"],
+        line_or_line_number ["line", "line_number"],
+    }
+}

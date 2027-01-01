@@ -216,3 +216,14 @@ crate::native::inputs::required! {
         screenshot_path,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Call {
+        id_or_call_id ["id", "call_id"],
+    }
+    Msg {
+        name_or_tool_name ["name", "tool_name"],
+        tool_call_id_or_call_id ["tool_call_id", "call_id"],
+    }
+}

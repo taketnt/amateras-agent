@@ -446,6 +446,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Work {
+        active_agents_or_active_work ["active_agents", "active_work"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -122,3 +122,16 @@ crate::native::inputs::required! {
         target_session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Hooks {
+        pre_gateway_dispatch ["pre_gateway_dispatch"],
+    }
+    Retained {
+        ingress_sha256 ["ingress_sha256"],
+        provenance ["provenance"],
+        webhook_delivery ["webhook_delivery"],
+        webhook_route ["webhook_route"],
+    }
+}

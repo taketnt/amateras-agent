@@ -60,3 +60,10 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Identities {
+        custom ["custom"],
+    }
+}

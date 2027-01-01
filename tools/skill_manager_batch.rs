@@ -164,3 +164,13 @@ crate::native::inputs::required! {
         name,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Args {
+        old_string_or_new_string ["old_string", "new_string"],
+    }
+    Op {
+        content_or_file_content ["content", "file_content"],
+    }
+}

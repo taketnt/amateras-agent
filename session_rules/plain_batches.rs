@@ -123,3 +123,13 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Call {
+        call_id_or_id ["call_id", "id"],
+    }
+    Result {
+        tool_name_or_name ["tool_name", "name"],
+    }
+}

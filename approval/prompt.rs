@@ -196,3 +196,10 @@ crate::native::inputs::required! {
         choice,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Decision {
+        resolved_or_cancelled ["resolved", "cancelled"],
+    }
+}

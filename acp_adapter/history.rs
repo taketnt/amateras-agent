@@ -178,3 +178,11 @@ crate::native::inputs::required! {
         content,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ToolCall {
+        arguments_or_args ["arguments", "args"],
+        id_or_call_id_or_tool_call_id ["id", "call_id", "tool_call_id"],
+    }
+}

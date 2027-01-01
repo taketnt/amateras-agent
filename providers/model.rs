@@ -223,3 +223,10 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Context {
+        session_id ["session_id"],
+    }
+}

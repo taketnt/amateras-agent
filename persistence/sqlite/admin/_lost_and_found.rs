@@ -229,3 +229,20 @@ crate::native::inputs::required! {
         unrecognized_layout_widths,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Affinity {
+        char ["CHAR"],
+        clob ["CLOB"],
+        doub ["DOUB"],
+        floa ["FLOA"],
+        int ["INT"],
+        real ["REAL"],
+        text ["TEXT"],
+    }
+    Declared {
+        int ["INT"],
+        real ["REAL"],
+    }
+}

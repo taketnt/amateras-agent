@@ -353,6 +353,23 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Argv {
+        stash ["stash"],
+    }
+    Output {
+        index_lock ["index.lock"],
+    }
+    Previous {
+        carried_manual_serves ["carried_manual_serves"],
+    }
+    States {
+        down ["down"],
+        stale ["stale"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

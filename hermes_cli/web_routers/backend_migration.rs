@@ -118,3 +118,11 @@ crate::native::inputs::required! {
         unsupported,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        log ["log"],
+        mode ["mode"],
+    }
+}

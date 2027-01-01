@@ -159,3 +159,10 @@ crate::native::inputs::fields! {
         message || "no reason given",
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        type_field ["type"],
+    }
+}

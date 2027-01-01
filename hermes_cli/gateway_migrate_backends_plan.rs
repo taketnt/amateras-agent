@@ -445,6 +445,23 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Entered {
+        stop_old_backend ["stop_old_backend"],
+    }
+    Memo {
+        windows_drive ["_windows_drive"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Gs {
+        unit_or_kind ["unit", "kind"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

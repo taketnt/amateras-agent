@@ -463,6 +463,28 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Words {
+        delete ["DELETE"],
+        draft ["DRAFT"],
+        message ["MESSAGE"],
+        purge ["PURGE"],
+        reply ["REPLY"],
+        send ["SEND"],
+        trash ["TRASH"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Item {
+        email_or_address ["email", "address"],
+        emailaddress_or_email_address ["emailAddress", "email_address"],
+        name_or_filename_or_path_or_s3key ["name", "filename", "path", "s3key"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -25,3 +25,10 @@ crate::native::inputs::required! {
         at,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Info {
+        viewer_id_or_user_id ["viewer_id", "user_id"],
+    }
+}

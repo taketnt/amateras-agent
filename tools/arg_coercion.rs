@@ -245,3 +245,13 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Expected {
+        null ["null"],
+    }
+    SchemaType {
+        null ["null"],
+    }
+}

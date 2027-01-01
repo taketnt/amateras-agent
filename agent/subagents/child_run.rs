@@ -193,3 +193,13 @@ crate::native::inputs::required! {
         path,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        failed_or_error ["failed", "error"],
+    }
+    Turn {
+        failed_or_error_or_interrupted_or_completed ["failed", "error", "interrupted", "completed"],
+    }
+}

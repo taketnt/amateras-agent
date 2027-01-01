@@ -220,3 +220,10 @@ crate::native::inputs::fields! {
         served_profiles,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        home_or_profile_id ["home", "profile_id"],
+    }
+}

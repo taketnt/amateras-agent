@@ -113,3 +113,10 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Receipt {
+        final_assistant_row_id ["final_assistant_row_id"],
+    }
+}

@@ -297,6 +297,23 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        kind ["kind"],
+    }
+    Item {
+        rtl ["rtl"],
+    }
+    SourceText {
+        provider_profile ["ProviderProfile"],
+        register_provider ["register_provider"],
+    }
+    Spec {
+        default_field ["default"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

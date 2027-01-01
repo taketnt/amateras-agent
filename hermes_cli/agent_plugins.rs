@@ -331,6 +331,26 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Declared {
+        costs ["costs"],
+    }
+    Frontmatter {
+        allowed_tools ["allowed-tools"],
+        compatibility ["compatibility"],
+        license ["license"],
+        metadata ["metadata"],
+    }
+    Raw {
+        app ["app"],
+        liveness ["liveness"],
+        requires ["requires"],
+        timeout ["timeout"],
+        trust ["trust"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

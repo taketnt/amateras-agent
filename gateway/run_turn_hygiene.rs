@@ -474,3 +474,10 @@ crate::native::inputs::fields! {
         provider || null,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Cfg {
+        hygiene_max_turn_hold_seconds ["hygiene_max_turn_hold_seconds"],
+    }
+}

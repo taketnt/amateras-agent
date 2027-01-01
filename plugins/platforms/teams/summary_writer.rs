@@ -236,3 +236,10 @@ crate::native::inputs::fields! {
         chat_id || "",
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Merged {
+        delivery_mode_or_mode ["delivery_mode", "mode"],
+    }
+}

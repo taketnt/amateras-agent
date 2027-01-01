@@ -298,3 +298,10 @@ crate::native::inputs::fields! {
         max_iterations => 0,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        compression_exhausted_or_failure_reason ["compression_exhausted", "failure_reason"],
+    }
+}

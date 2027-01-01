@@ -938,6 +938,23 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Err {
+        timeout ["timeout"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Msg {
+        name_or_tool_name ["name", "tool_name"],
+    }
+    Refusal {
+        message_or_reason_or_text ["message", "reason", "text"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

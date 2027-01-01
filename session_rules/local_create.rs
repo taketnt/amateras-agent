@@ -219,3 +219,14 @@ crate::native::inputs::required! {
         request_json,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Request {
+        client_env ["client_env"],
+        model_requested ["model_requested"],
+    }
+    SentDerived {
+        base_url ["base_url"],
+    }
+}

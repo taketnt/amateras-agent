@@ -767,6 +767,28 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Cfg {
+        failure_threshold ["failure_threshold"],
+        spawn_failure_threshold ["spawn_failure_threshold"],
+    }
+    Config {
+        failure_limit ["failure_limit"],
+        model ["model"],
+    }
+    KanbanCfg {
+        auto_decompose ["auto_decompose"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ModelCfg {
+        default_or_model_or_name ["default", "model", "name"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

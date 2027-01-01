@@ -224,6 +224,21 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Curated {
+        lmstudio ["lmstudio"],
+        ollama_cloud ["ollama-cloud"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        api_mode_or_transport ["api_mode", "transport"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

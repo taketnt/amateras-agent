@@ -526,6 +526,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    BindingColumns {
+        profile_name ["profile_name"],
+        session_key ["session_key"],
+    }
+    Existing {
+        delivery_obligations ["delivery_obligations"],
+        gateway_heartbeats ["gateway_heartbeats"],
+        gateway_routing ["gateway_routing"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

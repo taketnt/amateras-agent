@@ -256,3 +256,20 @@ crate::native::inputs::required! {
         provider,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        base_url ["base_url"],
+        cwd ["cwd"],
+        model ["model"],
+        provider ["provider"],
+    }
+    Picked {
+        model ["model"],
+        reasoning ["reasoning"],
+    }
+    Route {
+        base_url ["base_url"],
+    }
+}

@@ -480,3 +480,35 @@ crate::native::inputs::required! {
         seq,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Cli {
+        model_override ["model_override"],
+    }
+    Merged {
+        display_kind ["display_kind"],
+    }
+    Native {
+        media ["media"],
+        message_type ["message_type"],
+        webhook_delivery ["webhook_delivery"],
+    }
+    Payload {
+        kanban_card_v1 ["kanban_card_v1"],
+    }
+    Row {
+        goal_reply ["goal_reply"],
+        seq ["seq"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Descriptor {
+        resumes_parent_or_wakes_parent ["resumes_parent", "wakes_parent"],
+    }
+    Payload {
+        finite_or_unattended ["finite", "unattended"],
+    }
+}

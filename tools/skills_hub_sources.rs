@@ -76,3 +76,10 @@ crate::native::inputs::required! {
         skills,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Downloaded {
+        skill_md ["SKILL.md"],
+    }
+}

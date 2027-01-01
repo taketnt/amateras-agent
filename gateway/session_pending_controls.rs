@@ -368,3 +368,13 @@ crate::native::inputs::required! {
         include,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Data {
+        edit ["edit"],
+    }
+    Response {
+        include ["include"],
+    }
+}

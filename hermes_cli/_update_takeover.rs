@@ -168,6 +168,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Request {
+        stopped_serves ["stopped_serves"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

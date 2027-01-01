@@ -181,3 +181,24 @@ crate::native::inputs::required! {
         enum_field ["enum"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Bare {
+        moonshot ["moonshot"],
+    }
+    Node {
+        additional_properties ["additionalProperties"],
+        else_field ["else"],
+        if_field ["if"],
+        items ["items"],
+        prefix_items ["prefixItems"],
+        properties ["properties"],
+        required ["required"],
+        then ["then"],
+        type_field ["type"],
+    }
+    Repaired {
+        any_of ["anyOf"],
+    }
+}

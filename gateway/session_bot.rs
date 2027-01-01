@@ -694,3 +694,23 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Record {
+        admission_id ["admission_id"],
+        owner ["owner"],
+        principal_id ["principal_id"],
+        refused ["refused"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Record {
+        admission_id_or_refused ["admission_id", "refused"],
+    }
+    Saved {
+        error_or_final_response ["error", "final_response"],
+    }
+}

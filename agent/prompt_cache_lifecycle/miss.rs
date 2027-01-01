@@ -638,3 +638,10 @@ crate::native::inputs::required! {
         written_tokens,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Reasoning {
+        enabled ["enabled"],
+    }
+}

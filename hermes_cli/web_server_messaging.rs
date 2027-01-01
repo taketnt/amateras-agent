@@ -68,3 +68,18 @@ crate::native::inputs::required! {
         required_env,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Override {
+        env_vars ["env_vars"],
+        required_env ["required_env"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Parsed {
+        error_or_status ["error", "status"],
+    }
+}

@@ -324,6 +324,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Merged {
+        timezone ["timezone"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Job {
+        enabled_or_state ["enabled", "state"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

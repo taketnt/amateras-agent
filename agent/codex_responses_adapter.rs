@@ -358,3 +358,13 @@ crate::native::inputs::required! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ApiKwargs {
+        stream ["stream"],
+    }
+    Msg {
+        api_content ["api_content"],
+    }
+}

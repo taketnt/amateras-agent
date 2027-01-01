@@ -101,3 +101,10 @@ crate::native::inputs::fields! {
         resets_in_seconds,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Context {
+        reset_at ["reset_at"],
+    }
+}

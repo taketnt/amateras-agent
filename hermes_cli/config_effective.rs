@@ -233,6 +233,13 @@ crate::native::failure::named! {
     RootConfigUnavailable: ["RuntimeError", "Exception"],
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Raw {
+        agent ["agent"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::config_env_refs::Environment;

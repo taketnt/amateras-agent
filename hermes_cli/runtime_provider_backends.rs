@@ -168,6 +168,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    State {
+        inference_base_url_or_base_url ["inference_base_url", "base_url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -433,6 +433,28 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    ModelCfg {
+        context_length ["context_length"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Cfg {
+        base_url_or_api_or_url ["base_url", "api", "url"],
+    }
+    Entry {
+        api_mode_or_transport ["api_mode", "transport"],
+        base_url_or_url_or_api ["base_url", "url", "api"],
+    }
+    ModelCfg {
+        default_or_model ["default", "model"],
+        default_or_provider ["default", "provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

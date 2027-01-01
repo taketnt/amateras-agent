@@ -162,6 +162,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        failed_or_relaunch_attempted ["failed", "relaunch_attempted"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

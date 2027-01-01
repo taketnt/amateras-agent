@@ -78,6 +78,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Modalities {
+        vision ["vision"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

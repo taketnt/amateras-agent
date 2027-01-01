@@ -366,3 +366,13 @@ crate::native::inputs::required! {
         target,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Op {
+        content_or_new_text ["content", "new_text"],
+    }
+    Result {
+        success_or_target ["success", "target"],
+    }
+}

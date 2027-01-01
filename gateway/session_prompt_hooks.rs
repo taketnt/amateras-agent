@@ -103,3 +103,10 @@ crate::native::inputs::required! {
         kind,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        params ["params"],
+    }
+}

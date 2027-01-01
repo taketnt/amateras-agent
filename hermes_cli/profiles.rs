@@ -221,3 +221,21 @@ crate::native::inputs::required! {
         ui_meta,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Cfg {
+        gateway ["gateway"],
+        multiplex_profiles ["multiplex_profiles"],
+    }
+    Gateway {
+        multiplex_profiles ["multiplex_profiles"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ModelCfg {
+        default_or_model ["default", "model"],
+    }
+}

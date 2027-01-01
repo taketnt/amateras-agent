@@ -242,3 +242,10 @@ crate::native::inputs::fields! {
         display_text ["_display_text"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Config {
+        delegate_from ["_delegate_from"],
+    }
+}

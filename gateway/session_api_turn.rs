@@ -596,3 +596,24 @@ crate::native::inputs::required! {
         usage,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Choices {
+        always ["always"],
+        session ["session"],
+    }
+    Data {
+        run_owner_scope ["run_owner_scope"],
+    }
+    Payload {
+        api_turn_v1 ["api_turn_v1"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Kwargs {
+        request_id_or_active_run_id ["request_id", "active_run_id"],
+    }
+}

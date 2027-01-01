@@ -303,3 +303,10 @@ crate::native::inputs::fields! {
         todo_snapshot_synthetic ["_todo_snapshot_synthetic"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    CompressKwargs {
+        memory_context ["memory_context"],
+    }
+}

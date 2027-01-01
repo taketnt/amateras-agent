@@ -130,3 +130,10 @@ crate::native::inputs::required! {
         error,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Msg {
+        error ["error"],
+    }
+}

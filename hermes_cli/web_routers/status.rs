@@ -146,3 +146,10 @@ crate::native::inputs::required! {
         profiles,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Value {
+        state_or_status ["state", "status"],
+    }
+}

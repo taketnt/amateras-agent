@@ -161,3 +161,16 @@ crate::native::inputs::required! {
         target_session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Native {
+        automation ["automation"],
+        webhook_delivery ["webhook_delivery"],
+    }
+    Payload {
+        kanban_card_v1 ["kanban_card_v1"],
+        local_automation_v1 ["local_automation_v1"],
+        native_text_v1 ["native_text_v1"],
+    }
+}

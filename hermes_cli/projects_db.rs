@@ -870,6 +870,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Keys {
+        archived ["archived"],
+    }
+    Removed {
+        default_field ["default"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

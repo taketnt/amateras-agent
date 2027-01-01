@@ -151,6 +151,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Model {
+        model_or_name ["model", "name"],
+    }
+    ModelIn {
+        model_or_name ["model", "name"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -327,3 +327,14 @@ crate::native::inputs::required! {
         result,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Config {
+        url ["url"],
+    }
+    Entry {
+        name ["name"],
+        uri ["uri"],
+    }
+}

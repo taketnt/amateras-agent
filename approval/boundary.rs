@@ -236,3 +236,10 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Fields {
+        target_or_dst_or_destination ["target", "dst", "destination"],
+    }
+}

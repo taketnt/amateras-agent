@@ -139,3 +139,10 @@ crate::native::inputs::required! {
         last_key,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    TaskData {
+        dedup_hits ["dedup_hits"],
+    }
+}

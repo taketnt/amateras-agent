@@ -524,6 +524,23 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    It {
+        gemini ["gemini"],
+    }
+    Msg {
+        name ["name"],
+        tool_calls ["tool_calls"],
+    }
+    StripKeys {
+        reasoning_details ["reasoning_details"],
+    }
+    Tc {
+        extra_content ["extra_content"],
+    }
+}
+
 #[cfg(test)]
 mod cache_scope_tests {
     use super::*;

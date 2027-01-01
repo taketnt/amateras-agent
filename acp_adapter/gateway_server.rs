@@ -365,3 +365,34 @@ crate::native::inputs::required! {
         subscription_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Choices {
+        always ["always"],
+        session ["session"],
+    }
+    Fresh {
+        pending ["pending"],
+    }
+    Info {
+        cwd ["cwd"],
+    }
+    Payload {
+        pending ["pending"],
+        service_tier ["service_tier"],
+    }
+    Prompt {
+        edit ["edit"],
+    }
+    ResumeParams {
+        editor ["editor"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Flags {
+        safe_mode_or_ignore_user_config ["safe_mode", "ignore_user_config"],
+    }
+}

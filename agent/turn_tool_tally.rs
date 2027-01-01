@@ -82,3 +82,10 @@ crate::native::inputs::required! {
         unsaved_after_run,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Body {
+        error ["error"],
+    }
+}

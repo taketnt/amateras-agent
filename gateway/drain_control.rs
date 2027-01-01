@@ -235,3 +235,10 @@ crate::native::inputs::required! {
         was_draining,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        principal ["principal"],
+    }
+}

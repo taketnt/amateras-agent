@@ -201,6 +201,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Spec {
+        default_field ["default"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Spec {
+        label_or_title ["label", "title"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

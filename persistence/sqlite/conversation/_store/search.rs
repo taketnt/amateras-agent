@@ -501,3 +501,13 @@ crate::native::inputs::required! {
         total,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ResultFields {
+        context ["context"],
+    }
+    RoleFilter {
+        tool ["tool"],
+    }
+}

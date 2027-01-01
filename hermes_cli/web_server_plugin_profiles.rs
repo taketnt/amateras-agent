@@ -46,3 +46,10 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    State {
+        native_http_principal_or_plugin_ws_ticket_principal ["native_http_principal", "plugin_ws_ticket_principal"],
+    }
+}

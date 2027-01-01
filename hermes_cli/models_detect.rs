@@ -171,6 +171,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Status {
+        logged_in_or_configured ["logged_in", "configured"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

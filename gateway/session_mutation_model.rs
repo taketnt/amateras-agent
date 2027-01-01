@@ -190,3 +190,11 @@ crate::native::inputs::required! {
         receipt,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Payload {
+        reasoning ["reasoning"],
+        status ["status"],
+    }
+}

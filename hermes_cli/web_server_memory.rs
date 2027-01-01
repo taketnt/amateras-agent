@@ -69,3 +69,11 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Raw {
+        choices_or_options ["choices", "options"],
+        kind_or_type ["kind", "type"],
+    }
+}

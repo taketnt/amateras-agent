@@ -308,3 +308,20 @@ crate::native::inputs::required! {
         base_url,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Override {
+        reasoning ["reasoning"],
+    }
+    Props {
+        device ["device"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Api {
+        requested_provider_or_route ["requested_provider", "route"],
+    }
+}

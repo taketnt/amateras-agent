@@ -136,3 +136,22 @@ crate::native::inputs::required! {
         request_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Descriptor {
+        tick ["tick"],
+    }
+    Envelope {
+        automation ["automation"],
+    }
+    Metadata {
+        display_kind ["display_kind"],
+        display_text ["display_text"],
+        plugin_card ["plugin_card"],
+        presentation ["presentation"],
+    }
+    Provenance {
+        relay ["relay"],
+    }
+}

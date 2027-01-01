@@ -343,6 +343,13 @@ crate::native::inputs::fields! {
 
 pub const MAX_MALFORMED_ARGS_RECOVERIES: usize = 2;
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Data {
+        anthropic_content_blocks_or_bedrock_content_blocks ["anthropic_content_blocks", "bedrock_content_blocks"],
+    }
+}
+
 #[cfg(test)]
 mod validation_batch_tests {
     use super::*;

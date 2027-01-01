@@ -284,6 +284,13 @@ pub fn lookup_platform_env_vars(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    ModelCfg {
+        default_or_model_or_name ["default", "model", "name"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

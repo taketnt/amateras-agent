@@ -299,6 +299,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Spec {
+        origin ["origin"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

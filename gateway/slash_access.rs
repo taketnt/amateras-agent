@@ -136,3 +136,10 @@ crate::native::inputs::fields! {
         group_user_allowed_commands,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Allowed {
+        approve ["approve"],
+    }
+}

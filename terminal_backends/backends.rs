@@ -605,3 +605,13 @@ crate::native::inputs::required! {
         host,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Spec {
+        binary ["binary"],
+        module ["module"],
+        post ["post"],
+        pre ["pre"],
+    }
+}

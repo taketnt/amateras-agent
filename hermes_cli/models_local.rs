@@ -339,6 +339,26 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Caps {
+        thinking ["thinking"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Cfg {
+        base_url_or_api_or_url ["base_url", "api", "url"],
+    }
+    Item {
+        model_or_name ["model", "name"],
+    }
+    Raw {
+        key_or_id ["key", "id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -161,3 +161,12 @@ crate::native::inputs::required! {
         reason,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Pick {
+        application_id ["application_id"],
+        awaiting_confirm ["awaiting_confirm"],
+        reasoning ["reasoning"],
+    }
+}

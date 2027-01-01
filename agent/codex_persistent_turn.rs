@@ -289,3 +289,15 @@ crate::native::inputs::required! {
         instructions,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Text {
+        clock_curr_time ["clock.curr_time"],
+    }
+    Tools {
+        clarify ["clarify"],
+        send_message ["send_message"],
+        terminal ["terminal"],
+    }
+}

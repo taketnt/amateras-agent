@@ -292,3 +292,10 @@ crate::native::inputs::required! {
         path,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Command {
+        git ["git"],
+    }
+}

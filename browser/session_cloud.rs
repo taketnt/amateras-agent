@@ -89,3 +89,10 @@ crate::native::inputs::fields! {
         cloud_provider,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Section {
+        cloud_provider ["cloud_provider"],
+    }
+}

@@ -390,6 +390,20 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Check {
+        conclusion ["conclusion"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Check {
+        html_url_or_target_url ["html_url", "target_url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -355,3 +355,10 @@ crate::native::inputs::required! {
         path,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        error_or_status ["error", "status"],
+    }
+}

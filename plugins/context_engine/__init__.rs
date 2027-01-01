@@ -163,3 +163,11 @@ crate::hermes_cli::config::readers! {
         engine,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Source {
+        context_engine ["ContextEngine"],
+        register_context_engine ["register_context_engine"],
+    }
+}

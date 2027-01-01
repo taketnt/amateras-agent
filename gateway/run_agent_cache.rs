@@ -335,3 +335,10 @@ crate::native::inputs::required! {
         redact_pii,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Override {
+        request_overrides ["request_overrides"],
+    }
+}

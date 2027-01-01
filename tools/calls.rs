@@ -233,3 +233,10 @@ crate::native::inputs::fields! {
         error,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    EnabledTools {
+        tool_call ["tool_call"],
+    }
+}

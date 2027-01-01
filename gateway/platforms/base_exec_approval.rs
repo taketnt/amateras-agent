@@ -538,3 +538,10 @@ crate::native::inputs::fields! {
         warnings,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Raw {
+        warnings_or_partial_overflow ["warnings", "partial_overflow"],
+    }
+}

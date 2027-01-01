@@ -227,3 +227,13 @@ crate::native::inputs::required! {
         id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Msg {
+        error ["error"],
+        id ["id"],
+        method ["method"],
+        result ["result"],
+    }
+}

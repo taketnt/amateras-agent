@@ -127,3 +127,11 @@ pub fn is_deepseek_anthropic_endpoint(url: &str) -> bool {
             .next()
             .is_some_and(|p| p.contains("/anthropic"))
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Normalized {
+        anthropic_com ["anthropic.com"],
+        azure_com ["azure.com"],
+    }
+}

@@ -187,6 +187,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Job {
+        name_or_prompt ["name", "prompt"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

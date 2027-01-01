@@ -275,3 +275,19 @@ crate::native::inputs::required! {
         volatile,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Names {
+        cronjob_manage ["cronjob_manage"],
+        kanban_show ["kanban_show"],
+        manage_connections ["manage_connections"],
+        memory ["memory"],
+        session_search ["session_search"],
+        skill_manage ["skill_manage"],
+        tool_call ["tool_call"],
+    }
+    Selected {
+        cronjob_manage ["cronjob_manage"],
+    }
+}

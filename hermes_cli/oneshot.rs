@@ -140,6 +140,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        failed_or_partial_or_completed ["failed", "partial", "completed"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -326,3 +326,17 @@ crate::native::inputs::required! {
         cron_job,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    RouteConfig {
+        profile ["profile"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Extra {
+        message_thread_id_or_thread_id ["message_thread_id", "thread_id"],
+    }
+}

@@ -163,3 +163,10 @@ crate::native::inputs::required! {
         seconds,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Record {
+        result ["result"],
+    }
+}

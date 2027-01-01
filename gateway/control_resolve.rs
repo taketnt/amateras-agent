@@ -112,3 +112,10 @@ crate::native::inputs::required! {
         protocol,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Request {
+        id ["id"],
+    }
+}

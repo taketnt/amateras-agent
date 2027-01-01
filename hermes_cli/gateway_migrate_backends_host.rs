@@ -205,6 +205,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Again {
+        pid_or_start_time ["pid", "start_time"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -218,6 +218,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Claim {
+        adopted_by_or_by ["adopted_by", "by"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

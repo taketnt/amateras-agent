@@ -472,3 +472,13 @@ crate::native::inputs::required! {
         session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    AdapterExtra {
+        notice_delivery ["notice_delivery"],
+    }
+    Metadata {
+        notification_category ["notification_category"],
+    }
+}

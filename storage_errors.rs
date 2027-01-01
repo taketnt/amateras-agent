@@ -109,3 +109,12 @@ crate::native::patterns::compiled!(
     FTS_INDEX_FINDING_PATTERN,
     r#"\A(?:(?:malformed inverted index for FTS5 table \w+\.|fts5: [^"]* table ")(messages_fts(?:_trigram)?)"?)\z"#
 );
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Text {
+        busy ["busy"],
+        corrupt ["corrupt"],
+        locked ["locked"],
+    }
+}

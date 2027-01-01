@@ -326,3 +326,23 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Agent {
+        profile_or_slug ["profile", "slug"],
+    }
+    Extra {
+        agents_or_served_agents ["agents", "served_agents"],
+    }
+    Params {
+        id_or_configid ["id", "configId"],
+        pushnotificationconfig_or_config ["pushNotificationConfig", "config"],
+        status_or_state ["status", "state"],
+        taskid_or_id ["taskId", "id"],
+    }
+    Val {
+        advertised_toolsets_or_toolsets_or_capabilities ["advertised_toolsets", "toolsets", "capabilities"],
+        slug_or_id ["slug", "id"],
+    }
+}

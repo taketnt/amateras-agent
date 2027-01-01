@@ -939,6 +939,30 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Connected {
+        relay ["relay"],
+    }
+    Job {
+        deliver ["deliver"],
+        origin ["origin"],
+    }
+    SendResult {
+        success ["success"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Receipt {
+        error_or_reason ["error", "reason"],
+    }
+    SendResult {
+        error_or_filtered ["error", "filtered"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{

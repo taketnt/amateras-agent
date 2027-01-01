@@ -753,6 +753,17 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Cfg {
+        command ["command"],
+        url ["url"],
+    }
+    Out {
+        include ["include"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

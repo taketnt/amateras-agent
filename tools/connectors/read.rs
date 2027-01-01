@@ -154,3 +154,17 @@ crate::native::inputs::required! {
         files,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Outcome {
+        error ["error"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        error_or_notice ["error", "notice"],
+    }
+}

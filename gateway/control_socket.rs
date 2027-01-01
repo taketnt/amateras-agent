@@ -497,3 +497,10 @@ crate::native::inputs::required! {
         purpose,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        restart_wait ["restart_wait"],
+    }
+}

@@ -121,6 +121,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Cfg {
+        uv ["uv"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

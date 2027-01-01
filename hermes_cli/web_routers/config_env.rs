@@ -201,3 +201,16 @@ crate::native::inputs::required! {
         providers,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        api_mode_or_transport ["api_mode", "transport"],
+        base_url_or_api ["base_url", "api"],
+        model_or_default_model ["model", "default_model"],
+    }
+    RawEntry {
+        base_url_or_url_or_api ["base_url", "url", "api"],
+        model_or_default_model ["model", "default_model"],
+    }
+}

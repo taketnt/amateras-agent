@@ -57,6 +57,22 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Config {
+        config_version ["_config_version"],
+    }
+    Doc {
+        config_version ["_config_version"],
+    }
+    OnDisk {
+        config_version ["_config_version"],
+    }
+    ToWrite {
+        config_version ["_config_version"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

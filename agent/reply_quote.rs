@@ -70,3 +70,11 @@ crate::native::inputs::required! {
         excerpt,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Out {
+        message_id ["message_id"],
+        row_id ["row_id"],
+    }
+}

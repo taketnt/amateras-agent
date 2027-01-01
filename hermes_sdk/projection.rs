@@ -329,3 +329,10 @@ crate::native::inputs::fields! {
         ingress_variant => "unknown",
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Result {
+        skipped_locked ["skipped_locked"],
+    }
+}

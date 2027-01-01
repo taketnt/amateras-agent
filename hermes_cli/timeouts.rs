@@ -111,6 +111,13 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Agent {
+        local_stream_stale_timeout ["local_stream_stale_timeout"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

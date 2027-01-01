@@ -204,6 +204,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Provider {
+        browser_provider ["browser_provider"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

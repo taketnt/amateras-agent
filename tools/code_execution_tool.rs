@@ -118,3 +118,11 @@ crate::native::inputs::required! {
         status,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Args {
+        code ["code"],
+        command ["command"],
+    }
+}

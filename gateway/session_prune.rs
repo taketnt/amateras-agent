@@ -217,3 +217,10 @@ crate::native::inputs::required! {
         filters,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Params {
+        filters ["filters"],
+    }
+}

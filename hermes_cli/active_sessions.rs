@@ -172,6 +172,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Config {
+        max_concurrent_sessions ["max_concurrent_sessions"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

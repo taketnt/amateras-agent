@@ -447,3 +447,20 @@ crate::native::inputs::required! {
         error,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Item {
+        image_url_or_url_or_path_or_image ["image_url", "url", "path", "image"],
+        text_or_content ["text", "content"],
+    }
+    Ref {
+        url_or_path ["url", "path"],
+    }
+    Result {
+        sessionid_or_threadid ["sessionId", "threadId"],
+    }
+    ThreadObj {
+        id_or_sessionid ["id", "sessionId"],
+    }
+}

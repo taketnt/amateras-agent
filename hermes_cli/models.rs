@@ -213,6 +213,28 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Base {
+        codex ["codex"],
+        fable_ ["fable-"],
+        opus_ ["opus-"],
+    }
+    Params {
+        tools ["tools"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Entry {
+        base_url_or_inference_base_url ["base_url", "inference_base_url"],
+    }
+    Status {
+        logged_in_or_configured ["logged_in", "configured"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

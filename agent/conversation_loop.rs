@@ -489,6 +489,23 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    BaseUrl {
+        localhost ["localhost"],
+    }
+    Tc {
+        function ["function"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Result {
+        compression_exhausted_or_compression_deferred ["compression_exhausted", "compression_deferred"],
+    }
+}
+
 #[cfg(test)]
 mod continuation_loop_tests {
     use super::*;

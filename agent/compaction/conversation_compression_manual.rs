@@ -265,6 +265,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Summary {
+        noop_or_aborted_or_refused_would_grow ["noop", "aborted", "refused_would_grow"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

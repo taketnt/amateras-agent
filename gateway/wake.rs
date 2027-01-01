@@ -152,3 +152,10 @@ crate::native::inputs::fields! {
         total_duration_seconds,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Evt {
+        total_duration_seconds_or_duration_seconds ["total_duration_seconds", "duration_seconds"],
+    }
+}

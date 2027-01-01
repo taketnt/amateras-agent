@@ -265,6 +265,29 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Frozen {
+        model_requested ["model_requested"],
+    }
+    Info {
+        cwd ["cwd"],
+    }
+    Parameters {
+        client_env ["client_env"],
+        cwd ["cwd"],
+    }
+    Policy {
+        skills ["skills"],
+    }
+    Requested {
+        model ["model"],
+    }
+    Sources {
+        oneshot ["oneshot"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -251,6 +251,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Payload {
+        response_model_or_model ["response_model", "model"],
+    }
+    Section {
+        default_or_model ["default", "model"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

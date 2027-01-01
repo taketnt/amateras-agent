@@ -55,3 +55,19 @@ crate::native::inputs::required! {
         messages_healed,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Words {
+        local ["local"],
+        upload ["upload"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Res {
+        expiresat_or_expires_at ["expiresAt", "expires_at"],
+        viewurl_or_view_url ["viewUrl", "view_url"],
+    }
+}

@@ -226,6 +226,16 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Owner {
+        listener_pid ["listener_pid"],
+    }
+    Value {
+        venv ["venv"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

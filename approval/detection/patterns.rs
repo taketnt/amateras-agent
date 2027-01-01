@@ -152,3 +152,10 @@ pub fn matches_shell_carrier_names(value: &str) -> bool {
 
 pub const MAX_SUBSTITUTION_DEPTH: usize = 32;
 pub const MAX_EVAL_NESTING: usize = 8;
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Chars {
+        c ["c"],
+    }
+}

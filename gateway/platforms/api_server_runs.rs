@@ -829,3 +829,20 @@ crate::native::inputs::required! {
         target_session_id,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    Current {
+        shutdown_requested_at ["shutdown_requested_at"],
+    }
+}
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Body {
+        input_or_message_or_text ["input", "message", "text"],
+    }
+    Claims {
+        status_expires_at_or_expires_at ["status_expires_at", "expires_at"],
+    }
+}

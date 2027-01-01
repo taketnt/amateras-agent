@@ -30,3 +30,10 @@ crate::native::inputs::required! {
         pid,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module alternatives;
+    Payload {
+        line_or_command ["line", "command"],
+    }
+}

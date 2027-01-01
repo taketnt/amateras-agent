@@ -134,6 +134,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    The {
+        install ["install"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

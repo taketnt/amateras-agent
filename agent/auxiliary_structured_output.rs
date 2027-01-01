@@ -119,3 +119,10 @@ crate::native::inputs::fields! {
         extra_body,
     }
 }
+
+crate::native::inputs::selectors! {
+    @module membership;
+    ExtraBody {
+        response_format ["response_format"],
+    }
+}

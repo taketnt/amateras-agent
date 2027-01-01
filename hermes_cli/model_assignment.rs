@@ -124,6 +124,13 @@ crate::native::inputs::required! {
     }
 }
 
+crate::native::inputs::selectors! {
+    @module membership;
+    Current {
+        base_url ["base_url"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

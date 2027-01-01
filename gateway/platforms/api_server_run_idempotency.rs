@@ -4,6 +4,12 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{fs::OpenOptions, sync::Mutex, time::Duration};
 
+pub(super) struct StoredTurn {
+    pub envelope: Value,
+    pub history: Vec<Value>,
+    pub conversation: Option<String>,
+}
+
 pub(super) struct Store {
     scope: String,
     db: Mutex<Connection>,
@@ -88,7 +94,14 @@ impl Store {
         tx.execute_batch(
             "CREATE TABLE IF NOT EXISTS stored_responses(
             scope TEXT NOT NULL, id TEXT NOT NULL, envelope TEXT NOT NULL,
-            transcript TEXT NOT NULL, PRIMARY KEY(scope,id));",
+            transcript TEXT NOT NULL, PRIMARY KEY(scope,id));
+            CREATE TABLE IF NOT EXISTS conversation_heads(
+                scope TEXT NOT NULL, name_hash TEXT NOT NULL, response_id TEXT NOT NULL,
+                PRIMARY KEY(scope,name_hash), UNIQUE(scope,response_id));
+            CREATE TRIGGER IF NOT EXISTS remove_conversation_head AFTER DELETE ON stored_responses
+            BEGIN
+                DELETE FROM conversation_heads WHERE scope=OLD.scope AND response_id=OLD.id;
+            END;",
         )?;
         {
             let mut q =
@@ -159,17 +172,25 @@ impl Store {
             params![self.scope,id,history], |row| decode(&row.get::<_,String>(0)?)
         ).optional()
     }
+    pub fn conversation_history(&self, name: &str) -> rusqlite::Result<Option<Value>> {
+        self.db
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT r.transcript FROM conversation_heads h JOIN stored_responses r
+             ON r.scope=h.scope AND r.id=h.response_id WHERE h.scope=?1 AND h.name_hash=?2",
+                params![self.scope, digest(name.as_bytes())],
+                |row| decode(&row.get::<_, String>(0)?),
+            )
+            .optional()
+    }
     pub fn delete_response(&self, id: &str) -> rusqlite::Result<bool> {
         Ok(self.db.lock().unwrap().execute(
             "DELETE FROM stored_responses WHERE scope=?1 AND id=?2",
             params![self.scope, id],
         )? == 1)
     }
-    pub fn update_status(
-        &self,
-        state: &Value,
-        saved: Option<(Value, Vec<Value>)>,
-    ) -> rusqlite::Result<()> {
+    pub fn update_status(&self, state: &Value, saved: Option<StoredTurn>) -> rusqlite::Result<()> {
         let mut conn = self.db.lock().unwrap();
         let db = conn.transaction()?;
         let changed=db.execute("UPDATE run_idempotency SET status_json=?1,active=0 WHERE scope=?2 AND run_id=?3 AND active=1",
@@ -177,7 +198,12 @@ impl Store {
         if changed != 1 {
             return Err(rusqlite::Error::QueryReturnedNoRows);
         }
-        if let Some((env, history)) = saved {
+        if let Some(StoredTurn {
+            envelope: env,
+            history,
+            conversation,
+        }) = saved
+        {
             db.execute(
                 "INSERT INTO stored_responses(scope,id,envelope,transcript) VALUES(?1,?2,?3,?4)",
                 params![
@@ -187,6 +213,13 @@ impl Store {
                     Value::Array(history).to_string()
                 ],
             )?;
+            if let Some(name) = conversation {
+                db.execute(
+                    "INSERT INTO conversation_heads(scope,name_hash,response_id) VALUES (?1,?2,?3)
+                    ON CONFLICT(scope,name_hash) DO UPDATE SET response_id=excluded.response_id",
+                    params![self.scope, digest(name.as_bytes()), env["id"].as_str()],
+                )?;
+            }
             db.execute(
                 "DELETE FROM stored_responses WHERE scope=?1 AND rowid NOT IN (
                 SELECT rowid FROM stored_responses WHERE scope=?1 ORDER BY rowid DESC LIMIT ?2)",

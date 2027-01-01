@@ -269,6 +269,12 @@ impl Transport {
                     )
                 })
             }
+            "session.steer" if !p["attachments"].is_null() => {
+                self.actor.session(p, "session:control").and_then(|_| {
+                    let prepared = media.ok_or_else(denied)?.prepare(&self.actor, p)?;
+                    host.call(&self.actor, method, &prepared)
+                })
+            }
             "prompt.replace_queued" if media.is_some() && !p["attachments"].is_null() => {
                 self.actor.session(p, "session:control").and_then(|_| {
                     let prepared = media.ok_or_else(denied)?.prepare(&self.actor, p)?;

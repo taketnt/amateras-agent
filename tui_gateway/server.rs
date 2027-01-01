@@ -158,6 +158,7 @@ impl Transport {
                 let detached = self.subscriptions.detach(sid, sub);
                 if detached {
                     self.actor.detach(sid);
+                    self.pdf.remove(sid);
                     self.media.remove(sid);
                     self.side.remove(sid);
                     self.requests.cancel(sid);
@@ -181,6 +182,33 @@ impl Transport {
                 media
                     .ok_or_else(denied)
                     .and_then(|m| m.attach(&mut self.actor, method, p, explicit))
+            }
+            "pdf.attach" => {
+                let sid = match self.actor.session(p, "session:submit") {
+                    Ok(sid) => sid,
+                    Err(e) => return error(id, 4001, &e.reason),
+                };
+                if media.is_none()
+                    && legacy_fallback_allowed(&self.actor, method)
+                    && host.accepts(&self.actor, method)
+                {
+                    return match host.call(&self.actor, method, p) {
+                        Ok(value) => checked(spec, id, value),
+                        Err(e) => error(id, 4001, &e.reason),
+                    };
+                }
+                let outcome = self
+                    .pdf
+                    .get(sid)
+                    .zip(media)
+                    .ok_or(super::methods_prompt::PdfError::Unavailable)
+                    .and_then(|(provider, store)| {
+                        provider.attach(&mut self.actor, store, p, explicit)
+                    });
+                match outcome {
+                    Ok(value) => Ok(value),
+                    Err(e) => return error(id, e.code(), e.message()),
+                }
             }
             "prompt.background" | "prompt.btw" => {
                 self.actor.session(p, "session:submit").and_then(|sid| {

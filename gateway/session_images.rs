@@ -487,6 +487,32 @@ impl SessionMedia {
         Ok(())
     }
 
+    /// Publish one rendered page without altering the pending selection.
+    /// The caller commits the entire set only after all pages are stored.
+    pub(crate) fn pdf_page(
+        &self,
+        c: &AuthorityConnection,
+        sid: &str,
+        number: u32,
+        png: Vec<u8>,
+    ) -> ControlResult {
+        c.session(&json!({"session_id":sid}), "session:submit")?;
+        if png.len() > MAX_IMAGE || sniff_image_mime(&png) != Some("image/png") {
+            return Err(invalid());
+        }
+        let (w, h) = image_size(&png).ok_or_else(invalid)?;
+        let item = store(&self.cache, c.profile(), sid, png, None, self.probe)?;
+        let name = item
+            .path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or_else(invalid)?;
+        let estimate = u64::from(w.div_ceil(512)) * u64::from(h.div_ceil(512)) * 85;
+        Ok(
+            json!({"path":item.path,"page":number,"width":w,"height":h,"name":name,"token_estimate":estimate}),
+        )
+    }
+
     /// Retain only the named attachments. Check the bytes of the copy as well
     /// as the source so a staging replacement cannot change the chosen input.
     pub(crate) fn capture_side(

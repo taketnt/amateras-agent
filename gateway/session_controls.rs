@@ -160,13 +160,24 @@ impl AuthorityConnection {
         Ok(())
     }
     pub fn stage_image(&mut self, sid: &str, reference: Value) -> ControlResult<()> {
+        self.stage_batch(sid, vec![reference])
+    }
+
+    /// A multi-page attachment must never leave a partially queued document.
+    pub(crate) fn stage_batch(&mut self, sid: &str, references: Vec<Value>) -> ControlResult<()> {
         self.session(&json!({"session_id":sid}), "session:submit")?;
-        let entries = self.staged_images.entry(sid.into()).or_default();
-        if entries.len() >= super::session_ingress_media::ATTACHMENT_LIMIT || !reference.is_object()
+        let available =
+            super::session_ingress_media::ATTACHMENT_LIMIT.saturating_sub(self.staged(sid).len());
+        if references.is_empty()
+            || references.len() > available
+            || references.iter().any(|v| !v.is_object())
         {
             return Err(invalid());
         }
-        entries.push(reference);
+        self.staged_images
+            .entry(sid.into())
+            .or_default()
+            .extend(references);
         Ok(())
     }
     pub fn staged(&self, sid: &str) -> &[Value] {

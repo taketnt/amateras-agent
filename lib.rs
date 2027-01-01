@@ -2936,6 +2936,7 @@ pub mod tui_gateway {
     pub mod methods_config;
     pub mod methods_config_set;
     pub mod methods_projects;
+    pub mod methods_prompt;
     pub mod methods_tools;
     pub mod project_tree;
     pub mod project_tree_paging;

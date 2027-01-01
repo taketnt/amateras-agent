@@ -211,6 +211,141 @@ crate::native::inputs::assign! {
     }
 }
 
+use super::mcp_config::{normalize_mcp_tools_filter, server_configs_with_sources, ConfigHost};
+use crate::tools::mcp::{
+    models::canonical_digest,
+    transport::{sensitive_arguments, valid_name},
+};
+
+/// Discovery results and the raw, writable document are kept separate.
+pub struct ServerSnapshot {
+    pub config: Value,
+    pub portable: Value,
+    pub owners: Value,
+    pub descriptions: Value,
+}
+impl ServerSnapshot {
+    pub fn from_config(config: Value) -> Self {
+        Self {
+            config,
+            portable: json!({}),
+            owners: json!({}),
+            descriptions: json!({}),
+        }
+    }
+    pub fn resolved(&self, h: &dyn ConfigHost) -> Result<(Value, Value), u16> {
+        if !self.config.is_object()
+            || self
+                .config
+                .get("mcp_servers")
+                .is_some_and(|v| !v.is_object())
+            || !self.portable.is_object()
+            || !self.owners.is_object()
+        {
+            return Err(503);
+        }
+        Ok(server_configs_with_sources(
+            &self.config,
+            &self.portable,
+            &self.owners,
+            h,
+        ))
+    }
+    pub fn list(&self, h: &dyn ConfigHost) -> Result<Value, u16> {
+        let (servers, sources) = self.resolved(h)?;
+        let mut rows = Vec::new();
+        for (name, item) in servers.as_object().into_iter().flatten() {
+            if !h.authorized("get", name, &canonical_digest(item)) {
+                continue;
+            }
+            let mut row = mcp_server_summary(
+                name,
+                item,
+                sources[name].as_str(),
+                self.descriptions[name].as_str(),
+            );
+            if sensitive_arguments(&item["args"])
+                || row["args"]
+                    .as_array()
+                    .is_some_and(|args| args.iter().any(|v| !v.is_string()))
+            {
+                row["args"] = json!(["***"])
+            }
+            row["tools"] = json!(normalize_mcp_tools_filter(&item["tools"]).ok().flatten());
+            rows.push(row)
+        }
+        rows.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+        Ok(json!({"servers":rows}))
+    }
+}
+
+/// The JSON editor accepts the same transports and reference-only
+/// credentials as the add form. It never turns a masked summary into a key.
+pub fn checked_server(
+    name: &str,
+    entry: &Value,
+    has_key: impl FnOnce(&str) -> bool,
+) -> Result<Value, u16> {
+    let fields = entry.as_object().ok_or(400u16)?;
+    if !valid_name(name)
+        || fields.keys().any(|k| {
+            !matches!(
+                k.as_str(),
+                "url"
+                    | "auth"
+                    | "headers"
+                    | "command"
+                    | "args"
+                    | "env"
+                    | "tools"
+                    | "enabled"
+                    | "disabled"
+                    | "timeout"
+                    | "connect_timeout"
+            )
+        })
+    {
+        return Err(400);
+    }
+    if entry["tools"].as_object().is_some_and(|m| {
+        m.keys()
+            .any(|k| !matches!(k.as_str(), "include" | "exclude"))
+    }) {
+        return Err(400);
+    }
+    let mut body = entry.clone();
+    body["name"] = json!(name);
+    if let Some(headers) = fields.get("headers") {
+        let expected = format!("Bearer ${{{}}}", env_key_for_server(name));
+        if headers != &json!({"Authorization":expected}) || fields.contains_key("auth") {
+            return Err(400);
+        }
+        body.as_object_mut().unwrap().remove("headers");
+        body["auth"] = json!("header")
+    }
+    let (_, mut result) = normalize_mcp_server_create(&body, has_key).map_err(|_| 400u16)?;
+    if fields.contains_key("enabled") && fields.contains_key("disabled") {
+        return Err(400);
+    }
+    if let Some(on) = fields.get("enabled") {
+        result["enabled"] = json!(on.as_bool().ok_or(400u16)?)
+    } else if let Some(off) = fields.get("disabled") {
+        result["enabled"] = json!(!off.as_bool().ok_or(400u16)?)
+    }
+    for k in ["timeout", "connect_timeout"] {
+        if let Some(v) = fields.get(k) {
+            if !v.as_f64().is_some_and(|n| n > 0.0 && n.is_finite()) {
+                return Err(400);
+            }
+            result[k] = v.clone()
+        }
+    }
+    if let Some(filter) = normalize_mcp_tools_filter(&entry["tools"]).map_err(|_| 400u16)? {
+        result["tools"] = filter
+    }
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

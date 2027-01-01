@@ -37,9 +37,38 @@ impl Catalog {
                 desc.push(' ');
                 desc.push_str(cmd.args_hint)
             }
-            out.add(cmd.name, &desc, "Gateway", cmd.aliases, &[]);
+            out.add(
+                cmd.name,
+                &desc,
+                "Gateway",
+                cmd.aliases,
+                crate::hermes_cli::commands::subcommands(cmd.name),
+            );
         }
         out
+    }
+    /// Terminal-only metadata stays opt-in even when all Gateway commands are visible.
+    pub fn with_terminal_commands(mut self, allowed: impl Fn(&str) -> bool) -> Self {
+        for (name, desc) in [
+            ("cron", "Manage scheduled tasks"),
+            ("tools", "Manage tools"),
+            ("logs", "Show recent gateway log lines"),
+            (
+                "mouse",
+                "Set mouse tracking preset [on|off|toggle|wheel|buttons|all]",
+            ),
+        ] {
+            if allowed(name) {
+                self.add(
+                    name,
+                    desc,
+                    "TUI",
+                    &[],
+                    crate::hermes_cli::commands::subcommands(name),
+                );
+            }
+        }
+        self
     }
     pub fn add(
         &mut self,
@@ -118,4 +147,31 @@ impl Catalog {
         }
         json!({"pairs":pairs,"canon":self.canonical,"sub":sub,"categories":groups,"commands":commands,"skill_count":skills.as_object().map_or(0,|s|s.len()),"skills":skills})
     }
+}
+
+/// Match a whole label and its individual words. A name match always
+/// outranks a description match, even when the description is exact.
+pub(super) fn completion_rank(name: &str, description: &str, query: &str) -> Option<u8> {
+    fn score(raw: &str, query: &str) -> Option<u8> {
+        let lower = raw.to_lowercase();
+        std::iter::once(lower.as_str())
+            .chain(lower.split(|c: char| !c.is_ascii_alphanumeric()))
+            .filter(|v| !v.is_empty())
+            .filter_map(|s| {
+                if s == query {
+                    Some(0)
+                } else if s.starts_with(query) {
+                    Some(1)
+                } else if s.contains(query) {
+                    Some(2)
+                } else {
+                    None
+                }
+            })
+            .min()
+    }
+    if query.is_empty() {
+        return Some(0);
+    }
+    score(name.trim_start_matches('/'), query).or_else(|| score(description, query).map(|n| n + 3))
 }

@@ -145,9 +145,23 @@ impl Handler for Discovery<'_> {
             )
             .map_err(AuthorityRefusal::new),
             "commands.catalog" => Ok(self.catalog.describe()),
-            "complete.slash" => Ok(methods_complete::slash(
+            "complete.slash" => Ok(methods_complete::slash_with_tools(
                 self.catalog,
                 p["text"].as_str().unwrap_or_default(),
+                || {
+                    let mut c =
+                        crate::hermes_cli::commands_completion::SlashCommandCompleter::default();
+                    for (name, tool) in self
+                        .registry
+                        .get_all_entries(self.session.unwrap_or_default())
+                    {
+                        if self.visible.contains(&name) {
+                            c.tools
+                                .insert(tool.toolset.clone(), self.enabled.contains(&tool.toolset));
+                        }
+                    }
+                    c
+                },
             )),
             _ => Ok(self.tools(method)),
         }

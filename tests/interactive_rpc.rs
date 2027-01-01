@@ -386,7 +386,8 @@ fn discovery_filters_commands_tools_and_scoped_sessions() {
         tools::registry::{Names, Owner, ToolEntry, ToolRegistry},
         tui_gateway::{command_discovery::Catalog, methods_tools::Discovery},
     };
-    let mut catalog = Catalog::builtin(|cmd| cmd == "new");
+    let mut catalog =
+        Catalog::builtin(|cmd| cmd == "new").with_terminal_commands(|cmd| cmd == "tools");
     assert!(!catalog.skill("RESET", "conflict", 1, "local"));
     assert!(catalog.add("view", "View", "Local", &["see"], &["show", "hide"]));
     assert!(catalog.skill("review", "Review", 4, "local"));
@@ -434,7 +435,24 @@ fn discovery_filters_commands_tools_and_scoped_sessions() {
     );
     assert_eq!(
         rpc("complete.slash", json!({"text":"/res"}))["items"][0]["text"],
-        "/reset"
+        "reset"
+    );
+    let result = rpc(
+        "complete.slash",
+        json!({"session_id":"s","text":"/tools disable "}),
+    );
+    assert_eq!(result["items"][0]["text"], "read");
+    assert_eq!(result["items"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        rpc(
+            "complete.slash",
+            json!({"session_id":"s","text":"/tools enable "})
+        )["items"][0]["text"],
+        "write"
+    );
+    assert_eq!(
+        rpc("complete.slash", json!({"text":"/tools disable read "}))["items"],
+        json!([])
     );
     assert_eq!(
         rpc("tools.list", json!({"session_id":"s"}))["toolsets"][0]["tools"],
@@ -648,5 +666,176 @@ fn path_search_stays_below_workspace() {
         "@file:./../",
     ] {
         assert_eq!(root.items(word), json!([]), "{word}");
+    }
+}
+
+mod slash_menu {
+    use super::*;
+    use amateras_agent::tui_gateway::{command_discovery::Catalog, methods_complete::slash};
+    fn menu() -> Catalog {
+        Catalog::builtin(|s| {
+            matches!(
+                s,
+                "save" | "verbose" | "model" | "new" | "context" | "reasoning" | "reload"
+            )
+        })
+        .with_terminal_commands(|s| s == "cron")
+    }
+    #[test]
+    fn replacement() {
+        let c = menu();
+        for (input, expected) in [
+            ("/res", "/reset"),
+            ("/new", "/new "),
+            ("/model", "/model"),
+            ("/ctx a", "/ctx all"),
+            ("/cron   cr", "/cron   create"),
+        ] {
+            let v = slash(&c, input);
+            let prefix: String = input
+                .chars()
+                .take(v["replace_from"].as_u64().unwrap() as usize)
+                .collect();
+            let item = &v["items"][0];
+            assert_eq!(item["kind"], "command", "{v}");
+            assert_eq!(
+                format!("{prefix}{}", item["text"].as_str().unwrap()),
+                expected
+            );
+        }
+        assert_eq!(slash(&c, "text /new"), json!({"items":[]}));
+    }
+    #[test]
+    fn visible_arguments() {
+        let c = menu();
+        assert_eq!(c.describe()["sub"]["/save"], json!(["json", "md", "html"]));
+        assert_eq!(c.describe()["sub"]["/cron"].as_array().unwrap().len(), 8);
+        assert_eq!(slash(&c, "/cron r")["items"].as_array().unwrap().len(), 3);
+        assert_eq!(slash(&c, "/reload sk")["items"][0]["text"], "skills");
+        assert_eq!(slash(&c, "/reasoning x")["items"][0]["text"], "xhigh");
+        for text in [
+            "/save json ",
+            "/logs",
+            "/tools ",
+            "/cron list",
+            "/cron add t",
+            "/unknown ",
+            "/verbose\u{3000}details",
+        ] {
+            assert_eq!(slash(&c, text)["items"], json!([]), "{text}");
+        }
+    }
+    #[test]
+    fn verbose_modes() {
+        let c = menu();
+        let bare = slash(&c, "/verbose details");
+        assert_eq!(bare["replace_from"], 16);
+        assert_eq!(bare["items"][0]["text"], " hidden");
+        assert_eq!(
+            slash(&c, "/verbose de")["items"].as_array().unwrap().len(),
+            2
+        );
+        assert_eq!(
+            slash(&c, "/verbose details t")["items"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        let modes = slash(&c, "/verbose details tools re");
+        assert_eq!(modes["items"][0]["text"], "reset");
+        assert_eq!(modes["items"][0]["meta"], "clear tools override");
+        assert_eq!(modes["replace_from"], 23);
+        for text in [
+            "/verbose details cycle ",
+            "/verbose details no ",
+            "/verbose details tools reset ",
+        ] {
+            assert_eq!(slash(&c, text)["items"], json!([]));
+        }
+        assert_eq!(
+            slash(&Catalog::default(), "/verbose details")["items"],
+            json!([])
+        );
+    }
+    #[test]
+    fn unicode_offsets() {
+        let mut c = Catalog::default();
+        assert!(c.add("設定", "options", "local", &[], &["変更"]));
+        let v = slash(&c, "/設定 変");
+        assert_eq!(v["replace_from"], 4);
+        assert_eq!(v["items"][0]["text"], "変更");
+    }
+}
+mod slash_search {
+    use super::*;
+    use amateras_agent::tui_gateway::{command_discovery::Catalog, methods_complete::slash};
+    #[test]
+    fn ranks_names_before_descriptions() {
+        let mut c = Catalog::default();
+        for (name, desc) in [
+            ("one", "edit"),
+            ("credit", "other"),
+            ("editor", "other"),
+            ("edit", "tool"),
+            ("two", "editors"),
+        ] {
+            assert!(c.add(name, desc, "plugin", &[], &[]));
+        }
+        let r = slash(&c, "/EDIT");
+        let rows: Vec<_> = r["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["display"].as_str().unwrap())
+            .collect();
+        assert_eq!(rows, ["/edit", "/editor", "/credit", "/one", "/two"]);
+    }
+    #[test]
+    fn separate_limits_and_usage() {
+        let mut c = Catalog::default();
+        for n in 0..44 {
+            c.add(&format!("task{n}"), "run", "Plugin", &[], &[]);
+            c.skill(&format!("task-skill{n}"), "plan", n, "local");
+        }
+        let v = slash(&c, "/task");
+        let rows = v["items"].as_array().unwrap();
+        assert_eq!(rows.len(), 60);
+        assert!(rows[..30].iter().all(|v| v["kind"] == "command"));
+        assert!(rows[30..].iter().all(|v| v["kind"] == "skill"));
+        assert_eq!(rows[30]["text"], "task-skill43");
+    }
+    #[test]
+    fn bundled_visibility_and_search() {
+        let mut c = Catalog::default();
+        c.skill("notes", "record", 0, "bundled");
+        c.skill("note", "write", 0, "local");
+        c.skill("notebook", "read", 7, "bundled");
+        let v = slash(&c, "/");
+        assert_eq!(v["items"].as_array().unwrap().len(), 2);
+        assert_eq!(v["items"][0]["text"], "notebook");
+        assert_eq!(slash(&c, "/note")["items"][0]["text"], "note ");
+        assert_eq!(slash(&c, "/record")["items"][0]["text"], "notes");
+    }
+    #[test]
+    fn stacked_skills() {
+        let mut c = Catalog::builtin(|name| name == "new");
+        for skill in ["one", "two", "three", "four", "five", "six"] {
+            c.skill(skill, "skill", 1, "local");
+        }
+        let v = slash(&c, "/one /two /th");
+        assert_eq!(v["replace_from"], 10);
+        assert_eq!(v["items"][0]["text"], "/three");
+        assert_eq!(v["items"][0]["kind"], "skill");
+        for text in [
+            "/one /one /",
+            "/one /new /",
+            "/one /two /three /four /five /",
+            "/one text /",
+            "/one /on",
+            "/one ",
+        ] {
+            assert_eq!(slash(&c, text)["items"], json!([]), "{text}");
+        }
     }
 }

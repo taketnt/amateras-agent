@@ -76,11 +76,94 @@ pub(super) fn now() -> f64 {
         .as_secs_f64()
 }
 
+const BACKLOG_LIMIT: usize = 1000;
+
+#[derive(Default)]
+struct EventLog(std::collections::VecDeque<Value>);
+
+impl EventLog {
+    fn push(&mut self, event: Value) {
+        if self.0.len() == BACKLOG_LIMIT {
+            self.0.pop_front();
+        }
+        self.0.push_back(event);
+    }
+    fn after(&self, cursor: i64) -> Option<&Value> {
+        let index = self
+            .0
+            .partition_point(|e| e["seq"].as_i64().unwrap_or(0) <= cursor);
+        self.0.get(index)
+    }
+}
+
+impl Live {
+    fn terminal(&self) -> bool {
+        !matches!(
+            self.data["status"].as_str(),
+            Some("running" | "stopping" | "waiting_for_approval")
+        )
+    }
+    fn terminal_event(&self) -> Value {
+        let state = &self.data;
+        let status = state["status"].as_str().unwrap_or("failed");
+        let seq = state["seq"].as_i64().unwrap_or(0);
+        let mut event = json!({"seq":seq,"event":format!("run.{status}"),"timestamp":state["updated_at"],"run_id":state["run_id"]});
+        for key in [
+            "output",
+            "completed",
+            "partial",
+            "interrupted",
+            "error",
+            "turn_exit_reason",
+            "pending_steer",
+            "usage",
+        ] {
+            if let Some(v) = state.get(key) {
+                event[key] = v.clone();
+            }
+        }
+        event
+    }
+    fn available(&self, cursor: i64) -> Option<Value> {
+        if let Some(value) = self.events.after(cursor) {
+            return Some(value.clone());
+        }
+        if self.terminal() && self.data["seq"].as_i64().unwrap_or(0) > cursor {
+            return Some(self.terminal_event());
+        }
+        None
+    }
+}
+
+pub(super) enum StreamItem {
+    Event(Value),
+    KeepAlive,
+    Closed,
+}
+
+impl Run {
+    pub(super) fn stream_item(&self, cursor: i64, timeout: Duration) -> StreamItem {
+        let (live, _) = self
+            .changed
+            .wait_timeout_while(self.state.lock().unwrap(), timeout, |l| {
+                !l.terminal() && l.events.after(cursor).is_none()
+            })
+            .unwrap();
+        if let Some(event) = live.available(cursor) {
+            StreamItem::Event(event)
+        } else if live.terminal() {
+            StreamItem::Closed
+        } else {
+            StreamItem::KeepAlive
+        }
+    }
+}
+
 struct Live {
     data: Value,
     pending: Option<Pending>,
     steer_bytes: usize,
-    steered: Option<Value>,
+    events: EventLog,
 }
 
 pub(super) struct Run {
@@ -98,7 +181,7 @@ impl Run {
                 data,
                 pending: None,
                 steer_bytes: 0,
-                steered: None,
+                events: EventLog::default(),
             }),
             changed: Condvar::new(),
             interrupts: Arc::default(),
@@ -126,8 +209,10 @@ impl Run {
             .changed
             .wait_timeout_while(self.state.lock().unwrap(), Duration::from_secs(10), |l| {
                 (l.data["status"] == "running"
-                    && l.steered
-                        .as_ref()
+                    && l.events
+                        .0
+                        .back()
+                        .filter(|e| e["event"] == "run.steered")
                         .and_then(|v| v["seq"].as_i64())
                         .is_none_or(|s| s <= cursor)
                     && l.data["seq"].as_i64().unwrap_or(0) > cursor)
@@ -142,28 +227,14 @@ impl Run {
         }
         match state["status"].as_str()? {
             "running" => live
-                .steered
-                .as_ref()
+                .events
+                .0
+                .back()
+                .filter(|e| e["event"] == "run.steered")
                 .filter(|v| v["seq"].as_i64().is_some_and(|s| s > cursor))
                 .cloned(),
             "waiting_for_approval" => Some(state["approval"].clone()),
-            status => {
-                let mut event = json!({"seq":seq,"event":format!("run.{status}"),"timestamp":state["updated_at"],"run_id":state["run_id"]});
-                for key in [
-                    "output",
-                    "completed",
-                    "partial",
-                    "interrupted",
-                    "error",
-                    "turn_exit_reason",
-                    "pending_steer",
-                ] {
-                    if let Some(v) = state.get(key) {
-                        event[key] = v.clone();
-                    }
-                }
-                Some(event)
-            }
+            _ => Some(live.terminal_event()),
         }
     }
 
@@ -193,8 +264,9 @@ impl Run {
         live.steer_bytes += text.len() + 1;
         let now = now();
         let seq = live.data["seq"].as_u64().unwrap_or(0);
-        live.steered = Some(
-            json!({"event":"run.steered","seq":seq,"timestamp":now,"run_id":live.data["run_id"],"accepted":true}),
+        let run_id = live.data["run_id"].clone();
+        live.events.push(
+            json!({"event":"run.steered","seq":seq,"timestamp":now,"run_id":run_id,"accepted":true}),
         );
         live.data["seq"] = (seq + 1).into();
         live.data["updated_at"] = now.into();
@@ -216,6 +288,8 @@ impl Run {
         self.interrupts.request(None, true, None, None);
         live.data["status"] = "stopping".into();
         live.data["last_event"] = "run.stopping".into();
+        let event = live.terminal_event();
+        live.events.push(event);
         live.data["updated_at"] = now().into();
         self.changed.notify_all();
         json!({"run_id":live.data["run_id"],"status":"stopping"})
@@ -257,6 +331,8 @@ impl Run {
                 "description":format!("{tool}: {operation} ({count})")});
             state["status"] = "waiting_for_approval".into();
             state["updated_at"] = timestamp.into();
+            let event = state["approval"].clone();
+            live.events.push(event);
             live.pending = Some(pending);
             self.changed.notify_all();
         }

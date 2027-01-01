@@ -137,6 +137,115 @@ impl Drop for WaitSlot {
     }
 }
 
+// Bound long-lived responses separately from completions. At least one of
+// the four HTTP workers must remain available to receive approval or stop.
+static SUBSCRIBERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+struct Subscription;
+impl Subscription {
+    fn acquire() -> Result<Self, Failure> {
+        use std::sync::atomic::Ordering;
+        SUBSCRIBERS
+            .fetch_update(Ordering::Acquire, Ordering::Relaxed, |n| {
+                (n < 2).then_some(n + 1)
+            })
+            .map(|_| Self)
+            .map_err(|_| (429, "too_many_subscribers"))
+    }
+}
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        SUBSCRIBERS.fetch_sub(1, std::sync::atomic::Ordering::Release);
+    }
+}
+fn request_version_supports_stream(req: &Request) -> bool {
+    req.http_version() == &tiny_http::HTTPVersion(1, 1)
+}
+struct RunEvents {
+    _slot: Subscription,
+    run: Arc<super::api_server_runs::Run>,
+    cursor: i64,
+    supplied: bool,
+    first: bool,
+    pending: Cursor<Vec<u8>>,
+    finished: bool,
+}
+impl RunEvents {
+    fn open(
+        run: Arc<super::api_server_runs::Run>,
+        cursor: i64,
+        supplied: bool,
+    ) -> Result<Reply, Failure> {
+        let body = Self {
+            _slot: Subscription::acquire()?,
+            run,
+            cursor,
+            supplied,
+            first: true,
+            pending: Cursor::new(b": open\n\n".to_vec()),
+            finished: false,
+        };
+        Ok(Response::new(
+            tiny_http::StatusCode(200),
+            vec![
+                "Content-Type: text/event-stream; charset=utf-8"
+                    .parse()
+                    .unwrap(),
+                "X-Accel-Buffering: no".parse().unwrap(),
+            ],
+            body,
+            None,
+            None,
+        )
+        .with_chunked_threshold(1)
+        .boxed())
+    }
+    fn frame(&mut self) -> String {
+        use super::api_server_runs::StreamItem;
+        match self
+            .run
+            .stream_item(self.cursor, std::time::Duration::from_secs(10))
+        {
+            StreamItem::KeepAlive => ": keepalive\n\n".into(),
+            StreamItem::Closed => {
+                self.finished = true;
+                ": stream closed\n\n".into()
+            }
+            StreamItem::Event(event) => {
+                let seq = event["seq"].as_i64().unwrap_or(0);
+                let mut frame = String::new();
+                if seq > self.cursor.saturating_add(1) {
+                    if !self.first {
+                        self.finished = true;
+                        return ": stream closed\n\n".into();
+                    }
+                    let mut gap = json!({"event":"replay.truncated","run_id":event["run_id"],"oldest_retained_seq":seq,"timestamp":super::api_server_runs::now()});
+                    if self.supplied {
+                        gap["requested_seq"] = self.cursor.into();
+                    }
+                    frame = format!("data: {gap}\n\n");
+                }
+                self.first = false;
+                self.cursor = seq;
+                frame.push_str(&format!("id: {seq}\ndata: {event}\n\n"));
+                frame
+            }
+        }
+    }
+}
+impl std::io::Read for RunEvents {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        if out.is_empty() {
+            return Ok(0);
+        }
+        let n = self.pending.read(out)?;
+        if n != 0 || self.finished {
+            return Ok(n);
+        }
+        self.pending = Cursor::new(self.frame().into_bytes());
+        self.pending.read(out)
+    }
+}
+
 struct CompletionBody {
     _slot: WaitSlot,
     run: Arc<super::api_server_runs::Run>,
@@ -319,10 +428,32 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
     if !events {
         return Ok(json_reply(200, run.snapshot()));
     }
-    let cursor = header(req, "Last-Event-ID")?
-        .or_else(|| query.split('&').find_map(|p| p.strip_prefix("last_seq=")))
+    let raw = header(req, "Last-Event-ID")?
+        .filter(|v| !v.is_empty())
+        .or_else(|| query.split('&').find_map(|p| p.strip_prefix("last_seq=")));
+    let cursor = raw
         .and_then(|s| s.trim().parse::<i64>().ok())
-        .unwrap_or(-1);
+        .unwrap_or(-1)
+        .max(-1);
+    if request_version_supports_stream(req)
+        && header(req, "Accept")?.is_some_and(|accept| {
+            accept.split(',').any(|s| {
+                let mut parts = s.split(';');
+                parts
+                    .next()
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("text/event-stream"))
+                    && !parts.any(|p| {
+                        p.trim()
+                            .strip_prefix("q=")
+                            .and_then(|q| q.parse::<f32>().ok())
+                            == Some(0.)
+                    })
+            })
+        })
+    {
+        return RunEvents::open(run, cursor, raw.is_some());
+    }
+    let _slot = Subscription::acquire()?;
     let frame = if let Some(event) = run.next_event(cursor) {
         format!("id: {}\ndata: {event}\n\n", event["seq"])
     } else if cursor >= 0 {
@@ -335,6 +466,30 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
             .parse::<tiny_http::Header>()
             .unwrap(),
     ))
+}
+
+// tiny_http's default chunk encoder can buffer a small event until the
+// entire response finishes. Flush each chunk before waiting for input.
+fn write_events(req: Request, reply: Reply) -> std::io::Result<()> {
+    use std::io::{Read, Write};
+    let mut out = req.into_writer();
+    write!(out, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n")?;
+    for h in reply.headers() {
+        write!(out, "{h}\r\n")?;
+    }
+    write!(out, "\r\n")?;
+    let mut reader = reply.into_reader();
+    let mut buf = [0u8; 8192];
+    loop {
+        let n = reader.read(&mut buf)?;
+        write!(out, "{n:x}\r\n")?;
+        out.write_all(&buf[..n])?;
+        out.write_all(b"\r\n")?;
+        out.flush()?;
+        if n == 0 {
+            return Ok(());
+        }
+    }
 }
 
 pub fn serve(port: u16) -> Result<(), String> {
@@ -389,7 +544,14 @@ pub fn serve(port: u16) -> Result<(), String> {
                             }
                         }
                     }
-                    let _ = request.respond(reply);
+                    if request.method() == &Method::Get
+                        && reply.data_length().is_none()
+                        && request_version_supports_stream(&request)
+                    {
+                        let _ = write_events(request, reply);
+                    } else {
+                        let _ = request.respond(reply);
+                    }
                 }
             });
         }

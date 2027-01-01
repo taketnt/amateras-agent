@@ -21,7 +21,7 @@ fn platform_allowed(s: &str) -> bool {
         "local" | "api_server" | "slack" | "line" | "a2a" | "teams" | "google_chat"
     )
 }
-fn namespace(profile: &str) -> Option<&str> {
+pub(crate) fn namespace(profile: &str) -> Option<&str> {
     match profile {
         "" | "default" => Some("main"),
         "main" => Some("main~"),

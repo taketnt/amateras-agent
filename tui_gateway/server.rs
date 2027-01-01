@@ -232,6 +232,7 @@ impl Transport {
         let media = p["session_id"].as_str().and_then(|sid| self.media.get(sid));
         let job_cap = crate::gateway::session_ancillary::job_capability(method);
         let result = match method {
+            "subagent.roster" => host.work_roster(&self.actor, p),
             "ping" => Ok(json!({"pong":true})),
             "runtime.describe" => {
                 self.described = true;

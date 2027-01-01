@@ -157,3 +157,101 @@ impl Host for GitDashboard<'_> {
         }
     }
 }
+
+use crate::hermes_cli::{
+    web_git::{Review, Side},
+    web_routers::files::blocked,
+};
+use std::path::Component;
+
+/// Only attach a review to the repository whose already authorized
+/// patches it contains. No path received over HTTP is opened here.
+pub struct GitReview<'a> {
+    pub dashboard: GitDashboard<'a>,
+    pub review: &'a Review,
+}
+fn readable(name: &str) -> bool {
+    let path = Path::new(name);
+    !name.is_empty()
+        && name.len() <= 4096
+        && !name.ends_with('/')
+        && !name.contains("//")
+        && !name.split('/').any(|part| part == ".")
+        && path.components().all(|c| matches!(c, Component::Normal(_)))
+        && !blocked(path)
+}
+impl GitReview<'_> {
+    fn file<'a>(&self, file: &'a str) -> Result<&'a str, u16> {
+        let path = Path::new(file);
+        let relative = if path.is_absolute() {
+            path.strip_prefix(self.dashboard.root)
+                .ok()
+                .and_then(Path::to_str)
+                .ok_or(403u16)?
+        } else {
+            file
+        };
+        if !readable(relative) {
+            return Err(403);
+        }
+        Ok(relative)
+    }
+}
+impl Host for GitReview<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        self.dashboard.authorize(call)
+            || (permits(call, self.dashboard.profile)
+                && self.dashboard.root.is_absolute()
+                && self.dashboard.root.parent().is_some()
+                && matches!(
+                    call.request.route.operation,
+                    "git_review_diff_route"
+                        | "git_file_diff_route"
+                        | "git_rev_parse_route"
+                        | "git_commit_context_route"
+                ))
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Result<Value, u16> {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let op = call.request.route.operation;
+        if op != "git_review_list_route" && self.dashboard.authorize(&call) {
+            return self.dashboard.invoke(call);
+        }
+        let args = call.arguments()?;
+        let string = |key: &str| args[key].as_str().unwrap_or_default();
+        if workspace_path(string("path"), self.dashboard.home)? != self.dashboard.root {
+            return Err(403);
+        }
+        let scope = string("scope");
+        let base = string("base");
+        match op {
+            "git_review_list_route" => {
+                self.review
+                    .list(scope, base, self.dashboard.changes, readable)
+            }
+            "git_review_diff_route" | "git_file_diff_route" => {
+                let path = self.file(string("file"))?;
+                let diff = if op == "git_file_diff_route" {
+                    self.review.diff(Side::Head, path)
+                } else if scope == "uncommitted" {
+                    self.review.diff(
+                        if args["staged"] == true {
+                            Side::Index
+                        } else {
+                            Side::Working
+                        },
+                        path,
+                    )
+                } else {
+                    self.review.comparison_diff(scope, base, path)?
+                };
+                Ok(json!({"diff":diff}))
+            }
+            "git_rev_parse_route" => Ok(json!({"sha":self.review.revision(string("ref"))?})),
+            "git_commit_context_route" => Ok(self.review.context(self.dashboard.changes, readable)),
+            _ => Err(403),
+        }
+    }
+}

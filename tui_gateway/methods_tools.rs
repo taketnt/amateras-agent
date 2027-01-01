@@ -1493,6 +1493,9 @@ pub struct McpSecret<'a> {
 }
 
 pub trait McpOwner: ServerHost {
+    fn oauth_sessions(&mut self) -> Option<&mut super::mcp_oauth_sessions::Sessions> {
+        None
+    }
     /// Validates the profile, instance and requesting user. The generation
     /// must change when ownership, plugin sources or permissions change.
     fn generation(&self, actor: &AuthorityConnection) -> Option<u64>;
@@ -1562,6 +1565,51 @@ impl<H: Handler, O: McpOwner> Handler for WithMcpServers<'_, H, O> {
             if !self.owner.authorized("get", name, &canonical_digest(entry)) {
                 return Err(McpError::Forbidden);
             }
+        }
+        if method.starts_with("mcp.servers.oauth.") {
+            let item = existing.ok_or(McpError::Missing)?;
+            let binding =
+                mcp_rpc::oauth_binding(a, generation, name, item, sources[name].as_str())?;
+            if !self.owner.authorized("login", name, &binding.config_digest) {
+                return Err(McpError::Forbidden);
+            }
+            if binding.plugin.is_none()
+                && ["", "mcp_servers", &format!("mcp_servers.{name}")]
+                    .iter()
+                    .any(|k| self.owner.managed(k))
+            {
+                return Err(McpError::Rejected);
+            }
+            current(self.owner)?;
+            let sessions = self.owner.oauth_sessions().ok_or(McpError::Unavailable)?;
+            let mut result = if method == "mcp.servers.oauth.start" {
+                let mut cfg = item.clone();
+                cfg["auth"] = json!("oauth");
+                let redirect = p["client_redirect_uri"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+                sessions.start(binding.clone(), &cfg, redirect)?
+            } else {
+                sessions.request(&binding, method, p)?
+            };
+            if let Some(Value::Array(tools)) = result.get_mut("tools") {
+                let policy = crate::tools::mcp::models::ToolFilterPolicy::from_raw(&item["tools"]);
+                tools.retain(|tool| {
+                    tool["name"]
+                        .as_str()
+                        .is_some_and(|n| policy.allows(n) && self.owner.tool_visible(name, n))
+                });
+            }
+            if let Err(e) = current(self.owner) {
+                if let (Some(id), Some(sessions)) =
+                    (result["session_id"].as_str(), self.owner.oauth_sessions())
+                {
+                    sessions.remove(id, &binding);
+                }
+                return Err(e);
+            }
+            return Ok(result);
         }
         if method == "mcp.servers.test" {
             let item = existing.ok_or(McpError::Missing)?;

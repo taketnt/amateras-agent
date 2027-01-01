@@ -99,6 +99,16 @@ impl EventLog {
 }
 
 impl Live {
+    fn publish(&mut self, mut event: Value) {
+        let seq = self.data["seq"].as_u64().unwrap_or(0);
+        let timestamp = now();
+        event["seq"] = seq.into();
+        event["timestamp"] = timestamp.into();
+        event["run_id"] = self.data["run_id"].clone();
+        self.events.push(event);
+        self.data["seq"] = (seq + 1).into();
+        self.data["updated_at"] = timestamp.into();
+    }
     fn terminal(&self) -> bool {
         !matches!(
             self.data["status"].as_str(),
@@ -143,7 +153,36 @@ pub(super) enum StreamItem {
     Closed,
 }
 
+impl crate::run_agent::LocalToolObserver for Run {
+    fn started(&self, id: &str, name: &str) {
+        self.tool_event(id, name, json!({"event":"tool.started"}));
+    }
+    fn completed(&self, id: &str, name: &str, duration: Duration, failed: bool) {
+        let seconds = (duration.as_secs_f64() * 1000.).round() / 1000.;
+        self.tool_event(
+            id,
+            name,
+            json!({"event":"tool.completed","duration":seconds,"error":failed}),
+        );
+    }
+}
+
 impl Run {
+    fn tool_event(&self, id: &str, name: &str, mut frame: Value) {
+        let mut live = self.state.lock().unwrap();
+        if live.data["status"] != "running" {
+            return;
+        }
+        // Correlate normal provider IDs without retaining unbounded or multiline data.
+        if !id.is_empty() && id.len() <= 255 && id.bytes().all(|b| b.is_ascii_graphic()) {
+            frame["tool_call_id"] = id.into();
+        }
+        frame["tool"] = name.into();
+        frame["preview"] = "".into();
+        live.publish(frame);
+        self.changed.notify_all();
+    }
+
     pub(super) fn stream_item(&self, cursor: i64, timeout: Duration) -> StreamItem {
         let (live, _) = self
             .changed
@@ -223,12 +262,7 @@ impl Run {
             if live.data["status"] != "running" {
                 return;
             }
-            let seq = live.data["seq"].as_u64().unwrap_or(0);
-            let timestamp = now();
-            let frame = json!({"event":"message.delta","delta":delta,"timestamp":timestamp,"seq":seq,"run_id":live.data["run_id"]});
-            live.events.push(frame);
-            live.data["seq"] = (seq + 1).into();
-            live.data["updated_at"] = timestamp.into();
+            live.publish(json!({"event":"message.delta","delta":delta}));
             self.changed.notify_all();
             rest = tail;
         }
@@ -291,14 +325,7 @@ impl Run {
             return Err((409, "steer_not_accepted"));
         }
         live.steer_bytes += text.len() + 1;
-        let now = now();
-        let seq = live.data["seq"].as_u64().unwrap_or(0);
-        let run_id = live.data["run_id"].clone();
-        live.events.push(
-            json!({"event":"run.steered","seq":seq,"timestamp":now,"run_id":run_id,"accepted":true}),
-        );
-        live.data["seq"] = (seq + 1).into();
-        live.data["updated_at"] = now.into();
+        live.publish(json!({"event":"run.steered","accepted":true}));
         self.changed.notify_all();
         Ok(json!({"object":"hermes.run.steer","run_id":live.data["run_id"],"accepted":true}))
     }
@@ -433,7 +460,7 @@ impl Run {
     }
 
     fn execute(
-        &self,
+        self: Arc<Self>,
         input: String,
         history: Vec<Value>,
         save: Option<super::api_server_openai_routes::CompletionRequest>,
@@ -441,6 +468,7 @@ impl Run {
         gate: Gate,
     ) {
         let mut agent = Agent {
+            tool_observer: Some(self.clone()),
             approvals: gate,
             interrupts: self.interrupts.clone(),
             history,

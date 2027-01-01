@@ -142,6 +142,8 @@ pub(crate) fn run_tool_round(
                     halted = before.should_halt();
                     toolguard_synthetic_result(&before)
                 } else {
+                    let observer = agent.tool_observer.clone();
+                    let mut start = None;
                     let dispatched = crate::tools::calls::dispatch(agent, function, || {
                         attempts.record(
                             id,
@@ -154,6 +156,10 @@ pub(crate) fn run_tool_round(
                             },
                         )?;
                         entered = true;
+                        if let Some(observer) = &observer {
+                            observer.started(id, name);
+                            start = Some(Instant::now());
+                        }
                         Ok(())
                     });
                     match dispatched {
@@ -166,6 +172,9 @@ pub(crate) fn run_tool_round(
                             blocked = !entered;
                             let ok =
                                 entered && value["error"].is_null() && value["executed"] != false;
+                            if let (Some(observer), Some(start)) = (observer, start) {
+                                observer.completed(id, name, start.elapsed(), !ok);
+                            }
                             successful &= ok;
                             agent.turn_summary.record_tool(name, &value, !ok);
                             let mut raw = value.to_string();

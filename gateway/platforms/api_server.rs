@@ -405,6 +405,7 @@ fn capabilities() -> Value {
         "run_steer",
         "run_approval_response",
         "approval_events",
+        "tool_progress_events",
     ] {
         features[name] = json!(true);
     }
@@ -419,7 +420,6 @@ fn capabilities() -> Value {
         "session_fork",
         "session_model_lock",
         "reasoning_streaming",
-        "tool_progress_events",
         "cors",
         "jobs_admin",
         "admin_config_rw",

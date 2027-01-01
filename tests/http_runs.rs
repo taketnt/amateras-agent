@@ -1673,3 +1673,136 @@ fn run_chain_key_binds_ignored_context() {
     let db = std::fs::read(s.2.join("runs_idempotency.db")).unwrap();
     assert!(!String::from_utf8_lossy(&db).contains("private-"));
 }
+
+fn tool_frame(stream: &mut BufReader<TcpStream>, seq: i64, kind: &str) -> Value {
+    let frame = event_chunk(stream);
+    assert!(frame.starts_with(&format!("id: {seq}\n")), "{frame}");
+    assert!(!frame.contains("private-marker"));
+    let raw = frame
+        .lines()
+        .find_map(|s| s.strip_prefix("data: "))
+        .unwrap();
+    let v: Value = serde_json::from_str(raw).unwrap();
+    assert_eq!(v["seq"], seq);
+    assert_eq!(v["event"], kind);
+    assert!(v["timestamp"].is_number());
+    v
+}
+fn tool_call(id: &str, args: Value) -> Value {
+    json!({"type":"function","id":id,"function":{"name":"todo","arguments":args.to_string()}})
+}
+fn send_calls(s: &mut Server, calls: Vec<Value>) {
+    writeln!(
+        s.0.stdin.as_mut().unwrap(),
+        "{}",
+        json!({"role":"assistant","tool_calls":calls})
+    )
+    .unwrap();
+}
+#[test]
+fn tool_events_approval_before_dispatch() {
+    let mut s = Server::start().policy("local-test", ASK, false);
+    let p = s.submit(AUTH, 1);
+    let mut stream = events_socket(&s, &p);
+    let approval = tool_frame(&mut stream, 0, "approval.request");
+    assert_eq!(s.answer(&p, AUTH, &approval, "once"), 200);
+    let start = tool_frame(&mut stream, 1, "tool.started");
+    let end = tool_frame(&mut stream, 2, "tool.completed");
+    for frame in [&start, &end] {
+        assert_eq!(frame["tool"], "todo_list");
+        assert_eq!(frame["tool_call_id"], "0");
+        assert_eq!(frame["preview"], "");
+        assert!(frame.get("arguments").is_none() && frame.get("result").is_none());
+    }
+    assert_eq!(end["error"], false);
+    assert!(end["duration"].as_f64().unwrap() >= 0.);
+    tool_frame(&mut stream, 3, "run.completed");
+}
+#[test]
+fn tool_events_multiple_calls_live() {
+    let mut s = Server::start();
+    let p = steer_path(&s);
+    let mut stream = events_socket(&s, &p);
+    send_calls(
+        &mut s,
+        vec![
+            tool_call(
+                "a",
+                json!({"todos":[{"id":"1","content":"private-marker"}]}),
+            ),
+            tool_call("b", json!({})),
+        ],
+    );
+    for (seq, id) in [(0, "a"), (2, "b")] {
+        let start = tool_frame(&mut stream, seq, "tool.started");
+        let done = tool_frame(&mut stream, seq + 1, "tool.completed");
+        assert_eq!(start["tool_call_id"], id);
+        assert_eq!(done["tool_call_id"], id);
+        assert_eq!(done["error"], false);
+        assert_eq!(start["run_id"], done["run_id"]);
+    }
+    respond(&mut s);
+    tool_frame(&mut stream, 4, "run.completed");
+}
+#[test]
+fn tool_events_failed_execution() {
+    let mut s = Server::start();
+    let p = steer_path(&s);
+    let mut stream = events_socket(&s, &p);
+    send_calls(
+        &mut s,
+        vec![tool_call("bad", json!({"todos":[{"id":"1","content":""}]}))],
+    );
+    tool_frame(&mut stream, 0, "tool.started");
+    assert_eq!(tool_frame(&mut stream, 1, "tool.completed")["error"], true);
+    respond(&mut s);
+    tool_frame(&mut stream, 2, "run.completed");
+}
+#[test]
+fn tool_replay_cursor_and_capabilities() {
+    let mut s = Server::start();
+    assert_eq!(
+        probe(&s, "/v1/capabilities")["features"]["tool_progress_events"],
+        true
+    );
+    let p = s.submit(AUTH, 1);
+    let first = s.event(&p, AUTH, -1);
+    assert_eq!(first["event"], "run.completed");
+    assert_eq!(first["seq"], 2);
+    let replay = s
+        .request(
+            &format!("{p}/events"),
+            &format!("{AUTH}{SSE}Last-Event-ID: 0\r\n"),
+            "",
+        )
+        .2;
+    assert!(!replay.contains("tool.started") && !replay.contains("private-marker"));
+    assert!(
+        replay.contains("tool.completed") && replay.contains("run.completed"),
+        "{replay}"
+    );
+}
+#[test]
+fn tool_replay_policy_denial() {
+    let mut s = Server::start().policy("local-test", r#"{"todo":"deny"}"#, false);
+    let p = s.submit(AUTH, 1);
+    let mut stream = events_socket(&s, &p);
+    tool_frame(&mut stream, 0, "run.completed");
+    assert_eq!(s.results()[0]["error"], "tool denied by policy");
+}
+#[test]
+fn tool_replay_restart_does_not_recreate_events() {
+    let mut s = Server::start();
+    let p = s.submit(AUTH, 1);
+    assert_eq!(s.event(&p, AUTH, -1)["seq"], 2);
+    let s = s.restart("local-test");
+    let replay = s
+        .request(
+            &format!("{p}/events"),
+            &format!("{AUTH}{SSE}Last-Event-ID: 0\r\n"),
+            "",
+        )
+        .2;
+    assert!(replay.contains("replay.truncated") && replay.contains("run.completed"));
+    assert!(!replay.contains("tool.completed") && !replay.contains("private-marker"));
+}

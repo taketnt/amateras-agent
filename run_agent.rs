@@ -1,7 +1,15 @@
 use crate::{agent::conversation_loop::run_conversation, tools::todo_tool::TodoStore, Provider};
 use serde_json::Value;
+/// Lifecycle of a local tool that has passed validation and approval.
+/// Observers never receive the arguments or the result body.
+pub(crate) trait LocalToolObserver: Send + Sync {
+    fn started(&self, id: &str, name: &str);
+    fn completed(&self, id: &str, name: &str, duration: std::time::Duration, failed: bool);
+}
+
 #[derive(Default)]
 pub struct Agent {
+    pub(crate) tool_observer: Option<std::sync::Arc<dyn LocalToolObserver>>,
     pub(crate) stream_probe: crate::agent::chat_completion_stream_monitor::ProbeWindow,
     pub plugin_notices: crate::agent::plugin_live_notes::Notices,
     pub pause_boundary: Option<crate::agent::estop::Boundary>,

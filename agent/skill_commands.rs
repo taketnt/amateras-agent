@@ -225,3 +225,12 @@ crate::native::inputs::fields! {
         revoked,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        description,
+        name || "",
+        tier,
+    }
+}

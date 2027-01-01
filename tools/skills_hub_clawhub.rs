@@ -37,3 +37,23 @@ pub fn search_score(q: &str, skill: &SkillMeta) -> usize {
     }
     score
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        items => [],
+        latest_version ["latestVersion"],
+        next_cursor ["nextCursor"],
+        owner,
+        skill,
+        slug,
+    }
+    Item {
+        description || "",
+        display_name ["displayName"],
+        name,
+        slug,
+        summary,
+        tags => [],
+    }
+}

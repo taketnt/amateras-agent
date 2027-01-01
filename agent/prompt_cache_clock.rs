@@ -551,3 +551,16 @@ crate::native::inputs::fields! {
         ttl,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        content,
+    }
+    Data {
+        route_class,
+    }
+    Part {
+        cache_control,
+    }
+}

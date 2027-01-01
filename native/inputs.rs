@@ -14,9 +14,12 @@ macro_rules! fields {
     (@value ($raw:expr) || $fallback:tt) => {
         $crate::native::inputs::fields!(@value ($raw.filter(|v| $crate::native::json_truthy(v))) => $fallback)
     };
-    ($($scope:ident { $($name:ident $([$key:literal])? $(=> $default:tt)? $(|| $fallback:tt)?,)+ })+) => {
+    ($scope:ident $fields:tt $($rest:tt)*) => {
+        $crate::native::inputs::fields!(@module wire_inputs; $scope $fields $($rest)*);
+    };
+    (@module $module:ident; $($scope:ident { $($name:ident $([$key:literal])? $(=> $default:tt)? $(|| $fallback:tt)?,)+ })+) => {
         /// Per-object reads only. The caller retains validation and redaction duties.
-        pub mod wire_inputs {
+        pub mod $module {
             use $crate::native::inputs::fields;
             $(
                 #[derive(Clone, Copy)]

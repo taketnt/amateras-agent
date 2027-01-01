@@ -114,6 +114,13 @@ pub fn run_unit_job(host: &mut impl Unit, verb: Verb, timeout: Duration) -> io::
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        job ["Job"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

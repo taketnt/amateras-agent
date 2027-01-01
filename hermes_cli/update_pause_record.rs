@@ -298,6 +298,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        ct,
+        domain,
+        home,
+        isolated_owner ["_isolated_owner"],
+        label,
+        pid,
+        scope,
+        unit,
+    }
+    State {
+        next_at || 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

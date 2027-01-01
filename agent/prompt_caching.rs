@@ -469,3 +469,14 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        text,
+        type_field ["type"] => "text",
+    }
+    Row {
+        pricing,
+    }
+}

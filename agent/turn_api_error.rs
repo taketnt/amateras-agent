@@ -1017,6 +1017,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        failed,
+    }
+}
+
 #[cfg(test)]
 mod provider_plan_tests {
     use super::*;

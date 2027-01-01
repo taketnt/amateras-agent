@@ -98,6 +98,13 @@ crate::native::failure::named! {
     ModelAssignmentRejected: ["ValueError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

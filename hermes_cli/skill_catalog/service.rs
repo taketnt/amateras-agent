@@ -256,3 +256,10 @@ impl Service<'_> {
         )
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        entry => {},
+    }
+}

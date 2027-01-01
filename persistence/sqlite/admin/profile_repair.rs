@@ -570,3 +570,15 @@ crate::native::inputs::fields! {
         usage || [],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        origin,
+    }
+    Session {
+        parent_session_id,
+        title,
+        tool_names || "",
+    }
+}

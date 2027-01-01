@@ -495,6 +495,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        image_url,
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod cache_scope_tests {
     use super::*;

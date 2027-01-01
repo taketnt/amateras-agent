@@ -453,3 +453,11 @@ impl WaitDecision {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        compression => {},
+        model => {},
+    }
+}

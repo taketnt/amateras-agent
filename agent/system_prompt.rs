@@ -248,3 +248,10 @@ pub const ORDERED_PROMPT_STATE_FIELDS: &[&str] = &[
     "_plugin_system_prompt_sections_snapshot",
     "_plugin_system_prompt_sections_previous",
 ];
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        system_prompt,
+    }
+}

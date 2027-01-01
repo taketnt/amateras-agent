@@ -222,6 +222,13 @@ pub fn matches_config_only_toolsets(value: &str) -> bool {
     matches!(value, "stt")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        optional,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -92,6 +92,22 @@ pub fn pending_notices(outcomes: &[Value], already_told: &Value) -> Vec<Value> {
         .collect()
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        pinned,
+        revision,
+        source,
+    }
+    Row {
+        checked_install,
+        class,
+        latest,
+        name,
+        update_available,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

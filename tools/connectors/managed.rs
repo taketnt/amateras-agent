@@ -52,3 +52,24 @@ crate::native::inputs::fields! {
         results => [],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        connect_url,
+        connection_id,
+        connector || "",
+        instruction || "",
+        status || "",
+        status_reason || "",
+    }
+    Row {
+        active,
+        alias,
+        connection_id ["connectionId"],
+        connector => "",
+        disabled,
+        label,
+        status_reason ["statusReason"] || "",
+    }
+}

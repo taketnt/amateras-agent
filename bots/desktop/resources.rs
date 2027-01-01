@@ -90,6 +90,14 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        mem_available ["MemAvailable"],
+        mem_total ["MemTotal"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

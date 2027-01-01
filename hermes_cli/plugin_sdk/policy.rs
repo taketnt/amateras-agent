@@ -295,6 +295,17 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        platforms,
+    }
+    Row {
+        revoked,
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

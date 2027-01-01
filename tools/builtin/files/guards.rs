@@ -134,3 +134,11 @@ pub fn prefix_sensitive_path_prefixes(value: &str) -> bool {
     .iter()
     .any(|part| value.starts_with(part))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        approved,
+        message,
+    }
+}

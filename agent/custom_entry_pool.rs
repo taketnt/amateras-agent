@@ -34,3 +34,14 @@ crate::hermes_cli::config::readers! {
         model,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        base_url || "",
+    }
+    Model {
+        base_url,
+        provider || "",
+    }
+}

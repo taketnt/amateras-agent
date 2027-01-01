@@ -304,3 +304,16 @@ crate::native::inputs::fields! {
         pending_silence_turn,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        content,
+        phase,
+        type_field ["type"],
+    }
+    Part {
+        text,
+        type_field ["type"],
+    }
+}

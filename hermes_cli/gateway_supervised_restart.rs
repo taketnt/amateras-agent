@@ -223,6 +223,15 @@ pub fn start_restart_replacement(
         .ok_or("replacement not started")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        argv,
+        pid,
+        restart_requested,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -274,3 +274,18 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
         ),
     ]
 };
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        platform,
+        requested_at,
+        transport_profile,
+        update_id,
+    }
+    Result {
+        compression_exhausted,
+        failure_reason,
+        pending_steer || "",
+    }
+}

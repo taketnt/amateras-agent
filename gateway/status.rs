@@ -117,3 +117,16 @@ crate::native::inputs::fields! {
         gateway_state,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        accepted,
+        argv,
+        kind,
+        profile,
+        start_time,
+        target_start_time,
+        written_at || "",
+    }
+}

@@ -251,6 +251,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Error {
+        code || "",
+        connect_url,
+        connection_id,
+        connector,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -67,6 +67,16 @@ pub fn plan_hold(
 }
 crate::native::patterns::compiled!(RETRY_AFTER_PATTERN, r#"(?i)retry after (\d+)s"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        next_run_at,
+        schedule || {},
+        state,
+        timezone,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

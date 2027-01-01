@@ -275,3 +275,16 @@ crate::native::inputs::fields! {
         text,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        path,
+    }
+    Row {
+        batch_ids,
+        goal_reply,
+        request_id,
+        submission_ids,
+    }
+}

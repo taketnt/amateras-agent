@@ -102,3 +102,10 @@ pub fn verify_card_signatures(
     }
     Err("unverified agent card signature".into())
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        protected,
+    }
+}

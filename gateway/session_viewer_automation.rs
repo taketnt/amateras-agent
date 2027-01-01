@@ -176,3 +176,10 @@ crate::native::inputs::fields! {
         kwargs || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        value,
+    }
+}

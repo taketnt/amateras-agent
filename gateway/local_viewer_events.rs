@@ -171,3 +171,13 @@ crate::native::inputs::fields! {
         subagent_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        diff,
+    }
+    Record {
+        agent,
+    }
+}

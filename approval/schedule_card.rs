@@ -114,3 +114,10 @@ pub fn ask_schedule_card(
     }
     ask(&request, jobs).limited(request.allow_session, request.allow_permanent)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        kind || "",
+    }
+}

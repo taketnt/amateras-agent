@@ -235,6 +235,13 @@ crate::native::failure::named! {
     HumanHasControl: ["RuntimeError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        holder,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

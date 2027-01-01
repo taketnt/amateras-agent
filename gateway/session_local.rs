@@ -171,3 +171,13 @@ crate::native::inputs::fields! {
         source => "cli",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        provider,
+    }
+    Row {
+        archived,
+    }
+}

@@ -27,3 +27,27 @@ pub fn well_known_identifier(id: &str) -> Option<(String, String)> {
     }
     Some((format!("{base}/{name}"), name.into()))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        skill_md_url ["skillMdUrl"],
+        skills => [],
+    }
+    Entry {
+        name,
+    }
+    Item {
+        category => "",
+        description => "",
+        hostname => "",
+        install_count ["installCount"] => 0,
+        name => "",
+        proxies => false,
+        recommended_method ["recommendedMethod"] => "",
+        slug => "",
+        source_url ["sourceUrl"] => "",
+        tags => [],
+        title => "",
+    }
+}

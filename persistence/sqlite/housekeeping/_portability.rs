@@ -771,3 +771,12 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Session {
+        branched_from ["_branched_from"],
+        last_active,
+        reset_from ["_reset_from"],
+    }
+}

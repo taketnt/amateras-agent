@@ -172,6 +172,19 @@ impl Remote {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Error {
+        message || "",
+        type_field ["type"],
+    }
+    Reply {
+        error,
+        state,
+        value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

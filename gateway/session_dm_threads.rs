@@ -25,3 +25,11 @@ crate::native::inputs::fields! {
         dm_topics,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        chat_id,
+        topics,
+    }
+}

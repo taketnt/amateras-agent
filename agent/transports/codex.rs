@@ -498,3 +498,18 @@ crate::native::inputs::fields! {
         timeout,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        call_id,
+        id,
+    }
+    Details {
+        reason,
+    }
+    Item {
+        content,
+        type_field ["type"] || "",
+    }
+}

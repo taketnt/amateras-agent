@@ -141,6 +141,25 @@ pub fn run_pre_agent_gates(
     Ok(GateResult::Ready(record))
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        execution_id,
+        fire_claim,
+        name,
+        prompt,
+    }
+    Record {
+        params,
+        prepared,
+    }
+    State {
+        baseline,
+        hash,
+        output,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

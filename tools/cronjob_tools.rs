@@ -195,3 +195,25 @@ crate::native::inputs::fields! {
         paused => false,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        context_from || [],
+        deliver => "local",
+        enabled => true,
+        execution_id,
+        fire_claim,
+        name,
+        origin,
+        schedule,
+        schedule_display,
+        skill,
+        skills => [],
+        state,
+    }
+    Res {
+        error,
+        success,
+    }
+}

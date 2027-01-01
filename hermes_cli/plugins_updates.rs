@@ -128,6 +128,21 @@ pub fn check_updates(host: &mut dyn PluginHost, _args: &Value) -> Result<Value, 
 
 crate::native::patterns::compiled!(FULL_GIT_SHA_PATTERN, r#"\A(?:[0-9a-fA-F]{40})\z"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        artifacts,
+        info || {},
+        version,
+    }
+    Row {
+        allow_removed,
+        catalog,
+        pinned,
+        update_url || null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

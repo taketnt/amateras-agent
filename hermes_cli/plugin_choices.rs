@@ -72,6 +72,14 @@ pub fn ask_choice(
     })
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Choice {
+        description || "",
+        label,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

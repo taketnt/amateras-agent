@@ -253,3 +253,10 @@ crate::native::patterns::compiled!(
     KEENABLE_ORIGIN_MESSAGE_PATTERN,
     r#"(?i)\A(?:the (?:target server|page does not exist)\b)"#
 );
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        message || "",
+    }
+}

@@ -168,6 +168,27 @@ impl Readiness {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        ct,
+        home,
+        port,
+        profile || "",
+        purpose,
+    }
+    Info {
+        exe,
+        name,
+        pid,
+    }
+    Reply {
+        active_agents,
+        active_work,
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

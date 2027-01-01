@@ -210,6 +210,14 @@ pub fn claim_owner_is_dead(
     pid_exists(pid) == Some(false)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        pid,
+        served_profiles,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

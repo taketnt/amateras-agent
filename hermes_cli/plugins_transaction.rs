@@ -146,6 +146,15 @@ pub fn update_plugin(host: &mut impl PublicationHost, update: &Update<'_>) -> Re
     publish_plugin(host, update)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        pinned,
+        source || "",
+        update_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

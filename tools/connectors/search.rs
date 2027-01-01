@@ -157,3 +157,10 @@ fn echoed_query_and_policy() {
         .iter()
         .all(|r| r.entries.is_empty() && !r.degraded.is_empty()));
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        connected,
+    }
+}

@@ -131,6 +131,21 @@ pub fn dispose(
     true
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        execution_id,
+        id,
+    }
+    Record {
+        delay => 0,
+        for_failure,
+        refusals => 0,
+        retry_at => 0,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

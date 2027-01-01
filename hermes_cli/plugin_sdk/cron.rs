@@ -225,6 +225,32 @@ impl<'a> HostCron<'a> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        deliver || "local",
+        enabled => true,
+        last_run_at,
+        last_status,
+        next_run_at,
+        paused_reason,
+        prompt || "",
+        schedule_display || "",
+        skills,
+        state || "",
+        timezone,
+    }
+    Reply {
+        error || "The cron change was refused",
+        job_id,
+        job_saved,
+        success,
+    }
+    Row {
+        skills,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

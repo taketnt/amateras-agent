@@ -164,3 +164,15 @@ impl Watcher {
         (plans, failures)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        toolsets || null,
+    }
+    Task {
+        scope_id,
+        user_id || "",
+        user_name || "",
+    }
+}

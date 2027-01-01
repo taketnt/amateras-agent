@@ -157,3 +157,19 @@ crate::native::inputs::fields! {
         calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        function,
+        id,
+    }
+    Data {
+        revision || 0,
+        todos,
+    }
+    Function {
+        arguments,
+        name,
+    }
+}

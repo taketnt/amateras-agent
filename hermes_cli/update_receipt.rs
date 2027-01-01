@@ -281,6 +281,57 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        exit_code,
+        finished_at,
+        fleet,
+        initiator,
+        outcome,
+        pid,
+        post_update || {},
+        pre_update || {},
+        runtime_outcomes,
+        schema,
+        stages,
+        steps,
+        stop_class,
+        update_id,
+        user_action,
+    }
+    Entry {
+        code_root,
+        code_sha,
+        profile,
+        state,
+    }
+    Record {
+        argv || [],
+        boot_id,
+        code_sha,
+        code_version,
+        finished_at,
+        gateway_state,
+        kind,
+        outcome,
+        pid,
+        served_profiles,
+        stages || [],
+        started_at,
+        stop_reason,
+        update_id,
+    }
+    Row {
+        outcome,
+        state,
+    }
+    Step {
+        name,
+        ok,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

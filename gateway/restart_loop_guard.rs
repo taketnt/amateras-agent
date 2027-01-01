@@ -153,3 +153,10 @@ pub fn record_notice_delivered(process_home: &Path, now: f64) -> io::Result<()> 
         data["sent"] = json!(tail(&sent));
     })
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        boots => [],
+    }
+}

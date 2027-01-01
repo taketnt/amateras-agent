@@ -215,3 +215,15 @@ crate::native::inputs::fields! {
         todos,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        content => "",
+        id => "",
+        status => "pending",
+    }
+    Node {
+        parent,
+    }
+}

@@ -230,3 +230,13 @@ pub fn receipt(plan: &DeliveryPlan, result: &Value) -> Value {
     }
     reply
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        edited => false,
+        error,
+        message_id,
+        ok,
+    }
+}

@@ -339,3 +339,10 @@ pub fn matches_default_off_toolsets(value: &str) -> bool {
             | "kanban"
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Tool {
+        function || {},
+    }
+}

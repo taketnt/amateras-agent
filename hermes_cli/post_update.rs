@@ -171,6 +171,25 @@ pub fn exit_code(results: &[(Step, Result<Outcome, String>)]) -> i32 {
     )
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Res {
+        error,
+        ok,
+        skipped,
+    }
+    Result {
+        copied || [],
+        message => "unknown error",
+        updated || [],
+        valid,
+    }
+    Results {
+        failed_step,
+        notices,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::update_cmd_config::{Check, Migration};

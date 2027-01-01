@@ -300,3 +300,34 @@ crate::native::inputs::fields! {
         native_text_v1,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        attempts || 0,
+        command || "",
+        contract,
+        frozen,
+        gates || [],
+        goal => "",
+        last_exit_code,
+        last_output_tail || "",
+        last_reason,
+        last_stop_reason,
+        last_verdict,
+        max_retries,
+        max_turns,
+        mode => "interval",
+        paused_reason,
+        prompt => "",
+        resumed_at || 0,
+        round || 0,
+        route,
+        status => "active",
+        subgoals || [],
+        timeout_seconds,
+        waiting_on_pid,
+        waiting_on_session,
+        waiting_reason,
+    }
+}

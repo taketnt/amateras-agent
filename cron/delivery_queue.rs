@@ -408,6 +408,16 @@ impl WaitOptions {
         self
     }
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        id,
+    }
+    Row {
+        error,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

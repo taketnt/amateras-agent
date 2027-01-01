@@ -181,3 +181,14 @@ pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
 crate::native::failure::named! {
     FileFetchError: ["RuntimeError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        control_lines => {},
+        cwd_observed,
+    }
+    State {
+        interval => 10.0,
+    }
+}

@@ -194,3 +194,10 @@ pub fn project_held_turns(
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        stop_generation,
+    }
+}

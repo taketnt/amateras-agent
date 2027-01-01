@@ -172,6 +172,34 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        manual_run_prompt,
+        model_unreachable ["_model_unreachable"],
+        monitor_script,
+        monitor_url,
+        next_run_at,
+        repeat || {},
+        schedule || {},
+        scheduled_instant ["_scheduled_instant"],
+        script,
+        session_storage_busy ["_session_storage_busy"],
+        state,
+        timezone,
+    }
+    Result {
+        error,
+        failed,
+        failure_reason,
+        tool_calls_attempted,
+    }
+    State {
+        at,
+        expr,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

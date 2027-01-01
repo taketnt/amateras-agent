@@ -56,6 +56,13 @@ pub fn external_worker_exited_reason(returncode: Option<i32>) -> String {
     format!("Restart-safe cron worker exited with status {status} after adopting this execution, without writing a durable terminal state; whether side effects ran is unknown.")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        fire_claim,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

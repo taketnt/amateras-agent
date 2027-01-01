@@ -255,6 +255,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        image_url => {},
+        text => "",
+        type_field ["type"],
+    }
+    Result {
+        analysis || "",
+        content || [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

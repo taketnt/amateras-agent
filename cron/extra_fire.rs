@@ -145,6 +145,17 @@ pub fn settle(
     }
     Ok(())
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        fire_claim,
+        manual_run_at,
+        next_run_at,
+        schedule => {},
+        timezone,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

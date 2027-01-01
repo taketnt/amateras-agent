@@ -213,3 +213,13 @@ pub fn ask_viewer_result(
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Error {
+        code,
+    }
+    Result {
+        value,
+    }
+}

@@ -162,6 +162,15 @@ pub fn cmd_install(host: &mut dyn PluginHost, args: &Value) -> Result<Value, &'s
     publish(host, args, &proposal)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        pin || "",
+        revision,
+        sha || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

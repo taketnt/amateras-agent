@@ -68,6 +68,17 @@ pub fn config_write_locks(configs: &[&Path]) -> io::Result<ConfigWriteLocks> {
     Ok(held)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        config_after,
+    }
+    Row {
+        committed,
+        kind,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

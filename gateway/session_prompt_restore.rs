@@ -198,3 +198,16 @@ crate::native::inputs::fields! {
         include,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        timeout_s,
+    }
+    Record {
+        delivery,
+        principal_id,
+        question || "",
+        skipped,
+    }
+}

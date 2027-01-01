@@ -272,6 +272,13 @@ crate::native::patterns::compiled!(
     r#"\A(?:^(?:[\w.]+\.)?([A-Z]\w*(?:Error|Timeout|Exception))\s*:)"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Model {
+        provider || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

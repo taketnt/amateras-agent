@@ -147,6 +147,13 @@ pub fn maybe_grow_window(
     }
     host.materialized_window(model).filter(|&n| n >= next)
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        base_url => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

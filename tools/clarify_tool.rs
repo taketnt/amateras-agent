@@ -64,3 +64,17 @@ crate::native::inputs::fields! {
         questions,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        choices,
+        multi_select,
+        question || "",
+    }
+    Reply {
+        answers || {},
+        notice,
+        outcome || "",
+    }
+}

@@ -461,6 +461,24 @@ pub fn lookup_camel_aliases(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        capabilities,
+        context_length,
+        extra_body,
+        models,
+        models_discovered,
+        name,
+        ssl_ca_cert,
+        ssl_verify,
+    }
+    Item {
+        id,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

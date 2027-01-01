@@ -149,6 +149,19 @@ crate::native::failure::named! {
     ActiveSessionRegistryError: ["RuntimeError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        entries,
+    }
+    Entry {
+        pid,
+        process_start_time,
+        started_at,
+        track_liveness,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

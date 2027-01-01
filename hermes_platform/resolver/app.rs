@@ -350,6 +350,17 @@ pub fn matches_loopback_hosts(value: &str) -> bool {
     matches!(value, "127.0.0.1" | "localhost" | "::1")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        install_location ["InstallLocation"],
+    }
+    Info {
+        cfbundle_short_version_string ["CFBundleShortVersionString"],
+        cfbundle_version ["CFBundleVersion"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

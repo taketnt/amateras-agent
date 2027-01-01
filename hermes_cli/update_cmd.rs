@@ -216,6 +216,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+        pm_receipt,
+        receipt,
+        windows_resume,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

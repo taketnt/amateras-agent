@@ -172,3 +172,13 @@ crate::native::inputs::fields! {
         target_info ["targetInfo"] || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        target_id ["targetId"],
+        title,
+        type_field ["type"],
+        url || "",
+    }
+}

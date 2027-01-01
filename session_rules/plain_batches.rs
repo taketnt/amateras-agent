@@ -101,3 +101,25 @@ pub(super) fn matches_run<'a>(
     }
     true
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        call_id,
+        function,
+        id,
+    }
+    Function {
+        name,
+    }
+    Result {
+        name,
+        projected_orphan ["_projected_orphan"],
+        role,
+        tool_call_id,
+        tool_name,
+    }
+    Row {
+        tool_calls,
+    }
+}

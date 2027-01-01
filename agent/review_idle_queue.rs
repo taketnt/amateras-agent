@@ -66,3 +66,10 @@ crate::native::inputs::fields! {
         requeue_attempts ["_requeue_attempts"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        base_url => "",
+    }
+}

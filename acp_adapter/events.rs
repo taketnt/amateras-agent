@@ -38,3 +38,15 @@ impl AssistantMessageIdAllocator {
         self.active = None;
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        todos,
+    }
+    Item {
+        content,
+        id || "",
+        status || "pending",
+    }
+}

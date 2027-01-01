@@ -238,6 +238,16 @@ crate::native::failure::named! {
     QueueOutcomeUnknown: ["GatewayClientError", "ValueError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        admission_id,
+        sequence || 0,
+        status,
+        text || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

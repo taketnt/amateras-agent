@@ -197,6 +197,18 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Reply {
+        error,
+        file_paths,
+        multimodal ["_multimodal"],
+        provider,
+        success,
+        transcript,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

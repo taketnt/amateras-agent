@@ -53,6 +53,16 @@ pub fn write_missed(
     let text=format!("# Cron job removed before firing (run time outside grace window)\n\n- job id: {id}\n- name: {name}\n- scheduled run time: {next_run}\n- grace window: {grace}s\n- removed at: {now}\n\nThis one-shot missed its grace window. The scheduler may have been offline, the host asleep, or the schedule edited. The job was removed without running. Recreate it or use Run to schedule it again.\n");
     write(job, &text, save)
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        last_run_at,
+        name,
+        repeat || {},
+        run_claim || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -173,3 +173,16 @@ impl LiveGate {
         Ok(true)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Error {
+        delivery,
+    }
+    Result {
+        delivered_message_ids,
+        delivery,
+        error,
+        retryable,
+    }
+}

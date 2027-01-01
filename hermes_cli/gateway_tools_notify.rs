@@ -303,6 +303,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        admission_id,
+        automation,
+        client,
+        display_kind,
+        input_id,
+        status,
+        text || "",
+    }
+    Tool {
+        args,
+        is_error,
+        name || "tool",
+        repeat,
+        result,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

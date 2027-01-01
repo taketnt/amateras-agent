@@ -166,3 +166,14 @@ pub fn turn_usage(stats: &Value) -> Option<Value> {
 pub fn title_update(title: &str, utc: &str) -> Value {
     json!({"sessionUpdate":"session_info_update","title":title,"updatedAt":utc})
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        api_mode,
+        base_url,
+        edit_approval_policy,
+        provider,
+        reasoning_effort,
+    }
+}

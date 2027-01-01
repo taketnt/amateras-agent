@@ -99,3 +99,11 @@ fn local_owner_wins_and_mirrors_follow_listener_state() {
         .get("listener_base")
         .is_some());
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        listener_base,
+        state,
+    }
+}

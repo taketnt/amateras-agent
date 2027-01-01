@@ -189,6 +189,18 @@ pub fn lookup_host_mandated_api_modes(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        model || "",
+        provider || "",
+    }
+    State {
+        expires_at,
+        inference_base_url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -602,3 +602,25 @@ pub fn matches_remote_terminal_backends(value: &str) -> bool {
         "docker" | "modal" | "daytona" | "ssh" | "vercel_sandbox" | "managed_modal"
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        category || "general",
+        conditions || {},
+        description => "",
+        environments,
+        frontmatter_name,
+        platforms || [],
+        skill_name || "",
+    }
+    Result {
+        output || "",
+        returncode,
+    }
+    Snapshot {
+        manifest,
+        skills => [],
+        version,
+    }
+}

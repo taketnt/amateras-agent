@@ -205,6 +205,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        calls || {},
+        fields || {},
+        type_field ["type"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

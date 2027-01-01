@@ -133,3 +133,19 @@ crate::native::inputs::fields! {
         providers || [],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        api_mode,
+        models,
+    }
+    Row {
+        api_url || "",
+        is_user_defined,
+        models,
+        name || "",
+        native_catalog_empty,
+        slug || "",
+    }
+}

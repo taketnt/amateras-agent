@@ -110,3 +110,12 @@ pub fn hand_back_sandbox_files(
     }
     Ok(())
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        config ["Config"] || {},
+        host_config ["HostConfig"] || {},
+        mounts ["Mounts"] || [],
+    }
+}

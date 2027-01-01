@@ -377,3 +377,14 @@ crate::native::patterns::compiled!(
     RFC3339_DATE_TIME_PATTERN,
     r#"\A(?:^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$)"#
 );
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Choice {
+        const_field ["const"],
+    }
+    Reply {
+        answers || {},
+        outcome || "submitted",
+    }
+}

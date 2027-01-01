@@ -236,3 +236,11 @@ crate::native::inputs::fields! {
         replace_all => false,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        archived ["_archived"],
+        success,
+    }
+}

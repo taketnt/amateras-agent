@@ -91,6 +91,14 @@ pub fn refuse_agent_jobs_without_gateway(
         .collect())
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        no_agent,
+        run_claim,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -867,3 +867,10 @@ crate::native::inputs::fields! {
         db_row_snapshot ["_db_row_snapshot"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        worker_assignment,
+    }
+}

@@ -49,3 +49,10 @@ pub fn should_log(message: &str, code: Option<i64>, method: Option<&str>) -> boo
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        method,
+    }
+}

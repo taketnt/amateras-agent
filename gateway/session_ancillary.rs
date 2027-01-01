@@ -414,3 +414,18 @@ crate::native::inputs::fields! {
         subagent_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        name => "",
+    }
+    Record {
+        accepting_steer,
+        agent,
+        owner_agent_session_id,
+    }
+    Result {
+        total || 0,
+    }
+}

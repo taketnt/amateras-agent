@@ -417,3 +417,10 @@ crate::native::inputs::fields! {
         notice_delivery,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        delivered_targets => [],
+    }
+}

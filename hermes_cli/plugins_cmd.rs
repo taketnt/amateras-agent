@@ -220,6 +220,13 @@ pub fn matches_github_browser_segments(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

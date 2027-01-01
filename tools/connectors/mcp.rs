@@ -211,3 +211,15 @@ pub fn lookup_bare_errors(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        env,
+        name || "",
+        status || "",
+    }
+    Snapshot {
+        status,
+    }
+}

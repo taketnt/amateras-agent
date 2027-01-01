@@ -51,3 +51,11 @@ crate::native::records::snapshot! {
         pool_choice: serde_json::Value => null,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        base_url || "",
+        reasoning_echo => false,
+    }
+}

@@ -69,3 +69,10 @@ pub fn inject_memory_provider_tools(
     }
     claimed
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Tool {
+        function => {},
+    }
+}

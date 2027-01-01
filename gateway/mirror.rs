@@ -150,3 +150,12 @@ crate::native::inputs::fields! {
         role => "assistant",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        origin || {},
+        platform => "",
+        updated_at => "",
+    }
+}

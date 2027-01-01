@@ -331,3 +331,11 @@ crate::native::records::snapshot! {
         expected_resume_marked_at,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        created_source,
+        model_config,
+    }
+}

@@ -112,6 +112,15 @@ pub fn file_run(
     Ok(None)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        execution_id,
+        id,
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

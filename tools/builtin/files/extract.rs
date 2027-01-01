@@ -270,3 +270,14 @@ pub fn extract_document_bytes(
 crate::native::failure::named! {
     ExtractionError: ["Exception"],
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Output {
+        data,
+        ename => "",
+        evalue => "",
+        output_type,
+        traceback,
+    }
+}

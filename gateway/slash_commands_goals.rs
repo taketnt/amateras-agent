@@ -151,3 +151,12 @@ pub fn review_request(
         json!({"command":kind,"session_id":sid,"snapshot":history,"instructions":focus.trim(),"attachments":attachments}),
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        created,
+        heartbeat,
+        output || "",
+    }
+}

@@ -78,6 +78,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        agent,
+    }
+}
+
 #[cfg(test)]
 mod tool_path_tests {
     use super::*;

@@ -205,3 +205,11 @@ crate::native::records::snapshot! {
         deps_ok: bool,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        load_rearms => 0,
+        queued_at,
+    }
+}

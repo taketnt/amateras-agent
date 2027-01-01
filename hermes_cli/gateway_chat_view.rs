@@ -311,6 +311,41 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        model,
+    }
+    Job {
+        name,
+        summary,
+    }
+    Result {
+        error,
+        failed,
+        final_response || "",
+        interrupt_message,
+        interrupted,
+        model,
+        note,
+        session_id,
+        status,
+        storage_warning,
+        summary,
+        value,
+    }
+    Row {
+        text,
+    }
+    Snapshot {
+        execution_generation => 0,
+        info || {},
+        messages,
+        pending => [],
+        prompts => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

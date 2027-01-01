@@ -214,3 +214,27 @@ pub fn held_request_ids(
         .map_err(sql)?;
     rows.collect::<Result<_, _>>().map_err(sql)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        delegation_id,
+        reason,
+        status,
+    }
+    Record {
+        children_may_start,
+        delegation_id,
+        owner,
+        partial_submission,
+        payload,
+        pid,
+        pid_started,
+        receipt || "",
+        state,
+        submitted,
+    }
+    Row {
+        state,
+    }
+}

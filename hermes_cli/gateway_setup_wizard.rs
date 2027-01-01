@@ -171,6 +171,14 @@ pub const ORDERED_WIZARD_BANNER: &[&str] = &[
     "└─────────────────────────────────────────────────────────┘",
 ];
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        already_installed,
+        warnings,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::gateway_setup_service::Backend;

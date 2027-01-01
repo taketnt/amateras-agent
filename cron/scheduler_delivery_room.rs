@@ -159,6 +159,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        execution_id,
+        id || "job",
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

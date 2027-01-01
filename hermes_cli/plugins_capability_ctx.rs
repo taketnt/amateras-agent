@@ -121,6 +121,13 @@ impl PluginContext<'_> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        plugin,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

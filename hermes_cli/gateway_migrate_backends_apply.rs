@@ -235,6 +235,23 @@ pub fn matches_respawned(value: &str) -> bool {
     matches!(value, "manual" | "startup-folder")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        kind,
+        registration_retry,
+        state,
+    }
+    Result {
+        callback,
+        client_id,
+    }
+    Status {
+        gateway_state,
+        health,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

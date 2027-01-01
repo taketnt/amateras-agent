@@ -217,6 +217,35 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        last_tool || "",
+        started_at,
+    }
+    Result {
+        available,
+        delegations || 0,
+        found,
+        killed || 0,
+        sections || [],
+        status,
+        text,
+    }
+    Row {
+        command || "",
+        completion_reason || "exited",
+        description || "",
+        exit_code,
+        exited_at || 0.0,
+        live_transcript,
+        output_tail || "",
+        session_id || "",
+        started_epoch || 0.0,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

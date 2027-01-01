@@ -6,3 +6,10 @@ pub fn interval_due(last_run: &mut Option<i64>, now: i64, interval_hours: u32) -
     };
     now.saturating_sub(last) >= i64::from(interval_hours) * 3600
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        last_run_at,
+    }
+}

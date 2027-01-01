@@ -277,6 +277,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Content {
+        multimodal ["_multimodal"],
+    }
+    State {
+        cooldown_until || 0.0,
+        error,
+        remaining_seconds || 0.0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

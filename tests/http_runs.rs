@@ -698,3 +698,104 @@ fn cancel_run_cannot_withdraw_started_or_finished_turn() {
     let before = s.request(&p, AUTH, "").2;
     assert_eq!(s.request(&format!("{p}/stop"), AUTH, "{}").2, before);
 }
+
+fn steer_path(s: &Server) -> String {
+    let r = s.request("/v1/runs", AUTH, r#"{"input":"start"}"#);
+    assert_eq!(r.0, 202);
+    let v: Value = serde_json::from_str(&r.2).unwrap();
+    format!("/v1/runs/{}", v["run_id"].as_str().unwrap())
+}
+
+#[test]
+fn steer_http_delivers_once_after_tool() {
+    let mut s = Server::start();
+    let p = steer_path(&s);
+    let url = format!("{p}/steer");
+    let mut lines = BufReader::new(s.0.stdout.take().unwrap()).lines();
+    let _ = lines.next().unwrap().unwrap();
+    let body = json!({"input":[{"type":"image_url","url":"ignored"},["one",{"type":" INPUT_TEXT ","text":"two"}]],"message":"ignored"});
+    let reply = s.request(&url, AUTH, &body.to_string());
+    assert_eq!(reply.0, 200);
+    assert_eq!(
+        serde_json::from_str::<Value>(&reply.2).unwrap()["accepted"],
+        true
+    );
+    let a = s.event(&p, AUTH, -1);
+    assert_eq!(a["event"], "run.steered");
+    assert!(a.get("input").is_none());
+    let stdin = s.0.stdin.as_mut().unwrap();
+    writeln!(stdin,"{}",json!({"role":"assistant","tool_calls":[{"type":"function","id":"1","function":{"name":"todo","arguments":"{}"}}]})).unwrap();
+    writeln!(stdin, "{}", json!({"role":"assistant","content":"done"})).unwrap();
+    let end = s.event(&p, AUTH, 0);
+    assert_eq!(end["event"], "run.completed");
+    assert!(end.get("pending_steer").is_none());
+    let follow: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+    let text = follow["messages"].as_array().unwrap().last().unwrap()["content"]
+        .as_str()
+        .unwrap();
+    assert!(
+        text.contains("one\ntwo") && !text.contains("ignored"),
+        "{text}"
+    );
+    assert_eq!(s.request(&url, AUTH, r#"{"message":"late"}"#).0, 409);
+}
+
+#[test]
+fn steer_http_returns_unconsumed_text_in_order() {
+    let mut s = Server::start();
+    let p = steer_path(&s);
+    for body in [r#"{"input":"","message":" short "}"#, r#"{"text":"clear"}"#] {
+        assert_eq!(s.request(&format!("{p}/steer"), AUTH, body).0, 200);
+    }
+    writeln!(
+        s.0.stdin.as_mut().unwrap(),
+        "{}",
+        json!({"role":"assistant","content":"done"})
+    )
+    .unwrap();
+    let end = s.event(&p, AUTH, 1);
+    assert_eq!(end["pending_steer"], "short\nclear");
+    let s = s.restart("local-test");
+    let v: Value = serde_json::from_str(&s.request(&p, AUTH, "").2).unwrap();
+    assert_eq!(v["pending_steer"], "short\nclear");
+}
+
+#[test]
+fn steer_limits_authorization_and_stop() {
+    let s = Server::start();
+    let p = steer_path(&s);
+    let url = format!("{p}/steer");
+    let data = r#"{"text":"next"}"#;
+    assert_eq!(s.request(&url, "", data).0, 401);
+    assert_eq!(s.request("/v1/runs/missing/steer", AUTH, data).0, 404);
+    for bad in [
+        "{}",
+        r#"{"input":" "}"#,
+        r#"{"text":[{"type":"image","text":"skip"}]}"#,
+    ] {
+        assert_eq!(s.request(&url, AUTH, bad).0, 400);
+    }
+    assert_eq!(s.request(&url, AUTH, data).0, 200);
+    assert_eq!(s.request(&format!("{p}/stop"), AUTH, "{}").0, 200);
+    assert_eq!(s.request(&url, AUTH, data).0, 409);
+    await_cancel(&s, &p, 0);
+    let v: Value = serde_json::from_str(&s.request(&p, AUTH, "").2).unwrap();
+    assert_eq!(v["pending_steer"], "next");
+}
+
+#[test]
+fn steer_limits_approval_and_cumulative_size() {
+    let mut s = Server::start().policy("local-test", ASK, false);
+    let p = s.submit(AUTH, 1);
+    assert_eq!(s.event(&p, AUTH, -1)["event"], "approval.request");
+    assert_eq!(
+        s.request(&format!("{p}/steer"), AUTH, r#"{"text":"late"}"#)
+            .0,
+        409
+    );
+    let s = Server::start();
+    let url = format!("{}/steer", steer_path(&s));
+    let data = json!({"text":"a".repeat(33000)}).to_string();
+    assert_eq!(s.request(&url, AUTH, &data).0, 200);
+    assert_eq!(s.request(&url, AUTH, &data).0, 413);
+}

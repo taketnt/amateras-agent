@@ -309,6 +309,26 @@ pub fn lookup_mechanism_descriptions(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        runtimes,
+    }
+    Entry {
+        argv || "",
+        create_time,
+        host || "",
+        pid,
+        port,
+        profile || "default",
+        purpose,
+    }
+    Record {
+        code_sha,
+        code_version,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

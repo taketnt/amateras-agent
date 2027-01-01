@@ -936,3 +936,36 @@ crate::native::inputs::fields! {
         tool_call_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        function,
+    }
+    Data {
+        item => {},
+        item_id,
+    }
+    Item {
+        content => "",
+        output => [],
+        role => "user",
+        type_field ["type"],
+    }
+    Record {
+        response,
+    }
+    Result {
+        compressed ["_compressed"],
+        failed,
+        failure_reason,
+        interrupted,
+        notification_presentation_suppressed ["_notification_presentation_suppressed"],
+        partial,
+        pre_transform_response || "",
+        response_transformed,
+        session_id,
+        turn_exit_reason || "",
+        turn_user_row ["_turn_user_row"],
+    }
+}

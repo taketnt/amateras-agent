@@ -359,3 +359,17 @@ crate::native::inputs::fields! {
         toolsets,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        api_mode,
+        base_url,
+        default_field ["default"],
+        model,
+    }
+    Model {
+        default_field ["default"] || "",
+        provider || "",
+    }
+}

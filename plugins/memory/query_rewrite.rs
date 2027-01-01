@@ -194,3 +194,10 @@ crate::native::patterns::compiled!(
 );
 
 crate::native::patterns::compiled!(INTERNAL_SENTENCE_PATTERN, r#"[.!?]\s+\S"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        text,
+    }
+}

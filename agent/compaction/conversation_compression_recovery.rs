@@ -263,6 +263,14 @@ pub fn adopt_if_parent_rotated(
     Ok(Some((rows.unwrap_or_else(|| messages.to_vec()), prompt)))
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Session {
+        end_reason,
+        ended_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::conversation_compression_lease::Lifecycle;

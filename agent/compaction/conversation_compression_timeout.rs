@@ -231,3 +231,15 @@ pub fn run_compress_context_with_progress_timeout<T: Send + 'static>(
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        api_mode,
+        base_url || "",
+        model || "",
+        provider || "",
+        timeout,
+        transport || "",
+    }
+}

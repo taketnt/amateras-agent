@@ -962,3 +962,25 @@ crate::native::inputs::fields! {
         total_count,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        mcp_result_size_chars,
+    }
+    Data {
+        code,
+        error,
+        results,
+        status_code,
+        success,
+        tool_budget,
+    }
+    Error {
+        code,
+        message,
+    }
+    Row {
+        content,
+    }
+}

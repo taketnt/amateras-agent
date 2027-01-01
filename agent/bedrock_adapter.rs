@@ -902,3 +902,15 @@ crate::native::inputs::fields! {
         usage => {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        reasoning_content ["reasoningContent"],
+        text => "",
+    }
+    Part {
+        image_url => {},
+        text => "",
+    }
+}

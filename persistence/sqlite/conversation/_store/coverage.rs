@@ -322,3 +322,14 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        id,
+    }
+    Part {
+        text || "",
+        type_field ["type"],
+    }
+}

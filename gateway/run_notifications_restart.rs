@@ -95,3 +95,13 @@ impl RestartNotices {
                 .is_some_and(|(s, _)| Some(&s) == self.claimed.as_ref())
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        chat_id,
+        delivered_via_upstream_relay,
+        platform,
+        thread_id,
+    }
+}

@@ -103,3 +103,11 @@ crate::native::inputs::fields! {
         extra_body,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Choice {
+        delta,
+        finish_reason,
+    }
+}

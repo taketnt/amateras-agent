@@ -420,3 +420,55 @@ crate::native::inputs::fields! {
         ts,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Action {
+        action_id => "",
+        selected_option => {},
+    }
+    Block {
+        elements => [],
+        rows,
+        text || {},
+        type_field ["type"],
+    }
+    Data {
+        bot_id => "",
+        channel => {},
+        error => "unknown",
+        ok,
+        ts,
+        user_id => "",
+    }
+    Item {
+        channel,
+        message || "",
+        title || "",
+        ts,
+        type_field ["type"],
+    }
+    Node {
+        text,
+        type_field ["type"],
+        user_id => "",
+    }
+    Result {
+        channel => {},
+        messages => [],
+    }
+    State {
+        current_model => "",
+        current_provider => "",
+        on_model_selected,
+        providers => [],
+        selected_provider_slug => "",
+        stage,
+    }
+    Task {
+        id,
+        status || "in_progress",
+        task_id || "task",
+        title,
+    }
+}

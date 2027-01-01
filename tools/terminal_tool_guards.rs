@@ -171,3 +171,10 @@ pub fn matches_docker_report_subcommands(value: &str) -> bool {
         "ps" | "port" | "config" | "images" | "version" | "ls" | "inspect"
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        output => "",
+    }
+}

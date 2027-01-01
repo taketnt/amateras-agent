@@ -133,3 +133,21 @@ crate::native::inputs::fields! {
         provider => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        api_mode || "",
+        base_url || "",
+    }
+    Entry {
+        model,
+        name || "",
+    }
+    Model {
+        aliases,
+    }
+    Snapshot {
+        target,
+    }
+}

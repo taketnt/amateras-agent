@@ -29,10 +29,12 @@ pub fn accepted_response(
 }
 
 pub fn terminal_run_status(result: &Value) -> Value {
-    let interrupted = result["interrupted"] == true;
-    let partial = result["partial"] == true;
+    use crate::native::json_truthy;
+    let input = result_inputs::Result(result);
+    let interrupted = json_truthy(input.interrupted());
+    let partial = json_truthy(input.partial());
     let completed =
-        !interrupted && result["failed"] != true && !partial && result["completed"] != false;
+        !interrupted && !json_truthy(input.failed()) && !partial && input.completed() != false;
     let status = if interrupted {
         "cancelled"
     } else if completed {
@@ -43,12 +45,12 @@ pub fn terminal_run_status(result: &Value) -> Value {
     let mut fields =
         json!({"status":status,"completed":completed,"partial":partial,"interrupted":interrupted});
     if completed {
-        fields["output"] = json!(result["final_response"].as_str().unwrap_or(""));
-    } else if let Some(reason) = result["turn_exit_reason"]
-        .as_str()
-        .filter(|v| !v.is_empty())
-    {
+        fields["output"] = json!(input.final_response().as_str().unwrap_or(""));
+    } else if let Some(reason) = input.turn_exit_reason().as_str().filter(|v| !v.is_empty()) {
         fields["turn_exit_reason"] = json!(reason);
+    }
+    if json_truthy(input.pending_steer()) {
+        fields["pending_steer"] = input.pending_steer().clone();
     }
     fields
 }
@@ -77,6 +79,8 @@ pub(super) fn now() -> f64 {
 struct Live {
     data: Value,
     pending: Option<Pending>,
+    steer_bytes: usize,
+    steered: Option<Value>,
 }
 
 pub(super) struct Run {
@@ -93,6 +97,8 @@ impl Run {
             state: Mutex::new(Live {
                 data,
                 pending: None,
+                steer_bytes: 0,
+                steered: None,
             }),
             changed: Condvar::new(),
             interrupts: Arc::default(),
@@ -119,7 +125,12 @@ impl Run {
         let (live, _) = self
             .changed
             .wait_timeout_while(self.state.lock().unwrap(), Duration::from_secs(10), |l| {
-                (l.data["status"] == "running" && l.data["seq"].as_i64().unwrap_or(0) > cursor)
+                (l.data["status"] == "running"
+                    && l.steered
+                        .as_ref()
+                        .and_then(|v| v["seq"].as_i64())
+                        .is_none_or(|s| s <= cursor)
+                    && l.data["seq"].as_i64().unwrap_or(0) > cursor)
                     || (l.data["status"] == "stopping"
                         && l.data["seq"].as_i64().unwrap_or(0) <= cursor)
             })
@@ -130,11 +141,23 @@ impl Run {
             return None;
         }
         match state["status"].as_str()? {
-            "running" => None,
+            "running" => live
+                .steered
+                .as_ref()
+                .filter(|v| v["seq"].as_i64().is_some_and(|s| s > cursor))
+                .cloned(),
             "waiting_for_approval" => Some(state["approval"].clone()),
             status => {
                 let mut event = json!({"seq":seq,"event":format!("run.{status}"),"timestamp":state["updated_at"],"run_id":state["run_id"]});
-                for key in ["output", "completed", "partial", "interrupted", "error"] {
+                for key in [
+                    "output",
+                    "completed",
+                    "partial",
+                    "interrupted",
+                    "error",
+                    "turn_exit_reason",
+                    "pending_steer",
+                ] {
                     if let Some(v) = state.get(key) {
                         event[key] = v.clone();
                     }
@@ -142,6 +165,41 @@ impl Run {
                 Some(event)
             }
         }
+    }
+
+    pub fn steer(&self, body: &Value) -> Result<Value, Failure> {
+        use crate::agent::interrupt_control::SteerPart;
+        let mut live = self.state.lock().unwrap();
+        if live.data["status"] != "running" {
+            return Err((409, "run_not_accepting_steer"));
+        }
+        let raw = ["input", "message", "text"]
+            .iter()
+            .map(|k| &body[*k])
+            .find(|v| crate::native::json_truthy(v))
+            .unwrap_or(&Value::Null);
+        let content = super::api_server::normalize_chat_content(raw, 0);
+        let text = content.trim();
+        if text.is_empty() {
+            return Err((400, "invalid_steer_input"));
+        }
+        // Bound accepted text across multiple requests, not just each HTTP body.
+        if live.steer_bytes.saturating_add(text.len() + 1) > 65536 {
+            return Err((413, "input_too_large"));
+        }
+        if !self.interrupts.steer(SteerPart::new(text)) {
+            return Err((409, "steer_not_accepted"));
+        }
+        live.steer_bytes += text.len() + 1;
+        let now = now();
+        let seq = live.data["seq"].as_u64().unwrap_or(0);
+        live.steered = Some(
+            json!({"event":"run.steered","seq":seq,"timestamp":now,"run_id":live.data["run_id"],"accepted":true}),
+        );
+        live.data["seq"] = (seq + 1).into();
+        live.data["updated_at"] = now.into();
+        self.changed.notify_all();
+        Ok(json!({"object":"hermes.run.steer","run_id":live.data["run_id"],"accepted":true}))
     }
 
     pub fn stop(&self) -> Value {
@@ -294,6 +352,9 @@ impl Run {
             fields = terminal_run_status(&json!({"interrupted":true}));
             fields["seq"] = (live.data["seq"].as_u64().unwrap_or(0) + 1).into();
             fields["last_event"] = "run.cancelled".into();
+        }
+        if let Some(text) = self.interrupts.drain_pending(false) {
+            fields["pending_steer"] = text.into();
         }
         fields["usage"] = json!({"input_tokens":usage["input_tokens"],"output_tokens":usage["output_tokens"],"total_tokens":usage["total_tokens"]});
         fields["updated_at"] = json!(now());
@@ -522,5 +583,31 @@ crate::native::inputs::fields! {
     Msg {
         content,
         role,
+    }
+}
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        error,
+        owner_pid || 0,
+        owner_started || 0,
+        reason,
+        reply || "",
+    }
+    Result {
+        completed,
+        error || "agent run failed",
+        failed,
+        final_response => "",
+        interrupted,
+        partial,
+        pending_steer,
+        runtime,
+        turn_exit_reason,
+    }
+    Status {
+        delivery_id,
+        updated_at => 0,
     }
 }

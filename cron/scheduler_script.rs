@@ -111,6 +111,16 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        id || "",
+        interpreter,
+        run_claim,
+        schedule,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -188,3 +188,17 @@ crate::native::inputs::fields! {
         text,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        content,
+        phase,
+        role,
+        type_field ["type"],
+    }
+    Part {
+        text,
+        type_field ["type"],
+    }
+}

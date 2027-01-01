@@ -252,6 +252,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        partial_tool_names,
+    }
+}
+
 #[cfg(test)]
 mod stream_wait_tests {
     use super::*;

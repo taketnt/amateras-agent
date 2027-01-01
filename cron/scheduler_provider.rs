@@ -155,6 +155,15 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        name || "unnamed",
+        next_run_at,
+        schedule || {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

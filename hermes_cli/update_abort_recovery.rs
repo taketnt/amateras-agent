@@ -105,6 +105,27 @@ pub fn abort_recovery_is_complete(
             .all(|row| matches!(row["supervisor"].as_str(), Some("desktop" | "desktop-ssh")))
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        create_time,
+        pid,
+        purpose,
+    }
+    Result {
+        failed,
+        relaunch_attempted,
+        serve_units || {},
+    }
+    Row {
+        kind,
+        pid,
+        profile || "default",
+        systemd_scope,
+        systemd_unit,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

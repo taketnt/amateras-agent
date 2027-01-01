@@ -313,3 +313,10 @@ pub fn subagent_session_ids(db: &Connection, subagent: &str, marker: &str) -> Re
     let rows = q.query_map(params![format!("$.{marker}"), subagent], |r| r.get(0))?;
     rows.collect()
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        model_config,
+    }
+}

@@ -29,3 +29,10 @@ impl Boundary {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        reason,
+    }
+}

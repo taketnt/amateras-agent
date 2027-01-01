@@ -198,6 +198,21 @@ pub fn lookup_backup_mode_aliases(key: &str) -> Option<&'static str> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        cleaned,
+        relocated,
+        updated,
+        user_modified,
+    }
+    State {
+        last_run_at,
+        last_run_summary || "",
+        last_run_summary_shown_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

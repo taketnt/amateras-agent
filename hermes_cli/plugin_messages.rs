@@ -179,6 +179,16 @@ impl<'a> PluginMessage<'a> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        detail => "",
+        error,
+        message_id,
+        ok,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

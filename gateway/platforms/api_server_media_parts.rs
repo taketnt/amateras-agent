@@ -112,3 +112,14 @@ crate::native::inputs::fields! {
         format || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        audio_url,
+        detail,
+        file_id,
+        image_url,
+        input_audio,
+    }
+}

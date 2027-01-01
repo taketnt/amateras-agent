@@ -282,6 +282,30 @@ crate::native::patterns::compiled!(
     r#"^local-([0-9a-f]{8})[0-9a-f]{56}$"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        context_length,
+        cwd,
+        enabled_toolsets,
+        mcp_servers || [],
+        skills || {},
+        tool_availability,
+        tool_availability_warnings,
+        tools || {},
+    }
+    Item {
+        name => "",
+        tools => [],
+    }
+    Snapshot {
+        info || {},
+        messages,
+        session_id,
+        subscription_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -87,3 +87,15 @@ crate::hermes_cli::config::readers! {
         gateway,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        attempts => 0,
+        paused,
+    }
+    Job {
+        name,
+        restart_safe,
+    }
+}

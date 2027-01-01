@@ -440,3 +440,13 @@ pub fn lookup_gist_templates(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        id,
+    }
+    Record {
+        payload => {},
+    }
+}

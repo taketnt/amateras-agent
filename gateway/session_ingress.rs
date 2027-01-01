@@ -340,3 +340,13 @@ crate::native::inputs::fields! {
         unattended,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        type_field ["type"],
+    }
+    Row {
+        generation,
+    }
+}

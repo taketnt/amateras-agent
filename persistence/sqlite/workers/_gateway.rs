@@ -306,3 +306,13 @@ crate::native::inputs::fields! {
         refusal_receipt,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        task_index,
+    }
+    Item {
+        task_index,
+    }
+}

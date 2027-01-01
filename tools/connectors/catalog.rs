@@ -281,3 +281,16 @@ impl Runner {
 }
 
 crate::native::patterns::compiled!(COMMIT_SHA_PATTERN, r#"^[0-9a-fA-F]{40}$"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        env,
+        name || "",
+        status || "",
+    }
+    Result {
+        error || "the install failed",
+        ok,
+    }
+}

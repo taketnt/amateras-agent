@@ -217,6 +217,17 @@ pub fn report_restart_left_pending(label: &str, work: &[Value], supervised: bool
         .into()
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        id,
+        name || "",
+    }
+    Record {
+        active_work,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

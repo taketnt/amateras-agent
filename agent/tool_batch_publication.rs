@@ -258,3 +258,10 @@ impl ConcurrentBatchLanding {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        content,
+    }
+}

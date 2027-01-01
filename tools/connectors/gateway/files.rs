@@ -286,6 +286,13 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        file_downloadable,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

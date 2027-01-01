@@ -243,3 +243,34 @@ crate::native::inputs::fields! {
         tools,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        budget_deadline_hash,
+        budget_instr_hash,
+        budget_known,
+        catalog,
+        ledger,
+        mode_hash,
+        mode_known,
+        renewal,
+        session_id,
+        turn_id,
+        turn_start,
+    }
+    Error {
+        message,
+    }
+    Item {
+        role,
+    }
+    Snapshot {
+        reasoning_config,
+    }
+    Tool {
+        function || {},
+        name,
+        type_field ["type"],
+    }
+}

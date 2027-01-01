@@ -155,6 +155,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        env_sources || [],
+        hint,
+        ok,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

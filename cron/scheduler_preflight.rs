@@ -168,6 +168,18 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        base_url,
+        deliver => "local",
+        enabled_toolsets || [],
+        id,
+        model,
+        provider,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

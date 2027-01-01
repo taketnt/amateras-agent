@@ -121,3 +121,10 @@ crate::native::inputs::fields! {
         old_text || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        success,
+    }
+}

@@ -154,3 +154,14 @@ pub fn annotate_local_lineages(sessions: &mut [Value], heads: &Heads) {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        session_id,
+    }
+    Row {
+        lineage_ids ["_lineage_ids"],
+        lineage_root_id ["_lineage_root_id"],
+    }
+}

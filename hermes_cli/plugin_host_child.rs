@@ -186,6 +186,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        ctx_methods,
+        load,
+        manifest || {},
+        plugin_id,
+        profile_name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

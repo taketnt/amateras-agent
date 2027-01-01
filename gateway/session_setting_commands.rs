@@ -240,3 +240,10 @@ impl<R: SessionRuntimeRepository> Settings<'_, R> {
         defer_pick(self.runtime, self.epoch, sid, &pick, None, None)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        failure_reason,
+    }
+}

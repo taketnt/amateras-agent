@@ -154,6 +154,23 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        api_mode,
+        discover_models => true,
+        models,
+        models_discovered,
+        transport || "",
+        url => "",
+    }
+    Row {
+        is_current,
+        models || [],
+        native_catalog_empty,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

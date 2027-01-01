@@ -92,3 +92,11 @@ pub fn ask_session_client(
     }
     None
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Error {
+        code,
+        message || "the window refused the request",
+    }
+}

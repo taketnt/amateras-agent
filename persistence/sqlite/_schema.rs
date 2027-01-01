@@ -170,3 +170,20 @@ pub const ORDERED_RETIRED_CJK_TRIGGERS: &[&str] = &[
 pub const ORDERED_FTS_TABLES: &[&str] = &["messages_fts", "messages_fts_trigram"];
 
 crate::native::patterns::compiled!(NUMBERED_TITLE_PATTERN, r#"^(.*?) #(\d+)$"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        chat_type,
+        display_name,
+        expiry_finalized,
+        memory_flushed,
+        origin,
+        session_id,
+    }
+    Record {
+        attempts => 0,
+        holder_pids,
+        holders_attempts => 0,
+    }
+}

@@ -210,3 +210,27 @@ crate::native::records::snapshot! {
         final_text => null,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        aggregated_output ["aggregatedOutput"] || "",
+        arguments,
+        changes || [],
+        command || "",
+        content || [],
+        content_items ["contentItems"] || [],
+        cwd || "",
+        error,
+        exit_code ["exitCode"],
+        id || "",
+        query || "",
+        result,
+        server || "mcp",
+        success,
+        summary || [],
+        text || "",
+        tool || "unknown",
+        type_field ["type"] || "",
+    }
+}

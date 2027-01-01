@@ -309,6 +309,14 @@ impl<H: SnapshotHost> RepairPlan for Plan<H> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        ledgered,
+        parent_session_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -113,6 +113,20 @@ pub fn classify(
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        items,
+    }
+    Item {
+        link || "",
+        subject,
+        summary,
+        title,
+        url,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

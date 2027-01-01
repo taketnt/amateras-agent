@@ -172,6 +172,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        progress || {},
+        status => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -123,3 +123,12 @@ crate::native::inputs::fields! {
         action => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Step {
+        selector,
+        text,
+        title,
+    }
+}

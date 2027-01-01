@@ -293,6 +293,17 @@ crate::native::failure::named! {
     PausedDraftConflict: ["ValueError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        enabled,
+        id,
+        next_run_at,
+        paused_draft,
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

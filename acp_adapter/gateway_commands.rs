@@ -122,3 +122,28 @@ pub fn summary_text(result: &Value) -> String {
 crate::native::failure::named! {
     CommandRefused: ["GatewayClientError", "ValueError", "Exception"],
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        enabled_toolsets || [],
+        tools || {},
+    }
+    Reply {
+        notice,
+        output,
+        type_field ["type"],
+    }
+    Result {
+        model || "The picked model",
+        rewound_count,
+        status,
+        summary || {},
+        target_message || {},
+        title,
+    }
+    Row {
+        admission_id,
+        status,
+    }
+}

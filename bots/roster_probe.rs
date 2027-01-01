@@ -240,3 +240,12 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::patterns::compiled!(EPOCH_PATTERN, r#"(?m)^Capability epoch: ([0-9a-f]{12})$"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        description || "",
+        display_name || "",
+        ui_meta,
+    }
+}

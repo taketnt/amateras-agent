@@ -151,3 +151,77 @@ crate::native::inputs::fields! {
         status => "completed",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        error,
+        status,
+        task_index,
+    }
+    Item {
+        delegation_id,
+    }
+    Record {
+        approval_lease ["_approval_lease"],
+        completed_at,
+        context,
+        delegation_id,
+        dispatched_at,
+        finished_children ["_finished_children"] || {},
+        goal => "",
+        interrupted_at ["_interrupted_at"],
+        is_batch,
+        model,
+        never_started ["_never_started"],
+        origin_session_id => "",
+        origin_ui_session_id => "",
+        parent_session_id,
+        progress_fn,
+        progress_ts ["_progress_ts"],
+        registration_id ["_registration_id"],
+        role,
+        stall_stopped ["_stall_stopped"],
+        started ["_started"],
+        status,
+        task_index,
+        task_indexes,
+        toolsets,
+    }
+    Result {
+        api_calls,
+        error,
+        exit_reason,
+        group,
+        live_transcripts,
+        model,
+        results,
+        summary,
+        total_duration_seconds,
+    }
+    Snapshot {
+        approval_lease ["_approval_lease"],
+        context,
+        dispatched_at,
+        goal => "",
+        goals,
+        model,
+        origin_session_id => "",
+        origin_ui_session_id => "",
+        parent_session_id,
+        role,
+        toolsets,
+    }
+    Task {
+        context,
+        hide_transcript_paths,
+        inline,
+        is_batch,
+        model,
+        owner_cwd,
+        role,
+        task_indexes,
+        task_transcripts || {},
+        toolsets,
+    }
+}

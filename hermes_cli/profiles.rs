@@ -184,3 +184,23 @@ crate::native::patterns::compiled!(
 );
 
 crate::native::patterns::compiled!(PYTHON_INTERPRETER_PATTERN, r#"^python[\d.]*w?(\.exe)?$"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        description || "",
+        description_auto => false,
+        display_name || "",
+        name,
+        previous_names,
+        source,
+        start_time,
+        ui_meta,
+        version,
+    }
+    Info {
+        cmdline || [],
+        pid,
+        username,
+    }
+}

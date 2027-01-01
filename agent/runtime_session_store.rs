@@ -375,3 +375,17 @@ crate::native::inputs::fields! {
         pid,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        annotation_count,
+    }
+    Row {
+        compression_failure_cooldown_until,
+        compression_failure_error,
+    }
+    State {
+        in_flight,
+    }
+}

@@ -147,6 +147,15 @@ pub fn apply_exit_choice(host: &mut impl ExitHost, tree: &mut Worktree) -> bool 
     true
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        branch,
+        path => "",
+        repo_root => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

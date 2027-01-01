@@ -79,6 +79,13 @@ pub fn finish_cron_run(
     }
     exit
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        workdir || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -280,6 +280,16 @@ pub fn handle_pending_subcommand(
     Ok(Some(out.join("\n")))
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        cron_warning,
+        error => "",
+        patched_entry_before,
+        success,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

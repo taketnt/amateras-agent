@@ -137,6 +137,45 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        data => [],
+    }
+    Entry {
+        at,
+        base_url,
+        completion => "",
+        data,
+        fallback,
+        fp,
+        generation,
+        inference_base_url || "",
+        model_name ["modelName"],
+        models,
+        native_catalog,
+        original,
+        prompt => "",
+        tools,
+        ts => 0,
+    }
+    Item {
+        metadata,
+        pricing,
+        supported_parameters,
+    }
+    Result {
+        models,
+    }
+    State {
+        portal_base_url || "",
+    }
+    Status {
+        configured,
+        logged_in,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

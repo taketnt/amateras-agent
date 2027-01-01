@@ -203,6 +203,28 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        arguments,
+        name,
+    }
+    Entry {
+        error,
+        index,
+    }
+    Error {
+        code || "PROVIDER_ERROR",
+        connect_url,
+        connection_id,
+        connector,
+        details,
+        family,
+        hint,
+        message || "The gateway reported an error.",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

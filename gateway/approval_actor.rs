@@ -143,3 +143,11 @@ impl Authority {
         admin || listed || self.requester.as_ref() == Some(user)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        approvers_only,
+        request_id,
+    }
+}

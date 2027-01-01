@@ -141,6 +141,16 @@ pub fn format_ingress_url_lines(urls: &Platforms, indent: &str) -> Vec<String> {
         .collect()
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        error_code,
+        error_message || "not served under multiplex",
+        ingress_url,
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

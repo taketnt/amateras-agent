@@ -158,3 +158,12 @@ crate::hermes_cli::config::readers! {
         approvals,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        confirm_id,
+        created_at => 0,
+        handler,
+    }
+}

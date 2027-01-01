@@ -241,3 +241,22 @@ pub fn nonretryable_copy(reason: &str, label: &str, model: &str, summary: &str) 
 
 pub const ORDERED_QWEN_API_KEY_PROVIDERS: &[&str] =
     &["alibaba-token-plan", "alibaba-coding-plan", "alibaba"];
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        detail,
+        field,
+    }
+    Result {
+        completed,
+        failed,
+        final_response || "",
+        interrupted,
+        turn_exit_reason,
+    }
+    Row {
+        role,
+        tool_calls,
+    }
+}

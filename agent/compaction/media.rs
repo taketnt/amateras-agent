@@ -533,3 +533,19 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Content {
+        content,
+        multimodal ["_multimodal"],
+        text_summary,
+    }
+    Part {
+        image_url,
+        source,
+        text => "",
+        type_field ["type"],
+        url,
+    }
+}

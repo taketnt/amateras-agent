@@ -129,3 +129,15 @@ pub fn observe_turn_completion<T, E>(
     obs.failed |= result.is_err();
     result
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        completed => false,
+        error,
+        failed,
+        failure_reason,
+        interrupted,
+        turn_exit_reason,
+    }
+}

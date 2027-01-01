@@ -20,3 +20,20 @@ pub fn strip_prefix(id: &str) -> &str {
     .find_map(|p| id.strip_prefix(p))
     .unwrap_or(id)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        description => "",
+        identifier => "",
+        name => "",
+        resolved_github_id,
+        source,
+        tags => [],
+        trust_level => "community",
+    }
+    Item {
+        path => "",
+        type_field ["type"],
+    }
+}

@@ -82,3 +82,17 @@ pub fn foreground(command: &str, result: CommandResult) -> Value {
 pub fn failure(reason: &str) -> Value {
     json!({"output":"","exit_code":null,"error":reason,"status":"failed"})
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        cut,
+        cwd_fallback,
+        environment_recreated,
+        full_output_path,
+        output => "",
+        output_total_chars,
+        pipeline_status,
+        returncode => 0,
+    }
+}

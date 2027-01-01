@@ -102,3 +102,25 @@ crate::native::inputs::fields! {
         tool_calls || [],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        error => "",
+        failure_reason,
+        summary,
+    }
+    Result {
+        api_calls => 0,
+        completed => false,
+        current_turn_user_idx,
+        failed,
+        failure_reason,
+        failure_resets_at,
+        final_response || "",
+        interrupted => false,
+        pending_steer,
+        stale_stop_seconds ["_stale_stop_seconds"],
+        usage_limit,
+    }
+}

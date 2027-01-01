@@ -276,3 +276,32 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        call_id,
+        function => {},
+        id,
+        issuer_kind ["_issuer_kind"],
+        issuer_model ["_issuer_model"],
+        name,
+        output => "",
+        phase,
+        role,
+        summary,
+        type_field ["type"],
+    }
+    Part {
+        detail,
+        image_url,
+        video_id || "",
+    }
+    Tool {
+        description => "",
+        name,
+        parameters,
+        strict => false,
+        type_field ["type"],
+    }
+}

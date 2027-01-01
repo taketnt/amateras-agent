@@ -304,6 +304,16 @@ pub fn restore_interrupted_zip_swap(host: &mut impl SwapHost) -> Result<Recovery
     Ok(result)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        entries,
+        gen_field ["gen"],
+        phase,
+        temps => {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

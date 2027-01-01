@@ -207,3 +207,10 @@ crate::native::records::snapshot! {
         description => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        fields,
+    }
+}

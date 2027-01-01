@@ -196,6 +196,14 @@ pub fn cmd_profile(
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        env_requires || [],
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

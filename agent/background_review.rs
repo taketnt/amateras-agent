@@ -73,3 +73,26 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        change ["_change"],
+        operations_applied,
+        proposal_staged,
+        results,
+        staged,
+        success,
+        target => "",
+    }
+    Result {
+        action,
+        completed,
+        file_path,
+        name,
+        success,
+    }
+    Task {
+        enabled,
+    }
+}

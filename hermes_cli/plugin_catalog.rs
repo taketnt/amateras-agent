@@ -259,6 +259,34 @@ crate::native::patterns::compiled!(
     r#"^[A-Za-z0-9._@+-]+(?:/[A-Za-z0-9._@+-]+)*$"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        capabilities,
+        category || "desktop",
+        default_field ["default"],
+        description || "",
+        docs_url || "",
+        entries,
+        generated_at,
+        image || "",
+        known_issues,
+        maintainer || "",
+        name || "",
+        onboarding,
+        platforms,
+        readme,
+        removed,
+        repo || "",
+        reviewed_scan_findings,
+        screenshots,
+        subdir || "",
+        tier || "community",
+        title || "",
+        version || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

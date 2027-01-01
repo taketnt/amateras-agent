@@ -166,3 +166,10 @@ crate::native::records::snapshot! {
 pub fn matches_spawn_compatible_shells(value: &str) -> bool {
     matches!(value, "bash" | "zsh" | "sh" | "dash" | "ksh" | "mksh")
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        cwd_observed,
+    }
+}

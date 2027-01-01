@@ -228,6 +228,16 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        is_current_session,
+        preview || "",
+        source || "",
+        title,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

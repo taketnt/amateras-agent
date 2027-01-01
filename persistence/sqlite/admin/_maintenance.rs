@@ -482,3 +482,10 @@ crate::native::records::snapshot! {
         counted: bool => true,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        ok,
+    }
+}

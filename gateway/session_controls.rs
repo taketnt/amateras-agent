@@ -338,3 +338,20 @@ crate::native::inputs::fields! {
         method,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        branched_session_id,
+    }
+    Row {
+        archived,
+        display_metadata,
+        hidden,
+        message_count => 0,
+        model,
+        source,
+        started_at,
+        title || "",
+    }
+}

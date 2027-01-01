@@ -253,6 +253,15 @@ crate::native::failure::named! {
     NameTaken: ["ValueError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        homes,
+        name,
+        root,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

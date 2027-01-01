@@ -123,6 +123,13 @@ pub fn resolve_llamacpp_endpoint(
     }
     state_endpoint(host)
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        base_url => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

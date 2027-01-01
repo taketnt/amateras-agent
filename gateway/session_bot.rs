@@ -626,3 +626,29 @@ crate::native::inputs::fields! {
         reply => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        admission_id,
+        created_at,
+        delivery_id,
+        error || "Bot Chat delivery failed",
+        message,
+        notification_category => "result",
+        operator,
+        profile_home,
+        reason,
+        refused,
+        reply => "",
+        retry || {},
+        retry_admission_id,
+        session_id,
+        status,
+    }
+    Row {
+        chat_id || "",
+        source,
+        user_id,
+    }
+}

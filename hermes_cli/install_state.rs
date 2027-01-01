@@ -150,6 +150,16 @@ pub fn matches_user_env_categories(value: &str) -> bool {
     matches!(value, "provider" | "tool" | "messaging" | "skill")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Model {
+        provider,
+    }
+    Row {
+        source => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

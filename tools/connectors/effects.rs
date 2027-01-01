@@ -452,6 +452,17 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        address,
+        email,
+        filename,
+        name,
+        path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -332,3 +332,12 @@ impl WorkerReceiptReads for SQLiteWorkerExecutionRepository<'_> {
         _receipt::worker_tool_dispatches(self.db, &session_id.0).map_err(translate)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        child,
+        error,
+        title_candidate,
+    }
+}

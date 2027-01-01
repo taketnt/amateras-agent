@@ -169,6 +169,19 @@ pub fn restore_cron_prompt_fields_all_profiles(
     restored
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        jobs => [],
+    }
+    Job {
+        id => "",
+        name => "",
+        no_agent,
+        prompt,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

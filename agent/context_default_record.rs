@@ -96,3 +96,12 @@ impl ContextRecords {
         Ok(length)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        base_url,
+        config_context_length,
+        model,
+    }
+}

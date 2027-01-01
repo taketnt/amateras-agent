@@ -297,3 +297,11 @@ crate::native::patterns::compiled!(
     VOLUME_SPEC_PATTERN,
     r#"^(?P<host>.+):(?P<container>/[^:]+)(?::(?P<mode>[^:]*))?$"#
 );
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        output => "",
+        returncode => 0,
+    }
+}

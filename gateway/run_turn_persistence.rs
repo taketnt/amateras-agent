@@ -111,3 +111,46 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    AgentResult {
+        already_sent,
+        compression_deferred,
+        compression_exhausted,
+        context_length || null,
+        current_turn_user_idx,
+        delivery_uncertain,
+        error => "processing incomplete",
+        failed,
+        failure_reason,
+        failure_resets_at,
+        history_offset => 0,
+        interrupted,
+        last_reasoning,
+        media_already_delivered,
+        persisted_turn || {},
+        provider => "",
+        refused_turn_boundary_row_id,
+        requested_model,
+        response_previewed,
+        served_model,
+        session_id,
+        silenced,
+        tools => [],
+        turn_exit_reason,
+        usage_limit,
+        usage_window_message,
+    }
+    Result {
+        agent_persisted,
+        failed,
+        turn_exit_reason,
+    }
+    Row {
+        content,
+        display_kind,
+        display_metadata || {},
+        message_id,
+    }
+}

@@ -203,6 +203,25 @@ pub fn build_cron_health_snapshot(input: &CronProbes<'_>, now: f64) -> GatewayHe
     );
     out
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        enabled => true,
+        grace_minutes,
+        next_run_at,
+        schedule,
+    }
+    Record {
+        claimed_at,
+        error,
+        finished_at,
+        job_id,
+        source || "unknown",
+        started_at,
+        status || "unknown",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

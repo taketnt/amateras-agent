@@ -133,3 +133,10 @@ crate::native::inputs::fields! {
         editor || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        tools_changed,
+    }
+}

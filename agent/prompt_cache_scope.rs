@@ -158,3 +158,10 @@ pub fn resolve_prompt_cache_scope_safe(input: &ScopeInput<'_>, env: &Value) -> O
     let value = resolve_prompt_cache_scope(input, env);
     (!value.is_empty()).then_some(value)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        source || "",
+    }
+}

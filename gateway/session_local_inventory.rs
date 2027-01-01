@@ -118,3 +118,11 @@ crate::hermes_cli::config::readers! {
         model,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        cwd,
+        tool_count,
+    }
+}

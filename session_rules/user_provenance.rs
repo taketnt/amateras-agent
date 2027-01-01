@@ -201,6 +201,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        content => "",
+        display_kind,
+    }
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::*;

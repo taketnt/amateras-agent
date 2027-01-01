@@ -228,3 +228,33 @@ crate::hermes_cli::config::readers! {
 }
 
 crate::native::patterns::compiled!(JOB_NUMBERS_PATTERN, r#"\A(?:\d+(?:,\d+)*,?)\z"#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        attempts => 0,
+        description,
+        pause_reason,
+        paused,
+        skills => [],
+    }
+    Item {
+        description => "",
+        name => "",
+    }
+    Job {
+        index => 0,
+        name || "",
+    }
+    Result {
+        added => [],
+        diff => "",
+        empty,
+        error,
+        removed => [],
+        stat => "",
+        success,
+        total => 0,
+        untracked => [],
+    }
+}

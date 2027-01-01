@@ -696,3 +696,12 @@ crate::native::inputs::fields! {
         role,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        role,
+        tool_call_id,
+        tool_calls,
+    }
+}

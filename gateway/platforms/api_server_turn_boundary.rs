@@ -32,3 +32,12 @@ pub fn response_turn_start_index(history: &[Value], user: &Value, result: &Value
     let next = json!({"role":"user","content":user});
     history.len() + usize::from(same_transcript_prefix(&messages[history.len()..], &[next]))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        current_turn_message_uid,
+        messages,
+        messages_are_turn_suffix ["_messages_are_turn_suffix"],
+    }
+}

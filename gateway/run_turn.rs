@@ -99,3 +99,15 @@ crate::native::inputs::fields! {
         response_transformed,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    AgentResult {
+        notification_reply_muted ["_notification_reply_muted"],
+        queued_terminal_inbound_id,
+    }
+    Result {
+        interrupt_message,
+        interrupted,
+    }
+}

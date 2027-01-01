@@ -47,3 +47,11 @@ pub fn session_worktrees(
     }
     Ok(json!({"worktrees":rows}))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        goal,
+        subagent_id,
+    }
+}

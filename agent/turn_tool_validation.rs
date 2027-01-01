@@ -333,6 +333,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        anthropic_content_blocks,
+        bedrock_content_blocks,
+    }
+}
+
 #[cfg(test)]
 mod validation_batch_tests {
     use super::*;

@@ -139,3 +139,11 @@ fn owner_mode_reads_bom_and_requires_live_pid_match() {
     assert!(mode.require_scheduled_fire(false).is_err());
     assert!(mode.require_scheduled_fire(true).is_ok());
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        argv,
+        pid,
+    }
+}

@@ -358,6 +358,17 @@ pub const ORDERED_APPROVAL_FRAME_FIELDS: &[&str] = &[
 
 crate::native::patterns::compiled!(OUTBOX_NAME_PATTERN, r#"\A(?:[A-Za-z0-9_-]{1,200})\z"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        failed,
+        final_response,
+        interrupted,
+        pending_steer => "",
+        silence_turn_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

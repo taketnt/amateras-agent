@@ -96,3 +96,11 @@ crate::native::inputs::fields! {
         profile,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        admission_id,
+        retry || {},
+    }
+}

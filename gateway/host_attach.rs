@@ -202,3 +202,11 @@ crate::native::records::snapshot! {
         standalone => false,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        home,
+        profile_id,
+    }
+}

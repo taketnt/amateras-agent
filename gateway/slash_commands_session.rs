@@ -237,3 +237,20 @@ crate::native::inputs::fields! {
         tool_name,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        turns_undone || 1,
+        undo_since,
+    }
+    Row {
+        chat_type,
+        id || "",
+        is_current_session,
+        origin_json,
+        source,
+        thread_id || "",
+        title,
+    }
+}

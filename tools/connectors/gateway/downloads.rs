@@ -287,6 +287,15 @@ pub fn save_outputs(
     replace(&mut result["data"], &saved);
     Ok(result)
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        data,
+        error,
+        files => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

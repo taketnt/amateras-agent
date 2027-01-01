@@ -221,3 +221,13 @@ pub fn fts_rebuild_admission(
     db.execute_batch("BEGIN IMMEDIATE").ok()?;
     Some(FtsRebuildAdmission(Some(db)))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        acquired_at,
+        pid,
+        pidns,
+        start_ticks,
+    }
+}

@@ -253,6 +253,33 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        category => "",
+        identifier => "",
+        install_path => "",
+        name => "",
+        reason => "",
+        source => "",
+    }
+    Result {
+        backed_up,
+        backfilled,
+        backup_dir,
+        ok,
+        restored,
+        synced || {},
+    }
+    Row {
+        status,
+    }
+    Snapshot {
+        skills => [],
+        taps => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

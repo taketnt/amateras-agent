@@ -156,3 +156,11 @@ pub fn snapshot_usage(
     }
     Ok(get_session(db, sid)?.map(|r| usage_frame(&stored_stats(&r))))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        api_call_count || 0,
+        model || "",
+    }
+}

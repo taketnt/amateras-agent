@@ -876,6 +876,17 @@ crate::hermes_cli::config::readers! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        banner_hero => "",
+        banner_logo => "",
+        custom_css ["customCSS"] => "",
+        description => "",
+        name => "unknown",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -287,6 +287,13 @@ crate::native::failure::named! {
     IllegalTransition: ["ValueError", "Exception"],
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        settled_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

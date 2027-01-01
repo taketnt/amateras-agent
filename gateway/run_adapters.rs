@@ -206,3 +206,15 @@ impl AdapterLifecycle {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        attempts => 0,
+        attention_flagged,
+        deferred_install,
+        hot_start,
+        paused,
+        predecessor,
+    }
+}

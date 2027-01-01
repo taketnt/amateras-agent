@@ -513,3 +513,15 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        thinking,
+        type_field ["type"],
+    }
+    Row {
+        role,
+        tool_call_id || "",
+    }
+}

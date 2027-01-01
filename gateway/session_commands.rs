@@ -298,3 +298,12 @@ crate::native::inputs::fields! {
         profile,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        command || "",
+        target,
+        type_field ["type"],
+    }
+}

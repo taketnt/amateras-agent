@@ -155,6 +155,17 @@ pub fn run(words: &[&str]) -> Output {
     command(&dir, &args)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        description => "",
+    }
+    Info {
+        instruction,
+        skills => [],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

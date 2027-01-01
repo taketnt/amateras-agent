@@ -193,3 +193,11 @@ fn skipped_criteria_preserve_numbers() {
     reconcile(&mut d, "reopened", &json!({"updates":[[1,"open",1]]}));
     assert_eq!(d["evidence"]["Run A"][0], "open");
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        criteria,
+        updates,
+    }
+}

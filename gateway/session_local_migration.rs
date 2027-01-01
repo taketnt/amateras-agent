@@ -224,3 +224,10 @@ crate::native::inputs::fields! {
         model,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Model {
+        selection_profile,
+    }
+}

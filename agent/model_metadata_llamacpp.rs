@@ -135,3 +135,16 @@ crate::hermes_cli::config::readers! {
         n_ctx,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        context_length,
+        id => "",
+        status,
+    }
+    Status {
+        args,
+        value,
+    }
+}

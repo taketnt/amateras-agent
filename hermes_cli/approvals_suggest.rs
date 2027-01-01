@@ -413,6 +413,14 @@ pub fn run(words: &[&str], host: &mut dyn SuggestionHost) -> Result<String, (i32
 pub const ORDERED_SYSTEM_BIN_DIRS: &[&str] =
     &["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/snap/bin"];
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        function,
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

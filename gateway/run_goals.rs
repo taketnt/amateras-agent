@@ -348,3 +348,10 @@ pub fn release_dropped_queued_tick(
     }
     abandon_if_owned(key)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    AgentResult {
+        final_response || "",
+    }
+}

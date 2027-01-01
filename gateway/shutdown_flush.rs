@@ -322,3 +322,12 @@ crate::native::inputs::fields! {
         ts,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        message,
+        session_id => "",
+        text => "",
+    }
+}

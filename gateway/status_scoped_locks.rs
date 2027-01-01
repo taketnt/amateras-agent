@@ -124,3 +124,12 @@ crate::native::inputs::fields! {
         owner_kind,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        pid,
+        pidns,
+        start_time,
+    }
+}

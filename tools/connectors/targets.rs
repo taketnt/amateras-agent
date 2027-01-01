@@ -427,6 +427,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        alias,
+        args,
+        connector => "",
+        env,
+        mcp => false,
+        name || "",
+        to,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

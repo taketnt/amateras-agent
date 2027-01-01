@@ -201,6 +201,22 @@ crate::native::patterns::compiled!(
     r#"^https://github\.com/(?P<owner>[^/\s]+)/(?P<repo>[^/\s#]+?)(?:\.git)?$"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Item {
+        name,
+        ref_field ["ref"],
+        repo,
+        source,
+        subdir,
+        version,
+    }
+    Record {
+        revision,
+        source,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

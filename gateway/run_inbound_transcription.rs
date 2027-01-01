@@ -373,3 +373,11 @@ pub fn mark_echo_shown(event: &mut Value, index: usize, expected: &str) {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error => "unknown error",
+        success,
+    }
+}

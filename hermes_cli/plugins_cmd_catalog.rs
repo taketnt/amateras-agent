@@ -179,6 +179,36 @@ pub fn matches_login_backend_tiers(value: &str) -> bool {
     matches!(value, "official" | "verified")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        name,
+        sha => "",
+        tier || "community",
+    }
+    Data {
+        catalog_name,
+        sha || "",
+        tier,
+    }
+    Record {
+        allow_removed,
+        catalog,
+        catalog_name,
+        catalog_tier || "community",
+        pinned,
+        source || "",
+    }
+    Row {
+        catalog,
+        catalog_name,
+        pinned,
+        reviewed_pin || "",
+        revision || "",
+        source || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

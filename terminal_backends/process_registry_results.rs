@@ -234,3 +234,10 @@ pub fn load_completed_results(
     }
     Ok(out)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        parent_session_id,
+    }
+}

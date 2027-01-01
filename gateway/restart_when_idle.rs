@@ -258,3 +258,15 @@ impl Restart {
         result.map(|_| None)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        delegation_id,
+        dispatched_at,
+        goal || "",
+        parent_session_id,
+        profile_home,
+        status,
+    }
+}

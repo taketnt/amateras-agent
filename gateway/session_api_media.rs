@@ -236,3 +236,11 @@ pub fn compact_settled_api_payloads(
         repo.compact_api_payloads(&ids)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        image_url || {},
+        type_field ["type"],
+    }
+}

@@ -87,6 +87,26 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Call {
+        call_id || "",
+        function || {},
+        id,
+    }
+    Part {
+        text,
+    }
+    Row {
+        display_metadata,
+        role,
+    }
+    ToolResult {
+        content => "",
+        tool_call_id || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

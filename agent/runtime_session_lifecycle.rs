@@ -124,3 +124,14 @@ impl<H: LocalOwner> RuntimeSessionStore<H> {
         Ok(result)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+    }
+    Row {
+        title,
+        title_source,
+    }
+}

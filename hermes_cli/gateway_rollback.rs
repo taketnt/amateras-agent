@@ -220,6 +220,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        checkpoints || [],
+        diff => "",
+        error,
+        history_removed,
+        reason => "",
+        restored_to => "",
+        stat => "",
+        success,
+    }
+    Snapshot {
+        messages,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

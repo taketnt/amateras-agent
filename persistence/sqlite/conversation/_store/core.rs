@@ -108,3 +108,13 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        branched_from ["_branched_from"],
+        fork_after_row_id,
+        model_config,
+        reset_from ["_reset_from"],
+    }
+}

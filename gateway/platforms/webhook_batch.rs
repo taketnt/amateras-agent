@@ -191,3 +191,10 @@ crate::native::inputs::fields! {
         action => "status",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    State {
+        full,
+    }
+}

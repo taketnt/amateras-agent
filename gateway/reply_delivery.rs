@@ -293,3 +293,17 @@ crate::native::inputs::fields! {
         pending_silence_turn,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        final_response || "",
+        messages => [],
+        response_previewed,
+        silence_turn_id,
+        silenced,
+    }
+    Row {
+        display_metadata || {},
+    }
+}

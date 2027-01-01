@@ -305,6 +305,13 @@ pub fn run(words: &[&str]) -> Result<String, (i32, String)> {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        help => "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

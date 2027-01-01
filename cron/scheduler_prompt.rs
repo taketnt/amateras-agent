@@ -194,6 +194,21 @@ pub fn build_job_prompt(job: &Value, input: PromptInputs<'_>) -> Result<Option<S
     scan_cron_skill_assembled(&assembled).map(Some)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        base_url,
+        context_from,
+        interpreter,
+        name,
+        prompt || "",
+        provider,
+        script,
+        skill,
+        skills,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

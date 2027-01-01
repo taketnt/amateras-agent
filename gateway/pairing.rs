@@ -306,3 +306,17 @@ impl PairingStore {
         Ok(stamp.is_some_and(|at| at > now - DECLINE_DEDUPE_SECONDS))
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        user_id => "",
+    }
+    Info {
+        created_at,
+        hash,
+        salt,
+        user_id => "",
+        user_name => "",
+    }
+}

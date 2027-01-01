@@ -216,3 +216,11 @@ impl QueueHold {
         Ok(true)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        intent,
+        seq => 0,
+    }
+}

@@ -100,3 +100,10 @@ crate::native::inputs::fields! {
         result || {},
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        owner_task_id,
+    }
+}

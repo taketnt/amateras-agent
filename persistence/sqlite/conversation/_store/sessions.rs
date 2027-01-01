@@ -320,3 +320,16 @@ pub fn unarchive_recoverable_session(db: &mut Connection, sid: &str) -> Result<b
     tx.commit()?;
     Ok(changed)
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        archived,
+        hidden,
+        title || "",
+    }
+    Session {
+        model_config,
+        source || "",
+    }
+}

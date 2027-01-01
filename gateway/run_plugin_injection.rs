@@ -198,3 +198,11 @@ impl Injection<'_> {
         sink.admit_automation(lane.epoch, &request, event)
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        principal_id,
+        request_id,
+    }
+}

@@ -107,3 +107,25 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        agent_persisted,
+        api_calls => 0,
+        completed,
+        compression_deferred => false,
+        compression_exhausted => false,
+        error,
+        final_response,
+        interrupt_message,
+        last_reasoning,
+        partial => false,
+        provider || "",
+        response_reused => false,
+        turn_exit_reason,
+        unsaved,
+        usage_limit,
+        warning,
+    }
+}

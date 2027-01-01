@@ -651,6 +651,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        status || "active",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::_receipt::{

@@ -174,3 +174,11 @@ crate::native::records::snapshot! {
         total => 0,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        items,
+        total,
+    }
+}

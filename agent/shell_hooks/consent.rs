@@ -164,6 +164,17 @@ pub fn matches_interpreters(value: &str) -> bool {
     )
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        approvals => [],
+    }
+    Entry {
+        script_hash_at_approval,
+        script_mtime_at_approval,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

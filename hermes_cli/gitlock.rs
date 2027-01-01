@@ -231,6 +231,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        cmdline,
+        cwd,
+        environ,
+        pid,
+    }
+    Record {
+        outcome,
+        started_at,
+        update_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

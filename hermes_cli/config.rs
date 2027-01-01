@@ -261,6 +261,21 @@ crate::native::patterns::compiled!(ENV_VAR_NAME_PATTERN, r#"^[A-Za-z_][A-Za-z0-9
 
 crate::native::patterns::compiled!(ENV_PLACEHOLDER_PATTERN, r#"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        description => "",
+        tools => [],
+        url,
+    }
+    Item {
+        name,
+    }
+    Results {
+        failed_step,
+    }
+}
+
 #[cfg(test)]
 fn edit(doc: &mut Value, path: &[String], value: Option<Value>) -> Result<(), String> {
     let mut patch = ConfigPatch::default();

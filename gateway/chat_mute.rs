@@ -124,3 +124,11 @@ crate::native::patterns::compiled!(
     DURATION_PATTERN,
     r#"(?i)\A(?:^(\d+)\s*(m|min|mins|minutes?|h|hr|hrs|hours?|d|days?)?$)"#
 );
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        expires_at,
+        intervals,
+    }
+}

@@ -247,6 +247,17 @@ pub fn lookup_preserve_reasons(key: &str) -> Option<&'static str> {
 pub const ORDERED_REMOTE_TRUNK_CANDIDATES: &[&str] =
     &["origin/HEAD", "origin/main", "origin/master"];
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        jobs,
+    }
+    Job {
+        origin,
+        workdir,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

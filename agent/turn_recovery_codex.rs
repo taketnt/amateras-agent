@@ -131,3 +131,10 @@ pub fn classify_codex_soft_failure(
     let envelope = json!({"message":err["message"],"body":{"error":err}});
     Some(classify_api_error(&envelope, provider, model, now))
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Error {
+        message || "",
+    }
+}

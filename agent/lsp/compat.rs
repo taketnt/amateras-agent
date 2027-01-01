@@ -173,3 +173,12 @@ pub fn project_configures_pyright(root: &Path) -> bool {
     }
     found
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        compiler_options ["compilerOptions"],
+        extends || [],
+        references || [],
+    }
+}

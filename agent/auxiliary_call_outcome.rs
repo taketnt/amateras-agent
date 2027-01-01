@@ -47,3 +47,10 @@ crate::native::inputs::fields! {
         error,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Error {
+        message || "",
+    }
+}

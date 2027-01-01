@@ -134,3 +134,10 @@ crate::hermes_cli::config::readers! {
         context_length,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        payload || {},
+    }
+}

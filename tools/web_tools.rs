@@ -136,3 +136,11 @@ crate::native::inputs::fields! {
         query => "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Resp {
+        error => "",
+        success,
+    }
+}

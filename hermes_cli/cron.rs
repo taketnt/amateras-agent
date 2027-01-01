@@ -549,6 +549,51 @@ pub fn run(words: &[&str]) -> Result<String, (i32, String)> {
     run_with_home(words, get_amateras_home)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Job {
+        delegation_id,
+        deliver,
+        enabled => true,
+        executed,
+        execution_mode,
+        execution_skipped || "It will run on the next scheduler tick.",
+        execution_success,
+        failure_streak || 0,
+        grace_minutes,
+        interpreter,
+        jitter_seconds,
+        last_delivery_queued,
+        last_delivery_unverified,
+        last_dispatch,
+        last_error || "unknown error",
+        last_failure,
+        last_fire_error,
+        latest_execution || {},
+        monitor_script,
+        monitor_state || {},
+        monitor_url,
+        no_agent,
+        repeat || {},
+        skill,
+        skills,
+        state,
+        timezone,
+    }
+    Record {
+        error,
+    }
+    Result {
+        cancelled,
+        detail => "",
+        error => "unknown error",
+        pid,
+        removed_job || {},
+        skills,
+        success,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -127,3 +127,12 @@ impl Task {
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+        final_response => "",
+        messages => [],
+    }
+}

@@ -17,3 +17,10 @@ pub fn tracked_files(files: &Files) -> Files {
         .map(|(p, v)| (p.clone(), v.clone()))
         .collect()
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        install_path,
+    }
+}

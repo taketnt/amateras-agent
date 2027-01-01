@@ -292,3 +292,19 @@ crate::hermes_cli::config::readers! {
         enabled,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        capabilities => [],
+        tenant => "",
+        url => "",
+    }
+    Resp {
+        result => {},
+    }
+    Result {
+        artifacts => [],
+        status => {},
+    }
+}

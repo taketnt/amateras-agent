@@ -324,6 +324,19 @@ crate::native::patterns::compiled!(
     r#"^github\.com/[\w.-]+/[\w.-]+/?$"#
 );
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        default_field ["default"],
+        distribution_owned || [],
+        env_requires || [],
+        required => true,
+    }
+    Job {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

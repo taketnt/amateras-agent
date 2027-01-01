@@ -230,3 +230,15 @@ pub fn prune_native_tool_blocks(data: &mut Value, emitted: &[Value], kept: &[Val
         }
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        id,
+        tool_use ["toolUse"],
+        type_field ["type"],
+    }
+    Tool {
+        tool_use_id ["toolUseId"],
+    }
+}

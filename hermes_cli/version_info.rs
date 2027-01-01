@@ -166,6 +166,23 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        base_version ["baseVersion"] || "unknown",
+        branch || null,
+        commit || null,
+        commit_date ["commitDate"],
+        dirty,
+        display_version ["displayVersion"],
+        distance,
+        distribution,
+        payload,
+        source || "",
+        update_mechanism ["updateMechanism"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

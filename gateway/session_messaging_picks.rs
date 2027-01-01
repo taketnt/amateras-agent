@@ -174,3 +174,12 @@ crate::native::inputs::fields! {
         reasoning,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        api_mode,
+        base_url,
+        provider,
+    }
+}

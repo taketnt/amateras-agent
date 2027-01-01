@@ -308,6 +308,21 @@ crate::native::records::snapshot! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        closed_at,
+        closed_reason,
+        last_attempt_at,
+        route,
+        session_id,
+        v,
+    }
+    State {
+        current_turn_id ["_current_turn_id"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

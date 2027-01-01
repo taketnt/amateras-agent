@@ -51,6 +51,17 @@ pub fn after_move_lines(plan: &Value) -> Vec<String> {
     ]
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        callback,
+        own_client,
+    }
+    Result {
+        callback,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

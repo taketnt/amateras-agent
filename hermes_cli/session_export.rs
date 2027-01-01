@@ -446,6 +446,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Session {
+        id,
+        message_count,
+        messages,
+        started_at,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

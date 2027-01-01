@@ -445,3 +445,11 @@ pub fn lookup_fts_order_by(key: &str) -> Option<&'static str> {
 crate::native::patterns::compiled!(LIKE_TOKEN_PATTERN, r#""[^"]+"|\S+"#);
 
 crate::native::patterns::compiled!(QUOTED_PHRASE_PATTERN, r#""[^"]*""#);
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        id || "",
+        lineage_root_id ["_lineage_root_id"] || "",
+    }
+}

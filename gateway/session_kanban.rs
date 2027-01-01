@@ -263,3 +263,14 @@ crate::native::inputs::fields! {
         task_id,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        claim_lock,
+        failure_reason,
+        failure_resets_at,
+        messages,
+        pending_steer || "",
+    }
+}

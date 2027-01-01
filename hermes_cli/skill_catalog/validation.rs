@@ -372,6 +372,13 @@ pub fn validate_result(method: &str, v: &Value, e: Option<&Entry>) -> Result<Val
     }
     result_data(method, &v["data"], e).ok_or_else(invalid)
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

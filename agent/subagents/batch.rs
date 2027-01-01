@@ -92,3 +92,21 @@ impl Batch {
         Some(json!({"status":status,"results":results}))
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        duration_seconds => 0,
+        error,
+        failure_reason,
+        not_started,
+        schema_valid,
+        status,
+        task_index,
+    }
+    Record {
+        agent,
+        start_claimed,
+        status,
+    }
+}

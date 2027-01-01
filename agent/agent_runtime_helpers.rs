@@ -340,7 +340,7 @@ pub fn sanitize_tool_call_arguments(rows: &mut Vec<Value>) -> usize {
             if !call["function"].is_object() {
                 continue;
             }
-            let args = &call["function"]["arguments"];
+            let args = result_inputs::Function(&call["function"]).arguments();
             let corrupt = match args {
                 Value::Null => false,
                 Value::String(s) if s.trim().is_empty() => false,
@@ -404,7 +404,10 @@ fn trajectory_assistant(
     let raw = match &content {
         Value::Array(parts) => parts
             .iter()
-            .filter_map(|p| p.as_str().or_else(|| p["text"].as_str()))
+            .filter_map(|p| {
+                p.as_str()
+                    .or_else(|| result_inputs::Part(p).text().as_str())
+            })
             .collect::<String>(),
         v => v.as_str().unwrap_or_default().to_owned(),
     };
@@ -529,7 +532,8 @@ fn has_payload(row: &Value) -> bool {
         Value::String(s) => !s.trim().is_empty(),
         Value::Array(parts) => parts.iter().any(|p| {
             if p.is_object() {
-                p["type"] != "text" || nonblank(&p["text"])
+                result_inputs::Part(p).type_field() != "text"
+                    || nonblank(result_inputs::Part(p).text())
             } else {
                 present(p)
             }
@@ -976,6 +980,33 @@ crate::native::inputs::fields! {
     }
     ToolCall {
         function,
+    }
+}
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Content {
+        content || "",
+        text,
+    }
+    Entry {
+        base_url,
+        name || "",
+        provider || "",
+    }
+    Function {
+        arguments,
+    }
+    Part {
+        text,
+        type_field ["type"] || "",
+    }
+    Snapshot {
+        client,
+    }
+    State {
+        total_events => 0,
+        total_healed => 0,
     }
 }
 

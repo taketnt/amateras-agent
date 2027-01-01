@@ -437,3 +437,14 @@ crate::native::inputs::fields! {
         timeout,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        base_url,
+        extra_body,
+        model => "",
+        models,
+        name => "",
+    }
+}

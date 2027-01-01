@@ -227,3 +227,11 @@ impl IdleExit {
         )
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Status {
+        current_tasks,
+        leased_rooms,
+    }
+}

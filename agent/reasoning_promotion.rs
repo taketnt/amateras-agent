@@ -99,3 +99,11 @@ fn route_identity_preserves_underscores_and_blocks_signed_content() {
         &json!({"type":"redacted_thinking","data":[1]})
     ));
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Block {
+        data,
+        type_field ["type"],
+    }
+}

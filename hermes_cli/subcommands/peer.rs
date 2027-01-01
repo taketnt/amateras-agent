@@ -252,3 +252,24 @@ crate::native::inputs::fields! {
         content || "",
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        note,
+    }
+    Result {
+        delivery_id,
+        error,
+        message,
+        object,
+        output,
+        replayed => false,
+        run_id || "",
+        session_id,
+    }
+    Session {
+        session_id || "",
+        title || "",
+    }
+}

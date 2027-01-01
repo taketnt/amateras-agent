@@ -160,3 +160,11 @@ crate::hermes_cli::config::readers! {
         display_background_process_notifications ["display", "background_process_notifications"],
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        status,
+        timeout_note => "",
+    }
+}

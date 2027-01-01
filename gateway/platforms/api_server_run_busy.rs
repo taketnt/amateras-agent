@@ -98,3 +98,10 @@ crate::native::inputs::fields! {
         if_busy,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        payload || {},
+    }
+}

@@ -160,3 +160,15 @@ crate::native::patterns::compiled!(
     NAMES_ONLY_LINE_PATTERN,
     r#"^  .+ \[names only\]: (?P<names>.+)$"#
 );
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        skills_breakdown || [],
+        toolsets_breakdown || [],
+    }
+    Tool {
+        function,
+        name => "",
+    }
+}

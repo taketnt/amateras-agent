@@ -15,3 +15,14 @@ pub fn parse_index(source: &str, rows: &Value) -> Result<Vec<SkillMeta>, &'stati
 }
 
 pub const ORDERED_CREDENTIAL_HEADERS: &[&str] = &["authorization", "proxy-authorization", "cookie"];
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        taps => [],
+    }
+    Entry {
+        identifier,
+        source,
+    }
+}

@@ -169,6 +169,18 @@ pub fn describe_skipped_runtime(
     format!("Skipping {kind} {name}: {detail}")
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        pid,
+        purpose,
+    }
+    Record {
+        argv || [],
+        pid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

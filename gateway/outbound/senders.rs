@@ -151,3 +151,13 @@ pub fn matches_audio_exts(value: &str) -> bool {
         ".ogg" | ".opus" | ".mp3" | ".m2a" | ".wav" | ".m4a" | ".flac"
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        error => "unknown",
+        members => [],
+        ok,
+        response_metadata || {},
+    }
+}

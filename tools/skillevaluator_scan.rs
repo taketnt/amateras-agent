@@ -74,3 +74,13 @@ pub fn matches_secrets_class_checks(value: &str) -> bool {
             | "private_keys"
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Res {
+        findings => [],
+        passed => true,
+        status => "",
+        validator => "unknown",
+    }
+}

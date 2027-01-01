@@ -291,6 +291,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        profile_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

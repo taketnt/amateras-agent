@@ -255,3 +255,28 @@ crate::native::inputs::fields! {
         title,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Info {
+        title,
+    }
+    Result {
+        final_response || "",
+        response_reused,
+        status,
+    }
+    Row {
+        admission_id,
+        status,
+        title,
+        updated_at,
+    }
+    Snapshot {
+        execution_generation,
+        last_sequence => 0,
+        prompts => [],
+        replay_epoch,
+        subscription_id,
+    }
+}

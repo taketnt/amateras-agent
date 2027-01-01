@@ -109,6 +109,19 @@ pub fn write_usage_file(path: &Path, result: &Value, failure: Option<&str>) -> i
     atomic_json_write_with(path, &usage_report(result, failure), &options, false, true)
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        auxiliary_usage,
+        completed,
+        failed,
+        interrupted,
+        partial,
+        service_tier,
+        session_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

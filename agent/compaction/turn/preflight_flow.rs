@@ -575,3 +575,16 @@ crate::native::inputs::fields! {
         timestamp,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        image_url,
+        type_field ["type"],
+    }
+    Row {
+        api_content,
+        content,
+        role,
+    }
+}

@@ -89,3 +89,13 @@ pub fn is_content_policy_exception(
 ) -> bool {
     escaped_error_reason(classifier, error, history, last_prompt_tokens) == "content_policy_blocked"
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    AgentResult {
+        compression_exhausted,
+        error || "",
+        failed,
+        failure_reason || "",
+    }
+}

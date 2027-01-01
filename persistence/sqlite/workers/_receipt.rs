@@ -562,6 +562,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        annotations,
+    }
+}
+
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;

@@ -159,3 +159,18 @@ crate::native::records::snapshot! {
 pub fn matches_whatsapp_identity_platforms(value: &str) -> bool {
     matches!(value, "whatsapp" | "whatsapp_cloud")
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Entry {
+        bot_profile,
+        chat_id,
+        enabled => true,
+        guild_id,
+        name => "",
+        platform => "",
+        profile => "",
+        thread_id,
+        user_id,
+    }
+}

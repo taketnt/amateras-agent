@@ -138,6 +138,13 @@ crate::native::patterns::compiled!(NAMESPACE_PATTERN, r#"^[A-Za-z0-9][A-Za-z0-9_
 
 crate::native::patterns::compiled!(SLOT_NAME_PATTERN, r#"^[A-Za-z_]\w{0,63}$"#);
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        name,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

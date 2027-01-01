@@ -387,3 +387,27 @@ pub fn matches_port_binding_platform_values(value: &str) -> bool {
             | "teams"
     )
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        buffer_threshold,
+        channel_overrides || {},
+        edit_interval,
+        enabled,
+        extra => {},
+        fresh_final_after_seconds,
+        gateway,
+        home_channel,
+        mode,
+        multiplex_profiles,
+        profile_routes || [],
+        quick_commands => {},
+        reply_to_mode,
+        room_link_url,
+        session_store_max_age_days => 90,
+        streaming => {},
+        stt,
+        transport,
+    }
+}

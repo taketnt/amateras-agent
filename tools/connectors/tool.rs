@@ -128,3 +128,12 @@ crate::native::inputs::fields! {
         connectors,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Row {
+        connected,
+        connector,
+        name || "",
+    }
+}

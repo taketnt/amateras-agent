@@ -184,3 +184,10 @@ crate::native::inputs::fields! {
         content,
     }
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Part {
+        text => "",
+    }
+}

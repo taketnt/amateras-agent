@@ -159,6 +159,21 @@ pub fn refuse(
     }
     Ok(())
 }
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        identifier,
+        local_edits => "allow",
+        plugin_id,
+        schema_version,
+        source,
+    }
+    Record {
+        local_edits => "allow",
+        message,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

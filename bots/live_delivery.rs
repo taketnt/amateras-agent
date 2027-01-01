@@ -111,3 +111,15 @@ crate::native::failure::named! {
 
 pub const ORDERED_OWNER_KEYS: &[&str] =
     &["profile_home", "session_id", "lease_id", "live_session_id"];
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Record {
+        admission_id,
+        created_at,
+        delivery_id,
+        id,
+        owner,
+        status,
+    }
+}

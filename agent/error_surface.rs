@@ -298,3 +298,18 @@ pub fn build_error_surface_from_exception(
 pub fn matches_free_tier_retryable_kinds(value: &str) -> bool {
     matches!(value, "rate_limited" | "at_capacity" | "outage")
 }
+
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Result {
+        error || "",
+        failure_reason || "",
+        failure_resets_at,
+        failure_retryable,
+        free_plan_limit,
+        free_tier,
+        tools_may_have_run,
+        usage_limit,
+        usage_window_message || "",
+    }
+}

@@ -288,6 +288,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::fields! {
+    @module result_inputs;
+    Data {
+        cached_at => 0,
+        models,
+    }
+    Entry {
+        loaded_instances,
+    }
+    Item {
+        model,
+        name || "",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

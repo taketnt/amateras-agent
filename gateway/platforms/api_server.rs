@@ -371,6 +371,104 @@ pub(super) fn normalize_chat_content(input: &Value, depth: u8) -> String {
     }
 }
 
+const MODEL_ID: &str = super::api_server_openai_routes::LOCAL_MODEL;
+
+fn capabilities() -> Value {
+    let mut endpoints = json!({});
+    for (name, method, path) in [
+        ("health", "GET", "/health"),
+        ("health_detailed", "GET", "/health/detailed"),
+        ("models", "GET", "/v1/models"),
+        ("chat_completions", "POST", "/v1/chat/completions"),
+        ("responses", "POST", "/v1/responses"),
+        ("response_get", "GET", "/v1/responses/{response_id}"),
+        ("response_delete", "DELETE", "/v1/responses/{response_id}"),
+        ("runs", "POST", "/v1/runs"),
+        ("run_status", "GET", "/v1/runs/{run_id}"),
+        ("run_events", "GET", "/v1/runs/{run_id}/events"),
+        ("run_stop", "POST", "/v1/runs/{run_id}/stop"),
+        ("run_steer", "POST", "/v1/runs/{run_id}/steer"),
+        ("run_approval", "POST", "/v1/runs/{run_id}/approval"),
+    ] {
+        endpoints[name] = json!({"method":method,"path":path});
+    }
+    let mut features = json!({});
+    for name in [
+        "chat_completions",
+        "chat_completions_streaming",
+        "responses_api",
+        "responses_streaming",
+        "run_submission",
+        "run_status",
+        "run_events_sse",
+        "run_stop",
+        "run_steer",
+        "run_approval_response",
+        "approval_events",
+    ] {
+        features[name] = json!(true);
+    }
+    for name in [
+        "run_unknown_resolution",
+        "run_cancel",
+        "run_if_busy",
+        "session_resources",
+        "model_options",
+        "session_chat",
+        "session_chat_streaming",
+        "session_fork",
+        "session_model_lock",
+        "reasoning_streaming",
+        "tool_progress_events",
+        "cors",
+        "jobs_admin",
+        "admin_config_rw",
+        "skills_api",
+        "memory_write_api",
+        "audio_api",
+        "realtime_voice",
+    ] {
+        features[name] = json!(false);
+    }
+    features["runs_idempotency"] =
+        json!({"supported":true,"durable":true,"retention_seconds":null});
+    json!({
+        "object":"hermes.api_server.capabilities","platform":"amateras-agent","model":MODEL_ID,
+        "auth":{"type":"bearer","required":true},
+        "runtime":{"mode":"server_agent","tool_execution":"server","split_runtime":false},
+        "features":features,"endpoints":endpoints
+    })
+}
+
+// Only report the local listener and store. Never invoke the provider for a probe.
+fn health(runs: Option<&Mutex<Runs>>) -> Value {
+    let mut result =
+        json!({"status":"ok","platform":"amateras-agent","version":env!("CARGO_PKG_VERSION")});
+    if let Some(runs) = runs {
+        let (busy, readable) = runs.lock().unwrap().health();
+        let active = usize::from(busy);
+        if !readable {
+            result["status"] = json!("degraded");
+        }
+        result["gateway_state"] = json!("running");
+        result["gateway_busy"] = json!(busy);
+        result["active_agents"] = json!(active);
+        result["api_server"] = json!({"state":"connected","active_runs":active});
+        result["platforms"] = json!({"api_server":result["api_server"]});
+        result["updated_at"] = json!(crate::cron::jobs_time::utc_iso(
+            super::api_server_runs::now()
+        ));
+        result["pid"] = json!(std::process::id());
+        result["readiness"] = json!({"status":result["status"],"checks":{
+            "gateway":crate::gateway::readiness::probe_gateway(&result),
+            "model":{"status":if MODEL_ID.trim().is_empty() {"degraded"} else {"ok"}},
+            "run_store":{"status":if readable {"ok"} else {"degraded"}},
+            "background_queues":{"status":"ok","active_api_runs":active}
+        }});
+    }
+    result
+}
+
 fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, Failure> {
     if !authenticated(req, secret) {
         return Err((401, "invalid_api_key"));
@@ -429,6 +527,21 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
         return Err((404, "not_found"));
     }
     let (path, query) = req.url().split_once('?').unwrap_or((req.url(), ""));
+    match path {
+        "/health" | "/v1/health" => return Ok(json_reply(200, health(None))),
+        "/health/detailed" => return Ok(json_reply(200, health(Some(runs)))),
+        "/v1/capabilities" => return Ok(json_reply(200, capabilities())),
+        "/v1/models" => {
+            return Ok(json_reply(
+                200,
+                json!({"object":"list","data":[{
+                    "id":MODEL_ID,"object":"model","created":super::api_server_runs::now() as u64,
+                    "owned_by":"amateras","permission":[],"root":MODEL_ID,"parent":null
+                }]}),
+            ))
+        }
+        _ => (),
+    }
     let rest = path.strip_prefix("/v1/runs/").ok_or((404, "not_found"))?;
     let (id, events) = rest
         .strip_suffix("/events")

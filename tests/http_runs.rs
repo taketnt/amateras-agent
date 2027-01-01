@@ -1390,3 +1390,145 @@ fn named_replay_stream_commits_once() {
         ["one", "ok", "two"]
     );
 }
+
+const PROBES: [&str; 5] = [
+    "/health",
+    "/v1/health",
+    "/health/detailed",
+    "/v1/models",
+    "/v1/capabilities",
+];
+fn probe(s: &Server, path: &str) -> Value {
+    let (code, _, body) = s.request(path, AUTH, "");
+    assert_eq!(code, 200, "{body}");
+    assert!(!body.contains("local-test"));
+    serde_json::from_str(&body).unwrap()
+}
+
+#[test]
+fn discovery_requires_bearer() {
+    let s = Server::start();
+    for path in PROBES {
+        for headers in ["", "Authorization: Bearer wrong\r\n"] {
+            assert_eq!(s.request(path, headers, "").0, 401);
+        }
+    }
+}
+#[test]
+fn discovery_only_get() {
+    let s = Server::start();
+    for path in PROBES {
+        assert_eq!(s.method("POST", path, AUTH, "{}").0, 404);
+        assert_eq!(s.method("DELETE", path, AUTH, "").0, 404);
+        assert_eq!(s.request(&format!("{path}/other"), AUTH, "").0, 404);
+    }
+}
+#[test]
+fn discovery_routes_match_listener() {
+    let s = Server::start();
+    let caps = probe(&s, "/v1/capabilities?client=local");
+    assert_eq!(caps["object"], "hermes.api_server.capabilities");
+    assert_eq!(caps["auth"], json!({"type":"bearer","required":true}));
+    assert_eq!(caps["features"]["runs_idempotency"]["durable"], true);
+    for name in [
+        "run_cancel",
+        "run_unknown_resolution",
+        "session_resources",
+        "skills_api",
+        "model_options",
+    ] {
+        assert_eq!(caps["features"][name], false);
+        assert!(caps["endpoints"].get(name).is_none());
+    }
+    assert_eq!(
+        caps["endpoints"]["run_approval"],
+        json!({"method":"POST","path":"/v1/runs/{run_id}/approval"})
+    );
+    for name in ["models", "health", "health_detailed"] {
+        let endpoint = &caps["endpoints"][name];
+        assert_eq!(endpoint["method"], "GET");
+        probe(&s, endpoint["path"].as_str().unwrap());
+    }
+}
+
+#[test]
+fn discovery_model_roundtrip() {
+    let mut s = Server::start();
+    let list = probe(&s, "/v1/models");
+    assert_eq!(list["object"], "list");
+    assert_eq!(list["data"].as_array().unwrap().len(), 1);
+    let model = &list["data"][0];
+    assert_eq!(model["id"], probe(&s, "/v1/capabilities")["model"]);
+    assert_eq!(model["root"], model["id"]);
+    assert!(model["created"].is_u64());
+    let result = save_answer(&mut s, json!({"input":"hello","model":model["id"]}), AUTH);
+    assert_eq!(result["model"], model["id"]);
+}
+
+#[test]
+fn health_report_basic_has_no_runtime_details() {
+    let s = Server::start();
+    let basic = probe(&s, "/health");
+    assert_eq!(
+        basic,
+        json!({"status":"ok","platform":"amateras-agent","version":env!("CARGO_PKG_VERSION")})
+    );
+    assert_eq!(basic, probe(&s, "/v1/health"));
+}
+
+const DETAIL: &str = "/health/detailed";
+#[test]
+fn health_report_idle() {
+    let s = Server::start();
+    let report = probe(&s, DETAIL);
+    assert_eq!(report["pid"], s.0.id());
+    assert_eq!(report["gateway_busy"], false);
+    let checks = &report["readiness"]["checks"];
+    assert_eq!(checks["run_store"]["status"], "ok");
+    assert_eq!(checks["gateway"]["state"], "running");
+    assert_eq!(checks["model"]["status"], "ok");
+    assert_eq!(report["active_agents"], 0);
+    assert!(report["updated_at"].as_str().unwrap().contains('T'));
+}
+#[test]
+fn health_report_tracks_admission() {
+    let mut s = Server::start();
+    let (code, _, body) = s.request("/v1/runs", AUTH, r#"{"input":"private-question"}"#);
+    assert_eq!(code, 202);
+    let id = serde_json::from_str::<Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let active = probe(&s, DETAIL);
+    assert_eq!(active["gateway_busy"], true);
+    assert_eq!(
+        active["readiness"]["checks"]["background_queues"]["active_api_runs"],
+        1
+    );
+    assert!(!active.to_string().contains(&id));
+    assert!(!active.to_string().contains("private-question"));
+    assert_eq!(s.request("/v1/runs", AUTH, r#"{"input":"another"}"#).0, 429);
+    respond(&mut s);
+    for _ in 0..100 {
+        if probe(&s, DETAIL)["gateway_busy"] == false {
+            assert_eq!(probe(&s, DETAIL)["api_server"]["active_runs"], 0);
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("finished run still busy");
+}
+#[test]
+fn health_report_approval_wait() {
+    let mut s = Server::start().policy("local-test", ASK, false);
+    let p = s.submit(AUTH, 1);
+    let a = s.event(&p, AUTH, -1);
+    assert_eq!(a["event"], "approval.request");
+    let report = probe(&s, DETAIL);
+    assert_eq!(report["gateway_busy"], true);
+    assert_eq!(report["active_agents"], 1);
+    assert!(!report.to_string().contains("private-marker"));
+    assert!(!report
+        .to_string()
+        .contains(a["request_id"].as_str().unwrap()));
+}

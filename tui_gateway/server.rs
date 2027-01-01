@@ -231,6 +231,21 @@ impl Transport {
                 .actor
                 .session(p, "session:read")
                 .and_then(|_| host.approval_replay(&self.actor, p, method == "approval.received")),
+            "plugins.manage"
+                if matches!(
+                    p["action"].as_str(),
+                    Some("settings" | "toggle" | "auto_update")
+                ) =>
+            {
+                let cap = if p["action"] == "auto_update" && p["enable"].is_null() {
+                    "session:read"
+                } else {
+                    "session:control"
+                };
+                self.actor
+                    .authorize(cap, p)
+                    .and_then(|()| host.plugin_preferences(&self.actor, p))
+            }
             "plugins.list" | "plugins.manage" | "plugins.catalog.lookup" => {
                 host.plugin_query(&self.actor, method, p)
             }

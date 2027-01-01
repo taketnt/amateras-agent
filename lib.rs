@@ -2357,6 +2357,7 @@ pub mod hermes_cli {
     pub mod plugins_activation;
     pub mod plugins_activation_live;
     pub mod plugins_admission;
+    pub mod plugins_auto_update;
     pub mod plugins_aux_tasks;
     pub mod plugins_cadence;
     pub mod plugins_capability_ctx;

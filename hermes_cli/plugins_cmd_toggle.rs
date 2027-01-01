@@ -122,3 +122,70 @@ fn failed_publish_preserves_selection() {
     assert!(result.is_err());
     assert!(selection.enabled.is_empty());
 }
+
+/// Prepare one admission transaction. Never erase a spelling owned by
+/// another exact key, or silently change a shared alias.
+pub fn plan_toggle(
+    entries: &[Value],
+    entry: &Value,
+    mut selection: Selection,
+    enable: bool,
+) -> Result<Option<Selection>, AdmissionRefused> {
+    use super::plugin_identity::keyed_identity;
+    let reject = || AdmissionRefused::Refused("invalid selection".into());
+    let name = entry["name"].as_str().ok_or_else(reject)?;
+    let key = entry["key"].as_str().unwrap_or(name);
+    if selection
+        .expected_config
+        .as_deref()
+        .is_none_or(str::is_empty)
+        || selection.active_plugins_dir.is_some()
+    {
+        return Err(AdmissionRefused::SelectionRaced(
+            "missing profile revision".into(),
+        ));
+    }
+    let key_of = |e: &Value| {
+        e["key"]
+            .as_str()
+            .or_else(|| e["name"].as_str())
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let keys = entries.iter().map(key_of).collect::<BTreeSet<_>>();
+    let mut aliases = keyed_identity(key, name, &keys);
+    let leaf = key.rsplit('/').next().ok_or_else(reject)?;
+    if !keys.contains(leaf) {
+        aliases.insert(leaf.into());
+    }
+    let (target, opposing) = if enable {
+        (&mut selection.enabled, &mut selection.disabled)
+    } else {
+        (&mut selection.disabled, &mut selection.enabled)
+    };
+    for other in entries {
+        let id = key_of(other);
+        if id == key {
+            continue;
+        }
+        for spelling in [
+            id.rsplit('/').next().unwrap_or_default(),
+            other["name"].as_str().unwrap_or_default(),
+        ] {
+            if spelling != key && aliases.remove(spelling) && opposing.contains(spelling) {
+                return Err(reject());
+            }
+        }
+    }
+    if target.contains(key)
+        && opposing.is_disjoint(&aliases)
+        && (enable || entry["disabled_by_update"] != true)
+    {
+        return Ok(None);
+    }
+    opposing.retain(|item| !aliases.contains(item));
+    target.insert(key.into());
+    selection.plugin = enable.then(|| key.into());
+    selection.settled = aliases;
+    Ok(Some(selection))
+}

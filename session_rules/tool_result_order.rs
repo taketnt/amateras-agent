@@ -94,3 +94,59 @@ crate::native::inputs::fields! {
         tool_call_id,
     }
 }
+
+pub(super) fn repair_runs(rows: Vec<(Value, bool)>, store_read: bool) -> Vec<Value> {
+    use super::turns::{
+        interim, ordered_tool_call_uids, pack_tool_call_uids, set_batch, TOOL_CALL_UIDS,
+    };
+    let mut iter = rows.into_iter().peekable();
+    let mut out = Vec::new();
+    while let Some((mut row, durable)) = iter.next() {
+        if row["role"] == "tool" {
+            continue;
+        }
+        if row["role"] != "assistant" {
+            out.push(row);
+            continue;
+        }
+        let Some(calls) = row["tool_calls"].as_array().filter(|a| !a.is_empty()) else {
+            out.push(row);
+            continue;
+        };
+        let mut results = Vec::new();
+        while let Some((receipt, _)) = iter.next_if(|(v, _)| v["role"] == "tool") {
+            results.push(receipt)
+        }
+        if super::plain_batches::matches_run(&row, calls, results.iter()) {
+            out.push(row);
+            out.extend(results);
+            continue;
+        }
+        let batch = Batch::new(&row, calls);
+        let partial = durable
+            && (store_read
+                || results
+                    .iter()
+                    .any(|r| r["_db_persisted"] == true && batch.unique_slot(r).is_some()));
+        let ordered = batch.replay_results(results, partial);
+        if !interim(&row) && ordered.iter().any(Option::is_none) {
+            let ids = ordered_tool_call_uids(calls, &row[TOOL_CALL_UIDS]);
+            let mut kept = Vec::new();
+            let mut uids = Vec::new();
+            for (index, receipt) in ordered.iter().enumerate() {
+                if receipt.is_some() {
+                    kept.push(calls[index].clone());
+                    uids.push(ids[index]);
+                }
+            }
+            let packed = pack_tool_call_uids(&kept, &uids);
+            set_batch(&mut row, kept, packed);
+            if !crate::agent::agent_runtime_helpers::has_payload(&row) {
+                continue;
+            }
+        }
+        out.push(row);
+        out.extend(ordered.into_iter().flatten());
+    }
+    out
+}

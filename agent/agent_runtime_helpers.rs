@@ -516,7 +516,7 @@ pub fn convert_to_trajectory_format(
     Ok(turns)
 }
 
-fn has_payload(row: &Value) -> bool {
+pub(crate) fn has_payload(row: &Value) -> bool {
     fn present(v: &Value) -> bool {
         match v {
             Value::Null => false,

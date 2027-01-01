@@ -213,6 +213,70 @@ impl Batch<'_> {
         owners
     }
 
+    /// Map each occurrence to its receipt, keeping real receipts ahead of
+    /// projected ones. A missing effect is a warning, never permission to retry.
+    pub(super) fn replay_results(
+        &self,
+        mut results: Vec<Value>,
+        durable: bool,
+    ) -> Vec<Option<Value>> {
+        let reps = self.representatives();
+        let owners = self.wire_owners(&results, &reps);
+        self.calls
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                if reps[i] != i {
+                    return None;
+                }
+                if let Some(index) = owners[i] {
+                    return Some(results[index].take());
+                }
+                if !durable || c.primary.is_empty() {
+                    return None;
+                }
+                self.missing_notice(i, c, &reps)
+            })
+            .collect()
+    }
+
+    fn missing_notice(&self, i: usize, c: &Candidate<'_>, reps: &[usize]) -> Option<Value> {
+        let name = c.names.first()?;
+        if matches_no_effect_tool_names(name) {
+            return None;
+        }
+        let target = c.names.get(1).unwrap_or(name);
+        let mut notice = serde_json::json!({
+            "role":"tool","tool_call_id":c.primary,"tool_name":target,
+            "content":"[Orphan recovery: this tool may have executed before Amateras stopped; its effect is UNKNOWN. Inspect current state before retrying.]",
+            "effect_disposition":"unknown","_db_persisted":true,"_projected_orphan":true
+        });
+        if let Some(uid) = c.uid {
+            notice[TOOL_CALL_UID] = uid.into();
+        }
+        // Prefer a unique bare id, otherwise try the stored composite
+        // aliases. Do not invent ownership for an ambiguous receipt.
+        let mut aliases = c
+            .variants
+            .iter()
+            .copied()
+            .filter(|id| *id != c.primary && !id.contains('|'))
+            .collect::<Vec<_>>();
+        aliases.sort_unstable();
+        for alias in std::iter::once(None).chain(aliases.into_iter().map(Some)) {
+            if let Some(second) = alias {
+                notice["tool_call_id"] = format!("{}|{}", c.primary, second).into();
+            }
+            if self
+                .matching_slots(&notice, true)
+                .is_some_and(|hits| !hits.is_empty() && hits.iter().all(|&j| reps[j] == i))
+            {
+                return Some(notice);
+            }
+        }
+        None
+    }
+
     fn representatives(&self) -> Vec<usize> {
         let mut groups = HashMap::new();
         self.calls

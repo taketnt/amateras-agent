@@ -266,7 +266,7 @@ fn legacy_background(s: &str) -> bool {
     false
 }
 
-fn runtime_text(input: &str) -> bool {
+pub(crate) fn runtime_text(input: &str) -> bool {
     let s = strip_leading_timestamp_prefixes(input.trim_start()).trim();
     RUNTIME_ROWS.contains(&s)
         || legacy_background(s)

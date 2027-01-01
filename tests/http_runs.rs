@@ -485,7 +485,7 @@ fn request_reject_invalid_turn_before_admission() {
         json!({"input":"x","store":"true"}),
         json!({"input":"x","previous_response_id":""}),
         json!({"input":[{"role":"assistant","content":"x"}]}),
-        json!({"input":[{"content":[{"type":"input_image","image_url":"https://unused.invalid"}]}]}),
+        json!({"input":[{"content":[{"type":"input_image","image_url":"https:///"}]}]}),
         json!({"input":[{"content":"x"},{"content":"y"}]}),
     ] {
         let (code, h, _) = s.request("/v1/responses", AUTH, &b.to_string());
@@ -6530,5 +6530,436 @@ mod session_boundaries {
                 .0,
             400
         );
+    }
+}
+
+mod image_turns {
+    use super::*;
+    pub(super) const URL: &str = "https://example.invalid/photo.png";
+    pub(super) const CHAT: &str = "/v1/chat/completions";
+    pub(super) const RESP: &str = "/v1/responses";
+    pub(super) fn part() -> Value {
+        json!({"type":"input_image","image_url":URL,"detail":"high"})
+    }
+    pub(super) fn mixed() -> Value {
+        json!([{"type":"input_text","text":"日本語"},part(),"end"])
+    }
+    pub(super) fn normalized() -> Value {
+        json!([{"type":"text","text":"日本語"},{"type":"image_url","image_url":{"url":URL,"detail":"high"}},{"type":"text","text":"end"}])
+    }
+    pub(super) fn body(path: &str, parts: Value) -> Value {
+        let row = json!({"role":"user","content":parts});
+        if path == CHAT {
+            json!({"messages":[row]})
+        } else {
+            json!({"input":[row]})
+        }
+    }
+    fn send(s: &mut Server, path: &str, b: Value) -> (Value, Value) {
+        respond(s);
+        let (code, _, raw) = s.request(path, AUTH, &b.to_string());
+        assert_eq!(code, if path == RUNS { 202 } else { 200 }, "{raw}");
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        if path == RUNS {
+            let p = format!("/v1/runs/{}", v["run_id"].as_str().unwrap());
+            assert_eq!(s.event(&p, AUTH, -1)["event"], "run.completed");
+            assert!(!probe(s, &p).to_string().contains(URL));
+        }
+        (v, read_turn(s))
+    }
+    fn check(path: &str, parts: Value, want: Value) {
+        let mut s = Server::start();
+        let (v, r) = send(&mut s, path, body(path, parts));
+        assert_eq!(r["messages"], json!([{"role":"user","content":want}]));
+        assert!(!v.to_string().contains(URL));
+    }
+    #[test]
+    fn chat() {
+        check(CHAT, mixed(), normalized());
+    }
+    #[test]
+    fn response() {
+        check(RESP, mixed(), normalized());
+    }
+    #[test]
+    fn run() {
+        check(RUNS, mixed(), normalized());
+    }
+    #[test]
+    fn only_image() {
+        check(RESP, json!([part()]), json!([normalized()[1]]));
+    }
+    #[test]
+    fn implicit_user() {
+        let mut s = Server::start();
+        let (_, r) = send(&mut s, RESP, json!({"input":[{"content":[part()]}]}));
+        assert_eq!(r["messages"][0]["content"][0], normalized()[1]);
+    }
+    #[test]
+    fn multiple() {
+        check(
+            CHAT,
+            json!([part(), part()]),
+            json!([normalized()[1], normalized()[1]]),
+        );
+    }
+    #[test]
+    fn nested() {
+        check(
+            CHAT,
+            json!([{"type":"image_url","image_url":{"url":URL,"detail":"high"}}]),
+            json!([normalized()[1]]),
+        );
+    }
+    #[test]
+    fn inline() {
+        for mime in ["jpeg", "png", "gif", "webp"] {
+            let url = format!("data:image/{mime};base64,YWJj");
+            check(
+                RESP,
+                json!([{"type":"input_image","image_url":url}]),
+                json!([{"type":"image_url","image_url":{"url":url}}]),
+            );
+        }
+    }
+    #[test]
+    fn instructions() {
+        let mut s = Server::start();
+        let mut b = body(RESP, mixed());
+        b["instructions"] = "brief".into();
+        let (_, r) = send(&mut s, RESP, b);
+        assert_eq!(r["messages"][0]["role"], "system");
+        assert_eq!(r["messages"][1]["content"], normalized());
+    }
+    #[test]
+    fn explicit_history() {
+        let mut s = Server::start();
+        let b = json!({"input":"then","conversation_history":[{"role":"user","content":mixed()},{"role":"assistant","content":"ok"}]});
+        let (_, r) = send(&mut s, RUNS, b);
+        assert_eq!(r["messages"][0]["content"], normalized());
+        assert_eq!(r["messages"][2]["content"], "then");
+    }
+    #[test]
+    fn chat_history() {
+        let mut s = Server::start();
+        let b = json!({"messages":[{"role":"user","content":mixed()},{"role":"assistant","content":"ok"},{"role":"user","content":"then"}]});
+        let (_, r) = send(&mut s, CHAT, b);
+        assert_eq!(r["messages"][0]["content"], normalized());
+        assert_eq!(r["messages"][2]["content"], "then");
+    }
+    #[test]
+    fn stored_parent() {
+        let mut s = Server::start();
+        let mut b = body(RESP, mixed());
+        b["store"] = true.into();
+        let (v, _) = send(&mut s, RESP, b);
+        let mut s = s.restart("local-test");
+        let (_, r) = send(
+            &mut s,
+            RESP,
+            json!({"input":"then","previous_response_id":v["id"]}),
+        );
+        assert_eq!(r["messages"][0]["content"], normalized());
+    }
+    #[test]
+    fn named_history() {
+        let mut s = Server::start();
+        let mut b = body(RESP, mixed());
+        b["store"] = true.into();
+        b["conversation"] = "gallery".into();
+        send(&mut s, RESP, b);
+        let (_, r) = send(
+            &mut s,
+            RESP,
+            json!({"input":"next","conversation":"gallery"}),
+        );
+        assert_eq!(r["messages"][0]["content"], normalized());
+    }
+    #[test]
+    fn streamed_chat() {
+        let mut s = Server::start();
+        let mut b = body(CHAT, mixed());
+        b["stream"] = true.into();
+        respond(&mut s);
+        let (code, h, raw) = s.request(CHAT, AUTH, &b.to_string());
+        assert_eq!(code, 200);
+        assert_eq!(frames(&h, &raw).last().unwrap(), "[DONE]");
+        assert_eq!(read_turn(&mut s)["messages"][0]["content"], normalized());
+        assert!(!raw.contains(URL));
+    }
+    #[test]
+    fn streamed_response() {
+        let mut s = Server::start();
+        let mut b = body(RESP, mixed());
+        b["stream"] = true.into();
+        respond(&mut s);
+        let (code, h, raw) = s.request(RESP, AUTH, &b.to_string());
+        assert_eq!(code, 200);
+        assert_eq!(
+            frames(&h, &raw).last().unwrap()["type"],
+            "response.completed"
+        );
+        assert_eq!(read_turn(&mut s)["messages"][0]["content"], normalized());
+        assert!(!raw.contains(URL));
+    }
+    #[test]
+    fn tool_round() {
+        let mut s = Server::start();
+        send_calls(
+            &mut s,
+            vec![tool_call(
+                "a",
+                json!({"todos":[{"id":"1","content":"work"}]}),
+            )],
+        );
+        respond(&mut s);
+        let (code, _, raw) = s.request(CHAT, AUTH, &body(CHAT, mixed()).to_string());
+        assert_eq!(code, 200, "{raw}");
+        let mut lines = BufReader::new(s.0.stdout.as_mut().unwrap()).lines();
+        for _ in 0..2 {
+            let r: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+            assert_eq!(r["messages"][0]["content"], normalized());
+        }
+    }
+    #[test]
+    fn replay() {
+        let mut s = Server::start();
+        let h = format!("{AUTH}Idempotency-Key: image\r\n");
+        respond(&mut s);
+        let mut b = body(CHAT, mixed());
+        let (code, _, v) = s.request(CHAT, &h, &b.to_string());
+        assert_eq!(code, 200);
+        b["messages"][0]["content"] = normalized();
+        let (_, headers, again) = s.request(CHAT, &h, &b.to_string());
+        assert_eq!(v, again);
+        assert!(headers.contains("idempotency-replayed: true"));
+        b["messages"][0]["content"][1]["image_url"]["detail"] = "low".into();
+        assert_eq!(s.request(CHAT, &h, &b.to_string()).0, 409);
+    }
+    #[test]
+    fn no_storage() {
+        let mut s = Server::start();
+        send(&mut s, RESP, body(RESP, mixed()));
+        let db = std::fs::read(s.2.join("runs_idempotency.db")).unwrap();
+        assert!(!String::from_utf8_lossy(&db).contains(URL));
+    }
+    #[test]
+    fn queue() {
+        let (mut s, _) = fifo::blocked();
+        let mut b = body(RUNS, mixed());
+        b["if_busy"] = "queue".into();
+        let p = fifo::path(&s, &b, AUTH);
+        respond(&mut s);
+        let r = read_turn(&mut s);
+        assert_eq!(r["messages"][0]["content"], normalized());
+        respond(&mut s);
+        assert_eq!(s.event(&p, AUTH, 1)["event"], "run.completed");
+    }
+}
+mod session_images {
+    use super::{image_turns::*, session_api::*, *};
+    const P: &str = "/api/sessions/x";
+    const M: &str = "/api/sessions/x/messages";
+    fn setup() -> Server {
+        let mut s = Server::start();
+        make(&s, "x");
+        session_chat::talk(
+            &mut s,
+            P,
+            json!({"message":mixed(),"author":{"id":"viewer"}}),
+        );
+        s
+    }
+    #[test]
+    fn list() {
+        let s = setup();
+        let v = probe(&s, M);
+        assert_eq!(v["data"][0]["content"], normalized());
+        assert_eq!(v["data"][0]["author"]["id"], "viewer");
+    }
+    #[test]
+    fn single() {
+        let s = setup();
+        let id = &probe(&s, M)["data"][0]["id"];
+        assert_eq!(
+            probe(&s, &format!("{M}/{id}"))["data"]["content"],
+            normalized()
+        );
+    }
+    #[test]
+    fn after_restart() {
+        let mut s = setup().restart("local-test");
+        let (_, r) = session_chat::talk(&mut s, P, json!({"message":"again"}));
+        assert_eq!(r["messages"][0]["content"], normalized());
+    }
+    #[test]
+    fn fork() {
+        let s = setup();
+        call(&s, "POST", &format!("{P}/fork"), json!({"id":"copy"}), 201);
+        call(&s, "DELETE", P, json!({}), 200);
+        assert_eq!(
+            probe(&s, "/api/sessions/copy/messages")["data"][0]["content"],
+            normalized()
+        );
+    }
+    #[test]
+    fn literal() {
+        let mut s = setup();
+        let text = normalized().to_string();
+        session_chat::talk(&mut s, P, json!({"input":text}));
+        assert_eq!(probe(&s, M)["data"][2]["content"], text);
+    }
+    #[test]
+    fn summary() {
+        let s = setup();
+        let v = probe(&s, P);
+        assert_eq!(v["session"]["message_count"], 2);
+        assert!(!v.to_string().contains(URL));
+    }
+    #[test]
+    fn stream() {
+        let mut s = Server::start();
+        make(&s, "x");
+        respond(&mut s);
+        let (code, h, b) = s.request(
+            &format!("{P}/chat/stream"),
+            AUTH,
+            &json!({"message":mixed()}).to_string(),
+        );
+        assert_eq!(code, 200);
+        assert_eq!(frames(&h, &b)[0]["user_message"]["content"], normalized());
+        assert_eq!(probe(&s, M)["data"][0]["content"], normalized());
+    }
+    #[test]
+    fn lock() {
+        let mut s = Server::start();
+        make(&s, "x");
+        let (_, r) = session_chat::talk(
+            &mut s,
+            P,
+            json!({"message":[part()],"require_model_lock":true,"model":"amateras","model_options":{"reasoning_effort":"low"}}),
+        );
+        assert_eq!(r["reasoning_effort"], "low");
+        assert_eq!(r["messages"][0]["content"][0], normalized()[1]);
+    }
+}
+
+mod image_guards {
+    use super::{
+        image_turns::{body, mixed, part, CHAT, RESP, URL},
+        *,
+    };
+    fn reject(p: Value) {
+        let s = Server::start();
+        let (code, _, v) = s.request(RESP, AUTH, &body(RESP, json!(["before", p])).to_string());
+        assert_eq!(code, 400, "{v}");
+        assert!(!v.contains("private-marker"));
+    }
+    fn url(v: Value) {
+        reject(json!({"type":"input_image","image_url":v}))
+    }
+    #[test]
+    fn local() {
+        url(json!("file:///private-marker"));
+    }
+    #[test]
+    fn credentials() {
+        url(json!("https://private-marker@example.org/x"));
+    }
+    #[test]
+    fn no_host() {
+        url(json!("https:///x"));
+    }
+    #[test]
+    fn space() {
+        url(json!("https://example.org/a b"));
+    }
+    #[test]
+    fn slash() {
+        url(json!("https://example.org\\x"));
+    }
+    #[test]
+    fn missing() {
+        reject(json!({"type":"input_image"}));
+    }
+    #[test]
+    fn empty() {
+        url(json!(" "));
+    }
+    #[test]
+    fn wrong_type() {
+        url(json!(1));
+    }
+    #[test]
+    fn missing_url() {
+        url(json!({"detail":"low"}));
+    }
+    #[test]
+    fn invalid_detail() {
+        url(json!({"url":URL,"detail":2}));
+    }
+    #[test]
+    fn duplicate_detail() {
+        reject(json!({"type":"image_url","detail":"high","image_url":{"url":URL,"detail":"low"}}));
+    }
+    #[test]
+    fn extra() {
+        reject(json!({"type":"input_image","image_url":URL,"path":"private-marker"}));
+    }
+    #[test]
+    fn nested_extra() {
+        url(json!({"url":URL,"headers":{"key":"private-marker"}}));
+    }
+    #[test]
+    fn bad_encoding() {
+        url(json!("data:image/jpeg;base64,xyz!"));
+    }
+    #[test]
+    fn empty_payload() {
+        url(json!("data:image/png;base64,"));
+    }
+    #[test]
+    fn missing_header() {
+        url(json!("data:image/png,YWJj"));
+    }
+    #[test]
+    fn svg() {
+        url(json!("data:image/svg+xml;base64,YWJj"));
+    }
+    #[test]
+    fn audio() {
+        url(json!("data:audio/wav;base64,YWJj"));
+    }
+    #[test]
+    fn file_id() {
+        reject(json!({"type":"input_image","file_id":"private-marker"}));
+    }
+    #[test]
+    fn system() {
+        let s = Server::start();
+        let b = json!({"messages":[{"role":"system","content":[part()]},{"role":"user","content":"hi"}]});
+        assert_eq!(s.request(CHAT, AUTH, &b.to_string()).0, 400);
+    }
+    #[test]
+    fn assistant() {
+        let s = Server::start();
+        let b = json!({"input":"next","conversation_history":[{"role":"assistant","content":[part()]}]});
+        assert_eq!(s.request(RESP, AUTH, &b.to_string()).0, 400);
+    }
+    #[test]
+    fn invalid_before_key() {
+        let mut s = Server::start();
+        let h = format!("{AUTH}Idempotency-Key: image\r\n");
+        assert_eq!(
+            s.request(
+                RESP,
+                &h,
+                &body(RESP, json!([{"type":"input_image"}])).to_string()
+            )
+            .0,
+            400
+        );
+        respond(&mut s);
+        assert_eq!(s.request(RESP, &h, &body(RESP, mixed()).to_string()).0, 200);
     }
 }

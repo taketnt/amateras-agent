@@ -523,6 +523,21 @@ fn list(db: &Connection, scope: &str, q: &Value) -> Api<Value> {
     }
     Ok(json!({"object":"list","data":data,"limit":limit,"offset":offset,"has_more":count>=limit}))
 }
+// SQLite preserves the storage class in the existing TEXT column. A BLOB
+// denotes a structured user message, never infer a type from a string's JSON.
+fn stored_content(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Value> {
+    match row.get_ref(index)? {
+        rusqlite::types::ValueRef::Blob(raw) => {
+            let value: Value =
+                serde_json::from_slice(raw).map_err(|_| rusqlite::Error::InvalidQuery)?;
+            if !value.is_array() {
+                return Err(rusqlite::Error::InvalidQuery);
+            }
+            Ok(value)
+        }
+        _ => row.get::<_, String>(index).map(Value::String),
+    }
+}
 fn messages(db: &Connection, scope: &str, id: &str, q: &Value, single: Option<&str>) -> Api<Value> {
     use crate::persistence::core::identity::MessageId;
     let missing = (404, "message_not_found");
@@ -567,7 +582,7 @@ fn messages(db: &Connection, scope: &str, id: &str, q: &Value, single: Option<&s
             params![scope, id, before, requested, limit + 1, read.offset],
             |r| {
                 let mut row=json!({"id":r.get::<_,i64>(0)?,"session_id":id,"role":r.get::<_,String>(1)?,
-                    "content":r.get::<_,String>(2)?,"timestamp":r.get::<_,f64>(3)?});
+                    "content":stored_content(r,2)?,"timestamp":r.get::<_,f64>(3)?});
                 if let Some(label)=r.get::<_,Option<String>>(4)?{
                     if let Some(author)=crate::agent::turn_author::parse_turn_author(&Value::String(label)){
                         row["author"]=author;
@@ -687,7 +702,7 @@ pub(super) fn commit_chat(
     db: &Connection,
     scope: &str,
     state: &Value,
-    input: &str,
+    input: &Value,
     author: Option<&Value>,
 ) -> rusqlite::Result<()> {
     let Some(id) = state["session_id"].as_str() else {
@@ -702,8 +717,22 @@ pub(super) fn commit_chat(
         .as_str()
         .ok_or(rusqlite::Error::InvalidQuery)?;
     for (role, text, key) in [
-        ("user", input, "created_at"),
-        ("assistant", answer, "updated_at"),
+        (
+            "user",
+            match input {
+                Value::String(s) => rusqlite::types::Value::Text(s.clone()),
+                Value::Array(_) => rusqlite::types::Value::Blob(
+                    serde_json::to_vec(input).map_err(|_| rusqlite::Error::InvalidQuery)?,
+                ),
+                _ => return Err(rusqlite::Error::InvalidQuery),
+            },
+            "created_at",
+        ),
+        (
+            "assistant",
+            rusqlite::types::Value::Text(answer.to_owned()),
+            "updated_at",
+        ),
     ] {
         db.execute(
             "INSERT INTO api_messages(scope,session_id,role,content,timestamp,author) VALUES(?,?,?,?,?,?)",
@@ -768,12 +797,19 @@ impl Store {
         let mut bytes = 0usize;
         for row in stmt
             .query_map(params![self.scope, id], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+                Ok((
+                    r.get::<_, String>(0)?,
+                    stored_content(r, 1)?,
+                    r.get_ref(1)?
+                        .as_bytes()
+                        .map_err(|_| rusqlite::Error::InvalidQuery)?
+                        .len(),
+                ))
             })
             .stored()?
         {
-            let (role, text) = row.stored()?;
-            bytes = bytes.saturating_add(text.len());
+            let (role, text, size) = row.stored()?;
+            bytes = bytes.saturating_add(size);
             if rows.len() >= 4096 || bytes > 4 * 1024 * 1024 {
                 return Err((413, "history_too_large"));
             }

@@ -798,6 +798,13 @@ fn validate_local_messages(
             if part.is_string() {
                 continue;
             }
+            if matches!(part["type"].as_str(), Some("image_url" | "input_image"))
+                && turn["role"] != "assistant"
+                && turn["role"] != "system"
+            {
+                super::api_server_media_parts::validate_local_image(part)?;
+                continue;
+            }
             if !part["type"]
                 .as_str()
                 .is_some_and(super::api_server::matches_text_part_types)
@@ -856,7 +863,7 @@ pub struct CompletionRequest {
     pub history: Vec<Value>,
     pub(super) context_id: Option<String>,
     pub(super) options: Value,
-    pub input: String,
+    pub input: Value,
     pub stream: bool,
     pub chat: bool,
     pub include_usage: bool,
@@ -984,7 +991,10 @@ impl CompletionRequest {
                     .into_iter()
                     .flatten(),
             )
-            .any(|m| m["content"].as_str().is_none_or(|s| s.trim().is_empty()))
+            .any(|m| {
+                !m["content"].is_array()
+                    && m["content"].as_str().is_none_or(|s| s.trim().is_empty())
+            })
         {
             return Err(invalid);
         }
@@ -1048,9 +1058,7 @@ impl CompletionRequest {
         let input = required_inputs::Context(&prepared)
             .user_message()
             .map_err(|_| invalid)?
-            .as_str()
-            .ok_or(invalid)?
-            .to_owned();
+            .clone();
         let mut history = prepared["conversation_history"]
             .as_array_mut()
             .map(std::mem::take)

@@ -857,22 +857,32 @@ fn session_turn(body: &Value) -> Result<Value, Failure> {
         .get("message")
         .or_else(|| body.get("input"))
         .ok_or((400, "missing_message"))?;
-    if !value.is_string()
-        && value.as_array().is_none_or(|parts| {
-            parts.iter().any(|part| {
-                !part.is_string()
-                    && (!matches!(part["type"].as_str(), Some("text" | "input_text"))
-                        || !part["text"].is_string())
-            })
-        })
-    {
+    if !value.is_string() && !value.is_array() {
         return Err(invalid);
     }
-    let text = normalize_chat_content(value, 0);
-    if text.trim().is_empty() {
+    if let Some(parts) = value.as_array() {
+        for part in parts {
+            if part.is_string() {
+                continue;
+            }
+            match part["type"].as_str() {
+                Some("text" | "input_text")
+                    if part["text"].is_string()
+                        && part.as_object().is_some_and(|o| o.len() == 2) => {}
+                Some("image_url" | "input_image") => {
+                    super::api_server_media_parts::validate_local_image(part)
+                        .map_err(|_| invalid)?
+                }
+                _ => return Err(invalid),
+            }
+        }
+    }
+    let content = super::api_server_openai_routes::normalize_multimodal_content(value, false)
+        .map_err(|_| invalid)?;
+    if content.as_str().is_some_and(|s| s.trim().is_empty()) {
         return Err((400, "missing_message"));
     }
-    let mut turn = json!({"input":text});
+    let mut turn = json!({"input":content});
     if lock {
         let mut config = json!({});
         for key in ["model", "provider", "model_options"] {

@@ -47,6 +47,47 @@ pub fn normalize_image_part(part: &Value) -> Result<Value, &'static str> {
     }
     Ok(normalized)
 }
+/// Accept only public image fields. Do not forward vendor-specific
+/// credential or filesystem fields from a nested URL object.
+pub(super) fn validate_local_image(part: &Value) -> Result<(), &'static str> {
+    let invalid = "unsupported_request";
+    if part
+        .as_object()
+        .ok_or(invalid)?
+        .keys()
+        .any(|k| !matches!(k.as_str(), "type" | "image_url" | "detail"))
+    {
+        return Err(invalid);
+    }
+    if let Some(image) = part["image_url"].as_object() {
+        if image
+            .keys()
+            .any(|k| !matches!(k.as_str(), "url" | "detail"))
+            || (image.contains_key("detail") && part.get("detail").is_some())
+        {
+            return Err(invalid);
+        }
+    }
+    let image = normalize_image_part(part).map_err(|_| invalid)?;
+    let url = image["image_url"]["url"].as_str().ok_or(invalid)?;
+    if url
+        .get(..5)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("data:"))
+    {
+        let (mime, payload) = url.split_once(',').ok_or(invalid)?;
+        if !matches!(
+            mime.to_ascii_lowercase().as_str(),
+            "data:image/png;base64"
+                | "data:image/jpeg;base64"
+                | "data:image/webp;base64"
+                | "data:image/gif;base64"
+        ) || !valid_base64(payload)
+        {
+            return Err(invalid);
+        }
+    }
+    Ok(())
+}
 fn valid_base64(s: &str) -> bool {
     let core = s.trim_end_matches('=');
     !core.is_empty()

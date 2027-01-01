@@ -271,3 +271,159 @@ impl Host for Previews<'_> {
         self.get(&reference)
     }
 }
+
+use crate::hermes_cli::{
+    dashboard_auth::base::Source,
+    web_git::{LoginCache, PullReader, Repository},
+    web_models,
+};
+
+/// One login cache per authorized profile and repository binding.
+pub struct GithubDashboard<'a> {
+    profile: &'a str,
+    home: &'a Path,
+    root: &'a Path,
+    repository: &'a Repository,
+    reader: &'a dyn PullReader,
+    login: LoginCache,
+}
+impl<'a> GithubDashboard<'a> {
+    pub fn new(
+        profile: &'a str,
+        home: &'a Path,
+        root: &'a Path,
+        repository: &'a Repository,
+        reader: &'a dyn PullReader,
+    ) -> Result<Self, u16> {
+        if !root.is_absolute()
+            || root.parent().is_none()
+            || !home.is_absolute()
+            || profile.trim() != profile
+            || profile.is_empty()
+            || profile == "all"
+            || profile.chars().any(char::is_control)
+            || root.components().any(|part| part == Component::ParentDir)
+        {
+            return Err(400);
+        }
+        Ok(Self {
+            profile,
+            home,
+            root,
+            repository,
+            reader,
+            login: LoginCache::default(),
+        })
+    }
+    fn check_root(&self, path: &Value) -> Result<(), u16> {
+        let path = workspace_path(path.as_str().ok_or(422u16)?, self.home)?;
+        if path != self.root {
+            return Err(403);
+        }
+        Ok(())
+    }
+    fn list(&self, body: &Value) -> Result<Value, u16> {
+        web_models::validate("GitPrListBody", body).map_err(|_| 422u16)?;
+        self.check_root(&body["path"])?;
+        let branches: Vec<_> = body["branches"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect();
+        let numbers: Vec<_> = body["numbers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_u64)
+            .collect();
+        Ok(self.repository.pulls(self.reader, &branches, &numbers))
+    }
+}
+impl Host for GithubDashboard<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        let route = call.request.route;
+        match (route.method, route.operation) {
+            ("GET", "gh_auth_status_route" | "git_ship_info_route") => permits(call, self.profile),
+            ("POST", "git_pr_list_route") => {
+                call.principal.is_some_and(|p| {
+                    p.valid()
+                        && matches!(p.source, Source::Native | Source::Bearer | Source::Session)
+                        && p.profile.as_deref().is_none_or(|s| s == self.profile)
+                }) && call
+                    .request
+                    .query
+                    .get("profile")
+                    .is_none_or(|s| s == self.profile)
+                    && call
+                        .json
+                        .and_then(|v| v.get("profile"))
+                        .is_none_or(|v| v == self.profile)
+            }
+            _ => false,
+        }
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Result<Value, u16> {
+        if !self.authorize(&call) {
+            return Err(403);
+        }
+        let args = call.arguments()?;
+        match call.request.route.operation {
+            "gh_auth_status_route" => {
+                let login = self.login.get(self.reader, args["refresh"] == true);
+                Ok(json!({"available":login.available,"authenticated":login.authenticated}))
+            }
+            "git_ship_info_route" => {
+                self.check_root(&args["path"])?;
+                Ok(self.repository.ship_info(self.reader))
+            }
+            "git_pr_list_route" => self.list(call.json.ok_or(422u16)?),
+            _ => Err(403),
+        }
+    }
+}
+
+/// Combine the read-only Git operations without widening any individual
+/// route's authority. Components must refer to the same workspace.
+pub struct GitWorkspace<'a> {
+    review: &'a GitReview<'a>,
+    github: &'a GithubDashboard<'a>,
+    previews: &'a Previews<'a>,
+}
+impl<'a> GitWorkspace<'a> {
+    pub fn new(
+        review: &'a GitReview<'a>,
+        github: &'a GithubDashboard<'a>,
+        previews: &'a Previews<'a>,
+    ) -> Result<Self, u16> {
+        let local = &review.dashboard;
+        if local.profile != github.profile
+            || local.profile != previews.profile()
+            || local.home != github.home
+            || local.root != github.root
+        {
+            return Err(403);
+        }
+        Ok(Self {
+            review,
+            github,
+            previews,
+        })
+    }
+    fn handler(&self, operation: &str) -> &dyn Host {
+        match operation {
+            "github_pr_preview_route" => self.previews,
+            "gh_auth_status_route" | "git_ship_info_route" | "git_pr_list_route" => self.github,
+            _ => self.review,
+        }
+    }
+}
+impl Host for GitWorkspace<'_> {
+    fn authorize(&self, call: &Invocation<'_>) -> bool {
+        self.handler(call.request.route.operation).authorize(call)
+    }
+    fn invoke(&self, call: Invocation<'_>) -> Result<Value, u16> {
+        self.handler(call.request.route.operation).invoke(call)
+    }
+}

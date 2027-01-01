@@ -513,3 +513,326 @@ impl Review {
         json!({"diff":text,"recent":self.recent})
     }
 }
+
+use std::{
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+/// The reader is bound by the host to a specific credential scope. It
+/// never receives a command name, a filesystem path or a URL from HTTP.
+pub struct PullQuery(String);
+impl PullQuery {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+pub trait PullReader: Sync {
+    fn auth(&self) -> Login;
+    fn current(&self) -> Option<Value>;
+    fn query(&self, graphql: &PullQuery) -> Option<Value>;
+    fn clock(&self) -> Instant {
+        Instant::now()
+    }
+}
+#[derive(Clone, Copy, Default)]
+pub struct Login {
+    pub available: bool,
+    pub authenticated: bool,
+}
+#[derive(Default)]
+pub struct LoginCache {
+    current: Mutex<Option<(Instant, Instant, Login)>>,
+}
+impl LoginCache {
+    pub fn get(&self, reader: &dyn PullReader, refresh: bool) -> Login {
+        let asked = reader.clock();
+        // A refresh arriving during an older probe must see a new answer.
+        let Ok(mut guard) = self.current.lock() else {
+            return Login::default();
+        };
+        if let Some((started, finished, value)) = *guard {
+            let reusable = if refresh {
+                started > asked
+            } else {
+                asked.saturating_duration_since(finished) < Duration::from_secs(300)
+            };
+            if reusable {
+                return value;
+            }
+        }
+        let start = reader.clock();
+        let mut value = reader.auth();
+        value.authenticated &= value.available;
+        *guard = Some((start, reader.clock(), value));
+        value
+    }
+}
+
+#[derive(Clone)]
+pub struct Repository {
+    owner: String,
+    name: String,
+}
+impl Repository {
+    pub fn new(owner: &str, name: &str) -> Result<Self, u16> {
+        super::github_pr_preview::Reference::new(owner, name, "1")?;
+        Ok(Self {
+            owner: owner.trim().into(),
+            name: name.trim().into(),
+        })
+    }
+    fn url(&self, number: u64) -> String {
+        format!(
+            "https://github.com/{}/{}/pull/{number}",
+            self.owner, self.name
+        )
+    }
+    fn checked_url(&self, pr: &Value) -> Option<(u64, String)> {
+        let number = pr["number"]
+            .as_u64()
+            .filter(|n| (1..=2147483647).contains(n))?;
+        let expected = self.url(number);
+        let actual = pr["url"].as_str()?.trim_end_matches('/');
+        actual
+            .eq_ignore_ascii_case(&expected)
+            .then_some((number, expected))
+    }
+    pub fn ship_info(&self, reader: &dyn PullReader) -> Value {
+        let login = reader.auth();
+        let ready = login.available && login.authenticated;
+        let pr = if ready {
+            reader.current().and_then(|r| {
+                let (number, url) = self.checked_url(&r)?;
+                Some(json!({"number":number,"url":url,"state":r["state"].as_str()}))
+            })
+        } else {
+            None
+        };
+        json!({"ghReady":ready,"pr":pr})
+    }
+    pub fn pulls(&self, reader: &dyn PullReader, branches: &[String], numbers: &[u64]) -> Value {
+        let mut seen = HashSet::new();
+        let wanted: Vec<_> = branches
+            .iter()
+            .map(String::as_str)
+            .filter(|s| {
+                !s.is_empty()
+                    && s.len() <= 1024
+                    && !s.chars().any(char::is_control)
+                    && seen.insert(*s)
+            })
+            .take(300)
+            .collect();
+        let mut seen = HashSet::new();
+        let requested: Vec<_> = numbers
+            .iter()
+            .copied()
+            .filter(|n| (1..=2147483647).contains(n) && seen.insert(*n))
+            .take(300)
+            .collect();
+        let empty = json!({"ghReady":false,"prs":[]});
+        if wanted.is_empty() && requested.is_empty() {
+            return empty;
+        }
+        let login = reader.auth();
+        if !login.available || !login.authenticated {
+            return empty;
+        }
+        let mut prs = vec![];
+        for batch in wanted.chunks(50) {
+            self.collect(reader, batch, &[], &mut prs);
+        }
+        for batch in requested.chunks(50) {
+            self.collect(reader, &[], batch, &mut prs)
+        }
+        json!({"ghReady":true,"prs":prs})
+    }
+    fn collect(
+        &self,
+        reader: &dyn PullReader,
+        branches: &[&str],
+        numbers: &[u64],
+        out: &mut Vec<Value>,
+    ) {
+        use std::fmt::Write;
+        const FIELDS: &str = "number state isDraft isCrossRepository title url headRefName";
+        let mut query = format!(
+            "query {{ repository(owner: {}, name: {}) {{\n",
+            json!(self.owner),
+            json!(self.name)
+        );
+        for (i, name) in branches.iter().enumerate() {
+            let _=writeln!(query,"b{i}: pullRequests(headRefName: {}, first: 5, orderBy: {{field: CREATED_AT, direction: DESC}}) {{ nodes {{ {FIELDS} }} }}",json!(name));
+        }
+        for (i, n) in numbers.iter().enumerate() {
+            let _ = writeln!(query, "n{i}: pullRequest(number: {n}) {{ {FIELDS} }}");
+        }
+        query.push_str("} }");
+        let Some(response) = reader.query(&PullQuery(query)) else {
+            return;
+        };
+        let repo = &response["data"]["repository"];
+        for (i, branch) in branches.iter().enumerate() {
+            let candidates = &repo[format!("b{i}")]["nodes"];
+            for pr in candidates.as_array().into_iter().flatten().take(5) {
+                if pr["isCrossRepository"] != false || pr["headRefName"] != *branch {
+                    continue;
+                }
+                if let Some(row) = self.badge(pr) {
+                    out.push(row);
+                    break;
+                }
+            }
+        }
+        for (i, n) in numbers.iter().enumerate() {
+            let pr = &repo[format!("n{i}")];
+            if pr["number"].as_u64() == Some(*n) {
+                if let Some(row) = self.badge(pr) {
+                    out.push(row)
+                }
+            }
+        }
+    }
+    fn badge(&self, pr: &Value) -> Option<Value> {
+        let branch = pr["headRefName"].as_str().filter(|s| !s.is_empty())?;
+        let (number, url) = self.checked_url(pr)?;
+        Some(
+            json!({"branch":branch,"draft":pr["isDraft"]==true,"number":number,"url":url,
+            "state":pr["state"].as_str().unwrap_or_default().to_ascii_lowercase(),"title":pr["title"].as_str().unwrap_or_default()}),
+        )
+    }
+}
+
+/// Explicitly configured GitHub CLI. No discovery of a system login,
+/// ambient repository, credentials, or host overrides from a request.
+pub struct GithubCli<'a> {
+    executable: &'a str,
+    repository: String,
+    branch: &'a str,
+    env: BTreeMap<String, String>,
+}
+impl<'a> GithubCli<'a> {
+    pub fn new(
+        executable: &'a str,
+        repository: &Repository,
+        branch: &'a str,
+        profile_home: &Path,
+        token: Option<&str>,
+    ) -> Result<Self, u16> {
+        if !Path::new(executable).is_absolute()
+            || !profile_home.is_absolute()
+            || profile_home.parent().is_none()
+            || branch.len() > 1024
+            || branch.starts_with('-')
+            || branch.chars().any(char::is_control)
+        {
+            return Err(400);
+        }
+        let home = profile_home.to_str().ok_or(400u16)?;
+        let subdir = |name: &str| profile_home.join(name).to_string_lossy().into_owned();
+        let mut env = BTreeMap::from([
+            ("HOME".into(), home.into()),
+            ("GH_HOST".into(), "github.com".into()),
+            ("GH_PROMPT_DISABLED".into(), "1".into()),
+            ("GH_NO_UPDATE_NOTIFIER".into(), "1".into()),
+            ("GH_NO_EXTENSION_UPDATE_NOTIFIER".into(), "1".into()),
+            ("GH_CONFIG_DIR".into(), subdir(".config/gh")),
+            ("GH_CACHE_DIR".into(), subdir(".cache/gh")),
+            ("GH_PAGER".into(), "cat".into()),
+            ("NO_COLOR".into(), "1".into()),
+        ]);
+        if let Some(token) = token {
+            if token.is_empty() || token.chars().any(char::is_control) {
+                return Err(400);
+            }
+            env.insert("GH_TOKEN".into(), token.into());
+        }
+        let repository = format!("{}/{}", repository.owner, repository.name);
+        Ok(Self {
+            executable,
+            repository,
+            branch,
+            env,
+        })
+    }
+    fn run(&self, args: &[&str], timeout: u64) -> Option<String> {
+        let done = crate::utils::git::run_git(
+            args,
+            None,
+            Some(&self.env),
+            Duration::from_secs(timeout),
+            Some(self.executable),
+        )
+        .ok()?;
+        done.status.success().then_some(done.stdout)
+    }
+}
+impl PullReader for GithubCli<'_> {
+    fn auth(&self) -> Login {
+        let available = Path::new(self.executable).is_file();
+        Login {
+            available,
+            authenticated: available
+                && self
+                    .run(&["auth", "status", "--hostname", "github.com"], 10)
+                    .is_some(),
+        }
+    }
+    fn current(&self) -> Option<Value> {
+        if self.branch.is_empty() {
+            return None;
+        }
+        let raw = self.run(
+            &[
+                "pr",
+                "view",
+                "--repo",
+                &self.repository,
+                "--json",
+                "url,state,number,headRefName",
+                "--",
+                self.branch,
+            ],
+            30,
+        )?;
+        let pr: Value = serde_json::from_str(&raw).ok()?;
+        (pr["headRefName"] == self.branch).then_some(pr)
+    }
+    fn query(&self, graphql: &PullQuery) -> Option<Value> {
+        let field = format!("query={}", graphql.as_str());
+        let raw = self.run(
+            &["api", "graphql", "--hostname", "github.com", "-f", &field],
+            30,
+        )?;
+        serde_json::from_str(&raw).ok()
+    }
+}
+impl super::github_pr_preview::Reader for GithubCli<'_> {
+    fn fetch(
+        &self,
+        reference: &super::github_pr_preview::Reference,
+    ) -> super::github_pr_preview::Reply {
+        let endpoint = reference.api_url();
+        let Some(path) = endpoint.strip_prefix("https://api.github.com/") else {
+            return Default::default();
+        };
+        let Ok(done) = crate::utils::git::run_git(
+            &["api", "--hostname", "github.com", "--include", path],
+            None,
+            Some(&self.env),
+            Duration::from_secs(10),
+            Some(self.executable),
+        ) else {
+            return Default::default();
+        };
+        let raw = done.stdout;
+        // run_git normalizes line endings. Restore the header boundary for
+        // the shared parser without changing the JSON body.
+        let Some((head, body)) = raw.split_once("\n\n") else {
+            return Default::default();
+        };
+        let response = format!("{head}\r\n\r\n{body}");
+        super::github_pr_preview::PublicGithub::parse(response.as_bytes()).unwrap_or_default()
+    }
+}

@@ -799,3 +799,177 @@ fn steer_limits_approval_and_cumulative_size() {
     assert_eq!(s.request(&url, AUTH, &data).0, 200);
     assert_eq!(s.request(&url, AUTH, &data).0, 413);
 }
+
+const SSE: &str = "Accept: text/event-stream\r\n";
+fn events_socket(s: &Server, p: &str) -> BufReader<TcpStream> {
+    let mut client = TcpStream::connect(&s.1).unwrap();
+    client
+        .set_read_timeout(Some(Duration::from_secs(4)))
+        .unwrap();
+    write!(
+        client,
+        "GET {p}/events HTTP/1.1\r\nHost: {}\r\n{AUTH}{SSE}Connection: close\r\n\r\n",
+        s.1
+    )
+    .unwrap();
+    let mut lines = BufReader::new(client);
+    let mut header = String::new();
+    while !header.ends_with("\r\n\r\n") {
+        assert!(lines.read_line(&mut header).unwrap() > 0);
+    }
+    assert!(
+        header.contains("200 OK") && header.contains("X-Accel-Buffering: no"),
+        "{header}"
+    );
+    assert_eq!(event_chunk(&mut lines), ": open\n\n");
+    lines
+}
+fn event_chunk(reader: &mut BufReader<TcpStream>) -> String {
+    let mut size = String::new();
+    reader.read_line(&mut size).unwrap();
+    let n = usize::from_str_radix(size.trim(), 16).unwrap();
+    let mut buf = vec![0; n + 2];
+    reader.read_exact(&mut buf).unwrap();
+    assert_eq!(&buf[n..], b"\r\n");
+    String::from_utf8(buf[..n].to_vec()).unwrap()
+}
+
+#[test]
+fn events_live_opens_before_approval_and_streams_completion() {
+    let mut s = Server::start().policy("local-test", ASK, false);
+    let p = steer_path(&s);
+    let mut events = events_socket(&s, &p);
+    let call = json!({"type":"function","id":"1","function":{"name":"todo","arguments":"{}"}});
+    writeln!(
+        s.0.stdin.as_mut().unwrap(),
+        "{}",
+        json!({"role":"assistant","tool_calls":[call]})
+    )
+    .unwrap();
+    let event = event_chunk(&mut events);
+    assert!(event.starts_with("id: 0\n"));
+    let v: Value = serde_json::from_str(
+        event
+            .lines()
+            .nth(1)
+            .unwrap()
+            .strip_prefix("data: ")
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(v["event"], "approval.request");
+    assert_eq!(s.answer(&p, AUTH, &v, "deny"), 200);
+    writeln!(
+        s.0.stdin.as_mut().unwrap(),
+        "{}",
+        json!({"role":"assistant","content":"done"})
+    )
+    .unwrap();
+    let end = event_chunk(&mut events);
+    assert!(
+        end.starts_with("id: 1\n") && end.contains("run.completed") && end.contains("usage"),
+        "{end}"
+    );
+    assert_eq!(event_chunk(&mut events), ": stream closed\n\n");
+    assert_eq!(event_chunk(&mut events), "");
+}
+
+#[test]
+fn events_live_fanout_and_worker_reservation() {
+    let s = Server::start();
+    let p = steer_path(&s);
+    let mut a = events_socket(&s, &p);
+    let mut b = events_socket(&s, &p);
+    assert_eq!(
+        s.request(&format!("{p}/events"), &format!("{AUTH}{SSE}"), "")
+            .0,
+        429
+    );
+    assert_eq!(
+        s.request(&format!("{p}/steer"), AUTH, r#"{"input":"private text"}"#)
+            .0,
+        200
+    );
+    let first = event_chunk(&mut a);
+    assert!(first.contains("run.steered") && !first.contains("private text"));
+    assert_eq!(event_chunk(&mut b), first);
+    assert_eq!(s.request(&format!("{p}/stop"), AUTH, "{}").0, 200);
+    for reader in [&mut a, &mut b] {
+        assert!(event_chunk(reader).contains("run.stopping"));
+        assert!(event_chunk(reader).contains("run.cancelled"));
+        assert_eq!(event_chunk(reader), ": stream closed\n\n");
+    }
+}
+
+#[test]
+fn events_replay_header_wins_and_skips_delivered_frames() {
+    let mut s = Server::start();
+    let p = steer_path(&s);
+    for _ in 0..3 {
+        assert_eq!(
+            s.request(&format!("{p}/steer"), AUTH, r#"{"input":"go"}"#)
+                .0,
+            200
+        );
+    }
+    writeln!(
+        s.0.stdin.as_mut().unwrap(),
+        "{}",
+        json!({"role":"assistant","content":"done"})
+    )
+    .unwrap();
+    let url = format!("{p}/events?last_seq=2");
+    let auth = format!("{AUTH}{SSE}Last-Event-ID: 0\r\n");
+    let (_, _, frames) = s.request(&url, &auth, "");
+    assert_eq!(frames.matches("run.steered").count(), 2, "{frames}");
+    assert!(!frames.contains("id: 0\n"));
+    assert!(frames.contains("id: 3\n") && frames.contains("run.completed"));
+    let frames = s.request(&url, &format!("{AUTH}{SSE}"), "").2;
+    assert!(!frames.contains("run.steered"));
+    assert!(frames.contains("run.completed"));
+    let end = s
+        .request(&url, &format!("{AUTH}{SSE}Last-Event-ID: 3\r\n"), "")
+        .2;
+    assert!(end.contains(": stream closed") && !end.contains("data:"));
+}
+
+#[test]
+fn events_replay_reports_restart_gap_and_honors_auth() {
+    let mut s = Server::start();
+    let p = steer_path(&s);
+    let url = format!("{p}/events");
+    assert_eq!(s.request(&url, SSE, "").0, 401);
+    for _ in 0..2 {
+        assert_eq!(
+            s.request(&format!("{p}/steer"), AUTH, r#"{"text":"msg"}"#)
+                .0,
+            200
+        );
+    }
+    writeln!(
+        s.0.stdin.as_mut().unwrap(),
+        "{}",
+        json!({"role":"assistant","content":"done"})
+    )
+    .unwrap();
+    assert_eq!(s.event(&p, AUTH, 1)["event"], "run.completed");
+    let s = s.restart("local-test");
+    let frames = s
+        .request(&url, &format!("{AUTH}{SSE}Last-Event-ID: 0\r\n"), "")
+        .2;
+    assert!(
+        frames.contains("replay.truncated")
+            && frames.contains("\"oldest_retained_seq\":2")
+            && frames.contains("\"requested_seq\":0"),
+        "{frames}"
+    );
+    assert!(frames.contains("run.completed"));
+    assert!(!s
+        .request(
+            &url,
+            &format!("{AUTH}Accept: text/event-stream;q=0\r\n"),
+            ""
+        )
+        .2
+        .contains(": open"));
+}

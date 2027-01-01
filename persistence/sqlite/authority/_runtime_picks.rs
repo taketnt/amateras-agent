@@ -119,6 +119,13 @@ pub fn policy_in_transaction(
         return Err(refuse("invalid_params"));
     }
     parse_mutation(operation, payload)?;
+    if let Some(expected) = prepared.get("pending_raw") {
+        if meta(db, &format!("{DEFERRED_PICK_PREFIX}{sid}"))?.as_deref()
+            != Some(expected.as_str().ok_or_else(|| refuse("invalid_params"))?)
+        {
+            return Err(refuse("revision_conflict"));
+        }
+    }
     let (target, generation) = commit_policy(db, sid, prepared)?;
     let mut out = json!({"execution_generation":generation});
     let key = format!("{DEFERRED_PICK_PREFIX}{sid}");
@@ -260,14 +267,19 @@ fn record(tx: &Transaction<'_>, key: &str, digest: &str, result: &Object) -> Run
     if !key.starts_with("gateway.mutation.v1.") || digest.is_empty() {
         return Err(refuse("invalid_params"));
     }
-    tx.execute(
-        "INSERT INTO state_meta(key,value) VALUES(?1,?2)",
-        params![
-            key,
-            canonical_dumps(&json!({"digest":digest,"result":result}))
-        ],
-    )
-    .map_err(sql_error)?;
+    if tx
+        .execute(
+            "INSERT INTO state_meta(key,value) VALUES(?1,?2)",
+            params![
+                key,
+                canonical_dumps(&json!({"digest":digest,"result":result}))
+            ],
+        )
+        .map_err(sql_error)?
+        != 1
+    {
+        return Err(refuse("storage_unavailable"));
+    }
     Ok(())
 }
 
@@ -349,7 +361,15 @@ pub fn defer_pick(
     }
     let (revision, generation) = session(tx, sid)?;
     let mut current = Value::Object(deferred_pick(tx, sid)?.map(|v| v.pick).unwrap_or_default());
-    let mut pick = json!({"principal_id":p.principal_id,"request_id":p.request_id,"payload":payload,"application_id":format!("deferred-pick:{}",p.request_id)});
+    // The public request id can already occupy the whole receipt key budget.
+    let app: String = tx
+        .query_row(
+            "SELECT 'deferred-pick:' || lower(hex(randomblob(16)))",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(sql_error)?;
+    let mut pick = json!({"principal_id":p.principal_id,"request_id":p.request_id,"payload":payload,"application_id":app});
     let mut result = json!({"session_id":sid,"operation":operation,"status":"deferred","revision":revision,"execution_generation":generation});
     if operation == "reasoning" {
         if let Some(m) = current.get_mut("payload").and_then(Value::as_object_mut) {
@@ -374,6 +394,9 @@ pub fn defer_pick(
         &format!("{DEFERRED_PICK_PREFIX}{sid}"),
         &canonical_dumps(&current),
     )?;
+    if tx.changes() != 1 {
+        return Err(refuse("storage_unavailable"));
+    }
     let out = object(result)?;
     record(tx, key, digest, &out)?;
     Ok(out)

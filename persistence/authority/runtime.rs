@@ -846,6 +846,36 @@ crate::native::records::snapshot! {
 }
 
 /// Return the policy only while this generation still owns the live projection.
+#[derive(Clone, Copy)]
+pub struct PickScope<'a> {
+    pub epoch: i64,
+    pub profile: &'a str,
+    pub principal: &'a str,
+    pub sid: &'a str,
+}
+pub struct PickState {
+    pub revision: i64,
+    pub generation: i64,
+    pub policy: JsonValue,
+    pub pending: Option<StoredDeferredPick>,
+}
+pub trait DeferredRuntime: PolicyRuntime {
+    fn pick_state(&self, scope: PickScope<'_>) -> Result<PickState, PersistenceError>;
+    fn queue_busy(
+        &self,
+        scope: PickScope<'_>,
+        revision: i64,
+        generation: i64,
+        pick: &DeferredPick,
+    ) -> Result<Object, PersistenceError>;
+    fn settle_pick(
+        &self,
+        scope: PickScope<'_>,
+        state: &PickState,
+        remainder: Option<&Object>,
+    ) -> Result<(), PersistenceError>;
+}
+
 pub trait PolicyRuntime: SessionRuntimeRepository {
     fn current_policy(
         &self,

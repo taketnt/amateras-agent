@@ -106,6 +106,16 @@ pub trait AuthorityHost {
     ) -> SessionResult<SessionRef>;
     fn revision(&self, target: &SessionRef) -> SessionResult<(u64, u64)>;
     fn policy(&self, target: &SessionRef) -> SessionResult<Self::Policy>;
+    /// Local owners with deferred policy support call session_deferred_pick::apply_pending
+    /// here using their authorized connection. Return true to rebuild the batch policy.
+    fn before_local_claim(
+        &self,
+        _target: &SessionRef,
+        _epoch: i64,
+        _reask: bool,
+    ) -> SessionResult<bool> {
+        Ok(false)
+    }
     fn gate(&self) -> AdmissionGate<'_>;
     fn execute(&self, turn: &Turn<'_>) -> TurnResult;
     fn filter(&self, value: &str) -> String;
@@ -190,6 +200,7 @@ pub trait AuthorityHost {
     }
 }
 struct LiveSession {
+    viewer_attached: bool,
     stream: SessionEvents,
     claim: LiveClaim,
     hold: QueueHold,
@@ -249,6 +260,7 @@ impl<'a, R: AdmissionRepository, H: AuthorityHost> SessionAuthority<'a, R, H> {
         self.live.borrow_mut().insert(
             sid.clone(),
             LiveSession {
+                viewer_attached: false,
                 stream,
                 hold,
                 claim: LiveClaim {
@@ -518,13 +530,46 @@ impl<'a, R: AdmissionRepository, H: AuthorityHost> SessionAuthority<'a, R, H> {
             return Ok(None);
         };
         let target = self.target(&sid);
-        let policy = self.host.policy(&target)?;
+        let mut policy = self.host.policy(&target)?;
         let pending = self.pending(&target)?;
         if pending.iter().any(|r| r.status == Status::Unknown) {
             return Err(AuthorityRefusal::new("unknown_execution"));
         }
         if pending.iter().any(|r| r.status == Status::Started) {
             return Ok(None);
+        }
+        if policy.local() {
+            let Some(head) = next_queued(&pending) else {
+                return Ok(None);
+            };
+            let reask = {
+                let mut sessions = self.live.borrow_mut();
+                let live = sessions.get_mut(&sid).ok_or_else(missing)?;
+                if live.claim.executing.is_some()
+                    || live
+                        .hold
+                        .drain_holds_head(self.repo, &sid, Some(head))
+                        .map_err(refusal)?
+                {
+                    return Ok(None);
+                }
+                std::mem::take(&mut live.viewer_attached)
+            };
+            // Publishing a selection can schedule more work. Release the live
+            // borrow before entering the host and check the gate again after.
+            match self.host.before_local_claim(&target, self.epoch, reask) {
+                Ok(true) => policy = self.host.policy(&target)?,
+                Ok(false) => {}
+                Err(e) => {
+                    self.live
+                        .borrow_mut()
+                        .get_mut(&sid)
+                        .ok_or_else(missing)?
+                        .viewer_attached |= reask;
+                    return Err(e);
+                }
+            }
+            db::raise_gate(self.host.gate())?;
         }
         let (claim, compiled) = {
             let mut sessions = self.live.borrow_mut();
@@ -819,6 +864,11 @@ impl<R: AdmissionRepository, H: AuthorityHost> api::SessionAuthority
         if let Some(frames) = replay {
             self.host.deliver_replay(actor, &id, frames)?;
         }
+        self.live
+            .borrow_mut()
+            .get_mut(&target.session_id)
+            .ok_or_else(missing)?
+            .viewer_attached = true;
         self.viewers
             .borrow_mut()
             .insert(id.clone(), (actor.clone(), target.clone()));

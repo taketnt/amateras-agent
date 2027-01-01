@@ -593,7 +593,7 @@ pub trait ResetOwner {
     fn publish_cold_cache(&mut self, sid: &str);
 }
 
-fn mutation_error(err: PersistenceError) -> AuthorityRefusal {
+pub(super) fn mutation_error(err: PersistenceError) -> AuthorityRefusal {
     match err {
         PersistenceError::AuthorityRefusal(e) => e,
         other => AuthorityRefusal::new(other.refusal_reason().unwrap_or("storage_unavailable")),
@@ -1135,6 +1135,17 @@ pub fn policy_session(
     params: &Value,
     host: &mut impl PolicyOwner,
 ) -> ControlResult {
+    policy_session_inner(store, epoch, profile, actor, params, host, None)
+}
+pub(super) fn policy_session_inner(
+    store: &impl PolicyRuntime,
+    epoch: i64,
+    profile: &str,
+    actor: &AuthorityConnection,
+    params: &Value,
+    host: &mut impl PolicyOwner,
+    pending: Option<&str>,
+) -> ControlResult {
     let sid = actor.session(params, "session:read")?;
     actor.session(params, "session:control")?;
     if actor.profile() != profile {
@@ -1153,6 +1164,7 @@ pub fn policy_session(
         capabilities: &["session:control"],
     };
     let mut started = false;
+    let mut resolution_failed = false;
     let response = mutate_session(
         store,
         epoch,
@@ -1167,7 +1179,7 @@ pub fn policy_session(
         |_| false,
         |operation, payload, initial| {
             started = true;
-            prepare_policy(
+            let mut prepared = prepare_policy(
                 host,
                 actor,
                 sid,
@@ -1176,6 +1188,11 @@ pub fn policy_session(
                 initial,
                 servers.as_ref(),
             )
+            .inspect_err(|_| resolution_failed = true)?;
+            if let Some(raw) = pending {
+                prepared["pending_raw"] = json!(raw);
+            }
+            Ok(prepared)
         },
         |_, _| {},
     );
@@ -1185,11 +1202,35 @@ pub fn policy_session(
             matches!(&response,Ok(MutationResponse::Committed(out)) if !out.replayed),
         )
     }
-    let out = match response.map_err(mutation_error)? {
-        MutationResponse::Prepared(v) => return Ok(v),
-        MutationResponse::Committed(out) => out,
+    // Only a rejected selection is terminal. Storage, authorization and
+    // post-commit publication failures must reach the owner unchanged.
+    let out = match response.map_err(mutation_error) {
+        Ok(MutationResponse::Prepared(v)) => return Ok(v),
+        Ok(MutationResponse::Committed(out)) => out,
+        Err(e)
+            if pending.is_some()
+                && resolution_failed
+                && !matches!(
+                    e.reason.as_str(),
+                    "permission_denied"
+                        | "storage_unavailable"
+                        | "session_busy"
+                        | "unknown_execution"
+                        | "revision_conflict"
+                        | "stale_generation"
+                        | "stale_epoch"
+                ) =>
+        {
+            return Ok(
+                json!({"session_id":sid,"operation":op,"status":"refused","reason":e.reason}),
+            )
+        }
+        Err(e) => return Err(e),
     };
     let result = Value::Object(out.result);
+    if result["status"] == "deferred" {
+        return Ok(result);
+    }
     let generation = result["execution_generation"]
         .as_i64()
         .ok_or_else(|| AuthorityRefusal::new("storage_unavailable"))?;

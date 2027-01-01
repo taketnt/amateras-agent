@@ -305,3 +305,211 @@ impl Changes {
         }
     }
 }
+
+/// A file patch is supplied by the host after its path checks. Use
+/// --no-renames when collecting each side so an allowed destination
+/// cannot carry the contents of an excluded source.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Side {
+    Head,
+    Index,
+    Working,
+    New,
+}
+#[derive(Default)]
+pub struct Comparison {
+    counts: BTreeMap<String, (u64, u64)>,
+    patches: BTreeMap<String, String>,
+}
+impl Comparison {
+    pub fn new(stats: &str) -> Self {
+        Self {
+            counts: numstat(stats),
+            patches: BTreeMap::new(),
+        }
+    }
+    pub fn patch(&mut self, path: &str, diff: String) {
+        if self.counts.contains_key(path) {
+            self.patches.insert(path.into(), diff);
+        }
+    }
+}
+#[derive(Default)]
+pub struct Review {
+    revisions: HashMap<String, String>,
+    patches: BTreeMap<Side, BTreeMap<String, String>>,
+    branch: Option<(String, Comparison)>,
+    turns: HashMap<String, Comparison>,
+    recent: String,
+}
+fn valid_revision(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 1024
+        && !name.starts_with('-')
+        && !name.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+impl Review {
+    pub fn set_revision(&mut self, name: &str, sha: &str) -> bool {
+        if !valid_revision(name)
+            || !matches!(sha.len(), 40 | 64)
+            || !sha.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return false;
+        }
+        self.revisions.insert(name.into(), sha.into());
+        true
+    }
+    pub fn revision(&self, name: &str) -> Result<Option<&str>, u16> {
+        let name = if name.is_empty() { "HEAD" } else { name };
+        if !valid_revision(name) {
+            return Err(400);
+        }
+        Ok(self.revisions.get(name).map(String::as_str))
+    }
+    pub fn set_branch(&mut self, base: &str, comparison: Comparison) -> bool {
+        if !valid_revision(base) {
+            return false;
+        }
+        self.branch = Some((base.into(), comparison));
+        true
+    }
+    pub fn set_turn(&mut self, base: &str, comparison: Comparison) -> bool {
+        if !valid_revision(base) {
+            return false;
+        }
+        self.turns.insert(base.into(), comparison);
+        true
+    }
+    pub fn set_recent(&mut self, subjects: &str) {
+        self.recent = subjects
+            .lines()
+            .take(10)
+            .collect::<Vec<_>>()
+            .join("\n")
+            .trim()
+            .to_owned()
+    }
+    pub fn patch(&mut self, side: Side, path: &str, diff: String) {
+        self.patches
+            .entry(side)
+            .or_default()
+            .insert(path.into(), diff);
+    }
+    fn lookup(&self, side: Side, path: &str) -> &str {
+        self.patches
+            .get(&side)
+            .and_then(|p| p.get(path))
+            .map_or("", String::as_str)
+    }
+    /// New files are provided explicitly. Never synthesize a new file
+    /// from a request for a clean or absent tracked path.
+    pub fn diff(&self, side: Side, path: &str) -> &str {
+        let diff = self.lookup(side, path);
+        if matches!(side, Side::Working | Side::Head) && diff.trim().is_empty() {
+            self.lookup(Side::New, path)
+        } else {
+            diff
+        }
+    }
+    pub fn comparison<'a>(
+        &'a self,
+        scope: &str,
+        base: &str,
+    ) -> Result<Option<(&'a str, &'a Comparison)>, u16> {
+        match scope {
+            "branch" => Ok(self.branch.as_ref().map(|(b, c)| (b.as_str(), c))),
+            "lastTurn" if base.is_empty() => Ok(None),
+            "lastTurn" if valid_revision(base) => {
+                Ok(self.turns.get_key_value(base).map(|(b, c)| (b.as_str(), c)))
+            }
+            _ => Err(400),
+        }
+    }
+    pub fn comparison_diff(&self, scope: &str, base: &str, path: &str) -> Result<&str, u16> {
+        Ok(self
+            .comparison(scope, base)?
+            .and_then(|(_, c)| c.patches.get(path))
+            .map_or("", String::as_str))
+    }
+    pub fn list(
+        &self,
+        scope: &str,
+        base: &str,
+        changes: Option<&Changes>,
+        allowed: impl Fn(&str) -> bool,
+    ) -> Result<Value, u16> {
+        let mut files = BTreeMap::new();
+        let mut selected = None;
+        if scope != "uncommitted" {
+            let Some((key, c)) = self.comparison(scope, base)? else {
+                return Ok(json!({"base":null,"files":[]}));
+            };
+            selected = Some(key);
+            for (path, (added, removed)) in &c.counts {
+                if allowed(path) {
+                    files.insert(path.as_str(),json!({"path":path,"added":added,"removed":removed,"status":"M","staged":false}));
+                }
+            }
+        }
+        if scope != "branch" {
+            if let Some(changes) = changes {
+                for row in changes.review["files"].as_array().into_iter().flatten() {
+                    let Some(path) = row["path"].as_str() else {
+                        continue;
+                    };
+                    if (scope == "uncommitted" || row["status"] == "?") && allowed(path) {
+                        files.entry(path).or_insert_with(|| row.clone());
+                    }
+                }
+            }
+        }
+        Ok(json!({"files":files.into_values().collect::<Vec<_>>(),"base":selected}))
+    }
+    pub fn context(&self, changes: Option<&Changes>, allowed: impl Fn(&str) -> bool) -> Value {
+        use std::fmt::Write;
+        const MAX: usize = 120_000;
+        let Some(changes) = changes else {
+            return json!({"diff":"","recent":""});
+        };
+        let side = if changes.status["staged"].as_u64().unwrap_or_default() > 0 {
+            Side::Index
+        } else {
+            Side::Head
+        };
+        let mut text = String::new();
+        let mut length = 0usize;
+        if let Some(parts) = self.patches.get(&side) {
+            for (path, patch) in parts {
+                if !allowed(path) {
+                    continue;
+                }
+                text.extend(patch.chars().take(MAX.saturating_sub(length)));
+                length += patch.chars().count();
+            }
+        }
+        if length > MAX {
+            let _ = writeln!(text, "\n# diff truncated: {} chars omitted", length - MAX);
+        }
+        let mut total = 0;
+        for path in changes.review["files"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|row| row["status"] == "?")
+            .filter_map(|row| row["path"].as_str())
+            .filter(|name| allowed(name))
+        {
+            if total == 0 {
+                text.push_str("\n# New (untracked) files:\n")
+            }
+            if total < 80 {
+                let _ = writeln!(text, "#   {path}");
+            }
+            total += 1
+        }
+        if total > 80 {
+            let _ = writeln!(text, "#   ... {} more omitted", total - 80);
+        }
+        json!({"diff":text,"recent":self.recent})
+    }
+}

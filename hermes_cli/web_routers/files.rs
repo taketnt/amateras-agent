@@ -319,7 +319,7 @@ fn hidden(name: &str) -> bool {
             | "venv"
     )
 }
-fn blocked(path: &Path) -> bool {
+pub(super) fn blocked(path: &Path) -> bool {
     if file_safety::pseudo_filesystem(path) {
         return true;
     }

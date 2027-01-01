@@ -551,3 +551,45 @@ crate::native::inputs::checks! {
         has_active ["active"] truthy,
     }
 }
+
+/// Scan only tool results in the granted profile. JSON array binding keeps
+/// the variable count constant even for large selections. Row order is
+/// significant: the most recent valid announcement supersedes older ones.
+pub(crate) fn visit_pr_outputs(
+    db: &Connection,
+    owner: &str,
+    ids: &[String],
+    mut visit: impl FnMut(&str, &str),
+) -> rusqlite::Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let mut stmt = db.prepare(
+        "SELECT m.session_id,m.body FROM messages m JOIN sessions s ON s.id=m.session_id
+         WHERE m.session_id IN (SELECT value FROM json_each(?1))
+           AND (s.profile_name IS NULL OR s.profile_name=?2)
+           AND s.hidden=0 AND s.archived IN (0,1)
+           AND instr(m.body,'/pull/')>0 ORDER BY m.rowid",
+    )?;
+    let mut rows = stmt.query(params![serde_json::json!(ids).to_string(), owner])?;
+    while let Some(r) = rows.next()? {
+        let value = r.get_ref(1)?;
+        let Ok(bytes) = value.as_bytes() else {
+            continue;
+        };
+        let Ok(doc) = serde_json::from_slice::<Value>(bytes) else {
+            continue;
+        };
+        if doc["role"] != "tool"
+            || doc["display_kind"] == "hidden"
+            || doc["display_metadata"]["model_only"] == true
+            || doc["display_metadata"]["model_only"] == 1
+        {
+            continue;
+        }
+        if let Some(content) = doc["content"].as_str() {
+            visit(&r.get::<_, String>(0)?, content);
+        }
+    }
+    Ok(())
+}

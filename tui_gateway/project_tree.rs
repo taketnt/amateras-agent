@@ -23,7 +23,7 @@ fn components(path: &str) -> impl DoubleEndedIterator<Item = &str> {
 fn base(path: &str) -> &str {
     components(path).next_back().unwrap_or(path)
 }
-fn path_key(path: &str) -> String {
+pub(crate) fn path_key(path: &str) -> String {
     let key = components(path).collect::<Vec<_>>().join("/");
     if path.starts_with("//") || path.starts_with('\\') || path.as_bytes().get(1) == Some(&b':') {
         key.to_lowercase()
@@ -448,4 +448,39 @@ pub(super) fn build_with_repos(
         .flat_map(|n| n["sessionIds"].as_array().into_iter().flatten())
         .collect::<Vec<_>>();
     Ok(json!({"projects":nodes,"active_id":active,"scoped_session_ids":scoped}))
+}
+
+/// Build the compact WebApp tree. The RPC shelf and cursor describe a
+/// single profile and cannot be used for a merged, multi-profile page.
+pub(crate) fn web_tree(
+    projects: &[Value],
+    mut sessions: Vec<Value>,
+    preview_limit: usize,
+    session_limit: usize,
+) -> ControlResult {
+    sessions.retain(visible);
+    order(&mut sessions);
+    let mut seen = BTreeSet::new();
+    sessions.retain(|row| seen.insert(id(row).to_owned()));
+    sessions.truncate(session_limit);
+    let mut tree = build(
+        projects,
+        None,
+        &sessions,
+        &json!({"preview_limit":preview_limit}),
+    )?;
+    if let Some(nodes) = tree["projects"].as_array_mut() {
+        for node in nodes {
+            if let Some(fields) = node.as_object_mut() {
+                for key in ["sessionIds", "hasMore", "nextCursor", "shelfSessions"] {
+                    fields.remove(key);
+                }
+            }
+            if preview_limit == 0 {
+                node["previewSessions"] = json!([])
+            }
+        }
+    }
+    tree["scoped_session_ids"] = json!(sessions.iter().map(id).collect::<Vec<_>>());
+    Ok(tree)
 }

@@ -30,6 +30,16 @@ pub trait Handler {
     fn downstream_mut(&mut self) -> Option<&mut dyn Handler> {
         None
     }
+    fn connection_card(
+        &mut self,
+        a: &AuthorityConnection,
+        method: &str,
+        p: &Value,
+    ) -> super::connector_refusals::Reply {
+        self.downstream_mut()
+            .ok_or(super::connector_refusals::Failure::Unmounted)?
+            .connection_card(a, method, p)
+    }
     fn connector_account(
         &mut self,
         a: &AuthorityConnection,

@@ -9,6 +9,7 @@ pub(crate) trait LocalToolObserver: Send + Sync {
 
 #[derive(Default)]
 pub struct Agent {
+    pub(crate) reply_policy: crate::agent::redact_phone_policy::ReplyPolicy,
     pub(crate) tool_observer: Option<std::sync::Arc<dyn LocalToolObserver>>,
     pub(crate) stream_probe: crate::agent::chat_completion_stream_monitor::ProbeWindow,
     pub plugin_notices: crate::agent::plugin_live_notes::Notices,
@@ -41,6 +42,10 @@ impl Agent {
     /// Normalized failure decisions for the last turn, excluding provider text.
     pub fn provider_failures(&self) -> &[Value] {
         &self.provider_failures
+    }
+    /// Applies to new assistant replies only. Never stored with the conversation.
+    pub fn set_reply_policy(&mut self, policy: crate::agent::redact_phone_policy::ReplyPolicy) {
+        self.reply_policy = policy;
     }
     /// Affects outgoing tool results only. Local recovery history is unchanged.
     pub fn set_result_policy(&mut self, policy: Option<crate::tools::results::ResultPolicy>) {

@@ -91,12 +91,33 @@ impl Policy {
         self.patterns.push(compiled);
         Ok(())
     }
+    /// Scan through invisible separators without changing the spelling
+    /// of clean replies (notably emoji sequences joined by U+200D).
+    pub(super) fn reply_text(&self, raw: &str) -> String {
+        if raw.len() > 8 << 20 {
+            return UNVERIFIED.into();
+        }
+        let Ok(checked) = self.exact.redact_exact_values(raw) else {
+            return UNVERIFIED.into();
+        };
+        let shadow = super::redact_control_split::strip_shadow(&checked);
+        let masked = self.mask_shadow(&shadow);
+        if masked == shadow {
+            checked
+        } else {
+            masked
+        }
+    }
+
     pub fn text(&self, raw: &str) -> String {
         if raw.len() > 8 << 20 {
             return UNVERIFIED.into();
         }
         let shadow = super::redact_control_split::strip_shadow(raw);
-        let Ok(safe) = self.exact.redact_exact_values(&shadow) else {
+        self.mask_shadow(&shadow)
+    }
+    fn mask_shadow(&self, shadow: &str) -> String {
+        let Ok(safe) = self.exact.redact_exact_values(shadow) else {
             return UNVERIFIED.into();
         };
         let mut text = diagnostic(&safe);

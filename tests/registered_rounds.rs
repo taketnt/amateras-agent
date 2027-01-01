@@ -860,3 +860,233 @@ mod deadline_routes {
         }
     }
 }
+
+mod reply_policy {
+    use super::*;
+    use amateras_agent::agent::{redact_phone_policy::ReplyPolicy, redact_vault_values::Vault};
+    fn policy(config: Value) -> ReplyPolicy {
+        let mut vault = Vault::default();
+        assert!(vault.register("sample-value-9876"));
+        ReplyPolicy::new(&config, &vault, &json!({"API_KEY":"second-example-4567"})).unwrap()
+    }
+    #[test]
+    fn stored_and_egress_masks_are_independent() {
+        let p = policy(json!({"security":{"redact_secrets":false}}));
+        let text = "sample-value-9876 +81312345678";
+        assert_eq!(p.redact_assistant_reply(text), text);
+        let outbound = p.redact_for_chat_egress(text);
+        assert!(!outbound.contains("sample-value"));
+        assert!(!outbound.contains("12345678"));
+    }
+    #[test]
+    fn preserve_phones_only_on_explicit_false() {
+        let text = "call +81312345678 with sample-value-9876";
+        for flag in [
+            Value::Null,
+            json!(0),
+            json!("false"),
+            json!(true),
+            json!(false),
+        ] {
+            let p = policy(json!({"security":{"redact_phone_numbers":flag}}));
+            for body in [
+                p.redact_assistant_reply(text),
+                p.redact_for_chat_egress(text),
+            ] {
+                assert_eq!(body.contains("+81312345678"), flag == false);
+                assert!(!body.contains("sample-value"));
+            }
+        }
+    }
+    #[test]
+    fn default_profile_masks_numbers_and_headers() {
+        let out = ReplyPolicy::default()
+            .redact_assistant_reply("call +81312345678\nAuthorization: Bearer aaaabbbbccccdddd");
+        assert!(!out.contains("12345678"));
+        assert!(!out.contains("aaaabbbb"));
+        assert!(out.starts_with("call "));
+    }
+    #[test]
+    fn registry_and_sources_are_scoped() {
+        let p = policy(json!({}));
+        let text = "sample-value-9876 and second-example-4567";
+        let out = p.redact_assistant_reply(text);
+        assert!(!out.contains("sample-value"));
+        assert!(!out.contains("second-example"));
+        assert_eq!(ReplyPolicy::default().redact_assistant_reply(text), text);
+    }
+    #[test]
+    fn invisible_separator_cannot_split_exact_value() {
+        let p = policy(json!({}));
+        assert!(!p
+            .redact_assistant_reply("sample-\u{200b}value-9876")
+            .contains("9876"));
+    }
+    #[test]
+    fn preserve_clean_unicode() {
+        let s = "日本語 👩‍💻 ✈️\n\n  code";
+        assert_eq!(policy(json!({})).redact_assistant_reply(s), s);
+    }
+    #[test]
+    fn oversized_text_is_not_echoed() {
+        let text = "x".repeat((8 << 20) + 1);
+        assert_eq!(
+            ReplyPolicy::default().redact_assistant_reply(&text),
+            amateras_agent::agent::redact::UNVERIFIED
+        );
+    }
+}
+
+mod stored_reply {
+    use super::*;
+    use amateras_agent::agent::{
+        redact_phone_policy::ReplyPolicy,
+        redact_vault_values::Vault,
+        turn_response_check::{TurnReply, REASONING_DEADLINE_EXCEEDED},
+    };
+    const TEXT: &str = "<think>hidden</think>result +81312345678";
+    struct One(Value);
+    impl Provider for One {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            if self.0.is_null() {
+                return Err("unexpected retry".into());
+            }
+            Ok(self.0.take())
+        }
+    }
+    fn reply() -> One {
+        One(json!({"role":"assistant","content":TEXT}))
+    }
+    #[test]
+    fn visible_return_matches_history() {
+        let mut a = Agent::default();
+        let actual = a.turn("input +81312345678", &mut reply(), 1).unwrap();
+        assert_eq!(actual, "result ***");
+        assert_eq!(a.history()[1]["content"], actual);
+        assert_eq!(a.history()[0]["content"], "input +81312345678");
+    }
+    #[test]
+    fn encrypted_reasoning_metadata_survives() {
+        let mut a = Agent::default();
+        let mut p = reply();
+        p.0["reasoning_details"] = json!([{"type":"reasoning.encrypted","data":"opaque"}]);
+        assert_eq!(a.turn("go", &mut p, 1).unwrap(), "result ***");
+        assert_eq!(a.history()[1]["reasoning_details"][0]["data"], "opaque");
+    }
+    #[test]
+    fn interrupted_and_expired_partials_survive_reopen() {
+        for finish in ["interrupted", REASONING_DEADLINE_EXCEEDED] {
+            let db = Db::new();
+            let mut s = db.open("s");
+            let mut p = reply();
+            p.0["finish_reason"] = finish.into();
+            assert!(s.turn("go", &mut p, 1).is_err());
+            drop(s);
+            let s = db.open("s");
+            assert_eq!(s.agent().history()[1]["content"], "result ***");
+        }
+    }
+    #[test]
+    fn tool_narration_is_scrubbed_before_dispatch() {
+        let db = Db::new();
+        let mut s = db.open("s");
+        s.set_registered_tools(Some(bind(vec![echo()]))).unwrap();
+        let mut p = reply();
+        p.0["tool_calls"] = json!([search()]);
+        assert_eq!(
+            s.turn("go", &mut p, 1).unwrap_err(),
+            "step budget exhausted"
+        );
+        drop(s);
+        let s = db.open("s");
+        let row = &s.agent().history()[1];
+        assert_eq!(row["content"], "result ***");
+        assert_eq!(row["tool_calls"][0]["id"], "first");
+        assert_eq!(
+            row["tool_calls"][0]["function"]["arguments"],
+            search()["function"]["arguments"]
+        );
+        assert_eq!(db.slots(), [(0, "first".into())]);
+    }
+    #[test]
+    fn scrub_precedes_tool_marker_detection() {
+        let mut a = agent(bind(vec![echo()]));
+        let mut p = One(
+            json!({"role":"assistant","content":"<think>private</think> [web_search]","tool_calls":[search()]}),
+        );
+        assert!(a.turn("go", &mut p, 1).is_err());
+        assert_eq!(a.history()[1]["content"], "");
+    }
+    #[test]
+    fn resume_masks_answer_and_partial() {
+        for expires in [true, false] {
+            let db = Db::new();
+            let mut s = db.open("s");
+            s.set_registered_tools(Some(bind(vec![echo()]))).unwrap();
+            assert!(s.turn("go", &mut Script::new(vec![search()]), 1).is_err());
+            let mut p = reply();
+            if expires {
+                p.0["finish_reason"] = REASONING_DEADLINE_EXCEEDED.into();
+                assert_eq!(s.resume(&mut p).unwrap_err(), REASONING_DEADLINE_EXCEEDED);
+            } else {
+                assert_eq!(s.resume(&mut p).unwrap(), "result ***");
+            }
+            drop(s);
+            let s = db.open("s");
+            assert_eq!(s.agent().history().last().unwrap()["content"], "result ***");
+        }
+    }
+    #[test]
+    fn profile_does_not_persist_into_new_host() {
+        let db = Db::new();
+        let mut s = db.open("s");
+        let mut vault = Vault::default();
+        vault.register("result");
+        s.set_reply_policy(
+            ReplyPolicy::new(
+                &json!({"security":{"redact_phone_numbers":false}}),
+                &vault,
+                &Value::Null,
+            )
+            .unwrap(),
+        );
+        let answer = s.turn("go", &mut reply(), 1).unwrap();
+        assert!(answer.contains("+81312345678"));
+        assert!(!answer.contains("result"));
+        drop(s);
+        let mut s = db.open("s");
+        assert_eq!(s.agent().history()[1]["content"], answer);
+        assert_eq!(s.turn("again", &mut reply(), 1).unwrap(), "result ***");
+    }
+    #[test]
+    fn response_cannot_change_host_policy() {
+        let mut a = Agent::default();
+        let mut p = reply();
+        p.0["security"] = json!({"redact_secrets":false});
+        assert_eq!(a.turn("go", &mut p, 1).unwrap(), "result ***");
+    }
+    #[test]
+    fn length_stop_masks_recovered_text() {
+        struct Truncate;
+        impl Provider for Truncate {
+            fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+                unreachable!()
+            }
+            fn complete_for_turn(
+                &mut self,
+                _: &[Value],
+                _: &InterruptControl,
+                _: RetryOptions,
+            ) -> Result<TurnReply, String> {
+                TurnReply::from_response(
+                    json!({"role":"assistant","content":"result +81312345678","finish_reason":"length"}),
+                    &json!({}),
+                    &json!({}),
+                )
+            }
+        }
+        let mut a = Agent::default();
+        assert!(a.turn("go", &mut Truncate, 1).is_err());
+        assert_eq!(a.history()[1]["content"], "result ***");
+    }
+}

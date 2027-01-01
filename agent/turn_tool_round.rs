@@ -66,6 +66,9 @@ pub(crate) fn run_tool_round(
     slots: Vec<Slot>,
     mut store: Option<&mut Store>,
 ) -> Result<ToolReply, String> {
+    // Scrub narration before the first durable write and before it can
+    // become a housekeeping answer. Never rewrite arguments or call IDs.
+    agent.reply_policy.scrub_message(&mut msg);
     stage_tool_call_message(&mut msg);
     let calls = msg["tool_calls"]
         .as_array()

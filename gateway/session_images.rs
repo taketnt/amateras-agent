@@ -487,6 +487,53 @@ impl SessionMedia {
         Ok(())
     }
 
+    /// Retain only the named attachments. Check the bytes of the copy as well
+    /// as the source so a staging replacement cannot change the chosen input.
+    pub(crate) fn capture_side(
+        &self,
+        c: &AuthorityConnection,
+        p: &Value,
+        root: &Path,
+        limit: u64,
+    ) -> ControlResult {
+        use super::session_ingress_media::admit_attachments;
+        let sid = c.session(p, "session:submit")?;
+        let prepared = self.prepare(c, p)?;
+        let record = admit_attachments(root, &self.cache, &prepared["attachments"], limit, None)?;
+        for (reference, mime) in record["attachments_v1"]["media"]
+            .as_array()
+            .ok_or_else(invalid)?
+            .iter()
+            .zip(
+                record["attachments_v1"]["media_types"]
+                    .as_array()
+                    .ok_or_else(invalid)?,
+            )
+        {
+            let path = Path::new(text(&reference["path"])?);
+            let ext = path
+                .extension()
+                .and_then(|s| s.to_str())
+                .ok_or_else(invalid)?;
+            let bytes = read_staged(
+                path,
+                &root.join(text(&reference["sha256"])?),
+                reference["size"].as_u64().ok_or_else(invalid)?,
+            )?;
+            let name = address(
+                c.profile(),
+                sid,
+                &bytes,
+                !text(mime)?.starts_with("image/"),
+                ext,
+            );
+            if path.file_name().and_then(|v| v.to_str()) != Some(&name) {
+                return Err(denied());
+            }
+        }
+        Ok(record)
+    }
+
     /// Convert approved web paths into the same immutable references as
     /// inline uploads. The host can pass these to admit_attachments.
     pub fn prepare(&self, c: &AuthorityConnection, p: &Value) -> ControlResult {

@@ -382,6 +382,19 @@ impl AuthorityConnection {
 }
 
 impl AuthorityConnection {
+    pub fn request_viewer<'a>(
+        &self,
+        scope: &'a super::session_server_requests::Scope,
+        transport: u64,
+    ) -> super::session_server_requests::Viewer<'a> {
+        super::session_server_requests::Viewer {
+            scope,
+            transport,
+            attached: self.profile() == scope.profile
+                && self.subscriptions.contains_key(&scope.session),
+            respond: self.allows("session:respond"),
+        }
+    }
     /// The host supplies the attached stream incarnation, never a client-provided generation.
     pub fn lock_answer(
         &self,
@@ -392,13 +405,7 @@ impl AuthorityConnection {
     ) -> ControlResult {
         self.authorize("session:respond", params)?;
         fields(params, &["profile", "request_id", "question_id", "answer"])?;
-        let viewer = super::session_server_requests::Viewer {
-            scope,
-            transport,
-            attached: self.profile() == scope.profile
-                && self.subscriptions.contains_key(&scope.session),
-            respond: self.allows("session:respond"),
-        };
+        let viewer = self.request_viewer(scope, transport);
         super::session_clarify_lock::clarify_lock(requests, &viewer, params)
             .map_err(AuthorityRefusal::new)
     }

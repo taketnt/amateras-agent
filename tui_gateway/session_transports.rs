@@ -14,6 +14,8 @@ use crate::gateway::{
 use serde_json::{json, Value};
 use std::path::Path;
 pub struct Transport {
+    pub(super) delivered_batches:
+        std::collections::HashMap<String, (u64, std::collections::HashSet<String>)>,
     pub(super) pdf: std::collections::HashMap<String, PdfAttachments>,
     pub(super) side: std::collections::HashMap<String, SideQueue>,
     pub(super) media: std::collections::HashMap<String, SessionMedia>,
@@ -39,6 +41,7 @@ impl Transport {
             .check_output(&description)
             .map_err(|_| invalid())?;
         Ok(Self {
+            delivered_batches: Default::default(),
             pdf: Default::default(),
             side: Default::default(),
             media: Default::default(),
@@ -184,6 +187,7 @@ impl Transport {
         self.actor.draining = enabled
     }
     pub fn close(&mut self) {
+        self.delivered_batches.clear();
         self.pdf.clear();
         self.side.clear();
         self.media.clear();

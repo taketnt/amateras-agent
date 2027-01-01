@@ -22,6 +22,9 @@ pub enum Outgoing {
     },
 }
 pub trait Handler {
+    fn clarifications(&self, _actor: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        None
+    }
     /// Sessionless profile access is opt-in. Do not call a session handler
     /// with a fabricated or empty session identifier.
     fn profile_preference(
@@ -73,6 +76,9 @@ impl<'a, H: Handler> WithDiscovery<'a, H> {
     }
 }
 impl<H: Handler> Handler for WithDiscovery<'_, H> {
+    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        self.host.clarifications(a)
+    }
     fn owns(&self, actor: &AuthorityConnection, sid: &str) -> bool {
         self.host.owns(actor, sid)
     }
@@ -237,6 +243,9 @@ impl<H: QueueHost, R: AdmissionRepository> WithQueue<'_, H, R> {
     }
 }
 impl<H: QueueHost, R: AdmissionRepository> Handler for WithQueue<'_, H, R> {
+    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        self.host.clarifications(a)
+    }
     fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
         self.host.owns(a, sid)
     }
@@ -455,6 +464,9 @@ impl<H: RecoveryHost, R: AdmissionRepository> WithRecovery<'_, H, R> {
     }
 }
 impl<H: RecoveryHost, R: AdmissionRepository> Handler for WithRecovery<'_, H, R> {
+    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        self.inner.clarifications(a)
+    }
     fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
         self.inner.owns(a, sid)
     }
@@ -490,5 +502,210 @@ impl<H: RecoveryHost, R: AdmissionRepository> Handler for WithRecovery<'_, H, R>
     }
     fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
         self.inner.answer(a, answer)
+    }
+}
+
+use crate::gateway::{
+    session_pending_controls::{PendingControls, Response},
+    session_server_requests::{Scope, ServerRequests},
+};
+use std::sync::Mutex;
+
+/// One viewer of an owner-maintained batch. The mutex is never held
+/// while talking to the client or resolving a local approval.
+#[derive(Clone, Copy)]
+pub struct Clarifications<'a> {
+    pub scope: &'a Scope,
+    pub transport: u64,
+    pub requests: &'a Mutex<ServerRequests>,
+}
+impl Clarifications<'_> {
+    fn lock(&self) -> ControlResult<std::sync::MutexGuard<'_, ServerRequests>> {
+        self.requests
+            .lock()
+            .map_err(|_| AuthorityRefusal::new("runtime_unavailable"))
+    }
+    pub fn open(&self, a: &AuthorityConnection) -> ControlResult<Vec<Value>> {
+        let viewer = a.request_viewer(self.scope, self.transport);
+        Ok(self.lock()?.open_requests(&viewer))
+    }
+    pub fn answer(&self, a: &AuthorityConnection, frame: &Value) -> ControlResult<bool> {
+        let viewer = a.request_viewer(self.scope, self.transport);
+        Ok(self.lock()?.resolve_checked(&viewer, frame))
+    }
+    pub fn lock_answer(&self, a: &AuthorityConnection, params: &Value) -> ControlResult {
+        let mut requests = self.lock()?;
+        a.lock_answer(&mut requests, self.scope, self.transport, params)
+    }
+}
+
+/// The owner checks the current stream incarnation and arbitrates races
+/// with native UI responses on the same prompt. Never resolve by FIFO.
+pub trait PromptResolver {
+    fn current(&self, scope: &Scope, generation: i64) -> bool;
+    fn pending(&self, id: &str) -> bool;
+    fn resolve(
+        &mut self,
+        subject: &str,
+        sid: &str,
+        generation: i64,
+        id: &str,
+        response: Response<'_>,
+    ) -> ControlResult<bool>;
+}
+pub struct WithPrompts<'a, H, P> {
+    pub host: &'a mut H,
+    pub prompts: &'a mut PendingControls,
+    pub resolver: &'a mut P,
+    pub batches: Clarifications<'a>,
+    pub now: f64,
+}
+impl<H: Handler, P: PromptResolver> WithPrompts<'_, H, P> {
+    fn check(&self, a: &AuthorityConnection) -> ControlResult<()> {
+        let scope = self.batches.scope;
+        if scope.profile != a.profile() || scope.session != self.prompts.session() {
+            return Err(denied());
+        }
+        self.host.owner(a, &scope.session)?;
+        if !self.resolver.current(scope, self.prompts.generation()) {
+            return Err(stale());
+        }
+        Ok(())
+    }
+    fn respond(&mut self, a: &AuthorityConnection, kind: &str, p: &Value) -> ControlResult {
+        self.check(a)?;
+        let cap = if kind == "approval" {
+            "session:approve"
+        } else {
+            "session:respond"
+        };
+        a.session(p, cap)?;
+        let id = text(&p["prompt_id"])?;
+        if let Some((generation, deadline)) = self.prompts.restored_window(id) {
+            if kind != "clarify" || p["execution_generation"] != generation {
+                return Err(stale());
+            }
+            a.session(p, "session:submit")?;
+            if !self.now.is_finite()
+                || p["answer"]
+                    .as_str()
+                    .is_none_or(|s| s.chars().count() > 16384)
+            {
+                return Err(invalid());
+            }
+            if deadline.is_some_and(|d| self.now >= d) {
+                self.prompts.settle_restored(generation, Some(id));
+                return Err(stale());
+            }
+            // The durable ledger, not the live resolver, decides whether
+            // this reply needs to be admitted as a new input.
+            let result = self.host.call(a, "clarify.respond", p)?;
+            if result["prompt_id"] != id
+                || !matches!(
+                    result["status"].as_str(),
+                    Some("resolved" | "already_resolved")
+                )
+            {
+                return Err(invalid());
+            }
+            self.prompts.settle_restored(generation, Some(id));
+            return Ok(result);
+        }
+        if p["execution_generation"] != self.prompts.generation() {
+            return Err(stale());
+        }
+        self.prompts
+            .snapshot(self.now, |id| self.resolver.pending(id))?;
+        self.prompts
+            .respond(a, kind, p, self.now, |user, sid, g, id, answer| {
+                self.resolver.resolve(user, sid, g, id, answer)
+            })
+    }
+    fn resume(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        let mut out = self.host.call(a, "session.resume", p)?;
+        self.check(a)?;
+        if out["session_id"] != self.prompts.session()
+            || out["execution_generation"] != self.prompts.generation()
+        {
+            return Err(stale());
+        }
+        let active = self
+            .prompts
+            .snapshot(self.now, |id| self.resolver.pending(id))?;
+        let rows = out["prompts"].as_array_mut().ok_or_else(invalid)?;
+        // Rebuild live rows from the current table. Restored questions
+        // remain owned by the recovery path until that path settles them.
+        let mut seen = std::collections::BTreeSet::new();
+        rows.retain_mut(|row| {
+            let Some(id) = row["prompt_id"].as_str().map(str::to_owned) else {
+                return false;
+            };
+            if seen.contains(&id) || !self.prompts.restore_question(row, self.now) {
+                return false;
+            }
+            seen.insert(id.clone());
+            if let Some((_, Some(d))) = self.prompts.restored_window(&id) {
+                row["deadline_at"] = Value::from(d);
+                row["remaining_s"] = Value::from(d - self.now);
+            }
+            true
+        });
+        for mut row in active {
+            if let Some(obj) = row.as_object_mut() {
+                // These are available on the event, but not on the v1 resume card.
+                obj.remove("runs_on");
+                obj.remove("boundary");
+                if let Some(seconds) = obj.get("timeout_s").and_then(Value::as_f64) {
+                    if seconds.fract() == 0.0 && seconds < i64::MAX as f64 {
+                        obj.insert("timeout_s".into(), Value::from(seconds as i64));
+                    } else {
+                        obj.remove("timeout_s");
+                    }
+                }
+            }
+            rows.push(row)
+        }
+        Ok(out)
+    }
+}
+impl<H: Handler, P: PromptResolver> Handler for WithPrompts<'_, H, P> {
+    fn clarifications(&self, a: &AuthorityConnection) -> Option<Clarifications<'_>> {
+        self.check(a).ok().map(|_| self.batches)
+    }
+    fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
+        self.host.owns(a, sid)
+    }
+    fn owner(&self, a: &AuthorityConnection, sid: &str) -> ControlResult<()> {
+        self.host.owner(a, sid)
+    }
+    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
+        self.host.accepts(a, m)
+    }
+    fn call(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        if m == "clarify.lock" {
+            self.check(a)?;
+            return self.batches.lock_answer(a, p);
+        }
+        if p["session_id"] == self.batches.scope.session {
+            match m {
+                "session.resume" => return self.resume(a, p),
+                "approval.respond" => return self.respond(a, "approval", p),
+                "clarify.respond" => return self.respond(a, "clarify", p),
+                _ => (),
+            }
+        }
+        self.host.call(a, m, p)
+    }
+    fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.host.profile_preference(a, m, p)
+    }
+    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
+        self.host.next_outgoing(a)
+    }
+    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
+        self.host.activity(a, p)
+    }
+    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
+        self.host.answer(a, answer)
     }
 }

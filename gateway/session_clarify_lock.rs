@@ -16,6 +16,9 @@ pub fn clarify_lock(
         Some(v @ (Value::Null | Value::String(_))) => v.clone(),
         Some(v) => json!(v.to_string()),
     };
+    if answer.as_str().is_some_and(|s| s.chars().count() > 16384) {
+        return Err("invalid_params");
+    }
     Ok(
         match requests.lock_answer(viewer, id("request_id")?, id("question_id")?, answer)? {
             None => json!({"status":"expired"}),

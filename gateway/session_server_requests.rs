@@ -86,6 +86,55 @@ impl ServerRequests {
         self.open.push(p);
         Ok((frame, rx))
     }
+    /// A reply can arrive from a newly attached viewer after a replay.
+    /// A decline, unlike an answer, counts only for an original recipient.
+    pub fn resolve_checked(&mut self, viewer: &Viewer<'_>, frame: &Value) -> bool {
+        if frame["jsonrpc"] != "2.0"
+            || !is_response_frame(frame)
+            || frame.get("result").is_some() == frame.get("error").is_some()
+        {
+            return false;
+        }
+        let Some(p) = self
+            .open
+            .iter()
+            .find(|p| frame["id"] == p.id && viewer.may_settle(&p.scope))
+        else {
+            return false;
+        };
+        if let Some(error) = frame.get("error") {
+            if !error["code"].is_i64() {
+                return false;
+            }
+        } else {
+            let r = &frame["result"];
+            if !r.is_object()
+                || r.as_object().is_some_and(|m| {
+                    m.keys()
+                        .any(|k| !matches!(k.as_str(), "answers" | "outcome"))
+                })
+                || !(r["outcome"].is_null()
+                    || matches!(
+                        r["outcome"].as_str(),
+                        Some("submitted" | "cancelled" | "timed_out")
+                    ))
+            {
+                return false;
+            }
+            if !r["answers"].is_null() {
+                let Some(answers) = r["answers"].as_object() else {
+                    return false;
+                };
+                if answers.iter().any(|(id, v)| {
+                    !p.ids.contains(id)
+                        || !(v.is_null() || v.as_str().is_some_and(|s| s.chars().count() <= 16384))
+                }) {
+                    return false;
+                }
+            }
+        }
+        self.resolve(viewer, frame)
+    }
     pub fn open_requests(&self, viewer: &Viewer<'_>) -> Vec<Value> {
         self.open
             .iter()

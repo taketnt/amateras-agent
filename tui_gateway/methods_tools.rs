@@ -11,6 +11,7 @@ use crate::{
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 pub struct Discovery<'a> {
+    skills: Option<(&'a mut LiveSkills, &'a mut dyn SkillOwner)>,
     workspace: Option<&'a std::path::Path>,
     index: super::methods_complete_helpers::FileIndex,
     subject: &'a str,
@@ -32,6 +33,7 @@ impl<'a> Discovery<'a> {
         enabled: &'a Names,
     ) -> Self {
         Self {
+            skills: None,
             workspace: None,
             index: Default::default(),
             subject,
@@ -42,6 +44,38 @@ impl<'a> Discovery<'a> {
             visible,
             enabled,
         }
+    }
+    pub fn with_skills(
+        mut self,
+        live: &'a mut LiveSkills,
+        owner: &'a mut dyn SkillOwner,
+    ) -> ControlResult<Self> {
+        if self.profile != live.scope.profile
+            || self.subject != live.scope.subject
+            || self.session != Some(live.scope.session.as_str())
+        {
+            return Err(denied());
+        }
+        self.skills = Some((live, owner));
+        Ok(self)
+    }
+    pub(super) fn rescan(
+        &mut self,
+        a: &AuthorityConnection,
+        p: &Value,
+        check: impl Fn() -> ControlResult<()>,
+    ) -> ControlResult {
+        crate::gateway::session_ancillary::reload_skills(a, p, |sid| {
+            if !self.owns(a, sid) {
+                return Err(denied());
+            }
+            check()?;
+            let (live, owner) = self
+                .skills
+                .as_mut()
+                .ok_or_else(|| AuthorityRefusal::new("unknown_method"))?;
+            live.reload(a, *owner, check)
+        })
     }
     /// Host-supplied frozen session policy only. Never trust the composer's cwd.
     pub fn with_workspace(mut self, cwd: &'a std::path::Path, terminal: &Value) -> Self {
@@ -141,6 +175,9 @@ pub(super) fn discovery_method(method: &str) -> bool {
     )
 }
 impl Handler for Discovery<'_> {
+    fn reload_skills(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
+        self.rescan(a, p, || Ok(()))
+    }
     fn owns(&self, actor: &AuthorityConnection, sid: &str) -> bool {
         self.bound(actor) && !sid.is_empty() && self.session == Some(sid)
     }
@@ -156,9 +193,15 @@ impl Handler for Discovery<'_> {
         {
             return Err(denied());
         }
+        let catalog = match (&self.skills, method) {
+            (Some((live, owner)), "commands.catalog" | "complete.slash" | "command.resolve") => {
+                live.check(actor, *owner)?;
+                &live.catalog
+            }
+            _ => self.catalog,
+        };
         match method {
-            "command.resolve" => self
-                .catalog
+            "command.resolve" => catalog
                 .resolve(p["name"].as_str().ok_or_else(invalid)?)
                 .ok_or_else(|| AuthorityRefusal::new("unknown_command")),
             "complete.path" => crate::gateway::session_complete_path::complete_path(
@@ -168,9 +211,9 @@ impl Handler for Discovery<'_> {
                 |root, word| methods_complete::path_completion_items(root, word, &mut self.index),
             )
             .map_err(AuthorityRefusal::new),
-            "commands.catalog" => Ok(self.catalog.describe()),
+            "commands.catalog" => Ok(catalog.describe()),
             "complete.slash" => Ok(methods_complete::slash_with_tools(
-                self.catalog,
+                catalog,
                 p["text"].as_str().unwrap_or_default(),
                 || {
                     let mut c =
@@ -189,5 +232,138 @@ impl Handler for Discovery<'_> {
             )),
             _ => Ok(self.tools(method)),
         }
+    }
+}
+
+use crate::agent::skill_commands::{diff_command_snapshots, Invocation, SkillIndex, SkillInputs};
+
+/// All identity fields originate in the session owner. The generation must
+/// change when the project, profile or skill access policy changes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SkillScope {
+    pub subject: String,
+    pub profile: String,
+    pub session: String,
+    pub generation: u64,
+    pub platform: String,
+    pub project: Option<std::path::PathBuf>,
+}
+pub trait SkillOwner {
+    fn current(&self, scope: &SkillScope) -> bool;
+    /// Return freshly authorized directories and enabled plugins without
+    /// consulting a previous command scan.
+    fn inputs(&mut self, scope: &SkillScope) -> ControlResult<SkillInputs>;
+    fn usage(&self, _scope: &SkillScope, _name: &str) -> u64 {
+        0
+    }
+    fn origin(&self, _scope: &SkillScope, _name: &str) -> Option<String> {
+        None
+    }
+}
+pub struct LiveSkills {
+    scope: SkillScope,
+    catalog: Catalog,
+    index: SkillIndex,
+    revision: u64,
+}
+impl LiveSkills {
+    /// Seed with the last displayed command catalog for this scope, or a
+    /// built-in catalog on first use. Only scanned targets are invocable.
+    pub fn new(scope: SkillScope, catalog: Catalog) -> ControlResult<Self> {
+        if [
+            &scope.session,
+            &scope.profile,
+            &scope.subject,
+            &scope.platform,
+        ]
+        .iter()
+        .any(|s| s.trim().is_empty())
+            || scope.project.as_ref().is_some_and(|p| !p.is_absolute())
+        {
+            return Err(invalid());
+        }
+        Ok(Self {
+            scope,
+            catalog,
+            index: SkillIndex::default(),
+            revision: 0,
+        })
+    }
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+    fn check(&self, a: &AuthorityConnection, owner: &dyn SkillOwner) -> ControlResult<()> {
+        let s = &self.scope;
+        if a.profile() != s.profile || a.subject() != s.subject {
+            return Err(denied());
+        }
+        a.session(&json!({"session_id":s.session}), "session:read")?;
+        if !owner.current(s) {
+            return Err(AuthorityRefusal::new("stale_generation"));
+        }
+        Ok(())
+    }
+    pub fn invoke(
+        &self,
+        a: &AuthorityConnection,
+        owner: &dyn SkillOwner,
+        line: &str,
+    ) -> ControlResult<Option<Invocation>> {
+        self.check(a, owner)?;
+        a.authorize("session:submit", &json!({}))?;
+        let result = self.index.invoke(line, Some(&self.scope.session));
+        self.check(a, owner)?;
+        Ok(result)
+    }
+    fn reload(
+        &mut self,
+        a: &AuthorityConnection,
+        owner: &mut dyn SkillOwner,
+        check: impl Fn() -> ControlResult<()>,
+    ) -> ControlResult {
+        self.check(a, owner)?;
+        let mut inputs = owner.inputs(&self.scope)?;
+        if inputs.roots.cwd != self.scope.project
+            || inputs
+                .availability
+                .platform
+                .as_ref()
+                .is_some_and(|v| v != &self.scope.platform)
+        {
+            return Err(denied());
+        }
+        inputs.availability.platform = Some(self.scope.platform.clone());
+        let mut next = self.catalog.without_skills();
+        inputs
+            .reserved
+            .extend(next.canonical.keys().map(|k| k[1..].to_owned()));
+        let index = SkillIndex::scan(&inputs).map_err(|e| match e.kind() {
+            std::io::ErrorKind::PermissionDenied => denied(),
+            _ => AuthorityRefusal::new("storage_unavailable"),
+        })?;
+        for (name, desc, plugin) in index.entries() {
+            let origin = owner.origin(&self.scope, name).unwrap_or_else(|| {
+                if plugin {
+                    "plugin".into()
+                } else {
+                    "local".into()
+                }
+            });
+            if !next.skill(name, desc, owner.usage(&self.scope, name), &origin) {
+                return Err(invalid());
+            }
+        }
+        let snapshot = index.snapshot();
+        let mut diff = diff_command_snapshots(&self.catalog.skill_snapshot(), &snapshot);
+        diff["commands"] = json!(snapshot.len());
+        let revision = self.revision.checked_add(1).ok_or_else(invalid)?;
+        // A scan may span a revocation or a workspace change. Publish only
+        // after the host and stream both still vouch for this session.
+        check()?;
+        self.check(a, owner)?;
+        self.catalog = next;
+        self.index = index;
+        self.revision = revision;
+        Ok(diff)
     }
 }

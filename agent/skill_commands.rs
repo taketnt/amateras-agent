@@ -50,6 +50,17 @@ pub struct Invocation {
     pub stable_prefix: Option<String>,
 }
 impl Invocation {
+    fn with_instruction(mut self, rest: &str) -> Option<Self> {
+        if self.loaded.is_empty() {
+            return None;
+        }
+        if !rest.is_empty() {
+            self.message.push_str("\n\nThe user has provided the following instruction alongside the skill invocation: ");
+            self.stable_prefix = Some(self.message.clone());
+            self.message.push_str(rest)
+        }
+        Some(self)
+    }
     pub fn register_prefix(&self, prefixes: &StablePrefixes) {
         if let Some(prefix) = self
             .stable_prefix
@@ -118,16 +129,7 @@ impl<'a> Commands<'a> {
     pub fn invoke(&self, line: &str, session: Option<&str>) -> Option<Invocation> {
         let (keys, rest) = self.split_stacked(line);
         let names = keys.iter().map(|k| self.keys[*k].0);
-        let mut result = self.preload(names, session);
-        if result.loaded.is_empty() {
-            return None;
-        }
-        if !rest.is_empty() {
-            result.message.push_str("\n\nThe user has provided the following instruction alongside the skill invocation: ");
-            result.stable_prefix = Some(result.message.clone());
-            result.message.push_str(rest)
-        }
-        Some(result)
+        self.preload(names, session).with_instruction(rest)
     }
     pub fn preload<'b>(
         &self,
@@ -322,4 +324,180 @@ crate::native::inputs::normalized! {
     Entry {
         name_strip ["name"] trim true true => "",
     }
+}
+
+/// Approved skill inputs for a single profile and project. Plugin directories
+/// come from the enabled plugin inventory, never from slash command arguments.
+pub struct SkillInputs {
+    pub roots: super::skill_utils::Roots,
+    pub availability: super::skill_utils::Availability,
+    pub plugins: BTreeMap<String, std::path::PathBuf>,
+    pub disabled_plugins: BTreeSet<String>,
+    pub interactive: bool,
+    pub reserved: BTreeSet<String>,
+}
+impl SkillInputs {
+    pub fn local(roots: super::skill_utils::Roots) -> Self {
+        Self {
+            roots,
+            availability: Default::default(),
+            plugins: Default::default(),
+            disabled_plugins: Default::default(),
+            interactive: false,
+            reserved: Default::default(),
+        }
+    }
+}
+
+struct Target {
+    source: usize,
+    identifier: String,
+    display: String,
+    description: String,
+}
+
+/// A complete scan is staged before publication. The command map and the
+/// catalogs it addresses always belong to the same scan.
+#[derive(Default)]
+pub struct SkillIndex {
+    sources: Vec<Catalog>,
+    commands: BTreeMap<String, Target>,
+}
+
+impl SkillIndex {
+    pub fn scan(input: &SkillInputs) -> std::io::Result<Self> {
+        let filesystem = Catalog::scan(&input.roots, &input.availability)?;
+        let mut commands = BTreeMap::new();
+        for (key, (name, description)) in Commands::scan(&filesystem, &input.reserved).keys {
+            let Some(identifier) = filesystem
+                .resolve(name)
+                .ok()
+                .and_then(|s| s.load_name.clone())
+            else {
+                continue;
+            };
+            if key.len() > 129 {
+                continue;
+            }
+            commands.insert(
+                key,
+                Target {
+                    source: 0,
+                    identifier,
+                    display: name.into(),
+                    description,
+                },
+            );
+        }
+        let mut sources = vec![filesystem];
+        if input.interactive {
+            let reserved: BTreeSet<_> = input
+                .reserved
+                .iter()
+                .map(|s| s.trim_start_matches('/').to_lowercase())
+                .collect();
+            for (plugin, path) in &input.plugins {
+                if input.disabled_plugins.contains(plugin) || !valid_part(plugin) {
+                    continue;
+                }
+                let catalog =
+                    Catalog::scan(&super::skill_utils::Roots::local(path), &input.availability)?;
+                for skill in catalog
+                    .visible()
+                    .filter(|s| s.status == Status::Unique && valid_part(&s.name))
+                {
+                    let qualified = format!("{plugin}:{}", skill.name);
+                    let lower = qualified.to_lowercase();
+                    if lower.len() > 128
+                        || reserved.contains(&lower)
+                        || input.availability.disabled.contains(&qualified)
+                        || input.availability.revoked.contains(&qualified)
+                    {
+                        continue;
+                    }
+                    let Some(identifier) = skill.load_name.clone() else {
+                        continue;
+                    };
+                    let description = if skill.description.is_empty() {
+                        format!("Invoke the {qualified} plugin skill")
+                    } else {
+                        skill.description.clone()
+                    };
+                    commands.entry(format!("/{lower}")).or_insert(Target {
+                        source: sources.len(),
+                        identifier,
+                        display: qualified,
+                        description,
+                    });
+                }
+                sources.push(catalog);
+            }
+        }
+        Ok(Self { sources, commands })
+    }
+    pub fn snapshot(&self) -> Snapshot {
+        self.commands
+            .iter()
+            .map(|(key, t)| (key[1..].into(), t.description.clone()))
+            .collect()
+    }
+    pub fn entries(&self) -> impl Iterator<Item = (&str, &str, bool)> {
+        self.commands
+            .iter()
+            .map(|(key, t)| (&key[1..], t.description.as_str(), t.source != 0))
+    }
+    pub fn resolve(&self, word: &str) -> Option<&str> {
+        let exact = format!("/{}", word.trim_start_matches('/').to_lowercase());
+        self.commands
+            .get_key_value(&exact)
+            .or_else(|| self.commands.get_key_value(&exact.replace('_', "-")))
+            .map(|(k, _)| k.as_str())
+    }
+    /// File content is read and vetted again at invocation. A changed file
+    /// cannot run under the description published by an earlier scan.
+    pub fn invoke(&self, line: &str, session: Option<&str>) -> Option<Invocation> {
+        let mut rest = line.trim();
+        let mut seen = BTreeSet::new();
+        let mut result = Invocation::default();
+        let mut blocks = vec![];
+        let mut bytes = 0;
+        while seen.len() < 5 && rest.starts_with('/') {
+            let (token, tail) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+            let Some(key) = self.resolve(token) else {
+                break;
+            };
+            if !seen.insert(key) {
+                break;
+            }
+            let target = &self.commands[key];
+            match load(
+                &self.sources[target.source],
+                &target.identifier,
+                session,
+                true,
+            ) {
+                Ok(body) if bytes + body.len() <= 8 * 1024 * 1024 => {
+                    bytes += body.len();
+                    result.loaded.push(target.display.clone());
+                    blocks.push(format!("## {}\n\n{body}", target.display));
+                }
+                _ => result.missing.push(target.display.clone()),
+            }
+            rest = tail.trim_start();
+        }
+        if blocks.is_empty() {
+            return None;
+        }
+        result.message = format!(
+            "Skills loaded: {}\n\n{}",
+            result.loaded.join(", "),
+            blocks.join("\n\n")
+        );
+        result.with_instruction(rest)
+    }
+}
+fn valid_part(name: &str) -> bool {
+    super::skill_utils::valid_identifier(name)
+        && !name.contains('/')
+        && !name.chars().any(char::is_whitespace)
 }

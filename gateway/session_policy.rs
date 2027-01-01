@@ -296,6 +296,20 @@ pub fn build_policy(
         }
     }
     let mut tools = resolve_tools(params, &config, safe)?;
+    if !obj.contains_key("toolsets") && matches!(source, "tui" | "gui") {
+        use crate::tools::toolsets::{strings, CLIENT_SURFACE_TOOLSETS};
+        let disabled = strings(&config["agent"]["disabled_toolsets"]);
+        for group in CLIENT_SURFACE_TOOLSETS {
+            if source != "gui" && group != "project" {
+                continue;
+            }
+            if group != "desktop_ui" && disabled.contains(group) {
+                tools.retain(|t| t != group);
+            } else {
+                tools.push(group.into());
+            }
+        }
+    }
     tools.sort();
     tools.dedup();
     let mut request = sanitized(params);

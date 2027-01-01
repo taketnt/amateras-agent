@@ -158,6 +158,11 @@ pub fn policy_in_transaction(
                 out["effort"] = v.clone();
             }
         }
+        // Typed commands run before a durable selection. That selection's
+        // own level still belongs to the destination model.
+        "reasoning" if prepared["keep_deferred"] == true => {
+            out["effort"] = payload["effort"].clone();
+        }
         "reasoning" => {
             if let Some(raw) = meta(db, &key)? {
                 let mut pick = decode(&raw)?;

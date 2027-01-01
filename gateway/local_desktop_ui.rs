@@ -208,3 +208,69 @@ crate::native::inputs::checks! {
         settled_at_is_not_null ["settled_at"] ne => null,
     }
 }
+
+use super::{
+    session_controls::{denied, ControlResult},
+    session_mutations::PolicyOwner,
+    session_setting_commands::TurnSettings,
+};
+use crate::{
+    hermes_cli::projects_db,
+    persistence::authority::runtime::DeferredRuntime,
+    tools::project_tools::{handle_project, ProjectCall, WorkspaceMove},
+};
+use serde_json::Value;
+use std::path::Path;
+
+/// Supplied by the owner from the active turn, never from the tool arguments.
+/// A delegated task must not move its parent's conversation.
+pub struct ProjectTurn<'a> {
+    pub owner_task: &'a str,
+    pub calling_task: &'a str,
+    pub overrides: Option<&'a Value>,
+}
+impl<R: DeferredRuntime, H: PolicyOwner> TurnSettings<'_, R, H> {
+    pub fn desktop_project(
+        &mut self,
+        projects: &mut rusqlite::Connection,
+        turn: ProjectTurn<'_>,
+        args: &Value,
+    ) -> ControlResult {
+        if turn.owner_task.trim().is_empty()
+            || turn.calling_task != turn.owner_task
+            || projects_db::profile(projects)
+                .map_err(|_| super::session_contract::AuthorityRefusal::new("project_error"))?
+                != self.changes.profile
+        {
+            return Err(denied());
+        }
+        let state = self.state("workspace")?;
+        let policy = &state.policy;
+        let call = ProjectCall {
+            task_id: Some(turn.calling_task),
+            overrides: turn.overrides,
+            policy: Some(policy),
+        };
+        let mut move_chat = |_: &str, path: &str, _: &str| {
+            if !matches!(policy["source"].as_str(), Some("gui" | "tui")) {
+                return WorkspaceMove::Unowned;
+            }
+            let Some(folder) = Path::new(path).canonicalize().ok().filter(|p| p.is_dir()) else {
+                return WorkspaceMove::Failed(format!("folder does not exist: {path}"));
+            };
+            let current = policy["cwd"]
+                .as_str()
+                .and_then(|p| Path::new(p).canonicalize().ok());
+            if current.as_ref() == Some(&folder) {
+                self.changes.clear_workspace();
+                return WorkspaceMove::Moved;
+            }
+            let Some(resolved) = folder.to_str() else {
+                return WorkspaceMove::Failed("invalid folder".into());
+            };
+            self.changes.workspace = Some(resolved.into());
+            WorkspaceMove::Pending
+        };
+        Ok(handle_project(projects, args, call, Some(&mut move_chat)))
+    }
+}

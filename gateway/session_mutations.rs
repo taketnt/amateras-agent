@@ -1135,7 +1135,21 @@ pub fn policy_session(
     params: &Value,
     host: &mut impl PolicyOwner,
 ) -> ControlResult {
-    policy_session_inner(store, epoch, profile, actor, params, host, None)
+    policy_session_inner(
+        store,
+        epoch,
+        profile,
+        actor,
+        params,
+        host,
+        PolicyOrigin::Viewer,
+    )
+}
+#[derive(Clone, Copy)]
+pub(super) enum PolicyOrigin<'a> {
+    Viewer,
+    Command,
+    Deferred(&'a str),
 }
 pub(super) fn policy_session_inner(
     store: &impl PolicyRuntime,
@@ -1144,7 +1158,7 @@ pub(super) fn policy_session_inner(
     actor: &AuthorityConnection,
     params: &Value,
     host: &mut impl PolicyOwner,
-    pending: Option<&str>,
+    origin: PolicyOrigin<'_>,
 ) -> ControlResult {
     let sid = actor.session(params, "session:read")?;
     actor.session(params, "session:control")?;
@@ -1189,8 +1203,12 @@ pub(super) fn policy_session_inner(
                 servers.as_ref(),
             )
             .inspect_err(|_| resolution_failed = true)?;
-            if let Some(raw) = pending {
-                prepared["pending_raw"] = json!(raw);
+            match origin {
+                PolicyOrigin::Deferred(raw) => prepared["pending_raw"] = json!(raw),
+                PolicyOrigin::Command if operation == "reasoning" => {
+                    prepared["keep_deferred"] = json!(true)
+                }
+                _ => {}
             }
             Ok(prepared)
         },
@@ -1208,7 +1226,7 @@ pub(super) fn policy_session_inner(
         Ok(MutationResponse::Prepared(v)) => return Ok(v),
         Ok(MutationResponse::Committed(out)) => out,
         Err(e)
-            if pending.is_some()
+            if matches!(origin, PolicyOrigin::Deferred(_))
                 && resolution_failed
                 && !matches!(
                     e.reason.as_str(),

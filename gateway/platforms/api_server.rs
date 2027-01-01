@@ -560,6 +560,18 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
     if !authenticated(req, secret) {
         return Err((401, "invalid_api_key"));
     }
+    let path = req.url().split('?').next().unwrap_or_default();
+    if path == "/api/jobs" || path.starts_with("/api/jobs/") {
+        let method = req.method().as_str().to_owned();
+        let url = req.url().to_owned();
+        let body = if matches!(method.as_str(), "POST" | "PATCH") && req.body_length() != Some(0) {
+            read_json(req)?
+        } else {
+            json!({})
+        };
+        let result = super::api_server_cron_jobs::local_jobs(&method, &url, &body)?;
+        return Ok(json_reply(200, result));
+    }
     if let Some(id) = req.url().strip_prefix("/v1/responses/") {
         let delete = req.method() == &Method::Delete;
         if delete || req.method() == &Method::Get {

@@ -1451,7 +1451,6 @@ fn discovery_routes_match_listener() {
         "run_unknown_resolution",
         "session_resources",
         "skills_api",
-        "model_options",
     ] {
         assert_eq!(caps["features"][name], false);
         assert!(caps["endpoints"].get(name).is_none());
@@ -1460,7 +1459,8 @@ fn discovery_routes_match_listener() {
         caps["endpoints"]["run_approval"],
         json!({"method":"POST","path":"/v1/runs/{run_id}/approval"})
     );
-    for name in ["models", "health", "health_detailed"] {
+    assert_eq!(caps["features"]["model_options"], true);
+    for name in ["models", "health", "health_detailed", "model_options"] {
         let endpoint = &caps["endpoints"][name];
         assert_eq!(endpoint["method"], "GET");
         probe(&s, endpoint["path"].as_str().unwrap());
@@ -2395,5 +2395,177 @@ mod pending_responses {
         let done = finish(&mut s, &mut r);
         assert_eq!(done["output"][0], partial["output"][0]);
         assert_eq!(get(&s, &env), done);
+    }
+}
+
+mod picker_http {
+    use super::*;
+    const OPTIONS: &str = "/api/model/options";
+    #[test]
+    fn authenticated() {
+        let s = Server::start();
+        assert_eq!(s.request(OPTIONS, "", "").0, 401);
+        assert_ne!(s.request(OPTIONS, AUTH, "{}").0, 200);
+    }
+    #[test]
+    fn empty_profile() {
+        let s = Server::start();
+        let rows = probe(&s, OPTIONS);
+        assert_eq!(rows["providers"].as_array().unwrap().len(), 7);
+        assert_eq!(rows["providers"][0]["slug"], "openrouter");
+        assert_eq!(rows["providers"][0]["authenticated"], false);
+        assert!(!s.2.join("config.yaml").exists());
+    }
+    #[test]
+    fn refresh_from_disk() {
+        let s = Server::start();
+        let path = "/api/model/options?refresh=true&include_unconfigured=false";
+        assert_eq!(probe(&s, path)["providers"], json!([]));
+        for name in ["test-a", "test-b"] {
+            std::fs::write(
+                s.2.join("config.yaml"),
+                format!("model:\n  provider: claude\n  default: {name}\n"),
+            )
+            .unwrap();
+            let p = probe(&s, path);
+            assert_eq!(p["model"], name);
+            assert_eq!(p["provider"], "anthropic");
+            assert_eq!(p["providers"].as_array().unwrap().len(), 1);
+            assert_eq!(p["providers"][0]["models"], json!([name]));
+        }
+    }
+    #[test]
+    fn broken_config_is_private() {
+        let s = Server::start();
+        std::fs::write(s.2.join("config.yaml"), "api_key: [secret\n").unwrap();
+        let (code, _, body) = s.request(OPTIONS, AUTH, "");
+        assert_eq!(code, 503);
+        assert!(!body.contains("secret"));
+    }
+    #[test]
+    fn no_override_of_virtual_model() {
+        let s = Server::start();
+        let before = probe(&s, "/v1/models");
+        std::fs::write(s.2.join("config.yaml"), "model: lab-model\n").unwrap();
+        assert_eq!(probe(&s, OPTIONS)["model"], "lab-model");
+        assert_eq!(
+            probe(&s, "/v1/models")["data"][0]["id"],
+            before["data"][0]["id"]
+        );
+    }
+}
+
+mod picker_catalog {
+    use super::*;
+    use amateras_agent::hermes_cli::inventory::build_model_options_payload as build;
+    fn rows(config: Value) -> Value {
+        build(&config, &Value::Null, false)["providers"].take()
+    }
+    #[test]
+    fn alias_exclusion_also_applies_to_skeletons() {
+        let p = build(
+            &json!({"model_catalog":{"excluded_providers":["claude","aws"]},"providers":{"anthropic":{"models":["a"]},"vertex":{"enabled":false}}}),
+            &Value::Null,
+            true,
+        );
+        let slugs: Vec<_> = p["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["slug"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            slugs,
+            ["openrouter", "openai-codex", "azure-foundry", "custom"]
+        );
+    }
+    #[test]
+    fn explicit_selection() {
+        let p = rows(
+            json!({"model":{"provider":"claude","default":"old"},"providers":{"anthropic":{"models":["test-a","Test-A","test-b"]}}}),
+        );
+        assert_eq!(p[0]["models"], json!(["test-a", "test-b"]));
+        assert_eq!(p[0]["has_explicit_models"], true);
+        assert_eq!(p[0]["is_current"], true);
+    }
+    #[test]
+    fn discard_invalid_ids() {
+        let p = rows(
+            json!({"providers":{"openrouter":{"models":["valid","https://secret","a?secret","a@secret","has space"]}}}),
+        );
+        assert_eq!(p[0]["models"], json!(["valid"]));
+    }
+    #[test]
+    fn metadata_priority() {
+        let p = build(
+            &json!({"providers":{"anthropic":{"models":[{"id":"test-a","reasoning":false,"context_window":42}]}}}),
+            &json!({"providers":{"anthropic":{"models":[{"id":"test-a","reasoning":true,"context_window":12,"fast":true,"reasoning_efforts":["high"]}]}}}),
+            false,
+        );
+        assert_eq!(
+            p["providers"][0]["capabilities"]["test-a"],
+            json!({"reasoning":false,"fast":true,"context_window":42})
+        );
+    }
+    #[test]
+    fn allowed_levels_only() {
+        let p = rows(
+            json!({"providers":{"anthropic":{"api_key":"secret","extra_headers":{"token":"secret"},"models":[{"id":"test-a","reasoning_efforts":["low","secret","high","low"],"can_disable_reasoning":true,"token":"secret"}]}}}),
+        );
+        assert!(!p.to_string().contains("secret"));
+        assert_eq!(
+            p[0]["capabilities"]["test-a"]["reasoning_efforts"],
+            json!(["low", "high"])
+        );
+        assert_eq!(
+            p[0]["capabilities"]["test-a"]["can_disable_reasoning"],
+            true
+        );
+    }
+    #[test]
+    fn custom_overlap_and_privacy() {
+        let p = rows(
+            json!({"model":{"provider":"custom:lab","default":"lab/a"},"providers":{"openrouter":{"models":["lab/A","other/b"]}},"custom_providers":[{"name":"Lab","base_url":"https://secret.internal/v1","api_key":"secret","models":["lab/a"]}]}),
+        );
+        assert!(!p.to_string().contains("secret"));
+        assert_eq!(p[0]["models"], json!(["other/b"]));
+        assert_eq!(p[1]["slug"], "custom:lab");
+        assert_eq!(p[1]["is_current"], true);
+        assert_eq!(p[1]["models"], json!(["lab/a"]));
+    }
+    #[test]
+    fn custom_exclusion() {
+        assert_eq!(
+            rows(
+                json!({"model_catalog":{"excluded_providers":["custom"]},"custom_providers":[{"name":"Lab","base_url":"http://localhost/v1","models":["a"]}]})
+            ),
+            json!([])
+        );
+    }
+    #[test]
+    fn featured_preserves_order() {
+        let ids = [
+            "lab/1", "lab/6", "alt/a", "lab/3", "lab/4", "lab/5", "lab/2",
+        ];
+        let entries: Vec<_> = ids
+            .iter()
+            .map(|id| json!({"id":id,"release_date":id}))
+            .collect();
+        let p = build(
+            &json!({"providers":{"openrouter":{"models":ids}}}),
+            &json!({"providers":{"openrouter":{"models":entries}}}),
+            false,
+        );
+        assert_eq!(p["providers"][0]["featured_models"], json!(ids[1..]));
+        assert_eq!(p["providers"][0]["models"], json!(ids));
+    }
+    #[test]
+    fn unknown_active_provider_is_not_echoed() {
+        let p = build(
+            &json!({"model":{"provider":"https://secret","default":"a?secret"}}),
+            &Value::Null,
+            false,
+        );
+        assert!(!p.to_string().contains("secret"));
     }
 }

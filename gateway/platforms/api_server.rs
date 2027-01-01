@@ -464,6 +464,7 @@ fn capabilities() -> Value {
         ("health", "GET", "/health"),
         ("health_detailed", "GET", "/health/detailed"),
         ("models", "GET", "/v1/models"),
+        ("model_options", "GET", "/api/model/options"),
         ("chat_completions", "POST", "/v1/chat/completions"),
         ("responses", "POST", "/v1/responses"),
         ("response_get", "GET", "/v1/responses/{response_id}"),
@@ -491,6 +492,7 @@ fn capabilities() -> Value {
         "run_approval_response",
         "approval_events",
         "tool_progress_events",
+        "model_options",
     ] {
         features[name] = json!(true);
     }
@@ -499,7 +501,6 @@ fn capabilities() -> Value {
         "run_cancel",
         "run_if_busy",
         "session_resources",
-        "model_options",
         "session_chat",
         "session_chat_streaming",
         "session_fork",
@@ -611,6 +612,20 @@ fn route(req: &mut Request, secret: &str, runs: &Mutex<Runs>) -> Result<Reply, F
         "/health" | "/v1/health" => return Ok(json_reply(200, health(None))),
         "/health/detailed" => return Ok(json_reply(200, health(Some(runs)))),
         "/v1/capabilities" => return Ok(json_reply(200, capabilities())),
+        "/api/model/options" => {
+            let include = query
+                .split('&')
+                .find_map(|s| s.strip_prefix("include_unconfigured="))
+                .map(|raw| {
+                    super::api_server_request_options::coerce_request_bool(&Value::from(raw), true)
+                })
+                .unwrap_or(true);
+            let home = crate::amateras_constants::get_amateras_home()
+                .map_err(|_| (503, "model_options_unavailable"))?;
+            let options = crate::hermes_cli::inventory::load_model_options(&home, include)
+                .map_err(|msg| (503, msg))?;
+            return Ok(json_reply(200, options));
+        }
         "/v1/models" => {
             return Ok(json_reply(
                 200,

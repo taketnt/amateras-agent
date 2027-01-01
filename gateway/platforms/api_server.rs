@@ -826,12 +826,28 @@ fn session_turn(body: &Value) -> Result<Value, Failure> {
     for key in body.as_object().ok_or(invalid)?.keys() {
         if !matches!(
             key.as_str(),
-            "message" | "input" | "system_message" | "instructions" | "model_options" | "model"
+            "message"
+                | "input"
+                | "system_message"
+                | "instructions"
+                | "model_options"
+                | "model"
+                | "provider"
+                | "require_model_lock"
+                | "author"
         ) {
             return Err((400, "unsupported_session_field"));
         }
     }
-    if body.get("model").is_some_and(|model| model != MODEL_ID) {
+    let lock = match body.get("require_model_lock") {
+        Some(Value::Bool(v)) => *v,
+        None => false,
+        _ => return Err((400, "invalid_model_lock")),
+    };
+    if !lock && body.get("provider").is_some_and(|s| s != "stdio") {
+        return Err((400, "unsupported_provider"));
+    }
+    if !lock && body.get("model").is_some_and(|model| model != MODEL_ID) {
         return Err((400, "unsupported_model"));
     }
     if body.get("message").is_some() && body.get("input").is_some() {
@@ -857,6 +873,27 @@ fn session_turn(body: &Value) -> Result<Value, Failure> {
         return Err((400, "missing_message"));
     }
     let mut turn = json!({"input":text});
+    if lock {
+        let mut config = json!({});
+        for key in ["model", "provider", "model_options"] {
+            if let Some(value) = body.get(key) {
+                config[key] = value.clone();
+            }
+        }
+        super::api_server_store::lock_options(&config)?;
+        turn["require_model_lock"] = true.into();
+    }
+    if !body["author"].is_null() {
+        if !body["author"].is_object() {
+            return Err((400, "invalid_author"));
+        }
+        if let Some(author) = crate::agent::turn_author::parse_turn_author(&body["author"]) {
+            turn["author"] = author;
+        }
+    }
+    if body.get("instructions").is_some() && body.get("system_message").is_some() {
+        return Err((400, "conflicting_instructions"));
+    }
     if let Some(prompt) = body
         .get("system_message")
         .or_else(|| body.get("instructions"))

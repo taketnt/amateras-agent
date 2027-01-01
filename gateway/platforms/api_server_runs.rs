@@ -181,6 +181,9 @@ impl Run {
         if live.data["status"] != "running" {
             return;
         }
+        if frame["event"] == "tool.started" {
+            live.tools_started = live.tools_started.saturating_add(1);
+        }
         // Correlate normal provider IDs without retaining unbounded or multiline data.
         if !id.is_empty() && id.len() <= 255 && id.bytes().all(|b| b.is_ascii_graphic()) {
             frame["tool_call_id"] = id.into();
@@ -233,6 +236,7 @@ fn steering_outcome(mut state: Value, evidence: &str, parent: &Value) -> Value {
 }
 
 struct Live {
+    tools_started: u64,
     attached: Vec<(String, Arc<Run>)>,
     data: Value,
     pending: Option<Pending>,
@@ -246,6 +250,7 @@ pub(super) struct Run {
     changed: Condvar,
     interrupts: Arc<crate::agent::interrupt_control::InterruptControl>,
     session: Option<String>,
+    author: Option<Value>,
     options: Value,
 }
 
@@ -255,6 +260,7 @@ impl Run {
     fn new(data: Value) -> Self {
         Self {
             state: Mutex::new(Live {
+                tools_started: 0,
                 data,
                 pending: None,
                 steer_bytes: 0,
@@ -265,6 +271,7 @@ impl Run {
             changed: Condvar::new(),
             interrupts: Arc::default(),
             session: None,
+            author: None,
             options: Value::Null,
         }
     }
@@ -616,6 +623,17 @@ impl Run {
             fields["pending_steer"] = text.into();
         }
         fields["usage"] = json!({"input_tokens":usage["input_tokens"],"output_tokens":usage["output_tokens"],"total_tokens":usage["total_tokens"]});
+        if live.data["session_id"].is_string() {
+            fields["usage"]["api_call_count"] = usage["api_call_count"].clone();
+            fields["usage"]["tool_call_count"] = live.tools_started.into();
+            for key in [
+                "cache_read_tokens",
+                "cache_write_tokens",
+                "reasoning_tokens",
+            ] {
+                fields["usage"][key] = usage[key].clone();
+            }
+        }
         fields["updated_at"] = json!(now());
         if let Some(stream) = live
             .responses
@@ -647,13 +665,22 @@ impl Run {
                 conversation: request.conversation,
             })
         });
-        let failed = store.finish_group(state, saved, &outcomes, &input).is_err();
+        let failed = store
+            .finish_group(state, saved, &outcomes, &input, self.author.as_ref())
+            .is_err();
         if failed {
             state["status"] = "interrupted".into();
             state["error"] = "Result storage failed".into();
             state["completed"] = false.into();
             state.as_object_mut().unwrap().remove("output");
             state.as_object_mut().unwrap().remove("response_items");
+            if state["session_id"].is_string() {
+                // The pair rolled back. Release a reservation if the status
+                // store is still writable, preserving the interruption for retries.
+                state["last_event"] = "run.interrupted".into();
+                state["interrupted"] = true.into();
+                let _ = store.update_status(state, None);
+            }
         }
         for ((_, follower), mut outcome) in live.attached.iter().zip(outcomes) {
             if failed {
@@ -1020,7 +1047,13 @@ impl Runs {
         turn: Value,
         headers: &super::api_server::AdmissionHeaders,
     ) -> Result<(Arc<Run>, bool), Failure> {
-        let request = super::api_server_openai_routes::CompletionRequest::parse_run(&turn)
+        // Author labels never become model instructions or approval principals.
+        let mut input = turn.clone();
+        if let Some(fields) = input.as_object_mut() {
+            fields.remove("author");
+            fields.remove("require_model_lock");
+        }
+        let request = super::api_server_openai_routes::CompletionRequest::parse_run(&input)
             .map_err(|s| (400, s))?;
         let actor = Actor::local_operator();
         let (receipt, replayed) = self.admit_turn(
@@ -1176,7 +1209,7 @@ impl Runs {
                 state = live.data.clone();
             }
             self.store
-                .reserve(key.as_deref(), &fp, &state, None)
+                .reserve(key.as_deref(), &fp, &state, None, None)
                 .map_err(|_| STORAGE)?;
             let head = target.as_ref().expect("locked head");
             let live = locked.as_mut().expect("validated steering target");
@@ -1209,8 +1242,11 @@ impl Runs {
             state["delivery"] = delivery.into();
         }
         let mut options = request.options.clone();
+        let persist = sid.is_some() && body["turn"]["require_model_lock"] == true;
         if let Some(id) = sid {
-            if let Some(settings) = self.store.session_options(id, &options)? {
+            if persist {
+                state["runtime"] = json!({"provider":"stdio","model":super::api_server_openai_routes::LOCAL_MODEL,"model_lock":"accepted","route_source":"raw_request"});
+            } else if let Some(settings) = self.store.session_options(id, &options)? {
                 options = settings;
                 let runtime = json!({"provider":"stdio","model":super::api_server_openai_routes::LOCAL_MODEL,"model_lock":"accepted","route_source":"session_model_lock"});
                 state["runtime"] = runtime;
@@ -1218,6 +1254,7 @@ impl Runs {
         }
         let mut local = Run::new(state.clone());
         local.session = session;
+        local.author = sid.and_then(|_| body["turn"].get("author").cloned());
         local.options = options.clone();
         let run = Arc::new(local);
         run.state.lock().unwrap().responses = request.local_stream(&state);
@@ -1260,6 +1297,7 @@ impl Runs {
                     .transpose()
                     .map_err(|_| STORAGE)?
                     .as_ref(),
+                persist.then_some(&options),
             )
             .map_err(|_| STORAGE)?;
 

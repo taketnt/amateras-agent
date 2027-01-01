@@ -19,6 +19,7 @@ use std::cell::Cell;
 pub const URL: &str = "https://demo.example/mcp";
 #[derive(Default)]
 pub struct Owner {
+    pub sessions: Option<amateras_agent::tui_gateway::mcp_oauth_sessions::Sessions>,
     pub user: Value,
     pub plugin: bool,
     pub mode: &'static str,
@@ -118,12 +119,18 @@ impl ConfigHost for Owner {
     }
 }
 impl McpOwner for Owner {
+    fn oauth_sessions(
+        &mut self,
+    ) -> Option<&mut amateras_agent::tui_gateway::mcp_oauth_sessions::Sessions> {
+        self.sessions.as_mut()
+    }
     fn generation(&self, a: &AuthorityConnection) -> Option<u64> {
-        assert_eq!(a.profile(), "work");
+        assert!(matches!(a.profile(), "work" | "other"));
         let n = self.checks.get() + 1;
         self.checks.set(n);
         match self.mode {
             "revoked" => None,
+            "new_generation" => Some(2),
             "changed" if n >= 3 => Some(2),
             "during" if n >= 4 => None,
             _ => Some(1),

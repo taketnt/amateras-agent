@@ -43,6 +43,10 @@ pub(super) fn capability(method: &str) -> Option<&'static str> {
         "mcp.servers.add"
         | "mcp.servers.remove"
         | "mcp.servers.set_api_key"
+        | "mcp.servers.oauth.start"
+        | "mcp.servers.oauth.callback"
+        | "mcp.servers.oauth.poll"
+        | "mcp.servers.oauth.cancel"
         | "mcp.servers.test" => Some("session:control"),
         _ => None,
     }
@@ -170,4 +174,36 @@ pub(super) fn test_server(
             json!({"ok":false,"error":error,"tools":[],"oauth_needed":item["auth"]=="oauth","oauth_tokens_present":saved(h,name,item)})
         }
     }
+}
+
+pub(super) fn oauth_binding(
+    actor: &crate::gateway::session_controls::AuthorityConnection,
+    generation: u64,
+    server: &str,
+    item: &Value,
+    plugin: Option<&str>,
+) -> Result<super::mcp_oauth_sessions::Binding, Failure> {
+    let resource = item["url"]
+        .as_str()
+        .and_then(|s| crate::tools::mcp::auth::storage::resource_key(s).ok())
+        .filter(|s| s.starts_with("https://"))
+        .ok_or(Failure::Rejected)?;
+    if item.get("command").is_some()
+        || (!item["auth"].is_null() && item["auth"] != "oauth" && item["auth"] != "none")
+        || (!item["headers"].is_null()
+            && !item["headers"]
+                .as_object()
+                .is_some_and(|m| m.is_empty() || item["auth"] == "oauth"))
+    {
+        return Err(Failure::Rejected);
+    }
+    Ok(super::mcp_oauth_sessions::Binding {
+        subject: actor.subject().into(),
+        profile: actor.profile().into(),
+        generation,
+        server: server.into(),
+        config_digest: canonical_digest(item),
+        resource,
+        plugin: plugin.map(str::to_owned),
+    })
 }

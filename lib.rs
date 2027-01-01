@@ -2920,6 +2920,8 @@ pub mod tui_gateway {
     pub mod method_ctx;
     pub mod methods_complete;
     pub mod methods_complete_helpers;
+    pub mod methods_config;
+    pub mod methods_config_set;
     pub mod methods_projects;
     pub mod methods_tools;
     pub mod project_tree;

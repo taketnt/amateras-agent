@@ -1210,3 +1210,424 @@ mod completion_policy {
         );
     }
 }
+
+mod preference_files {
+    use super::*;
+    use amateras_agent::{
+        hermes_cli::config_backend::read_config_doc,
+        tui_gateway::{
+            contracts::config_free_tier_control::Preference,
+            methods_config::{ProfilePreferences, WritePolicy},
+        },
+    };
+
+    fn rpc(root: &CompletionRoot, method: &str, p: Value, locks: &[&str]) -> Value {
+        let mut host = Host::default();
+        let skins = ["default".into(), "slate".into()];
+        let mut prefs = ProfilePreferences::new("user", "default", &root.0)
+            .unwrap()
+            .writable(WritePolicy {
+                locked: locks,
+                skins: &skins,
+            })
+            .mount(&mut host);
+        transport().dispatch(&mut prefs, &req(method, p))
+    }
+    fn set(root: &CompletionRoot, key: &str, v: Value) -> Value {
+        let r = rpc(root, "config.set", json!({"key":key,"value":v}), &[]);
+        assert_eq!(r["result"]["key"], key, "{r}");
+        r["result"].clone()
+    }
+    fn get(root: &CompletionRoot, key: &str) -> Value {
+        let r = rpc(root, "config.get", json!({"key":key}), &[]);
+        assert!(r["result"].get("value").is_some(), "{key} {r}");
+        r["result"].clone()
+    }
+    #[test]
+    fn round_trip_every_preference_after_reopening() {
+        let r = CompletionRoot::new();
+        let cases = [
+            ("theme", " DARK ", "dark"),
+            ("skin", "slate", "slate"),
+            ("indicator", "ASCII", "ascii"),
+            ("density", "toggle", "on"),
+            ("battery", "yes", "on"),
+            ("timestamps", "true", "on"),
+            ("mouse", "scroll", "wheel"),
+            ("statusbar", "bottom", "bottom"),
+            ("focus", "enable", "on"),
+            ("details_mode", "expanded", "expanded"),
+            ("details_mode.tools", "hidden", "hidden"),
+            ("details_mode.thinking", "collapsed", "collapsed"),
+            ("details_mode.subagents", "hidden", "hidden"),
+            ("details_mode.activity", "", ""),
+            ("thinking_mode", "truncated", "truncated"),
+            ("voice.voice_chat_mode", "chained", "chained"),
+        ];
+        let flags = [
+            "display.in_app_tours",
+            "display.in_app_tips",
+            "display.message_reactions",
+            "daybreak",
+        ];
+        assert_eq!(cases.len() + flags.len(), Preference::ALL.len());
+        for (k, v, expected) in cases {
+            let written = set(&r, k, json!(v));
+            let read = get(&r, k);
+            assert_eq!(read["value"], expected, "{k}");
+            let key = Preference::lookup(k).unwrap();
+            assert_eq!(
+                key.decode(&written, true).unwrap(),
+                key.decode(&read, false).unwrap()
+            );
+        }
+        for k in flags {
+            assert_eq!(set(&r, k, json!(true))["value"], true);
+            assert_eq!(get(&r, k)["value"], true);
+            assert_eq!(set(&r, k, json!(0))["value"], false);
+            assert_eq!(get(&r, k)["value"], false);
+        }
+    }
+    #[test]
+    fn focus_is_reversible_and_status_does_not_create_a_file() {
+        let r = CompletionRoot::new();
+        let path = r.0.join("config.yaml");
+        assert_eq!(set(&r, "focus", json!("?"))["tool_progress"], "all");
+        assert!(!path.exists());
+        std::fs::write(
+            &path,
+            "display:\n  tool_progress: new\n  other: preserved\n",
+        )
+        .unwrap();
+        for s in ["on", "enabled", "show"] {
+            assert_eq!(set(&r, "focus", json!(s))["tool_progress"], "off");
+        }
+        assert_eq!(set(&r, "focus", json!("disable"))["tool_progress"], "new");
+        assert_eq!(
+            read_config_doc(&r.0).unwrap()["display"]["other"],
+            "preserved"
+        );
+    }
+    #[test]
+    fn one_locked_leaf_refuses_the_entire_edit() {
+        for (key, v, lock) in [
+            ("thinking_mode", "full", "display.details_mode"),
+            ("details_mode", "hidden", "display.sections.tools"),
+            ("details_mode", "expanded", "display.sections"),
+            ("focus", "on", "display.focus_saved_tool_progress"),
+            ("focus", "on", "display.tool_progress"),
+            ("theme", "light", "display"),
+            ("daybreak", "on", "agent.daybreak"),
+            ("voice.voice_chat_mode", "auto", "voice"),
+        ] {
+            let root = CompletionRoot::new();
+            let path = root.0.join("config.yaml");
+            let original = "display:\n  sections:\n    tools: hidden\n";
+            std::fs::write(&path, original).unwrap();
+            let r = rpc(&root, "config.set", json!({"key":key,"value":v}), &[lock]);
+            assert_eq!(
+                r["error"]["message"], "permission_denied",
+                "{key} {lock} {r}"
+            );
+            assert_eq!(std::fs::read_to_string(path).unwrap(), original);
+        }
+    }
+    #[test]
+    fn legacy_modes_and_overrides() {
+        let root = CompletionRoot::new();
+        std::fs::write(root.0.join("config.yaml"),"display:\n  details_mode: expanded\n  tui_mouse: false\n  tui_statusbar: false\n  tui_theme: unknown\n  tui_status_indicator: 42\n").unwrap();
+        for (k, v) in [
+            ("mouse", "off"),
+            ("statusbar", "off"),
+            ("theme", "auto"),
+            ("indicator", "kaomoji"),
+            ("thinking_mode", "full"),
+        ] {
+            assert_eq!(get(&root, k)["value"], v);
+        }
+        assert_eq!(set(&root, "statusbar", json!("toggle"))["value"], "top");
+        for (v, expected) in [
+            (json!("toggle"), "all"),
+            (json!(false), "off"),
+            (json!("click"), "buttons"),
+            (json!(0), "off"),
+            (json!("any"), "all"),
+        ] {
+            assert_eq!(set(&root, "mouse", v)["value"], expected);
+        }
+        set(&root, "details_mode", json!("collapsed"));
+        set(&root, "details_mode.tools", json!("hidden"));
+        set(&root, "thinking_mode", json!("full"));
+        assert_eq!(get(&root, "details_mode")["value"], "expanded");
+        assert_eq!(get(&root, "details_mode.tools")["value"], "hidden");
+        for _ in 0..2 {
+            set(&root, "details_mode.tools", json!(""));
+        }
+        let saved = read_config_doc(&root.0).unwrap();
+        assert!(saved["display"]["sections"].get("tools").is_none());
+        assert_eq!(saved["display"]["sections"]["thinking"], "collapsed");
+    }
+    #[test]
+    fn malformed_document_never_leaks_or_gets_replaced() {
+        let r = CompletionRoot::new();
+        let path = r.0.join("config.yaml");
+        let original = "display: [BAD_DOCUMENT";
+        std::fs::write(&path, original).unwrap();
+        let response = rpc(&r, "config.set", json!({"key":"density","value":"on"}), &[]);
+        assert_eq!(response["error"]["message"], "storage_unavailable");
+        assert!(!response.to_string().contains("BAD_DOCUMENT"));
+        assert_eq!(std::fs::read_to_string(path).unwrap(), original);
+    }
+    #[test]
+    fn invalid_parameters_leave_no_configuration() {
+        let r = CompletionRoot::new();
+        for p in [
+            json!({"key":"details_mode.other","value":"expanded"}),
+            json!({"key":"skin","value":"not-installed"}),
+            json!({"key":"theme","value":"wrong"}),
+            json!({"key":"focus","value":"sometimes"}),
+            json!({"key":"daybreak","value":null}),
+            json!({"key":"voice.voice_chat_mode","value":"wrong"}),
+            json!({"key":"mouse","value":[]}),
+            json!({"key":"density","value":"toggle","scope":"global"}),
+            json!({"key":"yolo","value":"on"}),
+            json!({"key":"skin","value":"../slate"}),
+            json!({"key":"theme","value":"dark","session_id":null}),
+        ] {
+            let v = rpc(&r, "config.set", p.clone(), &[]);
+            assert!(v.get("error").is_some(), "{p} {v}");
+        }
+        assert!(!r.0.join("config.yaml").exists());
+    }
+}
+
+mod preference_boundary {
+    use super::*;
+    use amateras_agent::{
+        hermes_cli::config_store::ConfigPatch,
+        tui_gateway::{
+            contracts::config_free_tier_control::{Preference, PreferenceValue},
+            methods_config::{ProfilePreferences, WritePolicy},
+        },
+    };
+    fn policy() -> WritePolicy<'static> {
+        WritePolicy {
+            locked: &[],
+            skins: &[],
+        }
+    }
+    #[test]
+    fn default_denial_and_identity_binding() {
+        let r = CompletionRoot::new();
+        let mut t = transport();
+        let mut h = Host::default();
+        let get = req("config.get", json!({"key":"theme"}));
+        let set = req("config.set", json!({"key":"theme","value":"dark"}));
+        assert!(t.dispatch(&mut h, &get).get("error").is_some());
+        for (user, profile) in [("user", "other"), ("other", "default")] {
+            let mut prefs = ProfilePreferences::new(user, profile, &r.0)
+                .unwrap()
+                .writable(policy())
+                .mount(&mut h);
+            for q in [&get, &set] {
+                assert_eq!(
+                    t.dispatch(&mut prefs, q)["error"]["message"],
+                    "permission_denied"
+                );
+            }
+        }
+        let mut prefs = ProfilePreferences::new("user", "default", &r.0)
+            .unwrap()
+            .mount(&mut h);
+        assert_eq!(t.dispatch(&mut prefs, &get)["result"]["value"], "auto");
+        assert_eq!(
+            t.dispatch(&mut prefs, &set)["error"]["message"],
+            "permission_denied"
+        );
+        assert!(t
+            .dispatch(
+                &mut prefs,
+                &req("config.get", json!({"key":"theme","profile":"other"}))
+            )
+            .get("error")
+            .is_some());
+        assert!(!r.0.join("config.yaml").exists());
+    }
+    #[test]
+    fn attached_and_revoked_sessions() {
+        let r = CompletionRoot::new();
+        let mut t = transport();
+        let mut h = Host::default();
+        let set = req(
+            "config.set",
+            json!({"session_id":"s","key":"theme","value":"light"}),
+        );
+        let mut prefs = ProfilePreferences::new("user", "default", &r.0)
+            .unwrap()
+            .writable(policy())
+            .mount(&mut h);
+        assert!(t.dispatch(&mut prefs, &set).get("error").is_some());
+        assert!(!r.0.join("config.yaml").exists());
+        let resume = t.dispatch(
+            &mut prefs,
+            &req("session.resume", json!({"session_id":"s"})),
+        );
+        assert_eq!(resume["result"]["session_id"], "s");
+        assert_eq!(t.dispatch(&mut prefs, &set)["result"]["value"], "light");
+        h.revoked = true;
+        let mut prefs = ProfilePreferences::new("user", "default", &r.0)
+            .unwrap()
+            .writable(policy())
+            .mount(&mut h);
+        let toggle = req(
+            "config.set",
+            json!({"session_id":"s","key":"density","value":"toggle"}),
+        );
+        assert!(t.dispatch(&mut prefs, &toggle).get("error").is_some());
+        assert_eq!(
+            t.dispatch(&mut prefs, &req("config.get", json!({"key":"density"})))["result"]["value"],
+            "off"
+        );
+    }
+    #[test]
+    fn managed_overlay_does_not_enter_local_file() {
+        let r = CompletionRoot::new();
+        let mut h = Host::default();
+        let mut t = transport();
+        let mut pinned = ConfigPatch::default();
+        pinned
+            .set
+            .insert("display.tui_theme".into(), json!("light"));
+        let mut prefs = ProfilePreferences::new("user", "default", &r.0)
+            .unwrap()
+            .managed(pinned)
+            .writable(policy())
+            .mount(&mut h);
+        assert_eq!(
+            t.dispatch(&mut prefs, &req("config.get", json!({"key":"theme"})))["result"]["value"],
+            "light"
+        );
+        assert_eq!(
+            t.dispatch(
+                &mut prefs,
+                &req("config.set", json!({"key":"theme","value":"dark"}))
+            )["error"]["message"],
+            "permission_denied"
+        );
+        assert_eq!(
+            t.dispatch(
+                &mut prefs,
+                &req("config.set", json!({"key":"density","value":"on"}))
+            )["result"]["value"],
+            "on"
+        );
+        assert!(!std::fs::read_to_string(r.0.join("config.yaml"))
+            .unwrap()
+            .contains("theme"));
+    }
+    #[test]
+    fn never_return_unrelated_profile_data() {
+        let r = CompletionRoot::new();
+        std::fs::write(r.0.join("config.yaml"),"display:\n  skin: {unrelated: OMIT_ME}\n  tui_theme: OMIT_ME\n  tool_progress: OMIT_ME\nprovider: OMIT_ME\n").unwrap();
+        let mut h = Host::default();
+        let mut t = transport();
+        let mut prefs = ProfilePreferences::new("user", "default", &r.0)
+            .unwrap()
+            .mount(&mut h);
+        for key in Preference::ALL {
+            let v = t.dispatch(&mut prefs, &req("config.get", json!({"key":key.key()})));
+            assert!(key.decode(&v["result"], false).is_some(), "{key:?} {v}");
+            assert!(!v.to_string().contains("OMIT_ME"));
+        }
+        for k in ["full", "prompt", "terminal.cwd", "mcp", "approvals.mode"] {
+            assert!(t
+                .dispatch(&mut prefs, &req("config.get", json!({"key":k})))
+                .get("error")
+                .is_some());
+        }
+    }
+    #[test]
+    fn stale_or_noncanonical_responses_are_rejected() {
+        use Preference::*;
+        for (key, v) in [
+            (Skin, json!({"key":"skin","value":"../bad"})),
+            (Theme, json!({"key":"skin","value":"dark"})),
+            (Theme, json!({"value":"light"})),
+            (Mouse, json!({"key":"mouse","value":"toggle"})),
+            (Focus, json!({"key":"focus","value":"off"})),
+            (
+                Focus,
+                json!({"key":"focus","value":"on","tool_progress":"unknown"}),
+            ),
+            (Daybreak, json!({"key":"daybreak","value":"on"})),
+        ] {
+            assert_eq!(key.decode(&v, true), None);
+        }
+    }
+    #[test]
+    fn real_client_negotiates_and_uses_profile_without_a_session() {
+        use amateras_terminal::gateway_client::{Failure, GatewayClient, Socket};
+        use tungstenite::Message;
+        let root = CompletionRoot::new();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/api/ws", listener.local_addr().unwrap());
+        let peer = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+                .unwrap();
+            let mut ws = tungstenite::accept(stream).unwrap();
+            let mut link = Transport::new(
+                grant(),
+                "epoch",
+                1,
+                json!({"sources":["tui"],"parameters":[]}),
+            )
+            .unwrap();
+            link.advertise(&["durable-admission-v1", "local-cli-create-v1"])
+                .unwrap();
+            let mut owner = Host::default();
+            let mut host = ProfilePreferences::new("user", "default", &root.0)
+                .unwrap()
+                .writable(policy())
+                .mount(&mut owner);
+            ws.send(Message::text(link.ready().to_string())).unwrap();
+            for name in [
+                "runtime.describe",
+                "config.set",
+                "config.get",
+                "config.set",
+                "config.get",
+            ] {
+                let frame = ws.read().unwrap();
+                let q: Value = serde_json::from_str(frame.to_text().unwrap()).unwrap();
+                assert_eq!(q["method"], name);
+                ws.send(Message::text(link.dispatch(&mut host, &q).to_string()))
+                    .unwrap();
+            }
+        });
+        let mut c = GatewayClient::new(Socket::explicit(&url).unwrap());
+        use Preference::*;
+        assert_eq!(c.preference(None, Theme), Err(Failure::NotSent));
+        c.negotiate().unwrap();
+        assert_eq!(
+            c.set_preference(None, Skin, json!("../x")),
+            Err(Failure::NotSent)
+        );
+        assert_eq!(c.preference(Some(""), Theme), Err(Failure::NotSent));
+        let focus = PreferenceValue::Focus {
+            enabled: true,
+            tool_progress: "off".into(),
+        };
+        assert_eq!(
+            c.set_preference(None, Focus, json!("toggle")).unwrap(),
+            focus
+        );
+        assert_eq!(c.preference(None, Focus).unwrap(), focus);
+        assert!(c
+            .set_preference(Some("stale"), Focus, json!("toggle"))
+            .is_err());
+        assert_eq!(c.preference(None, Focus).unwrap(), focus);
+        peer.join().unwrap();
+    }
+}

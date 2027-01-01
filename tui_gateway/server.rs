@@ -157,6 +157,16 @@ impl Transport {
                 }
                 json!({"session_id":sid,"subscription_id":sub,"detached":detached})
             }),
+            "config.get" | "config.set" if p.get("session_id").is_none() => {
+                let cap = if method == "config.set" {
+                    "session:control"
+                } else {
+                    "session:read"
+                };
+                self.actor
+                    .authorize(cap, p)
+                    .and_then(|()| host.profile_preference(&self.actor, method, p))
+            }
             _ if (spec.kind == Kind::Canonical
                 || session_group_controls::method_spec(method).is_some())
                 && !matches!(method, "session.most_recent" | "session.active_list") =>

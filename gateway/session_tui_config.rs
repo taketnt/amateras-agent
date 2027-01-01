@@ -4,6 +4,10 @@ use super::{
     session_controls::{denied, fields, invalid, text, AuthorityConnection, ControlResult},
 };
 use crate::{approval::yolo::SessionFlags, persistence::core::errors::AuthorityRefusal};
+use crate::{
+    hermes_cli::focus_view::{normalize_tool_progress_mode, resolve_focus_arg},
+    tui_gateway::contracts::config_free_tier_control::Preference,
+};
 use serde_json::{json, Value};
 
 const SECTIONS: [&str; 4] = ["thinking", "tools", "subagents", "activity"];
@@ -21,17 +25,111 @@ fn switch(v: bool) -> &'static str {
         "off"
     }
 }
+fn word(value: &Value) -> String {
+    match value {
+        Value::String(s) => s.trim().to_ascii_lowercase(),
+        Value::Null => String::new(),
+        _ => value.to_string(),
+    }
+}
+fn mouse(s: &str) -> Option<&'static str> {
+    Some(match s {
+        "off" | "0" | "false" | "no" => "off",
+        "1" | "all" | "any" | "full" | "true" | "on" | "yes" => "all",
+        "button" | "buttons" | "click" => "buttons",
+        "scroll" | "wheel" => "wheel",
+        _ => return None,
+    })
+}
+fn mouse_mode(display: &Value) -> &'static str {
+    let v = display
+        .get("mouse_tracking")
+        .unwrap_or(&display["tui_mouse"]);
+    mouse(&word(v)).unwrap_or("all")
+}
+fn statusbar(display: &Value) -> &'static str {
+    let v = &display["tui_statusbar"];
+    if v == false {
+        return "off";
+    }
+    match word(v).as_str() {
+        "off" => "off",
+        "bottom" => "bottom",
+        _ => "top",
+    }
+}
+fn details(value: &Value, default: &str) -> String {
+    let s = word(value);
+    match s.as_str() {
+        "hidden" | "collapsed" | "expanded" => s,
+        _ => default.into(),
+    }
+}
+/// Construct a single public value. Never serialize arbitrary fields from a
+/// profile, even when a setting contains an object instead of a word.
+pub fn preference(cfg: &Value, key: Preference) -> Value {
+    use Preference::*;
+    let d = &cfg["display"];
+    let value = match key {
+        Theme | Indicator => {
+            let (field, default) = if key == Theme {
+                ("tui_theme", "auto")
+            } else {
+                ("tui_status_indicator", "kaomoji")
+            };
+            if key.accepts(&d[field]) {
+                json!(word(&d[field]))
+            } else {
+                json!(default)
+            }
+        }
+        Skin => {
+            if key.accepts(&d["skin"]) {
+                d["skin"].clone()
+            } else {
+                json!("default")
+            }
+        }
+        Statusbar => json!(statusbar(d)),
+        Mouse => json!(mouse_mode(d)),
+        Density => json!(switch(d["tui_compact"] == true)),
+        Battery | Timestamps => json!(switch(d[key.key()] == true)),
+        Daybreak => json!(cfg["agent"]["daybreak"] == true),
+        VoiceChat => json!(
+            crate::speech::voice::live_engines::normalize_voice_chat_mode(
+                cfg["voice"]["voice_chat_mode"].as_str().unwrap_or("")
+            )
+            .unwrap_or("auto")
+        ),
+        Reactions | Tips | Tours => json!(d[&key.key()[8..]] == true),
+        Focus => {
+            return json!({"value":switch(d["focus_view"]==true),"tool_progress":normalize_tool_progress_mode(&d["tool_progress"],"all")})
+        }
+        Details => json!(details(&d["details_mode"], "collapsed")),
+        Thinking => {
+            if key.accepts(&d["thinking_mode"]) {
+                json!(word(&d["thinking_mode"]))
+            } else if details(&d["details_mode"], "collapsed") == "expanded" {
+                json!("full")
+            } else {
+                json!("collapsed")
+            }
+        }
+        ThinkingDetails | ToolDetails | ActivityDetails | SubagentDetails => json!(details(
+            &d["sections"][key.section().unwrap_or_default()],
+            ""
+        )),
+    };
+    json!({"value":value})
+}
+
 pub fn set_display(
     display: &mut Value,
     key: &str,
     v: &Value,
     allowed: impl Fn(&str, &str) -> bool,
 ) -> ControlResult {
-    let raw = match v {
-        Value::String(s) => s.trim().to_ascii_lowercase(),
-        Value::Null => String::new(),
-        _ => v.to_string(),
-    };
+    let raw = word(v);
     let s = raw.as_str();
     let flip = matches!(s, "" | "toggle");
     if !display.is_object() {
@@ -52,7 +150,7 @@ pub fn set_display(
             "tui_statusbar",
             match s {
                 "" | "toggle" => {
-                    if display["tui_statusbar"] == "off" || display["tui_statusbar"] == false {
+                    if statusbar(display) == "off" {
                         "top"
                     } else {
                         "off"
@@ -67,40 +165,40 @@ pub fn set_display(
             "mouse_tracking",
             match s {
                 "" | "toggle" => {
-                    if display["mouse_tracking"] == "off" {
+                    if mouse_mode(display) == "off" {
                         "all"
                     } else {
                         "off"
                     }
                 }
-                "on" => "all",
-                "off" | "all" | "scroll" => s,
-                _ => return Err(invalid()),
+                _ => mouse(s).ok_or_else(invalid)?,
             },
         ),
+        "thinking_mode" if matches!(s, "collapsed" | "truncated" | "full") => {
+            display["details_mode"] = json!(if s == "full" { "expanded" } else { "collapsed" });
+            ("thinking_mode", s)
+        }
         "theme" if matches!(s, "auto" | "light" | "dark") => ("tui_theme", s),
         "indicator" if allowed(key, s) => ("tui_status_indicator", s),
         "skin" | "personality" if allowed(key, text(v)?.trim()) => (key, text(v)?.trim()),
         "focus" => {
             let current = display["focus_view"] == true;
-            let mode = display["tool_progress"]
-                .as_str()
-                .unwrap_or("all")
-                .to_owned();
-            if s == "status" {
+            let mode = normalize_tool_progress_mode(&display["tool_progress"], "all");
+            let (action, target) = resolve_focus_arg(s, current);
+            if action == "status" {
                 return Ok(json!({"value":switch(current),"tool_progress":mode}));
             }
-            let on = if flip { !current } else { boolean(s)? };
-            if on && !current {
-                display["focus_saved_tool_progress"] = json!(mode);
-            }
+            let on = target.ok_or_else(invalid)?;
             let effective = if on {
+                let saved = if current {
+                    normalize_tool_progress_mode(&display["focus_saved_tool_progress"], &mode)
+                } else {
+                    mode
+                };
+                display["focus_saved_tool_progress"] = json!(saved);
                 "off".to_owned()
             } else {
-                display["focus_saved_tool_progress"]
-                    .as_str()
-                    .unwrap_or("all")
-                    .to_owned()
+                normalize_tool_progress_mode(&display["focus_saved_tool_progress"], "all")
             };
             display["focus_view"] = json!(on);
             display["tool_progress"] = json!(effective);

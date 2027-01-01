@@ -246,6 +246,67 @@ crate::native::inputs::normalized! {
     }
 }
 
+/// A request to enable or grant access is separate from publication itself.
+/// The publisher must validate consent again against the installed tree before
+/// applying either request. Never infer consent from a force replacement.
+pub fn agent_install_plan(
+    source: &super::plugins_cmd_inspect::ReviewedSource<'_>,
+    params: &Value,
+) -> Result<Value, &'static str> {
+    use super::{plugin_capabilities::validate_install_consent, plugins_cmd_inspect::text_param};
+    let name = source.name;
+    let old = &source.snapshot["installed"][name];
+    if source.report["agent"] != true {
+        return Err("missing_agent");
+    }
+    let force = params["force"] == true;
+    if !old.is_null() {
+        if !force {
+            return Err("exists");
+        }
+        if old["owned"] != true
+            || old["manifest"]["name"] != name
+            || old["class"] != source.staged["class"]
+            || old["pinned"] != false
+            || old["held_with_ref"] == true
+        {
+            return Err("protected_install");
+        }
+    }
+    let reference = text_param(params, "ref")?;
+    let sha = source.report["sha"].as_str().ok_or("source_moved")?;
+    let inspected = text_param(params, "inspected_sha")?;
+    if !source.catalog && reference.is_empty() && inspected.is_empty() {
+        return Err("review_required");
+    }
+    for revision in [reference, inspected] {
+        if !revision.is_empty() && !revision.eq_ignore_ascii_case(sha) {
+            return Err("source_moved");
+        }
+    }
+    let mut args = json!({"name":name,"force":force});
+    if !reference.is_empty() && !source.catalog {
+        args["ref"] = json!(reference);
+    }
+    let mut plan = stage_proposal(source.snapshot, &args, false)?;
+    let consent = &params["capability_consent"];
+    if !consent.is_null() {
+        let manifest = &source.staged["manifest"];
+        if source.report.get("capabilities").is_none()
+            || consent.as_object().is_none_or(|m| m.len() != 2)
+            || validate_install_consent(manifest, sha, consent).is_err()
+        {
+            return Err("source_moved");
+        }
+        plan["capability_consent"] = consent.clone();
+        plan["reviewed_capabilities"] = source.report["capabilities"]["declared"].clone();
+    }
+    plan["force"] = json!(force);
+    plan["requested_enable"] = json!(params["enable"].as_bool().unwrap_or(true));
+    plan["catalog_name"] = json!(source.catalog.then_some(name));
+    Ok(plan)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

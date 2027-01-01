@@ -2111,6 +2111,8 @@ pub mod hermes_cli {
     pub mod cron;
     pub mod data_cleanup;
     pub mod data_cleanup_holders;
+    pub mod desktop_plugin_halves;
+    pub mod desktop_plugin_install;
     pub mod disk_full;
     pub mod doctor;
     pub mod doctor_config;

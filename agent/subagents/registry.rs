@@ -318,3 +318,97 @@ pub fn snapshot_started_at(record: &serde_json::Value) -> serde_json::Value {
         record["started_at"].clone()
     }
 }
+
+/// Identity of one live agent allocation. The owner must never recycle this
+/// token while a job dispatch may still reference it, including across reloads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Instance(pub u64);
+
+/// Owner-only spawn metadata. A missing parent models an expired weak link.
+/// Session ids can survive a rebuild, instance identities cannot.
+#[derive(Clone, Debug)]
+pub struct SpawnNode {
+    pub instance: Instance,
+    pub parent: Option<Instance>,
+    pub store: String,
+    pub session: String,
+    pub fallback_route: Option<String>,
+}
+
+/// Captured together with the active rows under the registry lease. Bindings
+/// refer to the active generation in this snapshot, never to client input.
+#[derive(Default)]
+pub struct SpawnTree {
+    nodes: BTreeMap<Instance, SpawnNode>,
+    bindings: BTreeMap<String, (u64, Instance)>,
+    bound: std::collections::BTreeSet<Instance>,
+    resident: Option<Instance>,
+}
+impl SpawnTree {
+    pub fn new(
+        resident: Option<Instance>,
+        nodes: impl IntoIterator<Item = SpawnNode>,
+    ) -> Check<Self> {
+        let mut tree = Self::default();
+        for node in nodes {
+            let id = node.instance;
+            if id.0 == 0
+                || node.store.trim().is_empty()
+                || node.parent == Some(id)
+                || node.parent == Some(Instance(0))
+                || tree.nodes.insert(id, node).is_some()
+            {
+                return Err("invalid spawn tree");
+            }
+        }
+        if let Some(id) = resident {
+            let parent = tree.nodes.get(&id).ok_or("missing resident")?;
+            if parent.session.trim().is_empty() || parent.fallback_route.is_some() {
+                return Err("invalid resident");
+            }
+        }
+        tree.resident = resident;
+        Ok(tree)
+    }
+    pub fn bind(&mut self, id: &str, generation: u64, instance: Instance) -> Check<()> {
+        if id.trim().is_empty()
+            || generation == 0
+            || self.resident == Some(instance)
+            || !self.nodes.contains_key(&instance)
+            || self.bindings.contains_key(id)
+            || !self.bound.insert(instance)
+        {
+            return Err("invalid spawn binding");
+        }
+        self.bindings.insert(id.into(), (generation, instance));
+        Ok(())
+    }
+    pub fn resident(&self) -> Option<&SpawnNode> {
+        self.nodes.get(&self.resident?)
+    }
+    pub fn child(&self, id: &str, generation: u64, store: &str) -> Option<Instance> {
+        let &(current, instance) = self.bindings.get(id)?;
+        (current == generation && self.nodes.get(&instance)?.store == store).then_some(instance)
+    }
+    /// Walk nearest first, stopping before a broken link, a different store,
+    /// a cycle or the registry depth limit. Never infer edges from session ids.
+    pub fn ancestors(&self, start: Instance) -> impl Iterator<Item = &SpawnNode> {
+        let mut current = self.nodes.get(&start);
+        let mut seen = [start; MAX_ANCESTOR_HOPS + 1];
+        let mut count = 1;
+        std::iter::from_fn(move || {
+            let child = current.take()?;
+            let parent = self.nodes.get(&child.parent?)?;
+            if count > MAX_ANCESTOR_HOPS
+                || seen[..count].contains(&parent.instance)
+                || child.store != parent.store
+            {
+                return None;
+            }
+            seen[count] = parent.instance;
+            count += 1;
+            current = Some(parent);
+            Some(parent)
+        })
+    }
+}

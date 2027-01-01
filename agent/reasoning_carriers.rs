@@ -51,22 +51,42 @@ pub fn thought_signature(extra: &Value) -> Option<&str> {
 pub fn is_google_thought_delta(delta: &Value) -> bool {
     google(field(delta, EXTRA))["thought"] == true
 }
-fn flatten(content: &Value) -> String {
-    match content {
-        Value::String(s) => s.clone(),
-        Value::Array(items) => items
-            .iter()
-            .filter(|v| {
-                !matches!(
-                    v["type"].as_str(),
-                    Some("reasoning" | "thinking" | "redacted_thinking")
-                )
-            })
-            .filter_map(|v| v.as_str().or_else(|| v["text"].as_str()))
-            .collect(),
-        Value::Object(_) => content["text"].as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
+pub(super) fn flatten(content: &Value) -> String {
+    fn text(v: &Value) -> Option<&str> {
+        if super::turn_response_intake::is_non_visible_part(v) {
+            return None;
+        }
+        v.as_str().or_else(|| v["text"].as_str())
     }
+    match content {
+        Value::Array(items) => items.iter().filter_map(text).collect(),
+        other => text(other).unwrap_or_default().to_owned(),
+    }
+}
+
+pub(super) fn has_signed_content(content: &Value) -> bool {
+    content
+        .as_array()
+        .is_some_and(|parts| parts.iter().any(is_signed_thinking_block))
+        || is_signed_thinking_block(content)
+}
+
+pub(super) fn refusal_replacement(message: &Value) -> Option<&str> {
+    let refusal = field(message, "refusal")
+        .as_str()
+        .filter(|s| !s.trim().is_empty())?;
+    let calls = message["tool_calls"].as_array().is_some_and(|a| {
+        a.iter().any(|tc| {
+            tc["function"]["name"]
+                .as_str()
+                .is_some_and(|name| !name.is_empty())
+        })
+    });
+    (!calls
+        && message["content"]
+            .as_str()
+            .is_none_or(|s| s.trim().is_empty()))
+    .then_some(refusal)
 }
 pub fn route_google_thought(
     delta: &Value,
@@ -110,7 +130,11 @@ pub fn replay_message_parts(message: &mut Value) -> (String, String) {
         })
         .unwrap_or(("reasoning_content", String::new()));
     let content = &message["content"];
-    let text = flatten(content);
+    let text = if content.is_string() || content.is_array() {
+        super::turn_response_intake::coerce_content_text(content)
+    } else {
+        String::new()
+    };
     if !text.is_empty() && is_google_thought_delta(message) {
         if reason.is_empty() {
             reason = typed_block_reasoning(content, false);
@@ -120,13 +144,7 @@ pub fn replay_message_parts(message: &mut Value) -> (String, String) {
         message["content"] = Value::Null;
         return (String::new(), reason);
     }
-    let refusal = field(message, "refusal")
-        .as_str()
-        .is_some_and(|s| !s.trim().is_empty());
-    let calls = message["tool_calls"]
-        .as_array()
-        .is_some_and(|a| a.iter().any(|v| v.is_object()));
-    if refusal && !calls && content.as_str().is_none_or(|s| s.trim().is_empty()) {
+    if refusal_replacement(message).is_some() {
         return (String::new(), reason);
     }
     if reason.is_empty() {

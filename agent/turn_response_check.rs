@@ -123,14 +123,8 @@ pub fn assistant_choice(response: Value) -> Result<Value, String> {
             msg["finish_reason"] = reason.into()
         }
     }
-    if msg["refusal"]
-        .as_str()
-        .is_some_and(|s| !s.trim().is_empty())
-        && msg["content"].as_str().is_none_or(|s| s.trim().is_empty())
-        && msg["content"].as_array().is_none_or(Vec::is_empty)
-        && msg["tool_calls"].as_array().is_none_or(Vec::is_empty)
-    {
-        msg["content"] = msg["refusal"].clone();
+    if let Some(refusal) = super::reasoning_carriers::refusal_replacement(&msg) {
+        msg["content"] = refusal.into();
         if msg["finish_reason"].is_null() || msg["finish_reason"] == "stop" {
             msg["finish_reason"] = "content_filter".into();
         }
@@ -236,10 +230,7 @@ impl TurnReply {
         if meaningful(&response["error"]) || meaningful(&row["error"]) {
             return Err("provider returned an error".into());
         }
-        if meaningful(&row["refusal"])
-            && row["content"].as_str().is_none_or(|s| s.trim().is_empty())
-            && row["content"].as_array().is_none_or(Vec::is_empty)
-        {
+        if super::reasoning_carriers::refusal_replacement(row).is_some() {
             return Err("provider filtered this response".into());
         }
         if reasoning_deadline_exceeded(&response) {

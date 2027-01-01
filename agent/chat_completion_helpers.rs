@@ -637,6 +637,7 @@ pub struct ChatStream {
     pub refusal: String,
     pub reasoning_details: Vec<Value>,
     pub carriers: super::reasoning_carriers::StreamCarriers,
+    reasoning_promotion_veto: bool,
     failure: Option<ProviderStreamError>,
     content_watch: RunawayStreamWatch,
     reasoning_watch: RunawayStreamWatch,
@@ -746,6 +747,12 @@ impl ChatStream {
             .into_iter()
             .find_map(|key| field(delta, key).as_str().filter(|v| !v.is_empty()))
             .map(String::from);
+        self.reasoning_promotion_veto |= super::reasoning_carriers::is_google_thought_delta(delta)
+            || super::reasoning_carriers::has_signed_content(&delta["content"]);
+        let reasoning = reasoning.or_else(|| {
+            let typed = super::reasoning_carriers::typed_block_reasoning(&delta["content"], false);
+            (!typed.is_empty()).then_some(typed)
+        });
         let (text, reasoning) = route_google_thought(delta, &delta["content"], reasoning);
         let reasoning = self
             .carriers
@@ -866,6 +873,9 @@ impl ChatStream {
             "reasoning_content":(!self.reasoning.is_empty()).then_some(self.reasoning),
             "refusal":(!self.refusal.is_empty()).then_some(self.refusal),
             "tool_calls":(!calls.is_empty()).then_some(calls)});
+        if self.reasoning_promotion_veto {
+            message["reasoning_promotion_veto"] = true.into();
+        }
         if !self.reasoning_details.is_empty() {
             message["reasoning_details"] = self.reasoning_details.into();
         }
@@ -1138,14 +1148,17 @@ pub fn is_sse_connection_error(kind: &str, status: Option<u16>, message: &str) -
 
 /// Read only visible text from a completed response, never reasoning or calls.
 pub fn stream_final_text(response: &Value) -> String {
-    if let Some(s) = response["choices"][0]["message"]["content"].as_str() {
-        return s.to_owned();
+    use super::reasoning_carriers::{flatten, is_google_thought_delta, refusal_replacement};
+    let message = &response["choices"][0]["message"];
+    let choice = message.is_object();
+    let row = if choice { message } else { response };
+    if is_google_thought_delta(row) || refusal_replacement(row).is_some() {
+        return String::new();
     }
-    match &response["content"] {
-        Value::String(s) => s.clone(),
-        Value::Array(parts) => parts.iter().filter_map(|p| p["text"].as_str()).collect(),
-        _ => String::new(),
+    if choice && row["content"].is_array() {
+        return super::turn_response_intake::coerce_content_text(&row["content"]);
     }
+    flatten(&row["content"])
 }
 
 pub const ORDERED_SSE_CONN_PHRASES: &[&str] = &[

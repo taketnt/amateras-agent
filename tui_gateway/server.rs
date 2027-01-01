@@ -47,7 +47,15 @@ impl<H: Handler> HelloHost for Handshake<'_, H> {
             Some(budget.unwrap_or(4 << 20).min(4 << 20)),
         );
         if link.declaration.server_requests {
-            page["open_requests"] = json!(link.requests.open(sid))
+            let mut frames = link.requests.open(sid);
+            if let Some(b) = self
+                .host
+                .clarifications(&link.actor)
+                .filter(|b| b.scope.session == sid)
+            {
+                frames.extend(b.open(&link.actor)?);
+            }
+            page["open_requests"] = json!(frames)
         }
         Ok(page)
     }
@@ -64,6 +72,36 @@ impl Transport {
         use super::method_ctx::Outgoing;
         self.expire(host, now);
         self.actor.authorize("session:read", &json!({}))?;
+        if self.declaration.server_requests {
+            if let Some(batch) = host.clarifications(&self.actor) {
+                let sid = &batch.scope.session;
+                if self.subscriptions.active(sid) && self.actor.allows("session:respond") {
+                    host.owner(&self.actor, sid)?;
+                    let frames = batch.open(&self.actor)?;
+                    let (generation, seen) = self.delivered_batches.entry(sid.clone()).or_default();
+                    if *generation != batch.scope.stream_generation {
+                        seen.clear();
+                        *generation = batch.scope.stream_generation;
+                    }
+                    let live: std::collections::HashSet<_> =
+                        frames.iter().filter_map(|f| f["id"].as_str()).collect();
+                    seen.retain(|id| live.contains(id.as_str()));
+                    for mut frame in frames {
+                        let id = frame["id"].as_str().ok_or_else(invalid)?;
+                        if seen.contains(id) {
+                            continue;
+                        }
+                        lookup(Kind::ServerRequest, "clarify")
+                            .ok_or_else(invalid)?
+                            .check_input(&frame["params"])
+                            .map_err(|_| invalid())?;
+                        seen.insert(id.into());
+                        frame["jsonrpc"] = json!("2.0");
+                        return Ok(Some(frame));
+                    }
+                }
+            }
+        }
         match host.next_outgoing(&self.actor) {
             Some(Outgoing::Event {
                 session,
@@ -93,6 +131,16 @@ impl Transport {
         if request.get("method").is_none()
             && (request.get("result").is_some() || request.get("error").is_some())
         {
+            if crate::gateway::session_server_requests::is_response_frame(&request) {
+                if let Some(batch) = host.clarifications(&self.actor) {
+                    if self.subscriptions.active(&batch.scope.session)
+                        && host.owner(&self.actor, &batch.scope.session).is_ok()
+                    {
+                        let _ = batch.answer(&self.actor, &request);
+                    }
+                }
+                return None;
+            }
             if let Some(answer) = self.requests.resolve(&request, now) {
                 if host.owns(&self.actor, &answer.session) {
                     host.answer(&self.actor, answer)
@@ -161,6 +209,7 @@ impl Transport {
                     self.pdf.remove(sid);
                     self.media.remove(sid);
                     self.side.remove(sid);
+                    self.delivered_batches.remove(sid);
                     self.requests.cancel(sid);
                 }
                 json!({"session_id":sid,"subscription_id":sub,"detached":detached})

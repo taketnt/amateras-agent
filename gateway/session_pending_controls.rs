@@ -12,20 +12,20 @@ pub struct PendingControls {
     session: String,
     generation: i64,
     pending: BTreeMap<String, Value>,
-    restored: BTreeSet<String>,
+    restored: BTreeMap<String, (i64, Option<f64>)>,
     events: Vec<Value>,
     used: BTreeSet<String>,
 }
 impl PendingControls {
     pub fn new(session: &str, generation: i64) -> ControlResult<Self> {
-        if session.is_empty() || generation < 1 {
+        if session.trim().is_empty() || generation < 1 {
             return Err(invalid());
         }
         Ok(Self {
             session: session.into(),
             generation,
             pending: BTreeMap::new(),
-            restored: BTreeSet::new(),
+            restored: BTreeMap::new(),
             events: vec![],
             used: BTreeSet::new(),
         })
@@ -34,16 +34,22 @@ impl PendingControls {
         self.events
             .push(json!({"session_id":self.session,"type":kind,"payload":payload}))
     }
+    pub fn session(&self) -> &str {
+        &self.session
+    }
+    pub fn generation(&self) -> i64 {
+        self.generation
+    }
     pub fn take_events(&mut self) -> Vec<Value> {
         std::mem::take(&mut self.events)
     }
     fn insert(&mut self, mut prompt: Value, timeout: Option<f64>, now: f64) -> ControlResult {
         let id = text(&prompt["prompt_id"])?.to_owned();
-        if self.used.contains(&id) || self.restored.contains(&id) || !now.is_finite() {
+        if self.used.contains(&id) || self.restored.contains_key(&id) || !now.is_finite() {
             return Err(invalid());
         }
         if let Some(seconds) = timeout {
-            if seconds <= 0.0 || !(now + seconds).is_finite() {
+            if seconds <= 0.0 || !(now + seconds).is_finite() || now + seconds <= now {
                 return Err(invalid());
             }
             prompt["timeout_s"] = json!(seconds);
@@ -113,7 +119,7 @@ impl PendingControls {
             let mut seen = BTreeSet::new();
             for job in jobs.as_array().ok_or_else(invalid)? {
                 let index = job["index"].as_i64().ok_or_else(invalid)?;
-                if !seen.insert(index) {
+                if index < 1 || !seen.insert(index) {
                     return Err(invalid());
                 }
                 shown.push(json!({"index":index,"name":redact(&job["name"]),"summary":redact(&job["summary"])}))
@@ -131,6 +137,11 @@ impl PendingControls {
         now: f64,
         redact: impl Fn(&str) -> String,
     ) -> ControlResult {
+        if (!entry["choices"].is_null() && !entry["choices"].is_array())
+            || (!entry["multi_select"].is_null() && !entry["multi_select"].is_boolean())
+        {
+            return Err(invalid());
+        }
         let mut choices = vec![];
         for choice in entry["choices"].as_array().into_iter().flatten() {
             choices.push(redact(text(choice)?))
@@ -140,22 +151,69 @@ impl PendingControls {
         self.insert(prompt, timeout, now)
     }
     pub fn note_restored(&mut self, id: &str) {
-        if !self.pending.contains_key(id) {
-            self.restored.insert(id.to_owned());
+        if !id.trim().is_empty() && !self.used.contains(id) {
+            self.restored
+                .entry(id.into())
+                .or_insert((self.generation, None));
         }
     }
-    pub fn settle_restored(&mut self, generation: i64, id: Option<&str>) {
-        if generation != self.generation {
-            return;
+    /// Restore only questions vouched for by the owner. A repeated resume
+    /// may shorten a deadline but cannot extend it or rebind the prompt.
+    pub fn restore_question(&mut self, row: &Value, now: f64) -> bool {
+        if !now.is_finite() || row["kind"] != "clarify" || row["restored"] != true {
+            return false;
         }
-        for key in self.restored.clone() {
-            if id.is_none_or(|s| s == key) {
-                self.restored.remove(&key);
-                self.publish(
-                    "clarify.settled",
-                    &json!({"prompt_id":key,"execution_generation":generation}),
-                )
+        let Some(id) = row["prompt_id"].as_str().filter(|s| !s.trim().is_empty()) else {
+            return false;
+        };
+        let Some(g) = row["execution_generation"]
+            .as_i64()
+            .filter(|g| *g > 0 && *g <= self.generation)
+        else {
+            return false;
+        };
+        let mut deadline = match &row["deadline_at"] {
+            Value::Null => None,
+            t => {
+                let Some(d) = t.as_f64() else { return false };
+                Some(d)
             }
+        };
+        if self.used.contains(id) {
+            return false;
+        }
+        if let Some((previous, until)) = self.restored.get(id) {
+            if *previous != g {
+                return false;
+            }
+            if let Some(old) = until {
+                deadline = Some(deadline.map_or(*old, |d| d.min(*old)))
+            }
+        }
+        self.restored.insert(id.into(), (g, deadline));
+        if deadline.is_some_and(|d| now >= d) {
+            self.settle_restored(g, Some(id));
+            return false;
+        }
+        true
+    }
+    pub fn restored_window(&self, id: &str) -> Option<(i64, Option<f64>)> {
+        self.restored.get(id).copied()
+    }
+    pub fn settle_restored(&mut self, generation: i64, id: Option<&str>) {
+        let keys: Vec<_> = self
+            .restored
+            .iter()
+            .filter(|(k, (g, _))| *g == generation && id.is_none_or(|s| s == *k))
+            .map(|(k, _)| k.clone())
+            .collect();
+        for key in keys {
+            self.restored.remove(&key);
+            self.used.insert(key.clone());
+            self.publish(
+                "clarify.settled",
+                &json!({"prompt_id":key,"execution_generation":generation}),
+            );
         }
     }
     fn settle(&mut self, id: &str) {
@@ -178,7 +236,10 @@ impl PendingControls {
         for id in self.pending.keys().cloned().collect::<Vec<_>>() {
             self.settle(&id)
         }
-        self.settle_restored(self.generation, None);
+        let generations: BTreeSet<_> = self.restored.values().map(|(g, _)| *g).collect();
+        for g in generations {
+            self.settle_restored(g, None);
+        }
         self.used.clear();
         self.generation = generation;
         Ok(())
@@ -205,14 +266,19 @@ impl PendingControls {
         Ok(out)
     }
     pub fn waiting_kinds(
-        &mut self,
+        &self,
         now: f64,
         active: impl Fn(&str) -> bool,
     ) -> ControlResult<BTreeSet<String>> {
+        if !now.is_finite() {
+            return Err(invalid());
+        }
+        // A presence poll must not publish a settlement or remove a prompt.
         Ok(self
-            .snapshot(now, active)?
+            .pending
             .iter()
-            .filter_map(|p| p["kind"].as_str().map(str::to_owned))
+            .filter(|(id, p)| active(id) && p["deadline_at"].as_f64().is_none_or(|t| now < t))
+            .filter_map(|(_, p)| p["kind"].as_str().map(str::to_owned))
             .collect())
     }
     /// Resolve through the existing authority. The resolver rechecks pending

@@ -126,6 +126,7 @@ impl Store {
                     return Err(rusqlite::Error::InvalidQuery);
                 }
                 status["status"] = "interrupted".into();
+                Self::close_unfinished(&tx, &status)?;
                 status["last_event"] = "run.interrupted".into();
                 status["error"] = "The gateway restarted before this run settled.".into();
                 status["updated_at"] = super::api_server_runs::now().into();
@@ -162,8 +163,18 @@ impl Store {
                 r.get(0)
             })
     }
-    pub fn reserve(&self, key: Option<&str>, fp: &str, state: &Value) -> rusqlite::Result<()> {
-        let db = self.db.lock().unwrap();
+    // A null transcript means this response cannot be a conversation
+    // parent. Reserve it in the same transaction as the run, before
+    // response.created can make the identifier visible to the client.
+    pub fn reserve(
+        &self,
+        key: Option<&str>,
+        fp: &str,
+        state: &Value,
+        initial: Option<&Value>,
+    ) -> rusqlite::Result<()> {
+        let mut conn = self.db.lock().unwrap();
+        let db = conn.transaction()?;
         db.execute(
             "INSERT INTO run_idempotency VALUES(?1,?2,?3,?4,?5,1)",
             params![
@@ -174,12 +185,44 @@ impl Store {
                 state.to_string()
             ],
         )?;
+        if let Some(env) = initial {
+            db.execute("INSERT INTO stored_responses(scope,id,envelope,transcript) VALUES(?1,?2,?3,'null')",
+                params![self.scope,env["id"].as_str(),env.to_string()])?;
+            Self::prune(&db, &self.scope)?;
+        }
+        db.commit()
+    }
+
+    fn prune(db: &Connection, scope: &str) -> rusqlite::Result<()> {
+        db.execute(
+            "DELETE FROM stored_responses WHERE scope=?1 AND rowid NOT IN (
+                SELECT rowid FROM stored_responses WHERE scope=?1 ORDER BY rowid DESC LIMIT ?2)",
+            params![
+                scope,
+                super::api_server_response_store::MAX_STORED_RESPONSES as i64
+            ],
+        )?;
+        Ok(())
+    }
+
+    // Restart recovery runs before an API token is selected. Correlate by
+    // the original run's scope, never by the caller's current token.
+    fn close_unfinished(db: &Connection, state: &Value) -> rusqlite::Result<()> {
+        let run = state["run_id"]
+            .as_str()
+            .ok_or(rusqlite::Error::InvalidQuery)?;
+        let env = super::api_server_openai_routes::failed_response(state);
+        db.execute(
+            "UPDATE stored_responses SET envelope=?1 WHERE id=?2 AND transcript='null'
+            AND scope=(SELECT scope FROM run_idempotency WHERE run_id=?3)",
+            params![env.to_string(), format!("resp_{run}"), run],
+        )?;
         Ok(())
     }
     pub fn response(&self, id: &str, history: bool) -> rusqlite::Result<Option<Value>> {
         let db = self.db.lock().unwrap();
         db.query_row(
-            "SELECT CASE WHEN ?3 THEN transcript ELSE envelope END FROM stored_responses WHERE scope=?1 AND id=?2",
+            "SELECT CASE WHEN ?3 THEN transcript ELSE envelope END FROM stored_responses WHERE scope=?1 AND id=?2 AND (NOT ?3 OR transcript<>'null')",
             params![self.scope,id,history], |row| decode(&row.get::<_,String>(0)?)
         ).optional()
     }
@@ -215,8 +258,10 @@ impl Store {
             conversation,
         }) = saved
         {
-            db.execute(
-                "INSERT INTO stored_responses(scope,id,envelope,transcript) VALUES(?1,?2,?3,?4)",
+            // DELETE may have removed the reservation while the turn ran.
+            // A completed turn must never recreate it or advance its head.
+            let retained=db.execute(
+                "UPDATE stored_responses SET envelope=?3,transcript=?4 WHERE scope=?1 AND id=?2 AND transcript='null'",
                 params![
                     self.scope,
                     env["id"].as_str(),
@@ -224,6 +269,9 @@ impl Store {
                     Value::Array(history).to_string()
                 ],
             )?;
+            if retained == 0 {
+                return db.commit();
+            }
             if let Some(name) = conversation {
                 db.execute(
                     "INSERT INTO conversation_heads(scope,name_hash,response_id) VALUES (?1,?2,?3)
@@ -231,14 +279,8 @@ impl Store {
                     params![self.scope, digest(name.as_bytes()), env["id"].as_str()],
                 )?;
             }
-            db.execute(
-                "DELETE FROM stored_responses WHERE scope=?1 AND rowid NOT IN (
-                SELECT rowid FROM stored_responses WHERE scope=?1 ORDER BY rowid DESC LIMIT ?2)",
-                params![
-                    self.scope,
-                    super::api_server_response_store::MAX_STORED_RESPONSES as i64
-                ],
-            )?;
+        } else {
+            Self::close_unfinished(&db, state)?;
         }
         db.commit()
     }

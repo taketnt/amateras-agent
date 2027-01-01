@@ -668,10 +668,27 @@ impl Runs {
                 .then(|| json!({"id":id,"object":"response","deleted":true}))
                 .ok_or(missing);
         }
-        self.store
+        // The worker commits under the run lock. Take the locks in the
+        // same order so a reader never combines two different revisions.
+        let live = self.current.as_ref().map(|r| r.state.lock().unwrap());
+        let mut env = self
+            .store
             .response(id, false)
             .map_err(|_| STORAGE)?
-            .ok_or(missing)
+            .ok_or(missing)?;
+        if env["status"] == "in_progress" {
+            if let Some(live) =
+                live.filter(|l| l.data["run_id"].as_str() == id.strip_prefix("resp_"))
+            {
+                if live.terminal() {
+                    return Err(STORAGE);
+                }
+                if let Some(stream) = &live.responses {
+                    env["output"] = stream.committed_tools().into();
+                }
+            }
+        }
+        Ok(env)
     }
 
     pub fn admit_completion(
@@ -798,7 +815,17 @@ impl Runs {
                 .map_err(|_| (503, "approval_store_unavailable"))?;
         }
         self.store
-            .reserve(key.as_deref(), &fp, &state)
+            .reserve(
+                key.as_deref(),
+                &fp,
+                &state,
+                request
+                    .store
+                    .then(|| request.initial_response(&state))
+                    .transpose()
+                    .map_err(|_| STORAGE)?
+                    .as_ref(),
+            )
             .map_err(|_| STORAGE)?;
 
         let input = request.input.clone();

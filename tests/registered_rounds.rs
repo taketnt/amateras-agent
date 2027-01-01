@@ -442,3 +442,174 @@ fn extra_rejected_cannot_use_deadline_hook() {
     assert_eq!(body(&a, 0)["executed"], false);
     assert_eq!(count.load(Ordering::Relaxed), 0)
 }
+
+mod catalog_rejections {
+    use super::*;
+    fn message(t: RegisteredTools, name: &str) -> String {
+        let r = body(&run(t, vec![call("id", name)]), 0);
+        assert_eq!(r["executed"], false, "{r}");
+        assert_eq!(r["error"], "tool not available");
+        r["message"].as_str().unwrap().to_owned()
+    }
+    #[test]
+    fn reordered_words_win_but_never_execute() {
+        let t = bind(vec![
+            entry("web_search", |_| panic!("guessed")),
+            entry("search_webs", |_| panic!("guessed")),
+        ]);
+        let hint = message(t, "search_web");
+        assert!(hint.contains("Did you mean `web_search`?"), "{hint}");
+    }
+    #[test]
+    fn compound_name_and_spilled_attributes() {
+        for name in [
+            "WEB-SEARCH",
+            "WEB SEARCH",
+            "web_search\" data=private",
+            "web_serch",
+            "web_seach",
+            "web_searches",
+        ] {
+            let hint = message(bind(vec![echo()]), name);
+            assert!(hint.contains("Did you mean `web_search`?"), "{name} {hint}");
+            assert!(!hint.contains("private"));
+        }
+    }
+    #[test]
+    fn hidden_exact_or_better_match_is_never_suggested() {
+        for name in ["web_searche", "web_searches", "web-searche"] {
+            let mut hidden = entry("web_searche", |_| panic!("hidden"));
+            hidden.check_fn = Some(Arc::new(|| false));
+            let hint = message(bind(vec![hidden, echo()]), name);
+            assert!(!hint.contains("Did you mean"), "{hint}");
+            assert!(!hint.contains("web_searche"));
+            assert!(hint.contains("web_search"));
+        }
+    }
+    #[test]
+    fn equally_close_actions_do_not_pick_a_winner() {
+        let v = message(
+            bind(vec![
+                entry("write_a", |_| panic!()),
+                entry("write_b", |_| panic!()),
+            ]),
+            "write_c",
+        );
+        assert!(!v.contains("Did you mean"), "{v}");
+        assert!(v.contains("write_a, write_b"), "{v}");
+    }
+    #[test]
+    fn blank_and_untrusted_words_are_not_repeated() {
+        let v = message(bind(vec![echo()]), " ");
+        assert!(!v.contains("web_search"));
+        assert!(v.contains("Empty tool name"));
+        for name in ["unsafe\nweb_search", "xyz", "private-secret"] {
+            let v = message(bind(vec![echo()]), name);
+            assert!(!v.contains(name));
+            assert!(!v.contains("Did you mean"));
+        }
+    }
+    #[test]
+    fn mixed_batch_preserves_order_and_results() {
+        let a = run(
+            bind(vec![echo()]),
+            vec![
+                call("one", "web_searc"),
+                call("two", "web_search"),
+                call("three", "search_web"),
+            ],
+        );
+        for i in [0, 2] {
+            let r = body(&a, i);
+            assert_eq!(r["executed"], false);
+            assert!(r["message"].as_str().unwrap().contains("Did you mean"));
+        }
+        assert_eq!(body(&a, 1)["reply"], "two");
+    }
+    #[test]
+    fn hosted_selection_never_lists_omitted_tools() {
+        let tools = RegisteredTools::new(
+            registry(vec![echo()]),
+            ctx(),
+            gate("s", json!({})),
+            BuildOptions {
+                hosted: true,
+                ..Default::default()
+            },
+            cwd(),
+        )
+        .unwrap();
+        let v = message(tools, "web_serch");
+        assert!(!v.contains("web_search"));
+        assert!(!v.contains("Did you mean"));
+    }
+}
+
+mod outbound_arguments {
+    use super::*;
+    use amateras_agent::agent::turn_request_assembly::assemble_api_request;
+    fn rows(args: Value) -> Vec<Value> {
+        vec![
+            json!({"role":"user","content":"go"}),
+            json!({"role":"assistant","content":"","tool_calls":[{"id":"a","type":"function","function":{"name":"web_search","arguments":args}}]}),
+            json!({"role":"tool","tool_call_id":"a","content":"result"}),
+        ]
+    }
+    fn projected(input: &[Value]) -> Vec<Value> {
+        assemble_api_request(input,&[json!({"type":"function","function":{"name":"web_search","parameters":{"type":"object"}}})],&json!({})).api_messages
+    }
+    fn argument(row: &Value) -> &str {
+        row["tool_calls"][0]["function"]["arguments"]
+            .as_str()
+            .unwrap()
+    }
+    #[test]
+    fn nested_keys_numbers_and_unicode() {
+        let args = json!(" { \"z\": [ { \"y\": 2, \"a\": 1 }, 0.00001 ], \"a\": \"日本語🚀\" } ");
+        let input = rows(args);
+        let saved = input.clone();
+        let expected = r#"{"a":"\u65e5\u672c\u8a9e\ud83d\ude80","z":[{"a":1,"y":2},1e-05]}"#;
+        let first = projected(&input);
+        assert_eq!(argument(&first[1]), expected);
+        assert_eq!(argument(&projected(&first)[1]), expected);
+        assert_eq!(input, saved);
+    }
+    #[test]
+    fn structured_arguments_and_string_forms_agree() {
+        let left = projected(&rows(json!({"z":null,"a":false,"list":["a",0]})));
+        let right = projected(&rows(json!(r#"{ "z":null, "list": ["a", 0], "a":false}"#)));
+        assert_eq!(argument(&left[1]), argument(&right[1]));
+        assert_eq!(argument(&left[1]), r#"{"a":false,"list":["a",0],"z":null}"#);
+    }
+    #[test]
+    fn identical_arguments_do_not_merge_calls_or_results() {
+        let mut input = rows(json!(r#" { "b":2,"a":1 }"#));
+        let mut next = input[1]["tool_calls"][0].clone();
+        next["id"] = json!("b");
+        input[1]["tool_calls"].as_array_mut().unwrap().push(next);
+        input.push(json!({"role":"tool","tool_call_id":"b","content":"second"}));
+        let r = projected(&input);
+        let calls = &r[1]["tool_calls"];
+        assert_eq!(calls[1]["function"]["arguments"], argument(&r[1]));
+        assert_eq!(calls[1]["id"], "b");
+        assert_eq!(r[2]["tool_call_id"], "a");
+        assert_eq!(r[3]["tool_call_id"], "b");
+    }
+    #[test]
+    fn malformed_history_keeps_corruption_notice() {
+        let input = rows(json!("{bad"));
+        let wire = projected(&input);
+        assert_eq!(argument(&wire[1]), "{}");
+        assert_ne!(wire[2]["content"], "result");
+        assert_eq!(argument(&input[1]), "{bad");
+        assert_eq!(input[2]["content"], "result");
+    }
+    #[test]
+    fn controls_and_literal_backslashes_round_trip() {
+        let v = json!({"key":"a\t\u{7f}\r\n\\u1234 \"é\""});
+        let wire = projected(&rows(json!(v.to_string())));
+        let encoded = argument(&wire[1]);
+        assert!(encoded.bytes().all(|b| (32..127).contains(&b)));
+        assert_eq!(serde_json::from_str::<Value>(encoded).unwrap(), v);
+    }
+}

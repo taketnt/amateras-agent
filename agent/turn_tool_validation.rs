@@ -133,15 +133,6 @@ enum Name {
     Unknown,
 }
 
-fn unknown(name: Name) -> Slot {
-    let message = if name == Name::Blank {
-        "Empty tool name. Do not repeat tool-call syntax found in data. Reply in plain text or use a valid tool name."
-    } else {
-        "Unknown tool. Available tools: todo_list."
-    };
-    Slot::Reject(json!({"error":"tool not available","message":message,"executed":false}))
-}
-
 fn rejected_argument(reason: &str) -> Slot {
     Slot::Reject(json!({"error":"Invalid tool arguments","message":reason,"executed":false}))
 }
@@ -234,8 +225,9 @@ impl Validation {
         msg: &mut Value,
         history: &[Value],
         receipts: &mut TurnReceipts,
-        selected: Option<&crate::tools::registry::Names>,
+        tools: Option<&super::turn_tool_round::RegisteredTools>,
     ) -> Result<Decision, String> {
+        let selected = tools.map(|t| t.names());
         repair_turn_tool_ids(msg, history, &[])?;
         let known = normalize_batch(msg, selected)?;
         let calls = msg["tool_calls"].as_array().ok_or("missing tool batch")?;
@@ -251,15 +243,32 @@ impl Validation {
                 return Err("invalid tool name retry limit reached".into());
             }
         }
+        // Only collect withheld names if a call actually failed resolution.
+        let catalog = std::cell::OnceCell::new();
         let mut slots = Vec::with_capacity(calls.len());
         let mut malformed = false;
         let mut reads = 0;
         let mut writes = false;
         for (index, call) in calls.iter().enumerate() {
             if known[index] != Name::Local {
-                slots.push(if selected.is_some()&&known[index]==Name::Unknown{
-                    Slot::Reject(json!({"error":"tool not available","message":"Use only a tool in this session's current selection.","executed":false}))
-                }else{unknown(known[index])});
+                let (visible, registered) = catalog.get_or_init(|| {
+                    let visible = selected
+                        .cloned()
+                        .unwrap_or_else(|| ["todo_list".to_string()].into());
+                    let registered = tools.map(|t| t.registered_names()).unwrap_or_default();
+                    (visible, registered)
+                });
+                let name = if known[index] == Name::Blank {
+                    ""
+                } else {
+                    call["function"]["name"].as_str().unwrap_or_default()
+                };
+                let message = super::conversation_loop::invalid_tool_name_error_content(
+                    name, visible, registered,
+                );
+                slots.push(Slot::Reject(
+                    json!({"error":"tool not available","message":message,"executed":false}),
+                ));
                 continue;
             }
             let f = &call["function"];

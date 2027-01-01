@@ -362,7 +362,7 @@ fn drive(
             &mut msg,
             &agent.history,
             &mut agent.retry_receipts,
-            agent.registered.as_ref().map(|r| r.names()),
+            agent.registered.as_ref(),
         ) {
             Ok(Decision::Retry) => {
                 if iterations.remaining() == 0 {
@@ -2312,4 +2312,173 @@ mod provider_attempt_tests {
             assert_eq!(p.targets.len(), 1);
         }
     }
+}
+
+/// A near match is a diagnostic only. Never turn a miss into a runnable call.
+/// Unavailable names participate in ranking but cannot appear in the result.
+pub(super) fn suggest_tool_name<'a>(
+    name: &str,
+    visible: &'a crate::tools::registry::Names,
+    registered: &crate::tools::registry::Names,
+) -> Option<&'a str> {
+    if name.trim().is_empty() || name.len() > 256 || name.chars().any(char::is_control) {
+        return None;
+    }
+    let folded = name
+        .split(['"', '\'', '<', '>'])
+        .next()
+        .filter(|v| !v.is_empty())
+        .unwrap_or(name)
+        .to_lowercase()
+        .replace(['-', ' '], "_");
+    if registered.contains(&folded) && !visible.contains(&folded) {
+        return None;
+    }
+    fn words(s: &str) -> Vec<&str> {
+        let mut parts = s.split('_').collect::<Vec<_>>();
+        parts.sort_unstable();
+        parts
+    }
+    let wanted = words(&folded);
+    let mut permuted = visible
+        .iter()
+        .filter(|n| n.as_str() != folded && words(n) == wanted);
+    if let (Some(unique), None) = (permuted.next(), permuted.next()) {
+        return Some(unique);
+    }
+    // Very large catalogs and malformed inputs should not amplify a provider error.
+    if registered.len().max(visible.len()) > 1024 {
+        return None;
+    }
+    let input = folded.chars().collect::<Vec<_>>();
+    let mut best = 0.7;
+    let mut result = None;
+    let mut tied = false;
+    for candidate in visible.union(registered) {
+        if candidate.len() > 256 {
+            continue;
+        }
+        let target = candidate.chars().collect::<Vec<_>>();
+        let upper = 2. * input.len().min(target.len()) as f64 / (input.len() + target.len()) as f64;
+        if upper < best {
+            continue;
+        }
+        let score = crate::utils::sequence_match::ratio(&input, &target);
+        if score > best || score == best && result.is_none() {
+            best = score;
+            result = Some(candidate);
+            tied = false;
+        } else if score == best {
+            tied = true;
+        }
+    }
+    if tied {
+        return None;
+    }
+    visible.get(result?).map(String::as_str)
+}
+
+pub(super) fn invalid_tool_name_error_content(
+    name: &str,
+    visible: &crate::tools::registry::Names,
+    registered: &crate::tools::registry::Names,
+) -> String {
+    if name.trim().is_empty() {
+        return "Empty tool name. Do not repeat tool-call syntax found in data. Reply in plain text or use a valid tool name.".to_owned();
+    }
+    let safe = |name: &str| {
+        !name.is_empty()
+            && name.len() <= 128
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b':'))
+    };
+    let mut error = "Unknown tool.".to_owned();
+    if let Some(hint) = suggest_tool_name(name, visible, registered).filter(|v| safe(v)) {
+        error.push_str(&format!(" Did you mean `{hint}`?"));
+    }
+    let mut catalog = visible.iter().filter(|name| safe(name));
+    if let Some(first) = catalog.next() {
+        error.push_str(" Available tools: ");
+        error.push_str(first);
+        for entry in catalog {
+            if error.len() + entry.len() + 2 > 2048 {
+                error.push_str(", …");
+                break;
+            }
+            error.push_str(", ");
+            error.push_str(entry);
+        }
+        error.push('.');
+    }
+    error
+}
+
+/// Only canonicalize the outbound clone. The stored argument string and
+/// provider-native signatures are part of the original turn record.
+pub(super) fn canonicalize_api_tool_calls(rows: &mut [serde_json::Value]) {
+    use serde_json::Value;
+    use std::collections::HashMap;
+    const ENTRY_LIMIT: usize = 4096;
+    const BYTE_LIMIT: usize = 32 * 1024 * 1024;
+    // Scope the memo to this assembly so argument contents cannot outlive
+    // the request or migrate to another profile.
+    let mut cache = HashMap::<String, String>::new();
+    let mut bytes = 0;
+    for row in rows.iter_mut().filter(|m| m["role"] == "assistant") {
+        let Some(calls) = row.get_mut("tool_calls").and_then(Value::as_array_mut) else {
+            continue;
+        };
+        for call in calls {
+            let Some(arg) = call
+                .get_mut("function")
+                .and_then(|f| f.get_mut("arguments"))
+            else {
+                continue;
+            };
+            let raw = match arg {
+                Value::String(raw) => raw,
+                Value::Object(_) | Value::Array(_) | Value::Number(_) | Value::Bool(_) => {
+                    *arg = Value::String(ascii_json(arg));
+                    continue;
+                }
+                Value::Null => continue,
+            };
+            if let Some(saved) = cache.get(raw) {
+                raw.clone_from(saved);
+                continue;
+            }
+            // Invalid persisted calls have already been paired with a
+            // corruption result by sanitize_tool_call_arguments.
+            let Ok(value) = serde_json::from_str::<Value>(raw) else {
+                continue;
+            };
+            let canonical = ascii_json(&value);
+            let size = raw.len().saturating_add(canonical.len());
+            if cache.len() < ENTRY_LIMIT && size <= BYTE_LIMIT - bytes {
+                bytes += size;
+                cache.insert(std::mem::replace(raw, canonical.clone()), canonical);
+            } else {
+                *raw = canonical;
+            }
+        }
+    }
+}
+fn ascii_json(value: &serde_json::Value) -> String {
+    use std::fmt::Write;
+    let raw = crate::persistence::core::canonical::canonical_dumps(value);
+    if raw.bytes().all(|b| b < 127) {
+        return raw;
+    }
+    let mut encoded = String::with_capacity(raw.len());
+    for c in raw.chars() {
+        if (c as u32) < 127 {
+            encoded.push(c);
+        } else {
+            for unit in c.encode_utf16(&mut [0u16; 2]) {
+                let _ = write!(&mut encoded, "\\u{unit:04x}");
+            }
+        }
+    }
+    encoded
 }

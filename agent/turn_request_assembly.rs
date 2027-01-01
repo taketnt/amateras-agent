@@ -53,6 +53,7 @@ pub fn assemble_with_media(
         message_metadata::prepare_accounting_copy(row);
     }
     super::agent_runtime_helpers::sanitize_tool_call_arguments(&mut rows);
+    super::conversation_loop::canonicalize_api_tool_calls(&mut rows);
     media.prepare(&mut rows, options);
     if !options.is_null() {
         let project = request_tool_rows::tool_call_projection(options);

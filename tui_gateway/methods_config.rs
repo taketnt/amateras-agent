@@ -1,10 +1,8 @@
 //! Host-selected local profile preferences. The authenticated host chooses
 //! the directory, write policy, installed skin names and managed keys.
 use super::{
-    contracts::config_free_tier_control::Preference,
-    method_ctx::{Handler, Outgoing},
+    contracts::config_free_tier_control::Preference, method_ctx::Handler,
     methods_config_set::prepare,
-    server_requests::Answer,
 };
 use crate::{
     gateway::{
@@ -137,15 +135,7 @@ pub struct WithPreferences<'a, H> {
     settings: ProfilePreferences<'a>,
 }
 impl<H: Handler> Handler for WithPreferences<'_, H> {
-    fn owns(&self, a: &AuthorityConnection, sid: &str) -> bool {
-        self.host.owns(a, sid)
-    }
-    fn owner(&self, a: &AuthorityConnection, sid: &str) -> ControlResult<()> {
-        self.host.owner(a, sid)
-    }
-    fn accepts(&self, a: &AuthorityConnection, m: &str) -> bool {
-        self.host.accepts(a, m)
-    }
+    super::method_ctx::mounted!(host);
     fn profile_preference(&mut self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         if p.get("session_id").is_some() {
             return Err(invalid());
@@ -160,14 +150,5 @@ impl<H: Handler> Handler for WithPreferences<'_, H> {
             return self.settings.access(a, m, p);
         }
         self.host.call(a, m, p)
-    }
-    fn next_outgoing(&mut self, a: &AuthorityConnection) -> Option<Outgoing> {
-        self.host.next_outgoing(a)
-    }
-    fn activity(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult<()> {
-        self.host.activity(a, p)
-    }
-    fn answer(&mut self, a: &AuthorityConnection, answer: Answer) {
-        self.host.answer(a, answer)
     }
 }
